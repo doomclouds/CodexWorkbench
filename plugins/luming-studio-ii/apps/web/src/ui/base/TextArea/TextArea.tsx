@@ -26,22 +26,7 @@ export interface TextAreaProps {
   ref?: Ref<TextAreaHandle>;
 }
 
-export function TextArea({
-  value,
-  onValueChange,
-  label,
-  placeholder,
-  id,
-  name,
-  description,
-  error,
-  required,
-  readOnly,
-  disabled,
-  rows,
-  spellCheck,
-  ref,
-}: TextAreaProps) {
+export function TextArea({ rows, spellCheck, ref, onValueChange, ...field }: TextAreaProps) {
   const area = useRef<HTMLTextAreaElement>(null);
 
   useImperativeHandle(
@@ -54,22 +39,22 @@ export function TextArea({
   );
 
   return (
-    <Field id={id} label={label} description={description} error={error} required={required}>
-      {({ id: fieldId, describedBy, invalid, required: fieldRequired }) => (
+    <Field {...field}>
+      {(binding) => (
         <textarea
           ref={area}
           className="studio-ui-text-area"
-          id={fieldId}
-          name={name}
-          value={value}
-          placeholder={placeholder}
-          required={fieldRequired}
-          readOnly={readOnly}
-          disabled={disabled}
+          id={binding.id}
+          name={field.name}
+          value={field.value}
+          placeholder={field.placeholder}
+          required={binding.required}
+          readOnly={field.readOnly}
+          disabled={field.disabled}
           rows={rows}
           spellCheck={spellCheck}
-          aria-describedby={describedBy}
-          aria-invalid={invalid}
+          aria-describedby={binding.describedBy}
+          aria-invalid={binding.invalid}
           onChange={(event) => onValueChange(event.currentTarget.value)}
         />
       )}

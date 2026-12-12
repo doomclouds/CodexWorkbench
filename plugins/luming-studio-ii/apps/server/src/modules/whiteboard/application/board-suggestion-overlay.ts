@@ -2,9 +2,12 @@ import {
   connectorAttachmentIds,
   type BoardChanges,
   type BoardObject,
+  type BoardSuggestionClock,
+  type BoardSuggestionObjectClocks,
   type PayloadRecord,
 } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
+import { byObjectId } from './object-index.js';
 
 interface SuggestionOverlay {
   readonly reader: BoardEditPlanningReader;
@@ -14,11 +17,17 @@ interface SuggestionOverlay {
 
 type ObjectFilter = (object: BoardObject) => boolean;
 
+export function clockOf(physical: bigint, alias?: BoardSuggestionClock): bigint {
+  return alias?.physical === physical ? alias.logical : physical;
+}
+
 export function createSuggestionOverlay(
   base: BoardEditPlanningReader,
   boardId: string,
   pinClocks: boolean,
+  clocks?: readonly BoardSuggestionObjectClocks[],
 ): SuggestionOverlay {
+  const aliases = clocks && byObjectId(clocks);
   const objects = new Map<string, BoardObject | null>();
   const payloads = new Map<string, PayloadRecord | null>();
   let order: readonly string[] | undefined;
@@ -26,8 +35,6 @@ export function createSuggestionOverlay(
   let structuralEdits = 0;
 
   function overlayMetadata(next: BoardObject, original: BoardObject | undefined): BoardObject {
-    const staged = payloads.get(next.objectId);
-    const payloadVersion = staged === undefined ? next.payloadVersion : staged?.payloadVersion;
     if (pinClocks && original) {
       return {
         ...next,
@@ -36,7 +43,20 @@ export function createSuggestionOverlay(
       };
     }
 
-    return { ...next, payloadVersion };
+    const alias = objects.has(next.objectId) ? undefined : aliases?.get(next.objectId);
+    const staged = payloads.get(next.objectId);
+    let payloadVersion = next.payloadVersion;
+    if (staged !== undefined) {
+      payloadVersion = staged?.payloadVersion;
+    } else if (alias && payloadVersion !== undefined) {
+      payloadVersion = clockOf(payloadVersion, alias.payload);
+    }
+
+    return {
+      ...next,
+      geometryVersion: clockOf(next.geometryVersion, alias?.geometry),
+      payloadVersion,
+    };
   }
 
   function orderObjects(result: BoardObject[]): BoardObject[] {
@@ -86,15 +106,20 @@ export function createSuggestionOverlay(
       return originals;
     }
 
-    const byId = new Map(originals.map((payload) => [payload.objectId, payload]));
+    const byId = byObjectId(originals);
     const result: PayloadRecord[] = [];
     for (const id of ids) {
       const saved = byId.get(id);
       const pending = payloads.get(id);
       const next = pending === undefined ? saved : pending;
-      if (next) {
-        result.push(pinClocks && saved ? { ...next, payloadVersion: saved.payloadVersion } : next);
+      if (!next) {
+        continue;
       }
+
+      const alias = pending === undefined ? aliases?.get(id)?.payload : undefined;
+      const payloadVersion =
+        pinClocks && saved ? saved.payloadVersion : clockOf(next.payloadVersion, alias);
+      result.push(payloadVersion === next.payloadVersion ? next : { ...next, payloadVersion });
     }
 
     return result;

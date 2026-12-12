@@ -1,6 +1,23 @@
 import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
-import type { BoardObjectStylePatch } from './geometry-parity.js';
-import type { Appearance, BoardObject, GeometryDetail, JsonObject } from './model.js';
+import type {
+  Appearance,
+  BoardObject,
+  ConnectorDetail,
+  GeometryDetail,
+  JsonObject,
+} from './model.js';
+
+export interface BoardObjectStylePatch
+  extends Appearance, Pick<ConnectorDetail, 'startHead' | 'endHead'> {
+  readonly textColor?: string;
+  readonly fontFamily?: string;
+  readonly fontSize?: number;
+  readonly textAlign?: string;
+  readonly shapeForm?: string;
+  readonly label?: string;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+}
 
 const colorValue = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 const shapes = new Set([
@@ -21,10 +38,16 @@ const align = new Set(['TEXT_ALIGNMENT_LEFT', 'TEXT_ALIGNMENT_CENTER', 'TEXT_ALI
 const maxLabelBytes = 4096;
 const encoder = new TextEncoder();
 
+export function validObjectColor(value?: string) {
+  return value === undefined || colorValue.test(value);
+}
+
+export function isShapeOutline(value: string) {
+  return shapes.has(value);
+}
+
 export function validStylePatch(patch: BoardObjectStylePatch): boolean {
-  const palette = [patch.fill, patch.stroke, patch.textColor].every(
-    (value) => value === undefined || colorValue.test(value),
-  );
+  const palette = [patch.fill, patch.stroke, patch.textColor].every(validObjectColor);
   const stroke =
     patch.strokeWidth === undefined ||
     (Number.isFinite(patch.strokeWidth) && patch.strokeWidth >= 0 && patch.strokeWidth <= 100);

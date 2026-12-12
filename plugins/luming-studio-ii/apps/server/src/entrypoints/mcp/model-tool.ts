@@ -106,6 +106,10 @@ export class ModelRequest<Options extends Pick<ModelToolOptions, 'dispatch'> = M
     readonly signal: AbortSignal,
   ) {}
 
+  withDispatch(dispatch: DispatchLocalRequest) {
+    return new ModelRequest({ dispatch }, this.signal);
+  }
+
   async rpc<Input extends DescMessage, Output extends DescMessage>(
     method: DescMethodUnary & { readonly input: Input; readonly output: Output },
     input: MessageInitShape<Input>,
@@ -127,6 +131,27 @@ export class ModelRequest<Options extends Pick<ModelToolOptions, 'dispatch'> = M
 
     return fromBinary<Output>(method.output, bytes, { readUnknownFields: false });
   }
+}
+
+export function failure(code: string, message: string, data?: object) {
+  return {
+    content: [],
+    isError: true,
+    structuredContent: { ok: false, error: { code, message, ...data } },
+  };
+}
+
+export function reportedFailure(
+  error: unknown,
+  report: ModelToolOptions['onError'],
+  fallback: string,
+) {
+  if (error instanceof BridgeError) {
+    return failure(error.code, error.message);
+  }
+
+  report(error);
+  return failure('UNAVAILABLE', fallback);
 }
 
 export function modelToolFailure(error: unknown, report: ModelToolOptions['onError']) {
@@ -180,4 +205,15 @@ export function parseOperation<T>(schema: ZodType<T>, input: unknown, message: s
   }
 
   return result.data;
+}
+
+export function operationTool<Input, Data>(
+  options: ModelToolOptions,
+  operations: ZodType<Input>,
+  message: string,
+  run: (input: Input, client: ModelRequest) => Promise<Data>,
+) {
+  return dataTool(options, (input, client) =>
+    run(parseOperation(operations, input, message), client),
+  );
 }

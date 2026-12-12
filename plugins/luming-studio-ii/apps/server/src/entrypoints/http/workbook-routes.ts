@@ -27,11 +27,6 @@ import { asyncUnaryRoute, type RouteEntry } from './unary-route.js';
 import { decodeWorkbookBatchEdit } from './workbook-batch.js';
 
 const methods = WorkbookService.method;
-export const workbookCreatePath =
-  '/' + WorkbookService.typeName + '/' + methods.createWorkbook.name;
-export const workbookUpdatePath =
-  '/' + WorkbookService.typeName + '/' + methods.updateWorkbook.name;
-export const workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
 
 const { route, fail } = workRoutes((error) =>
   isWorkbookError(error) ? [error.reason, error.message] : undefined,

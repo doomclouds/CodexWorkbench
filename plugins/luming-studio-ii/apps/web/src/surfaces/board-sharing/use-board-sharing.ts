@@ -10,14 +10,34 @@ import type {
 } from '../../data/sharing/index.js';
 import { rejectionMessages } from './sharing-labels.js';
 
-interface SharingControls {
+export interface SharingControls {
   readonly boardId: string;
-  readonly open: boolean;
   readonly service: BoardSharingService;
   readonly createCommandId: () => string;
   readonly copyLink: (url: string) => Promise<void>;
   readonly onLanSharingChange?: (active: boolean) => void;
   readonly subscribeMemberPresence?: (listener: () => void) => () => void;
+}
+
+export interface SharingConfirmation {
+  readonly title: string;
+  readonly description: string;
+  readonly label: string;
+  readonly operation: SharingOperation;
+  readonly trigger: HTMLButtonElement;
+}
+
+export interface SharingActions {
+  readonly locked: boolean;
+  readonly onUpdate: (operation: SharingOperation, copy?: CopyOnApply) => void;
+  readonly onConfirm: (confirmation: SharingConfirmation) => void;
+  readonly onCopy: (url: string, trigger: HTMLButtonElement) => void;
+  readonly copiedUrl?: string;
+}
+
+export interface SharingListProps {
+  readonly state: BoardSharingState;
+  readonly actions: SharingActions;
 }
 
 interface PendingSharingCommand {
@@ -40,15 +60,17 @@ function formatFailure(error: unknown, message: string) {
   return error instanceof Error && error.message ? message + ' ' + error.message : message;
 }
 
-export function useBoardSharing({
-  boardId,
-  open,
-  service,
-  createCommandId,
-  copyLink,
-  onLanSharingChange,
-  subscribeMemberPresence,
-}: SharingControls) {
+export function useBoardSharing(
+  {
+    boardId,
+    service,
+    createCommandId,
+    copyLink,
+    onLanSharingChange,
+    subscribeMemberPresence,
+  }: SharingControls,
+  open: boolean,
+) {
   const [snapshot, setSnapshot] = useState<BoardSharingState>();
   const [pending, setPending] = useState<PendingSharingCommand>();
   const [notice, setNotice] = useState<string>();

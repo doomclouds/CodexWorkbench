@@ -187,5 +187,5 @@ export function useBoardManagement(
 
   const busy = state.kind === 'managing' || state.kind === 'checking';
 
-  return { state, busy, blocked: busy || state.kind === 'unknown', manage, retry, query, dismiss };
+  return { state, blocked: busy || state.kind === 'unknown', manage, retry, query, dismiss };
 }

@@ -120,6 +120,7 @@ function cellValue(cell: WorkbookCell, format: string | undefined) {
 }
 
 function styledSheet(sheet: WorkbookSheet, native: ReturnType<typeof nativeMetadata>) {
+  const formulas = new Map<string, WorkbookScalar>();
   const cells = cellSettings(native);
   const borders = sheetBorders(native);
   const diagonals = new Map<string, Border>();
@@ -143,6 +144,10 @@ function styledSheet(sheet: WorkbookSheet, native: ReturnType<typeof nativeMetad
     }
     return cellsWithDiagonals.map((cell, column) => {
       const address = cellAddress(rowIndex, column);
+      if (formula(cell)) {
+        formulas.set(address, cell.value);
+      }
+
       const settings = cells.get(address) ?? {};
       const { edges, diagonal } = rowBorders(column);
       if (diagonal) {
@@ -174,6 +179,8 @@ function styledSheet(sheet: WorkbookSheet, native: ReturnType<typeof nativeMetad
   ];
 
   return {
+    formulas,
+    native,
     diagonals,
     options: {
       sheet: sheet.name,
@@ -199,16 +206,8 @@ function cacheXml(formulas: ReadonlyMap<string, WorkbookScalar>, xml: string) {
       }
 
       return (
-        '<c r="' +
-        address +
-        '"' +
-        attributes +
-        cacheType(value) +
-        '>' +
-        expression +
-        '<v>' +
-        cacheValue(value) +
-        '</v></c>'
+        `<c r="${address}"${attributes}${cacheType(value)}>` +
+        `${expression}<v>${cacheValue(value)}</v></c>`
       );
     },
   );
@@ -230,27 +229,12 @@ function cacheValue(value: Exclude<WorkbookScalar, null>) {
   return typeof value === 'boolean' ? String(Number(value)) : String(value);
 }
 
-function sheetFormulas(sheet: WorkbookSheet) {
-  const formulas = new Map<string, WorkbookScalar>();
-  sheet.rows.forEach(({ values }, row) => {
-    values.forEach((cell, column) => {
-      if (formula(cell)) {
-        formulas.set(cellAddress(row + 1, column), cell.value);
-      }
-    });
-  });
-
-  return formulas;
-}
-
 function workbookFeatures(
   sheets: readonly WorkbookSheet[],
-  settings: readonly ReturnType<typeof nativeMetadata>[],
-  diagonals: readonly ReadonlyMap<string, Border>[],
+  styled: readonly ReturnType<typeof styledSheet>[],
 ): Feature<ArrayBuffer | Blob> {
   const charts = nativeCharts(sheets);
-  const diagonal = nativeDiagonals(diagonals);
-  const formulas = sheets.map(sheetFormulas);
+  const diagonal = nativeDiagonals(styled.map(({ diagonals }) => diagonals));
   return {
     files: {
       transform: {
@@ -283,8 +267,9 @@ function workbookFeatures(
         },
         'xl/worksheets/sheet{id}.xml': {
           transform(content, _sheet, { sheetIndex }) {
-            const validation = dropdowns(settings[sheetIndex]!);
-            const result = cacheXml(formulas[sheetIndex]!, content);
+            const { native, formulas } = styled[sheetIndex]!;
+            const validation = dropdowns(native);
+            const result = cacheXml(formulas, content);
             return validation
               ? result.replace(/<(?:pageMargins|pageSetup|drawing)\b/u, (tag) => validation + tag)
               : result;
@@ -308,18 +293,12 @@ function workbookFeatures(
 }
 
 export async function exportWorkbookXlsx(snapshot: WorkbookSnapshot): Promise<Uint8Array> {
-  const settings = snapshot.sheets.map(({ nativeJson }) => nativeMetadata(nativeJson));
-  const styled = snapshot.sheets.map((sheet, index) => styledSheet(sheet, settings[index]!));
+  const metadata = snapshot.sheets.map(({ nativeJson }) => nativeMetadata(nativeJson));
+  const styled = snapshot.sheets.map((sheet, index) => styledSheet(sheet, metadata[index]!));
   const workbook = writeXlsxFile(
     styled.map(({ options }) => options),
     {
-      features: [
-        workbookFeatures(
-          snapshot.sheets,
-          settings,
-          styled.map(({ diagonals }) => diagonals),
-        ),
-      ],
+      features: [workbookFeatures(snapshot.sheets, styled)],
       fontFamily: 'Arial',
       fontSize: 11,
     },

@@ -16,9 +16,6 @@ const {
   getBoardEditReceipt,
 } = BoardEditService.method;
 
-export const boardImageRoutePath = '/' + BoardEditService.typeName + '/' + attachBoardImage.name;
-export const boardImageRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
-
 export function createBoardEditRoutes(
   application: BoardEditorApplication,
   digest: (value: Uint8Array) => string,

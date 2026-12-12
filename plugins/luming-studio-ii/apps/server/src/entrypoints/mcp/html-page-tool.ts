@@ -8,48 +8,37 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { readPageForScope, sourcePage } from './artifact-read-page.js';
-import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
+import {
+  action,
+  actionNames,
+  artifactIdentifier,
+  artifactVersion,
+  modelVersion,
+} from './artifact-tool-input.js';
 import { describeHtmlPage } from './catalog/artifact-list.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { projectCreateFields } from './catalog/project.js';
 import { BridgeError } from './errors.js';
-import {
-  type ModelRequest,
-  dataTool,
-  parseOperation,
-  type ModelToolOptions,
-} from './model-tool.js';
+import { type ModelRequest, operationTool, type ModelToolOptions } from './model-tool.js';
 
 const cursor = z.string().min(1).max(4096).optional();
 const pageSize = z.number().int().min(1).max(20).optional();
-const readSchema = z.strictObject({
-  action: z.enum(['note', 'source', 'versions']),
-  pageId: artifactIdentifier,
-  noteId: artifactIdentifier.optional(),
-  revision: artifactVersion.optional(),
-  cursor,
-  beforeRevision: artifactVersion.optional(),
-  pageSize,
-});
+const pageId = artifactIdentifier;
+const noteId = artifactIdentifier;
+const sourceFields = { revision: artifactVersion.optional(), cursor };
+const versionFields = { beforeRevision: artifactVersion.optional(), pageSize };
 const readOperations = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('note'),
-    pageId: artifactIdentifier,
-    noteId: artifactIdentifier,
-  }),
-  z.strictObject({
-    action: z.literal('source'),
-    pageId: artifactIdentifier,
-    revision: artifactVersion.optional(),
-    cursor,
-  }),
-  z.strictObject({
-    action: z.literal('versions'),
-    pageId: artifactIdentifier,
-    beforeRevision: artifactVersion.optional(),
-    pageSize,
-  }),
+  action('note', { pageId, noteId }),
+  action('source', { pageId, ...sourceFields }),
+  action('versions', { pageId, ...versionFields }),
 ]);
+const readSchema = z.strictObject({
+  action: actionNames(readOperations),
+  pageId,
+  noteId: noteId.optional(),
+  ...sourceFields,
+  ...versionFields,
+});
 const target = { pageId: artifactIdentifier, commandId: artifactIdentifier };
 const entryTarget = { ...target, expectedEntryVersion: artifactVersion };
 const title = z.string().trim().min(1).max(200);
@@ -57,43 +46,28 @@ const source = z
   .string()
   .min(1)
   .max(900 * 1024);
+const placement = { ...projectCreateFields, folderId: folderIdSchema.optional() };
+const writeOperations = z.discriminatedUnion('action', [
+  action('create', { commandId: artifactIdentifier, title, source, ...placement }),
+  action('save', { ...target, expectedRevision: artifactVersion, source }),
+  action('rename', { ...entryTarget, title }),
+  action('pin', { ...entryTarget, pinned: z.boolean() }),
+  action('move', { ...entryTarget, projectId: placement.projectId, folderId: placement.folderId }),
+  action('trash', entryTarget),
+  action('restore', entryTarget),
+  action('purge', entryTarget),
+]);
 const writeSchema = z.strictObject({
-  action: z.enum(['create', 'save', 'rename', 'pin', 'move', 'trash', 'restore', 'purge']),
+  action: actionNames(writeOperations),
   commandId: artifactIdentifier,
   pageId: artifactIdentifier.optional(),
   title: title.optional(),
   source: source.optional(),
-  ...projectCreateFields,
-  folderId: folderIdSchema.optional(),
+  ...placement,
   expectedRevision: artifactVersion.optional(),
   expectedEntryVersion: artifactVersion.optional(),
   pinned: z.boolean().optional(),
 });
-const writeOperations = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('create'),
-    commandId: artifactIdentifier,
-    title,
-    source,
-    ...projectCreateFields,
-    folderId: folderIdSchema.optional(),
-  }),
-  z.strictObject({
-    action: z.literal('save'),
-    ...target,
-    expectedRevision: artifactVersion,
-    source,
-  }),
-  z.strictObject({ action: z.literal('rename'), ...entryTarget, title }),
-  z.strictObject({ action: z.literal('pin'), ...entryTarget, pinned: z.boolean() }),
-  z.strictObject({
-    action: z.literal('move'),
-    ...entryTarget,
-    projectId: artifactIdentifier.optional(),
-    folderId: folderIdSchema.optional(),
-  }),
-  z.strictObject({ action: z.enum(['trash', 'restore', 'purge']), ...entryTarget }),
-]);
 
 type ReadInput = z.infer<typeof readOperations>;
 type WriteInput = z.infer<typeof writeOperations>;
@@ -221,47 +195,46 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, async (args, client) => {
-      const input = parseOperation(
-        readOperations,
-        args,
-        '请按 HTML 读取方式填写页 ID、备注或版本参数。',
-      );
+    operationTool(
+      options,
+      readOperations,
+      '请按 HTML 读取方式填写页 ID、备注或版本参数。',
+      async (input, client) => {
+        if (input.action === 'note') {
+          const { note } = await client.rpc(HtmlPageService.method.getHtmlPageNote, {
+            pageId: input.pageId,
+            noteId: input.noteId,
+          });
 
-      if (input.action === 'note') {
-        const { note } = await client.rpc(HtmlPageService.method.getHtmlPageNote, {
-          pageId: input.pageId,
-          noteId: input.noteId,
-        });
+          if (note?.revision === undefined) {
+            throw new Error('Missing HTML note revision.');
+          }
 
-        if (note?.revision === undefined) {
-          throw new Error('Missing HTML note revision.');
+          return {
+            pageId: note.pageId,
+            noteId: note.noteId,
+            revision: note.revision.toString(),
+            text: note.text,
+            steps: note.steps,
+            viewportWidth: note.viewportWidth,
+            viewportHeight: note.viewportHeight,
+            ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
+            x: note.x,
+            y: note.y,
+            width: note.width,
+            height: note.height,
+            resolved: note.resolved,
+            targets: note.targets.map(({ nodeId, selector, tag, excerpt }) => ({
+              nodeId,
+              selector,
+              tag,
+              excerpt,
+            })),
+          };
         }
-
-        return {
-          pageId: note.pageId,
-          noteId: note.noteId,
-          revision: note.revision.toString(),
-          text: note.text,
-          steps: note.steps,
-          viewportWidth: note.viewportWidth,
-          viewportHeight: note.viewportHeight,
-          ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
-          x: note.x,
-          y: note.y,
-          width: note.width,
-          height: note.height,
-          resolved: note.resolved,
-          targets: note.targets.map(({ nodeId, selector, tag, excerpt }) => ({
-            nodeId,
-            selector,
-            tag,
-            excerpt,
-          })),
-        };
-      }
-      return readHtmlPage(input, client);
-    }),
+        return readHtmlPage(input, client);
+      },
+    ),
   );
   server.registerTool(
     'html_page_manage',
@@ -272,14 +245,11 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, client) => {
-      const request = parseOperation(
-        writeOperations,
-        input,
-        '请按 HTML 写入动作填写内容、目标或版本参数。',
-      );
-
-      return writeHtmlPage(request, client);
-    }),
+    operationTool(
+      options,
+      writeOperations,
+      '请按 HTML 写入动作填写内容、目标或版本参数。',
+      writeHtmlPage,
+    ),
   );
 }

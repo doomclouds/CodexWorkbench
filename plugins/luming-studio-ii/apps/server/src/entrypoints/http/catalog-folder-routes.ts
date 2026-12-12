@@ -39,12 +39,12 @@ export type CatalogWorkbookPreviewReader = (
 ) => ReadonlyMap<string, WorkbookPreview>;
 
 export function catalogWorkbookPreviews(
-  reader: CatalogWorkbookPreviewReader | undefined,
+  reader: CatalogWorkbookPreviewReader,
   actorId: string,
   works: readonly (CatalogWork | { readonly kind: 'folder' })[],
 ) {
   const targets = works.flatMap((work) => (work.kind === 'workbook' ? [work.workbook] : []));
-  return reader?.(actorId, targets);
+  return reader(actorId, targets);
 }
 
 export function toCatalogWorkCase(
@@ -103,7 +103,7 @@ function requireExistingFolder<T>(value: T | undefined): T {
 
 export function createCatalogFolderRoutes(
   application: CatalogApplication,
-  readPreviews?: CatalogWorkbookPreviewReader,
+  readPreviews: CatalogWorkbookPreviewReader,
 ): readonly RouteEntry[] {
   const { listFolder, createFolder, renameFolder, moveBoardToFolder } = BoardCatalogService.method;
 

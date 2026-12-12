@@ -24,7 +24,6 @@ import {
 import type { CanvasFrame, CanvasFrameController } from './canvas-frame.js';
 import { gestureFrame } from './canvas-gesture-frame.js';
 import type { PointerAction, PointerSession } from './canvas-gesture-frame.js';
-import { useObjectNavigation } from './canvas-object-navigation.js';
 import { connectionHandleBends } from './connectors/handles.js';
 import type {
   CanvasConnectionEndpoint,
@@ -32,7 +31,6 @@ import type {
   CanvasObjectChange,
   CanvasObjectKind,
   CanvasNudgeScope,
-  CanvasObjectNavigation,
   CanvasObjectRegistry,
   CanvasPoint,
   CanvasProps,
@@ -174,13 +172,6 @@ export function useCanvasInput({
   const key = typeof tool === 'string' ? tool : 'place:' + tool.requestId;
   const [activation, setActivation] = useState({ key, completed: false });
   const settled = useRef<typeof activation | undefined>(undefined);
-  const objectNavigation = useObjectNavigation(
-    root,
-    frame,
-    updateSpace,
-    props.onViewportNavigation,
-  );
-
   if (activation.key !== key) {
     setActivation({ key, completed: false });
   }
@@ -246,7 +237,6 @@ export function useCanvasInput({
       action,
     };
     captureTarget.setPointerCapture?.(pointerId);
-    objectNavigation.stop();
     setPointerAction(action.kind);
   }
 
@@ -260,7 +250,6 @@ export function useCanvasInput({
   }
 
   function cancel(timing: 'now' | 'frame' = 'now') {
-    objectNavigation.stop();
     const session = active.current;
     if (session) {
       end(session);
@@ -276,14 +265,6 @@ export function useCanvasInput({
 
   function clearSpace() {
     updateSpace(false);
-  }
-
-  function handleObjectNavigation(id: string, event: CanvasObjectNavigation) {
-    const object = index.get(id);
-    const mode = object && registry.get(object.kind)?.capabilities.content;
-    if (mode === 'embedded' && !active.current) {
-      objectNavigation.navigate(id, event);
-    }
   }
 
   function currentSession({ action, tool: startedTool }: PointerSession) {
@@ -752,7 +733,7 @@ export function useCanvasInput({
     }
 
     const placement = availablePlacement(displayedTool);
-    const busy = pointerAction || spaceActive || objectNavigation.panning;
+    const busy = pointerAction || spaceActive;
     if (!placement || placementHover?.requestId !== placement.requestId || busy) {
       return;
     }
@@ -808,7 +789,7 @@ export function useCanvasInput({
     }
 
     const drawingTool = toolNow !== 'select' && toolNow !== 'pan';
-    if (active.current || objectNavigation.panning || drawingTool) {
+    if (active.current || drawingTool) {
       event.preventDefault();
       cancel();
       exitDrawingTool();
@@ -1138,10 +1119,9 @@ export function useCanvasInput({
     toolKind,
     draftForFrame,
     pointerActive: pointerAction !== undefined,
-    temporaryPan: spaceActive || pointerAction === 'pan' || objectNavigation.panning,
+    temporaryPan: spaceActive || pointerAction === 'pan',
     cancel,
     clearSpace,
-    handleObjectNavigation,
     handleHandlePointerDown,
     handlePortPointerDown,
     handleConnectorPointerDown,

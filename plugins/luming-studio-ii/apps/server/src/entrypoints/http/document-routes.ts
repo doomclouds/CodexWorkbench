@@ -5,7 +5,6 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import {
   isDocumentError,
-  maxDocumentBytes,
   type DocumentApplication,
   type DocumentFormat,
 } from '../../modules/documents/application/index.js';
@@ -14,11 +13,6 @@ import { readEntryChange, workRoutes } from './work-entry.js';
 import { asyncUnaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
 
 const methods = DocumentService.method;
-export const documentCreatePath =
-  '/' + DocumentService.typeName + '/' + methods.createDocument.name;
-export const documentUpdatePath =
-  '/' + DocumentService.typeName + '/' + methods.updateDocument.name;
-export const documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
 
 const { route, fail } = workRoutes((error) =>
   isDocumentError(error) ? [error.code, error.message] : undefined,

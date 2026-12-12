@@ -4,7 +4,6 @@ import { MoreHorizontal, Plus, Search } from 'lucide-react';
 import {
   defaultCatalogTagColor,
   type CatalogDirectory,
-  type CatalogProject,
   type CatalogProjectService,
   type CatalogPurpose,
   type CatalogPurposeInput,
@@ -17,22 +16,17 @@ import {
   TextField,
   type TextFieldHandle,
 } from '../../ui/base/index.js';
-import { WorkbenchMenu } from './WorkbenchMenu.js';
+import { WorkbenchMenu, useActionMenu } from './WorkbenchMenu.js';
 import './workbench-tags.css';
 
-interface ProjectTagResult {
-  readonly project?: CatalogProject;
-  readonly purposes: readonly CatalogPurpose[];
-}
+type ProjectTagResult = Awaited<ReturnType<CatalogProjectService['resolve']>>;
 
 type TagInput = Omit<CatalogPurposeInput, 'projectId' | 'commandId'>;
 type TagResult = Awaited<ReturnType<CatalogProjectService['managePurpose']>>;
 
-interface TagPanelProps {
+interface TagPanelProps extends TagDialogTarget {
   readonly service: CatalogProjectService;
   readonly freshProjectService?: Pick<CatalogProjectService, 'resolve'>;
-  readonly projectId: string;
-  readonly trigger: HTMLButtonElement;
   readonly onClose: () => void;
   readonly restoreFocus: () => void;
   readonly onChanged: (cursor?: string) => void;
@@ -261,31 +255,6 @@ function TagPanelStatus({ data, readError, writeError, reload }: ProjectTagsStat
   );
 }
 
-function TagCheckbox({
-  tag,
-  checked,
-  blocked,
-  onChange,
-}: {
-  readonly tag: CatalogPurpose;
-  readonly checked: boolean;
-  readonly blocked: boolean;
-  readonly onChange: (tag: CatalogPurpose, checked: boolean) => void;
-}) {
-  return (
-    <label className="studio-workbench-tag-choice">
-      <TagDot color={tag.color} />
-      <span>{tag.name}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        aria-disabled={blocked}
-        onChange={(event) => onChange(tag, event.currentTarget.checked)}
-      />
-    </label>
-  );
-}
-
 export function EditWorkTags({ work, ...props }: TagPanelProps & { readonly work: CatalogWork }) {
   const tags = useProjectTags(props);
   const { trigger, onClose, restoreFocus } = props;
@@ -390,13 +359,16 @@ export function EditWorkTags({ work, ...props }: TagPanelProps & { readonly work
           )}
           <div className="studio-workbench-tag-choices" aria-busy={tags.busy}>
             {choices.map((tag) => (
-              <TagCheckbox
-                key={tag.purposeId}
-                tag={tag}
-                checked={assigned.has(tag.purposeId)}
-                blocked={blocked}
-                onChange={handleTagMembership}
-              />
+              <label className="studio-workbench-tag-choice" key={tag.purposeId}>
+                <TagDot color={tag.color} />
+                <span>{tag.name}</span>
+                <input
+                  type="checkbox"
+                  checked={assigned.has(tag.purposeId)}
+                  aria-disabled={blocked}
+                  onChange={(event) => handleTagMembership(tag, event.currentTarget.checked)}
+                />
+              </label>
             ))}
           </div>
           {sameName?.retired && <p className="studio-workbench-tag-hint">同名标签已停用。</p>}
@@ -442,16 +414,8 @@ function TagRow({
   readonly onRetire: (tag: CatalogPurpose) => void;
   readonly onUndo: (tag: CatalogPurpose) => void;
 }) {
-  const [anchor, setAnchor] = useState<HTMLButtonElement>();
-  const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first');
-  const menuId = useId();
+  const { trigger, menu, item } = useActionMenu();
   const label = '管理标签：' + tag.name;
-
-  function choose(action: () => void) {
-    setAnchor(undefined);
-    anchor?.focus();
-    action();
-  }
 
   return (
     <li className="studio-workbench-tag-row">
@@ -479,54 +443,16 @@ function TagRow({
             type="button"
             className="studio-workbench-icon-button"
             aria-label={label}
-            aria-haspopup="menu"
-            aria-expanded={anchor !== undefined}
-            aria-controls={anchor ? menuId : undefined}
+            {...trigger}
             disabled={blocked}
-            onClick={(event) => {
-              setInitialFocus('first');
-              setAnchor(anchor ? undefined : event.currentTarget);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                setInitialFocus(event.key === 'ArrowUp' ? 'last' : 'first');
-                setAnchor(event.currentTarget);
-              }
-            }}
           >
             <MoreHorizontal size={18} />
           </button>
-          {anchor && (
-            <WorkbenchMenu
-              id={menuId}
-              anchor={anchor}
-              label={label}
-              initialFocus={initialFocus}
-              onClose={() => setAnchor(undefined)}
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => choose(() => onEdit({ kind: 'rename', tag }))}
-              >
-                重命名
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => choose(() => onEdit({ kind: 'color', tag }))}
-              >
-                更改颜色
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                data-tone="danger"
-                onClick={() => choose(() => onRetire(tag))}
-              >
-                停用
-              </button>
+          {menu && (
+            <WorkbenchMenu {...menu} label={label}>
+              {item('重命名', undefined, () => onEdit({ kind: 'rename', tag }))}
+              {item('更改颜色', undefined, () => onEdit({ kind: 'color', tag }))}
+              {item('停用', undefined, () => onRetire(tag), true)}
             </WorkbenchMenu>
           )}
         </>

@@ -1,4 +1,4 @@
-export interface OverlayPoint {
+interface OverlayPoint {
   x: number;
   y: number;
 }

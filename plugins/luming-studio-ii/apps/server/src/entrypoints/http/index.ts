@@ -5,6 +5,14 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
+import { BoardArchiveService } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
+import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { DocumentService } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
+import { BoardRoomService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
+import { BoardSuggestionService } from '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
+import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { WorkbookService } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import {
   ArchiveRequestError,
   BoardAssetAccessError,
@@ -23,7 +31,10 @@ import {
   FeedbackThreadNotFoundError,
   type FeedbackApplication,
 } from '../../modules/feedback/application/index.js';
-import type { DocumentApplication } from '../../modules/documents/application/index.js';
+import {
+  maxDocumentBytes,
+  type DocumentApplication,
+} from '../../modules/documents/application/index.js';
 import type { WorkbookApplication } from '../../modules/workbooks/application/index.js';
 import type { HtmlPageApplication } from '../../modules/html-pages/application/index.js';
 import {
@@ -42,26 +53,17 @@ import {
   type WhiteboardApplication,
 } from '../../modules/whiteboard/application/index.js';
 import { SharingAccessError } from '../../modules/sharing/application/index.js';
-import {
-  agentBoardReceiptPath,
-  agentBoardWritePath,
-  agentBoardWriteRequestLimit,
-  createAgentBoardWriteRoutes,
-} from './agent-board-write.js';
+import { createAgentBoardWriteRoutes } from './agent-board-write.js';
 import {
   archiveRoute,
   createArchiveReceiptRoute,
   createBoardAssetRoutes,
 } from './archive-routes.js';
 import { catalogChangeWaitPath, serveCatalogChangeWait } from './catalog-change-wait.js';
-import { boardCreateRoutePath, createCatalogRoutes } from './catalog-routes.js';
+import { createCatalogRoutes } from './catalog-routes.js';
 import type { CatalogWorkbookPreviewReader } from './catalog-folder-routes.js';
-import { boardDocumentImageRoutePath, createDocumentImageRoute } from './document-image-route.js';
-import {
-  boardImageRequestLimit,
-  boardImageRoutePath,
-  createBoardEditRoutes,
-} from './edit-routes.js';
+import { createDocumentImageRoute } from './document-image-route.js';
+import { createBoardEditRoutes } from './edit-routes.js';
 import { createFeedbackRoutes, isAgentFeedbackRequest } from './feedback-routes.js';
 import { createBoardHistoryRoutes } from './history-routes.js';
 import {
@@ -72,65 +74,43 @@ import {
   resolveGuestActor,
   type GuestHttpOptions,
 } from './guest-sharing.js';
-import {
-  createDocumentRoutes,
-  documentCreatePath,
-  documentUpdatePath,
-  documentWriteRequestLimit,
-} from './document-routes.js';
-import {
-  createWorkbookRoutes,
-  workbookCreatePath,
-  workbookUpdatePath,
-  workbookWriteRequestLimit,
-} from './workbook-routes.js';
+import { createDocumentRoutes } from './document-routes.js';
+import { createWorkbookRoutes } from './workbook-routes.js';
 import { createHtmlPageRoutes } from './html-page-routes.js';
 import { createMcpPanelViewRoutes } from './mcp-panel-view.js';
 import { HttpRequestError, mediaType, readBody } from './request.js';
 import { protobufContentType, sendProtobuf, sendStatus } from './response.js';
-import { agentActivityPath, agentActivityRequestLimit } from './room-agent-activity.js';
 import { createRoomEventStreamRoute, roomEventStreamPath } from './room-event-stream.js';
 import { roomEventWaitPath, serveRoomEventWait } from './room-event-wait.js';
 import { createRoomRoutes, roomEventPath, serveRoomEvents } from './room-routes.js';
 import { createWhiteboardRoutes } from './routes.js';
 import { createSharingRoutes, type SharingRoutesOptions } from './share-routes.js';
-import { agentSuggestionChoosePath, createBoardSuggestionRoutes } from './suggestion-routes.js';
-import type { HttpActor, ProtobufRoute } from './unary-route.js';
-import {
-  boardVideoRequestLimit,
-  boardVideoRoutePath,
-  createVideoEditRoute,
-} from './video-edits.js';
+import { createBoardSuggestionRoutes } from './suggestion-routes.js';
+import { methodPath, type HttpActor, type ProtobufRoute } from './unary-route.js';
+import { createVideoEditRoute } from './video-edits.js';
 
 export type { GuestHttpOptions } from './guest-sharing.js';
 export { createGuestWeb } from './guest-web.js';
 export { createModelSuggestionSubmitter } from './model-suggestion.js';
-export { boardSuggestionSubmitPath, decodeBoardSuggestionEdit } from './suggestion-routes.js';
+export { decodeBoardSuggestionEdit } from './suggestion-routes.js';
 
-const REQUEST_METHOD = 'POST';
-
-interface BoardHttpFeatures {
+interface WhiteboardHttpOptions {
   readonly editor: BoardEditorApplication;
   readonly history: BoardHistoryApplication;
   readonly feedback: FeedbackApplication;
-  readonly rooms?: RoomsApplication;
-  readonly agentBoardWrite?: BoardAgentWriteApplication;
-  readonly suggestions?: BoardSuggestionApplication;
+  readonly rooms: RoomsApplication;
+  readonly agentBoardWrite: BoardAgentWriteApplication;
+  readonly suggestions: BoardSuggestionApplication;
   readonly digest: (value: Uint8Array) => string;
-}
-
-export interface WhiteboardHttpOptions {
   readonly application: WhiteboardApplication;
   readonly catalogApplication: CatalogApplication;
-  readonly catalogChanges?: CatalogChangeEvents;
-  readonly htmlPageApplication?: HtmlPageApplication;
-  readonly workbookApplication?: WorkbookApplication;
-  readonly documentApplication?: DocumentApplication;
-  readonly readWorkbookCardPreviews?: CatalogWorkbookPreviewReader;
+  readonly catalogChanges: CatalogChangeEvents;
+  readonly htmlPageApplication: HtmlPageApplication;
+  readonly workbookApplication: WorkbookApplication;
+  readonly documentApplication: DocumentApplication;
+  readonly readWorkbookCardPreviews: CatalogWorkbookPreviewReader;
   readonly archiveApplication: ArchiveImportApplication;
-  readonly features?: BoardHttpFeatures;
-  readonly sharing?: SharingRoutesOptions;
-  readonly agentSuggestionPath?: string;
+  readonly sharing: SharingRoutesOptions;
   readonly resolveActor: (request: IncomingMessage) => HttpActor | undefined;
   readonly onError: (error: unknown) => void;
   readonly serviceLifecycle?: (
@@ -143,37 +123,51 @@ export interface WhiteboardHttpOptions {
 
 interface Routes {
   readonly unary: ReadonlyMap<string, ProtobufRoute>;
-  readonly roomStream?: ReturnType<typeof createRoomEventStreamRoute>;
+  readonly roomStream: ReturnType<typeof createRoomEventStreamRoute>;
 }
 
+const workbookLimit = 8 * 1024 * 1024 + 64 * 1024;
+const documentLimit = maxDocumentBytes + 64 * 1024;
+const mediaLimit = 20 * 1024 * 1024 + 32 * 1024;
+const writeLimit = 256 * 1024;
 const requestLimits = new Map([
-  [workbookCreatePath, workbookWriteRequestLimit],
-  [workbookUpdatePath, workbookWriteRequestLimit],
-  [documentCreatePath, documentWriteRequestLimit],
-  [documentUpdatePath, documentWriteRequestLimit],
-  [boardImageRoutePath, boardImageRequestLimit],
-  [boardDocumentImageRoutePath, boardImageRequestLimit],
-  [boardVideoRoutePath, boardVideoRequestLimit],
-  [agentActivityPath, agentActivityRequestLimit],
-  [agentBoardWritePath, agentBoardWriteRequestLimit],
-  [agentBoardReceiptPath, agentBoardWriteRequestLimit + 16],
-  ['/luming.studio.v1.BoardArchiveService/ImportBoardAsset', MAX_BOARD_ASSET_IMPORT_BYTES + 1024],
+  [methodPath(WorkbookService.method.createWorkbook), workbookLimit],
+  [methodPath(WorkbookService.method.updateWorkbook), workbookLimit],
+  [methodPath(DocumentService.method.createDocument), documentLimit],
+  [methodPath(DocumentService.method.updateDocument), documentLimit],
+  [methodPath(BoardEditService.method.attachBoardImage), mediaLimit],
+  [methodPath(BoardEditService.method.uploadBoardDocumentImage), mediaLimit],
+  [methodPath(BoardEditService.method.attachBoardVideo), mediaLimit],
+  [methodPath(BoardRoomService.method.changeAgentActivity), 16 * 1024],
+  [methodPath(BoardAgentWriteService.method.applyAgentBoardEdit), writeLimit],
+  [methodPath(BoardAgentWriteService.method.getAgentBoardEditReceipt), writeLimit + 16],
+  [methodPath(BoardArchiveService.method.importBoardAsset), MAX_BOARD_ASSET_IMPORT_BYTES + 1024],
 ]);
+
+const agentOperations = new Set(
+  [
+    BoardSuggestionService.method.submitBoardSuggestion,
+    BoardRoomService.method.changeAgentActivity,
+    BoardAgentWriteService.method.applyAgentBoardEdit,
+    BoardAgentWriteService.method.getAgentBoardEditReceipt,
+    BoardSuggestionService.method.chooseAgentBoardSuggestion,
+    BoardCatalogService.method.createBoard,
+  ].map(methodPath),
+);
 
 function serveRoomConnection(
   request: IncomingMessage,
   response: ServerResponse,
-  { features, resolveActor, onError }: WhiteboardHttpOptions,
+  { rooms, resolveActor, onError }: WhiteboardHttpOptions,
   roomStream: Routes['roomStream'],
 ) {
   const path = request.url ?? '';
-  const rooms = features?.rooms;
-  if (roomStream && path === roomEventStreamPath) {
+  if (path === roomEventStreamPath) {
     roomStream(request, response, () => resolveActor(request));
     return true;
   }
 
-  if (!rooms || !roomEventPath(path)) {
+  if (!roomEventPath(path)) {
     return false;
   }
 
@@ -202,7 +196,7 @@ async function handleRequest(
     return;
   }
 
-  const { archiveApplication, resolveActor, agentSuggestionPath } = options;
+  const { archiveApplication, resolveActor } = options;
   const path = request.url ?? '';
   const route = routes.unary.get(path);
   const rawRoute = archiveRoute(path, archiveApplication);
@@ -212,7 +206,7 @@ async function handleRequest(
     return;
   }
 
-  const method = rawRoute?.method ?? REQUEST_METHOD;
+  const method = rawRoute?.method ?? 'POST';
   if (request.method !== method) {
     response.setHeader('allow', method);
     sendStatus(response, 405);
@@ -225,17 +219,8 @@ async function handleRequest(
     return;
   }
 
-  const agentOperation = [
-    agentSuggestionPath,
-    agentActivityPath,
-    agentBoardWritePath,
-    agentBoardReceiptPath,
-    agentSuggestionChoosePath,
-    boardCreateRoutePath,
-  ].includes(path);
-
   const agentFeedback = isAgentFeedbackRequest(path, actor);
-  if (actor.kind === 'agent' && !agentOperation && !agentFeedback) {
+  if (actor.kind === 'agent' && !agentOperations.has(path) && !agentFeedback) {
     sendStatus(response, 403);
     return;
   }
@@ -262,14 +247,13 @@ async function handleRequest(
 
 function eventWaitRoute(
   path: string,
-  { catalogChanges, features, resolveActor }: WhiteboardHttpOptions,
+  { catalogChanges, rooms, resolveActor }: WhiteboardHttpOptions,
 ) {
-  const rooms = features?.rooms;
-  if (path === roomEventWaitPath && rooms) {
+  if (path === roomEventWaitPath) {
     return (request: IncomingMessage, response: ServerResponse, actor: HttpActor) =>
       serveRoomEventWait(rooms, request, response, actor, () => resolveActor(request));
   }
-  if (path === catalogChangeWaitPath && catalogChanges) {
+  if (path === catalogChangeWaitPath) {
     return (request: IncomingMessage, response: ServerResponse, actor: HttpActor) =>
       serveCatalogChangeWait(catalogChanges, request, response, actor);
   }
@@ -333,10 +317,6 @@ async function handleGuestRequest(
   guest: GuestHttpOptions,
 ) {
   const { sharing } = options;
-  if (!sharing) {
-    sendStatus(response, 404);
-    return;
-  }
   if (!allowsGuestOrigin(request, guest)) {
     sendStatus(response, 403);
     return;
@@ -365,52 +345,36 @@ export function createWhiteboardRequestHandler(
   options: WhiteboardHttpOptions,
   guest?: GuestHttpOptions,
 ): RequestListener {
-  const {
-    application,
-    catalogApplication,
-    htmlPageApplication,
-    workbookApplication,
-    documentApplication,
-    archiveApplication,
-    features,
-    sharing,
-    onError,
-    serviceLifecycle,
-  } = options;
-  const studioRoutes = features
-    ? [
-        ...createBoardEditRoutes(features.editor, features.digest),
-        createVideoEditRoute(features.editor, features.digest),
-        createDocumentImageRoute(features.editor, features.digest),
-        ...createBoardHistoryRoutes(features.history, features.digest),
-        ...createFeedbackRoutes(features.feedback),
-        ...(features.agentBoardWrite
-          ? createAgentBoardWriteRoutes(features.agentBoardWrite, features.digest)
-          : []),
-        ...(features.rooms ? createRoomRoutes(features.rooms) : []),
-        ...(features.suggestions
-          ? createBoardSuggestionRoutes(features.suggestions, features.digest)
-          : []),
-      ]
-    : [];
+  const { rooms, editor, digest, onError, serviceLifecycle } = options;
   const routes: Routes = {
     unary: new Map([
-      ...createWhiteboardRoutes(application),
-      ...createMcpPanelViewRoutes(application, Date.now),
-      ...studioRoutes,
+      ...createWhiteboardRoutes(options.application),
+      ...createMcpPanelViewRoutes(options.application, Date.now),
+      ...createBoardEditRoutes(editor, digest),
+      createVideoEditRoute(editor, digest),
+      createDocumentImageRoute(editor, digest),
+      ...createBoardHistoryRoutes(options.history, digest),
+      ...createFeedbackRoutes(options.feedback),
+      ...createAgentBoardWriteRoutes(options.agentBoardWrite, digest),
+      ...createRoomRoutes(rooms),
+      ...createBoardSuggestionRoutes(options.suggestions, digest),
       ...createCatalogRoutes(
-        catalogApplication,
+        options.catalogApplication,
         options.catalogChanges,
         options.readWorkbookCardPreviews,
       ),
-      ...(!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : []),
-      ...(!guest && workbookApplication ? createWorkbookRoutes(workbookApplication) : []),
-      ...(!guest && documentApplication ? createDocumentRoutes(documentApplication) : []),
-      createArchiveReceiptRoute(archiveApplication),
-      ...createBoardAssetRoutes(archiveApplication),
-      ...(sharing ? createSharingRoutes(sharing) : []),
+      ...(guest
+        ? []
+        : [
+            ...createHtmlPageRoutes(options.htmlPageApplication),
+            ...createWorkbookRoutes(options.workbookApplication),
+            ...createDocumentRoutes(options.documentApplication),
+          ]),
+      createArchiveReceiptRoute(options.archiveApplication),
+      ...createBoardAssetRoutes(options.archiveApplication),
+      ...createSharingRoutes(options.sharing),
     ]),
-    roomStream: features?.rooms && createRoomEventStreamRoute(features.rooms, onError),
+    roomStream: createRoomEventStreamRoute(rooms, onError),
   };
 
   return (request, response) => {

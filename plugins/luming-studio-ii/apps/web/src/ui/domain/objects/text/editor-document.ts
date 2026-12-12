@@ -77,7 +77,7 @@ export function readDocument(root: HTMLElement): DocumentText {
     starts.push(at);
     for (const run of line.runs) {
       if (run.node) {
-        records.push({ node: run.node, start: at, end: at + run.text.length });
+        records.push({ run, node: run.node, start: at, end: at + run.text.length });
       }
       at += run.text.length;
     }

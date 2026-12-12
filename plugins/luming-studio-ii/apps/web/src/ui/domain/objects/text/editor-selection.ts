@@ -1,6 +1,6 @@
 import { readDocument } from './editor-document.js';
 import { cleanText } from './editor-model.js';
-import type { DocumentText, Run, SelectionOffsets } from './editor-model.js';
+import type { DocumentText, SelectionOffsets, TextRecord } from './editor-model.js';
 
 export function selectionOffsets(
   root: HTMLElement,
@@ -70,58 +70,37 @@ export function restoreSelection(root: HTMLElement, offsets: SelectionOffsets) {
   selection?.addRange(range);
 }
 
-export function selectedRuns(
-  value: DocumentText,
-  selection: SelectionOffsets,
+export function selectedRecords(
+  { records }: DocumentText,
+  { start, end }: SelectionOffsets,
   caret?: Node | null,
-): Run[] {
-  if (selection.start === selection.end && caret) {
-    const run = value.lines.flatMap((line) => line.runs).find((run) => run.node === caret);
-    if (run) {
-      return [run];
+) {
+  const collapsed = start === end;
+  if (collapsed && caret) {
+    const focused = records.find(({ node }) => node === caret);
+    if (focused) {
+      return [focused];
     }
   }
-  const runs: Run[] = [];
-  value.lines.forEach((line, index) => {
-    let at = value.starts[index]!;
-    for (const run of line.runs) {
-      if (
-        selection.end === selection.start
-          ? at <= selection.start && at + run.text.length >= selection.start
-          : at < selection.end && at + run.text.length > selection.start
-      ) {
-        runs.push(run);
-      }
-      at += run.text.length;
-    }
-  });
 
-  return runs;
+  return records.filter((record) =>
+    collapsed
+      ? record.start <= start && record.end >= start
+      : record.start < end && record.end > start,
+  );
 }
 
-function wholeLink(value: DocumentText, run: Run, href: string) {
-  for (const [index, { runs }] of value.lines.entries()) {
-    const at = runs.indexOf(run);
-    if (at === -1) {
-      continue;
-    }
-
-    let first = at;
-    let last = at + 1;
-    while (runs[first - 1]?.href === href) {
-      first--;
-    }
-    while (runs[last]?.href === href) {
-      last++;
-    }
-
-    const start = runs
-      .slice(0, first)
-      .reduce((offset, item) => offset + item.text.length, value.starts[index]!);
-    const end = runs.slice(first, last).reduce((offset, item) => offset + item.text.length, start);
-
-    return { start, end };
+function wholeLink(records: TextRecord[], run: TextRecord, href: string) {
+  const index = records.indexOf(run);
+  let { start, end } = run;
+  for (let i = index - 1; records[i]?.end === start && records[i]?.run.href === href; i--) {
+    start = records[i]!.start;
   }
+  for (let i = index + 1; records[i]?.start === end && records[i]?.run.href === href; i++) {
+    end = records[i]!.end;
+  }
+
+  return { start, end };
 }
 
 export function selectedLink(
@@ -129,14 +108,15 @@ export function selectedLink(
   selection: SelectionOffsets,
   caret?: Node | null,
 ) {
-  const runs = selectedRuns(value, selection, caret);
-  const run = runs[0];
-  const href = run?.href;
-  if (!run || !href || !runs.every((item) => item.href === href)) {
+  const records = selectedRecords(value, selection, caret);
+  const first = records[0];
+  const href = first?.run.href;
+  if (!first || !href || !records.every(({ run }) => run.href === href)) {
     return undefined;
   }
 
-  const range = selection.start === selection.end ? wholeLink(value, run, href) : undefined;
+  const range =
+    selection.start === selection.end ? wholeLink(value.records, first, href) : undefined;
 
   return { href, selection: range ?? selection };
 }

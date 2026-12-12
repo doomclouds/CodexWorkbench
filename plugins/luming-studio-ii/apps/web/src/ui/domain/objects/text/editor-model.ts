@@ -15,10 +15,9 @@ export interface Line {
   order?: number;
   element?: HTMLElement;
 }
-export interface TextRecord {
+export interface TextRecord extends SelectionOffsets {
   node: Text;
-  start: number;
-  end: number;
+  run: Run;
 }
 export interface DocumentText {
   lines: Line[];

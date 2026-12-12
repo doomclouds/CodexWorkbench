@@ -37,11 +37,6 @@ const {
 
 const { editBoardGeometry, editObjectContent } = BoardEditService.method;
 
-export const boardSuggestionSubmitPath =
-  '/' + BoardSuggestionService.typeName + '/' + submitBoardSuggestion.name;
-export const agentSuggestionChoosePath =
-  '/' + BoardSuggestionService.typeName + '/' + chooseAgentBoardSuggestion.name;
-
 const agentChoiceIdentifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
 
 function toAgentChoiceReceipt(receipt: BoardEditReceipt) {

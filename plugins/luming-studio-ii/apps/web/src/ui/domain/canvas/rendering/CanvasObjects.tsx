@@ -5,11 +5,10 @@ import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
 import type { SectionCaptionLayout } from '../adapters/caption-metrics.js';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type {
-  CanvasObjectCapabilities,
+  CanvasContentTracking,
   CanvasGeometry,
   CanvasObjectDraft,
   CanvasObjectExtension,
-  CanvasObjectNavigation,
   CanvasObjectPayload,
   CanvasObjectViewProps,
   CanvasObjectRegistry,
@@ -39,7 +38,6 @@ interface CanvasObjectsProps {
   onObjectIntent?: CanvasProps['onObjectIntent'];
   onOpenPresentation?: CanvasProps['onOpenPresentation'];
   onClosePresentation?: CanvasProps['onClosePresentation'];
-  onObjectNavigation?: (id: string, event: CanvasObjectNavigation) => void;
   onObjectRetentionChange?: (id: string, retain: boolean) => void;
   onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   objects: readonly ProjectedCanvasObject[];
@@ -57,7 +55,6 @@ interface CanvasObjectsProps {
   sectionCaptions?: ReadonlyMap<string, SectionCaptionLayout>;
   activeZoom: CanvasObjectStore<number>;
   activeZoomIds: ReadonlySet<string>;
-  activeEmbedId?: string;
   editRequest?: { readonly id: string; readonly sequence: number };
   formatObjectRequest?: CanvasProps['formatObjectRequest'];
   viewing?: boolean;
@@ -84,7 +81,7 @@ interface CanvasRenderedObjectProps extends Omit<
   singleSelected?: boolean;
   sectionCaption?: SectionCaptionLayout;
   keepPassiveContent?: boolean;
-  embedActive?: boolean;
+  contentTracking?: CanvasContentTracking;
   canEdit?: boolean;
   canEditContent?: boolean;
 }
@@ -163,11 +160,15 @@ const minimumVideoControlWidth = 128;
 const minimumVideoControlHeight = 72;
 
 function nativeBodyActive(
-  kind: CanvasObjectDraft['kind'],
-  geometry: CanvasGeometry,
-  zoom: number,
+  { id, object: { kind }, geometry, zoom, extension }: CanvasRenderedObjectProps,
   singleSelected: boolean,
 ) {
+  if (id === undefined || extension?.capabilities.content !== 'native') {
+    return false;
+  }
+  if (!extension.View) {
+    return true;
+  }
   if (kind === 'document' || kind === 'todo') {
     return singleSelected;
   }
@@ -179,19 +180,6 @@ function nativeBodyActive(
   }
 
   return true;
-}
-
-function bodyInteraction(
-  mode: CanvasObjectCapabilities['content'],
-  draft: boolean,
-  embedActive: boolean,
-  nativeActive: boolean,
-) {
-  const embedded = mode === 'embedded';
-  const interactive = !draft && (embedded ? embedActive : mode === 'native' && nativeActive);
-  const blockedEmbed = embedded && !interactive;
-
-  return { interactive, blockedEmbed, inert: draft || blockedEmbed };
 }
 
 const ownedFrameKinds = new Set<CanvasObjectDraft['kind']>([
@@ -261,7 +249,6 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
     hidden,
     selected = false,
     singleSelected,
-    embedActive = false,
     canEdit = false,
     locked,
     editRequest,
@@ -276,7 +263,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
   const mode = extension ? extension.capabilities.content : 'passive';
   const View = extension?.View;
   const root = useRef<HTMLDivElement>(null);
-  const { embedded, revealing } = useContentTracking(root, {
+  const revealing = useContentTracking(root, {
     contentTracking,
     mode,
     geometry,
@@ -292,13 +279,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
     contentTracking,
     content != null,
   ].some(Boolean);
-  const nativeActive = !View || nativeBodyActive(object.kind, geometry, zoom, bodySelected);
-  const { interactive, blockedEmbed, inert } = bodyInteraction(
-    mode,
-    draft,
-    embedActive,
-    nativeActive,
-  );
+  const interactive = nativeBodyActive(props, bodySelected);
   const readOnly = !props.canEditContent || !onObjectIntent;
   const ownsFrame = !draft && usesOwnedFrame(object.kind, View);
   const focusedAttribute = focusedReading ? '' : undefined;
@@ -326,11 +307,9 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
       nativeSourceRequest={props.nativeSourceRequest}
       annotationActive={props.annotationActive}
       onAnnotateContent={props.onAnnotateContent}
-      contentTracking={embedded}
       onOpenPresentation={props.onOpenPresentation}
       onClosePresentation={props.onClosePresentation}
-      onObjectIntent={blockedEmbed ? undefined : onObjectIntent}
-      onObjectNavigation={interactive ? props.onObjectNavigation : undefined}
+      onObjectIntent={onObjectIntent}
       onObjectRetentionChange={props.onObjectRetentionChange}
       onObjectEditingChange={props.onObjectEditingChange}
     />
@@ -362,7 +341,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
         content={passiveBody(extension, activeContent, { object, geometry, payload, zoom }, body)}
         connectorRoute={props.connectorRoute}
         interactive={interactive}
-        inert={inert}
+        inert={draft}
         ownsFrame={ownsFrame}
         canEdit={canEdit}
         locked={locked === true}
@@ -399,9 +378,7 @@ const SubscribedCanvasObject = memo(
     const payload = useObjectSnapshot(payloads, id);
     const exactZoom = useObjectSnapshot(activeZoom, id);
     const { kind } = props.object;
-    const hasCaption =
-      props.extension?.capabilities.content === 'embedded' ||
-      (kind === 'video' && props.selected === true);
+    const hasCaption = kind === 'video' && props.selected === true;
 
     return (
       <CanvasObjectView
@@ -440,15 +417,6 @@ function allowedFormatRequest(
   }
 
   return request;
-}
-
-function canCloseObjectPresentation(
-  expanded: boolean,
-  focused: boolean,
-  viewing: boolean,
-  extension: CanvasObjectExtension | undefined,
-) {
-  return expanded || focused || (viewing && extension?.capabilities.content === 'embedded');
 }
 
 export const CanvasObjects = memo((props: CanvasObjectsProps) => {
@@ -508,7 +476,6 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
       nativeSourceId,
     ],
   );
-  const annotateEmbeds = Boolean(annotationActive && onAnnotateContent);
   const single = selection.length === 1;
   const formatRequest =
     single && selectedIds.has(formatObjectRequest?.id ?? '') ? formatObjectRequest : undefined;
@@ -518,7 +485,6 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
     return {
       hidden,
       viewing: Boolean(viewing && !hidden),
-      embedActive: !hidden && (viewing || id === props.activeEmbedId || annotateEmbeds),
       zoom: hidden ? (props.backgroundZoom ?? zoom) : zoom,
     };
   }
@@ -571,12 +537,7 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
         contentTracking={contentTracking.get(id)}
         onObjectIntent={props.canWriteObject(kind) ? props.onObjectIntent : undefined}
         onOpenPresentation={props.onOpenPresentation}
-        onClosePresentation={
-          canCloseObjectPresentation(expanded, focused, objectView.viewing, extension)
-            ? props.onClosePresentation
-            : undefined
-        }
-        onObjectNavigation={props.onObjectNavigation}
+        onClosePresentation={expanded || focused ? props.onClosePresentation : undefined}
         onObjectRetentionChange={props.onObjectRetentionChange}
         onObjectEditingChange={props.onObjectEditingChange}
       />

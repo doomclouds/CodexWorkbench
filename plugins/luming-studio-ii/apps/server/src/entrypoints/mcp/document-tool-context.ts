@@ -8,21 +8,20 @@ import {
   type DocumentContent,
 } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import { z } from 'zod';
+import { studioId, decimalRevision } from './artifact-tool-input.js';
 import { readDocumentSnapshot } from './document-tool.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import { type ModelRequest } from './model-tool.js';
 import { readWorkbookContext } from './workbook-tool-context.js';
 
-const documentIdInput = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-const documentRevision = z.string().regex(/^(?:0|[1-9][0-9]{0,19})$/u);
 const blockId = z.string().regex(/^[\p{L}\p{N}_-]{1,128}$/u);
 const characterOffset = z.number().int().min(0);
 const markdownBytes = 32 * 1024;
 const encoder = new TextEncoder();
 
 export const documentContextSchema = z.strictObject({
-  documentId: documentIdInput.describe('独立文档 ID。可用 artifact_list 查找。'),
-  revision: documentRevision.optional().describe('文档保存版次，使用十进制字符串。'),
+  documentId: studioId.describe('独立文档 ID。可用 artifact_list 查找。'),
+  revision: decimalRevision.optional().describe('文档保存版次，使用十进制字符串。'),
   blockIds: z.array(blockId).min(1).max(50).optional().describe('指定一个或多个完整正文块。'),
   sectionId: blockId.optional().describe('读取指定标题及其下属内容，至下一个同级或上级标题前。'),
   taskId: blockId.optional().describe('读取指定任务及该任务引用的正文块。'),

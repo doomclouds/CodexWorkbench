@@ -1,16 +1,6 @@
-import { Lightbulb } from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
-import type { ReactNode, Ref } from 'react';
 import type { BoardEditReceipt } from '../../data/whiteboard/index.js';
-import { OperationNotice } from '../../ui/base/index.js';
 import { Canvas, type CanvasProps, type CanvasViewport } from '../../ui/domain/canvas/index.js';
-import {
-  BoardDocumentChrome,
-  BoardHeader,
-  type BoardHeaderProps,
-  type BoardHeaderStatus,
-} from './BoardChrome.js';
-import { EditNotice } from './WorkspaceNotices.js';
 import { GeometryToolbar, type GeometryToolbarProps } from './GeometryToolbar.js';
 import type {
   BoardFeedbackFrame,
@@ -21,16 +11,9 @@ import type {
   BoardSuggestionListFrame,
   WhiteboardEditorFeatures,
 } from './board-features.js';
-import type { useGeometryEdits } from './geometry-session.js';
-import type { useMoveSession } from './move-session.js';
-import type { useContentEdits } from './use-content-edits.js';
 import { useViewportFeed } from './viewport-feed.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
 
-type BoardAnchorAction = (trigger: HTMLButtonElement) => void;
-type WorkspaceMove = ReturnType<typeof useMoveSession>;
-type WorkspaceGeometry = ReturnType<typeof useGeometryEdits>;
-type ContentNotice = ReturnType<ReturnType<typeof useContentEdits>['getNotice']>;
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 
 interface WorkspaceCanvasProps {
@@ -132,138 +115,6 @@ export function WorkspaceCanvas({ viewOnly, annotating, input }: WorkspaceCanvas
       selectionActions={selectionActions}
       onContextMenu={contextMenu && callbacks.onContextMenu}
     />
-  );
-}
-
-interface WorkspaceHeaderProps extends Omit<
-  BoardHeaderProps,
-  'status' | 'participants' | 'canManage'
-> {
-  readonly watching: boolean;
-  readonly documentReading: boolean;
-  readonly historyPreview: boolean;
-  readonly suggestionsOpen: boolean;
-  readonly writeAccess: boolean;
-  readonly room?: {
-    readonly connection?: 'connecting' | 'reconnecting';
-    readonly participants: ReactNode;
-  };
-  readonly trashed?: boolean;
-  readonly moving: boolean;
-  readonly move: WorkspaceMove;
-  readonly geometry: WorkspaceGeometry;
-  readonly notice: ContentNotice;
-  readonly readNotices: ReactNode;
-  readonly suggestionTrigger: Ref<HTMLButtonElement>;
-  readonly onOpenSuggestions?: BoardAnchorAction;
-}
-
-function boardStatus({
-  room,
-  writeAccess,
-  moving,
-  geometry,
-  move,
-}: WorkspaceHeaderProps): BoardHeaderStatus {
-  if (room?.connection) {
-    return room.connection;
-  }
-  if (!writeAccess) {
-    return 'readonly';
-  }
-
-  const { kind } = geometry.hasPendingEdit && !moving ? geometry.state : move.state;
-  switch (kind) {
-    case 'saving':
-    case 'checking':
-      return kind;
-    case 'saved':
-    case 'idle':
-      return 'saved';
-    case 'conflict':
-    case 'rejected':
-    case 'unknown':
-      return 'save-issue';
-  }
-}
-
-function headerParticipants({
-  room,
-  suggestionsOpen,
-  suggestionTrigger,
-  onOpenSuggestions,
-}: WorkspaceHeaderProps) {
-  return (
-    <>
-      {room?.participants}
-      {onOpenSuggestions && (
-        <button
-          ref={suggestionTrigger}
-          type="button"
-          className="whiteboard-chrome__action"
-          aria-label="私人建议"
-          aria-haspopup="dialog"
-          aria-expanded={suggestionsOpen}
-          title="私人建议"
-          onClick={(event) => onOpenSuggestions(event.currentTarget)}
-        >
-          <Lightbulb size={18} aria-hidden="true" />
-        </button>
-      )}
-    </>
-  );
-}
-
-export function WorkspaceHeader(props: WorkspaceHeaderProps) {
-  const { watching, documentReading, historyPreview, move, geometry, notice, readNotices } = props;
-
-  const feedback = {
-    onToggleFeedback: props.onToggleFeedback,
-    feedbackOpen: props.feedbackOpen,
-    annotationActive: props.annotationActive,
-    unresolvedFeedback: props.unresolvedFeedback,
-    onToggleAnnotation: props.onToggleAnnotation,
-  };
-
-  if (documentReading) {
-    return <BoardDocumentChrome {...feedback} />;
-  }
-
-  return (
-    <div hidden={watching}>
-      <BoardHeader
-        {...feedback}
-        title={props.title}
-        onBack={props.onBack}
-        theme={props.theme}
-        onOpenHistory={props.onOpenHistory}
-        historyOpen={props.historyOpen}
-        shareOpen={props.shareOpen}
-        lanSharing={props.lanSharing}
-        consumeShareEntry={props.consumeShareEntry}
-        canManage={
-          (props.trashed || props.writeAccess) && Boolean(props.onBack || props.titleEditor)
-        }
-        titleEditor={historyPreview ? undefined : props.titleEditor}
-        status={boardStatus(props)}
-        participants={headerParticipants(props)}
-        onOpenShare={historyPreview ? undefined : props.onOpenShare}
-        onToggleAnnotation={historyPreview ? undefined : props.onToggleAnnotation}
-      />
-      <div className="whiteboard-editor__notices" role="region" aria-label="操作通知">
-        <EditNotice controls={move} />
-        <EditNotice controls={geometry} />
-        {notice && (
-          <OperationNotice
-            id="whiteboard-content-unknown"
-            level="warning"
-            message={notice.message}
-            actions={[{ id: 'retry-content', label: '重试原保存', onActivate: notice.retry }]}
-          />
-        )}
-        {readNotices}
-      </div>
-    </div>
   );
 }
 

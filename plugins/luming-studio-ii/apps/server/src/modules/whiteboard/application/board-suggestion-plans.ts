@@ -80,13 +80,6 @@ export function normalizeOptions(
   }));
 }
 
-export function operationFitsSource(
-  request: BoardSuggestionOperation,
-  sourceIds: ReadonlySet<string>,
-): boolean {
-  return scopedOperationTargets(request)?.every((id) => sourceIds.has(id)) === true;
-}
-
 export function scopedOperationTargets(
   request: BoardSuggestionOperation,
 ): readonly string[] | undefined {
@@ -131,35 +124,6 @@ export function suggestionWrittenIds(changes: BoardChanges): readonly string[] {
   ];
 }
 
-function changesFitSource(changes: BoardChanges, sourceIds: ReadonlySet<string>): boolean {
-  return suggestionWrittenIds(changes).every((id) => sourceIds.has(id));
-}
-
-function planScopedSuggestion(
-  reader: BoardEditPlanningReader,
-  board: BoardHeader,
-  request: BoardSuggestionOperation,
-  sourceIds: ReadonlySet<string>,
-  authorizeChanges?: SuggestionChangeGuard,
-): BoardEditDecision {
-  if (!operationFitsSource(request, sourceIds)) {
-    return { kind: 'rejected', reason: 'forbidden' };
-  }
-
-  const decision = planSuggestion(reader, board, request);
-  if (decision.kind !== 'changes') {
-    return decision;
-  }
-
-  const withinSource = changesFitSource(decision, sourceIds);
-  const authorized = authorizeChanges?.(reader, decision);
-  if (!withinSource || authorized === false) {
-    return { kind: 'rejected', reason: 'forbidden' };
-  }
-
-  return decision;
-}
-
 export function lexicalJson(value: unknown): string {
   return JSON.stringify(value, (_key, child: unknown) =>
     typeof child === 'bigint' ? child.toString() : child,
@@ -178,34 +142,44 @@ export function planSuggestionOption(
   decodeEdit: DecodeBoardSuggestionEdit,
   authorizeChanges?: SuggestionChangeGuard,
 ): BoardEditDecision {
-  if (!option.additionalEdits?.length) {
-    return planScopedSuggestion(
-      reader,
-      board,
-      decodeEdit(option.edit),
-      sourceIds,
-      authorizeChanges,
-    );
-  }
+  function plan(
+    active: BoardEditPlanningReader,
+    edit: BoardSuggestionOptionDraft['edit'],
+  ): BoardEditDecision {
+    const request = decodeEdit(edit);
+    if (!scopedOperationTargets(request)?.every((id) => sourceIds.has(id))) {
+      return { kind: 'rejected', reason: 'forbidden' };
+    }
 
-  const staged = createSuggestionOverlay(reader, board.boardId, true);
-  for (const edit of [option.edit, ...option.additionalEdits]) {
-    const decision = planScopedSuggestion(
-      staged.reader,
-      board,
-      decodeEdit(edit),
-      sourceIds,
-      authorizeChanges,
-    );
-
+    const decision = planSuggestion(active, board, request);
     if (decision.kind !== 'changes') {
       return decision;
     }
 
-    staged.stage(decision);
+    const withinSource = suggestionWrittenIds(decision).every((id) => sourceIds.has(id));
+    const authorized = authorizeChanges?.(active, decision);
+    if (!withinSource || authorized === false) {
+      return { kind: 'rejected', reason: 'forbidden' };
+    }
+
+    return decision;
   }
 
-  return staged.changes();
+  if (!option.additionalEdits?.length) {
+    return plan(reader, option.edit);
+  }
+
+  const overlay = createSuggestionOverlay(reader, board.boardId, true);
+  for (const edit of [option.edit, ...option.additionalEdits]) {
+    const decision = plan(overlay.reader, edit);
+    if (decision.kind !== 'changes') {
+      return decision;
+    }
+
+    overlay.stage(decision);
+  }
+
+  return overlay.changes();
 }
 
 export function publicSuggestion(proposal: StoredBoardSuggestion): BoardSuggestion {

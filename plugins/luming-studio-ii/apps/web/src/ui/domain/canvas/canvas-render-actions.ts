@@ -1,10 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type {
-  CanvasObjectKind,
-  CanvasObjectNavigation,
-  CanvasObjectReceipt,
-  CanvasProps,
-} from './contracts.js';
+import type { CanvasObjectKind, CanvasObjectReceipt, CanvasProps } from './contracts.js';
 import { sameIds } from './selection/index.js';
 
 function useCommittedCallback<Args extends unknown[], Result>(
@@ -24,11 +19,7 @@ function useCommittedCallback<Args extends unknown[], Result>(
 const ignore = () => undefined;
 const unavailable = (): CanvasObjectReceipt => ({ ok: false, message: '当前对象不可编辑。' });
 
-export function useCanvasRenderActions(
-  props: CanvasProps,
-  navigate: (id: string, event: CanvasObjectNavigation) => void,
-) {
-  const onObjectNavigation = useCommittedCallback(navigate, ignore);
+export function useCanvasRenderActions(props: CanvasProps) {
   const onObjectIntent = useCommittedCallback(props.onObjectIntent, unavailable);
   const onAnnotateContent = useCommittedCallback(props.onAnnotateContent, ignore);
   const onOpenPresentation = useCommittedCallback(props.onOpenPresentation, ignore);
@@ -48,7 +39,6 @@ export function useCanvasRenderActions(
   const canWriteObject = useCallback((kind: CanvasObjectKind) => allowed.includes(kind), [allowed]);
 
   return {
-    onObjectNavigation,
     onObjectIntent,
     onAnnotateContent,
     onOpenPresentation,

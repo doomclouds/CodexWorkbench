@@ -13,12 +13,9 @@ import type {
   BoardRoomTimerAction,
 } from './contracts.js';
 import { writeRoomGesture } from './room-gesture.js';
-import { readRoomEvent, readServerTime, readTimerReceipt } from './decoding/room-message.js';
+import { readRoomEvent, readTimerReply } from './decoding/room-message.js';
 
-interface EventCursor {
-  readonly instanceId: string;
-  readonly sequence: bigint;
-}
+type EventCursor = Pick<BoardRoomEvent, 'instanceId' | 'sequence'>;
 
 type ReadEvents = (
   cursor: EventCursor | undefined,
@@ -108,28 +105,18 @@ export function createBoardRoomService(
       return result.accepted;
     },
     async changeTimer(boardId, { commandId, expectedVersion, action }, signal) {
-      const { receipt, serverTimeUnixMs } = await request(
+      const reply = await request(
         methods.changeBoardTimer,
         { boardId, commandId, expectedVersion, action: writeTimerAction(action) },
         signal,
       );
 
-      return {
-        receipt: readTimerReceipt(receipt, boardId, commandId),
-        serverTimeUnixMs: readServerTime(serverTimeUnixMs),
-      };
+      return readTimerReply(reply, boardId, commandId);
     },
     async getTimerReceipt(boardId, commandId, signal) {
-      const { receipt, serverTimeUnixMs } = await request(
-        methods.getBoardTimerReceipt,
-        { boardId, commandId },
-        signal,
-      );
+      const reply = await request(methods.getBoardTimerReceipt, { boardId, commandId }, signal);
 
-      return {
-        receipt: readTimerReceipt(receipt, boardId, commandId),
-        serverTimeUnixMs: readServerTime(serverTimeUnixMs),
-      };
+      return readTimerReply(reply, boardId, commandId);
     },
     async releaseAgentWorkspace(boardId, { agentId, taskId, generation }, signal) {
       const result = await request(

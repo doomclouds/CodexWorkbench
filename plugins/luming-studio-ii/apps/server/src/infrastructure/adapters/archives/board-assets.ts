@@ -18,6 +18,9 @@ export type SuggestionAssetReferenceCheck = (
   source: string,
 ) => boolean;
 
+const assetMetadata =
+  'SELECT asset_id, mime_type, length(bytes) AS byte_length FROM board_archive_assets';
+
 function assetSource(boardId: string, assetId: string): string {
   return '/studio-archive-assets/' + boardId + '/' + assetId;
 }
@@ -61,8 +64,7 @@ export function listBoardAssets(
 
   const rows = connection
     .prepare(`
-    SELECT asset_id, mime_type, length(bytes) AS byte_length
-    FROM board_archive_assets
+    ${assetMetadata}
     WHERE board_id = ? AND asset_id > ?
     ORDER BY asset_id
     LIMIT ?
@@ -76,9 +78,7 @@ export function listBoardAssets(
 function readRemoved(connection: SqliteConnection, boardId: string, assetId: string): boolean {
   return (
     connection
-      .prepare(`
-    SELECT 1 FROM board_removed_assets WHERE board_id = ? AND asset_id = ?
-  `)
+      .prepare('SELECT 1 FROM board_removed_assets WHERE board_id=? AND asset_id=?')
       .get(boardId, assetId) !== undefined
   );
 }
@@ -99,15 +99,15 @@ export function importBoardAsset(
     .prepare('SELECT signature FROM board_asset_imports WHERE board_id = ? AND asset_id = ?')
     .get(boardId, assetId);
 
-  if (prior && prior.signature !== signature) {
+  const conflict = prior
+    ? prior.signature !== signature
+    : readRemoved(connection, boardId, assetId);
+
+  if (conflict) {
     return { kind: 'rejected', reason: 'commandIdReuse' };
   }
 
   if (!prior) {
-    if (readRemoved(connection, boardId, assetId)) {
-      return { kind: 'rejected', reason: 'commandIdReuse' };
-    }
-
     const inserted = connection
       .prepare(`
         INSERT INTO board_archive_assets (board_id, asset_id, mime_type, bytes)
@@ -127,8 +127,7 @@ export function importBoardAsset(
 
   const existing = connection
     .prepare(`
-    SELECT asset_id, mime_type, length(bytes) AS byte_length
-    FROM board_archive_assets
+    ${assetMetadata}
     WHERE board_id = ? AND asset_id = ?
   `)
     .get(boardId, assetId);

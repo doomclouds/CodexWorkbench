@@ -24,40 +24,36 @@ function encodeContent(
   }
 }
 
-function encodeTarget(target: FeedbackTarget): MessageInitShape<typeof FeedbackAnchorTargetSchema> {
+function encodeTarget(
+  target: FeedbackTarget,
+): MessageInitShape<typeof FeedbackAnchorTargetSchema>['target'] {
   if (target.kind === 'board') {
-    return { target: { case: 'boardPoint', value: target.point } };
+    return { case: 'boardPoint', value: target.point };
   }
 
   if (target.kind === 'selection') {
     const { point, bounds, objects, expectedBoardRevision } = target;
 
     return {
-      target: {
-        case: 'selection',
-        value: { point, bounds, objects: [...objects], expectedBoardRevision },
-      },
+      case: 'selection',
+      value: { point, bounds, objects: [...objects], expectedBoardRevision },
     };
   }
 
   const { objectId, u, v, geometryVersion } = target;
-  if (target.kind === 'content') {
-    return {
-      target: {
-        case: 'contentPoint',
-        value: {
-          objectId,
-          u,
-          v,
-          geometryVersion,
-          payloadVersion: target.payloadVersion,
-          content: encodeContent(target.content),
-        },
-      },
-    };
+  const position = { objectId, u, v, geometryVersion };
+  if (target.kind !== 'content') {
+    return { case: 'objectPoint', value: position };
   }
 
-  return { target: { case: 'objectPoint', value: { objectId, u, v, geometryVersion } } };
+  return {
+    case: 'contentPoint',
+    value: {
+      ...position,
+      payloadVersion: target.payloadVersion,
+      content: encodeContent(target.content),
+    },
+  };
 }
 
 function encodeOperation(operation: FeedbackOperation): SentOperation {
@@ -65,7 +61,7 @@ function encodeOperation(operation: FeedbackOperation): SentOperation {
     case 'create':
       return {
         case: 'create',
-        value: { anchor: encodeTarget(operation.anchor), text: operation.text },
+        value: { anchor: { target: encodeTarget(operation.anchor) }, text: operation.text },
       };
     case 'reply':
       return { case: 'reply', value: { threadId: operation.threadId, text: operation.text } };

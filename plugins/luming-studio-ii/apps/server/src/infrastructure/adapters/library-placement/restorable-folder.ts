@@ -1,5 +1,30 @@
-import type { CatalogWorkKind } from '../../../modules/catalog/domain/index.js';
+import type { CatalogEntryChange, CatalogWorkKind } from '../../../modules/catalog/domain/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
+import { moveTarget } from './projects.js';
+
+type ContentKind = Exclude<CatalogWorkKind, 'board'>;
+
+function contentSource(kind: ContentKind, from: string, id: string) {
+  const individualTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='${kind}' AND bw.work_id=${id} AND bw.inherited=1)`;
+
+  const placement = `SELECT p.folder_id ${from} WHERE p.owner_actor_id=? AND ${id}=?`;
+
+  return {
+    from,
+    id,
+    individualTrash,
+    placement,
+    activePlacement: `${placement} AND p.trashed_at_millis IS NULL`,
+    visiblePlacement: `${placement} AND (p.trashed_at_millis IS NULL OR ${individualTrash})`,
+  };
+}
+
+export const contentSources = {
+  htmlPage: contentSource('htmlPage', 'FROM html_pages AS p', 'p.page_id'),
+  workbook: contentSource('workbook', 'FROM workbooks AS p', 'p.workbook_id'),
+  document: contentSource('document', 'FROM documents AS p', 'p.document_id'),
+} as const;
 
 export function folderAfterPurge(db: SqliteConnection, actorId: string, folderId?: string) {
   if (folderId === undefined) {
@@ -56,7 +81,28 @@ export function inheritedTrash(
   );
 }
 
-type EntryChangeKind = FolderChange['kind'] | 'title' | 'pinned' | 'purge';
+export function entryDestination(
+  db: SqliteConnection,
+  actorId: string,
+  currentFolder: string | undefined,
+  change: CatalogEntryChange,
+) {
+  if (change.kind === 'move') {
+    return folderExists(db, actorId, change.folderId ?? change.projectId)
+      ? moveTarget(db, actorId, currentFolder, change.folderId, change.projectId)
+      : undefined;
+  }
+
+  if (change.kind === 'restore') {
+    const folderId = folderAfterPurge(db, actorId, currentFolder);
+
+    return folderExists(db, actorId, folderId) ? { folderId } : undefined;
+  }
+
+  return { folderId: currentFolder };
+}
+
+type EntryChangeKind = CatalogEntryChange['kind'];
 
 export function allowsEntryChange(kind: EntryChangeKind, trashed: boolean) {
   return trashed === (kind === 'restore' || kind === 'purge');

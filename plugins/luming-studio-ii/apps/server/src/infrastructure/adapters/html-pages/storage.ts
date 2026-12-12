@@ -1,7 +1,6 @@
 import { readPlacement } from '../library-placement/index.js';
 import type {
   HtmlPageEntry,
-  HtmlPageRevision,
   HtmlPageRevisionPage,
   HtmlPageSnapshot,
 } from '../../../modules/html-pages/ports/index.js';
@@ -88,7 +87,7 @@ export function readTrashedFolderHtmlPages(
   }));
 }
 
-export function findPage(
+export function activePage(
   connection: SqliteConnection,
   actorId: string,
   pageId: string,
@@ -98,13 +97,10 @@ export function findPage(
     return;
   }
 
-  return {
-    ...page,
-    entry: {
-      ...page.entry,
-      ...readPlacement(connection, actorId, 'htmlPage', pageId, page.entry.folderId),
-    },
-  };
+  const placement = readPlacement(connection, actorId, 'htmlPage', pageId, page.entry.folderId);
+  return page.trashedAtMillis === null
+    ? { ...page, entry: { ...page.entry, ...placement } }
+    : undefined;
 }
 
 export function readRevision(
@@ -139,8 +135,8 @@ export function getPage(
   pageId: string,
   revision?: bigint,
 ): HtmlPageSnapshot | undefined {
-  const page = findPage(connection, actorId, pageId);
-  if (!page || page.trashedAtMillis !== null) {
+  const page = activePage(connection, actorId, pageId);
+  if (!page) {
     return;
   }
 
@@ -160,13 +156,6 @@ export function getPage(
       };
 }
 
-function readRevisionSummary(row: Record<string, unknown>): HtmlPageRevision {
-  return {
-    revision: unsignedInteger(row.revision),
-    updatedAtMillis: unsignedInteger(row.updated_at_millis),
-  };
-}
-
 export function listPageRevisions(
   connection: SqliteConnection,
   actorId: string,
@@ -174,8 +163,7 @@ export function listPageRevisions(
   beforeRevision: bigint | undefined,
   pageSize: number,
 ): HtmlPageRevisionPage | undefined {
-  const page = findPage(connection, actorId, pageId);
-  if (!page || page.trashedAtMillis !== null) {
+  if (!activePage(connection, actorId, pageId)) {
     return;
   }
 
@@ -186,7 +174,11 @@ export function listPageRevisions(
   );
   query.setReadBigInts(true);
   const entries = query.all(pageId, beforeRevision ?? null, beforeRevision ?? null, pageSize + 1);
-  const revisions = entries.slice(0, pageSize).map(readRevisionSummary);
+  const revisions = entries.slice(0, pageSize).map((row) => ({
+    revision: unsignedInteger(row.revision),
+    updatedAtMillis: unsignedInteger(row.updated_at_millis),
+  }));
+
   return {
     revisions,
     nextBeforeRevision: entries.length > pageSize ? revisions.at(-1)?.revision : undefined,

@@ -38,7 +38,6 @@ const palettes = {
   text: [...inkColors, ['白色', '#FFFFFF', '#FFFFFF']],
 } as const;
 
-type Theme = 'light' | 'dark';
 type PaletteKind = keyof typeof palettes;
 
 interface FormatPopoverProps {
@@ -117,7 +116,6 @@ export function FormatPopover({
 interface FormatPaletteProps {
   readonly kind: PaletteKind;
   readonly value?: string;
-  readonly theme?: Theme;
   readonly onSelect: (color: string, rememberColor?: string) => void;
   readonly shared?: {
     readonly colors: readonly string[];
@@ -204,21 +202,9 @@ function CustomColor({ value, onSelect, onClose, disabled }: CustomColorProps) {
   );
 }
 
-function displayColor(light: string, dark: string, theme: Theme | undefined) {
-  if (theme === 'light') {
-    return light;
-  }
-  if (theme === 'dark') {
-    return dark;
-  }
-
-  return 'light-dark(' + light + ', ' + dark + ')';
-}
-
 export function FormatPalette({
   kind,
   value,
-  theme,
   onSelect,
   onClear,
   disabled,
@@ -257,7 +243,7 @@ export function FormatPalette({
           title={name}
           aria-pressed={current === light}
           disabled={disabled}
-          style={{ background: kind === 'text' ? light : displayColor(light, dark, theme) }}
+          style={{ background: kind === 'text' ? light : `light-dark(${light}, ${dark})` }}
           onClick={() => onSelect(light)}
         >
           {current === light && <Check size={13} />}

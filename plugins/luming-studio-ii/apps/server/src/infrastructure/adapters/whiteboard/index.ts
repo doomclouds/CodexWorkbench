@@ -13,12 +13,7 @@ import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { isTrashedBoardOwner, readBoardAccess } from '../authorization/index.js';
 import { readBackupDetails, readBackupMetadata } from './board-backup-metadata.js';
 import { readBoardCustomColors } from './board-custom-colors.js';
-import {
-  advanceBoardRevision,
-  applyBoardChanges,
-  boardEditSchema,
-  hasUsedObjectId,
-} from './board-edit-storage.js';
+import { applyBoardChanges, boardEditSchema, hasUsedObjectId } from './board-edit-storage.js';
 import {
   readReceipt,
   saveReceipt,
@@ -26,19 +21,20 @@ import {
   saveEditReceipt,
 } from './board-edit-receipts.js';
 import {
+  advanceBoardRevision,
   initializeBoardHistory,
   publishBoardVersion,
   readBoardVersion,
   readBoardVersions,
   readRetiredVersionIds,
   readVersionObjects,
-  readVersionPayloadByteSize,
-  readVersionPayloads,
-  recordObjectHistory,
+  readPayloadByteSize,
+  readPayloads,
+  recordHistory,
 } from './board-history-storage.js';
 import { decodeSceneObject } from './board-object-storage.js';
 import { parseStoredObjectPayload } from '../payload-codec/index.js';
-import { decodePayload, decodePayloadRow, storedText, storedVersion } from './stored-values.js';
+import { decodePayload, storedText, storedVersion } from './stored-values.js';
 import { detachRetiredObjects, readRetiredIds, retiredKinds } from './retired-objects.js';
 import { whiteboardSchema } from './whiteboard-schema.js';
 import {
@@ -173,48 +169,6 @@ function readBoard(connection: SqliteConnection, boardId: string): BoardHeader |
   };
 }
 
-function readPayloads(
-  connection: SqliteConnection,
-  boardId: string,
-  objectIds: readonly string[],
-): PayloadRecord[] {
-  if (objectIds.length === 0) {
-    return [];
-  }
-
-  const query = connection.prepare(`
-    SELECT object_id, payload_version, body_kind, body_json
-    FROM object_payloads
-    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
-  `);
-  query.setReadBigInts(true);
-
-  return query.all(boardId, JSON.stringify(objectIds)).map(decodePayloadRow);
-}
-
-function readPayloadByteSize(
-  connection: SqliteConnection,
-  boardId: string,
-  objectIds: readonly string[],
-  revision?: bigint,
-): bigint {
-  if (revision !== undefined) {
-    return readVersionPayloadByteSize(connection, boardId, revision, objectIds);
-  }
-  if (objectIds.length === 0) {
-    return 0n;
-  }
-
-  const query = connection.prepare(`
-    SELECT coalesce(sum(octet_length(body_json)), 0) AS total_bytes
-    FROM object_payloads
-    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
-  `);
-  query.setReadBigInts(true);
-
-  return storedVersion(query.get(boardId, JSON.stringify(objectIds))?.total_bytes, 'total_bytes');
-}
-
 function readBackupAsset(
   connection: SqliteConnection,
   boardId: string,
@@ -275,7 +229,7 @@ function saveGeometry(
   boardId: string,
   objects: readonly BoardObject[],
 ): void {
-  recordObjectHistory(
+  recordHistory(
     connection,
     boardId,
     objects.map(({ objectId }) => objectId),
@@ -313,13 +267,12 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
 
       return access && { canEdit: access.canEdit, isOwner: access.isOwner };
     },
-    isTrashedOwner: (boardId, actorId) => isTrashedBoardOwner(connection, boardId, actorId),
-    getBoard: (boardId) => readBoard(connection, boardId),
-    getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
-    getBackupMetadata: (boardId, actorId) => readBackupMetadata(connection, boardId, actorId),
-    getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
-    getBackupAsset: (boardId, assetId, maximumBytes) =>
-      readBackupAsset(connection, boardId, assetId, maximumBytes),
+    isTrashedOwner: isTrashedBoardOwner.bind(null, connection),
+    getBoard: readBoard.bind(null, connection),
+    getBoardCustomColors: readBoardCustomColors.bind(null, connection),
+    getBackupMetadata: readBackupMetadata.bind(null, connection),
+    getBackupDetails: readBackupDetails.bind(null, connection),
+    getBackupAsset: readBackupAsset.bind(null, connection),
     listObjects: (boardId, limit) =>
       limit === undefined
         ? readObjects(connection, boardId, listScene, boardId)
@@ -329,24 +282,19 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
         ? []
         : readObjects(connection, boardId, listTargets, JSON.stringify(objectIds), boardId),
     getPayloads: (boardId, objectIds) => readPayloads(connection, boardId, objectIds),
-    payloadByteSize: (boardId, ids, revision) =>
-      readPayloadByteSize(connection, boardId, ids, revision),
-    getExportAsset: (boardId, assetId, maximumBytes) =>
-      readExportAsset(connection, boardId, assetId, maximumBytes),
-    getReceipt: (boardId, actorId, commandId) =>
-      readReceipt(connection, boardId, actorId, commandId),
-    getEditReceipt: (boardId, actorId, commandId) =>
-      readEditReceipt(connection, boardId, actorId, commandId),
+    payloadByteSize: readPayloadByteSize.bind(null, connection),
+    getExportAsset: readExportAsset.bind(null, connection),
+    getReceipt: readReceipt.bind(null, connection),
+    getEditReceipt: readEditReceipt.bind(null, connection),
     listVersions: (boardId, before, limit) =>
       readBoardVersions(connection, boardId, before, limit, ownerDisplayName),
     getVersion: (boardId, revision) =>
       readBoardVersion(connection, boardId, revision, ownerDisplayName),
-    listVersionObjects: (boardId, revision, objectIds) =>
-      readVersionObjects(connection, boardId, revision, objectIds),
+    listVersionObjects: readVersionObjects.bind(null, connection),
     hasRetiredObjectsAt: (boardId, revision, ids) =>
       ids.length > 0 && readRetiredVersionIds(connection, boardId, revision, ids).size > 0,
     getVersionPayloads: (boardId, revision, objectIds) =>
-      readVersionPayloads(connection, boardId, revision, objectIds),
+      readPayloads(connection, boardId, objectIds, revision),
   };
 }
 
@@ -395,8 +343,8 @@ function createPlanningReader(
       readObjects(connection, boardId, listGroup, boardId, groupId),
     listChildObjects: (boardId, parentId) =>
       readObjects(connection, boardId, listChildren, boardId, parentId),
-    hasUsedObjectId: (boardId, objectId) => hasUsedObjectId(connection, boardId, objectId),
-    listRelatedConnectors: (boardId, ids) => readRelatedConnectors(connection, boardId, ids),
+    hasUsedObjectId: hasUsedObjectId.bind(null, connection),
+    listRelatedConnectors: readRelatedConnectors.bind(null, connection),
   };
 }
 
@@ -408,7 +356,7 @@ function createWriter(
 
   return {
     ...reader,
-    saveGeometry: (boardId, objects) => saveGeometry(connection, boardId, objects),
+    saveGeometry: saveGeometry.bind(null, connection),
     advanceBoardRevision(boardId, commit) {
       const before = commit ? readBoard(connection, boardId) : undefined;
       const revision = advanceBoardRevision(connection, boardId);
@@ -419,7 +367,7 @@ function createWriter(
 
       return revision;
     },
-    saveReceipt: (actorId, stored) => saveReceipt(connection, actorId, stored),
+    saveReceipt: saveReceipt.bind(null, connection),
     applyBoardChanges(board, changes, commit) {
       const outcome = applyBoardChanges(connection, board, changes, commit, (ids) =>
         reader.getObjects(board.boardId, ids),
@@ -431,7 +379,7 @@ function createWriter(
 
       return outcome;
     },
-    saveEditReceipt: (actorId, stored) => saveEditReceipt(connection, actorId, stored),
+    saveEditReceipt: saveEditReceipt.bind(null, connection),
   };
 }
 

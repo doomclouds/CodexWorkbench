@@ -1,5 +1,3 @@
-import { createRequest } from '../rpc/unary.js';
-import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import {
   BoardHistoryService as wireService,
   BoardVersionActorKind,
@@ -14,7 +12,7 @@ import {
   readBrowserVectorFile,
   readExportFile,
   readExportRejection,
-  wireFormats,
+  formats,
   writeExportScope,
   type ExportBoardFile,
   type ExportBoardFormat,
@@ -22,19 +20,21 @@ import {
   type ExportBoardScope,
   type RenderBrowserVectorExport,
 } from './export.js';
-import { readBoardEditReceipt } from './protocol/edit-receipt.js';
+import { createEditRequests } from './edits.js';
 import { readPayloads } from './protocol/payload.js';
 import { readScene } from './protocol/scene.js';
-import { matchIdentity, requireField } from './protocol/values.js';
+import { enumNames, matchIdentity, requireField } from './protocol/values.js';
 
-type HistoryVersionKind =
-  | 'baseline'
-  | 'geometry'
-  | 'content'
-  | 'image'
-  | 'restore'
-  | 'trash'
-  | 'restoreTrash';
+const versionCodes = {
+  baseline: BoardVersionKind.BASELINE,
+  geometry: BoardVersionKind.GEOMETRY,
+  content: BoardVersionKind.CONTENT,
+  image: BoardVersionKind.IMAGE,
+  restore: BoardVersionKind.RESTORE,
+  trash: BoardVersionKind.TRASH,
+  restoreTrash: BoardVersionKind.RESTORE_TRASH,
+};
+const versionKinds = enumNames(versionCodes);
 
 export interface BoardHistoryVersion {
   readonly revision: bigint;
@@ -43,7 +43,7 @@ export interface BoardHistoryVersion {
   readonly actorId?: string;
   readonly actorKind?: 'agent';
   readonly actorName?: string;
-  readonly kind: HistoryVersionKind;
+  readonly kind: keyof typeof versionCodes;
   readonly changedObjectCount: number;
   readonly sourceRevision?: bigint;
 }
@@ -102,15 +102,6 @@ export interface BoardHistoryService {
   ): Promise<BoardHistoryExportResult>;
 }
 
-const versionKinds = new Map<BoardVersionKind, HistoryVersionKind>([
-  [BoardVersionKind.BASELINE, 'baseline'],
-  [BoardVersionKind.GEOMETRY, 'geometry'],
-  [BoardVersionKind.CONTENT, 'content'],
-  [BoardVersionKind.IMAGE, 'image'],
-  [BoardVersionKind.RESTORE, 'restore'],
-  [BoardVersionKind.TRASH, 'trash'],
-  [BoardVersionKind.RESTORE_TRASH, 'restoreTrash'],
-]);
 const pageSize = 30;
 const maxDateMillis = 8_640_000_000_000_000n;
 
@@ -125,27 +116,17 @@ function readSavedAt(value: bigint | undefined): number | undefined {
   return Number(value);
 }
 
-function readVersion({
-  revision,
-  title,
-  savedAtMillis,
-  actorId,
-  actorKind,
-  actorName,
-  kind,
-  changedObjectCount,
-  sourceRevision,
-}: WireBoardVersionSummary): BoardHistoryVersion {
+function readVersion(value: WireBoardVersionSummary): BoardHistoryVersion {
   return {
-    revision: requireField(revision, 'history revision'),
-    title,
-    savedAtMillis: readSavedAt(savedAtMillis),
-    actorId: actorId || undefined,
-    actorKind: actorKind === BoardVersionActorKind.AGENT ? 'agent' : undefined,
-    actorName: actorName.trim() || undefined,
-    kind: requireField(versionKinds.get(kind), 'history version kind'),
-    changedObjectCount,
-    sourceRevision,
+    revision: requireField(value.revision, 'history revision'),
+    title: value.title,
+    savedAtMillis: readSavedAt(value.savedAtMillis),
+    actorId: value.actorId || undefined,
+    actorKind: value.actorKind === BoardVersionActorKind.AGENT ? 'agent' : undefined,
+    actorName: value.actorName.trim() || undefined,
+    kind: requireField(versionKinds.get(value.kind), 'history version kind'),
+    changedObjectCount: value.changedObjectCount,
+    sourceRevision: value.sourceRevision,
   };
 }
 
@@ -200,7 +181,7 @@ export function createBoardHistoryService(
   resolveArchiveAsset: (source: string) => string = (source) => source,
   render?: RenderBrowserVectorExport,
 ): BoardHistoryService {
-  const request = createRequest(post);
+  const { request, readReceipt, getReceipt } = createEditRequests(post, resolveArchiveAsset);
   const methods = wireService.method;
 
   return {
@@ -255,29 +236,14 @@ export function createBoardHistoryService(
         signal,
       );
 
-      return readBoardEditReceipt(
-        response.receipt,
-        command.boardId,
-        command.commandId,
-        resolveArchiveAsset,
-      );
+      return readReceipt(response, command.boardId, command.commandId);
     },
-    async getRestoreReceipt(boardId, commandId, signal) {
-      const response = await request(
-        BoardEditService.method.getBoardEditReceipt,
-        { boardId, commandId },
-        signal,
-      );
-
-      return response.receipt
-        ? readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset)
-        : undefined;
-    },
+    getRestoreReceipt: getReceipt,
     async exportVersion(command, signal) {
       const { format, scope, ...source } = command;
       const response = await request(
         methods.exportBoardVersion,
-        { ...source, format: wireFormats[format], scope: writeExportScope(scope) },
+        { ...source, format: formats[format]?.wire, scope: writeExportScope(scope) },
         signal,
       );
 

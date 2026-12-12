@@ -14,6 +14,7 @@ import {
   documentHeadingLevel,
   documentListStart,
   flattenBlocks,
+  groupDocumentBlocks,
   isPrivateDocumentAssetSource,
   isRecord,
   safeDocumentImage,
@@ -47,7 +48,6 @@ const mimeTypes = new Set([
   'image/avif',
   'image/svg+xml',
 ]);
-const listKinds = new Set(['bulletListItem', 'numberedListItem', 'checkListItem']);
 const base64Chunk = 32 * 1024;
 const filenameSpecial = /[<>:"/\\|?*]/gu;
 const allowCssColor = /^(?:#[\da-f]{3,8}|transparent|rgba?\([\d., ]+\))$/iu;
@@ -209,29 +209,13 @@ function blocksMarkup(
   blocks: readonly DocumentBlock[],
   images: ReadonlyMap<string, string>,
 ): string {
-  let result = '';
-  for (let index = 0; index < blocks.length; index++) {
-    const block = blocks[index];
-    if (!block) {
-      continue;
-    }
-
-    if (!listKinds.has(block.type)) {
-      result += blockMarkup(block, images) + blocksMarkup(block.children ?? [], images);
-      continue;
-    }
-
-    const group = [block];
-    let next = blocks[index + 1];
-    while (next?.type === block.type) {
-      group.push(next);
-      index++;
-      next = blocks[index + 1];
-    }
-    result += listMarkup(group, images);
-  }
-
-  return result;
+  return groupDocumentBlocks(blocks, 'html')
+    .map((block) =>
+      Array.isArray(block)
+        ? listMarkup(block, images)
+        : blockMarkup(block, images) + blocksMarkup(block.children ?? [], images),
+    )
+    .join('');
 }
 
 function encodeImage(asset: DocumentAsset) {

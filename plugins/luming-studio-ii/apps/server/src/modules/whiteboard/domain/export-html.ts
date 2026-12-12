@@ -1,4 +1,4 @@
-import { finitePoint, geometryCorners } from './vector-geometry/export-geometry.js';
+import { expandFrame, finitePoint, geometryCorners } from './vector-geometry/export-geometry.js';
 import {
   boardTableCss,
   boardTableMarkup,
@@ -11,17 +11,8 @@ import {
 } from './export-html-content.js';
 import { escapeXml } from './export-svg-content.js';
 import { svgColor, svgShape } from './export-svg-shapes.js';
-import {
-  expandFrame,
-  exportViewport,
-  positionedSvgMarkup,
-  type ExportFrame,
-} from './vector-geometry/export-svg.js';
-import {
-  maxExportFileBytes,
-  type BoardExportRejection,
-  type BoardExportSnapshot,
-} from './export-types.js';
+import { exportViewport, positionedSvgMarkup, renderLayers } from './vector-geometry/export-svg.js';
+import { type BoardExportRejection, type BoardExportSnapshot } from './export-types.js';
 import type { BoardObject, Geometry, JsonObject, PayloadRecord } from './model.js';
 
 const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -188,32 +179,13 @@ function objectLayer(
 }
 
 export function renderExportHtml(snapshot: BoardExportSnapshot): string | BoardExportRejection {
-  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
-  const layers: string[] = [];
-  const utf8 = new TextEncoder();
-  let bytes = 0;
-  let frame: ExportFrame | undefined;
-
-  for (const [index, object] of snapshot.objects.entries()) {
-    const layer = objectLayer(object, index, snapshot, payloads.get(object.objectId));
-    if (!layer) {
-      return { kind: 'rejected', reason: 'unsupported' };
-    }
-    if ('kind' in layer) {
-      return layer;
-    }
-
-    bytes += utf8.encode(layer.value).byteLength;
-    if (bytes > maxExportFileBytes) {
-      return { kind: 'rejected', reason: 'tooLarge' };
-    }
-
-    frame = expandFrame(frame, layer.bounds);
-    layers.push(layer.value);
+  const rendered = renderLayers(snapshot, objectLayer);
+  if ('kind' in rendered) {
+    return rendered;
   }
 
-  const { x, y, width, height } = exportViewport(frame);
+  const { x, y, width, height } = exportViewport(rendered.frame);
   const title = escapeXml(snapshot.board.title);
 
-  return `<!doctype html>\n<html lang="zh-CN"><head>${head}<title>${title}</title></head><body><main aria-label="${title}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join('')}</div></main></body></html>\n`;
+  return `<!doctype html>\n<html lang="zh-CN"><head>${head}<title>${title}</title></head><body><main aria-label="${title}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${rendered.body}</div></main></body></html>\n`;
 }

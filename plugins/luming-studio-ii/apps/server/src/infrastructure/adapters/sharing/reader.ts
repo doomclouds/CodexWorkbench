@@ -209,8 +209,7 @@ export function createSharingReader(connection: SqliteConnection): SharingReader
 
       return row && readSession(row);
     },
-    getActiveGuest: (boardId, actorId, now) =>
-      readActiveBoardGuest(connection, boardId, actorId, now),
+    getActiveGuest: readActiveBoardGuest.bind(null, connection),
     actorSessionIsActive(actorId, now) {
       return (
         findRow(

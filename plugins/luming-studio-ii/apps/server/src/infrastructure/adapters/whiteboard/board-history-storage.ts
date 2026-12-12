@@ -135,24 +135,29 @@ const capturePayloads = `
   WHERE b.board_id = ?1
 `;
 
-export function recordObjectHistory(
+export function recordHistory(
   connection: SqliteConnection,
   boardId: string,
   objectIds: readonly string[],
-): void {
-  if (objectIds.length > 0) {
+  payloadIds: readonly string[] = [],
+) {
+  if (objectIds.length) {
     connection.prepare(captureObjects).run(boardId, JSON.stringify(objectIds));
+  }
+  if (payloadIds.length) {
+    connection.prepare(capturePayloads).run(boardId, JSON.stringify(payloadIds));
   }
 }
 
-export function recordPayloadHistory(
-  connection: SqliteConnection,
-  boardId: string,
-  objectIds: readonly string[],
-): void {
-  if (objectIds.length > 0) {
-    connection.prepare(capturePayloads).run(boardId, JSON.stringify(objectIds));
-  }
+export function advanceBoardRevision(connection: SqliteConnection, boardId: string): bigint {
+  const update = connection.prepare(`
+    UPDATE boards SET revision = revision + 1
+    WHERE board_id = ?
+    RETURNING revision
+  `);
+  update.setReadBigInts(true);
+
+  return storedVersion(update.get(boardId)?.revision, 'revision');
 }
 
 function pruneBoardVersions(connection: SqliteConnection, boardId: string): void {
@@ -250,11 +255,7 @@ export function recordBoardLifecycleVersion(
   connection: SqliteConnection,
   { boardId, title, actorId, action, savedAtMillis }: BoardLifecycleVersion,
 ): void {
-  const advance = connection.prepare(`
-    UPDATE boards SET revision = revision + 1 WHERE board_id = ? RETURNING revision
-  `);
-  advance.setReadBigInts(true);
-  const revision = storedVersion(advance.get(boardId)?.revision, 'revision');
+  const revision = advanceBoardRevision(connection, boardId);
   publishBoardVersion(connection, { boardId, title, revision: revision - 1n }, revision, {
     kind: action === 'trash' ? 'trash' : 'restoreTrash',
     actorId,
@@ -516,42 +517,59 @@ export function readVersionObjects(
   );
 }
 
-export function readVersionPayloads(
+function payloadSelection(boardId: string, objectIds: readonly string[], revision?: bigint) {
+  const ids = JSON.stringify(objectIds);
+  if (revision === undefined) {
+    return {
+      prefix: '',
+      source: `FROM object_payloads WHERE board_id = ? AND body_kind <> 'embed'
+        AND object_id IN (SELECT value FROM json_each(?))`,
+      parameters: [boardId, ids],
+    };
+  }
+
+  return {
+    prefix: historyPayloadSelection,
+    source: "FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'",
+    parameters: [boardId, revision, ids],
+  };
+}
+
+export function readPayloads(
   connection: SqliteConnection,
   boardId: string,
-  revision: bigint,
   objectIds: readonly string[],
+  revision?: bigint,
 ): readonly PayloadRecord[] {
-  if (objectIds.length === 0) {
+  if (!objectIds.length) {
     return [];
   }
 
-  const query = connection.prepare(`
-    ${historyPayloadSelection}
-    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
-  `);
+  const { prefix, source, parameters } = payloadSelection(boardId, objectIds, revision);
+  const query = connection.prepare(`${prefix}
+    SELECT object_id, payload_version, body_kind, body_json ${source}`);
   query.setReadBigInts(true);
 
-  return query.all(boardId, revision, JSON.stringify(objectIds)).map(decodePayloadRow);
+  return query.all(...parameters).map(decodePayloadRow);
 }
 
-export function readVersionPayloadByteSize(
+export function readPayloadByteSize(
   connection: SqliteConnection,
   boardId: string,
-  revision: bigint,
   objectIds: readonly string[],
-): bigint {
-  if (objectIds.length === 0) {
+  revision?: bigint,
+) {
+  if (!objectIds.length) {
     return 0n;
   }
 
-  const query = connection.prepare(`
-    ${historyPayloadSelection}
-    SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS byte_size
-    FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
-  `);
+  const { prefix, source, parameters } = payloadSelection(boardId, objectIds, revision);
+  const query = connection.prepare(`${prefix}
+    SELECT COALESCE(SUM(octet_length(body_json)), 0) AS bytes ${source}`);
   query.setReadBigInts(true);
-  const row = query.get(boardId, revision, JSON.stringify(objectIds));
 
-  return storedVersion(row?.byte_size, 'byte_size');
+  return storedVersion(
+    query.get(...parameters)?.bytes,
+    revision === undefined ? 'total_bytes' : 'byte_size',
+  );
 }

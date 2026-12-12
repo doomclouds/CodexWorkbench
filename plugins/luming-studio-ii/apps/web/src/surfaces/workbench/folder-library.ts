@@ -48,44 +48,6 @@ function appendPage(prior: CatalogFolderPage | undefined, page: CatalogFolderPag
   return { ...page, items: [...items.values()] };
 }
 
-async function readPages(
-  service: CatalogFolderService,
-  folderId: FolderId,
-  previous: CatalogFolderPage | undefined,
-  mode: ReadMode,
-  signal: AbortSignal,
-  includeHtmlPages: boolean,
-  includeWorkbooks: boolean,
-  includeDocuments: boolean,
-) {
-  let offset = mode === 'append' ? previous?.nextOffset : undefined;
-  const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
-  let result = mode === 'append' ? previous : undefined;
-  do {
-    signal.throwIfAborted();
-    const page = await service.listFolder(
-      {
-        folderId,
-        pageSize,
-        offset,
-        ...(includeHtmlPages && { includeHtmlPages }),
-        ...(includeWorkbooks && { includeWorkbooks }),
-        ...(includeDocuments && { includeDocuments }),
-      },
-      signal,
-    );
-
-    if (page.nextOffset !== undefined && page.nextOffset <= (offset ?? 0)) {
-      throw new Error('文件夹分页位置重复。');
-    }
-
-    result = appendPage(result, page);
-    offset = page.nextOffset;
-  } while (result.items.length < minimum && offset !== undefined);
-
-  return result;
-}
-
 export function createFolderLibrary(
   service: CatalogFolderService,
   includeHtmlPages = false,
@@ -94,6 +56,40 @@ export function createFolderLibrary(
 ) {
   const branches = new Map<FolderId, Branch>();
   const listeners = new Set<() => void>();
+
+  async function readPages(
+    folderId: FolderId,
+    previous: CatalogFolderPage | undefined,
+    mode: ReadMode,
+    signal: AbortSignal,
+  ) {
+    let offset = mode === 'append' ? previous?.nextOffset : undefined;
+    const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
+    let result = mode === 'append' ? previous : undefined;
+    do {
+      signal.throwIfAborted();
+      const page = await service.listFolder(
+        {
+          folderId,
+          pageSize,
+          offset,
+          ...(includeHtmlPages && { includeHtmlPages }),
+          ...(includeWorkbooks && { includeWorkbooks }),
+          ...(includeDocuments && { includeDocuments }),
+        },
+        signal,
+      );
+
+      if (page.nextOffset !== undefined && page.nextOffset <= (offset ?? 0)) {
+        throw new Error('文件夹分页位置重复。');
+      }
+
+      result = appendPage(result, page);
+      offset = page.nextOffset;
+    } while (result.items.length < minimum && offset !== undefined);
+
+    return result;
+  }
 
   function getBranch(folderId: FolderId) {
     const existing = branches.get(folderId);
@@ -136,16 +132,7 @@ export function createFolderLibrary(
       removed: branch.contents.removed,
     });
 
-    readPages(
-      service,
-      folderId,
-      previous,
-      mode,
-      signal,
-      includeHtmlPages,
-      includeWorkbooks,
-      includeDocuments,
-    )
+    readPages(folderId, previous, mode, signal)
       .then((page) => {
         if (!signal.aborted) {
           branch.path = page.path;

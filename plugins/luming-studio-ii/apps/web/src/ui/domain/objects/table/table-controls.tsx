@@ -27,12 +27,6 @@ export interface TableMenu {
   readonly host: HTMLElement;
 }
 
-interface MenuAction extends ActionMenuItem {
-  readonly axis: TableAxis;
-  readonly operation: 'insert' | 'remove';
-  readonly offset?: number;
-}
-
 interface TableMenuProps extends TableActions {
   readonly menu: TableMenu;
   readonly onClose: () => void;
@@ -44,14 +38,14 @@ const axes = [
   { axis: 'column', label: '列' },
 ] as const;
 
-const menuActions: readonly MenuAction[] = [
-  { id: 'above', label: '在上方插入行', axis: 'row', operation: 'insert', offset: 0 },
-  { id: 'below', label: '在下方插入行', axis: 'row', operation: 'insert', offset: 1 },
-  { id: 'before', label: '在左侧插入列', axis: 'column', operation: 'insert', offset: 0 },
-  { id: 'after', label: '在右侧插入列', axis: 'column', operation: 'insert', offset: 1 },
-  { id: 'remove-row', label: '删除行', axis: 'row', operation: 'remove' },
-  { id: 'remove-column', label: '删除列', axis: 'column', operation: 'remove' },
-];
+const menuActions = [
+  { id: 'above', label: '在上方插入行', axis: 'row', offset: 0 },
+  { id: 'below', label: '在下方插入行', axis: 'row', offset: 1 },
+  { id: 'before', label: '在左侧插入列', axis: 'column', offset: 0 },
+  { id: 'after', label: '在右侧插入列', axis: 'column', offset: 1 },
+  { id: 'remove-row', label: '删除行', axis: 'row' },
+  { id: 'remove-column', label: '删除列', axis: 'column' },
+] as const;
 
 function cannotRemove(axis: TableAxis, model: TableModel) {
   return axis === 'row' ? model.rows.length < 2 : model.columnIds.length < 2;
@@ -149,8 +143,8 @@ export function TableCellMenu({
   const items = menuActions.map<ActionMenuItem>((action) => ({
     id: action.id,
     label: action.label,
-    tone: action.operation === 'remove' ? 'danger' : undefined,
-    disabled: saving || (action.operation === 'remove' && cannotRemove(action.axis, model)),
+    tone: !('offset' in action) ? 'danger' : undefined,
+    disabled: saving || (!('offset' in action) && cannotRemove(action.axis, model)),
   }));
 
   function handleCellAction(id: string) {
@@ -159,13 +153,12 @@ export function TableCellMenu({
       return;
     }
 
-    if (action.operation === 'remove') {
+    if (!('offset' in action)) {
       onRemove(action.axis, menu.cell);
       return;
     }
 
-    const index = menu.cell[action.axis];
-    onInsert(action.axis, index + (action.offset ?? 0));
+    onInsert(action.axis, menu.cell[action.axis] + action.offset);
   }
 
   return createPortal(

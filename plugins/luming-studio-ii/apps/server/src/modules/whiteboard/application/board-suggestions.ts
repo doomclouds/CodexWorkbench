@@ -205,28 +205,19 @@ function captureSource(
     throw new BoardSuggestionError(409, '白板已变化，请重新附加选区。');
   }
 
+  let objectIds: readonly string[];
   if (origin.kind === 'feedback') {
     if (!frozen) {
       throw new BoardSuggestionError(404, '这条批注已不存在。');
     }
 
-    const objectIds = frozen.objectIds ?? (frozen.objectId ? [frozen.objectId] : []);
-
-    return {
-      boardId: board.boardId,
-      sourceId,
-      ownerActorId: actor.id,
-      capturedBoardRevision: frozen.capturedBoardRevision,
-      objectIds,
-      feedbackThreadId: origin.threadId,
-      targets: writer.getObjects(board.boardId, objectIds).map(reviewTarget),
-      targetsBoardRevision: board.revision,
-    };
+    objectIds = frozen.objectIds ?? (frozen.objectId ? [frozen.objectId] : []);
+  } else {
+    objectIds = sourceTargets(origin.objectIds);
   }
 
-  const objectIds = sourceTargets(origin.objectIds);
   const targets = writer.getObjects(board.boardId, objectIds).map(reviewTarget);
-  if (targets.length !== objectIds.length) {
+  if (origin.kind === 'selection' && targets.length !== objectIds.length) {
     throw new BoardSuggestionError(409, '白板上已有对象变化，请重新框选。');
   }
 
@@ -234,8 +225,9 @@ function captureSource(
     boardId: board.boardId,
     sourceId,
     ownerActorId: actor.id,
-    capturedBoardRevision: board.revision,
+    capturedBoardRevision: frozen?.capturedBoardRevision ?? board.revision,
     objectIds,
+    ...(origin.kind === 'feedback' && { feedbackThreadId: origin.threadId }),
     targets,
     targetsBoardRevision: board.revision,
   };
@@ -273,33 +265,6 @@ function rejectPending(
   }
 
   return { ...proposal, proposalVersion: proposal.proposalVersion + 1n, rejected: true };
-}
-
-function reviewChoice(
-  reader: BoardSuggestionReader,
-  board: BoardHeader,
-  proposed: StoredBoardSuggestion | undefined,
-  choice: BoardSuggestionChoice,
-  decodeEdit: DecodeBoardSuggestionEdit,
-  time: number,
-  digest: (input: string) => string,
-  applying: boolean,
-  authorizeChanges?: SuggestionChangeGuard,
-): ReturnType<typeof prepareSuggestionDecision> {
-  if (!proposed || proposed.expiresAtMillis <= BigInt(time)) {
-    return { decision: { kind: 'rejected', reason: 'versionUnavailable' } };
-  }
-
-  return prepareSuggestionDecision({
-    reader,
-    board,
-    proposal: proposed,
-    choice,
-    decodeEdit,
-    digest,
-    applying,
-    authorizeChanges,
-  });
 }
 
 function authorizeAgentChoice(
@@ -355,16 +320,18 @@ function acceptPending(
         return { kind: 'rejected', reason: 'forbidden' };
       }
 
-      const prepared = reviewChoice(
-        writer,
-        board,
+      const prepared = prepareSuggestionDecision(
+        {
+          reader: writer,
+          board,
+          choice: request,
+          decodeEdit,
+          digest,
+          applying: true,
+          authorizeChanges: authorize,
+        },
         proposal,
-        request,
-        decodeEdit,
         timeMillis,
-        digest,
-        true,
-        authorize,
       );
 
       if (
@@ -438,6 +405,84 @@ export function createBoardSuggestionApplication(
     return publishBoardContentChange(receipt, boardChanges);
   }
 
+  function submitProposal(
+    writer: BoardSuggestionWriter,
+    board: BoardHeader,
+    actor: BoardReviewActor,
+    request: SubmitBoardSuggestion,
+  ): StoredBoardSuggestion {
+    const source = writer.getReviewSource(board.boardId, request.sourceId);
+    if (!source || source.ownerActorId !== actor.id) {
+      throw new BoardSuggestionError(403, '缺少与当前白板相符的用户附加来源。');
+    }
+
+    const observation = request.observation.trim();
+    if (!observation || observation.length > 160) {
+      throw new BoardSuggestionError(400, '请简短描述观察到的问题。');
+    }
+
+    const options = planDraftOptions(
+      writer,
+      board,
+      normalizeOptions(request.options),
+      new Set(source.objectIds),
+      decodeEdit,
+      digest,
+    );
+    const createdAtMillis = BigInt(now());
+    return {
+      boardId: board.boardId,
+      ownerActorId: source.ownerActorId,
+      sourceId: source.sourceId,
+      proposalId: newId(),
+      observation,
+      createdAtMillis,
+      expiresAtMillis: createdAtMillis + proposalLifetimeMillis,
+      proposalVersion: 0n,
+      options,
+      rejected: false,
+    };
+  }
+
+  function changeProposal(
+    actor: BoardReviewActor,
+    ...[kind, request]: ['submit', SubmitBoardSuggestion] | ['reject', RejectBoardSuggestion]
+  ) {
+    let changed = false;
+    const result = repository.write((writer) => {
+      const board = requireOwner(
+        writer,
+        actor,
+        request.boardId,
+        kind === 'submit' ? 'agent' : 'human',
+      );
+      const replay = commandReplay(writer, actor, request, kind);
+      if (replay) {
+        const proposal = recordedSuggestion(writer, board.boardId, replay);
+        return kind === 'submit' ? firstSubmission(proposal) : publicSuggestion(proposal);
+      }
+
+      let proposal: StoredBoardSuggestion;
+      if (kind === 'submit') {
+        proposal = submitProposal(writer, board, actor, request);
+        writer.createSuggestion(proposal);
+      } else {
+        proposal = rejectPending(writer, request, BigInt(now()));
+        writer.decideSuggestion(proposal);
+      }
+
+      preserveReceipt(writer, actor, request, kind, proposal.proposalId);
+      changed = true;
+      return publicSuggestion(proposal);
+    });
+
+    if (changed) {
+      notifySuggestionChange(request.boardId);
+    }
+
+    return result;
+  }
+
   return {
     createSource(actor, request) {
       const frozen = attachedFeedback(repository, actor, request, readFeedbackSource);
@@ -456,59 +501,8 @@ export function createBoardSuggestionApplication(
         return source;
       });
     },
-    submit(actor, request) {
-      let changed = false;
-      const result = repository.write((writer) => {
-        const board = requireOwner(writer, actor, request.boardId, 'agent');
-        const replay = commandReplay(writer, actor, request, 'submit');
-        if (replay) {
-          return firstSubmission(recordedSuggestion(writer, board.boardId, replay));
-        }
-
-        const source = writer.getReviewSource(board.boardId, request.sourceId);
-        if (!source || source.ownerActorId !== actor.id) {
-          throw new BoardSuggestionError(403, '缺少与当前白板相符的用户附加来源。');
-        }
-
-        const observation = request.observation.trim();
-        if (!observation || observation.length > 160) {
-          throw new BoardSuggestionError(400, '请简短描述观察到的问题。');
-        }
-
-        const options = planDraftOptions(
-          writer,
-          board,
-          normalizeOptions(request.options),
-          new Set(source.objectIds),
-          decodeEdit,
-          digest,
-        );
-        const createdAtMillis = BigInt(now());
-        const proposal: StoredBoardSuggestion = {
-          boardId: board.boardId,
-          ownerActorId: source.ownerActorId,
-          sourceId: source.sourceId,
-          proposalId: newId(),
-          observation,
-          createdAtMillis,
-          expiresAtMillis: createdAtMillis + proposalLifetimeMillis,
-          proposalVersion: 0n,
-          options,
-          rejected: false,
-        };
-        writer.createSuggestion(proposal);
-        preserveReceipt(writer, actor, request, 'submit', proposal.proposalId);
-        changed = true;
-
-        return publicSuggestion(proposal);
-      });
-
-      if (changed) {
-        notifySuggestionChange(request.boardId);
-      }
-
-      return result;
-    },
+    submit: (actor, request) => changeProposal(actor, 'submit', request),
+    reject: (actor, request) => changeProposal(actor, 'reject', request),
     list(actor, { boardId, limit, beforeProposalId }) {
       return repository.read((reader) => {
         requireOwner(reader, actor, boardId, 'human');
@@ -534,8 +528,11 @@ export function createBoardSuggestionApplication(
 
         return {
           boardRevision: board.revision,
-          decision: reviewChoice(reader, board, proposal, choice, decodeEdit, now(), digest, false)
-            .decision,
+          decision: prepareSuggestionDecision(
+            { reader, board, choice, decodeEdit, digest, applying: false },
+            proposal,
+            now(),
+          ).decision,
         };
       });
     },
@@ -552,29 +549,6 @@ export function createBoardSuggestionApplication(
             resolveAgentWorkspaces?.(request.boardId, actor.id) ?? [],
           ),
       });
-    },
-    reject(actor, request) {
-      let changed = false;
-      const result = repository.write((writer) => {
-        const board = requireOwner(writer, actor, request.boardId, 'human');
-        const replay = commandReplay(writer, actor, request, 'reject');
-        if (replay) {
-          return publicSuggestion(recordedSuggestion(writer, board.boardId, replay));
-        }
-
-        const rejected = rejectPending(writer, request, BigInt(now()));
-        writer.decideSuggestion(rejected);
-        preserveReceipt(writer, actor, request, 'reject', rejected.proposalId);
-        changed = true;
-
-        return publicSuggestion(rejected);
-      });
-
-      if (changed) {
-        notifySuggestionChange(request.boardId);
-      }
-
-      return result;
     },
   };
 }

@@ -2,6 +2,7 @@ import {
   create,
   toBinary,
   type DescMessage,
+  type DescMethod,
   type DescMethodUnary,
   type MessageInitShape,
   type MessageShape,
@@ -17,6 +18,10 @@ export interface HttpActor {
   readonly guestScope?: SharingScope;
   readonly authorize?: (request: object) => void;
   readonly authorizeRead?: (boardId: string) => void;
+}
+
+export function methodPath(method: DescMethod) {
+  return `/${method.parent.typeName}/${method.name}`;
 }
 
 export function canReadTrashedBoard(actor: HttpActor): boolean {
@@ -38,10 +43,8 @@ export function unaryRoute<Input extends DescMessage, Output extends DescMessage
   method: DescMethodUnary<Input, Output>,
   handle: RouteHandler<Input, Output>,
 ): RouteEntry {
-  const path = `/${method.parent.typeName}/${method.name}`;
-
   return [
-    path,
+    methodPath(method),
     (actor, body) => {
       const request = decodeRequest(method.input, body);
       actor.authorize?.(request);
@@ -55,10 +58,8 @@ export function asyncUnaryRoute<Input extends DescMessage, Output extends DescMe
   method: DescMethodUnary<Input, Output>,
   handle: (actor: HttpActor, request: MessageShape<Input>) => Promise<MessageInitShape<Output>>,
 ): RouteEntry {
-  const path = `/${method.parent.typeName}/${method.name}`;
-
   return [
-    path,
+    methodPath(method),
     async (actor, body) => {
       const request = decodeRequest(method.input, body);
       actor.authorize?.(request);

@@ -2,7 +2,13 @@ import {
   connectionPathData,
   connectorArrowPoints,
 } from '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
-import { exportConnector, finitePoint, geometryCorners } from './export-geometry.js';
+import {
+  expandFrame,
+  exportConnector,
+  finitePoint,
+  geometryCorners,
+  type ExportFrame,
+} from './export-geometry.js';
 import {
   boardTableCss,
   boardTableMarkup,
@@ -24,45 +30,10 @@ import type { BoardObject, ConnectorHead, PayloadRecord, Point } from '../model.
 interface Markup {
   readonly value: string;
   readonly bounds: readonly Point[];
-}
-
-export interface ExportFrame {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
+  readonly region?: BoardExportPngRegion;
 }
 
 const pad = 32;
-
-function frameFrom(points: readonly Point[]): ExportFrame {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const { x, y } of points) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
-  }
-
-  return { left, top, right, bottom };
-}
-
-export function expandFrame(frame: ExportFrame | undefined, points: readonly Point[]): ExportFrame {
-  const bounds = frameFrom(points);
-  if (!frame) {
-    return bounds;
-  }
-
-  return {
-    left: Math.min(frame.left, bounds.left),
-    top: Math.min(frame.top, bounds.top),
-    right: Math.max(frame.right, bounds.right),
-    bottom: Math.max(frame.bottom, bounds.bottom),
-  };
-}
 
 function arrowHead(
   head: ConnectorHead | undefined,
@@ -177,10 +148,8 @@ export function positionedSvgMarkup(
   const { x, y, width, height, rotation } = object.geometry;
   const transform = `translate(${x} ${y}) rotate(${rotation % 360} ${width / 2} ${height / 2})`;
   const id = 'board-object-' + index;
-  const clip =
-    object.kind === 'image' || object.kind === 'video'
-      ? `<clipPath id="${id}"><rect width="${width}" height="${height}" rx="4"/></clipPath>`
-      : `<clipPath id="${id}"><rect width="${width}" height="${height}"/></clipPath>`;
+  const radius = object.kind === 'image' || object.kind === 'video' ? ' rx="4"' : '';
+  const clip = `<clipPath id="${id}"><rect width="${width}" height="${height}"${radius}/></clipPath>`;
   const body = `<g clip-path="url(#${id})">${markup}</g>`;
 
   return { value: `<g transform="${transform}">${clip}${body}</g>`, bounds: points };
@@ -258,7 +227,29 @@ function richMarkup({ index, width, height }: BoardExportPngRegion) {
   return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
 }
 
-export function renderExportSvg(snapshot: BoardExportSnapshot, options?: PngExportOptions) {
+function svgLayer(
+  object: BoardObject,
+  index: number,
+  snapshot: BoardExportSnapshot,
+  payload: PayloadRecord | undefined,
+) {
+  const region = richRegion(object, index, payload, snapshot);
+  const markup = positionedSvgMarkup(
+    object,
+    index,
+    snapshot,
+    payload,
+    region && richMarkup(region),
+  );
+
+  return region && markup ? { ...markup, region } : markup;
+}
+
+export function renderLayers(
+  snapshot: BoardExportSnapshot,
+  render: (...args: Parameters<typeof svgLayer>) => Markup | BoardExportRejection | undefined,
+  cropped = false,
+) {
   const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
   const layers: string[] = [];
   const regions: BoardExportPngRegion[] = [];
@@ -267,35 +258,39 @@ export function renderExportSvg(snapshot: BoardExportSnapshot, options?: PngExpo
   let frame: ExportFrame | undefined;
 
   for (const [index, object] of snapshot.objects.entries()) {
-    const payload = payloads.get(object.objectId);
-    const region = richRegion(object, index, payload, snapshot);
-    const markup = positionedSvgMarkup(
-      object,
-      index,
-      snapshot,
-      payload,
-      region && richMarkup(region),
-    );
-
+    const markup = render(object, index, snapshot, payloads.get(object.objectId));
     if (!markup) {
       return { kind: 'rejected', reason: 'unsupported' } satisfies BoardExportRejection;
     }
+    if ('kind' in markup) {
+      return markup;
+    }
 
     length += utf8.encode(markup.value).byteLength;
-    if (region) {
-      regions.push(region);
-      length += utf8.encode(region.html).byteLength;
+    if (markup.region) {
+      regions.push(markup.region);
+      length += utf8.encode(markup.region.html).byteLength;
     }
     if (length > maxExportFileBytes) {
       return { kind: 'rejected', reason: 'tooLarge' } satisfies BoardExportRejection;
     }
 
     layers.push(markup.value);
-    if (!options?.rectangle) {
+    if (!cropped) {
       frame = expandFrame(frame, markup.bounds);
     }
   }
 
+  return { body: layers.join(''), regions, frame };
+}
+
+export function renderExportSvg(snapshot: BoardExportSnapshot, options?: PngExportOptions) {
+  const rendered = renderLayers(snapshot, svgLayer, !!options?.rectangle);
+  if ('kind' in rendered) {
+    return rendered;
+  }
+
+  const { body, regions, frame } = rendered;
   const viewBox = options?.rectangle ?? exportViewport(frame);
   const scale = options?.scale ?? 1;
   const exactCrop = options?.rectangle !== undefined;
@@ -308,7 +303,7 @@ export function renderExportSvg(snapshot: BoardExportSnapshot, options?: PngExpo
       : viewBox;
 
   return {
-    svg: svgDocument(snapshot, viewBox, viewport, layers.join(''), exactCrop),
+    svg: svgDocument(snapshot, viewBox, viewport, body, exactCrop),
     regions,
     viewport,
   };

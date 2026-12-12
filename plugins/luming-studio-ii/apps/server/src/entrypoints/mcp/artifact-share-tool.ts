@@ -21,38 +21,40 @@ import {
 import { BridgeError, invalidArgument } from './errors.js';
 import { type ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
-const inputSchema = z
-  .object({
-    artifactId: id.optional(),
-    boardId: id.optional(),
-    action: z
-      .enum([
-        'status',
-        'start',
-        'stop',
-        'reset',
-        'link',
-        'role',
-        'remove',
-        'restore',
-        'forget',
-        'receipt',
-      ])
-      .default('status'),
-    access: z
-      .enum(['local', 'lan'])
-      .optional()
-      .describe('开始分享时省略为仅本机。显式选择 lan 才允许局域网。'),
-    role: z.enum(['editor', 'commenter', 'viewer', 'all']).optional(),
-    on: z.boolean().optional(),
-    memberId: id.optional(),
-    commandId: id.optional(),
-    operationId: id.optional(),
-    expectedVersion: artifactVersion
-      .optional()
-      .describe('分享配置版本。调用方提供 commandId 时同时填写，重试沿用原值。'),
-  })
-  .strict();
+const fields = ['access', 'role', 'on', 'memberId'] as const;
+
+type ActionField = (typeof fields)[number];
+
+const fieldsByAction = {
+  status: ['role'],
+  start: ['access', 'role'],
+  stop: [],
+  reset: ['role'],
+  link: ['role', 'on'],
+  role: ['role', 'memberId'],
+  remove: ['memberId'],
+  restore: ['role', 'memberId'],
+  forget: ['memberId'],
+  receipt: [],
+} satisfies Record<string, ActionField[]>;
+
+const inputSchema = z.strictObject({
+  artifactId: id.optional(),
+  boardId: id.optional(),
+  action: z.enum(Object.keys(fieldsByAction) as (keyof typeof fieldsByAction)[]).default('status'),
+  access: z
+    .enum(['local', 'lan'])
+    .optional()
+    .describe('开始分享时省略为仅本机。显式选择 lan 才允许局域网。'),
+  role: z.enum(['editor', 'commenter', 'viewer', 'all']).optional(),
+  on: z.boolean().optional(),
+  memberId: id.optional(),
+  commandId: id.optional(),
+  operationId: id.optional(),
+  expectedVersion: artifactVersion
+    .optional()
+    .describe('分享配置版本。调用方提供 commandId 时同时填写，重试沿用原值。'),
+});
 
 type Input = z.infer<typeof inputSchema>;
 type WireCommand = MessageInitShape<typeof UpdateBoardSharingRequestSchema>;
@@ -98,27 +100,12 @@ const rejection = new Map<SharingRejectionReason, Rejection>([
   [SharingRejectionReason.ROLE_DISABLED, ['ROLE_DISABLED', '请先启用目标角色的邀请链接。']],
 ]);
 const definitive = new Set<string>(['INVALID_ARGUMENT', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']);
-const fields = ['access', 'role', 'on', 'memberId'] as const;
-
-type ActionField = (typeof fields)[number];
-
-const fieldsByAction: Readonly<Record<Input['action'], readonly ActionField[]>> = {
-  status: ['role'],
-  start: ['access', 'role'],
-  stop: [],
-  reset: ['role'],
-  link: ['role', 'on'],
-  role: ['role', 'memberId'],
-  remove: ['memberId'],
-  restore: ['role', 'memberId'],
-  forget: ['memberId'],
-  receipt: [],
-};
 
 function validateAction(input: Input) {
   const { action, role } = input;
+  const allowed: readonly ActionField[] = fieldsByAction[action];
   for (const field of fields) {
-    if (input[field] !== undefined && !fieldsByAction[action].includes(field)) {
+    if (input[field] !== undefined && !allowed.includes(field)) {
       throw invalidArgument('所选动作不接受参数 ' + field + '。');
     }
   }

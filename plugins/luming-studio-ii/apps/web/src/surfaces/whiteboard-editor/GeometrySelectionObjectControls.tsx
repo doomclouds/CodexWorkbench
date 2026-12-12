@@ -33,26 +33,16 @@ import type { GeometrySelectionAction } from './geometry-commands.js';
 import { shapeOptions } from './shape-options.js';
 import './geometry-format.css';
 
-export interface SelectionTextStyle {
-  readonly textColor?: string;
-  readonly fontSize?: number;
-  readonly fontFamily?: string;
-  readonly textAlign?: WhiteboardStylePatch['textAlign'];
-  readonly bold?: boolean;
-  readonly italic?: boolean;
-}
-
 interface SelectionObjectControlsProps {
   readonly selection: readonly CanvasObject[];
   readonly canEdit: boolean;
-  readonly disabled?: boolean;
-  readonly inlineEditing?: boolean;
-  readonly theme?: 'light' | 'dark';
-  readonly textStyleById?: ReadonlyMap<string, SelectionTextStyle>;
+  readonly disabled: boolean;
+  readonly inlineEditing: boolean;
+  readonly textStyleById: ReadonlyMap<string, WhiteboardStylePatch>;
   readonly customColors?: readonly string[];
-  readonly onEditObject?: (id: string) => void;
+  readonly onEditObject: (id: string) => void;
   readonly svgSourcePending?: boolean;
-  readonly onFormatObject?: (id: string, format: CanvasInlineFormat) => void;
+  readonly onFormatObject: (id: string, format: CanvasInlineFormat) => void;
   readonly onAction: (action: GeometrySelectionAction, ids: readonly string[]) => void;
 }
 
@@ -60,13 +50,12 @@ interface FormatSelection {
   readonly selection: readonly CanvasObject[];
   readonly selected?: CanvasObject;
   readonly disabled: boolean;
-  readonly theme?: 'light' | 'dark';
   readonly onStyle: (patch: WhiteboardStylePatch, rememberColor?: string) => void;
   readonly inks: { readonly colors: readonly string[]; readonly remove: (color: string) => void };
 }
 
 interface TextControlsProps extends FormatSelection {
-  readonly textStyleById?: SelectionObjectControlsProps['textStyleById'];
+  readonly textStyleById: SelectionObjectControlsProps['textStyleById'];
   readonly inlineControls?: ReactNode;
 }
 
@@ -239,7 +228,7 @@ function TextControls({
   inks,
   inlineControls,
 }: TextControlsProps) {
-  const styles = selection.map(({ id }) => textStyleById?.get(id));
+  const styles = selection.map(({ id }) => textStyleById.get(id));
   const fontSize = sharedValue(styles.map((style) => style?.fontSize ?? defaultFontSize));
   const alignment = sharedValue(styles.map((style) => style?.textAlign ?? 'left'));
   const color = sharedValue(styles.map((style) => style?.textColor));
@@ -331,12 +320,10 @@ function InlineFormatButtons({
   selected,
   disabled,
   onFormatObject,
-}: {
+}: Pick<SelectionObjectControlsProps, 'disabled' | 'onFormatObject'> & {
   readonly selected?: CanvasObject;
-  readonly disabled: boolean;
-  readonly onFormatObject?: SelectionObjectControlsProps['onFormatObject'];
 }) {
-  if (!selected || !onFormatObject) {
+  if (!selected) {
     return null;
   }
 
@@ -439,7 +426,7 @@ function StrokeWidth({
   );
 }
 
-function BorderControl({ selection, selected, disabled, theme, inks, onStyle }: FormatSelection) {
+function BorderControl({ selection, selected, disabled, inks, onStyle }: FormatSelection) {
   const kind = sharedValue(selection.map(strokeKind));
   const stroke = sharedValue(selection.map(strokeOf));
   const width = selected?.strokeWidth ?? defaultStrokeWidth(selected);
@@ -473,7 +460,6 @@ function BorderControl({ selection, selected, disabled, theme, inks, onStyle }: 
           </div>
           <FormatPalette
             kind="ink"
-            theme={theme}
             value={storedColor(stroke)}
             shared={inks}
             disabled={disabled}
@@ -490,7 +476,7 @@ function BorderControl({ selection, selected, disabled, theme, inks, onStyle }: 
   );
 }
 
-function FillControl({ selection, selected, theme, disabled, onStyle }: FormatSelection) {
+function FillControl({ selection, selected, disabled, onStyle }: FormatSelection) {
   const canHollow = selection.every(({ kind }) => kind === 'shape');
   const documentsOnly = selection.every(({ kind }) => kind === 'document');
   const notesOnly = selection.every(({ kind }) => kind === 'note');
@@ -506,7 +492,6 @@ function FillControl({ selection, selected, theme, disabled, onStyle }: FormatSe
         <FormatPalette
           kind={notesOnly ? 'noteFill' : 'fill'}
           value={storedColor(selected?.fill)}
-          theme={theme}
           disabled={disabled}
           onSelect={(fill) => onStyle(documentsOnly ? { fill } : { fill, hollow: false })}
           onClear={canHollow ? () => onStyle({ hollow: true }) : undefined}
@@ -609,7 +594,7 @@ function ObjectControls({
 
   const { id, kind, label, locked } = selected;
   const editableMedia = kind === 'svg' || kind === 'image';
-  if (editableMedia && canEdit && onEditObject) {
+  if (editableMedia && canEdit) {
     const svg = kind === 'svg';
     const title = svg ? '编辑 SVG 源码' : '裁剪图片';
 
@@ -638,37 +623,26 @@ function ObjectControls({
     );
   }
   if (kind === 'connector' && canEdit) {
-    return <ConnectorControls object={selected} disabled={Boolean(disabled)} onAction={onAction} />;
+    return <ConnectorControls object={selected} disabled={disabled} onAction={onAction} />;
   }
 
   return null;
 }
 
-export function GeometrySelectionObjectControls({
-  selection,
-  canEdit,
-  disabled = false,
-  inlineEditing = false,
-  theme,
-  textStyleById,
-  customColors,
-  onAction,
-  onEditObject,
-  svgSourcePending,
-  onFormatObject,
-}: SelectionObjectControlsProps) {
+export function GeometrySelectionObjectControls(props: SelectionObjectControlsProps) {
+  const {
+    selection,
+    canEdit,
+    disabled,
+    inlineEditing,
+    textStyleById,
+    customColors,
+    onAction,
+    onFormatObject,
+  } = props;
   const selected = selection.length === 1 ? selection[0] : undefined;
   const compact = selected?.kind === 'shape' && !inlineEditing;
-  const objectControls = (
-    <ObjectControls
-      selected={selected}
-      canEdit={canEdit}
-      disabled={disabled}
-      onAction={onAction}
-      onEditObject={onEditObject}
-      svgSourcePending={svgSourcePending}
-    />
-  );
+  const objectControls = <ObjectControls {...props} selected={selected} />;
 
   if (!canEdit || !selection.length) {
     return objectControls;
@@ -680,7 +654,6 @@ export function GeometrySelectionObjectControls({
     selection,
     selected,
     disabled,
-    theme,
     inks: {
       colors: customColors ?? [],
       remove: (color: string) => onAction({ kind: 'removeCustomColor', color }, []),

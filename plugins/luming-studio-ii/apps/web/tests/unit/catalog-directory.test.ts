@@ -289,3 +289,40 @@ it('refreshes both loaded pages after loading more interrupts a reload', async (
     close();
   }
 });
+
+it('continues refreshing past a stale duplicate until all visible works are covered', async () => {
+  const first = { boardId: 'one', title: '第一份', entryVersion: 1n, pinned: false };
+  const last = { ...first, boardId: 'two', title: '第二份' };
+  const latest = { ...first, entryVersion: 2n, title: '第一份修订' };
+  const listBoards = vi
+    .fn<BoardCatalogService['listBoards']>()
+    .mockResolvedValueOnce({ boards: [first, last] })
+    .mockResolvedValueOnce({ boards: [latest], nextCursor: 'overlap' })
+    .mockResolvedValueOnce({ boards: [first], nextCursor: 'last' })
+    .mockResolvedValueOnce({ boards: [last], nextCursor: 'more' });
+  const directory = createCatalogDirectory({
+    listBoards,
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    const unchanged = directory.getSnapshot().works[1];
+    directory.reload();
+    await vi.waitFor(() => expect(directory.getSnapshot().nextCursor).toBe('more'));
+    expect(directory.getSnapshot().works).toEqual([
+      { kind: 'board', board: latest },
+      { kind: 'board', board: last },
+    ]);
+    expect(directory.getSnapshot().works[1]).toBe(unchanged);
+    expect(
+      listBoards.mock.calls.slice(2).map(([{ cursor, pageSize }]) => [cursor, pageSize]),
+    ).toEqual([
+      ['overlap', 1],
+      ['last', 1],
+    ]);
+  } finally {
+    close();
+  }
+});

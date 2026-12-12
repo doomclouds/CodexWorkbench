@@ -20,6 +20,11 @@ const editingFamilies = ['table', 'svg', 'sticker', 'media'];
 
 const rejected = [
   [
+    'object registration importing the retired embedded navigation callback',
+    source + 'svg/canvas-extension.tsx',
+    "import type { CanvasObjectNavigation } from '../../canvas/index.js';",
+  ],
+  [
     'SVG opening an iframe in the canvas',
     source + 'svg/SvgObject.tsx',
     '<iframe title="SVG" srcDoc={source} />;',

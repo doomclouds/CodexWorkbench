@@ -15,7 +15,7 @@ import {
   type StoredBoardSuggestion,
 } from '../domain/index.js';
 import type { BoardEditPlanningReader, BoardSuggestionReader } from '../ports/index.js';
-import { createSuggestionOverlay } from './board-suggestion-overlay.js';
+import { clockOf, createSuggestionOverlay } from './board-suggestion-overlay.js';
 import {
   changeFingerprint,
   lexicalJson,
@@ -28,12 +28,10 @@ import { byObjectId, objectIds } from './object-index.js';
 
 type Digest = (input: string) => string;
 
-interface SuggestionApplicationDraft {
-  readonly optionId: string;
-  readonly baselineBoardRevision: bigint;
-  readonly footprint: BoardSuggestionFootprint;
-  readonly inverse: BoardChanges;
-}
+type SuggestionApplicationDraft = Omit<
+  BoardSuggestionApplicationState,
+  'boardRevision' | 'afterFingerprint'
+>;
 
 export interface SuggestionReviewDraft {
   readonly previous: BoardSuggestionReviewState;
@@ -99,57 +97,6 @@ function scopesOverlap(left: BoardSuggestionFootprint, right: BoardSuggestionFoo
   return right.objectIds.some((id) => ids.has(id));
 }
 
-function clockOf(physical: bigint, alias?: BoardSuggestionClock): bigint {
-  return alias?.physical === physical ? alias.logical : physical;
-}
-
-function aliasedReader(
-  reader: BoardEditPlanningReader,
-  boardId: string,
-  state: BoardSuggestionReviewState,
-): BoardEditPlanningReader {
-  const aliases = byObjectId(state.objectClocks);
-
-  function withClocks(id: string, objects: readonly BoardObject[]): readonly BoardObject[] {
-    if (id !== boardId) {
-      return objects;
-    }
-
-    return objects.map((object) => {
-      const clock = aliases.get(object.objectId);
-
-      return {
-        ...object,
-        geometryVersion: clockOf(object.geometryVersion, clock?.geometry),
-        payloadVersion:
-          object.payloadVersion === undefined
-            ? undefined
-            : clockOf(object.payloadVersion, clock?.payload),
-      };
-    });
-  }
-
-  return {
-    ...reader,
-    getObjects: (id, ids) => withClocks(id, reader.getObjects(id, ids)),
-    listObjects: (id, limit) => withClocks(id, reader.listObjects(id, limit)),
-    listGroupObjects: (id, group) => withClocks(id, reader.listGroupObjects(id, group)),
-    listChildObjects: (id, parent) => withClocks(id, reader.listChildObjects(id, parent)),
-    listRelatedConnectors: (id, ids) => withClocks(id, reader.listRelatedConnectors(id, ids)),
-    getPayloads(id, ids) {
-      const payloads = reader.getPayloads(id, ids);
-      if (id !== boardId) {
-        return payloads;
-      }
-
-      return payloads.map((payload) => ({
-        ...payload,
-        payloadVersion: clockOf(payload.payloadVersion, aliases.get(payload.objectId)?.payload),
-      }));
-    },
-  };
-}
-
 function comparableGeometry({
   kind,
   geometry,
@@ -168,74 +115,59 @@ function advancesGeometry(before: BoardObject | undefined, after: BoardObject): 
   );
 }
 
-function clockBase(boardRevision: bigint, logical: bigint, current?: bigint): bigint {
-  return current ?? (boardRevision > logical ? boardRevision : logical);
-}
-
-function nextClock(boardRevision: bigint, logical: bigint, current?: bigint): bigint {
-  return clockBase(boardRevision, logical, current) + 1n;
+function nextClock(boardRevision: bigint, logical: bigint, current?: bigint) {
+  const latest = current ?? (boardRevision > logical ? boardRevision : logical);
+  return canAdvanceVersion(latest) ? latest + 1n : undefined;
 }
 
 function materialize(
   reader: BoardEditPlanningReader,
-  board: BoardHeader,
+  { boardId, revision }: BoardHeader,
   changes: BoardChanges,
 ): BoardEditDecision {
-  const metadata = byObjectId(reader.getObjects(board.boardId, objectIds(changes.objects ?? [])));
-  const bodies = byObjectId(reader.getPayloads(board.boardId, objectIds(changes.payloads ?? [])));
-  const exhaustedPayload = changes.payloads?.some(
-    (payload) =>
-      !canAdvanceVersion(
-        clockBase(
-          board.revision,
-          payload.payloadVersion,
-          bodies.get(payload.objectId)?.payloadVersion,
-        ),
-      ),
-  );
-  const exhaustedGeometry = changes.objects?.some((object) => {
-    const live = metadata.get(object.objectId);
-
-    return (
-      advancesGeometry(live, object) &&
-      !canAdvanceVersion(clockBase(board.revision, object.geometryVersion, live?.geometryVersion))
+  const metadata = byObjectId(reader.getObjects(boardId, objectIds(changes.objects ?? [])));
+  const bodies = byObjectId(reader.getPayloads(boardId, objectIds(changes.payloads ?? [])));
+  const payloads: PayloadRecord[] = [];
+  const versions = new Map<string, bigint>();
+  for (const payload of changes.payloads ?? []) {
+    const { objectId } = payload;
+    const payloadVersion = nextClock(
+      revision,
+      payload.payloadVersion,
+      bodies.get(objectId)?.payloadVersion,
     );
-  });
 
-  if (exhaustedGeometry || exhaustedPayload) {
-    return { kind: 'rejected', reason: 'invalidEdit' };
+    if (payloadVersion === undefined) {
+      return { kind: 'rejected', reason: 'invalidEdit' };
+    }
+
+    versions.set(objectId, payloadVersion);
+    payloads.push({ ...payload, payloadVersion });
   }
 
-  const updatedPayloads = changes.payloads?.map((payload) => ({
-    ...payload,
-    payloadVersion: nextClock(
-      board.revision,
-      payload.payloadVersion,
-      bodies.get(payload.objectId)?.payloadVersion,
-    ),
-  }));
-  const versions = new Map(
-    updatedPayloads?.map(({ objectId, payloadVersion }) => [objectId, payloadVersion]),
-  );
-  const removedBodies = new Set(changes.removedPayloadObjectIds);
+  const removed = new Set(changes.removedPayloadObjectIds);
+  const objects: BoardObject[] = [];
+  for (const object of changes.objects ?? []) {
+    const { objectId } = object;
+    const live = metadata.get(objectId);
+    const geometryVersion = advancesGeometry(live, object)
+      ? nextClock(revision, object.geometryVersion, live?.geometryVersion)
+      : (live?.geometryVersion ?? object.geometryVersion);
+
+    if (geometryVersion === undefined) {
+      return { kind: 'rejected', reason: 'invalidEdit' };
+    }
+
+    const payloadVersion = removed.has(objectId)
+      ? undefined
+      : (versions.get(objectId) ?? live?.payloadVersion ?? object.payloadVersion);
+    objects.push({ ...object, payloadVersion, geometryVersion });
+  }
 
   return {
     ...changes,
-    payloads: updatedPayloads,
-    objects: changes.objects?.map((object) => {
-      const live = metadata.get(object.objectId);
-      const payloadVersion = removedBodies.has(object.objectId)
-        ? undefined
-        : (versions.get(object.objectId) ?? live?.payloadVersion ?? object.payloadVersion);
-
-      return {
-        ...object,
-        payloadVersion,
-        geometryVersion: advancesGeometry(live, object)
-          ? nextClock(board.revision, object.geometryVersion, live?.geometryVersion)
-          : (live?.geometryVersion ?? object.geometryVersion),
-      };
-    }),
+    payloads: changes.payloads && payloads,
+    objects: changes.objects && objects,
   };
 }
 
@@ -296,7 +228,6 @@ function reviewBoardRevision(
 interface ReviewOptions {
   readonly reader: BoardSuggestionReader;
   readonly board: BoardHeader;
-  readonly proposal: StoredBoardSuggestion;
   readonly choice: BoardSuggestionChoice;
   readonly decodeEdit: DecodeBoardSuggestionEdit;
   readonly digest: Digest;
@@ -304,16 +235,16 @@ interface ReviewOptions {
   readonly authorizeChanges?: SuggestionChangeGuard;
 }
 
-export function prepareSuggestionDecision({
-  reader,
-  board,
-  proposal,
-  choice,
-  decodeEdit,
-  digest,
-  applying,
-  authorizeChanges,
-}: ReviewOptions): SuggestionDecisionPlan {
+export function prepareSuggestionDecision(
+  request: ReviewOptions,
+  proposal: StoredBoardSuggestion | undefined,
+  now: number,
+): SuggestionDecisionPlan {
+  if (!proposal || proposal.expiresAtMillis <= BigInt(now)) {
+    return { decision: { kind: 'rejected', reason: 'versionUnavailable' } };
+  }
+
+  const { reader, board, choice } = request;
   const option = proposal.options.find(({ optionId }) => optionId === choice.optionId);
   if (!option) {
     return unavailableVersion;
@@ -330,27 +261,16 @@ export function prepareSuggestionDecision({
     return { decision: { kind: 'rejected', reason: 'forbidden' } };
   }
 
-  return prepareFromSource(
-    { reader, board, proposal, choice, decodeEdit, digest, applying, authorizeChanges },
-    new Set(source.objectIds),
-    option,
-  );
+  return prepareFromSource(request, proposal, new Set(source.objectIds), option);
 }
 
 function prepareFromSource(
-  {
-    reader,
-    board,
-    proposal,
-    choice,
-    decodeEdit,
-    digest,
-    applying,
-    authorizeChanges,
-  }: ReviewOptions,
+  request: ReviewOptions,
+  proposal: StoredBoardSuggestion,
   sourceIds: ReadonlySet<string>,
   option: StoredBoardSuggestion['options'][number],
 ): SuggestionDecisionPlan {
+  const { reader, board, choice, digest, applying, authorizeChanges } = request;
   if (proposal.acceptedOptionId && !proposal.reviewState) {
     return unavailableVersion;
   }
@@ -379,11 +299,7 @@ function prepareFromSource(
     return { decision: { kind: 'rejected', reason: 'geometryLocked' } };
   }
 
-  const working = createSuggestionOverlay(
-    aliasedReader(reader, board.boardId, state),
-    board.boardId,
-    false,
-  );
+  const working = createSuggestionOverlay(reader, board.boardId, false, state.objectClocks);
 
   for (const application of reversed) {
     if (authorizeChanges?.(working.reader, application.inverse) === false) {
@@ -408,12 +324,13 @@ function prepareFromSource(
     };
   }
 
-  return prepareCandidate(
-    { reader, board, proposal, choice, decodeEdit, digest, applying, authorizeChanges },
-    sourceIds,
-    option,
-    { working, state, reversed, logicalRevision, restored },
-  );
+  return prepareCandidate(request, sourceIds, option, {
+    working,
+    state,
+    reversed,
+    logicalRevision,
+    restored,
+  });
 }
 
 interface CandidateStage {

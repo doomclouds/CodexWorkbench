@@ -48,6 +48,27 @@ export function sameDraft(left: DocumentDraft, right: DocumentDraft) {
   return left.title === right.title && sameDocument(left.document, right.document);
 }
 
+export function groupDocumentBlocks(blocks: readonly DocumentBlock[], mode: 'reader' | 'html') {
+  const groups: (DocumentBlock | DocumentBlock[])[] = [];
+  for (const block of blocks) {
+    const list = block.type === 'bulletListItem' || block.type === 'numberedListItem';
+    const task = mode === 'html' && block.type === 'checkListItem';
+    if (!list && !task) {
+      groups.push(block);
+      continue;
+    }
+
+    const previous = groups.at(-1);
+    if (Array.isArray(previous) && previous[0]?.type === block.type) {
+      previous.push(block);
+    } else {
+      groups.push([block]);
+    }
+  }
+
+  return groups;
+}
+
 export function flattenBlocks(blocks: readonly DocumentBlock[]): DocumentBlock[] {
   return blocks.flatMap((block) => [block, ...flattenBlocks(block.children ?? [])]);
 }
@@ -175,16 +196,12 @@ export function safeResolvedDocumentImage(value: unknown) {
   return safeDocumentImage(value);
 }
 
-export function isDocumentAssetPath(value: string) {
-  return archiveDocumentAsset.test(value);
-}
-
 export function isPrivateDocumentAssetSource(source: string) {
-  if (isDocumentAssetPath(source)) {
+  if (archiveDocumentAsset.test(source)) {
     return true;
   }
 
   const url = safeDocumentLink(source) && URL.parse(source);
 
-  return Boolean(url && isDocumentAssetPath(url.pathname) && !url.search && !url.hash);
+  return Boolean(url && archiveDocumentAsset.test(url.pathname) && !url.search && !url.hash);
 }

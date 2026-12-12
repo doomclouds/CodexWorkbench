@@ -15,7 +15,7 @@ import type { DocumentText, EditSnapshot, Run, SelectionOffsets } from './editor
 import {
   restoreSelection,
   selectedLink,
-  selectedRuns,
+  selectedRecords,
   selectionOffsets,
 } from './editor-selection.js';
 import { safeHttpLink } from './rich-text.js';
@@ -68,14 +68,14 @@ function selectionLineIndex(doc: DocumentText, selection: SelectionOffsets) {
 }
 
 function currentFormat(doc: DocumentText, selection: SelectionOffsets, caret: Node | null) {
-  const runs = selectedRuns(doc, selection, caret);
+  const records = selectedRecords(doc, selection, caret);
   const line = doc.lines[selectionLineIndex(doc, selection)];
-  const href = runs[0]?.href;
+  const href = records[0]?.run.href;
 
   return {
-    bold: runs.length > 0 && runs.every((run) => run.bold),
-    italic: runs.length > 0 && runs.every((run) => run.italic),
-    link: runs.every((run) => run.href === href) ? href : undefined,
+    bold: records.length > 0 && records.every(({ run }) => run.bold),
+    italic: records.length > 0 && records.every(({ run }) => run.italic),
+    link: records.every(({ run }) => run.href === href) ? href : undefined,
     bullets: line?.list === 'bullet',
     numbered: line?.list === 'ordered',
   };
@@ -257,8 +257,8 @@ export function InlineTextEditor({
     }
 
     return mutate((doc, selection) => {
-      const runs = selectedRuns(doc, selection, savedCaret.current);
-      const enabled = runs.length === 0 || !runs.every((run) => run[kind]);
+      const records = selectedRecords(doc, selection, savedCaret.current);
+      const enabled = records.length === 0 || !records.every(({ run }) => run[kind]);
       const patch = (run: Run) => ({ ...run, [kind]: enabled });
       patchSelectedRuns(doc, selection, patch);
     });

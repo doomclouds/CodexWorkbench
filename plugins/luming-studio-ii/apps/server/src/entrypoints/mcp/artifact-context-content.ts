@@ -34,6 +34,25 @@ const maximumColumns = 12;
 const maximumItems = 24;
 const maximumMarkup = 512 * 1024;
 const nonContentTags = new Set(['head', 'script', 'style', 'template', 'noscript']);
+const searchHiddenTags = new Set([...nonContentTags, 'iframe', 'object', 'textarea']);
+const blockTags = new Set([
+  'article',
+  'br',
+  'div',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'li',
+  'p',
+  'section',
+  'td',
+  'th',
+  'tr',
+]);
+
 const blockPrefixes = new Map([
   ['heading', '## '],
   ['bulletListItem', '- '],
@@ -44,28 +63,28 @@ export function contextLabel(text: string): string {
   return text.slice(0, 160);
 }
 
-function richText(value: RichValue | undefined, depth = 0): string {
-  if (!value || depth >= maximumDepth) {
+type TextMode = 'search' | 'context';
+
+export function blockText(value: RichValue | undefined, mode: TextMode, depth = 0): string {
+  const kind = value?.kind;
+  const bounded = mode === 'context';
+  if (!kind || (bounded && depth >= maximumDepth)) {
     return '';
   }
-
-  const { kind } = value;
   if (kind.case === 'stringValue') {
-    return kind.value.slice(0, maximumText);
-  }
-  if (kind.case === 'listValue') {
-    return kind.value.values
-      .slice(0, maximumBlocks)
-      .map((child) => richText(child, depth + 1))
-      .join('')
-      .slice(0, maximumText);
+    return bounded ? kind.value.slice(0, maximumText) : kind.value;
   }
 
+  if (kind.case === 'listValue') {
+    const values = kind.value.values;
+    const children = bounded ? values.slice(0, maximumBlocks) : values;
+    const text = children.map((child) => blockText(child, mode, depth + 1)).join('');
+    return bounded ? text.slice(0, maximumText) : text;
+  }
   if (kind.case === 'structValue') {
     const { fields } = kind.value;
-    return richText(fields.text ?? fields.content, depth + 1);
+    return blockText(fields.text ?? fields.content, mode, depth + 1);
   }
-
   return '';
 }
 
@@ -94,7 +113,7 @@ function documentExcerpts(blocks: readonly DocumentBlock[], focus?: ContentFocus
           id: block.blockId,
           type: contextLabel(block.type),
           depth,
-          text: richText(block.content).slice(0, 240),
+          text: blockText(block.content, 'context').slice(0, 240),
           ...(block.type === 'checkListItem' && {
             checked: block.props?.checked === true,
           }),
@@ -143,7 +162,7 @@ function documentText(outline: readonly BlockExcerpt[]) {
     .join('\n');
 }
 
-function hiddenMarkup(node: DefaultTreeAdapterMap['node']) {
+function hiddenMarkup(node: DefaultTreeAdapterMap['node'], tags: ReadonlySet<string>) {
   if (!('tagName' in node)) {
     return false;
   }
@@ -152,39 +171,31 @@ function hiddenMarkup(node: DefaultTreeAdapterMap['node']) {
     ({ name, value }) => name === 'hidden' || (name === 'aria-hidden' && value === 'true'),
   );
 
-  return hidden || nonContentTags.has(node.tagName);
+  return hidden || tags.has(node.tagName);
 }
 
-function appendMarkupChildren(
-  pending: DefaultTreeAdapterMap['node'][],
-  node: DefaultTreeAdapterMap['node'],
-) {
-  if (!('childNodes' in node)) {
-    return;
-  }
-
-  for (const child of [...node.childNodes].reverse()) {
-    pending.push(child);
-  }
-}
-
-function savedMarkup(markup: string | undefined) {
-  if (!markup) {
-    return;
-  }
-
-  const input = markup.slice(0, maximumMarkup);
-  const pending: DefaultTreeAdapterMap['node'][] = [];
-  appendMarkupChildren(pending, parse(input));
+export function markupText(markup: string, mode: TextMode) {
+  const search = mode === 'search';
+  const input = search ? markup : markup.slice(0, maximumMarkup);
+  const hiddenTags = search ? searchHiddenTags : nonContentTags;
+  const pending: (DefaultTreeAdapterMap['node'] | 'break')[] = [parse(input)];
   const parts: string[] = [];
   let size = 0;
   while (pending.length && size <= maximumText) {
     const node = pending.pop();
-    if (!node || hiddenMarkup(node)) {
+    if (node === 'break') {
+      parts.push(' ');
+      continue;
+    }
+    if (!node || hiddenMarkup(node, hiddenTags)) {
       continue;
     }
 
-    if (node.nodeName === '#text' && 'value' in node) {
+    if ('value' in node) {
+      if (search) {
+        parts.push(node.value);
+        continue;
+      }
       const fragment = node.value
         .replace(/\s+/gu, ' ')
         .trim()
@@ -194,12 +205,22 @@ function savedMarkup(markup: string | undefined) {
         parts.push(fragment);
         size += fragment.length + 1;
       }
+      continue;
     }
-    appendMarkupChildren(pending, node);
-  }
+    if (!('childNodes' in node)) {
+      continue;
+    }
 
+    if (search && 'tagName' in node && blockTags.has(node.tagName)) {
+      parts.push(' ');
+      pending.push('break');
+    }
+    for (const child of [...node.childNodes].reverse()) {
+      pending.push(child);
+    }
+  }
   return {
-    text: parts.join(' '),
+    text: parts.join(search ? '' : ' '),
     truncated: pending.length > 0 || input.length < markup.length,
   };
 }
@@ -216,7 +237,7 @@ function markupContent(
   focus: ContentFocus | undefined,
   includeText: boolean,
 ): PayloadProjection {
-  const markup = includeText && !focus ? savedMarkup(value) : undefined;
+  const markup = includeText && !focus && value ? markupText(value, 'context') : undefined;
   return { text: markup?.text, textTruncated: markup?.truncated, textOrigin: 'savedMarkup' };
 }
 

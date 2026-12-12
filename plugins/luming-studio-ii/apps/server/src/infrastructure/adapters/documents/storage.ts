@@ -4,7 +4,7 @@ import { readPlacement } from '../library-placement/index.js';
 
 interface StoredDocument {
   readonly entry: DocumentEntry;
-  readonly trashed: boolean;
+  readonly trashedAtMillis: bigint | null;
 }
 
 function storedDocument(db: SqliteConnection, actorId: string, row: SqliteRow): StoredDocument {
@@ -21,7 +21,7 @@ function storedDocument(db: SqliteConnection, actorId: string, row: SqliteRow): 
       headRevision: row.head_revision as bigint,
       pinned: Boolean(row.pinned),
     },
-    trashed: row.trashed_at_millis !== null,
+    trashedAtMillis: row.trashed_at_millis as bigint | null,
   };
 }
 
@@ -44,7 +44,7 @@ export function requireDocument(db: SqliteConnection, actorId: string, documentI
 
 export function activeDocument(db: SqliteConnection, actorId: string, documentId: string) {
   const found = requireDocument(db, actorId, documentId);
-  if (found.trashed) {
+  if (found.trashedAtMillis !== null) {
     throw new DocumentError('notFound', '找不到这份文档。');
   }
 

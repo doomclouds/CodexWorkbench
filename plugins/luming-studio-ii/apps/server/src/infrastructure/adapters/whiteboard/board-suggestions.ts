@@ -379,12 +379,10 @@ export function createSuggestionQueries(connection: SqliteConnection): BoardSugg
 
       return access?.isOwner === true && access.canEdit;
     },
-    getReviewSource: (boardId, sourceId) => readSource(connection, boardId, sourceId),
-    getSuggestion: (boardId, proposalId) => readProposal(connection, boardId, proposalId),
-    listSuggestions: (boardId, now, limit, cursor) =>
-      listProposals(connection, boardId, now, limit, cursor),
-    getSuggestionReceipt: (boardId, actorId, commandId) =>
-      readReceipt(connection, boardId, actorId, commandId),
+    getReviewSource: readSource.bind(null, connection),
+    getSuggestion: readProposal.bind(null, connection),
+    listSuggestions: listProposals.bind(null, connection),
+    getSuggestionReceipt: readReceipt.bind(null, connection),
   };
 }
 
@@ -526,9 +524,9 @@ type SuggestionMutations = Pick<
 
 export function createSuggestionMutations(connection: SqliteConnection): SuggestionMutations {
   return {
-    createReviewSource: (source) => insertSource(connection, source),
-    createSuggestion: (proposal) => insertProposal(connection, proposal),
-    decideSuggestion: (proposal) => updateProposal(connection, proposal),
+    createReviewSource: insertSource.bind(null, connection),
+    createSuggestion: insertProposal.bind(null, connection),
+    decideSuggestion: updateProposal.bind(null, connection),
     saveSuggestionReceipt(boardId, actorId, commandId, receipt) {
       connection
         .prepare(`

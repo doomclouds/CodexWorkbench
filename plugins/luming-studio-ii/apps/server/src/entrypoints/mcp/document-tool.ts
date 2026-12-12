@@ -11,15 +11,16 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
+import {
+  action,
+  actionNames,
+  artifactIdentifier,
+  artifactVersion,
+  modelVersion,
+} from './artifact-tool-input.js';
 import { hostReference } from './catalog/project.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import {
-  type ModelRequest,
-  dataTool,
-  parseOperation,
-  type ModelToolOptions,
-} from './model-tool.js';
+import { type ModelRequest, operationTool, type ModelToolOptions } from './model-tool.js';
 
 const methods = DocumentService.method;
 const inputBlock = z.looseObject({ id: artifactIdentifier });
@@ -29,40 +30,26 @@ const pageSize = z.number().int().min(1).max(30).optional();
 const revisionInput = artifactVersion.optional();
 const target = { documentId: artifactIdentifier, revision: revisionInput };
 const blockIdsInput = z.array(artifactIdentifier).min(1).max(50);
+const versions = { documentId: artifactIdentifier, beforeRevision: revisionInput, pageSize };
+const readOperations = z.discriminatedUnion('action', [
+  action('info', target),
+  action('versions', versions),
+  action('blocks', { ...target, blockIds: blockIdsInput }),
+  action('svg', { ...target, blockId: artifactIdentifier }),
+]);
 const readSchema = z.strictObject({
-  action: z.enum(['info', 'versions', 'blocks', 'svg']),
+  action: actionNames(readOperations),
   ...target,
-  beforeRevision: revisionInput,
-  pageSize,
+  ...versions,
   blockIds: blockIdsInput.optional(),
   blockId: artifactIdentifier.optional(),
 });
-const readOperations = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('info'), ...target }),
-  z.strictObject({
-    action: z.literal('versions'),
-    documentId: artifactIdentifier,
-    beforeRevision: revisionInput,
-    pageSize,
-  }),
-  z.strictObject({ action: z.literal('blocks'), ...target, blockIds: blockIdsInput }),
-  z.strictObject({ action: z.literal('svg'), ...target, blockId: artifactIdentifier }),
-]);
 const writeTarget = { commandId: artifactIdentifier };
 const placement = {
   folderId: artifactIdentifier.optional(),
   projectId: artifactIdentifier.optional(),
   hostRef: hostReference.optional(),
 };
-const writeSchema = z.strictObject({
-  action: z.enum(['create', 'save', 'replace_blocks']),
-  ...writeTarget,
-  ...placement,
-  title: titleInput.optional(),
-  documentId: artifactIdentifier.optional(),
-  expectedRevision: revisionInput,
-  blocks: parsedBlocks.optional(),
-});
 const replaceTarget = {
   ...writeTarget,
   documentId: artifactIdentifier,
@@ -70,16 +57,24 @@ const replaceTarget = {
   blocks: parsedBlocks,
 };
 const writeOperations = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('create'),
+  action('create', {
     ...writeTarget,
     ...placement,
     title: titleInput,
     blocks: parsedBlocks.optional(),
   }),
-  z.strictObject({ action: z.literal('save'), ...replaceTarget }),
-  z.strictObject({ action: z.literal('replace_blocks'), ...replaceTarget }),
+  action('save', replaceTarget),
+  action('replace_blocks', replaceTarget),
 ]);
+const writeSchema = z.strictObject({
+  action: actionNames(writeOperations),
+  ...writeTarget,
+  ...placement,
+  title: titleInput.optional(),
+  documentId: artifactIdentifier.optional(),
+  expectedRevision: revisionInput,
+  blocks: parsedBlocks.optional(),
+});
 const maximumToolBytes = 32 * 1024;
 const encoder = new TextEncoder();
 
@@ -250,23 +245,23 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, async (input, client) => {
-      const request = parseOperation(
-        readOperations,
-        input,
-        '请按文档读取方式提供 ID、保存版次或正文块。',
-      );
-      const data = await readDocument(request, client);
-      const structuredContent = { ok: true, data };
-      if (
-        request.action !== 'svg' &&
-        encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes
-      ) {
-        throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
-      }
+    operationTool(
+      options,
+      readOperations,
+      '请按文档读取方式提供 ID、保存版次或正文块。',
+      async (request, client) => {
+        const data = await readDocument(request, client);
+        const structuredContent = { ok: true, data };
+        if (
+          request.action !== 'svg' &&
+          encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes
+        ) {
+          throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
+        }
 
-      return data;
-    }),
+        return data;
+      },
+    ),
   );
   server.registerTool(
     'document_write',
@@ -277,14 +272,11 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, client) => {
-      const request = parseOperation(
-        writeOperations,
-        input,
-        '请按文档写入方式提供参数；保存需要正文块和预期保存版次。',
-      );
-
-      return writeDocument(request, client);
-    }),
+    operationTool(
+      options,
+      writeOperations,
+      '请按文档写入方式提供参数；保存需要正文块和预期保存版次。',
+      writeDocument,
+    ),
   );
 }

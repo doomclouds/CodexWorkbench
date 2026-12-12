@@ -20,7 +20,7 @@ import type {
 } from '../../../modules/html-pages/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import { forgetPurgedSnapshots, recordReceipt, rejected, replay } from './receipts.js';
-import { findPage, findStoredPage, writeRevision, type StoredPage } from './storage.js';
+import { activePage, findStoredPage, writeRevision, type StoredPage } from './storage.js';
 
 type CreatePage = Extract<HtmlPageWrite, { kind: 'create' }>;
 type SavePage = Extract<HtmlPageWrite, { kind: 'save' }>;
@@ -70,8 +70,8 @@ function insertPage(connection: SqliteConnection, command: CreatePage): HtmlPage
 }
 
 function savePage(connection: SqliteConnection, command: SavePage): HtmlPageWriteResult {
-  const current = findPage(connection, command.actorId, command.pageId);
-  if (!current || current.trashedAtMillis !== null) {
+  const current = activePage(connection, command.actorId, command.pageId);
+  if (!current) {
     return rejected('notFound');
   }
   if (current.headRevision !== command.expectedRevision) {
@@ -257,21 +257,6 @@ function managePage(
     : rejected('versionConflict');
 }
 
-function applyWrite(
-  connection: SqliteConnection,
-  command: HtmlPageWrite,
-  rememberRestoredFolder: RememberRestoredFolder,
-): HtmlPageWriteResult {
-  switch (command.kind) {
-    case 'create':
-      return insertPage(connection, command);
-    case 'save':
-      return savePage(connection, command);
-    case 'manage':
-      return managePage(connection, command, rememberRestoredFolder);
-  }
-}
-
 export function writeHtmlPage(
   connection: SqliteConnection,
   command: HtmlPageWrite,
@@ -282,7 +267,18 @@ export function writeHtmlPage(
     return prior;
   }
 
-  const result = applyWrite(connection, command, rememberRestoredFolder);
+  let result: HtmlPageWriteResult;
+  switch (command.kind) {
+    case 'create':
+      result = insertPage(connection, command);
+      break;
+    case 'save':
+      result = savePage(connection, command);
+      break;
+    case 'manage':
+      result = managePage(connection, command, rememberRestoredFolder);
+      break;
+  }
   if (result.kind === 'committed') {
     recordReceipt(connection, command, result);
   }

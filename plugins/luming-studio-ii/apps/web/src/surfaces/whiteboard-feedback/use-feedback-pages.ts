@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { FeedbackPage } from '../../data/feedback/index.js';
 
-interface FeedbackPagesQuery<T extends { readonly id: string }, Page extends FeedbackPage<T>> {
-  readonly load: (cursor: string | undefined, signal: AbortSignal) => Promise<Page>;
-}
+type FeedbackPagesQuery<Page> = (cursor: string | undefined, signal: AbortSignal) => Promise<Page>;
 
-interface CursorRequest<T extends { readonly id: string }, Page extends FeedbackPage<T>> {
-  readonly query: FeedbackPagesQuery<T, Page>;
+interface CursorRequest<Page> {
+  readonly query: FeedbackPagesQuery<Page>;
   readonly cursor: string;
   readonly version: string;
 }
 
 interface FeedbackPagesResult<T extends { readonly id: string }, Page extends FeedbackPage<T>> {
-  readonly query: FeedbackPagesQuery<T, Page>;
+  readonly query: FeedbackPagesQuery<Page>;
   readonly version: string;
   readonly cursor?: string;
   readonly page?: Page;
@@ -28,10 +26,10 @@ function uniqueItems<T extends { readonly id: string }>(
 }
 
 export function useFeedbackPages<T extends { readonly id: string }, Page extends FeedbackPage<T>>(
-  query: FeedbackPagesQuery<T, Page> | undefined,
+  query: FeedbackPagesQuery<Page> | undefined,
   version: string,
 ) {
-  const [request, setRequest] = useState<CursorRequest<T, Page>>();
+  const [request, setRequest] = useState<CursorRequest<Page>>();
   const [result, setResult] = useState<FeedbackPagesResult<T, Page>>();
   const cursor =
     request?.query === query && request?.version === version ? request.cursor : undefined;
@@ -47,7 +45,7 @@ export function useFeedbackPages<T extends { readonly id: string }, Page extends
     const controller = new AbortController();
     const { signal } = controller;
     Promise.resolve()
-      .then(() => query.load(cursor, signal))
+      .then(() => query(cursor, signal))
       .then((page) => {
         signal.throwIfAborted();
         setResult((previous) => ({

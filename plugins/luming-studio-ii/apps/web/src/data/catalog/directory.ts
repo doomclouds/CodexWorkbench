@@ -81,8 +81,11 @@ function loading(
   return { kind: 'loading', query, order, pinnedOnly, works: [], loadingMore: false };
 }
 
-function mergeWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWorkItem[]) {
-  const byId = new Map(prior.map((work) => [workKey(work), work]));
+function indexWorks(works: readonly CatalogWorkItem[]) {
+  return new Map(works.map((work) => [workKey(work), work]));
+}
+
+function addWorks(byId: Map<string, CatalogWorkItem>, page: readonly CatalogWorkItem[]) {
   for (const work of page) {
     const key = workKey(work);
     const known = byId.get(key);
@@ -91,25 +94,11 @@ function mergeWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWor
     }
   }
 
-  return [...byId.values()];
+  return byId;
 }
 
-function sameDetails(previous: CatalogWorkItem, next: CatalogWorkItem) {
-  if (previous.kind === 'board' && next.kind === 'board') {
-    return previous.board.previewRevision === next.board.previewRevision;
-  }
-  if (previous.kind === 'htmlPage' && next.kind === 'htmlPage') {
-    return previous.page.headRevision === next.page.headRevision;
-  }
-  if (previous.kind === 'document' && next.kind === 'document') {
-    return previous.documentEntry.headRevision === next.documentEntry.headRevision;
-  }
-
-  return (
-    previous.kind === 'workbook' &&
-    next.kind === 'workbook' &&
-    previous.workbook.headRevision === next.workbook.headRevision
-  );
+function previewRevision(summary: ReturnType<typeof workSummary>) {
+  return 'boardId' in summary ? summary.previewRevision : summary.headRevision;
 }
 
 function equalWork(previous: CatalogWorkItem, next: CatalogWorkItem) {
@@ -136,12 +125,12 @@ function equalWork(previous: CatalogWorkItem, next: CatalogWorkItem) {
         next.affectedWorks === purpose.affectedWorks
       );
     }) &&
-    sameDetails(previous, next)
+    previewRevision(left) === previewRevision(right)
   );
 }
 
 function reuseWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWorkItem[]) {
-  const previous = new Map(prior.map((work) => [workKey(work), work]));
+  const previous = indexWorks(prior);
   const updated = page.map((work) => {
     const known = previous.get(workKey(work));
     return known && equalWork(known, work) ? known : work;
@@ -159,9 +148,11 @@ async function readVisiblePages(
   signal: AbortSignal,
 ): Promise<CatalogWorkPage> {
   const first = await readWorkPage(input, signal);
-  let { items, nextCursor } = first;
+  let { nextCursor } = first;
+  let loaded = first.items.length;
+  let works: Map<string, CatalogWorkItem> | undefined;
   const cursors = new Set<string>();
-  while (items.length < count && nextCursor) {
+  while (loaded < count && nextCursor) {
     signal.throwIfAborted();
     if (cursors.has(nextCursor)) {
       throw new Error('目录分页游标重复。');
@@ -169,14 +160,15 @@ async function readVisiblePages(
 
     cursors.add(nextCursor);
     const page = await readWorkPage(
-      { ...input, pageSize: Math.min(pageSize, count - items.length), cursor: nextCursor },
+      { ...input, pageSize: Math.min(pageSize, count - loaded), cursor: nextCursor },
       signal,
     );
-    items = mergeWorks(items, page.items);
+    works = addWorks(works ?? indexWorks(first.items), page.items);
+    loaded = works.size;
     nextCursor = page.nextCursor;
   }
 
-  return { ...first, items, nextCursor };
+  return works ? { ...first, items: [...works.values()], nextCursor } : first;
 }
 
 export function createCatalogDirectory(
@@ -213,11 +205,6 @@ export function createCatalogDirectory(
     request?.abort();
   }
 
-  function currentInput(): CatalogListRequest {
-    const { query, order, pinnedOnly } = snapshot;
-    return { ...filter, query, order, pageSize, ...(pinnedOnly ? { pinnedOnly: true } : {}) };
-  }
-
   function refreshIfReady() {
     const ready = owner && snapshot.kind === 'ready';
     if (!refreshRequested || active || !ready) {
@@ -225,7 +212,7 @@ export function createCatalogDirectory(
     }
 
     refreshRequested = false;
-    startRead(snapshot, currentInput(), 'refresh', 0);
+    startRead(snapshot, 'refresh');
   }
 
   function observedChange(cursor: string) {
@@ -345,7 +332,7 @@ export function createCatalogDirectory(
     active = undefined;
     const works =
       mode === 'append'
-        ? mergeWorks(snapshot.works, page.items)
+        ? [...addWorks(indexWorks(snapshot.works), page.items).values()]
         : reuseWorks(snapshot.works, page.items);
 
     if (mode !== 'append') {
@@ -354,28 +341,29 @@ export function createCatalogDirectory(
     const unchanged =
       mode === 'refresh' && works === snapshot.works && page.nextCursor === snapshot.nextCursor;
 
-    if (unchanged && !snapshot.error) {
-      refreshIfReady();
-      return;
+    if (!unchanged || snapshot.error) {
+      publish({
+        ...snapshot,
+        kind: 'ready',
+        loadingMore: false,
+        error: undefined,
+        works,
+        nextCursor: page.nextCursor,
+      });
     }
-
-    publish({
-      ...snapshot,
-      kind: 'ready',
-      loadingMore: false,
-      error: undefined,
-      works,
-      nextCursor: page.nextCursor,
-    });
     refreshIfReady();
   }
 
-  function startRead(
-    next: CatalogDirectorySnapshot,
-    input: CatalogListRequest,
-    mode: ReadMode,
-    delay: number,
-  ) {
+  function startRead(next: CatalogDirectorySnapshot, mode: ReadMode, delay = 0) {
+    const { query, order, pinnedOnly, nextCursor } = next;
+    const input = {
+      ...filter,
+      query,
+      order,
+      pageSize,
+      ...(mode === 'append' && { cursor: nextCursor }),
+      ...(pinnedOnly && { pinnedOnly }),
+    };
     cancelRead();
     const request = owner === undefined ? undefined : new AbortController();
     active = request;
@@ -405,14 +393,7 @@ export function createCatalogDirectory(
   }
 
   function replace(query: string, order: CatalogSortOrder, pinnedOnly: boolean, delay = 0) {
-    const input = {
-      ...filter,
-      query,
-      order,
-      pageSize,
-      ...(pinnedOnly ? { pinnedOnly: true } : {}),
-    };
-    startRead({ ...loading(query, order, pinnedOnly), ...filter }, input, 'replace', delay);
+    startRead({ ...loading(query, order, pinnedOnly), ...filter }, 'replace', delay);
   }
 
   function reload() {
@@ -425,9 +406,7 @@ export function createCatalogDirectory(
 
     startRead(
       { ...loading(query, order, pinnedOnly), ...filter, works: snapshot.works },
-      currentInput(),
       'replace',
-      0,
     );
   }
 
@@ -441,21 +420,16 @@ export function createCatalogDirectory(
     cancelRead();
   }
 
+  function subscribeTo(group: Set<() => void>, listener: () => void) {
+    group.add(listener);
+    return () => {
+      group.delete(listener);
+    };
+  }
+
   return {
-    subscribe(listener) {
-      listeners.add(listener);
-
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    subscribeChanges(listener) {
-      changeListeners.add(listener);
-
-      return () => {
-        changeListeners.delete(listener);
-      };
-    },
+    subscribe: (listener) => subscribeTo(listeners, listener),
+    subscribeChanges: (listener) => subscribeTo(changeListeners, listener),
     getSnapshot: () => snapshot,
     open() {
       close();
@@ -497,7 +471,7 @@ export function createCatalogDirectory(
       }
     },
     loadMore() {
-      const { kind, loadingMore, nextCursor, query, order, pinnedOnly } = snapshot;
+      const { kind, loadingMore, nextCursor } = snapshot;
       if (kind !== 'ready' || loadingMore || nextCursor === undefined) {
         return;
       }
@@ -505,19 +479,7 @@ export function createCatalogDirectory(
       if (active) {
         refreshRequested = true;
       }
-      startRead(
-        { ...snapshot, loadingMore: true, error: undefined },
-        {
-          ...filter,
-          query,
-          order,
-          pageSize,
-          cursor: nextCursor,
-          ...(pinnedOnly ? { pinnedOnly: true } : {}),
-        },
-        'append',
-        0,
-      );
+      startRead({ ...snapshot, loadingMore: true, error: undefined }, 'append');
     },
     refreshAfterChange,
     reload,

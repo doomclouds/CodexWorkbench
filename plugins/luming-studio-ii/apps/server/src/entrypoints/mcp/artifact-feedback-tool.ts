@@ -13,6 +13,7 @@ import {
   feedbackAnchor,
   modelFeedbackTarget,
   suggestionOptions,
+  type SubmitSuggestion,
 } from './artifact-feedback-input.js';
 import {
   artifactIdentifier,
@@ -21,98 +22,81 @@ import {
   modelCommandId,
   modelVersion,
 } from './artifact-tool-input.js';
-import type { LocalRequest } from './local-request.js';
+import type { DispatchLocalRequest } from './local-request.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  modelTool,
+  success,
+  failure,
+  type ModelToolOptions,
+} from './model-tool.js';
 
-const feedbackSchema = z
-  .object({
-    artifactId: artifactIdentifier.optional(),
-    boardId: artifactIdentifier.optional(),
-    action: z.enum([
-      'list',
-      'get',
-      'create',
-      'reply',
-      'edit',
-      'delete',
-      'resolve',
-      'reopen',
-      'receipt',
-      'suggest',
-      'preview',
-      'choose',
-      'withdraw',
-      'send',
-      'attached',
-      'processing',
-    ]),
-    feedbackId: artifactIdentifier.optional(),
-    threadId: artifactIdentifier.optional(),
-    replyId: artifactIdentifier.optional(),
-    messageId: artifactIdentifier.optional(),
-    operationId: artifactIdentifier.optional(),
-    commandId: artifactIdentifier.optional(),
-    type: z.enum(['comment', 'request']).optional(),
-    text: z.string().trim().min(1).max(20000).optional(),
-    expectedText: z.string().max(20000).optional(),
-    expectedMessageVersion: artifactVersion.optional(),
-    expectedThreadVersion: artifactVersion.optional(),
-    anchor: feedbackAnchor.optional(),
-    versions: z.record(artifactIdentifier, artifactVersion).optional(),
-    cursor: z.string().min(1).max(2048).optional(),
-    limit: z.number().int().min(1).max(20).optional(),
-    status: z.enum(['all', 'open', 'unresolved', 'resolved']).optional(),
-    sourceId: artifactIdentifier.optional(),
-    proposalId: artifactIdentifier.optional(),
-    optionId: artifactIdentifier.optional(),
-    taskId: artifactIdentifier.optional(),
-    generation: artifactIdentifier.optional(),
-    expectedProposalVersion: artifactVersion.optional(),
-    options: suggestionOptions(artifactIdentifier).optional(),
-  })
-  .strict();
+const feedbackSchema = z.strictObject({
+  artifactId: artifactIdentifier.optional(),
+  boardId: artifactIdentifier.optional(),
+  action: z.enum([
+    'list',
+    'get',
+    'create',
+    'reply',
+    'edit',
+    'delete',
+    'resolve',
+    'reopen',
+    'receipt',
+    'suggest',
+    'preview',
+    'choose',
+    'withdraw',
+    'send',
+    'attached',
+    'processing',
+  ]),
+  feedbackId: artifactIdentifier.optional(),
+  threadId: artifactIdentifier.optional(),
+  replyId: artifactIdentifier.optional(),
+  messageId: artifactIdentifier.optional(),
+  operationId: artifactIdentifier.optional(),
+  commandId: artifactIdentifier.optional(),
+  type: z.enum(['comment', 'request']).optional(),
+  text: z.string().trim().min(1).max(20000).optional(),
+  expectedText: z.string().max(20000).optional(),
+  expectedMessageVersion: artifactVersion.optional(),
+  expectedThreadVersion: artifactVersion.optional(),
+  anchor: feedbackAnchor.optional(),
+  versions: z.record(artifactIdentifier, artifactVersion).optional(),
+  cursor: z.string().min(1).max(2048).optional(),
+  limit: z.number().int().min(1).max(20).optional(),
+  status: z.enum(['all', 'open', 'unresolved', 'resolved']).optional(),
+  sourceId: artifactIdentifier.optional(),
+  proposalId: artifactIdentifier.optional(),
+  optionId: artifactIdentifier.optional(),
+  taskId: artifactIdentifier.optional(),
+  generation: artifactIdentifier.optional(),
+  expectedProposalVersion: artifactVersion.optional(),
+  options: suggestionOptions(artifactIdentifier).optional(),
+});
 
 type FeedbackInput = z.infer<typeof feedbackSchema>;
 type FeedbackOperation = MessageInitShape<typeof ApplyFeedbackRequestSchema>['operation'];
 
-interface FeedbackSuggestionInput {
-  readonly boardId: string;
-  readonly sourceId: string;
-  readonly commandId: string;
-  readonly observation: string;
-  readonly options: NonNullable<FeedbackInput['options']>;
-}
-
 export interface FeedbackToolOptions extends ModelToolOptions {
   readonly agentId?: string;
   readonly dispatchAgentChoice?: (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
-  readonly dispatchAgentFeedback?: (
-    agentId: string,
-    request: LocalRequest,
-    signal: AbortSignal,
-  ) => Promise<Response>;
-  readonly submitSuggestion?: (
-    input: FeedbackSuggestionInput,
-    signal: AbortSignal,
-  ) => Promise<{ readonly ok: boolean }>;
+  readonly dispatchFeedback?: DispatchLocalRequest;
+  readonly submitSuggestion?: SubmitSuggestion;
 }
 
 type FeedbackRequest = ModelRequest<FeedbackToolOptions>;
 
-function feedbackClient({ options, signal }: FeedbackRequest) {
-  const { agentId, dispatchAgentFeedback } = options;
-  if (!agentId || !dispatchAgentFeedback) {
+function feedbackClient(client: FeedbackRequest) {
+  const { dispatchFeedback } = client.options;
+  if (!dispatchFeedback) {
     throw new BridgeError('UNAVAILABLE', '当前连接未提供独立的 Agent 备注身份。');
   }
 
-  return new ModelRequest(
-    {
-      ...options,
-      dispatch: (request, requestSignal) => dispatchAgentFeedback(agentId, request, requestSignal),
-    },
-    signal,
-  );
+  return client.withDispatch(dispatchFeedback);
 }
 
 const maximumFeedbackReply = 768 * 1024;
@@ -129,14 +113,6 @@ const rejections = new Map<FeedbackRejectionReason, [string, string]>([
   ],
   [FeedbackRejectionReason.COMMAND_ID_REUSE, ['CONFLICT', '同一操作 ID 已用于不同的请求。']],
 ]);
-
-function feedbackError(code: string, message: string, data?: object) {
-  return {
-    content: [],
-    isError: true,
-    structuredContent: { ok: false, error: { code, message, ...data } },
-  };
-}
 
 function required<T>(value: T | undefined, detail: string): T {
   if (value === undefined) {
@@ -247,7 +223,7 @@ function feedbackReceipt(receipt: FeedbackReceipt | undefined, boardId: string, 
       const { reason, currentVersion } = receipt.outcome.value;
       const [code, message] = rejections.get(reason) ?? ['UNAVAILABLE', '备注操作被拒绝。'];
 
-      return feedbackError(code, message, {
+      return failure(code, message, {
         commandId,
         currentVersion: currentVersion?.toString(),
       });
@@ -312,7 +288,7 @@ async function previewSuggestion(client: ModelRequest, boardId: string, input: F
   if (result.result.case !== 'preview') {
     const code = result.result.case === 'conflict' ? 'CONFLICT' : 'INVALID_ARGUMENT';
 
-    return feedbackError(code, '建议与当前保存状态不匹配，请重读后再预览。');
+    return failure(code, '建议与当前保存状态不匹配，请重读后再预览。');
   }
   const { boardRevision, changedObjects, removedObjectIds, objectOrder } = result.result.value;
   const objects = changedObjects.map(({ objectId, label, kind, geometry }) => ({
@@ -341,19 +317,14 @@ async function chooseSuggestion(client: FeedbackRequest, boardId: string, input:
 
   const method = BoardSuggestionService.method.chooseAgentBoardSuggestion;
   const commandId = modelCommandId(input);
-  const result = await new ModelRequest(
-    {
-      ...client.options,
-      dispatch(request, requestSignal) {
-        if (!(request.body instanceof Uint8Array)) {
-          throw invalidArgument('Agent 采纳请求必须使用白板协议。');
-        }
+  const choice = client.withDispatch((request, requestSignal) => {
+    if (!(request.body instanceof Uint8Array)) {
+      throw invalidArgument('Agent 采纳请求必须使用白板协议。');
+    }
 
-        return dispatchAgentChoice(request.body, requestSignal);
-      },
-    },
-    client.signal,
-  ).rpc(
+    return dispatchAgentChoice(request.body, requestSignal);
+  });
+  const result = await choice.rpc(
     method,
     {
       ...proposalTarget(input),
@@ -382,7 +353,7 @@ async function chooseSuggestion(client: FeedbackRequest, boardId: string, input:
     });
   }
 
-  return feedbackError(
+  return failure(
     receipt.outcome.case === 'conflict' ? 'CONFLICT' : 'INVALID_ARGUMENT',
     '未保存该方案的更改。请核对工作区代次、实际影响范围和建议版本。',
     { commandId },
@@ -498,9 +469,9 @@ async function runFeedback(client: FeedbackRequest, input: FeedbackInput) {
       return withdrawSuggestion(client, boardId, input);
     case 'send':
     case 'attached':
-      return feedbackError('APP_ONLY', '附加备注请从白板的备注或 Codex 对话界面操作。');
+      return failure('APP_ONLY', '附加备注请从白板的备注或 Codex 对话界面操作。');
     case 'processing':
-      return feedbackError(
+      return failure(
         'USE_ARTIFACT_ACTIVITY',
         '处理进度由 artifact_activity 的当前任务和代次维护。',
       );

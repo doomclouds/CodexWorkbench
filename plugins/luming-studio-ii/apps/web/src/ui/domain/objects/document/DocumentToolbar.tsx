@@ -65,6 +65,7 @@ export const documentIcons = {
     undefined,
     'studio-document-page-icon',
   ),
+  outline: documentIcon('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
   saved: documentIcon('M20 6 9 17l-5-5'),
 };
 
@@ -101,12 +102,7 @@ function DocumentExport({
   onToggleExport,
   onCloseExport,
   onExport,
-}: Pick<
-  EditorToolbarProps,
-  'draft' | 'exportOpen' | 'iconOnly' | 'onToggleExport' | 'onCloseExport'
-> & {
-  readonly onExport: ExportAction;
-}) {
+}: EditorToolbarProps & { readonly onExport: ExportAction }) {
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const options = useRef<HTMLDivElement>(null);
@@ -250,7 +246,7 @@ function DocumentExport({
   );
 }
 
-function DocumentModeAction({
+function DocumentModeActions({
   mode,
   editorState,
   iconOnly,
@@ -259,6 +255,7 @@ function DocumentModeAction({
   onEdit,
   onRead,
   onOpen,
+  expandControl,
 }: EditorToolbarProps) {
   function action(label: string, icon: ReactNode, onActivate: () => void, disabled?: boolean) {
     return (
@@ -273,21 +270,44 @@ function DocumentModeAction({
     );
   }
 
-  if (editorState === 'loading') {
-    return action('取消打开文档编辑器', '×', onRead);
-  }
-  if (mode === 'edit') {
-    return action(iconOnly ? '阅读文档' : '回到阅读', documentIcons.read, onRead, annotationActive);
-  }
-  if (readOnly) {
-    return action('阅读文档', documentIcons.read, onOpen);
+  function modeAction() {
+    if (editorState === 'loading') {
+      return action('取消打开文档编辑器', '×', onRead);
+    }
+    if (mode === 'edit') {
+      return action(
+        iconOnly ? '阅读文档' : '回到阅读',
+        documentIcons.read,
+        onRead,
+        annotationActive,
+      );
+    }
+    if (readOnly) {
+      return action('阅读文档', documentIcons.read, onOpen);
+    }
+
+    return action(
+      '编辑文档',
+      documentIcons.edit,
+      onEdit,
+      annotationActive || editorState === 'failed',
+    );
   }
 
-  return action(
-    '编辑文档',
-    documentIcons.edit,
-    onEdit,
-    annotationActive || editorState === 'failed',
+  const expand =
+    mode === 'inline' && action(expandControl?.label ?? '放大阅读', documentIcons.open, onOpen);
+
+  return (
+    <>
+      {modeAction()}
+      {expand && expandControl ? (
+        <span className="studio-document-expand-control" title={expandControl.title}>
+          {expand}
+        </span>
+      ) : (
+        expand
+      )}
+    </>
   );
 }
 
@@ -306,30 +326,6 @@ function DocumentEditorStatus({ state }: { readonly state: EditorToolbarProps['e
         announcement={loading ? 'polite' : 'assertive'}
       />
     </span>
-  );
-}
-
-function DocumentExpandAction({
-  iconOnly,
-  expandControl,
-  onOpen,
-}: Pick<EditorToolbarProps, 'iconOnly' | 'expandControl' | 'onOpen'>) {
-  const button = (
-    <Button
-      label={expandControl?.label ?? '放大阅读'}
-      icon={iconOnly ? documentIcons.open : undefined}
-      iconOnly={iconOnly}
-      variant={iconOnly ? 'ghost' : undefined}
-      onActivate={onOpen}
-    />
-  );
-
-  return expandControl ? (
-    <span className="studio-document-expand-control" title={expandControl.title}>
-      {button}
-    </span>
-  ) : (
-    button
   );
 }
 
@@ -357,8 +353,7 @@ export function DocumentToolbar(props: EditorToolbarProps) {
       <Toolbar label="文档操作">
         {iconOnly && !editorState && <DocumentCanvasSaveStatus draft={draft} />}
         <DocumentEditorStatus state={editorState} />
-        <DocumentModeAction {...props} />
-        {mode === 'inline' && <DocumentExpandAction {...props} />}
+        <DocumentModeActions {...props} />
         {outline}
         {onExport && <DocumentExport {...props} onExport={onExport} />}
         {!onExport && iconOnly && (

@@ -1,126 +1,26 @@
 import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { BoardSharingService, InvitationRole } from '../../data/sharing/index.js';
 import { AnchoredPopover, Button, Dialog, Tabs, type ButtonHandle } from '../../ui/base/index.js';
 import { GeneralAccess, SharingInvitations } from './sharing-invitations.js';
 import { listenerFailureMessages } from './sharing-labels.js';
-import { SharingMembers, type SharingConfirmation } from './sharing-members.js';
-import { useBoardSharing } from './use-board-sharing.js';
+import { SharingMembers } from './sharing-members.js';
+import {
+  useBoardSharing,
+  type SharingConfirmation,
+  type SharingControls,
+} from './use-board-sharing.js';
 import './board-sharing.css';
 
-export interface BoardSharingSurfaceProps {
+export interface BoardSharingSurfaceProps extends SharingControls {
   readonly anchor: Element | null;
-  readonly boardId: string;
   readonly title: string;
-  readonly service: BoardSharingService;
-  readonly createCommandId: () => string;
-  readonly copyLink: (url: string) => Promise<void>;
   readonly exportContent?: ReactNode;
-  readonly onLanSharingChange?: (active: boolean) => void;
-  readonly subscribeMemberPresence?: (listener: () => void) => () => void;
   readonly onRequestClose: () => void;
   readonly restoreFocus: () => void;
 }
 
 type Sharing = ReturnType<typeof useBoardSharing>;
-
-function ShareBody({
-  sharing,
-  confirming,
-  onConfirm,
-}: {
-  sharing: Sharing;
-  confirming: boolean;
-  onConfirm: (confirmation: SharingConfirmation) => void;
-}) {
-  const {
-    snapshot,
-    loading,
-    busy,
-    pending,
-    notice,
-    copiedUrl,
-    readSharing,
-    requestUpdate,
-    copyInvitation,
-    retry,
-  } = sharing;
-  const owner = snapshot?.role === 'owner';
-  const listenerUnavailable = owner && snapshot.enabled && !snapshot.memberUrl;
-  const actions = {
-    locked: loading || busy || Boolean(pending),
-    onUpdate: requestUpdate,
-    onConfirm,
-  };
-  const unread = loading ? (
-    <p role="status">正在读取分享设置…</p>
-  ) : (
-    <Button label="重新读取" onActivate={readSharing} />
-  );
-
-  function handleCopy(role: InvitationRole, trigger: HTMLButtonElement, url?: string) {
-    if (url) {
-      copyInvitation(url, trigger);
-      return;
-    }
-
-    if (snapshot && !snapshot.enabled && owner) {
-      requestUpdate({ kind: 'setScope', scope: 'local' }, { role, trigger });
-    }
-  }
-
-  return (
-    <div className="board-sharing__scroll">
-      {notice && !confirming ? (
-        <p className="board-sharing__notice" role="alert">
-          {notice}
-        </p>
-      ) : null}
-      {pending && !confirming ? (
-        <Button
-          label="重试原操作"
-          disabled={busy}
-          onActivate={() => {
-            retry().catch(sharing.reportFailure);
-          }}
-        />
-      ) : null}
-      {snapshot ? (
-        <>
-          {owner ? <SharingMembers state={snapshot} actions={actions} /> : null}
-          {owner ? (
-            <GeneralAccess
-              scope={snapshot.scope}
-              locked={actions.locked}
-              onUpdate={actions.onUpdate}
-            />
-          ) : null}
-          {listenerUnavailable ? (
-            <div className="board-sharing__section">
-              <p className="board-sharing__notice" role="status">
-                {listenerFailureMessages[snapshot.listenerFailure ?? 'startupFailed']}
-              </p>
-              <Button
-                label="重试分享监听"
-                disabled={actions.locked}
-                onActivate={() => requestUpdate({ kind: 'setScope', scope: snapshot.scope })}
-              />
-            </div>
-          ) : null}
-          <SharingInvitations
-            state={snapshot}
-            actions={{ ...actions, onCopy: handleCopy }}
-            copiedUrl={copiedUrl}
-            onCopyMember={copyInvitation}
-          />
-        </>
-      ) : (
-        unread
-      )}
-    </div>
-  );
-}
 
 function ConfirmSharing({
   current,
@@ -231,40 +131,86 @@ function ManualLink({
   );
 }
 
-export function BoardSharingSurface({
-  anchor,
-  boardId,
-  title,
-  service,
-  createCommandId,
-  copyLink,
-  exportContent,
-  onLanSharingChange,
-  subscribeMemberPresence,
-  onRequestClose,
-  restoreFocus,
-}: BoardSharingSurfaceProps) {
+export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
+  const { anchor, title, exportContent, onRequestClose, restoreFocus } = props;
   const [tab, setTab] = useState('share');
   const [confirmation, setConfirmation] = useState<SharingConfirmation>();
   const closeButton = useRef<ButtonHandle>(null);
   const open = Boolean(anchor);
-  const sharing = useBoardSharing({
-    boardId,
-    open,
-    service,
-    createCommandId,
-    copyLink,
-    onLanSharingChange,
-    subscribeMemberPresence,
-  });
+  const sharing = useBoardSharing(props, open);
   const showExport = sharing.snapshot?.role === 'owner' && exportContent;
-  const shareBody = (
-    <ShareBody
-      sharing={sharing}
-      confirming={confirmation !== undefined}
-      onConfirm={setConfirmation}
-    />
-  );
+  function renderShareBody() {
+    const {
+      snapshot,
+      loading,
+      busy,
+      pending,
+      notice,
+      copiedUrl,
+      readSharing,
+      requestUpdate,
+      copyInvitation,
+      retry,
+    } = sharing;
+    const owner = snapshot?.role === 'owner';
+    const listenerUnavailable = owner && snapshot.enabled && !snapshot.memberUrl;
+    const actions = {
+      locked: loading || busy || Boolean(pending),
+      onUpdate: requestUpdate,
+      onConfirm: setConfirmation,
+      onCopy: copyInvitation,
+      copiedUrl,
+    };
+    const unread = loading ? (
+      <p role="status">正在读取分享设置…</p>
+    ) : (
+      <Button label="重新读取" onActivate={readSharing} />
+    );
+
+    return (
+      <div className="board-sharing__scroll">
+        {notice && !confirmation ? (
+          <p className="board-sharing__notice" role="alert">
+            {notice}
+          </p>
+        ) : null}
+        {pending && !confirmation ? (
+          <Button
+            label="重试原操作"
+            disabled={busy}
+            onActivate={() => {
+              retry().catch(sharing.reportFailure);
+            }}
+          />
+        ) : null}
+        {snapshot ? (
+          <>
+            {owner && (
+              <>
+                <SharingMembers state={snapshot} actions={actions} />
+                <GeneralAccess state={snapshot} actions={actions} />
+              </>
+            )}
+            {listenerUnavailable ? (
+              <div className="board-sharing__section">
+                <p className="board-sharing__notice" role="status">
+                  {listenerFailureMessages[snapshot.listenerFailure ?? 'startupFailed']}
+                </p>
+                <Button
+                  label="重试分享监听"
+                  disabled={actions.locked}
+                  onActivate={() => requestUpdate({ kind: 'setScope', scope: snapshot.scope })}
+                />
+              </div>
+            ) : null}
+            <SharingInvitations state={snapshot} actions={actions} />
+          </>
+        ) : (
+          unread
+        )}
+      </div>
+    );
+  }
 
   function close(restore = true) {
     if (confirmation || sharing.manualLink) {
@@ -278,6 +224,7 @@ export function BoardSharingSurface({
     }
   }
 
+  const shareBody = renderShareBody();
   return (
     <AnchoredPopover
       open={open}

@@ -1,13 +1,11 @@
 export type LayerDismissReason = 'escape' | 'outside-press' | 'outside-focus';
 
-export interface DismissableLayer {
+interface DismissableLayer {
   root: HTMLDivElement;
   anchor: Element | null;
-  priority: number;
   openingOrder: number;
   persistent: boolean;
   dismissOnFocusOutside: boolean;
-  escapeWithinLayer: boolean;
   dismiss: (reason: LayerDismissReason) => void;
 }
 
@@ -45,17 +43,6 @@ function available(root: HTMLElement) {
   );
 }
 
-function takesPriority(layer: DismissableLayer, previous: DismissableLayer | undefined) {
-  if (!previous) {
-    return true;
-  }
-  if (layer.priority !== previous.priority) {
-    return layer.priority > previous.priority;
-  }
-
-  return layer.openingOrder > previous.openingOrder;
-}
-
 function topLayer(
   layers: Set<DismissableLayer>,
   target: Element | null,
@@ -65,9 +52,8 @@ function topLayer(
   let top: DismissableLayer | undefined;
   for (const layer of layers) {
     const sameScope = modalOf(layer.root) === modal;
-    const higher = takesPriority(layer, top);
-    const acceptsTarget =
-      reason !== 'escape' || !layer.escapeWithinLayer || layer.root.contains(target);
+    const higher = !top || layer.openingOrder > top.openingOrder;
+    const acceptsTarget = reason !== 'escape' || !layer.persistent || layer.root.contains(target);
     const eligible = sameScope && acceptsTarget;
 
     if (eligible && higher && available(layer.root)) {

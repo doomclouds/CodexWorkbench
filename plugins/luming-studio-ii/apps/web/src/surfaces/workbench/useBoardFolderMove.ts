@@ -91,46 +91,55 @@ export function useWorkFolderDrag(
     setDraggedWorkKey(key);
   }
 
-  function accepts(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    const source = active.current;
-    if (blocked || !source || source.sourceFolderId === folderId) {
-      return false;
+  function destination(folderId: FolderId) {
+    function accepts(event: DragEvent<HTMLElement>) {
+      const source = active.current;
+      if (blocked || !source || source.sourceFolderId === folderId) {
+        return false;
+      }
+
+      const inProject = !source.projectId || source.projectId === projectFor(folderId);
+      return inProject && event.dataTransfer.types.includes(workDragType);
     }
 
-    const inProject = !source.projectId || source.projectId === projectFor(folderId);
-    return inProject && event.dataTransfer.types.includes(workDragType);
-  }
+    function handleOver(event: DragEvent<HTMLElement>) {
+      if (accepts(event)) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setTarget((current) => (current && current.folderId === folderId ? current : { folderId }));
+      }
+    }
 
-  function over(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    if (accepts(event, folderId)) {
+    function handleLeave(event: DragEvent<HTMLElement>) {
+      const next = event.relatedTarget;
+      if (next instanceof Node && event.currentTarget.contains(next)) {
+        return;
+      }
+
+      setTarget((current) => (current?.folderId === folderId ? undefined : current));
+    }
+
+    function handleDrop(event: DragEvent<HTMLElement>) {
+      const source = active.current;
+      if (!source || !accepts(event)) {
+        return;
+      }
+
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      setTarget((current) => (current && current.folderId === folderId ? current : { folderId }));
-    }
-  }
-
-  function leave(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) {
-      return;
+      event.stopPropagation();
+      finish();
+      onDropWork(source.work, folderId);
     }
 
-    setTarget((current) => (current?.folderId === folderId ? undefined : current));
+    return {
+      onDragEnter: handleOver,
+      onDragOver: handleOver,
+      onDragLeave: handleLeave,
+      onDrop: handleDrop,
+    };
   }
 
-  function drop(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    const source = active.current;
-    if (!source || !accepts(event, folderId)) {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    finish();
-    onDropWork(source.work, folderId);
-  }
-
-  return { draggedWorkKey, target, start, finish, over, leave, drop };
+  return { draggedWorkKey, target, start, finish, destination };
 }
 
 export type WorkFolderDrag = ReturnType<typeof useWorkFolderDrag>;

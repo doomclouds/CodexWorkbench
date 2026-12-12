@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
-  boardSuggestionSubmitPath,
   createGuestWeb as createBoundGuestWeb,
   createWhiteboardHttpServer,
   createWhiteboardRequestHandler,
@@ -183,6 +182,13 @@ function stopListening(server: HttpServer): Promise<void> {
   });
 }
 
+function restoredFolder(
+  kind: 'htmlPage' | 'workbook' | 'document',
+): Parameters<typeof createDocumentRepository>[1] {
+  return (connection, actor, id, original, destination) =>
+    rememberRestoredLiftDestination(connection, actor, kind, id, original, destination);
+}
+
 export function createWhiteboardServer(options: WhiteboardServerOptions): WhiteboardServer {
   const database = openSqliteDatabase(options.databasePath);
   const catalogChanges = createCatalogChangeEvents(randomUUID());
@@ -255,19 +261,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       fingerprint: digest,
     });
     const htmlPageApplication = createHtmlPageApplication(
-      createHtmlPageRepository(
-        database,
-        (connection, actorId, pageId, original, destination) =>
-          rememberRestoredLiftDestination(
-            connection,
-            actorId,
-            'htmlPage',
-            pageId,
-            original,
-            destination,
-          ),
-        catalogChanges.publish,
-      ),
+      createHtmlPageRepository(database, restoredFolder('htmlPage'), catalogChanges.publish),
       {
         now: Date.now,
         newPageId: randomUUID,
@@ -276,19 +270,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       },
     );
     const workbookApplication = createWorkbookApplication(
-      createWorkbookRepository(
-        database,
-        (connection, actorId, workbookId, original, destination) =>
-          rememberRestoredLiftDestination(
-            connection,
-            actorId,
-            'workbook',
-            workbookId,
-            original,
-            destination,
-          ),
-        catalogChanges.publish,
-      ),
+      createWorkbookRepository(database, restoredFolder('workbook'), catalogChanges.publish),
       {
         now: Date.now,
         newId: randomUUID,
@@ -298,19 +280,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       },
     );
     const documentApplication = createDocumentApplication(
-      createDocumentRepository(
-        database,
-        (connection, actorId, documentId, original, destination) =>
-          rememberRestoredLiftDestination(
-            connection,
-            actorId,
-            'document',
-            documentId,
-            original,
-            destination,
-          ),
-        catalogChanges.publish,
-      ),
+      createDocumentRepository(database, restoredFolder('document'), catalogChanges.publish),
       {
         now: Date.now,
         newId: randomUUID,
@@ -334,6 +304,8 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       ownerDisplayName,
       onChanged: (boardId) => rooms.publishDiscussionChange(boardId, 'feedbackChanged'),
     });
+    const resolveWorkspaces = (boardId: string, ownerId: string) =>
+      rooms.agentWriteWorkspaces(boardId, ownerId);
     const suggestions = createBoardSuggestionApplication(
       createBoardSuggestionRepository(database, catalogChanges.publish, enqueueSvg),
       {
@@ -343,7 +315,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         digest,
         onChanged: (boardId) => rooms.publishDiscussionChange(boardId, 'suggestionsChanged'),
         boardChanges,
-        resolveAgentWorkspaces: (boardId, ownerId) => rooms.agentWriteWorkspaces(boardId, ownerId),
+        resolveAgentWorkspaces: resolveWorkspaces,
         readFeedbackSource(actor, boardId, feedbackThreadId) {
           try {
             const { thread } = feedback.getThread(actor, boardId, feedbackThreadId, {
@@ -399,19 +371,17 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       documentApplication,
       readWorkbookCardPreviews: createWorkbookCardPreviewReader(database),
       archiveApplication,
-      features: {
-        editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),
-        history: createBoardHistoryApplication(repository, Date.now, renderSvgPng, boardChanges),
-        feedback,
-        rooms,
-        agentBoardWrite: createBoardAgentWriteApplication(repository, {
-          now: Date.now,
-          boardChanges,
-          resolveWorkspaces: (boardId, ownerId) => rooms.agentWriteWorkspaces(boardId, ownerId),
-        }),
-        suggestions,
-        digest,
-      },
+      editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),
+      history: createBoardHistoryApplication(repository, Date.now, renderSvgPng, boardChanges),
+      feedback,
+      rooms,
+      agentBoardWrite: createBoardAgentWriteApplication(repository, {
+        now: Date.now,
+        boardChanges,
+        resolveWorkspaces,
+      }),
+      suggestions,
+      digest,
       sharing: {
         application: sharing,
         activateScope: options.sharing?.activateScope,
@@ -424,7 +394,6 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       },
       resolveActor: options.resolveActor,
       serviceLifecycle: options.serviceLifecycle,
-      agentSuggestionPath: boardSuggestionSubmitPath,
       onError: options.onError,
     };
     server = createWhiteboardHttpServer(httpOptions);

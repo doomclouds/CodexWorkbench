@@ -4,10 +4,10 @@ import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/
 import type { CatalogChangeEvents } from '../../modules/catalog/application/index.js';
 import { decodeRequest, HttpRequestError, readBody } from './request.js';
 import { sendProtobuf, sendStatus } from './response.js';
-import { canReadTrashedBoard, type HttpActor } from './unary-route.js';
+import { canReadTrashedBoard, methodPath, type HttpActor } from './unary-route.js';
 
 const method = BoardCatalogService.method.waitForBoardCatalogChange;
-export const catalogChangeWaitPath = `/${method.parent.typeName}/${method.name}`;
+export const catalogChangeWaitPath = methodPath(method);
 const waitMs = 20_000;
 const maxCursorLength = 128;
 

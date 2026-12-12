@@ -5,61 +5,25 @@ interface ContentTarget {
   readonly expectedPayloadVersion: bigint;
 }
 
-interface ContentReplacement extends ContentTarget {
-  readonly kind: 'document';
-  readonly data: JsonObject;
-}
+type StickerSelection =
+  | { readonly kind: 'icon'; readonly id: string }
+  | { readonly kind: 'legacy'; readonly fallback: string };
 
-interface TextReplacement extends ContentTarget {
-  readonly kind: 'text';
-  readonly data: JsonObject;
-  readonly deleteEmpty?: boolean;
-}
+type ContentEdit =
+  | { readonly kind: 'document'; readonly data: JsonObject }
+  | { readonly kind: 'text'; readonly data: JsonObject; readonly deleteEmpty?: boolean }
+  | { readonly kind: 'todo'; readonly edits: readonly TodoContentEdit[] }
+  | { readonly kind: 'table'; readonly data: JsonObject; readonly widthChange?: TableWidthEdit }
+  | { readonly kind: 'svgSource'; readonly source: string }
+  | { readonly kind: 'sticker'; readonly selection: StickerSelection }
+  | {
+      readonly kind: 'crop';
+      readonly crop: ImageCropEdit;
+      readonly naturalSize: ImageNaturalSize;
+    }
+  | { readonly kind: 'link'; readonly title: string; readonly href: string };
 
-interface TodoContentOperation extends ContentTarget {
-  readonly kind: 'todo';
-  readonly edits: readonly TodoContentEdit[];
-}
-
-interface TableContentOperation extends ContentTarget {
-  readonly kind: 'table';
-  readonly data: JsonObject;
-  readonly widthChange?: TableWidthEdit;
-}
-
-interface SvgSourceOperation extends ContentTarget {
-  readonly kind: 'svgSource';
-  readonly source: string;
-}
-
-interface StickerContentOperation extends ContentTarget {
-  readonly kind: 'sticker';
-  readonly selection:
-    | { readonly kind: 'icon'; readonly id: string }
-    | { readonly kind: 'legacy'; readonly fallback: string };
-}
-
-interface ImageCropOperation extends ContentTarget {
-  readonly kind: 'crop';
-  readonly crop: ImageCropEdit;
-  readonly naturalSize: ImageNaturalSize;
-}
-
-interface LinkContentOperation extends ContentTarget {
-  readonly kind: 'link';
-  readonly title: string;
-  readonly href: string;
-}
-
-export type ContentOperation =
-  | ContentReplacement
-  | TextReplacement
-  | TodoContentOperation
-  | TableContentOperation
-  | SvgSourceOperation
-  | StickerContentOperation
-  | ImageCropOperation
-  | LinkContentOperation;
+export type ContentOperation = ContentTarget & ContentEdit;
 
 export interface TableWidthEdit {
   readonly expectedWidth: number;

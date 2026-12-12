@@ -46,10 +46,6 @@ interface FeedbackMessageMenuProps {
 
 function FeedbackMessageMenu({ label, items, disabled, button }: FeedbackMessageMenuProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  if (items.length === 0) {
-    return null;
-  }
-
   function handleAction(id: string) {
     setAnchor(null);
     items.find((item) => item.id === id)?.run();
@@ -252,14 +248,12 @@ function ThreadContents(props: ThreadContentsProps) {
     canWrite,
     versionReady,
     blocked,
-    setDraft,
     onSubmit,
     hasMore,
     pending,
     loadMore,
     onEdit,
     onClose,
-    attachment,
   } = props;
   const [confirm, setConfirm] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -308,22 +302,10 @@ function ThreadContents(props: ThreadContentsProps) {
     }
   }
 
-  function composer() {
-    return (
-      <ThreadComposer
-        draft={draft}
-        thread={thread}
-        canWrite={canWrite}
-        blocked={blocked}
-        setDraft={setDraft}
-        onSubmit={onSubmit}
-        attachment={attachment}
-      />
-    );
-  }
+  const composer = <ThreadComposer {...props} />;
 
   function bodyOf(message: FeedbackMessage) {
-    return editing && draft.messageId === message.id ? composer() : <p>{message.text}</p>;
+    return editing && draft.messageId === message.id ? composer : <p>{message.text}</p>;
   }
 
   return (
@@ -415,7 +397,7 @@ function ThreadContents(props: ThreadContentsProps) {
         ))}
       </ul>
       {hasMore && <FeedbackPager label="更多回复" pending={pending} onActivate={loadMore} />}
-      {!editingLoadedMessage && (canEdit || draft) && composer()}
+      {!editingLoadedMessage && (canEdit || draft) && composer}
     </>
   );
 }

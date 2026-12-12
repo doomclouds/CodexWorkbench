@@ -4,12 +4,7 @@ import type { LayerDismissReason } from './layer-dismiss.js';
 import { anchorElement, placeLayer } from './layer-position.js';
 import type { OverlayAlignment, OverlayAnchor, OverlayPlacement } from './layer-position.js';
 
-export type {
-  OverlayAlignment,
-  OverlayAnchor,
-  OverlayPlacement,
-  OverlayPoint,
-} from './layer-position.js';
+export type { OverlayAlignment, OverlayAnchor, OverlayPlacement } from './layer-position.js';
 
 export type OverlayCloseReason = LayerDismissReason | 'anchor-hidden';
 
@@ -21,8 +16,6 @@ interface AnchoredLayerOptions {
   align?: OverlayAlignment;
   persistent?: boolean;
   dismissOnFocusOutside?: boolean;
-  escapeWithinLayer?: boolean;
-  priority?: number;
   onRequestClose: (reason: OverlayCloseReason) => void;
 }
 
@@ -106,8 +99,6 @@ export function useAnchoredLayer({
   align,
   persistent = false,
   dismissOnFocusOutside = false,
-  escapeWithinLayer = persistent,
-  priority = 0,
   onRequestClose,
 }: AnchoredLayerOptions) {
   const root = useRef<HTMLDivElement>(null);
@@ -124,9 +115,6 @@ export function useAnchoredLayer({
     const openingOrder = (currentOpening.current ??= nextLayerOrder());
 
     if (!anchor) {
-      if (element) {
-        element.style.visibility = 'hidden';
-      }
       requestClose('anchor-hidden');
       return;
     }
@@ -147,11 +135,9 @@ export function useAnchoredLayer({
     const disposeDismiss = registerDismissableLayer({
       root: element,
       anchor: dismissAnchor ?? anchorElement(anchor),
-      priority,
       openingOrder,
       persistent,
       dismissOnFocusOutside,
-      escapeWithinLayer,
       dismiss: (reason) => requestClose(reason),
     });
 
@@ -159,17 +145,7 @@ export function useAnchoredLayer({
       disposeDismiss();
       disposePosition();
     };
-  }, [
-    open,
-    anchor,
-    dismissAnchor,
-    placement,
-    align,
-    persistent,
-    dismissOnFocusOutside,
-    escapeWithinLayer,
-    priority,
-  ]);
+  }, [open, anchor, dismissAnchor, placement, align, persistent, dismissOnFocusOutside]);
 
   return root;
 }

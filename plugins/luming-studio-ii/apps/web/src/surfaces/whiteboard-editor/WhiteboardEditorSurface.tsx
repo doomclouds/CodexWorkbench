@@ -19,7 +19,7 @@ import {
 } from '../../ui/domain/objects/document/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
 import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
-import { BoardSelectionViewing } from './BoardChrome.js';
+import { BoardSelectionViewing, WorkspaceHeader } from './BoardChrome.js';
 import { useSourceLabel } from './use-source-label.js';
 import { BoardDraftRecovery } from './BoardDraftRecovery.js';
 import { BoardSectionNameDialog } from './BoardSectionNameDialog.js';
@@ -56,12 +56,7 @@ import {
 import { useTextSaveIssues, WorkspaceNotices } from './WorkspaceNotices.js';
 import { useBoardTitle, type RenameBoard } from './use-board-title.js';
 import { useBoardContentTracking } from './use-board-content-tracking.js';
-import {
-  WorkspaceCanvas,
-  WorkspaceHeader,
-  WorkspacePanels,
-  WorkspaceToolbar,
-} from './WorkspaceChrome.js';
+import { WorkspaceCanvas, WorkspacePanels, WorkspaceToolbar } from './WorkspaceChrome.js';
 import './whiteboard-editor.css';
 
 export interface WhiteboardEditorSurfaceProps {
@@ -283,7 +278,7 @@ function BoardWorkspace({
   const [readingPaper, setReadingPaper] = useState<HTMLDivElement | null>(null);
   const readingBounds = useReadingFeedbackBounds(canvasArea, readingPaper);
 
-  const previewing = panels.historyPreview || panels.suggestionPreview;
+  const { previewing } = panels;
   const expandedObjectId = scope?.expandedObjectId;
   const editingObjectIds = useMemo(() => {
     if (!mayEdit || previewing || editingObjects.size === 0) {
@@ -306,8 +301,22 @@ function BoardWorkspace({
     documentReading,
   );
   const { editService, Viewing, renderExport, renderFeedback } = features;
+  const editing = useWorkspaceEditing({
+    state,
+    session,
+    createCommandId,
+    objectsById: projection.objectsById,
+    textStyleById,
+    editingSelection,
+    editService,
+    localDrafts: features.localDrafts,
+    tool,
+    online,
+    mayEdit,
+    mayEditContent: online || (canEditExpanded && Boolean(expandedObjectId)),
+    onPlacementApplied: creation.complete,
+  });
   const {
-    undo,
     move,
     moving,
     editingReady,
@@ -323,21 +332,7 @@ function BoardWorkspace({
     handleHistoryKey,
     handleEdit,
     handleRestore,
-  } = useWorkspaceEditing({
-    state,
-    session,
-    createCommandId,
-    objectsById: projection.objectsById,
-    textStyleById,
-    editingSelection,
-    editService,
-    localDrafts: features.localDrafts,
-    tool,
-    online,
-    mayEdit,
-    mayEditContent: online || (canEditExpanded && Boolean(expandedObjectId)),
-    onPlacementApplied: creation.complete,
-  });
+  } = editing;
   const svgEditor = useBoardSvgSourceEditor({
     submit: handleObjectIntent,
     canEdit: editingReady && online && mayEdit,
@@ -689,44 +684,30 @@ function BoardWorkspace({
           title={title}
           watching={watching}
           documentReading={documentReading}
-          historyPreview={previewing}
-          historyOpen={Boolean(panels.historyAnchor)}
-          feedbackOpen={panels.feedbackOpen}
-          suggestionsOpen={Boolean(panels.suggestionAnchor)}
-          suggestionTrigger={panels.suggestionTrigger}
-          shareOpen={Boolean(exportAnchor)}
-          lanSharing={features.lanSharing ?? panels.lanSharing}
-          consumeShareEntry={features.consumeShareEntry}
-          annotationActive={annotationActive}
-          unresolvedFeedback={annotation.unresolved}
+          panels={panels}
+          annotation={annotation}
+          editing={editing}
+          features={features}
           writeAccess={writeAccess}
           trashed={board.trashed}
-          moving={moving}
-          move={move}
-          geometry={geometry}
-          notice={content.getNotice((objectId) => textSaveIssues.has(objectId))}
           room={room}
           onBack={onBack}
           titleEditor={boardTitle.editor}
-          theme={features.theme}
-          {...panels.actions}
-          onToggleAnnotation={annotation.onToggleAnnotation}
-          readNotices={
-            <WorkspaceNotices
-              state={state}
-              reload={session.reload}
-              retryPayloads={session.retryPayloads}
-              unsafePayloadVersion={projected.unsafePayloadVersion}
-              renameFailure={boardTitle.failure}
-              textSaveIssues={textSaveIssues}
-              sourceIssue={sourceIssue}
-              dismissSourceIssue={() => setSourceIssue(undefined)}
-              clipboardIssue={clipboard.issue}
-              dismissClipboardIssue={clipboard.dismiss}
-              undo={undo}
-            />
-          }
-        />
+        >
+          <WorkspaceNotices
+            state={state}
+            reload={session.reload}
+            retryPayloads={session.retryPayloads}
+            unsafePayloadVersion={projected.unsafePayloadVersion}
+            renameFailure={boardTitle.failure}
+            textSaveIssues={textSaveIssues}
+            sourceIssue={sourceIssue}
+            dismissSourceIssue={() => setSourceIssue(undefined)}
+            clipboardIssue={clipboard.issue}
+            dismissClipboardIssue={clipboard.dismiss}
+            editing={editing}
+          />
+        </WorkspaceHeader>
         {room?.notice}
         <div
           className="whiteboard-editor__canvas"

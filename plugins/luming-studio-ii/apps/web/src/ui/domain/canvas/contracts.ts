@@ -131,7 +131,7 @@ export interface CanvasObjectCapabilities {
   readonly resize: boolean;
   readonly rotate: boolean;
   readonly connect: boolean;
-  readonly content: 'passive' | 'native' | 'embedded';
+  readonly content: 'passive' | 'native';
   readonly editOnlyWhenSelected?: boolean;
   readonly inlineFormats?: readonly CanvasInlineFormat[];
   readonly managesAnnotationEditing?: boolean;
@@ -177,23 +177,6 @@ export type CanvasObjectReceipt =
       readonly message: string;
       readonly current?: CanvasObjectPayload;
       readonly conflict?: true;
-    };
-
-export type CanvasObjectNavigation =
-  | { readonly kind: 'space'; readonly held: boolean }
-  | {
-      readonly kind: 'pan';
-      readonly phase: 'start' | 'move' | 'end' | 'cancel';
-      readonly pointerId: number;
-      readonly screenX: number;
-      readonly screenY: number;
-    }
-  | {
-      readonly kind: 'zoom';
-      readonly x: number;
-      readonly y: number;
-      readonly deltaY: number;
-      readonly deltaMode: number;
     };
 
 export interface CanvasObjectFile {
@@ -264,11 +247,9 @@ export interface CanvasObjectViewProps extends CanvasObjectGeometryContext {
   readonly nativeSourceRequest?: CanvasNativeSourceRequest;
   readonly annotationActive?: boolean;
   readonly onAnnotateContent?: (request: CanvasContentAnnotationRequest) => void;
-  readonly contentTracking?: CanvasContentTracking;
   readonly onOpenPresentation?: () => void;
   readonly onClosePresentation?: () => void;
   readonly request: (operation: CanvasObjectOperation) => Promise<CanvasObjectReceipt>;
-  readonly onNavigation?: (event: CanvasObjectNavigation) => void;
   readonly onRetentionChange?: (retain: boolean) => void;
   readonly onEditingChange?: (editing: boolean) => void;
 }

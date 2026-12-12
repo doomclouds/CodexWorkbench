@@ -19,30 +19,33 @@ import { z } from 'zod';
 import {
   artifactIdentifier,
   artifactVersion,
+  boardRect,
   modelBoardId,
   modelVersion,
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { loadBoardScene } from './artifact-read-data.js';
-import { type ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  modelTool,
+  failure,
+  success,
+  type ModelToolOptions,
+} from './model-tool.js';
 
-const coordinate = z.number().min(-10_000_000).max(10_000_000);
-const extent = z.number().positive().max(10_000_000);
-const exportSchema = z
-  .object({
-    artifactId: artifactIdentifier.optional(),
-    boardId: artifactIdentifier.optional(),
-    format: z.enum(['html', 'json', 'svg', 'png', 'zip']),
-    regionId: artifactIdentifier.optional(),
-    ids: z.array(artifactIdentifier).min(1).max(100).optional(),
-    atRevision: artifactVersion.optional(),
-    expectedRevision: artifactVersion.optional(),
-    rect: z.object({ x: coordinate, y: coordinate, w: extent, h: extent }).strict().optional(),
-    viewId: artifactIdentifier.optional(),
-    includeImage: z.boolean().optional(),
-    scale: z.number().min(0.1).max(4).optional(),
-  })
-  .strict();
+const exportSchema = z.strictObject({
+  artifactId: artifactIdentifier.optional(),
+  boardId: artifactIdentifier.optional(),
+  format: z.enum(['html', 'json', 'svg', 'png', 'zip']),
+  regionId: artifactIdentifier.optional(),
+  ids: z.array(artifactIdentifier).min(1).max(100).optional(),
+  atRevision: artifactVersion.optional(),
+  expectedRevision: artifactVersion.optional(),
+  rect: boardRect.optional(),
+  viewId: artifactIdentifier.optional(),
+  includeImage: z.boolean().optional(),
+  scale: z.number().min(0.1).max(4).optional(),
+});
 
 type ExportInput = z.infer<typeof exportSchema>;
 type Scope = MessageInitShape<typeof ExportBoardRequestSchema>['scope'];
@@ -149,14 +152,7 @@ const exportRejections = new Map<BoardExportRejectionReason, [string, string]>([
 ]);
 
 function exportError(code: string, message: string, revision?: bigint) {
-  return {
-    content: [],
-    isError: true,
-    structuredContent: {
-      ok: false,
-      error: { code, message, currentRevision: revision?.toString() },
-    },
-  };
+  return failure(code, message, { currentRevision: revision?.toString() });
 }
 
 interface ExportDelivery {

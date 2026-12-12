@@ -427,12 +427,6 @@
   text-align: start;
 }
 
-.studio-object-todo__title > .studio-ui-button {
-  padding: 3px 2px;
-  font-size: var(--todo-heading-size);
-  font-weight: 650;
-}
-
 .studio-object-todo[data-todo-layout='full'] .studio-object-todo__title > .studio-ui-button {
   min-block-size: calc(24 * var(--todo-screen-unit));
 }
@@ -511,6 +505,7 @@
   background: var(--todo-highlight);
 }
 
+.studio-object-todo__title > .studio-ui-button,
 .studio-object-todo__title > .studio-object-todo__editor {
   padding: 3px 2px;
   font-size: var(--todo-heading-size);

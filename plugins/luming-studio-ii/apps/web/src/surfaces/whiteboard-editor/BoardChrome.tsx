@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  Lightbulb,
   LoaderCircle,
   Lock,
   Maximize,
@@ -15,8 +16,11 @@ import {
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { WorkHeader, WorkNoteTools } from '../../ui/base/index.js';
-import type { WhiteboardEditorFeatures } from './board-features.js';
+import type { BoardPresenceSlot, WhiteboardEditorFeatures } from './board-features.js';
 import type { BoardTitleEditor } from './use-board-title.js';
+import type { useBoardPanels } from './use-board-panels.js';
+import type { useWorkspaceAnnotation } from './use-workspace-annotation.js';
+import type { useWorkspaceEditing } from './use-workspace-editing.js';
 import './board-chrome.css';
 
 const boardStatuses = {
@@ -29,50 +33,52 @@ const boardStatuses = {
   'save-issue': { label: '保存未完成', icon: AlertCircle, pending: false },
 } as const;
 
-export type BoardHeaderStatus = keyof typeof boardStatuses;
+type BoardHeaderStatus = keyof typeof boardStatuses;
 
-export interface BoardHeaderProps {
+interface WorkspaceHeaderProps {
   readonly title: string;
-  readonly status: BoardHeaderStatus;
-  readonly participants?: ReactNode;
-  readonly canManage: boolean;
+  readonly watching: boolean;
+  readonly documentReading: boolean;
+  readonly writeAccess: boolean;
+  readonly trashed?: boolean;
+  readonly room?: BoardPresenceSlot;
   readonly onBack?: () => void;
   readonly titleEditor?: BoardTitleEditor;
-  readonly theme?: WhiteboardEditorFeatures['theme'];
-  readonly onOpenHistory?: (trigger: HTMLButtonElement) => void;
-  readonly historyOpen?: boolean;
-  readonly onOpenShare?: (trigger: HTMLButtonElement) => void;
-  readonly shareOpen?: boolean;
-  readonly lanSharing?: boolean;
-  readonly consumeShareEntry?: () => boolean;
-  readonly onToggleFeedback?: (trigger: HTMLButtonElement) => void;
-  readonly feedbackOpen?: boolean;
-  readonly annotationActive?: boolean;
-  readonly onToggleAnnotation?: () => void;
-  readonly unresolvedFeedback?: boolean;
+  readonly panels: ReturnType<typeof useBoardPanels>;
+  readonly annotation: ReturnType<typeof useWorkspaceAnnotation>;
+  readonly editing: ReturnType<typeof useWorkspaceEditing>;
+  readonly features: WhiteboardEditorFeatures;
+  readonly children: ReactNode;
 }
 
-type FeedbackToolsProps = Pick<
-  BoardHeaderProps,
-  | 'onToggleFeedback'
-  | 'feedbackOpen'
-  | 'annotationActive'
-  | 'onToggleAnnotation'
-  | 'unresolvedFeedback'
->;
+function boardStatus({ room, writeAccess, editing }: WorkspaceHeaderProps): BoardHeaderStatus {
+  const { moving, move, geometry } = editing;
+  if (room?.connection) {
+    return room.connection;
+  }
+  if (!writeAccess) {
+    return 'readonly';
+  }
 
-export function BoardDocumentChrome(props: FeedbackToolsProps) {
-  return (
-    <header className="whiteboard-chrome whiteboard-chrome--document">
-      <FeedbackTools {...props} />
-    </header>
-  );
+  const { kind } = geometry.hasPendingEdit && !moving ? geometry.state : move.state;
+  switch (kind) {
+    case 'saving':
+    case 'checking':
+      return kind;
+    case 'saved':
+    case 'idle':
+      return 'saved';
+    case 'conflict':
+    case 'rejected':
+    case 'unknown':
+      return 'save-issue';
+  }
 }
 
 const unavailable = '当前白板服务暂未提供此操作';
 const lanSharingLabel = '局域网共享已开启';
 
-function BoardStatus({ status }: Pick<BoardHeaderProps, 'status'>) {
+function BoardStatus({ status }: { status: BoardHeaderStatus }) {
   const { label, icon: Icon, pending } = boardStatuses[status];
 
   return (
@@ -90,29 +96,25 @@ function BoardStatus({ status }: Pick<BoardHeaderProps, 'status'>) {
   );
 }
 
-function FeedbackTools({
-  onToggleFeedback,
-  feedbackOpen = false,
-  annotationActive = false,
-  onToggleAnnotation,
-  unresolvedFeedback = false,
-}: FeedbackToolsProps) {
+function FeedbackTools({ panels, annotation }: WorkspaceHeaderProps) {
   return (
     <WorkNoteTools
-      annotationIcon={<MessageSquare size={20} fill={annotationActive ? 'currentColor' : 'none'} />}
+      annotationIcon={
+        <MessageSquare size={20} fill={annotation.active ? 'currentColor' : 'none'} />
+      }
       listIcon={<ChevronDown size={15} />}
-      active={annotationActive}
-      open={feedbackOpen}
-      onAnnotate={onToggleAnnotation}
-      onList={onToggleFeedback}
-      unresolved={unresolvedFeedback}
+      active={annotation.active}
+      open={panels.feedbackOpen}
+      onAnnotate={annotation.onToggleAnnotation}
+      onList={panels.actions.onToggleFeedback}
+      unresolved={annotation.unresolved}
       unavailable={unavailable}
       shortcut="9"
     />
   );
 }
 
-function BoardThemeButton({ theme }: Pick<BoardHeaderProps, 'theme'>) {
+function BoardThemeButton({ theme }: Pick<WhiteboardEditorFeatures, 'theme'>) {
   if (!theme) {
     return null;
   }
@@ -133,22 +135,13 @@ function BoardThemeButton({ theme }: Pick<BoardHeaderProps, 'theme'>) {
   );
 }
 
-export function BoardHeader({
-  title,
-  status,
-  participants,
-  onBack,
-  titleEditor,
-  theme,
-  canManage,
-  onOpenHistory,
-  historyOpen = false,
-  onOpenShare,
-  shareOpen = false,
-  lanSharing = false,
-  consumeShareEntry,
-  ...feedback
-}: BoardHeaderProps) {
+function BoardHeader(props: WorkspaceHeaderProps) {
+  const { title, titleEditor, onBack, room, features, panels } = props;
+  const { onOpenHistory, onOpenSuggestions, onOpenShare } = panels.actions;
+  const { suggestionTrigger } = panels;
+  const { theme, consumeShareEntry } = features;
+  const lanSharing = features.lanSharing ?? panels.lanSharing;
+  const canManage = (props.trashed || props.writeAccess) && Boolean(onBack || titleEditor);
   const shareButton = useRef<HTMLButtonElement>(null);
   const canOpenOnEntry = Boolean(onOpenShare && consumeShareEntry);
   const shareHint = onOpenShare ? '分享（可导出本地副本）' : '当前白板服务暂未接通分享';
@@ -169,8 +162,8 @@ export function BoardHeader({
     <WorkHeader
       title={title}
       titleLabel="白板名称"
-      titleEditor={canManage ? titleEditor : undefined}
-      status={<BoardStatus status={status} />}
+      titleEditor={canManage && !panels.previewing ? titleEditor : undefined}
+      status={<BoardStatus status={boardStatus(props)} />}
       leading={
         <>
           {canManage && onBack && (
@@ -190,11 +183,25 @@ export function BoardHeader({
       }
       actions={
         <>
-          {participants}
+          {room?.participants}
+          {onOpenSuggestions && (
+            <button
+              ref={suggestionTrigger}
+              type="button"
+              className="whiteboard-chrome__action"
+              aria-label="私人建议"
+              aria-haspopup="dialog"
+              aria-expanded={Boolean(panels.suggestionAnchor)}
+              title="私人建议"
+              onClick={(event) => onOpenSuggestions(event.currentTarget)}
+            >
+              <Lightbulb size={18} aria-hidden="true" />
+            </button>
+          )}
           <button
             className="whiteboard-chrome__action"
             aria-label="版本历史"
-            aria-expanded={historyOpen}
+            aria-expanded={Boolean(panels.historyAnchor)}
             title={onOpenHistory ? '版本历史' : unavailable}
             type="button"
             disabled={!onOpenHistory}
@@ -209,7 +216,7 @@ export function BoardHeader({
             aria-label="分享"
             aria-description={lanSharing ? lanSharingLabel : undefined}
             title={lanSharing ? lanSharingLabel : shareHint}
-            aria-expanded={onOpenShare ? shareOpen : undefined}
+            aria-expanded={onOpenShare ? Boolean(panels.exportAnchor) : undefined}
             aria-haspopup={onOpenShare ? 'dialog' : undefined}
             type="button"
             disabled={!onOpenShare}
@@ -219,10 +226,29 @@ export function BoardHeader({
             <span className="whiteboard-chrome__share-label">分享</span>
             {lanSharing && <span className="whiteboard-chrome__lan-dot" aria-hidden="true" />}
           </button>
-          <FeedbackTools {...feedback} />
+          <FeedbackTools {...props} />
         </>
       }
     />
+  );
+}
+
+export function WorkspaceHeader(props: WorkspaceHeaderProps) {
+  if (props.documentReading) {
+    return (
+      <header className="whiteboard-chrome whiteboard-chrome--document">
+        <FeedbackTools {...props} />
+      </header>
+    );
+  }
+
+  return (
+    <div hidden={props.watching}>
+      <BoardHeader {...props} />
+      <div className="whiteboard-editor__notices" role="region" aria-label="操作通知">
+        {props.children}
+      </div>
+    </div>
   );
 }
 

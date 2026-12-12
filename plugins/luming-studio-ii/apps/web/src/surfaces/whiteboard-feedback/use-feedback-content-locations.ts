@@ -10,7 +10,7 @@ import type { FeedbackCanvasObject, WhiteboardFeedbackSurfaceProps } from './con
 import type { CreateDraft } from './thread-draft.js';
 import { locateAnchor, locateDraft } from './geometry.js';
 
-interface AnchorSelection {
+export interface AnchorSelection {
   readonly id: string;
   readonly anchor?: FeedbackAnchor;
   readonly draftTarget?: FeedbackTarget;

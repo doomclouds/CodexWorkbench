@@ -4,7 +4,7 @@ import type { DragEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } fr
 import { Button, ScrollRegion } from '../../../base/index.js';
 import type { TodoObjectItem, TodoObjectProps, TodoPoint } from './contracts.js';
 import { TodoControlIcon } from './TodoControlIcon.js';
-import { TodoTextEditor } from './TodoTextEditor.js';
+import { plainKey, TodoTextEditor } from './TodoTextEditor.js';
 import { maxTodoItems, taskLabel } from './todo-edit.js';
 import { useTodoAdornments } from './useTodoAdornments.js';
 import type { TodoEditorSession } from './useTodoEditor.js';
@@ -19,10 +19,6 @@ interface TodoRowsProps extends Pick<
   | 'renderItemAdornment'
 > {
   session: TodoEditorSession;
-  active: boolean;
-  showsEditControls: boolean;
-  annotating: boolean;
-  editsPaused?: boolean;
   onDraggingChange: (dragging: boolean) => void;
 }
 
@@ -36,10 +32,6 @@ function dropPosition(event: DragEvent<HTMLLIElement>) {
   const bounds = event.currentTarget.getBoundingClientRect();
 
   return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
-}
-
-function hasModifier(event: KeyboardEvent) {
-  return event.ctrlKey || event.metaKey || event.shiftKey;
 }
 
 function rowPosition(bounds: DOMRect, point: TodoPoint | undefined) {
@@ -62,7 +54,14 @@ function sourceBadge(item: TodoObjectItem, props: TodoRowsProps) {
   }
 
   const label = props.sourceLabel?.(source) ?? '查看来源';
-  const onOpen = props.active ? props.onOpenSource : undefined;
+  const onOpen = props.session.active ? props.onOpenSource : undefined;
+
+  const content = (
+    <>
+      <TodoControlIcon icon="link" size={15} />
+      <span>{label}</span>
+    </>
+  );
 
   return onOpen ? (
     <button
@@ -70,25 +69,24 @@ function sourceBadge(item: TodoObjectItem, props: TodoRowsProps) {
       type="button"
       title={label}
       aria-label={'打开任务来源：' + label}
-      disabled={props.annotating}
+      disabled={props.session.annotating}
       onClick={() => onOpen(source)}
     >
-      <TodoControlIcon icon="link" size={15} />
-      <span>{label}</span>
+      {content}
     </button>
   ) : (
     <span className="studio-object-todo__source" title={label}>
-      <TodoControlIcon icon="link" size={15} />
-      <span>{label}</span>
+      {content}
     </span>
   );
 }
 
 function taskText(item: TodoObjectItem, props: TodoRowsProps) {
-  const { session, showsEditControls, annotating } = props;
+  const { session } = props;
+  const { showsEditControls, annotating } = session;
   const title = taskLabel(item);
   if (session.draft?.target.kind === 'item' && session.draft.target.id === item.id) {
-    return <TodoTextEditor label="任务文字" session={session} paused={props.editsPaused} />;
+    return <TodoTextEditor label="任务文字" session={session} />;
   }
   if (showsEditControls) {
     return (
@@ -178,15 +176,8 @@ function useSourceRow(
 }
 
 export function TodoRows(props: TodoRowsProps) {
-  const {
-    session,
-    active,
-    showsEditControls,
-    annotating,
-    onAnnotateContent,
-    onAnnotateItem,
-    renderItemAdornment,
-  } = props;
+  const { session, onAnnotateContent, onAnnotateItem, renderItemAdornment } = props;
+  const { active, showsEditControls, annotating } = session;
   const items = session.projection.items;
   const [drag, setDrag] = useState<RowDrag>();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -212,7 +203,7 @@ export function TodoRows(props: TodoRowsProps) {
 
   function reorderKey(event: KeyboardEvent, id: string, index: number) {
     const arrows = event.key === 'ArrowUp' || event.key === 'ArrowDown';
-    if (!arrows || hasModifier(event) || !canReorder) {
+    if (!arrows || !plainKey(event) || !canReorder) {
       return;
     }
 
@@ -375,9 +366,7 @@ export function TodoRows(props: TodoRowsProps) {
         <ul ref={list} className="studio-object-todo__list" aria-label="任务">
           {items.map(renderItem)}
         </ul>
-        {orphaned && (
-          <TodoTextEditor label="任务文字" session={session} paused={props.editsPaused} />
-        )}
+        {orphaned && <TodoTextEditor label="任务文字" session={session} />}
         {(adding || showsEditControls) && (
           <div
             className="studio-object-todo__add"
@@ -386,7 +375,7 @@ export function TodoRows(props: TodoRowsProps) {
             {adding ? (
               <>
                 <TodoControlIcon icon="add" size={18} />
-                <TodoTextEditor label="新增任务" session={session} paused={props.editsPaused} />
+                <TodoTextEditor label="新增任务" session={session} />
               </>
             ) : (
               <Button

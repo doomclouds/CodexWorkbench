@@ -9,6 +9,28 @@ export interface ExportConnector {
   readonly label: Point;
 }
 
+export interface ExportFrame {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export function expandFrame(frame: ExportFrame | undefined, points: readonly Point[]): ExportFrame {
+  let left = frame?.left ?? Infinity;
+  let top = frame?.top ?? Infinity;
+  let right = frame?.right ?? -Infinity;
+  let bottom = frame?.bottom ?? -Infinity;
+  for (const { x, y } of points) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x);
+    bottom = Math.max(bottom, y);
+  }
+
+  return { left, top, right, bottom };
+}
+
 const maxCoordinate = 1_000_000_000;
 
 export function finitePoint({ x, y }: Point): boolean {

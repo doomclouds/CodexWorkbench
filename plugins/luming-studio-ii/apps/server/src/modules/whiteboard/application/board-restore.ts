@@ -11,6 +11,7 @@ import {
 import type { BoardEditReader } from '../ports/index.js';
 import { nextObjectClock, samePayloadContent, sameReversalValue } from './reverse-board-fields.js';
 import { byObjectId, objectIds } from './object-index.js';
+import { restoreMissingLayers } from './reverse-board-order.js';
 
 type ObjectsById = ReadonlyMap<string, BoardObject>;
 type PayloadsById = ReadonlyMap<string, PayloadRecord>;
@@ -62,50 +63,18 @@ function selectedRestore(
   historical: readonly BoardObject[],
   targets: ReadonlySet<string>,
 ): readonly BoardObject[] {
-  const head: BoardObject[] = [];
-  const insertions = new Map<string, BoardObject[]>();
-  const selected: BoardObject[] = [];
-  let anchor: string | undefined;
+  const selected = historical
+    .filter(({ objectId }) => current.has(objectId) && targets.has(objectId))
+    .values();
+  const retained = [...current.values()].flatMap((object) =>
+    targets.has(object.objectId) ? (selected.next().value ?? []) : object,
+  );
 
-  for (const saved of historical) {
-    const { objectId } = saved;
-    if (current.has(objectId)) {
-      anchor = objectId;
-      if (targets.has(objectId)) {
-        selected.push(saved);
-      }
-    } else if (targets.has(objectId)) {
-      appendRestoredObject(saved, anchor, head, insertions);
-    }
-  }
-
-  const inOrder = selected.values();
-  const next = [...head];
-  for (const object of current.values()) {
-    const replacement = targets.has(object.objectId) ? inOrder.next().value : object;
-    if (replacement) {
-      next.push(replacement, ...(insertions.get(replacement.objectId) ?? []));
-    }
-  }
-
-  return next;
-}
-
-function appendRestoredObject(
-  object: BoardObject,
-  anchor: string | undefined,
-  head: BoardObject[],
-  insertions: Map<string, BoardObject[]>,
-) {
-  if (anchor === undefined) {
-    head.push(object);
-
-    return;
-  }
-
-  const siblings = insertions.get(anchor) ?? [];
-  siblings.push(object);
-  insertions.set(anchor, siblings);
+  return restoreMissingLayers(
+    retained,
+    historical.filter(({ objectId }) => current.has(objectId) || targets.has(objectId)),
+    (object) => object.objectId,
+  );
 }
 
 function planScope(
@@ -285,6 +254,18 @@ export function validateReversedScene(
 
     return protectedObjects.has(id) && (kind === 'ink' || kind === 'image');
   });
+
+  return validateRestoredLayout(current, next, order, targets, protectedObjects, protectedPayload);
+}
+
+function validateRestoredLayout(
+  current: ObjectsById,
+  next: ObjectsById,
+  order: readonly string[],
+  targets: ReadonlySet<string>,
+  protectedObjects: ReadonlySet<string>,
+  protectedPayload = false,
+): BoardEditRejected | undefined {
   const protectedLayout =
     changesLockedLayout(current, next, protectedObjects) ||
     lockedLayerMoved(current, order, targets, protectedObjects) ||
@@ -293,11 +274,8 @@ export function validateReversedScene(
   if (protectedLayout || protectedPayload) {
     return { kind: 'rejected', reason: 'geometryLocked' };
   }
-  if (!validRelations(next)) {
-    return { kind: 'rejected', reason: 'invalidEdit' };
-  }
 
-  return undefined;
+  return validRelations(next) ? undefined : { kind: 'rejected', reason: 'invalidEdit' };
 }
 
 function lockedLayerMoved(
@@ -488,15 +466,9 @@ export function planBoardRestore(
   const next = byObjectId(restore.objects);
   const order = [...next.keys()];
   const protectedObjects = protectedObjectIds(current);
-  if (
-    changesLockedLayout(current, next, protectedObjects) ||
-    lockedLayerMoved(current, order, restore.targets, protectedObjects) ||
-    addsToProtectedParent(current, next, protectedObjects)
-  ) {
-    return { kind: 'rejected', reason: 'geometryLocked' };
-  }
-  if (!validRelations(next)) {
-    return { kind: 'rejected', reason: 'invalidEdit' };
+  const invalid = validateRestoredLayout(current, next, order, restore.targets, protectedObjects);
+  if (invalid) {
+    return invalid;
   }
 
   const payloadIds = [...restore.targets].filter(

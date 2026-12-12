@@ -4,8 +4,6 @@ import type {
   RoomRepository,
   RoomTimerState,
   RoomWriter,
-  StoredTimerReceipt,
-  TimerCommandKey,
 } from '../../../modules/rooms/ports/index.js';
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { readReceipt, storeReceipt } from './receipts.js';
@@ -119,18 +117,17 @@ function saveTimer(connection: SqliteConnection, boardId: string, state: RoomTim
 
 function reader(connection: SqliteConnection, membership: LookupRoomMembership): RoomReader {
   return {
-    access: (boardId, actorId) => readAccess(connection, membership, boardId, actorId),
-    timer: (boardId) => readTimer(connection, boardId),
-    receipt: (actorId: string, key: TimerCommandKey) => readReceipt(connection, actorId, key),
+    access: readAccess.bind(null, connection, membership),
+    timer: readTimer.bind(null, connection),
+    receipt: readReceipt.bind(null, connection),
   };
 }
 
 function writer(connection: SqliteConnection, membership: LookupRoomMembership): RoomWriter {
   return {
     ...reader(connection, membership),
-    saveTimer: (boardId, state) => saveTimer(connection, boardId, state),
-    saveReceipt: (actorId: string, stored: StoredTimerReceipt) =>
-      storeReceipt(connection, actorId, stored),
+    saveTimer: saveTimer.bind(null, connection),
+    saveReceipt: storeReceipt.bind(null, connection),
   };
 }
 

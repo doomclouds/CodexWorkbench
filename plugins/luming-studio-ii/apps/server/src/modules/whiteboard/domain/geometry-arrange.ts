@@ -1,7 +1,12 @@
-import { exportConnector, geometryCorners } from './vector-geometry/export-geometry.js';
-import type { BoardArrange } from './geometry-parity.js';
+import {
+  expandFrame,
+  exportConnector,
+  geometryCorners,
+} from './vector-geometry/export-geometry.js';
 import type { BoardObject, Geometry, MoveDelta, Point } from './model.js';
 import { sectionContains } from './section.js';
+
+export type BoardArrange = 'tidy' | 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom';
 
 interface LayoutUnit {
   readonly ids: readonly string[];
@@ -18,12 +23,9 @@ const sectionLabelHeight = 35.5;
 const notTidied = new Set(['connector', 'ink', 'section']);
 
 function boundsOf(points: readonly Point[]): Geometry {
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
+  const { left, top, right, bottom } = expandFrame(undefined, points);
 
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, rotation: 0 };
+  return { x: left, y: top, width: right - left, height: bottom - top, rotation: 0 };
 }
 
 function objectPoints(

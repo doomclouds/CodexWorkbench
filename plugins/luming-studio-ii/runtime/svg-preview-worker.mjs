@@ -2914,9 +2914,12 @@ var maxLegacyVersion = BigInt(Number.MAX_SAFE_INTEGER);
 // src/modules/whiteboard/domain/movement.ts
 var maxStoredVersion = (1n << 63n) - 1n;
 
+// src/modules/whiteboard/domain/geometry-style.ts
+var encoder = new TextEncoder();
+
 // src/modules/whiteboard/domain/object-content-edits.ts
 var maximumContentBytes = 1024 * 1024;
-var encoder = new TextEncoder();
+var encoder2 = new TextEncoder();
 
 // src/modules/whiteboard/domain/link-content.ts
 var controlCharacter = new RegExp("\\p{Cc}", "u");
@@ -2925,7 +2928,7 @@ var controlCharacter = new RegExp("\\p{Cc}", "u");
 var controlCharacter2 = new RegExp("\\p{Cc}", "u");
 
 // src/modules/whiteboard/domain/svg-content.ts
-var encoder2 = new TextEncoder();
+var encoder3 = new TextEncoder();
 
 // src/modules/whiteboard/domain/geometry-edit-payloads.ts
 var maxTextLength = 64 * 1024;
@@ -2937,7 +2940,7 @@ var defaultTableRows = [
 var defaultTableColumnCount = defaultTableRows[0].length;
 
 // src/modules/whiteboard/domain/object-content-edits-todo.ts
-var encoder3 = new TextEncoder();
+var encoder4 = new TextEncoder();
 
 // src/modules/whiteboard/domain/object-content-edits-media.ts
 var maxStickerFallbackLength = 64 * 1024;
@@ -2961,9 +2964,6 @@ var maximumVideoBytes = 20 * 1024 * 1024;
 
 // src/modules/whiteboard/domain/board-edits.ts
 var boardWritePayloadLimit = 32n * 1024n * 1024n;
-
-// src/modules/whiteboard/domain/geometry-style.ts
-var encoder4 = new TextEncoder();
 
 // src/modules/whiteboard/application/export-assets.ts
 var maxAssetBytes = 20 * 1024 * 1024;

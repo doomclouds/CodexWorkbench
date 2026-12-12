@@ -19,7 +19,7 @@ import {
   type FolderWorkKind,
 } from './folder-impact.js';
 import { placeBoard, readFolder } from './folder-storage.js';
-import { folderAfterPurge, type FolderChange } from '../library-placement/index.js';
+import { contentSources, folderAfterPurge, type FolderChange } from '../library-placement/index.js';
 import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
 import {
   differentFolderCommand,
@@ -120,63 +120,22 @@ function validateCommand(id: string) {
   }
 }
 
-function moveWork(
-  db: SqliteConnection,
-  actor: string,
-  kind: FolderWorkKind,
-  id: string,
-  parent: string | undefined,
-  now: number,
-  changeDocument: Record<Exclude<FolderWorkKind, 'board'>, ChangeFolderDocument>,
-) {
-  if (kind === 'board') {
-    placeBoard(db, actor, id, parent);
-  } else if (
-    !changeDocument[kind](db, actor, id, { kind: 'move', folderId: parent }, BigInt(now))
-  ) {
-    movedMember();
-  }
-}
-
-function changeState(
-  db: SqliteConnection,
-  actor: string,
-  kind: FolderWorkKind,
-  id: string,
-  trash: boolean,
-  now: number,
-  board: BoardLifecycle,
-  changeDocument: Record<Exclude<FolderWorkKind, 'board'>, ChangeFolderDocument>,
-) {
-  const action = trash ? 'trash' : 'restore';
-  if (kind === 'board') {
-    board(db, actor, id, action, now);
-  } else if (!changeDocument[kind](db, actor, id, { kind: action }, BigInt(now))) {
-    movedMember();
-  }
-}
-
 function currentPlacement(db: SqliteConnection, actor: string, kind: FolderWorkKind, id: string) {
-  if (kind === 'document') {
-    return db
-      .prepare('SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=?')
-      .get(actor, id);
-  }
-  if (kind === 'workbook') {
-    return db
-      .prepare('SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=?')
-      .get(actor, id);
-  }
-
   return kind === 'board'
     ? db
         .prepare(
           `SELECT p.folder_id FROM boards b LEFT JOIN catalog_board_placements p ON b.board_id=p.board_id AND p.actor_id=? WHERE b.board_id=?`,
         )
         .get(actor, id)
-    : db
-        .prepare('SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=?')
-        .get(actor, id);
+    : db.prepare(contentSources[kind].placement).get(actor, id);
+}
+
+function folderChange(
+  recursive: boolean,
+  kind: 'trash' | 'restore',
+  folderId?: string,
+): FolderChange {
+  return recursive ? { kind } : { kind: 'move', folderId };
 }
 
 function changeParent(db: SqliteConnection, actor: string, folder: string, parent?: string) {
@@ -218,6 +177,25 @@ export function createFolderLifecycleRepository(
   readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
   onChanged?: () => void,
 ): FolderLifecycleRepository {
+  function changeWork(
+    db: SqliteConnection,
+    actor: string,
+    kind: FolderWorkKind,
+    id: string,
+    change: FolderChange,
+    now: number,
+  ) {
+    if (kind !== 'board') {
+      if (!changeDocument[kind](db, actor, id, change, BigInt(now))) {
+        movedMember();
+      }
+    } else if (change.kind === 'move') {
+      placeBoard(db, actor, id, change.folderId);
+    } else {
+      board(db, actor, id, change.kind, now);
+    }
+  }
+
   return {
     previewFolderDelete: (actor, folderId) =>
       database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
@@ -312,14 +290,13 @@ export function createFolderLifecycleRepository(
           'INSERT INTO catalog_folder_batch_work_origins(actor_id,batch_id,kind,work_id,folder_id) VALUES(?,?,?,?,?)',
         );
 
+        const change = folderChange(recursive, 'trash', preview.parentFolderId);
         for (const work of recursive ? works : directWorks) {
           rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive));
           if (recursive) {
             rememberWorkOrigin.run(actor, batchId, work.kind, work.id, work.folderId);
-            changeState(db, actor, work.kind, work.id, true, now, board, changeDocument);
-          } else {
-            moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, changeDocument);
           }
+          changeWork(db, actor, work.kind, work.id, change, now);
         }
         return { result: batch, changed: true };
       });
@@ -387,19 +364,18 @@ export function createFolderLifecycleRepository(
             WHERE w.actor_id=$actor AND w.batch_id=$batch`)
           .all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
 
+        const change = folderChange(batch.recursive, 'restore', batch.folder.folderId);
         for (const work of works) {
           const kind = folderWorkKind(work.kind);
           const id = storedString(work.work_id);
 
-          if (batch.recursive) {
-            changeState(db, actor, kind, id, false, now, board, changeDocument);
-          } else {
+          if (!batch.recursive) {
             const current = currentPlacement(db, actor, kind, id);
             if (!current || current.folder_id !== work.destination) {
               movedMember();
             }
-            moveWork(db, actor, kind, id, batch.folder.folderId, now, changeDocument);
           }
+          changeWork(db, actor, kind, id, change, now);
         }
         if (!batch.recursive) {
           restoreLiftedFolders(db, actor, batch);

@@ -17,10 +17,10 @@ import {
 import { decodeRequest, HttpRequestError, readBody, requireId } from './request.js';
 import { sendProtobuf } from './response.js';
 import { compactPayload, eventWire } from './room-route-wire.js';
-import type { HttpActor } from './unary-route.js';
+import { methodPath, type HttpActor } from './unary-route.js';
 
 const method = BoardRoomService.method.waitBoardRoomEvents;
-export const roomEventWaitPath = `/${method.parent.typeName}/${method.name}`;
+export const roomEventWaitPath = methodPath(method);
 
 const waitMs = 20_000;
 const recheckMs = 1500;

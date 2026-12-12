@@ -5,7 +5,10 @@ import type {
   CatalogBoardSummary,
   CatalogManagementService,
 } from '../../src/data/catalog/index.js';
-import { WorkbenchSurface } from '../../src/surfaces/workbench/index.js';
+import {
+  WorkbenchSurface,
+  type WorkbenchSurfaceProps,
+} from '../../src/surfaces/workbench/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
 type ManagementCommand = Parameters<CatalogManagementService['manageBoard']>[0];
@@ -134,10 +137,17 @@ function workbench(loseFirstReply = false) {
     },
   };
 
-  function mount(layout: 'grid' | 'list' = 'grid') {
+  function mount(
+    layout: 'grid' | 'list' = 'grid',
+    creators: Pick<
+      WorkbenchSurfaceProps,
+      'createWorkbook' | 'onOpenWorkbook' | 'documents' | 'createDocument' | 'onOpenDocument'
+    > = {},
+  ) {
     return act(async () => {
       fixture.render(
         <WorkbenchSurface
+          {...creators}
           catalog={catalog}
           creation={{
             state: { kind: 'idle' },
@@ -177,6 +187,63 @@ function workbench(loseFirstReply = false) {
 }
 
 describe('Workbench management through the public Surface', () => {
+  it('keeps named work retries separate by kind and document template', async () => {
+    const fixture = workbench();
+    const { host, navigation } = fixture;
+    const attempts: string[] = [];
+    try {
+      await fixture.mount('grid', {
+        documents: {
+          manage: async () => {
+            throw new Error('Unexpected document mutation');
+          },
+        },
+        createDocument: async (id, folderId, title, template) => {
+          expect(folderId).toBeUndefined();
+          attempts.push([id, title, template].join('/'));
+          if (template === 'blank') {
+            throw new Error('创建回执丢失');
+          }
+
+          return 'document-id';
+        },
+        onOpenDocument: (id) => navigation.push('document/' + id),
+        createWorkbook: async (id, folderId, title) => {
+          expect(folderId).toBeUndefined();
+          attempts.push([id, title, 'workbook'].join('/'));
+          return 'workbook-id';
+        },
+        onOpenWorkbook: (id) => navigation.push('workbook/' + id),
+      });
+      await click(host, '新建文档');
+      await enterTitle(host, '计划');
+      await click(host, '创建');
+      expect(host.querySelector('dialog [role="alert"]')?.textContent).toContain('创建回执丢失');
+      await click(host, '创建');
+      expect(navigation).toEqual([]);
+      const template = host.querySelector<HTMLSelectElement>('dialog select')!;
+      act(() => {
+        template.value = 'plan';
+        template.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await click(host, '创建');
+      await click(host, '新建表格工作簿');
+      expect(host.querySelector('dialog select')).toBeNull();
+      expect(host.querySelector<HTMLInputElement>('dialog input')?.value).toBe('');
+      await enterTitle(host, '计划');
+      await click(host, '创建');
+      expect(attempts).toEqual([
+        'manage-1/计划/blank',
+        'manage-1/计划/blank',
+        'manage-2/计划/plan',
+        'manage-3/计划/workbook',
+      ]);
+      expect(navigation).toEqual(['document/document-id', 'workbook/workbook-id']);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('keeps the filter trigger focused on keyboard open and enters the menu with Tab', async () => {
     const fixture = workbench();
     try {

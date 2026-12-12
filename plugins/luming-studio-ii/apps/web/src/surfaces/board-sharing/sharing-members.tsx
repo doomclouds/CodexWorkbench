@@ -1,27 +1,9 @@
 import { ChevronDown, RefreshCw, Trash2, UserRound } from 'lucide-react';
 
-import type {
-  BoardSharingState,
-  SharingMember,
-  SharingOperation,
-  SharingRole,
-} from '../../data/sharing/index.js';
+import type { BoardSharingState, SharingMember, SharingRole } from '../../data/sharing/index.js';
+import type { SharingActions, SharingConfirmation, SharingListProps } from './use-board-sharing.js';
 import { invitationRoles, roleLabels } from './sharing-labels.js';
 import { SharingMenu, type SharingMenuItem } from './sharing-menu.js';
-
-export interface SharingConfirmation {
-  readonly title: string;
-  readonly description: string;
-  readonly label: string;
-  readonly operation: SharingOperation;
-  readonly trigger: HTMLButtonElement;
-}
-
-interface MemberActions {
-  readonly locked: boolean;
-  readonly onUpdate: (operation: SharingOperation) => void;
-  readonly onConfirm: (confirmation: SharingConfirmation) => void;
-}
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const relativeVisitFormat = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
@@ -93,7 +75,7 @@ function MemberRow({
   links,
 }: {
   member: SharingMember;
-  actions: MemberActions;
+  actions: SharingActions;
   links: BoardSharingState['links'];
 }) {
   const { actorId, name, role, removed, online } = member;
@@ -153,13 +135,7 @@ function MemberRow({
   );
 }
 
-export function SharingMembers({
-  state,
-  actions,
-}: {
-  state: BoardSharingState;
-  actions: MemberActions;
-}) {
+export function SharingMembers({ state, actions }: SharingListProps) {
   const { members, links, ownerDisplayName } = state;
   const joined = members
     .filter(({ role, removed }) => role !== 'owner' && !removed)

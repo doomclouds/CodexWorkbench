@@ -26,7 +26,7 @@ type ActionAnchor = { readonly button: HTMLButtonElement; readonly focus: 'first
 const unsupported = '当前阶段暂不支持';
 
 export function useActionMenu(
-  blocked: boolean,
+  blocked = false,
   {
     editorOpen = false,
     actionsEnabled = true,
@@ -52,7 +52,7 @@ export function useActionMenu(
 
   function item(
     text: string,
-    Icon: LucideIcon,
+    Icon: LucideIcon | undefined,
     action?: (button: HTMLButtonElement) => void,
     danger = false,
   ) {
@@ -68,7 +68,7 @@ export function useActionMenu(
         disabled={!supported || blocked}
         onClick={() => activate(supported)}
       >
-        <Icon size={16} />
+        {Icon && <Icon size={16} />}
         {text}
       </button>
     );

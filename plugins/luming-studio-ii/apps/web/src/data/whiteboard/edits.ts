@@ -74,23 +74,38 @@ function confirmContent(
   }
 }
 
+export function createEditRequests(
+  post: WhiteboardPost,
+  resolveArchiveAsset: (source: string) => string,
+) {
+  const request = createRequest(post);
+  const { getBoardEditReceipt } = wireService.method;
+
+  function readReceipt(response: { receipt?: WireReceipt }, boardId: string, commandId: string) {
+    return readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset);
+  }
+
+  const getReceipt: WhiteboardEditService['getReceipt'] = async (boardId, commandId, signal) => {
+    const response = await request(getBoardEditReceipt, { boardId, commandId }, signal);
+
+    return response.receipt && readReceipt(response, boardId, commandId);
+  };
+
+  return { request, readReceipt, getReceipt };
+}
+
 export function createWhiteboardEditService(
   post: WhiteboardPost,
   resolveArchiveAsset: (source: string) => string = (source) => source,
 ): Required<WhiteboardEditService> {
-  const request = createRequest(post);
+  const { request, readReceipt, getReceipt } = createEditRequests(post, resolveArchiveAsset);
   const {
     editBoardGeometry,
     editObjectContent,
     attachBoardImage,
     attachBoardVideo,
     reverseBoardEdit,
-    getBoardEditReceipt,
   } = wireService.method;
-
-  function readReceipt(response: { receipt?: WireReceipt }, boardId: string, commandId: string) {
-    return readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset);
-  }
 
   function confirmAttachment(receipt: BoardEditReceipt, objectId: string, kind: 'image' | 'video') {
     confirmCreated(receipt, [objectId]);
@@ -151,10 +166,6 @@ export function createWhiteboardEditService(
       const response = await request(attachBoardVideo, command, signal);
       return confirmAttachment(readReceipt(response, boardId, commandId), objectId, 'video');
     },
-    async getReceipt(boardId, commandId, signal) {
-      const response = await request(getBoardEditReceipt, { boardId, commandId }, signal);
-
-      return response.receipt && readReceipt(response, boardId, commandId);
-    },
+    getReceipt,
   };
 }

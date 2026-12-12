@@ -1,14 +1,17 @@
-export type DocumentBlockType =
-  | 'paragraph'
-  | 'heading'
-  | 'bulletListItem'
-  | 'numberedListItem'
-  | 'checkListItem'
-  | 'quote'
-  | 'codeBlock'
-  | 'table'
-  | 'image'
-  | 'divider';
+export const documentBlockTypes = [
+  'paragraph',
+  'heading',
+  'bulletListItem',
+  'numberedListItem',
+  'checkListItem',
+  'quote',
+  'codeBlock',
+  'table',
+  'image',
+  'divider',
+] as const;
+
+export type DocumentBlockType = (typeof documentBlockTypes)[number];
 
 export type DocumentJson =
   | null

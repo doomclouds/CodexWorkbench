@@ -85,19 +85,7 @@ const TodoOverviewRows = memo(
   },
 );
 
-function TodoHeadingIcons({
-  movable,
-  locked,
-  expanded,
-  annotationActive,
-}: {
-  readonly movable: boolean;
-  readonly locked: boolean;
-  readonly expanded?: boolean;
-  readonly annotationActive?: boolean;
-}) {
-  const showMove = movable && !expanded;
-
+function TodoHeadingIcons({ showMove, locked }: { showMove?: boolean; locked?: boolean }) {
   return (
     <span className="studio-object-todo__heading-icons">
       {showMove && (
@@ -107,7 +95,7 @@ function TodoHeadingIcons({
           type="button"
           aria-label="移动任务清单"
           title="移动任务清单"
-          disabled={locked || annotationActive}
+          disabled={locked}
         >
           <TodoControlIcon icon="grip" size={18} />
         </button>
@@ -141,11 +129,14 @@ function paperScheme(paper?: string) {
   return luminance < darknessThreshold ? 'dark' : 'light';
 }
 
-function todoStyle(
-  appearance: TodoObjectAppearance | undefined,
+function todoFrame(
+  {
+    appearance,
+    expanded,
+    focusedReading,
+  }: Pick<TodoObjectProps, 'appearance' | 'expanded' | 'focusedReading'>,
   overview: boolean,
-  expanded = false,
-  inProgress = false,
+  editing = false,
 ) {
   const paper = appearance?.paper;
   const scheme = paperScheme(paper);
@@ -168,36 +159,28 @@ function todoStyle(
     '--todo-ui-scale': overview ? scaled : 1,
   };
 
-  const headingLayout = expanded || inProgress ? undefined : appearance?.headingLayout;
-
-  return { style, scheme, headingLayout };
+  return {
+    className: 'studio-object-todo',
+    'data-todo-layout': overview ? 'overview' : 'full',
+    'data-todo-heading-layout': expanded || editing ? undefined : appearance?.headingLayout,
+    'data-todo-focused-reading': focusedReading || undefined,
+    'data-todo-scheme': scheme,
+    style,
+  };
 }
 
-export function TodoContentUnavailable({
-  title,
-  appearance,
-  overview,
-  expanded,
-  focusedReading,
-}: Pick<TodoObjectProps, 'appearance' | 'overview' | 'expanded' | 'focusedReading'> & {
-  readonly title: string;
-}) {
-  const compact = Boolean(overview && !expanded);
-  const { style, scheme, headingLayout } = todoStyle(appearance, compact, expanded);
-  const label = title.trim() || defaultTodoTitle;
+export function TodoContentUnavailable(
+  props: Pick<TodoObjectProps, 'appearance' | 'overview' | 'expanded' | 'focusedReading'> & {
+    readonly title: string;
+  },
+) {
+  const compact = Boolean(props.overview && !props.expanded);
+  const label = props.title.trim() || defaultTodoTitle;
 
   return (
-    <div
-      className="studio-object-todo"
-      data-todo-layout={compact ? 'overview' : 'full'}
-      data-todo-heading-layout={headingLayout}
-      data-todo-scheme={scheme}
-      data-todo-focused-reading={focusedReading || undefined}
-      data-todo-content-unavailable=""
-      style={style}
-    >
+    <div {...todoFrame(props, compact)} data-todo-content-unavailable="">
       <header className="studio-object-todo__heading">
-        <TodoHeadingIcons movable={false} locked />
+        <TodoHeadingIcons />
         <div className="studio-object-todo__title">
           <h3 title={label}>{label}</h3>
         </div>
@@ -209,16 +192,11 @@ export function TodoContentUnavailable({
   );
 }
 
-function titleContent(
-  title: string,
-  showsEditControls: boolean,
-  session: TodoEditorSession,
-  paused?: boolean,
-) {
+function titleContent(title: string, session: TodoEditorSession) {
   if (session.draft?.target.kind === 'title') {
-    return <TodoTextEditor label="任务清单标题" session={session} paused={paused} />;
+    return <TodoTextEditor label="任务清单标题" session={session} />;
   }
-  if (showsEditControls) {
+  if (session.showsEditControls) {
     return (
       <Button
         label={'编辑清单标题：' + title}
@@ -234,7 +212,7 @@ function titleContent(
   return <h3 title={title}>{title}</h3>;
 }
 
-function saveError(session: TodoEditorSession, editable: boolean) {
+function saveError(session: TodoEditorSession) {
   if (session.busy || !session.error) {
     return null;
   }
@@ -243,36 +221,18 @@ function saveError(session: TodoEditorSession, editable: boolean) {
     <div className="studio-object-todo__status">
       <StatusText message={session.error} tone="error" announcement="assertive" />
       {session.pending && !session.conflicted && (
-        <Button label="重试保存" variant="ghost" onActivate={session.retry} disabled={!editable} />
+        <Button
+          label="重试保存"
+          variant="ghost"
+          onActivate={session.retry}
+          disabled={!session.editable}
+        />
       )}
       {session.conflicted && (
         <Button label="放弃本次修改" variant="ghost" onActivate={session.discardConflict} />
       )}
     </div>
   );
-}
-
-function todoAccess({
-  interactive = true,
-  readOnly = false,
-  expanded = false,
-  annotationActive = false,
-  onEdit,
-  onRequestExpand,
-  onAnnotateContent,
-  onAnnotateItem,
-}: TodoObjectProps) {
-  const active = interactive || expanded;
-  const canSave = !readOnly && !annotationActive && onEdit !== undefined;
-
-  return {
-    active,
-    canSave,
-    editable: active && canSave,
-    showsEditControls: active && !readOnly && onEdit !== undefined,
-    canExpand: !expanded && onRequestExpand !== undefined,
-    annotating: annotationActive && Boolean(onAnnotateContent || onAnnotateItem),
-  };
 }
 
 function useTodoOverview(
@@ -304,32 +264,17 @@ function useTodoOverview(
 }
 
 function TodoSession(props: TodoObjectProps) {
-  const {
-    value,
-    expanded,
-    focusedReading,
-    annotationActive,
-    movable = false,
-    locked = false,
-    overview,
-    overviewRows,
-    onRequestExpand,
-    appearance,
-    renderOutsideRows,
-  } = props;
+  const { value, expanded, annotationActive, overview, overviewRows, onRequestExpand } = props;
   const [dragging, setDragging] = useState(false);
   const region = useRef<HTMLElement>(null);
   const small = useTodoOverview(region, overview, expanded);
-  const { active, canSave, editable, showsEditControls, canExpand, annotating } = todoAccess(props);
-  const session = useTodoEditor({ ...props, canSave, editable, dragging });
-  const editingLayout = Boolean(session.draft || dragging);
-  const inProgress = editingLayout || Boolean(session.pending);
-  const compact = (overview ?? small) && !expanded && !editingLayout;
+  const session = useTodoEditor(props, dragging);
+  const compact = (overview ?? small) && !expanded && !session.editingLayout;
+  const canExpand = !expanded && onRequestExpand !== undefined;
   const title = session.projection.title.trim() || defaultTodoTitle;
   const { items } = session.projection;
   const complete = items.filter(({ checked }) => checked).length;
-  const { style, scheme, headingLayout } = todoStyle(appearance, compact, expanded, editingLayout);
-  const outside = renderOutsideRows?.(compact ? [] : items.map(({ id }) => id));
+  const outside = props.renderOutsideRows?.(compact ? [] : items.map(({ id }) => id));
 
   function handlePaste(event: ClipboardEvent<HTMLElement>) {
     if (!compact && session.paste(event.clipboardData.getData('text/plain'))) {
@@ -341,29 +286,20 @@ function TodoSession(props: TodoObjectProps) {
   return (
     <section
       ref={region}
-      className="studio-object-todo"
+      {...todoFrame(props, compact, session.editingLayout)}
       data-todo-id={value.id}
-      data-todo-layout={compact ? 'overview' : 'full'}
-      data-todo-heading-layout={headingLayout}
-      data-todo-focused-reading={focusedReading || undefined}
       data-todo-expanded={expanded || undefined}
-      data-todo-annotating={annotating || undefined}
-      data-todo-scheme={scheme}
-      style={style}
+      data-todo-annotating={session.annotating || undefined}
       aria-label={title}
       aria-busy={session.busy || undefined}
       onPaste={handlePaste}
     >
       <header className="studio-object-todo__heading" data-canvas-native="">
         <TodoHeadingIcons
-          movable={movable}
-          locked={locked || inProgress}
-          expanded={expanded}
-          annotationActive={annotationActive}
+          showMove={props.movable && !expanded}
+          locked={props.locked || session.isEditing || annotationActive}
         />
-        <div className="studio-object-todo__title">
-          {titleContent(title, showsEditControls, session, annotationActive)}
-        </div>
+        <div className="studio-object-todo__title">{titleContent(title, session)}</div>
         <span className="studio-object-todo__count" aria-live="polite">
           {complete}/{items.length} 完成
         </span>
@@ -384,17 +320,9 @@ function TodoSession(props: TodoObjectProps) {
           <TodoOverviewRows items={items} limit={overviewRows} />
         </>
       ) : (
-        <TodoRows
-          {...props}
-          session={session}
-          active={active}
-          showsEditControls={showsEditControls}
-          annotating={annotating}
-          editsPaused={annotationActive}
-          onDraggingChange={setDragging}
-        />
+        <TodoRows {...props} session={session} onDraggingChange={setDragging} />
       )}
-      {saveError(session, editable)}
+      {saveError(session)}
       {outside && <div className="studio-object-todo__outside-rows">{outside}</div>}
     </section>
   );

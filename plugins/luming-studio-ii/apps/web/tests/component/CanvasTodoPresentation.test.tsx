@@ -94,6 +94,21 @@ describe('Canvas Todo presentation', () => {
     });
   }
 
+  it('reports native task annotations in board coordinates and clears them when tracking ends', () => {
+    const report = vi.fn();
+    const target = { kind: 'todo', itemId: 'check' } as const;
+    const requests = [{ id: 'note', target, u: 0.6, v: 0.4 }];
+    const tracking = { requests, report };
+    render({ contentTracking: new Map([[id, tracking]]) });
+    expect(report.mock.contexts.at(-1)).toBe(tracking);
+    expect(report).toHaveBeenLastCalledWith(
+      new Map([['note', { point: { x: 270, y: 75 }, reveal: undefined }]]),
+    );
+    render();
+    expect(report).toHaveBeenLastCalledWith(new Map());
+    expect(report.mock.contexts.at(-1)).toBe(tracking);
+  });
+
   it('opens the fitted viewer and keeps the same task list read-only without body permission', () => {
     const onOpenPresentation = vi.fn<(ids: readonly string[]) => void>();
     const onObjectIntent = vi.fn<NonNullable<CanvasProps['onObjectIntent']>>();

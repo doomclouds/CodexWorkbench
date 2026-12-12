@@ -10,36 +10,18 @@ import {
   Pencil,
 } from 'lucide-react';
 
-import type {
-  BoardSharingState,
-  InvitationRole,
-  SharingLink,
-  SharingOperation,
-  SharingScope,
-} from '../../data/sharing/index.js';
+import type { SharingLink, SharingScope } from '../../data/sharing/index.js';
 import { invitationRoles, roleDescriptions, roleLabels, scopeLabels } from './sharing-labels.js';
 import { SharingMenu } from './sharing-menu.js';
-import type { SharingConfirmation } from './sharing-members.js';
-
-interface InvitationActions {
-  readonly locked: boolean;
-  readonly onUpdate: (operation: SharingOperation) => void;
-  readonly onConfirm: (confirmation: SharingConfirmation) => void;
-  readonly onCopy: (role: InvitationRole, trigger: HTMLButtonElement, url?: string) => void;
-}
+import type { SharingActions, SharingListProps } from './use-board-sharing.js';
 
 const roleIcons = { editor: Pencil, commenter: MessageSquare, viewer: Eye };
 const scopes: readonly SharingScope[] = ['local', 'lan'];
 
 export function GeneralAccess({
-  scope,
-  locked,
-  onUpdate,
-}: {
-  scope: SharingScope;
-  locked: boolean;
-  onUpdate: InvitationActions['onUpdate'];
-}) {
+  state: { scope },
+  actions: { locked, onUpdate },
+}: SharingListProps) {
   const Icon = scope === 'local' ? LockKeyhole : Globe;
   return (
     <section className="board-sharing__section">
@@ -73,7 +55,7 @@ export function GeneralAccess({
   );
 }
 
-function InvitationMenu({ link, actions }: { link: SharingLink; actions: InvitationActions }) {
+function InvitationMenu({ link, actions }: { link: SharingLink; actions: SharingActions }) {
   const { role, enabled } = link;
   const toggleLabel = enabled ? '停用此链接' : '启用此链接';
   return (
@@ -106,17 +88,8 @@ function InvitationMenu({ link, actions }: { link: SharingLink; actions: Invitat
   );
 }
 
-function InvitationRow({
-  link,
-  state,
-  actions,
-  copied,
-}: {
-  link: SharingLink;
-  state: BoardSharingState;
-  actions: InvitationActions;
-  copied: boolean;
-}) {
+function InvitationRow({ link, state, actions }: SharingListProps & { link: SharingLink }) {
+  const copied = Boolean(actions.copiedUrl && actions.copiedUrl === link.url);
   const { role, enabled, url } = link;
   const owned = state.role === 'owner';
   const canCopy = enabled || !state.enabled;
@@ -124,10 +97,12 @@ function InvitationRow({
   const Icon = roleIcons[role];
 
   function handleInvitationClick(trigger: HTMLButtonElement) {
-    if (canCopy) {
-      actions.onCopy(role, trigger, url);
-    } else {
+    if (!canCopy) {
       actions.onUpdate({ kind: 'setInvitation', role, enabled: true });
+    } else if (url) {
+      actions.onCopy(url, trigger);
+    } else if (owned && !state.enabled) {
+      actions.onUpdate({ kind: 'setScope', scope: 'local' }, { role, trigger });
     }
   }
 
@@ -168,17 +143,8 @@ function CopyLinkLabel({ label, copied }: { label: string; copied: boolean }) {
   );
 }
 
-export function SharingInvitations({
-  state,
-  actions,
-  copiedUrl,
-  onCopyMember,
-}: {
-  state: BoardSharingState;
-  actions: InvitationActions;
-  copiedUrl?: string;
-  onCopyMember: (url: string, trigger: HTMLButtonElement) => void;
-}) {
+export function SharingInvitations({ state, actions }: SharingListProps) {
+  const { copiedUrl } = actions;
   const owner = state.role === 'owner';
   const defaults: readonly SharingLink[] = invitationRoles.map((role) => ({ role, enabled: true }));
   const ownerLinks = state.enabled ? state.links : defaults;
@@ -190,13 +156,7 @@ export function SharingInvitations({
       <h3>邀请链接</h3>
       <div className="board-sharing__invitation-list">
         {links.map((link) => (
-          <InvitationRow
-            key={link.role}
-            link={link}
-            state={state}
-            actions={actions}
-            copied={Boolean(copiedUrl && copiedUrl === link.url)}
-          />
+          <InvitationRow key={link.role} link={link} state={state} actions={actions} />
         ))}
       </div>
       {!owner && (
@@ -215,7 +175,7 @@ export function SharingInvitations({
             disabled={actions.locked || !memberUrl}
             onClick={(event) => {
               if (memberUrl) {
-                onCopyMember(memberUrl, event.currentTarget);
+                actions.onCopy(memberUrl, event.currentTarget);
               }
             }}
           >

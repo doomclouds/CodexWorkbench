@@ -112,19 +112,9 @@ function TodoCanvasBody(props: CanvasObjectViewProps) {
   const {
     id,
     payload,
-    content,
-    interactive,
     readOnly,
-    editRequest,
     focusedReading = false,
-    expanded: expandedOnBoard = false,
-    locked,
     onOpenPresentation,
-    onOpenNativeSource,
-    nativeSourceLabel,
-    nativeSourceRequest,
-    annotationActive,
-    onAnnotateContent,
     object,
     geometry,
     zoom,
@@ -136,7 +126,7 @@ function TodoCanvasBody(props: CanvasObjectViewProps) {
   const current = useMemo(() => todoPayload(id, payload), [id, payload]);
   const editingContent = editing || expandedEditing;
   const keepExpanded = expanded || expandedEditing;
-  const nativeExpanded = expandedOnBoard || focusedReading;
+  const nativeExpanded = props.expanded || focusedReading;
   const retaining = nativeExpanded || editing || keepExpanded;
   const value = useLoadedTodoSnapshot(current, retaining);
   const bodyReadOnly = readOnly || current === undefined;
@@ -153,7 +143,7 @@ function TodoCanvasBody(props: CanvasObjectViewProps) {
 
   if (!value) {
     return (
-      content ?? (
+      props.content ?? (
         <TodoContentUnavailable
           title={object.label}
           appearance={appearance}
@@ -194,23 +184,23 @@ function TodoCanvasBody(props: CanvasObjectViewProps) {
     readOnly: bodyReadOnly,
     appearance,
     onEdit: handleEdit,
-    onOpenSource: onOpenNativeSource,
-    sourceLabel: nativeSourceLabel,
-    sourceRequest: nativeSourceRequest,
-    annotationActive,
-    onAnnotateContent,
+    onOpenSource: props.onOpenNativeSource,
+    sourceLabel: props.nativeSourceLabel,
+    sourceRequest: props.nativeSourceRequest,
+    annotationActive: props.annotationActive,
+    onAnnotateContent: props.onAnnotateContent,
   };
 
   return (
     <>
       <TodoObject
         {...shared}
-        interactive={interactive}
-        editRequest={editRequest}
+        interactive={props.interactive}
+        editRequest={props.editRequest}
         focusedReading={focusedReading}
         expanded={nativeExpanded}
         movable={!nativeExpanded && !bodyReadOnly}
-        locked={locked}
+        locked={props.locked}
         overview={overview}
         overviewRows={overview ? visibleTodoOverviewRows(width, height) : undefined}
         onEditingChange={setEditing}

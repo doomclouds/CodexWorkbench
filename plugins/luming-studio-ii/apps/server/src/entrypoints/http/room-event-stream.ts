@@ -20,10 +20,10 @@ import {
 } from '../../modules/rooms/application/index.js';
 import { SharingAccessError } from '../../modules/sharing/application/index.js';
 import { compactPayload, eventWire } from './room-route-wire.js';
-import type { HttpActor } from './unary-route.js';
+import { methodPath, type HttpActor } from './unary-route.js';
 
 const method = BoardRoomService.method.streamBoardRoomEvents;
-export const roomEventStreamPath = `/${method.parent.typeName}/${method.name}`;
+export const roomEventStreamPath = methodPath(method);
 
 const maxEventBytes = 96 * 1024;
 const maxQueuedEvents = 32;

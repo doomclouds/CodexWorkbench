@@ -8,20 +8,20 @@ import type {
   CatalogWorkbookActions,
 } from '../../data/catalog/index.js';
 
-export type CreateWorkbenchHtmlPage = (
+type CreateWorkbenchHtmlPage = (
   commandId: string,
   folderId: string | undefined,
   signal: AbortSignal,
 ) => Promise<string>;
 
-export type CreateWorkbenchWorkbook = (
+type CreateWorkbenchWorkbook = (
   commandId: string,
   folderId: string | undefined,
   title: string,
   signal: AbortSignal,
 ) => Promise<string>;
 
-export type CreateWorkbenchDocument = (
+type CreateWorkbenchDocument = (
   commandId: string,
   folderId: string | undefined,
   title: string,
@@ -29,27 +29,32 @@ export type CreateWorkbenchDocument = (
   signal: AbortSignal,
 ) => Promise<string>;
 
-interface WorkActionsOptions {
-  readonly service?: CatalogHtmlPageActions;
-  readonly createPage?: CreateWorkbenchHtmlPage;
+export type NamedCreation =
+  | { readonly kind: 'workbook'; readonly folderId?: string }
+  | { readonly kind: 'document'; readonly folderId?: string; readonly template: 'blank' | 'plan' };
+
+export interface WorkActionsOptions {
+  readonly htmlPages?: CatalogHtmlPageActions;
+  readonly createHtmlPage?: CreateWorkbenchHtmlPage;
   readonly createWorkbook?: CreateWorkbenchWorkbook;
   readonly workbooks?: CatalogWorkbookActions;
   readonly documents?: CatalogDocumentActions;
   readonly createDocument?: CreateWorkbenchDocument;
   readonly createCommandId: () => string;
-  readonly onChanged: () => void;
 }
 
-export function useWorkbenchWorkActions({
-  service,
-  createPage,
-  createWorkbook,
-  workbooks,
-  documents,
-  createDocument,
-  createCommandId,
-  onChanged,
-}: WorkActionsOptions) {
+export function useWorkbenchWorkActions(
+  {
+    htmlPages,
+    createHtmlPage,
+    createWorkbook,
+    workbooks,
+    documents,
+    createDocument,
+    createCommandId,
+  }: WorkActionsOptions,
+  onChanged: () => void,
+) {
   const pending = useRef<AbortController>(undefined);
   const attempted = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
@@ -62,7 +67,7 @@ export function useWorkbenchWorkActions({
       pending.current = undefined;
       commands.clear();
     };
-  }, [service, workbooks, documents]);
+  }, [htmlPages, workbooks, documents]);
 
   function commandFor(key: string) {
     const existing = attempted.current.get(key);
@@ -117,34 +122,27 @@ export function useWorkbenchWorkActions({
   }
 
   function createHtml(folderId: string | undefined, onSaved: (pageId: string) => void) {
-    if (createPage) {
+    if (createHtmlPage) {
       run(
         JSON.stringify(['create', folderId]),
-        (commandId, signal) => createPage(commandId, folderId, signal),
+        (commandId, signal) => createHtmlPage(commandId, folderId, signal),
         onSaved,
         '新建 HTML 页面失败。',
       );
     }
   }
 
-  function createBook(folderId: string | undefined, title: string, onSaved: (id: string) => void) {
-    if (createWorkbook) {
+  function createNamed(target: NamedCreation, title: string, onSaved: (id: string) => void) {
+    const { folderId } = target;
+    if (target.kind === 'workbook' && createWorkbook) {
       run(
         JSON.stringify(['createWorkbook', folderId, title]),
         (commandId, signal) => createWorkbook(commandId, folderId, title, signal),
         onSaved,
         '新建表格工作簿失败。',
       );
-    }
-  }
-
-  function createDoc(
-    folderId: string | undefined,
-    title: string,
-    template: 'blank' | 'plan',
-    onSaved: (id: string) => void,
-  ) {
-    if (createDocument) {
+    } else if (target.kind === 'document' && createDocument) {
+      const { template } = target;
       run(
         JSON.stringify(['createDocument', folderId, title, template]),
         (commandId, signal) => createDocument(commandId, folderId, title, template, signal),
@@ -185,10 +183,10 @@ export function useWorkbenchWorkActions({
         saved,
         failure,
       );
-    } else if (work.kind === 'htmlPage' && service) {
+    } else if (work.kind === 'htmlPage' && htmlPages) {
       run(
         key('manage'),
-        (commandId, signal) => service.manage({ pageId: id, ...request(commandId) }, signal),
+        (commandId, signal) => htmlPages.manage({ pageId: id, ...request(commandId) }, signal),
         saved,
         failure,
       );
@@ -199,8 +197,7 @@ export function useWorkbenchWorkActions({
     busy,
     error,
     createHtml,
-    createBook,
-    createDoc,
+    createNamed,
     manage,
     dismiss: () => setError(undefined),
   };

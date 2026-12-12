@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type {
   CanvasContentLocation,
@@ -43,19 +43,53 @@ function pointIn(node: Element, { target, u, v }: CanvasContentLocationRequest) 
   return { x: right, y: top + Math.min(6, height / 2) };
 }
 
-function useNativeContentLocations(
+function projectLocationsToBoard(
+  locations: Map<string, CanvasContentLocation>,
+  bounds: DOMRect,
+  geometry: CanvasGeometry,
+  zoom: number,
+  focusedReading?: boolean,
+) {
+  const zoomX = focusedReading ? bounds.width / geometry.width : zoom;
+  const zoomY = focusedReading ? bounds.height / geometry.height : zoom;
+  const centerX = bounds.left + bounds.width / 2;
+  const centerY = bounds.top + bounds.height / 2;
+  for (const [id, location] of locations) {
+    if (location.point) {
+      const { x, y } = location.point;
+      locations.set(id, {
+        ...location,
+        point: {
+          x: geometry.x + geometry.width / 2 + (x - centerX) / zoomX,
+          y: geometry.y + geometry.height / 2 + (y - centerY) / zoomY,
+        },
+      });
+    }
+  }
+}
+
+interface ContentTrackingOptions {
+  readonly contentTracking?: CanvasContentTracking;
+  readonly mode: CanvasObjectCapabilities['content'];
+  readonly geometry: CanvasGeometry;
+  readonly zoom: number;
+  readonly focusedReading?: boolean;
+}
+
+export function useContentTracking(
   root: RefObject<HTMLDivElement | null>,
-  tracking: CanvasContentTracking | undefined,
+  { contentTracking, mode, geometry, zoom, focusedReading }: ContentTrackingOptions,
 ) {
   const revealed = useRef<number>(undefined);
   useLayoutEffect(() => {
     const owner = root.current;
     const view = owner?.ownerDocument.defaultView;
+    const tracking = mode === 'native' ? contentTracking : undefined;
     if (!owner || !view || !tracking?.requests.length) {
       return;
     }
 
-    const { requests, report } = tracking;
+    const { requests } = tracking;
     let frame: number | undefined;
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined;
     const observed = new Set<Element>([owner]);
@@ -88,7 +122,13 @@ function useNativeContentLocations(
           reveal,
         });
       }
-      report(locations);
+      const bounds = root.current?.getBoundingClientRect();
+      if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+        return;
+      }
+
+      projectLocationsToBoard(locations, bounds, geometry, zoom, focusedReading);
+      tracking.report(locations);
     };
     function schedule() {
       frame ??= view?.requestAnimationFrame(() => {
@@ -114,60 +154,8 @@ function useNativeContentLocations(
       mutations.disconnect();
       resize?.disconnect();
     };
-  }, [root, tracking]);
-}
-
-interface ContentTrackingOptions {
-  readonly contentTracking?: CanvasContentTracking;
-  readonly mode: CanvasObjectCapabilities['content'];
-  readonly geometry: CanvasGeometry;
-  readonly zoom: number;
-  readonly focusedReading?: boolean;
-}
-
-export function useContentTracking(
-  root: RefObject<HTMLDivElement | null>,
-  { contentTracking, mode, geometry, zoom, focusedReading }: ContentTrackingOptions,
-) {
-  const tracking = useMemo<CanvasContentTracking | undefined>(() => {
-    if (!contentTracking) {
-      return undefined;
-    }
-
-    return {
-      requests: contentTracking.requests,
-      report(locations) {
-        const bounds = root.current?.getBoundingClientRect();
-        if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
-          return;
-        }
-
-        const zoomX = focusedReading ? bounds.width / geometry.width : zoom;
-        const zoomY = focusedReading ? bounds.height / geometry.height : zoom;
-        const centerX = bounds.left + bounds.width / 2;
-        const centerY = bounds.top + bounds.height / 2;
-        const world = new Map(locations);
-        for (const [id, location] of locations) {
-          if (location.point) {
-            const { x, y } = location.point;
-            world.set(id, {
-              ...location,
-              point: {
-                x: geometry.x + geometry.width / 2 + (x - centerX) / zoomX,
-                y: geometry.y + geometry.height / 2 + (y - centerY) / zoomY,
-              },
-            });
-          }
-        }
-        contentTracking.report(world);
-      },
-    };
-  }, [contentTracking, focusedReading, geometry, root, zoom]);
-  useNativeContentLocations(root, mode === 'native' ? tracking : undefined);
+  }, [root, contentTracking, mode, focusedReading, geometry, zoom]);
   useLayoutEffect(() => () => contentTracking?.report(new Map()), [contentTracking]);
 
-  return {
-    embedded: mode === 'embedded' ? tracking : undefined,
-    revealing: tracking?.requests.some(({ reveal }) => reveal !== undefined),
-  };
+  return contentTracking?.requests.some(({ reveal }) => reveal !== undefined);
 }

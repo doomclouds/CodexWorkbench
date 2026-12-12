@@ -5,7 +5,7 @@ import type { TextSaveIssue } from '../../ui/domain/objects/text/index.js';
 import type { useGeometryEdits } from './geometry-session.js';
 import type { useMoveSession } from './move-session.js';
 import type { useBoardTitle } from './use-board-title.js';
-import type { useBoardUndo } from './use-board-undo.js';
+import type { useWorkspaceEditing } from './use-workspace-editing.js';
 
 export function useTextSaveIssues() {
   const [textSaveIssues, setTextSaveIssues] = useState<ReadonlyMap<string, TextSaveIssue>>(
@@ -30,23 +30,47 @@ export function useTextSaveIssues() {
   return { textSaveIssues, publishTextSaveIssue };
 }
 
-interface BoardReadNoticesProps {
+interface WorkspaceNoticesProps {
   readonly state: WhiteboardReadyState;
   readonly reload: () => void;
   readonly retryPayloads: () => void;
   readonly unsafePayloadVersion: boolean;
   readonly renameFailure?: ReturnType<typeof useBoardTitle>['failure'];
+  readonly textSaveIssues: ReadonlyMap<string, TextSaveIssue>;
+  readonly sourceIssue?: string;
+  readonly dismissSourceIssue: () => void;
+  readonly clipboardIssue?: string;
+  readonly dismissClipboardIssue: () => void;
+  readonly editing: ReturnType<typeof useWorkspaceEditing>;
 }
 
-function BoardReadNotices({
+export function WorkspaceNotices({
+  textSaveIssues,
+  sourceIssue,
+  dismissSourceIssue,
+  clipboardIssue,
+  dismissClipboardIssue,
+  editing: { undo, move, geometry, content },
   state,
   reload,
   retryPayloads,
   unsafePayloadVersion,
   renameFailure,
-}: BoardReadNoticesProps) {
+}: WorkspaceNoticesProps) {
+  const notice = content.getNotice((objectId) => textSaveIssues.has(objectId));
+  const undoError = 'detail' in undo.state ? undo.state.detail : undefined;
   return (
     <>
+      <EditNotice controls={move} />
+      <EditNotice controls={geometry} />
+      {notice && (
+        <OperationNotice
+          id="whiteboard-content-unknown"
+          level="warning"
+          message={notice.message}
+          actions={[{ id: 'retry-content', label: '重试原保存', onActivate: notice.retry }]}
+        />
+      )}
       {renameFailure && (
         <OperationNotice
           id="whiteboard-rename-failed"
@@ -82,35 +106,6 @@ function BoardReadNotices({
           message="部分对象的正文版本超出当前画布的安全整数范围。"
         />
       )}
-    </>
-  );
-}
-
-interface WorkspaceNoticesProps extends BoardReadNoticesProps {
-  readonly textSaveIssues: ReadonlyMap<string, TextSaveIssue>;
-  readonly sourceIssue?: string;
-  readonly dismissSourceIssue: () => void;
-  readonly clipboardIssue?: string;
-  readonly dismissClipboardIssue: () => void;
-  readonly undo: Pick<
-    ReturnType<typeof useBoardUndo>,
-    'state' | 'canRetry' | 'checkReceipt' | 'retry'
-  >;
-}
-
-export function WorkspaceNotices({
-  textSaveIssues,
-  sourceIssue,
-  dismissSourceIssue,
-  clipboardIssue,
-  dismissClipboardIssue,
-  undo,
-  ...readNotices
-}: WorkspaceNoticesProps) {
-  const undoError = 'detail' in undo.state ? undo.state.detail : undefined;
-  return (
-    <>
-      <BoardReadNotices {...readNotices} />
       {[...textSaveIssues.values()].map(({ objectId, message, retry, discard }) => (
         <OperationNotice
           key={objectId}
@@ -173,7 +168,7 @@ export function WorkspaceNotices({
 
 type EditControls = ReturnType<typeof useMoveSession> | ReturnType<typeof useGeometryEdits>;
 
-export function EditNotice({ controls }: { readonly controls: EditControls }) {
+function EditNotice({ controls }: { readonly controls: EditControls }) {
   const { state, checkReceipt, canRetry } = controls;
   if (!('detail' in state)) {
     return null;

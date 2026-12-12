@@ -10,10 +10,10 @@ import type { SqliteConnection } from '../../platform/index.js';
 import { readBoardCustomColors, writeBoardCustomColors } from './board-custom-colors.js';
 import {
   publishBoardVersion,
-  recordObjectHistory,
-  recordPayloadHistory,
+  advanceBoardRevision,
+  recordHistory,
 } from './board-history-storage.js';
-import { storedText, storedVersion } from './stored-values.js';
+import { storedText } from './stored-values.js';
 import { retiredKinds } from './retired-objects.js';
 
 const minimumLayerRank = -(1n << 63n);
@@ -44,24 +44,13 @@ export const boardEditSchema = `
 
 export function hasUsedObjectId(connection: SqliteConnection, boardId: string, objectId: string) {
   const query = connection.prepare(`
-    SELECT 1 FROM board_objects WHERE board_id = ? AND object_id = ?
+    SELECT 1 FROM board_objects WHERE board_id = ?1 AND object_id = ?2
     UNION ALL
-    SELECT 1 FROM board_used_object_ids WHERE board_id = ? AND object_id = ?
+    SELECT 1 FROM board_used_object_ids WHERE board_id = ?1 AND object_id = ?2
     LIMIT 1
   `);
 
-  return query.get(boardId, objectId, boardId, objectId) !== undefined;
-}
-
-export function advanceBoardRevision(connection: SqliteConnection, boardId: string): bigint {
-  const update = connection.prepare(`
-    UPDATE boards SET revision = revision + 1
-    WHERE board_id = ?
-    RETURNING revision
-  `);
-  update.setReadBigInts(true);
-
-  return storedVersion(update.get(boardId)?.revision, 'revision');
+  return query.get(boardId, objectId) !== undefined;
 }
 
 function recordUsedIds(connection: SqliteConnection, boardId: string, ids: readonly string[]) {
@@ -218,7 +207,7 @@ function writeLayerRanks(
   }
 
   const ids = changes.map(({ objectId }) => objectId);
-  recordObjectHistory(connection, boardId, ids);
+  recordHistory(connection, boardId, ids);
   const update = connection.prepare(`
     UPDATE board_objects SET layer_index = ? WHERE board_id = ? AND object_id = ?
   `);
@@ -275,21 +264,6 @@ function reserveLayerRanks(connection: SqliteConnection, boardId: string, count:
   };
 }
 
-function validLayerOrder(
-  order: readonly string[],
-  positions: ReadonlyMap<string, bigint>,
-): boolean {
-  if (
-    positions.size !== order.length ||
-    new Set(order).size !== positions.size ||
-    !order.every((id) => positions.has(id))
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
 function boundaryLayerChanges(
   current: readonly RankedObject[],
   order: readonly string[],
@@ -338,7 +312,8 @@ function writeLayerOrder(
 
   const current = readLayerRanks(connection, boardId);
   const positions = new Map(current.map(({ objectId, rank }) => [objectId, rank]));
-  if (!validLayerOrder(order, positions)) {
+  const complete = positions.size === order.length && new Set(order).size === positions.size;
+  if (!complete || !order.every((id) => positions.has(id))) {
     throw new Error('Updated layer order must describe exactly the objects in the board.');
   }
   if (order.every((id, index) => current[index]?.objectId === id)) {
@@ -355,35 +330,6 @@ function writeLayerOrder(
   const changes = sparse ?? layerChanges(order, positions, rankAt);
 
   return writeLayerRanks(connection, boardId, changes);
-}
-
-interface ChangeLists {
-  readonly objects: readonly BoardObject[];
-  readonly removedObjectIds: readonly string[];
-  readonly payloads: readonly PayloadRecord[];
-  readonly removedPayloadObjectIds: readonly string[];
-}
-
-function persistChanges(connection: SqliteConnection, boardId: string, change: ChangeLists) {
-  const { objects, removedObjectIds, payloads, removedPayloadObjectIds } = change;
-  const objectIds = [...new Set([...objects.map(({ objectId }) => objectId), ...removedObjectIds])];
-  const payloadIds = [
-    ...new Set([
-      ...payloads.map(({ objectId }) => objectId),
-      ...removedPayloadObjectIds,
-      ...removedObjectIds,
-    ]),
-  ];
-
-  recordObjectHistory(connection, boardId, objectIds);
-  recordPayloadHistory(connection, boardId, payloadIds);
-  recordUsedIds(connection, boardId, objectIds);
-  removeObjects(connection, boardId, removedObjectIds, 'board_objects');
-  removeObjects(connection, boardId, removedPayloadObjectIds, 'object_payloads');
-  const normalizedLayerIds = storeObjects(connection, boardId, objects);
-  savePayloads(connection, boardId, payloads);
-
-  return { metadataIds: [...new Set([...objectIds, ...payloadIds])], normalizedLayerIds };
 }
 
 export function applyBoardChanges(
@@ -406,12 +352,19 @@ export function applyBoardChanges(
   } = changes;
 
   saveAssets(connection, boardId, assets);
-  const { metadataIds, normalizedLayerIds } = persistChanges(connection, boardId, {
-    objects,
-    removedObjectIds,
-    payloads,
-    removedPayloadObjectIds,
-  });
+  const objectIds = [...new Set([...objects.map(({ objectId }) => objectId), ...removedObjectIds])];
+  const payloadIds = new Set([
+    ...payloads.map(({ objectId }) => objectId),
+    ...removedPayloadObjectIds,
+    ...removedObjectIds,
+  ]);
+  recordHistory(connection, boardId, objectIds, [...payloadIds]);
+  recordUsedIds(connection, boardId, objectIds);
+  removeObjects(connection, boardId, removedObjectIds, 'board_objects');
+  removeObjects(connection, boardId, removedPayloadObjectIds, 'object_payloads');
+  const normalizedLayerIds = storeObjects(connection, boardId, objects);
+  savePayloads(connection, boardId, payloads);
+  const metadataIds = [...new Set([...objectIds, ...payloadIds])];
   const orderedIds = writeLayerOrder(connection, boardId, order, layerPlacement);
   const changed = new Set([...metadataIds, ...normalizedLayerIds, ...orderedIds]);
   const previousCustomColors = customColors && readBoardCustomColors(connection, boardId);

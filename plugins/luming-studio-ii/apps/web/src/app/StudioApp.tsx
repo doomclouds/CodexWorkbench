@@ -22,7 +22,6 @@ import type { WorkbookService } from '../data/workbooks/index.js';
 import type { RequestWorkDownload } from '../data/work-download/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
-import type { ExportBoard, WhiteboardService } from '../data/whiteboard/index.js';
 import type { StudioLocation } from '../platform/navigation/index.js';
 import './app.css';
 import {
@@ -38,18 +37,26 @@ import { useBoardCreation } from './workflows/board-creation/useBoardCreation.js
 
 type StudioLayout = 'list' | 'grid';
 type StudioTheme = 'light' | 'dark';
-type FolderNavigation = ComponentProps<(typeof studioPages)['workbench']>['folderNavigation'];
+type WorkbenchProps = ComponentProps<typeof WorkbenchPage>;
+type FolderNavigation = WorkbenchProps['folderNavigation'];
 type BoardPageProps = ComponentProps<typeof WhiteboardPage>;
 type GuestShell = NonNullable<ComponentProps<typeof AppShell>['guest']>;
 type RenderGuestBoard = GuestShell['renderBoard'];
 type BoardAccess = Parameters<RenderGuestBoard>[1];
 
-interface GuestPorts extends Pick<
-  BoardPageProps,
-  'service' | 'exportBoard' | 'editService' | 'historyService' | 'feedbackService'
-> {
+type BoardServices = Pick<
+  ComponentProps<typeof WhiteboardApp>,
+  | 'service'
+  | 'exportBoard'
+  | 'editService'
+  | 'historyService'
+  | 'feedbackService'
+  | 'sharingService'
+  | 'createRoomSession'
+>;
+
+interface GuestPorts extends BoardServices {
   readonly sharingService: BoardSharingService;
-  readonly createRoomSession?: CreateRoomSession;
   readonly readEntry: () => GuestShell['entry'] | undefined;
   readonly replaceEntry: (boardId?: string) => void;
   readonly isAccessDenied: GuestShell['isAccessDenied'];
@@ -82,7 +89,7 @@ interface DocumentRasterImage {
 
 type AttachContext = (id: string, title: string, text: string) => Promise<void>;
 
-export interface StudioAppProps {
+export interface StudioAppProps extends BoardServices {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
   readonly htmlPages?: HtmlPageService;
@@ -95,14 +102,11 @@ export interface StudioAppProps {
   readonly attachDocumentContext?: AttachContext;
   readonly attachHtmlDraft?: AttachContext;
   readonly attachWorkbookContext?: AttachContext;
-  readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
   readonly preferences: StudioPreferences;
   readonly createCommandId: () => string;
-  readonly createRoomSession?: CreateRoomSession;
   readonly onViewContext?: BoardPageProps['onViewContext'];
   readonly archiveImport?: ArchiveImportService;
-  readonly exportBoard?: ExportBoard;
   readonly downloadExport?: RequestWorkDownload;
   readonly downloadObjectFile?: BoardPageProps['downloadObjectFile'];
   readonly prepareSvgPreview?: BoardPageProps['prepareSvgPreview'];
@@ -110,14 +114,10 @@ export interface StudioAppProps {
   readonly localDrafts?: BoardPageProps['localDrafts'];
   readonly readDocumentAsset?: BoardPageProps['readDocumentAsset'];
   readonly readDocumentImageFile?: BoardPageProps['readDocumentImageFile'];
-  readonly editService?: BoardPageProps['editService'];
-  readonly historyService?: BoardPageProps['historyService'];
-  readonly feedbackService?: BoardPageProps['feedbackService'];
   readonly suggestions?: BoardPageProps['suggestions'];
   readonly onAttachReviewSource?: BoardPageProps['onAttachReviewSource'];
   readonly prepareImage?: BoardPageProps['prepareImage'];
   readonly prepareVideo?: BoardPageProps['prepareVideo'];
-  readonly sharingService?: BoardSharingService;
   readonly copyShareLink?: (url: string) => Promise<void>;
   readonly guest?: GuestPorts;
 }
@@ -217,42 +217,27 @@ function GuestWhiteboard({
   );
 }
 
-export function StudioApp({
-  catalog,
-  catalogManagement,
-  htmlPages,
-  workbooks,
-  documents,
-  attachDocumentContext,
-  readDocumentRasterImage,
-  attachHtmlDraft,
-  attachWorkbookContext,
-  service,
-  navigation,
-  preferences,
-  createCommandId,
-  createRoomSession,
-  onViewContext,
-  archiveImport,
-  exportBoard,
-  downloadExport,
-  downloadObjectFile,
-  clipboard,
-  localDrafts,
-  readDocumentAsset,
-  prepareSvgPreview,
-  readDocumentImageFile,
-  editService,
-  historyService,
-  feedbackService,
-  suggestions,
-  onAttachReviewSource,
-  prepareImage,
-  prepareVideo,
-  sharingService,
-  copyShareLink,
-  guest,
-}: StudioAppProps) {
+export function StudioApp(props: StudioAppProps) {
+  const {
+    catalog,
+    catalogManagement,
+    htmlPages,
+    workbooks,
+    documents,
+    attachDocumentContext,
+    readDocumentRasterImage,
+    attachHtmlDraft,
+    attachWorkbookContext,
+    navigation,
+    preferences,
+    createCommandId,
+    archiveImport,
+    downloadExport,
+    historyService,
+    sharingService,
+    copyShareLink,
+    guest,
+  } = props;
   const currentProject = useSyncExternalStore(
     navigation.subscribe,
     navigation.readCurrentProjectId ?? readNoProject,
@@ -378,64 +363,29 @@ export function StudioApp({
     navigate({ kind: 'whiteboard', boardId });
   }
 
-  function handleOpenHtmlPage(pageId: string) {
-    navigate({ kind: 'html-page', pageId });
-  }
+  const createDocument: WorkbenchProps['createDocument'] =
+    documents &&
+    (async (commandId, folderId, title, template, signal) => {
+      const blocks = documentTemplateBlocks(template);
+      const { documentId } = await documents.create({ commandId, title, folderId, blocks }, signal);
+      return documentId;
+    });
+  const createWorkbook: WorkbenchProps['createWorkbook'] =
+    workbooks &&
+    (async (commandId, folderId, title, signal) => {
+      const { workbookId } = await workbooks.create({ commandId, title, folderId }, signal);
+      return workbookId;
+    });
+  const createHtmlPage: WorkbenchProps['createHtmlPage'] =
+    htmlPages &&
+    (async (commandId, folderId, signal) => {
+      const { entry } = await htmlPages.create(
+        { commandId, title: newHtmlPageTitle, source: newHtmlPageSource, starter: true, folderId },
+        signal,
+      );
 
-  function handleOpenWorkbook(workbookId: string) {
-    navigate({ kind: 'workbook', workbookId });
-  }
-
-  function handleOpenDocument(documentId: string) {
-    navigate({ kind: 'document', documentId });
-  }
-
-  async function createWorkbenchDocument(
-    commandId: string,
-    folderId: string | undefined,
-    title: string,
-    template: 'blank' | 'plan',
-    signal: AbortSignal,
-  ) {
-    if (!documents) {
-      throw new Error('当前不能创建文档。');
-    }
-
-    const blocks = documentTemplateBlocks(template);
-    const { documentId } = await documents.create({ commandId, title, folderId, blocks }, signal);
-    return documentId;
-  }
-
-  async function createWorkbenchWorkbook(
-    commandId: string,
-    folderId: string | undefined,
-    title: string,
-    signal: AbortSignal,
-  ) {
-    if (!workbooks) {
-      throw new Error('当前不能创建表格工作簿。');
-    }
-
-    const { workbookId } = await workbooks.create({ commandId, title, folderId }, signal);
-    return workbookId;
-  }
-
-  async function createWorkbenchHtmlPage(
-    commandId: string,
-    folderId: string | undefined,
-    signal: AbortSignal,
-  ) {
-    if (!htmlPages) {
-      throw new Error('当前不能创建 HTML 页面。');
-    }
-
-    const { entry } = await htmlPages.create(
-      { commandId, title: newHtmlPageTitle, source: newHtmlPageSource, starter: true, folderId },
-      signal,
-    );
-
-    return entry.pageId;
-  }
+      return entry.pageId;
+    });
 
   const prepareHtmlDraft: NonNullable<ComponentProps<typeof HtmlPage>['onDraft']> = async (
     page,
@@ -586,18 +536,28 @@ export function StudioApp({
   const theme = { resolvedTheme, onThemeChange: changeTheme };
   const searchExpansion = { expanded: searchExpanded, onExpandedChange: setSearchExpanded };
 
-  function boardView() {
+  function boardView(source: BoardServices, canEdit: boolean) {
     return {
+      service: source.service,
+      createRoomSession: source.createRoomSession,
+      historyService: source.historyService,
+      feedbackService: source.feedbackService,
+      sharingService: source.sharingService,
+      exportBoard: source.exportBoard,
+      editService: canEdit ? source.editService : undefined,
+      readDocumentImageFile: canEdit ? props.readDocumentImageFile : undefined,
+      prepareImage: canEdit ? props.prepareImage : undefined,
+      prepareVideo: canEdit ? props.prepareVideo : undefined,
       createCommandId,
       fitOnMount: true,
       initialBoardView: navigation.readBoardView?.(),
-      onViewContext,
+      onViewContext: props.onViewContext,
       downloadExport,
-      downloadObjectFile,
-      clipboard,
-      localDrafts,
-      readDocumentAsset,
-      prepareSvgPreview,
+      downloadObjectFile: props.downloadObjectFile,
+      clipboard: props.clipboard,
+      localDrafts: props.localDrafts,
+      readDocumentAsset: props.readDocumentAsset,
+      prepareSvgPreview: props.prepareSvgPreview,
       copyShareLink,
       theme,
     };
@@ -608,21 +568,11 @@ export function StudioApp({
       return (
         <WhiteboardApp
           boardId={location.boardId}
-          {...boardView()}
-          service={service}
-          createRoomSession={createRoomSession}
+          {...boardView(props, true)}
           onBack={handleReturnFromBoard}
-          exportBoard={exportBoard}
-          readDocumentImageFile={readDocumentImageFile}
-          editService={editService}
-          historyService={historyService}
-          feedbackService={feedbackService}
-          suggestions={suggestions}
-          onAttachReviewSource={onAttachReviewSource}
-          prepareImage={prepareImage}
-          prepareVideo={prepareVideo}
+          suggestions={props.suggestions}
+          onAttachReviewSource={props.onAttachReviewSource}
           renameBoard={renameBoard}
-          sharingService={sharingService}
           consumeShareEntry={() => consumeShareEntry(location.boardId)}
         />
       );
@@ -713,12 +663,12 @@ export function StudioApp({
         directory={directory}
         onOpenBoard={handleOpenBoard}
         renderHtmlThumbnail={renderHtmlThumbnail}
-        onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
-        createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
-        onOpenWorkbook={workbooks ? handleOpenWorkbook : undefined}
-        onOpenDocument={documents ? handleOpenDocument : undefined}
-        createDocument={documents ? createWorkbenchDocument : undefined}
-        createWorkbook={workbooks ? createWorkbenchWorkbook : undefined}
+        onOpenHtmlPage={htmlPages && ((pageId) => navigate({ kind: 'html-page', pageId }))}
+        onOpenWorkbook={workbooks && ((workbookId) => navigate({ kind: 'workbook', workbookId }))}
+        onOpenDocument={documents && ((documentId) => navigate({ kind: 'document', documentId }))}
+        createHtmlPage={createHtmlPage}
+        createDocument={createDocument}
+        createWorkbook={createWorkbook}
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}
         creation={creation}
@@ -739,21 +689,11 @@ export function StudioApp({
     return (
       <GuestWhiteboard
         key={boardId}
-        {...boardView()}
+        {...boardView(guest, access.canEdit)}
         access={access}
         boardId={boardId}
-        service={guest.service}
-        createRoomSession={guest.createRoomSession}
         onRoomAccessLost={onAccessLost}
         onConnected={onConnected}
-        exportBoard={guest.exportBoard}
-        readDocumentImageFile={access.canEdit ? readDocumentImageFile : undefined}
-        editService={access.canEdit ? guest.editService : undefined}
-        historyService={guest.historyService}
-        feedbackService={guest.feedbackService}
-        prepareImage={access.canEdit ? prepareImage : undefined}
-        prepareVideo={access.canEdit ? prepareVideo : undefined}
-        sharingService={guest.sharingService}
         lanSharing={access.scope === 'lan'}
       />
     );

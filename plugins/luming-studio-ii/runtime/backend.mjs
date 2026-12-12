@@ -91,14 +91,14 @@ var require_polyfills = __commonJS({
       fs.fstatSync = statFixSync(fs.fstatSync);
       fs.lstatSync = statFixSync(fs.lstatSync);
       if (fs.chmod && !fs.lchmod) {
-        fs.lchmod = function(path3, mode, cb) {
+        fs.lchmod = function(path2, mode, cb) {
           if (cb) process.nextTick(cb);
         };
         fs.lchmodSync = function() {
         };
       }
       if (fs.chown && !fs.lchown) {
-        fs.lchown = function(path3, uid, gid, cb) {
+        fs.lchown = function(path2, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
         fs.lchownSync = function() {
@@ -165,9 +165,9 @@ var require_polyfills = __commonJS({
         };
       })(fs.readSync);
       function patchLchmod(fs2) {
-        fs2.lchmod = function(path3, mode, callback) {
+        fs2.lchmod = function(path2, mode, callback) {
           fs2.open(
-            path3,
+            path2,
             constants3.O_WRONLY | constants3.O_SYMLINK,
             mode,
             function(err3, fd3) {
@@ -183,8 +183,8 @@ var require_polyfills = __commonJS({
             }
           );
         };
-        fs2.lchmodSync = function(path3, mode) {
-          var fd3 = fs2.openSync(path3, constants3.O_WRONLY | constants3.O_SYMLINK, mode);
+        fs2.lchmodSync = function(path2, mode) {
+          var fd3 = fs2.openSync(path2, constants3.O_WRONLY | constants3.O_SYMLINK, mode);
           var threw = true;
           var ret;
           try {
@@ -205,8 +205,8 @@ var require_polyfills = __commonJS({
       }
       function patchLutimes(fs2) {
         if (constants3.hasOwnProperty("O_SYMLINK") && fs2.futimes) {
-          fs2.lutimes = function(path3, at, mt2, cb) {
-            fs2.open(path3, constants3.O_SYMLINK, function(er, fd3) {
+          fs2.lutimes = function(path2, at, mt2, cb) {
+            fs2.open(path2, constants3.O_SYMLINK, function(er, fd3) {
               if (er) {
                 if (cb) cb(er);
                 return;
@@ -218,8 +218,8 @@ var require_polyfills = __commonJS({
               });
             });
           };
-          fs2.lutimesSync = function(path3, at, mt2) {
-            var fd3 = fs2.openSync(path3, constants3.O_SYMLINK);
+          fs2.lutimesSync = function(path2, at, mt2) {
+            var fd3 = fs2.openSync(path2, constants3.O_SYMLINK);
             var ret;
             var threw = true;
             try {
@@ -337,11 +337,11 @@ var require_legacy_streams = __commonJS({
         ReadStream,
         WriteStream
       };
-      function ReadStream(path3, options2) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path3, options2);
+      function ReadStream(path2, options2) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path2, options2);
         Stream2.call(this);
         var self = this;
-        this.path = path3;
+        this.path = path2;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -386,10 +386,10 @@ var require_legacy_streams = __commonJS({
           self._read();
         });
       }
-      function WriteStream(path3, options2) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path3, options2);
+      function WriteStream(path2, options2) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path2, options2);
         Stream2.call(this);
-        this.path = path3;
+        this.path = path2;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -532,14 +532,14 @@ var require_graceful_fs = __commonJS({
       fs2.createWriteStream = createWriteStream2;
       var fs$readFile = fs2.readFile;
       fs2.readFile = readFile7;
-      function readFile7(path3, options2, cb) {
+      function readFile7(path2, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$readFile(path3, options2, cb);
-        function go$readFile(path4, options3, cb2, startTime) {
-          return fs$readFile(path4, options3, function(err3) {
+        return go$readFile(path2, options2, cb);
+        function go$readFile(path3, options3, cb2, startTime) {
+          return fs$readFile(path3, options3, function(err3) {
             if (err3 && (err3.code === "EMFILE" || err3.code === "ENFILE"))
-              enqueue([go$readFile, [path4, options3, cb2], err3, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path3, options3, cb2], err3, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -549,14 +549,14 @@ var require_graceful_fs = __commonJS({
       }
       var fs$writeFile = fs2.writeFile;
       fs2.writeFile = writeFile4;
-      function writeFile4(path3, data, options2, cb) {
+      function writeFile4(path2, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$writeFile(path3, data, options2, cb);
-        function go$writeFile(path4, data2, options3, cb2, startTime) {
-          return fs$writeFile(path4, data2, options3, function(err3) {
+        return go$writeFile(path2, data, options2, cb);
+        function go$writeFile(path3, data2, options3, cb2, startTime) {
+          return fs$writeFile(path3, data2, options3, function(err3) {
             if (err3 && (err3.code === "EMFILE" || err3.code === "ENFILE"))
-              enqueue([go$writeFile, [path4, data2, options3, cb2], err3, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path3, data2, options3, cb2], err3, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -567,14 +567,14 @@ var require_graceful_fs = __commonJS({
       var fs$appendFile = fs2.appendFile;
       if (fs$appendFile)
         fs2.appendFile = appendFile;
-      function appendFile(path3, data, options2, cb) {
+      function appendFile(path2, data, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        return go$appendFile(path3, data, options2, cb);
-        function go$appendFile(path4, data2, options3, cb2, startTime) {
-          return fs$appendFile(path4, data2, options3, function(err3) {
+        return go$appendFile(path2, data, options2, cb);
+        function go$appendFile(path3, data2, options3, cb2, startTime) {
+          return fs$appendFile(path3, data2, options3, function(err3) {
             if (err3 && (err3.code === "EMFILE" || err3.code === "ENFILE"))
-              enqueue([go$appendFile, [path4, data2, options3, cb2], err3, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path3, data2, options3, cb2], err3, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -605,31 +605,31 @@ var require_graceful_fs = __commonJS({
       var fs$readdir = fs2.readdir;
       fs2.readdir = readdir3;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir3(path3, options2, cb) {
+      function readdir3(path2, options2, cb) {
         if (typeof options2 === "function")
           cb = options2, options2 = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path4, options3, cb2, startTime) {
-          return fs$readdir(path4, fs$readdirCallback(
-            path4,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path3, options3, cb2, startTime) {
+          return fs$readdir(path3, fs$readdirCallback(
+            path3,
             options3,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path4, options3, cb2, startTime) {
-          return fs$readdir(path4, options3, fs$readdirCallback(
-            path4,
+        } : function go$readdir2(path3, options3, cb2, startTime) {
+          return fs$readdir(path3, options3, fs$readdirCallback(
+            path3,
             options3,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path3, options2, cb);
-        function fs$readdirCallback(path4, options3, cb2, startTime) {
+        return go$readdir(path2, options2, cb);
+        function fs$readdirCallback(path3, options3, cb2, startTime) {
           return function(err3, files2) {
             if (err3 && (err3.code === "EMFILE" || err3.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path4, options3, cb2],
+                [path3, options3, cb2],
                 err3,
                 startTime || Date.now(),
                 Date.now()
@@ -700,7 +700,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path3, options2) {
+      function ReadStream(path2, options2) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -720,7 +720,7 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function WriteStream(path3, options2) {
+      function WriteStream(path2, options2) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -738,22 +738,22 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function createReadStream3(path3, options2) {
-        return new fs2.ReadStream(path3, options2);
+      function createReadStream3(path2, options2) {
+        return new fs2.ReadStream(path2, options2);
       }
-      function createWriteStream2(path3, options2) {
-        return new fs2.WriteStream(path3, options2);
+      function createWriteStream2(path2, options2) {
+        return new fs2.WriteStream(path2, options2);
       }
       var fs$open = fs2.open;
       fs2.open = open3;
-      function open3(path3, flags, mode, cb) {
+      function open3(path2, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path3, flags, mode, cb);
-        function go$open(path4, flags2, mode2, cb2, startTime) {
-          return fs$open(path4, flags2, mode2, function(err3, fd3) {
+        return go$open(path2, flags, mode, cb);
+        function go$open(path3, flags2, mode2, cb2, startTime) {
+          return fs$open(path3, flags2, mode2, function(err3, fd3) {
             if (err3 && (err3.code === "EMFILE" || err3.code === "ENFILE"))
-              enqueue([go$open, [path4, flags2, mode2, cb2], err3, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path3, flags2, mode2, cb2], err3, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -1282,7 +1282,7 @@ var require_mtime_precision = __commonJS({
 var require_lockfile = __commonJS({
   "../../../../node_modules/.pnpm/proper-lockfile@4.1.2/node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
     "use strict";
-    var path3 = __require("path");
+    var path2 = __require("path");
     var fs = require_graceful_fs();
     var retry = require_retry2();
     var onExit = require_signal_exit();
@@ -1293,7 +1293,7 @@ var require_lockfile = __commonJS({
     }
     function resolveCanonicalPath(file2, options2, callback) {
       if (!options2.realpath) {
-        return callback(null, path3.resolve(file2));
+        return callback(null, path2.resolve(file2));
       }
       options2.fs.realpath(file2, callback);
     }
@@ -6489,10 +6489,10 @@ var require_miscellaneous = __commonJS({
         return error62.error;
       }
       try {
-        var path3 = reference3.split(".");
+        var path2 = reference3.split(".");
         var result = context;
-        for (var i3 = 0; i3 < path3.length; ++i3) {
-          var step2 = path3[i3];
+        for (var i3 = 0; i3 < path2.length; ++i3) {
+          var step2 = path2[i3];
           if (step2[step2.length - 1] === "]") {
             var opening = step2.indexOf("[");
             var index = step2.substring(opening + 1, step2.length - 1);
@@ -15305,10 +15305,10 @@ var assetTypes = /* @__PURE__ */ new Map([
 ]);
 var assetPath = /^\/assets\/([\w.-]+)$/u;
 var entryName = "index.html";
-async function readRegularFile(path3) {
+async function readRegularFile(path2) {
   try {
-    if ((await lstat(path3)).isFile()) {
-      return await readFile(path3);
+    if ((await lstat(path2)).isFile()) {
+      return await readFile(path2);
     }
   } catch (error62) {
     if (!(error62 instanceof Error && "code" in error62 && error62.code === "ENOENT")) {
@@ -15422,11 +15422,11 @@ async function readServiceBuild(directory, retainWeb = false) {
   const build = createHash("sha256");
   const html2 = await readFile2(join2(directory, "app.html"));
   const webSnapshot = /* @__PURE__ */ new Map();
-  for (const path3 of files2) {
-    const content2 = path3 === "app.html" ? html2 : await readFile2(join2(directory, path3));
-    build.update(path3).update("\0").update(createHash("sha256").update(content2).digest());
-    if (retainWeb && path3.startsWith("web/")) {
-      const name = path3.slice("web/".length);
+  for (const path2 of files2) {
+    const content2 = path2 === "app.html" ? html2 : await readFile2(join2(directory, path2));
+    build.update(path2).update("\0").update(createHash("sha256").update(content2).digest());
+    if (retainWeb && path2.startsWith("web/")) {
+      const name = path2.slice("web/".length);
       if (isGuestWebFile(name)) {
         webSnapshot.set(name, content2);
       }
@@ -15515,17 +15515,17 @@ function createServiceLifecycle({
     requestShutdown();
   }
   function handleManagement(request, response) {
-    const path3 = request.url;
-    if (path3 !== identityRoute && path3 !== panelRoute && path3 !== handoffRoute) {
+    const path2 = request.url;
+    if (path2 !== identityRoute && path2 !== panelRoute && path2 !== handoffRoute) {
       return false;
     }
     if (!authorizeOwner(request) || request.headers[instanceHeader] !== identity.instanceId) {
       response.writeHead(401).end();
-    } else if (path3 === panelRoute) {
+    } else if (path2 === panelRoute) {
       handlePanel(request, response);
-    } else if (path3 === identityRoute && request.method === "GET") {
+    } else if (path2 === identityRoute && request.method === "GET") {
       sendJson(response, 200, identity);
-    } else if (path3 === handoffRoute && request.method === "POST") {
+    } else if (path2 === handoffRoute && request.method === "POST") {
       handleHandoff(response);
     } else {
       response.writeHead(405).end();
@@ -16163,9 +16163,9 @@ var fonts;
 function fileMissing(error62) {
   return error62 instanceof Error && "code" in error62 && error62.code === "ENOENT";
 }
-async function readOptional(path3) {
+async function readOptional(path2) {
   try {
-    return await readFile3(path3);
+    return await readFile3(path2);
   } catch (error62) {
     if (!fileMissing(error62)) {
       throw error62;
@@ -16362,11 +16362,11 @@ function createSvgPreviewFiles(directory) {
     const entries = await readdir2(directory, { withFileTypes: true });
     const ordered = [];
     for (const { name } of entries.filter((entry) => entry.isFile())) {
-      const path3 = join4(directory, name);
+      const path2 = join4(directory, name);
       if (name.endsWith(".partial")) {
-        await rm(path3, { force: true });
+        await rm(path2, { force: true });
       } else if (namePattern.test(name)) {
-        const { size, mtimeMs } = await lstat3(path3);
+        const { size, mtimeMs } = await lstat3(path2);
         ordered.push({ name, size, modified: mtimeMs });
       }
     }
@@ -16386,13 +16386,13 @@ function createSvgPreviewFiles(directory) {
     }
   }
   async function read(name, edge) {
-    const path3 = join4(directory, name);
+    const path2 = join4(directory, name);
     try {
-      const stat2 = await lstat3(path3);
+      const stat2 = await lstat3(path2);
       if (!stat2.isFile() || stat2.size > maximumPngBytes) {
         return void 0;
       }
-      const png = await readFile4(path3);
+      const png = await readFile4(path2);
       if (!isPng(png, edge)) {
         return void 0;
       }
@@ -16690,6 +16690,4390 @@ import { createHash as createHash4, randomBytes, randomInt, randomUUID as random
 import {
   createServer as createServer2
 } from "node:http";
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/names.js
+function protoCamelCase(snakeCase) {
+  let capNext = false;
+  const b = [];
+  for (let i3 = 0; i3 < snakeCase.length; i3++) {
+    let c = snakeCase.charAt(i3);
+    switch (c) {
+      case "_":
+        capNext = true;
+        break;
+      case "0":
+      case "1":
+      case "2":
+      case "3":
+      case "4":
+      case "5":
+      case "6":
+      case "7":
+      case "8":
+      case "9":
+        b.push(c);
+        capNext = false;
+        break;
+      default:
+        if (capNext) {
+          capNext = false;
+          c = c.toUpperCase();
+        }
+        b.push(c);
+        break;
+    }
+  }
+  return b.join("");
+}
+function protoSnakeCase(lowerCamelCase) {
+  return lowerCamelCase.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase());
+}
+var reservedObjectProperties = /* @__PURE__ */ new Set([
+  // names reserved by JavaScript
+  "constructor",
+  "toString",
+  "toJSON",
+  "valueOf"
+]);
+function safeObjectProperty(name) {
+  return reservedObjectProperties.has(name) ? name + "$" : name;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/varint.js
+function varint64read() {
+  const buf = this.buf;
+  let pos = this.pos;
+  let lo = 0;
+  let hi = 0;
+  for (let shift = 0; shift < 28; shift += 7) {
+    const b = buf[pos++];
+    lo |= (b & 127) << shift;
+    if ((b & 128) == 0) {
+      this.pos = pos;
+      this.assertBounds();
+      this.varint64Lo = lo;
+      this.varint64Hi = hi;
+      return;
+    }
+  }
+  const middleByte = buf[pos++];
+  lo |= (middleByte & 15) << 28;
+  hi = (middleByte & 112) >> 4;
+  if ((middleByte & 128) == 0) {
+    this.pos = pos;
+    this.assertBounds();
+    this.varint64Lo = lo;
+    this.varint64Hi = hi;
+    return;
+  }
+  for (let shift = 3; shift <= 31; shift += 7) {
+    const b = buf[pos++];
+    hi |= (b & 127) << shift;
+    if ((b & 128) == 0) {
+      this.pos = pos;
+      this.assertBounds();
+      this.varint64Lo = lo;
+      this.varint64Hi = hi;
+      return;
+    }
+  }
+  throw new Error("invalid varint");
+}
+var TWO_PWR_32_DBL = 4294967296;
+function int64FromString(dec) {
+  const minus = dec[0] === "-";
+  if (minus) {
+    dec = dec.slice(1);
+  }
+  const base = 1e6;
+  let lowBits = 0;
+  let highBits = 0;
+  function add1e6digit(begin, end2) {
+    const digit1e6 = Number(dec.slice(begin, end2));
+    highBits *= base;
+    lowBits = lowBits * base + digit1e6;
+    if (lowBits >= TWO_PWR_32_DBL) {
+      highBits = highBits + (lowBits / TWO_PWR_32_DBL | 0);
+      lowBits = lowBits % TWO_PWR_32_DBL;
+    }
+  }
+  add1e6digit(-24, -18);
+  add1e6digit(-18, -12);
+  add1e6digit(-12, -6);
+  add1e6digit(-6);
+  return minus ? negate(lowBits, highBits) : newBits(lowBits, highBits);
+}
+function int64ToString(lo, hi) {
+  let bits2 = newBits(lo, hi);
+  const negative = bits2.hi & 2147483648;
+  if (negative) {
+    bits2 = negate(bits2.lo, bits2.hi);
+  }
+  const result = uInt64ToString(bits2.lo, bits2.hi);
+  return negative ? "-" + result : result;
+}
+function uInt64ToString(lo, hi) {
+  ({ lo, hi } = toUnsigned(lo, hi));
+  if (hi <= 2097151) {
+    return String(TWO_PWR_32_DBL * hi + lo);
+  }
+  const low = lo & 16777215;
+  const mid = (lo >>> 24 | hi << 8) & 16777215;
+  const high = hi >> 16 & 65535;
+  let digitA = low + mid * 6777216 + high * 6710656;
+  let digitB = mid + high * 8147497;
+  let digitC = high * 2;
+  const base = 1e7;
+  if (digitA >= base) {
+    digitB += Math.floor(digitA / base);
+    digitA %= base;
+  }
+  if (digitB >= base) {
+    digitC += Math.floor(digitB / base);
+    digitB %= base;
+  }
+  return digitC.toString() + decimalFrom1e7WithLeadingZeros(digitB) + decimalFrom1e7WithLeadingZeros(digitA);
+}
+function toUnsigned(lo, hi) {
+  return { lo: lo >>> 0, hi: hi >>> 0 };
+}
+function newBits(lo, hi) {
+  return { lo: lo | 0, hi: hi | 0 };
+}
+function negate(lowBits, highBits) {
+  highBits = ~highBits;
+  if (lowBits) {
+    lowBits = ~lowBits + 1;
+  } else {
+    highBits += 1;
+  }
+  return newBits(lowBits, highBits);
+}
+var decimalFrom1e7WithLeadingZeros = (digit1e7) => {
+  const partial2 = String(digit1e7);
+  return "0000000".slice(partial2.length) + partial2;
+};
+function varint32write(value, bytes) {
+  if (value >>> 0 < 128) {
+    bytes.push(value);
+    return;
+  }
+  if (value >= 0) {
+    while (value > 127) {
+      bytes.push(value & 127 | 128);
+      value = value >>> 7;
+    }
+    bytes.push(value);
+  } else {
+    for (let i3 = 0; i3 < 9; i3++) {
+      bytes.push(value & 127 | 128);
+      value = value >> 7;
+    }
+    bytes.push(1);
+  }
+}
+function varint32read() {
+  let b = this.buf[this.pos++];
+  if ((b & 128) === 0) {
+    this.assertBounds();
+    return b;
+  }
+  let result = b & 127;
+  b = this.buf[this.pos++];
+  result |= (b & 127) << 7;
+  if ((b & 128) === 0) {
+    this.assertBounds();
+    return result;
+  }
+  b = this.buf[this.pos++];
+  result |= (b & 127) << 14;
+  if ((b & 128) === 0) {
+    this.assertBounds();
+    return result;
+  }
+  b = this.buf[this.pos++];
+  result |= (b & 127) << 21;
+  if ((b & 128) === 0) {
+    this.assertBounds();
+    return result;
+  }
+  b = this.buf[this.pos++];
+  result |= (b & 15) << 28;
+  for (let readBytes2 = 5; (b & 128) !== 0 && readBytes2 < 10; readBytes2++)
+    b = this.buf[this.pos++];
+  if ((b & 128) !== 0)
+    throw new Error("invalid varint");
+  this.assertBounds();
+  return result >>> 0;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/proto-int64.js
+var protoInt64 = /* @__PURE__ */ makeInt64Support();
+function makeInt64Support() {
+  const dv = new DataView(new ArrayBuffer(8));
+  const ok = typeof BigInt === "function" && typeof dv.getBigInt64 === "function" && typeof dv.getBigUint64 === "function" && typeof dv.setBigInt64 === "function" && typeof dv.setBigUint64 === "function" && (!!globalThis.Deno || !!globalThis.Bun || typeof process != "object" || typeof process.env != "object" || process.env.BUF_BIGINT_DISABLE !== "1");
+  if (ok) {
+    const MIN = BigInt("-9223372036854775808");
+    const MAX = BigInt("9223372036854775807");
+    const UMIN = BigInt("0");
+    const UMAX = BigInt("18446744073709551615");
+    return {
+      zero: BigInt(0),
+      supported: true,
+      parse(value) {
+        const bi = typeof value == "bigint" ? value : BigInt(value);
+        if (bi > MAX || bi < MIN) {
+          throw new Error(`invalid int64: ${value}`);
+        }
+        return bi;
+      },
+      uParse(value) {
+        const bi = typeof value == "bigint" ? value : BigInt(value);
+        if (bi > UMAX || bi < UMIN) {
+          throw new Error(`invalid uint64: ${value}`);
+        }
+        return bi;
+      },
+      enc(value) {
+        dv.setBigInt64(0, this.parse(value), true);
+        return {
+          lo: dv.getInt32(0, true),
+          hi: dv.getInt32(4, true)
+        };
+      },
+      uEnc(value) {
+        dv.setBigInt64(0, this.uParse(value), true);
+        return {
+          lo: dv.getInt32(0, true),
+          hi: dv.getInt32(4, true)
+        };
+      },
+      dec(lo, hi) {
+        dv.setInt32(0, lo, true);
+        dv.setInt32(4, hi, true);
+        return dv.getBigInt64(0, true);
+      },
+      uDec(lo, hi) {
+        dv.setInt32(0, lo, true);
+        dv.setInt32(4, hi, true);
+        return dv.getBigUint64(0, true);
+      }
+    };
+  }
+  return {
+    zero: "0",
+    supported: false,
+    parse(value) {
+      if (typeof value != "string") {
+        value = value.toString();
+      }
+      assertInt64String(value);
+      return value;
+    },
+    uParse(value) {
+      if (typeof value != "string") {
+        value = value.toString();
+      }
+      assertUInt64String(value);
+      return value;
+    },
+    enc(value) {
+      if (typeof value != "string") {
+        value = value.toString();
+      }
+      assertInt64String(value);
+      return int64FromString(value);
+    },
+    uEnc(value) {
+      if (typeof value != "string") {
+        value = value.toString();
+      }
+      assertUInt64String(value);
+      return int64FromString(value);
+    },
+    dec(lo, hi) {
+      return int64ToString(lo, hi);
+    },
+    uDec(lo, hi) {
+      return uInt64ToString(lo, hi);
+    }
+  };
+}
+function assertInt64String(value) {
+  if (!/^-?[0-9]+$/.test(value)) {
+    throw new Error("invalid int64: " + value);
+  }
+}
+function assertUInt64String(value) {
+  if (!/^[0-9]+$/.test(value)) {
+    throw new Error("invalid uint64: " + value);
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/descriptors.js
+var ScalarType;
+(function(ScalarType2) {
+  ScalarType2[ScalarType2["DOUBLE"] = 1] = "DOUBLE";
+  ScalarType2[ScalarType2["FLOAT"] = 2] = "FLOAT";
+  ScalarType2[ScalarType2["INT64"] = 3] = "INT64";
+  ScalarType2[ScalarType2["UINT64"] = 4] = "UINT64";
+  ScalarType2[ScalarType2["INT32"] = 5] = "INT32";
+  ScalarType2[ScalarType2["FIXED64"] = 6] = "FIXED64";
+  ScalarType2[ScalarType2["FIXED32"] = 7] = "FIXED32";
+  ScalarType2[ScalarType2["BOOL"] = 8] = "BOOL";
+  ScalarType2[ScalarType2["STRING"] = 9] = "STRING";
+  ScalarType2[ScalarType2["BYTES"] = 12] = "BYTES";
+  ScalarType2[ScalarType2["UINT32"] = 13] = "UINT32";
+  ScalarType2[ScalarType2["SFIXED32"] = 15] = "SFIXED32";
+  ScalarType2[ScalarType2["SFIXED64"] = 16] = "SFIXED64";
+  ScalarType2[ScalarType2["SINT32"] = 17] = "SINT32";
+  ScalarType2[ScalarType2["SINT64"] = 18] = "SINT64";
+})(ScalarType || (ScalarType = {}));
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/scalar.js
+function scalarZeroValue(type, longAsString) {
+  switch (type) {
+    case ScalarType.STRING:
+      return "";
+    case ScalarType.BOOL:
+      return false;
+    case ScalarType.DOUBLE:
+    case ScalarType.FLOAT:
+      return 0;
+    case ScalarType.INT64:
+    case ScalarType.UINT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.FIXED64:
+    case ScalarType.SINT64:
+      return longAsString ? "0" : protoInt64.zero;
+    case ScalarType.BYTES:
+      return new Uint8Array(0);
+    default:
+      return 0;
+  }
+}
+function isScalarZeroValue(type, value) {
+  switch (type) {
+    case ScalarType.BOOL:
+      return value === false;
+    case ScalarType.STRING:
+      return value === "";
+    case ScalarType.BYTES:
+      return value instanceof Uint8Array && !value.byteLength;
+    case ScalarType.DOUBLE:
+    case ScalarType.FLOAT:
+      return Object.is(value, 0);
+    default:
+      return value == 0;
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/unsafe.js
+var IMPLICIT = 2;
+var unsafeLocal = /* @__PURE__ */ Symbol.for("reflect unsafe local");
+function unsafeOneofCase(target2, oneof) {
+  const c = target2[oneof.localName].case;
+  if (c === void 0) {
+    return c;
+  }
+  return oneof.fields.find((f) => f.localName === c);
+}
+function unsafeIsSet(target2, field) {
+  const name = field.localName;
+  if (field.oneof) {
+    return target2[field.oneof.localName].case === name;
+  }
+  if (field.presence != IMPLICIT) {
+    return target2[name] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name);
+  }
+  switch (field.fieldKind) {
+    case "list":
+      return target2[name].length > 0;
+    case "map":
+      return Object.keys(target2[name]).length > 0;
+    case "scalar":
+      return !isScalarZeroValue(field.scalar, target2[name]);
+    case "enum":
+      return target2[name] !== field.enum.values[0].number;
+  }
+  throw new Error("message field with implicit presence");
+}
+function unsafeIsSetExplicit(target2, localName2) {
+  return Object.prototype.hasOwnProperty.call(target2, localName2) && target2[localName2] !== void 0;
+}
+function unsafeGet(target2, field) {
+  if (field.oneof) {
+    const oneof = target2[field.oneof.localName];
+    if (oneof.case === field.localName) {
+      return oneof.value;
+    }
+    return void 0;
+  }
+  return target2[field.localName];
+}
+function unsafeSet(target2, field, value) {
+  if (field.oneof) {
+    target2[field.oneof.localName] = {
+      case: field.localName,
+      value
+    };
+  } else {
+    target2[field.localName] = value;
+  }
+}
+function setOwn(obj, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, "__proto__", {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    obj[key] = value;
+  }
+}
+function getOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : void 0;
+}
+function unsafeClear(target2, field) {
+  const name = field.localName;
+  if (field.oneof) {
+    const oneofLocalName = field.oneof.localName;
+    if (target2[oneofLocalName].case === name) {
+      target2[oneofLocalName] = { case: void 0 };
+    }
+  } else if (field.presence != IMPLICIT) {
+    delete target2[name];
+  } else {
+    switch (field.fieldKind) {
+      case "map":
+        target2[name] = {};
+        break;
+      case "list":
+        target2[name] = [];
+        break;
+      case "enum":
+        target2[name] = field.enum.values[0].number;
+        break;
+      case "scalar":
+        target2[name] = scalarZeroValue(field.scalar, field.longAsString);
+        break;
+    }
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/restore-json-names.js
+function restoreJsonNames(message) {
+  for (const f of message.field) {
+    if (!unsafeIsSetExplicit(f, "jsonName")) {
+      f.jsonName = protoCamelCase(f.name);
+    }
+  }
+  message.nestedType.forEach(restoreJsonNames);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/text-format.js
+function parseTextFormatEnumValue(descEnum, value) {
+  const enumValue2 = descEnum.values.find((v) => v.name === value);
+  if (!enumValue2) {
+    throw new Error(`cannot parse ${descEnum} default value: ${value}`);
+  }
+  return enumValue2.number;
+}
+function parseTextFormatScalarValue(type, value) {
+  switch (type) {
+    case ScalarType.STRING:
+      return value;
+    case ScalarType.BYTES: {
+      const u = unescapeBytesDefaultValue(value);
+      if (u === false) {
+        throw new Error(`cannot parse ${ScalarType[type]} default value: ${value}`);
+      }
+      return u;
+    }
+    case ScalarType.INT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.SINT64:
+      return protoInt64.parse(value);
+    case ScalarType.UINT64:
+    case ScalarType.FIXED64:
+      return protoInt64.uParse(value);
+    case ScalarType.DOUBLE:
+    case ScalarType.FLOAT:
+      switch (value) {
+        case "inf":
+          return Number.POSITIVE_INFINITY;
+        case "-inf":
+          return Number.NEGATIVE_INFINITY;
+        case "nan":
+          return Number.NaN;
+        default:
+          return parseFloat(value);
+      }
+    case ScalarType.BOOL:
+      return value === "true";
+    case ScalarType.INT32:
+    case ScalarType.UINT32:
+    case ScalarType.SINT32:
+    case ScalarType.FIXED32:
+    case ScalarType.SFIXED32:
+      return parseInt(value, 10);
+  }
+}
+function unescapeBytesDefaultValue(str) {
+  const b = [];
+  const input2 = {
+    tail: str,
+    c: "",
+    next() {
+      if (this.tail.length == 0) {
+        return false;
+      }
+      this.c = this.tail[0];
+      this.tail = this.tail.substring(1);
+      return true;
+    },
+    take(n) {
+      if (this.tail.length >= n) {
+        const r = this.tail.substring(0, n);
+        this.tail = this.tail.substring(n);
+        return r;
+      }
+      return false;
+    }
+  };
+  while (input2.next()) {
+    switch (input2.c) {
+      case "\\":
+        if (input2.next()) {
+          switch (input2.c) {
+            case "\\":
+              b.push(input2.c.charCodeAt(0));
+              break;
+            case "b":
+              b.push(8);
+              break;
+            case "f":
+              b.push(12);
+              break;
+            case "n":
+              b.push(10);
+              break;
+            case "r":
+              b.push(13);
+              break;
+            case "t":
+              b.push(9);
+              break;
+            case "v":
+              b.push(11);
+              break;
+            case "0":
+            case "1":
+            case "2":
+            case "3":
+            case "4":
+            case "5":
+            case "6":
+            case "7": {
+              const s = input2.c;
+              const t = input2.take(2);
+              if (t === false) {
+                return false;
+              }
+              const n = parseInt(s + t, 8);
+              if (Number.isNaN(n)) {
+                return false;
+              }
+              b.push(n);
+              break;
+            }
+            case "x": {
+              const s = input2.c;
+              const t = input2.take(2);
+              if (t === false) {
+                return false;
+              }
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
+                return false;
+              }
+              b.push(n);
+              break;
+            }
+            case "u": {
+              const s = input2.c;
+              const t = input2.take(4);
+              if (t === false) {
+                return false;
+              }
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
+                return false;
+              }
+              const chunk = new Uint8Array(4);
+              const view = new DataView(chunk.buffer);
+              view.setInt32(0, n, true);
+              b.push(chunk[0], chunk[1], chunk[2], chunk[3]);
+              break;
+            }
+            case "U": {
+              const s = input2.c;
+              const t = input2.take(8);
+              if (t === false) {
+                return false;
+              }
+              const tc = protoInt64.uEnc(s + t);
+              const chunk = new Uint8Array(8);
+              const view = new DataView(chunk.buffer);
+              view.setInt32(0, tc.lo, true);
+              view.setInt32(4, tc.hi, true);
+              b.push(chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7]);
+              break;
+            }
+          }
+        }
+        break;
+      default:
+        b.push(input2.c.charCodeAt(0));
+    }
+  }
+  return new Uint8Array(b);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/nested-types.js
+function* nestedTypes(desc) {
+  switch (desc.kind) {
+    case "file":
+      for (const message of desc.messages) {
+        yield message;
+        yield* nestedTypes(message);
+      }
+      yield* desc.enums;
+      yield* desc.services;
+      yield* desc.extensions;
+      break;
+    case "message":
+      for (const message of desc.nestedMessages) {
+        yield message;
+        yield* nestedTypes(message);
+      }
+      yield* desc.nestedEnums;
+      yield* desc.nestedExtensions;
+      break;
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/text-encoding.js
+var te;
+function configureTextEncoding(textEncoding) {
+  var _a5;
+  te = Object.assign(Object.assign({}, textEncoding), { encodeUtf8Into: (_a5 = textEncoding.encodeUtf8Into) !== null && _a5 !== void 0 ? _a5 : emulateEncodeInto(textEncoding.encodeUtf8.bind(textEncoding)) });
+}
+function getTextEncoding() {
+  if (!te) {
+    const globals = globalThis;
+    if (!globals.TextEncoder || !globals.TextDecoder) {
+      throw new Error("encoding API missing: install TextEncoder and TextDecoder on globalThis");
+    }
+    const textEncoder = new globals.TextEncoder();
+    const textDecoder = new globals.TextDecoder("utf-8", {
+      ignoreBOM: true
+    });
+    let textDecoderStrict;
+    const config2 = {
+      encodeUtf8(text3) {
+        return textEncoder.encode(text3);
+      },
+      decodeUtf8(bytes, strict) {
+        if (strict) {
+          if (!textDecoderStrict) {
+            textDecoderStrict = new globals.TextDecoder("utf-8", {
+              fatal: true,
+              ignoreBOM: true
+            });
+          }
+          return textDecoderStrict.decode(bytes);
+        }
+        return textDecoder.decode(bytes);
+      },
+      checkUtf8(text3) {
+        try {
+          encodeURIComponent(text3);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+    };
+    if (textEncoder.encodeInto) {
+      config2.encodeUtf8Into = textEncoder.encodeInto.bind(textEncoder);
+    }
+    const nativeStringIsWellFormed = String.prototype.isWellFormed;
+    if (nativeStringIsWellFormed) {
+      config2.checkUtf8 = (text3) => {
+        return nativeStringIsWellFormed.call(text3);
+      };
+    }
+    configureTextEncoding(config2);
+  }
+  return te;
+}
+function emulateEncodeInto(encodeUtf82) {
+  return (text3, dest) => {
+    const bytes = encodeUtf82(text3);
+    dest.set(bytes);
+    return { written: bytes.byteLength };
+  };
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/binary-encoding.js
+var WireType;
+(function(WireType2) {
+  WireType2[WireType2["Varint"] = 0] = "Varint";
+  WireType2[WireType2["Bit64"] = 1] = "Bit64";
+  WireType2[WireType2["LengthDelimited"] = 2] = "LengthDelimited";
+  WireType2[WireType2["StartGroup"] = 3] = "StartGroup";
+  WireType2[WireType2["EndGroup"] = 4] = "EndGroup";
+  WireType2[WireType2["Bit32"] = 5] = "Bit32";
+})(WireType || (WireType = {}));
+var UINT32_MAX = 4294967295;
+var INT32_MAX = 2147483647;
+var INT32_MIN = -2147483648;
+var BinaryWriter = class {
+  constructor(encodeUtf82) {
+    this.stackPos = [];
+    this.encodeUtf8Into = encodeUtf82 ? emulateEncodeInto(encodeUtf82) : getTextEncoding().encodeUtf8Into;
+    this.buffer = EMPTY_BUFFER;
+    this.viewCache = EMPTY_VIEW;
+    this.pos = 0;
+  }
+  ensureCapacity(size) {
+    const required3 = this.pos + size;
+    if (required3 > this.buffer.length) {
+      let newLen = this.buffer.length || INITIAL_SIZE;
+      while (newLen < required3)
+        newLen *= 2;
+      const newBuf = new Uint8Array(newLen);
+      if (this.pos > 0)
+        newBuf.set(this.buffer);
+      this.buffer = newBuf;
+    }
+  }
+  /**
+   * The DataView over `buffer`, rebuilt only if the buffer has grown since it
+   * was last used.
+   */
+  view() {
+    const bytes = this.buffer;
+    const view = this.viewCache;
+    if (view.byteLength === bytes.byteLength)
+      return view;
+    const newView = new DataView(bytes.buffer);
+    this.viewCache = newView;
+    return newView;
+  }
+  /**
+   * Return all bytes written and reset this writer.
+   */
+  finish() {
+    const result = this.buffer.slice(0, this.pos);
+    this.pos = 0;
+    this.stackPos = [];
+    return result;
+  }
+  /**
+   * Start a new fork for length-delimited data like a message
+   * or a packed repeated field.
+   *
+   * Must be joined later with `join()`.
+   */
+  fork() {
+    this.stackPos.push(this.pos);
+    this.ensureCapacity(DEFAULT_LEN_PREFIX_SIZE);
+    this.buffer[this.pos++] = 0;
+    return this;
+  }
+  /**
+   * Join the last fork. Write its length and bytes, then
+   * return to the previous state.
+   */
+  join() {
+    const forkPos = this.stackPos.pop();
+    if (forkPos === void 0)
+      throw new Error("invalid state, fork stack empty");
+    const len = this.pos - forkPos - DEFAULT_LEN_PREFIX_SIZE;
+    const lenPrefixSize = varint32Size(len);
+    if (lenPrefixSize > DEFAULT_LEN_PREFIX_SIZE) {
+      this.ensureCapacity(lenPrefixSize - DEFAULT_LEN_PREFIX_SIZE);
+      this.buffer.copyWithin(forkPos + lenPrefixSize, forkPos + DEFAULT_LEN_PREFIX_SIZE, this.pos);
+    }
+    this.pos = forkPos;
+    this.uint32(len);
+    this.pos += len;
+    return this;
+  }
+  /**
+   * Writes a tag (field number and wire type).
+   *
+   * Equivalent to `uint32( (fieldNo << 3 | type) >>> 0 )`.
+   *
+   * Generated code should compute the tag ahead of time and call `uint32()`.
+   */
+  tag(fieldNo, type) {
+    return this.uint32((fieldNo << 3 | type) >>> 0);
+  }
+  /**
+   * Write a chunk of raw bytes.
+   */
+  raw(chunk) {
+    this.ensureCapacity(chunk.length);
+    this.buffer.set(chunk, this.pos);
+    this.pos += chunk.length;
+    return this;
+  }
+  /**
+   * Write a `uint32` value, an unsigned 32 bit varint.
+   */
+  uint32(value) {
+    assertUInt32(value);
+    this.ensureCapacity(5);
+    if (value < 128) {
+      this.buffer[this.pos++] = value;
+      return this;
+    }
+    while (value > 127) {
+      this.buffer[this.pos++] = value & 127 | 128;
+      value >>>= 7;
+    }
+    this.buffer[this.pos++] = value;
+    return this;
+  }
+  /**
+   * Write a `int32` value, a signed 32 bit varint.
+   */
+  int32(value) {
+    assertInt32(value);
+    if (value >= 0) {
+      return this.uint32(value);
+    }
+    this.ensureCapacity(10);
+    for (let i3 = 0; i3 < 9; i3++) {
+      this.buffer[this.pos++] = value & 127 | 128;
+      value >>= 7;
+    }
+    this.buffer[this.pos++] = 1;
+    return this;
+  }
+  /**
+   * Write a `bool` value, a varint.
+   */
+  bool(value) {
+    this.ensureCapacity(1);
+    this.buffer[this.pos++] = value ? 1 : 0;
+    return this;
+  }
+  /**
+   * Write a `bytes` value, length-delimited arbitrary data.
+   */
+  bytes(value) {
+    this.uint32(value.byteLength);
+    return this.raw(value);
+  }
+  /**
+   * Write a `string` value, length-delimited data converted to UTF-8 text.
+   */
+  string(value) {
+    if (typeof value !== "string") {
+      value = String(value);
+    }
+    const len = value.length;
+    if (len <= ASCII_MAX_LENGTH) {
+      this.ensureCapacity(len + 1);
+      const ascii = this.buffer;
+      let pos = this.pos;
+      ascii[pos++] = len;
+      let i3 = 0;
+      for (; i3 < len; i3++) {
+        const code = value.charCodeAt(i3);
+        if (code > 127)
+          break;
+        ascii[pos++] = code;
+      }
+      if (i3 == len) {
+        this.pos = pos;
+        return this;
+      }
+    }
+    this.ensureCapacity(len * 3 + 5);
+    const lenPrefixSizeGuess = varint32Size(len);
+    const buf = this.buffer;
+    const start = this.pos;
+    const { written } = this.encodeUtf8Into(value, buf.subarray(start + lenPrefixSizeGuess));
+    const lenPrefixSize = varint32Size(written);
+    if (lenPrefixSize != lenPrefixSizeGuess) {
+      buf.copyWithin(start + lenPrefixSize, start + lenPrefixSizeGuess, start + lenPrefixSizeGuess + written);
+    }
+    this.uint32(written);
+    this.pos += written;
+    return this;
+  }
+  /**
+   * Write a `float` value, 32-bit floating point number.
+   */
+  float(value) {
+    assertFloat32(value);
+    this.ensureCapacity(4);
+    this.view().setFloat32(this.pos, value, true);
+    this.pos += 4;
+    return this;
+  }
+  /**
+   * Write a `double` value, a 64-bit floating point number.
+   */
+  double(value) {
+    this.ensureCapacity(8);
+    this.view().setFloat64(this.pos, value, true);
+    this.pos += 8;
+    return this;
+  }
+  /**
+   * Write a `fixed32` value, an unsigned, fixed-length 32-bit integer.
+   */
+  fixed32(value) {
+    assertUInt32(value);
+    this.ensureCapacity(4);
+    this.view().setUint32(this.pos, value, true);
+    this.pos += 4;
+    return this;
+  }
+  /**
+   * Write a `sfixed32` value, a signed, fixed-length 32-bit integer.
+   */
+  sfixed32(value) {
+    assertInt32(value);
+    this.ensureCapacity(4);
+    this.view().setInt32(this.pos, value, true);
+    this.pos += 4;
+    return this;
+  }
+  /**
+   * Write a `sint32` value, a signed, zigzag-encoded 32-bit varint.
+   */
+  sint32(value) {
+    assertInt32(value);
+    return this.uint32((value << 1 ^ value >> 31) >>> 0);
+  }
+  /**
+   * Write a `sfixed64` value, a signed, fixed-length 64-bit integer.
+   */
+  sfixed64(value) {
+    const tc = protoInt64.enc(value);
+    this.ensureCapacity(8);
+    const view = this.view();
+    view.setInt32(this.pos, tc.lo, true);
+    view.setInt32(this.pos + 4, tc.hi, true);
+    this.pos += 8;
+    return this;
+  }
+  /**
+   * Write a `fixed64` value, an unsigned, fixed-length 64 bit integer.
+   */
+  fixed64(value) {
+    const tc = protoInt64.uEnc(value);
+    this.ensureCapacity(8);
+    const view = this.view();
+    view.setInt32(this.pos, tc.lo, true);
+    view.setInt32(this.pos + 4, tc.hi, true);
+    this.pos += 8;
+    return this;
+  }
+  /**
+   * Write a `int64` value, a signed 64-bit varint.
+   */
+  int64(value) {
+    const tc = protoInt64.enc(value);
+    return this.writeVarint64(tc.lo, tc.hi);
+  }
+  /**
+   * Write a `sint64` value, a signed, zig-zag-encoded 64-bit varint.
+   */
+  sint64(value) {
+    const tc = protoInt64.enc(value), sign = tc.hi >> 31, lo = tc.lo << 1 ^ sign, hi = (tc.hi << 1 | tc.lo >>> 31) ^ sign;
+    return this.writeVarint64(lo, hi);
+  }
+  /**
+   * Write a `uint64` value, an unsigned 64-bit varint.
+   */
+  uint64(value) {
+    const tc = protoInt64.uEnc(value);
+    return this.writeVarint64(tc.lo, tc.hi);
+  }
+  /**
+   * Write a 64-bit varint directly into the buffer. Accepts the value as
+   * split low/high 32-bit words.
+   *
+   * Ported from varint64write() to avoid the intermediate number[] buffer.
+   * See https://github.com/protocolbuffers/protobuf/blob/8a71927d74a4ce34efe2d8769fda198f52d20d12/js/experimental/runtime/kernel/writer.js#L344
+   */
+  writeVarint64(lo, hi) {
+    this.ensureCapacity(10);
+    const buf = this.buffer;
+    let pos = this.pos;
+    for (let i3 = 0; i3 < 28; i3 = i3 + 7) {
+      const shift = lo >>> i3;
+      const hasNext = !(shift >>> 7 == 0 && hi == 0);
+      buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
+      if (!hasNext) {
+        this.pos = pos;
+        return this;
+      }
+    }
+    const splitBits = lo >>> 28 & 15 | (hi & 7) << 4;
+    const hasMoreBits = !(hi >> 3 == 0);
+    buf[pos++] = (hasMoreBits ? splitBits | 128 : splitBits) & 255;
+    if (!hasMoreBits) {
+      this.pos = pos;
+      return this;
+    }
+    for (let i3 = 3; i3 < 31; i3 = i3 + 7) {
+      const shift = hi >>> i3;
+      const hasNext = !(shift >>> 7 == 0);
+      buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
+      if (!hasNext) {
+        this.pos = pos;
+        return this;
+      }
+    }
+    buf[pos++] = hi >>> 31 & 1;
+    this.pos = pos;
+    return this;
+  }
+};
+var INITIAL_SIZE = 128;
+var DEFAULT_LEN_PREFIX_SIZE = 1;
+var EMPTY_BUFFER = new Uint8Array(0);
+var EMPTY_VIEW = new DataView(EMPTY_BUFFER.buffer);
+var ASCII_MAX_LENGTH = 32;
+function varint32Size(value) {
+  if (value < 128)
+    return 1;
+  if (value < 16384)
+    return 2;
+  if (value < 2097152)
+    return 3;
+  if (value < 268435456)
+    return 4;
+  return 5;
+}
+var BinaryReader = class {
+  constructor(buf, decodeUtf82 = getTextEncoding().decodeUtf8) {
+    this.decodeUtf8 = decodeUtf82;
+    this.varint64Lo = 0;
+    this.varint64Hi = 0;
+    this.varint64 = varint64read;
+    this.uint32 = varint32read;
+    this.buf = buf;
+    this.len = buf.length;
+    this.pos = 0;
+    this.view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+  /**
+   * Reads a tag - field number and wire type. Tags are uint32 varints; values
+   * that do not fit in uint32 are rejected.
+   */
+  tag() {
+    const start = this.pos;
+    const tag3 = this.uint32();
+    const bytesRead = this.pos - start;
+    if (bytesRead > 5 || bytesRead == 5 && this.buf[this.pos - 1] > 15) {
+      throw new Error("illegal tag: varint overflows uint32");
+    }
+    const fieldNo = tag3 >>> 3;
+    const wireType = tag3 & 7;
+    if (fieldNo <= 0 || wireType > 5) {
+      throw new Error("illegal tag: field no " + fieldNo + " wire type " + wireType);
+    }
+    return [fieldNo, wireType];
+  }
+  /**
+   * Skip one element and return the skipped data.
+   *
+   * When skipping StartGroup, provide the tags field number to check for
+   * matching field number in the EndGroup tag. Recursion into nested groups
+   * is guarded by the `recursionLimit` argument: When the limit is reached,
+   * this method throws.
+   */
+  skip(wireType, fieldNo, recursionLimit = 100) {
+    let start = this.pos;
+    switch (wireType) {
+      case WireType.Varint:
+        while (this.buf[this.pos++] & 128) {
+        }
+        break;
+      // @ts-ignore TS7029: Fallthrough case in switch -- ignore instead of expect-error for compiler settings without noFallthroughCasesInSwitch: true
+      case WireType.Bit64:
+        this.pos += 4;
+      case WireType.Bit32:
+        this.pos += 4;
+        break;
+      case WireType.LengthDelimited:
+        let len = this.uint32();
+        this.pos += len;
+        break;
+      case WireType.StartGroup:
+        if (recursionLimit <= 0) {
+          throw new Error("maximum recursion depth reached");
+        }
+        for (; ; ) {
+          const [fn, wt] = this.tag();
+          if (wt === WireType.EndGroup) {
+            if (fieldNo !== void 0 && fn !== fieldNo) {
+              throw new Error("invalid end group tag");
+            }
+            break;
+          }
+          this.skip(wt, fn, recursionLimit - 1);
+        }
+        break;
+      default:
+        throw new Error("cant skip wire type " + wireType);
+    }
+    this.assertBounds();
+    return this.buf.subarray(start, this.pos);
+  }
+  /**
+   * Throws error if position in byte array is out of range.
+   */
+  assertBounds() {
+    if (this.pos > this.len)
+      throw new RangeError("premature EOF");
+  }
+  /**
+   * Read a `int32` field, a signed 32 bit varint.
+   */
+  int32() {
+    return this.uint32() | 0;
+  }
+  /**
+   * Read a `sint32` field, a signed, zigzag-encoded 32-bit varint.
+   */
+  sint32() {
+    let zze = this.uint32();
+    return zze >>> 1 ^ -(zze & 1);
+  }
+  /**
+   * Read a `int64` field, a signed 64-bit varint.
+   */
+  int64() {
+    this.varint64();
+    return protoInt64.dec(this.varint64Lo, this.varint64Hi);
+  }
+  /**
+   * Read a `uint64` field, an unsigned 64-bit varint.
+   */
+  uint64() {
+    this.varint64();
+    return protoInt64.uDec(this.varint64Lo, this.varint64Hi);
+  }
+  /**
+   * Read a `sint64` field, a signed, zig-zag-encoded 64-bit varint.
+   */
+  sint64() {
+    this.varint64();
+    let lo = this.varint64Lo;
+    let hi = this.varint64Hi;
+    let s = -(lo & 1);
+    lo = (lo >>> 1 | (hi & 1) << 31) ^ s;
+    hi = hi >>> 1 ^ s;
+    return protoInt64.dec(lo, hi);
+  }
+  /**
+   * Read a `bool` field, a variant.
+   */
+  bool() {
+    const b = this.buf[this.pos];
+    if (b < 128) {
+      this.pos++;
+      return b !== 0;
+    }
+    this.varint64();
+    return this.varint64Lo !== 0 || this.varint64Hi !== 0;
+  }
+  /**
+   * Read a `fixed32` field, an unsigned, fixed-length 32-bit integer.
+   */
+  fixed32() {
+    return this.view.getUint32((this.pos += 4) - 4, true);
+  }
+  /**
+   * Read a `sfixed32` field, a signed, fixed-length 32-bit integer.
+   */
+  sfixed32() {
+    return this.view.getInt32((this.pos += 4) - 4, true);
+  }
+  /**
+   * Read a `fixed64` field, an unsigned, fixed-length 64 bit integer.
+   */
+  fixed64() {
+    return protoInt64.uDec(this.sfixed32(), this.sfixed32());
+  }
+  /**
+   * Read a `fixed64` field, a signed, fixed-length 64-bit integer.
+   */
+  sfixed64() {
+    return protoInt64.dec(this.sfixed32(), this.sfixed32());
+  }
+  /**
+   * Read a `float` field, 32-bit floating point number.
+   */
+  float() {
+    return this.view.getFloat32((this.pos += 4) - 4, true);
+  }
+  /**
+   * Read a `double` field, a 64-bit floating point number.
+   */
+  double() {
+    return this.view.getFloat64((this.pos += 8) - 8, true);
+  }
+  /**
+   * Read a `bytes` field, length-delimited arbitrary data.
+   */
+  bytes() {
+    let len = this.uint32(), start = this.pos;
+    this.pos += len;
+    this.assertBounds();
+    return this.buf.subarray(start, start + len);
+  }
+  /**
+   * Read a `string` field, length-delimited data converted to UTF-8 text. If
+   * `strict` is true, throw on invalid UTF-8 instead of substituting U+FFFD.
+   */
+  string(strict) {
+    const len = this.uint32();
+    const start = this.pos;
+    this.pos += len;
+    this.assertBounds();
+    const buf = this.buf;
+    if (len <= ASCII_MAX_LENGTH) {
+      const codes = new Array(len);
+      for (let i3 = 0; i3 < len; i3++) {
+        const byte = buf[start + i3];
+        if (byte > 127) {
+          return this.decodeUtf8(buf.subarray(start, this.pos), strict);
+        }
+        codes[i3] = byte;
+      }
+      return String.fromCharCode.apply(String, codes);
+    }
+    return this.decodeUtf8(buf.subarray(start, this.pos), strict);
+  }
+};
+function assertInt32(arg) {
+  if (typeof arg == "string") {
+    arg = Number(arg);
+  } else if (typeof arg != "number") {
+    throw new Error("invalid int32: " + typeof arg);
+  }
+  if (!Number.isInteger(arg) || arg > INT32_MAX || arg < INT32_MIN)
+    throw new Error("invalid int32: " + arg);
+}
+function assertUInt32(arg) {
+  if (typeof arg == "string") {
+    arg = Number(arg);
+  } else if (typeof arg != "number") {
+    throw new Error("invalid uint32: " + typeof arg);
+  }
+  if (!Number.isInteger(arg) || arg > UINT32_MAX || arg < 0)
+    throw new Error("invalid uint32: " + arg);
+}
+function assertFloat32(arg) {
+  if (typeof arg == "string") {
+    const o = arg;
+    arg = Number(arg);
+    if (Number.isNaN(arg) && o !== "NaN") {
+      throw new Error("invalid float32: " + o);
+    }
+  } else if (typeof arg != "number") {
+    throw new Error("invalid float32: " + typeof arg);
+  }
+  if (!Number.isFinite(Math.fround(arg)) && Number.isFinite(arg)) {
+    throw new Error("invalid float32: " + arg);
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/registry.js
+function createEmbeddedFileRegistry(fileDescriptorProto, resolve) {
+  return buildFileRegistry([fileDescriptorProto, resolve]);
+}
+function buildFileRegistry(args, check2) {
+  const registry2 = createBaseRegistry();
+  if (!args.length) {
+    return registry2;
+  }
+  if ("$typeName" in args[0] && args[0].$typeName == "google.protobuf.FileDescriptorSet") {
+    for (const file2 of args[0].file) {
+      check2 === null || check2 === void 0 ? void 0 : check2(file2);
+      addFile(file2, registry2);
+    }
+    return registry2;
+  }
+  if ("$typeName" in args[0]) {
+    let recurseDeps = function(file2) {
+      const deps = [];
+      for (const protoFileName of file2.dependency) {
+        if (registry2.getFile(protoFileName) != void 0) {
+          continue;
+        }
+        if (seen.has(protoFileName)) {
+          continue;
+        }
+        const dep = resolve(protoFileName);
+        if (!dep) {
+          throw new Error(`Unable to resolve ${protoFileName}, imported by ${file2.name}`);
+        }
+        if ("kind" in dep) {
+          registry2.addFile(dep, false, true);
+        } else {
+          seen.add(dep.name);
+          deps.push(dep);
+        }
+      }
+      return deps.concat(...deps.map(recurseDeps));
+    };
+    const input2 = args[0];
+    const resolve = args[1];
+    const seen = /* @__PURE__ */ new Set();
+    for (const file2 of [input2, ...recurseDeps(input2)].reverse()) {
+      check2 === null || check2 === void 0 ? void 0 : check2(file2);
+      addFile(file2, registry2);
+    }
+  } else {
+    for (const fileReg of args) {
+      for (const file2 of fileReg.files) {
+        registry2.addFile(file2);
+      }
+    }
+  }
+  return registry2;
+}
+function createBaseRegistry() {
+  const types = /* @__PURE__ */ new Map();
+  const extendees = /* @__PURE__ */ new Map();
+  const files2 = /* @__PURE__ */ new Map();
+  return {
+    kind: "registry",
+    types,
+    extendees,
+    [Symbol.iterator]() {
+      return types.values();
+    },
+    get files() {
+      return files2.values();
+    },
+    addFile(file2, skipTypes, withDeps) {
+      files2.set(file2.proto.name, file2);
+      if (!skipTypes) {
+        for (const type of nestedTypes(file2)) {
+          this.add(type);
+        }
+      }
+      if (withDeps) {
+        for (const f of file2.dependencies) {
+          this.addFile(f, skipTypes, withDeps);
+        }
+      }
+    },
+    add(desc) {
+      if (desc.kind == "extension") {
+        let numberToExt = extendees.get(desc.extendee.typeName);
+        if (!numberToExt) {
+          extendees.set(
+            desc.extendee.typeName,
+            // biome-ignore lint/suspicious/noAssignInExpressions: no
+            numberToExt = /* @__PURE__ */ new Map()
+          );
+        }
+        numberToExt.set(desc.number, desc);
+      }
+      types.set(desc.typeName, desc);
+    },
+    get(typeName) {
+      return types.get(typeName);
+    },
+    getFile(fileName2) {
+      return files2.get(fileName2);
+    },
+    getMessage(typeName) {
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "message" ? t : void 0;
+    },
+    getEnum(typeName) {
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "enum" ? t : void 0;
+    },
+    getExtension(typeName) {
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "extension" ? t : void 0;
+    },
+    getExtensionFor(extendee, no) {
+      var _a5;
+      return (_a5 = extendees.get(extendee.typeName)) === null || _a5 === void 0 ? void 0 : _a5.get(no);
+    },
+    getService(typeName) {
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "service" ? t : void 0;
+    }
+  };
+}
+var EDITION_PROTO2 = 998;
+var EDITION_PROTO3 = 999;
+var EDITION_UNSTABLE = 9999;
+var TYPE_STRING = 9;
+var TYPE_GROUP = 10;
+var TYPE_MESSAGE = 11;
+var TYPE_BYTES = 12;
+var TYPE_ENUM = 14;
+var LABEL_REPEATED = 3;
+var LABEL_REQUIRED = 2;
+var JS_STRING = 1;
+var IDEMPOTENCY_UNKNOWN = 0;
+var EXPLICIT = 1;
+var IMPLICIT2 = 2;
+var LEGACY_REQUIRED = 3;
+var PACKED = 1;
+var DELIMITED = 2;
+var OPEN = 1;
+var VERIFY = 2;
+var maximumEdition = 1002;
+var featureDefaults = {
+  // EDITION_PROTO2
+  998: {
+    fieldPresence: 1,
+    // EXPLICIT,
+    enumType: 2,
+    // CLOSED,
+    repeatedFieldEncoding: 2,
+    // EXPANDED,
+    utf8Validation: 3,
+    // NONE,
+    messageEncoding: 1,
+    // LENGTH_PREFIXED,
+    jsonFormat: 2,
+    // LEGACY_BEST_EFFORT,
+    enforceNamingStyle: 2,
+    // STYLE_LEGACY,
+    defaultSymbolVisibility: 1,
+    // EXPORT_ALL,
+    enforceProtoLimits: 1
+    // LEGACY_NO_EXPLICIT_LIMITS,
+  },
+  // EDITION_PROTO3
+  999: {
+    fieldPresence: 2,
+    // IMPLICIT,
+    enumType: 1,
+    // OPEN,
+    repeatedFieldEncoding: 1,
+    // PACKED,
+    utf8Validation: 2,
+    // VERIFY,
+    messageEncoding: 1,
+    // LENGTH_PREFIXED,
+    jsonFormat: 1,
+    // ALLOW,
+    enforceNamingStyle: 2,
+    // STYLE_LEGACY,
+    defaultSymbolVisibility: 1,
+    // EXPORT_ALL,
+    enforceProtoLimits: 1
+    // LEGACY_NO_EXPLICIT_LIMITS,
+  },
+  // EDITION_2023
+  1e3: {
+    fieldPresence: 1,
+    // EXPLICIT,
+    enumType: 1,
+    // OPEN,
+    repeatedFieldEncoding: 1,
+    // PACKED,
+    utf8Validation: 2,
+    // VERIFY,
+    messageEncoding: 1,
+    // LENGTH_PREFIXED,
+    jsonFormat: 1,
+    // ALLOW,
+    enforceNamingStyle: 2,
+    // STYLE_LEGACY,
+    defaultSymbolVisibility: 1,
+    // EXPORT_ALL,
+    enforceProtoLimits: 1
+    // LEGACY_NO_EXPLICIT_LIMITS,
+  },
+  // EDITION_2024
+  1001: {
+    fieldPresence: 1,
+    // EXPLICIT,
+    enumType: 1,
+    // OPEN,
+    repeatedFieldEncoding: 1,
+    // PACKED,
+    utf8Validation: 2,
+    // VERIFY,
+    messageEncoding: 1,
+    // LENGTH_PREFIXED,
+    jsonFormat: 1,
+    // ALLOW,
+    enforceNamingStyle: 1,
+    // STYLE2024,
+    defaultSymbolVisibility: 2,
+    // EXPORT_TOP_LEVEL,
+    enforceProtoLimits: 1
+    // LEGACY_NO_EXPLICIT_LIMITS,
+  },
+  // EDITION_2026
+  1002: {
+    fieldPresence: 1,
+    // EXPLICIT,
+    enumType: 1,
+    // OPEN,
+    repeatedFieldEncoding: 1,
+    // PACKED,
+    utf8Validation: 2,
+    // VERIFY,
+    messageEncoding: 1,
+    // LENGTH_PREFIXED,
+    jsonFormat: 1,
+    // ALLOW,
+    enforceNamingStyle: 3,
+    // STYLE2026,
+    defaultSymbolVisibility: 4,
+    // STRICT,
+    enforceProtoLimits: 2
+    // PROTO_LIMITS2026,
+  }
+};
+function addFile(proto, reg) {
+  var _a5, _b3;
+  const file2 = {
+    kind: "file",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    edition: getFileEdition(proto),
+    name: proto.name.replace(/\.proto$/, ""),
+    dependencies: findFileDependencies(proto, reg),
+    enums: [],
+    messages: [],
+    extensions: [],
+    services: [],
+    toString() {
+      return `file ${proto.name}`;
+    }
+  };
+  const mapEntriesStore = /* @__PURE__ */ new Map();
+  const mapEntries = {
+    get(typeName) {
+      return mapEntriesStore.get(typeName);
+    },
+    add(desc) {
+      var _a6;
+      assert(((_a6 = desc.proto.options) === null || _a6 === void 0 ? void 0 : _a6.mapEntry) === true);
+      mapEntriesStore.set(desc.typeName, desc);
+    }
+  };
+  for (const enumProto of proto.enumType) {
+    addEnum(enumProto, file2, void 0, reg);
+  }
+  for (const messageProto of proto.messageType) {
+    addMessage(messageProto, file2, void 0, reg, mapEntries);
+  }
+  for (const serviceProto of proto.service) {
+    addService(serviceProto, file2, reg);
+  }
+  addExtensions(file2, reg);
+  for (const mapEntry of mapEntriesStore.values()) {
+    addFields(mapEntry, reg, mapEntries);
+  }
+  for (const message of file2.messages) {
+    addFields(message, reg, mapEntries);
+    addExtensions(message, reg);
+  }
+  reg.addFile(file2, true);
+}
+function addExtensions(desc, reg) {
+  switch (desc.kind) {
+    case "file":
+      for (const proto of desc.proto.extension) {
+        const ext = newField(proto, desc, reg);
+        desc.extensions.push(ext);
+        reg.add(ext);
+      }
+      break;
+    case "message":
+      for (const proto of desc.proto.extension) {
+        const ext = newField(proto, desc, reg);
+        desc.nestedExtensions.push(ext);
+        reg.add(ext);
+      }
+      for (const message of desc.nestedMessages) {
+        addExtensions(message, reg);
+      }
+      break;
+  }
+}
+function addFields(message, reg, mapEntries) {
+  const allOneofs = message.proto.oneofDecl.map((proto) => newOneof(proto, message));
+  const oneofsSeen = /* @__PURE__ */ new Set();
+  for (const proto of message.proto.field) {
+    const oneof = findOneof(proto, allOneofs);
+    const field = newField(proto, message, reg, oneof, mapEntries);
+    message.fields.push(field);
+    message.field[field.localName] = field;
+    if (oneof === void 0) {
+      message.members.push(field);
+    } else {
+      oneof.fields.push(field);
+      if (!oneofsSeen.has(oneof)) {
+        oneofsSeen.add(oneof);
+        message.members.push(oneof);
+      }
+    }
+  }
+  for (const oneof of allOneofs.filter((o) => oneofsSeen.has(o))) {
+    message.oneofs.push(oneof);
+  }
+  for (const child4 of message.nestedMessages) {
+    addFields(child4, reg, mapEntries);
+  }
+}
+function addEnum(proto, file2, parent, reg) {
+  var _a5, _b3, _c, _d, _e, _f, _g;
+  var _h, _j;
+  const sharedPrefix = findEnumSharedPrefix(proto.name, proto.value);
+  const desc = {
+    kind: "enum",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    file: file2,
+    parent,
+    open: true,
+    name: proto.name,
+    typeName: makeTypeName(proto, parent, file2),
+    value: {},
+    values: [],
+    sharedPrefix,
+    toString() {
+      return `enum ${this.typeName}`;
+    }
+  };
+  desc.open = isEnumOpen(desc);
+  reg.add(desc);
+  for (const p of proto.value) {
+    const name = p.name;
+    const value = {
+      kind: "enum_value",
+      proto: p,
+      deprecated: (_d = (_c = p.options) === null || _c === void 0 ? void 0 : _c.deprecated) !== null && _d !== void 0 ? _d : false,
+      parent: desc,
+      name,
+      localName: safeObjectProperty(sharedPrefix == void 0 ? name : name.substring(sharedPrefix.length)),
+      number: p.number,
+      jsonName: (_e = findEnumValueJsonName(p)) !== null && _e !== void 0 ? _e : name,
+      toString() {
+        return `enum value ${desc.typeName}.${name}`;
+      }
+    };
+    desc.values.push(value);
+    (_f = (_h = desc.value)[_j = p.number]) !== null && _f !== void 0 ? _f : _h[_j] = value;
+  }
+  ((_g = parent === null || parent === void 0 ? void 0 : parent.nestedEnums) !== null && _g !== void 0 ? _g : file2.enums).push(desc);
+}
+function addMessage(proto, file2, parent, reg, mapEntries) {
+  var _a5, _b3, _c, _d;
+  const desc = {
+    kind: "message",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    file: file2,
+    parent,
+    name: proto.name,
+    typeName: makeTypeName(proto, parent, file2),
+    fields: [],
+    field: {},
+    oneofs: [],
+    members: [],
+    nestedEnums: [],
+    nestedMessages: [],
+    nestedExtensions: [],
+    toString() {
+      return `message ${this.typeName}`;
+    }
+  };
+  if (((_c = proto.options) === null || _c === void 0 ? void 0 : _c.mapEntry) === true) {
+    mapEntries.add(desc);
+  } else {
+    ((_d = parent === null || parent === void 0 ? void 0 : parent.nestedMessages) !== null && _d !== void 0 ? _d : file2.messages).push(desc);
+    reg.add(desc);
+  }
+  for (const enumProto of proto.enumType) {
+    addEnum(enumProto, file2, desc, reg);
+  }
+  for (const messageProto of proto.nestedType) {
+    addMessage(messageProto, file2, desc, reg, mapEntries);
+  }
+}
+function addService(proto, file2, reg) {
+  var _a5, _b3;
+  const desc = {
+    kind: "service",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    file: file2,
+    name: proto.name,
+    typeName: makeTypeName(proto, void 0, file2),
+    methods: [],
+    method: {},
+    toString() {
+      return `service ${this.typeName}`;
+    }
+  };
+  file2.services.push(desc);
+  reg.add(desc);
+  for (const methodProto of proto.method) {
+    const method5 = newMethod(methodProto, desc, reg);
+    desc.methods.push(method5);
+    desc.method[method5.localName] = method5;
+  }
+}
+function newMethod(proto, parent, reg) {
+  var _a5, _b3, _c, _d;
+  let methodKind;
+  if (proto.clientStreaming && proto.serverStreaming) {
+    methodKind = "bidi_streaming";
+  } else if (proto.clientStreaming) {
+    methodKind = "client_streaming";
+  } else if (proto.serverStreaming) {
+    methodKind = "server_streaming";
+  } else {
+    methodKind = "unary";
+  }
+  const input2 = reg.getMessage(trimLeadingDot(proto.inputType));
+  const output2 = reg.getMessage(trimLeadingDot(proto.outputType));
+  assert(input2, `invalid MethodDescriptorProto: input_type ${proto.inputType} not found`);
+  assert(output2, `invalid MethodDescriptorProto: output_type ${proto.inputType} not found`);
+  const name = proto.name;
+  return {
+    kind: "rpc",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    parent,
+    name,
+    localName: safeObjectProperty(name.length ? safeObjectProperty(name[0].toLowerCase() + name.substring(1)) : name),
+    methodKind,
+    input: input2,
+    output: output2,
+    idempotency: (_d = (_c = proto.options) === null || _c === void 0 ? void 0 : _c.idempotencyLevel) !== null && _d !== void 0 ? _d : IDEMPOTENCY_UNKNOWN,
+    toString() {
+      return `rpc ${parent.typeName}.${name}`;
+    }
+  };
+}
+function newOneof(proto, parent) {
+  return {
+    kind: "oneof",
+    proto,
+    deprecated: false,
+    parent,
+    fields: [],
+    name: proto.name,
+    localName: safeObjectProperty(protoCamelCase(proto.name)),
+    toString() {
+      return `oneof ${parent.typeName}.${this.name}`;
+    }
+  };
+}
+function newField(proto, parentOrFile, reg, oneof, mapEntries) {
+  var _a5, _b3, _c;
+  const isExtension = mapEntries === void 0;
+  const field = {
+    kind: "field",
+    proto,
+    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
+    name: proto.name,
+    number: proto.number,
+    scalar: void 0,
+    message: void 0,
+    enum: void 0,
+    presence: getFieldPresence(proto, oneof, isExtension, parentOrFile),
+    utf8Validation: isUtf8Validated(proto, parentOrFile),
+    listKind: void 0,
+    mapKind: void 0,
+    mapKey: void 0,
+    delimitedEncoding: void 0,
+    packed: void 0,
+    longAsString: false,
+    getDefaultValue: void 0
+  };
+  let toStr;
+  if (isExtension) {
+    const file2 = parentOrFile.kind == "file" ? parentOrFile : parentOrFile.file;
+    const parent = parentOrFile.kind == "file" ? void 0 : parentOrFile;
+    const typeName = makeTypeName(proto, parent, file2);
+    field.kind = "extension";
+    field.file = file2;
+    field.parent = parent;
+    field.oneof = void 0;
+    field.typeName = typeName;
+    field.jsonName = `[${typeName}]`;
+    toStr = () => `extension ${typeName}`;
+    const extendee = reg.getMessage(trimLeadingDot(proto.extendee));
+    assert(extendee, `invalid FieldDescriptorProto: extendee ${proto.extendee} not found`);
+    field.extendee = extendee;
+  } else {
+    const parent = parentOrFile;
+    assert(parent.kind == "message");
+    field.parent = parent;
+    field.oneof = oneof;
+    field.localName = oneof ? protoCamelCase(proto.name) : safeObjectProperty(protoCamelCase(proto.name));
+    field.jsonName = proto.jsonName;
+    toStr = () => `field ${parent.typeName}.${proto.name}`;
+  }
+  Object.defineProperty(field, "toString", {
+    value: toStr,
+    writable: true,
+    enumerable: true,
+    configurable: true
+  });
+  const label2 = proto.label;
+  const type = proto.type;
+  const jstype = (_c = proto.options) === null || _c === void 0 ? void 0 : _c.jstype;
+  if (label2 === LABEL_REPEATED) {
+    const mapEntry = type == TYPE_MESSAGE ? mapEntries === null || mapEntries === void 0 ? void 0 : mapEntries.get(trimLeadingDot(proto.typeName)) : void 0;
+    if (mapEntry) {
+      field.fieldKind = "map";
+      const { key, value } = findMapEntryFields(mapEntry);
+      field.mapKey = key.scalar;
+      field.mapKind = value.fieldKind;
+      field.message = value.message;
+      field.delimitedEncoding = false;
+      field.enum = value.enum;
+      field.scalar = value.scalar;
+      return field;
+    }
+    field.fieldKind = "list";
+    switch (type) {
+      case TYPE_MESSAGE:
+      case TYPE_GROUP:
+        field.listKind = "message";
+        field.message = reg.getMessage(trimLeadingDot(proto.typeName));
+        assert(field.message);
+        field.delimitedEncoding = isDelimitedEncoding(proto, parentOrFile);
+        break;
+      case TYPE_ENUM:
+        field.listKind = "enum";
+        field.enum = reg.getEnum(trimLeadingDot(proto.typeName));
+        assert(field.enum);
+        break;
+      default:
+        field.listKind = "scalar";
+        field.scalar = type;
+        field.longAsString = jstype == JS_STRING;
+        break;
+    }
+    field.packed = isPackedField(proto, parentOrFile);
+    return field;
+  }
+  switch (type) {
+    case TYPE_MESSAGE:
+    case TYPE_GROUP:
+      field.fieldKind = "message";
+      field.message = reg.getMessage(trimLeadingDot(proto.typeName));
+      assert(field.message, `invalid FieldDescriptorProto: type_name ${proto.typeName} not found`);
+      field.delimitedEncoding = isDelimitedEncoding(proto, parentOrFile);
+      field.getDefaultValue = () => void 0;
+      break;
+    case TYPE_ENUM: {
+      const enumeration = reg.getEnum(trimLeadingDot(proto.typeName));
+      assert(enumeration !== void 0, `invalid FieldDescriptorProto: type_name ${proto.typeName} not found`);
+      field.fieldKind = "enum";
+      field.enum = reg.getEnum(trimLeadingDot(proto.typeName));
+      field.getDefaultValue = () => {
+        return unsafeIsSetExplicit(proto, "defaultValue") ? parseTextFormatEnumValue(enumeration, proto.defaultValue) : void 0;
+      };
+      break;
+    }
+    default: {
+      field.fieldKind = "scalar";
+      field.scalar = type;
+      field.longAsString = jstype == JS_STRING;
+      field.getDefaultValue = () => {
+        return unsafeIsSetExplicit(proto, "defaultValue") ? parseTextFormatScalarValue(type, proto.defaultValue) : void 0;
+      };
+      break;
+    }
+  }
+  return field;
+}
+function getFileEdition(proto) {
+  switch (proto.syntax) {
+    case "":
+    case "proto2":
+      return EDITION_PROTO2;
+    case "proto3":
+      return EDITION_PROTO3;
+    case "editions":
+      if (proto.edition === EDITION_UNSTABLE) {
+        return maximumEdition;
+      }
+      if (proto.edition in featureDefaults) {
+        return proto.edition;
+      }
+      throw new Error(`${proto.name}: unsupported edition`);
+    default:
+      throw new Error(`${proto.name}: unsupported syntax "${proto.syntax}"`);
+  }
+}
+function findFileDependencies(proto, reg) {
+  return proto.dependency.map((wantName) => {
+    const dep = reg.getFile(wantName);
+    if (!dep) {
+      throw new Error(`Cannot find ${wantName}, imported by ${proto.name}`);
+    }
+    return dep;
+  });
+}
+function findEnumSharedPrefix(enumName, values) {
+  const prefix = camelToSnakeCase(enumName) + "_";
+  for (const value of values) {
+    if (!value.name.toLowerCase().startsWith(prefix)) {
+      return void 0;
+    }
+    const shortName = value.name.substring(prefix.length);
+    if (shortName.length == 0) {
+      return void 0;
+    }
+    if (/^\d/.test(shortName)) {
+      return void 0;
+    }
+  }
+  return prefix;
+}
+function findEnumValueJsonName(proto) {
+  var _a5, _b3;
+  const extensionNumber = 998;
+  const fieldNumber = 1;
+  let jsonName;
+  for (const uf of (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.$unknown) !== null && _b3 !== void 0 ? _b3 : []) {
+    if (uf.no !== extensionNumber || uf.wireType !== WireType.LengthDelimited) {
+      continue;
+    }
+    const reader2 = new BinaryReader(new BinaryReader(uf.data).bytes());
+    while (reader2.pos < reader2.len) {
+      const [no, wireType] = reader2.tag();
+      if (no === fieldNumber && wireType === WireType.LengthDelimited) {
+        jsonName = reader2.string();
+      } else {
+        reader2.skip(wireType, no);
+      }
+    }
+  }
+  return jsonName;
+}
+function camelToSnakeCase(camel) {
+  return (camel.substring(0, 1) + camel.substring(1).replace(/[A-Z]/g, (c) => "_" + c)).toLowerCase();
+}
+function makeTypeName(proto, parent, file2) {
+  let typeName;
+  if (parent) {
+    typeName = `${parent.typeName}.${proto.name}`;
+  } else if (file2.proto.package.length > 0) {
+    typeName = `${file2.proto.package}.${proto.name}`;
+  } else {
+    typeName = `${proto.name}`;
+  }
+  return typeName;
+}
+function trimLeadingDot(typeName) {
+  return typeName.startsWith(".") ? typeName.substring(1) : typeName;
+}
+function findOneof(proto, allOneofs) {
+  if (!unsafeIsSetExplicit(proto, "oneofIndex")) {
+    return void 0;
+  }
+  if (proto.proto3Optional) {
+    return void 0;
+  }
+  const oneof = allOneofs[proto.oneofIndex];
+  assert(oneof, `invalid FieldDescriptorProto: oneof #${proto.oneofIndex} for field #${proto.number} not found`);
+  return oneof;
+}
+function getFieldPresence(proto, oneof, isExtension, parent) {
+  if (proto.label == LABEL_REQUIRED) {
+    return LEGACY_REQUIRED;
+  }
+  if (proto.label == LABEL_REPEATED) {
+    return IMPLICIT2;
+  }
+  if (!!oneof || proto.proto3Optional) {
+    return EXPLICIT;
+  }
+  if (isExtension) {
+    return EXPLICIT;
+  }
+  const resolved = resolveFeature("fieldPresence", { proto, parent });
+  if (resolved == IMPLICIT2 && (proto.type == TYPE_MESSAGE || proto.type == TYPE_GROUP)) {
+    return EXPLICIT;
+  }
+  return resolved;
+}
+function isPackedField(proto, parent) {
+  if (proto.label != LABEL_REPEATED) {
+    return false;
+  }
+  switch (proto.type) {
+    case TYPE_STRING:
+    case TYPE_BYTES:
+    case TYPE_GROUP:
+    case TYPE_MESSAGE:
+      return false;
+  }
+  const o = proto.options;
+  if (o && unsafeIsSetExplicit(o, "packed")) {
+    return o.packed;
+  }
+  return PACKED == resolveFeature("repeatedFieldEncoding", {
+    proto,
+    parent
+  });
+}
+function findMapEntryFields(mapEntry) {
+  const key = mapEntry.fields.find((f) => f.number === 1);
+  const value = mapEntry.fields.find((f) => f.number === 2);
+  assert(key && key.fieldKind == "scalar" && key.scalar != ScalarType.BYTES && key.scalar != ScalarType.FLOAT && key.scalar != ScalarType.DOUBLE && value && value.fieldKind != "list" && value.fieldKind != "map");
+  return { key, value };
+}
+function isEnumOpen(desc) {
+  var _a5;
+  return OPEN == resolveFeature("enumType", {
+    proto: desc.proto,
+    parent: (_a5 = desc.parent) !== null && _a5 !== void 0 ? _a5 : desc.file
+  });
+}
+function isDelimitedEncoding(proto, parent) {
+  if (proto.type == TYPE_GROUP) {
+    return true;
+  }
+  return DELIMITED == resolveFeature("messageEncoding", {
+    proto,
+    parent
+  });
+}
+function isUtf8Validated(proto, parent) {
+  return VERIFY == resolveFeature("utf8Validation", {
+    proto,
+    parent
+  });
+}
+function resolveFeature(name, ref) {
+  var _a5, _b3;
+  const featureSet = (_a5 = ref.proto.options) === null || _a5 === void 0 ? void 0 : _a5.features;
+  if (featureSet) {
+    const val = featureSet[name];
+    if (val != 0) {
+      return val;
+    }
+  }
+  if ("kind" in ref) {
+    if (ref.kind == "message") {
+      return resolveFeature(name, (_b3 = ref.parent) !== null && _b3 !== void 0 ? _b3 : ref.file);
+    }
+    const editionDefaults = featureDefaults[ref.edition];
+    if (!editionDefaults) {
+      throw new Error(`feature default for edition ${ref.edition} not found`);
+    }
+    return editionDefaults[name];
+  }
+  return resolveFeature(name, ref.parent);
+}
+function assert(condition, msg) {
+  if (!condition) {
+    throw new Error(msg);
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/boot.js
+function boot(boot2) {
+  const root = bootFileDescriptorProto(boot2);
+  root.messageType.forEach(restoreJsonNames);
+  const reg = createEmbeddedFileRegistry(root, () => void 0);
+  return reg.getFile(root.name);
+}
+function bootFileDescriptorProto(init) {
+  const proto = /* @__PURE__ */ Object.create({
+    syntax: "",
+    edition: 0
+  });
+  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FileDescriptorProto", dependency: [], publicDependency: [], weakDependency: [], optionDependency: [], service: [], extension: [] }, init), { messageType: init.messageType.map(bootDescriptorProto), enumType: init.enumType.map(bootEnumDescriptorProto) }));
+}
+function bootDescriptorProto(init) {
+  var _a5, _b3, _c, _d, _e, _f, _g, _h;
+  const proto = /* @__PURE__ */ Object.create({
+    visibility: 0
+  });
+  return Object.assign(proto, {
+    $typeName: "google.protobuf.DescriptorProto",
+    name: init.name,
+    field: (_b3 = (_a5 = init.field) === null || _a5 === void 0 ? void 0 : _a5.map(bootFieldDescriptorProto)) !== null && _b3 !== void 0 ? _b3 : [],
+    extension: [],
+    nestedType: (_d = (_c = init.nestedType) === null || _c === void 0 ? void 0 : _c.map(bootDescriptorProto)) !== null && _d !== void 0 ? _d : [],
+    enumType: (_f = (_e = init.enumType) === null || _e === void 0 ? void 0 : _e.map(bootEnumDescriptorProto)) !== null && _f !== void 0 ? _f : [],
+    extensionRange: (_h = (_g = init.extensionRange) === null || _g === void 0 ? void 0 : _g.map((e) => Object.assign({ $typeName: "google.protobuf.DescriptorProto.ExtensionRange" }, e))) !== null && _h !== void 0 ? _h : [],
+    oneofDecl: [],
+    reservedRange: [],
+    reservedName: []
+  });
+}
+function bootFieldDescriptorProto(init) {
+  const proto = /* @__PURE__ */ Object.create({
+    label: 1,
+    typeName: "",
+    extendee: "",
+    defaultValue: "",
+    oneofIndex: 0,
+    jsonName: "",
+    proto3Optional: false
+  });
+  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldDescriptorProto" }, init), { options: init.options ? bootFieldOptions(init.options) : void 0 }));
+}
+function bootFieldOptions(init) {
+  var _a5, _b3, _c;
+  const proto = /* @__PURE__ */ Object.create({
+    ctype: 0,
+    packed: false,
+    jstype: 0,
+    lazy: false,
+    unverifiedLazy: false,
+    deprecated: false,
+    weak: false,
+    debugRedact: false,
+    retention: 0
+  });
+  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldOptions" }, init), { targets: (_a5 = init.targets) !== null && _a5 !== void 0 ? _a5 : [], editionDefaults: (_c = (_b3 = init.editionDefaults) === null || _b3 === void 0 ? void 0 : _b3.map((e) => Object.assign({ $typeName: "google.protobuf.FieldOptions.EditionDefault" }, e))) !== null && _c !== void 0 ? _c : [], uninterpretedOption: [] }));
+}
+function bootEnumDescriptorProto(init) {
+  const proto = /* @__PURE__ */ Object.create({
+    visibility: 0
+  });
+  return Object.assign(proto, {
+    $typeName: "google.protobuf.EnumDescriptorProto",
+    name: init.name,
+    reservedName: [],
+    reservedRange: [],
+    value: init.value.map((e) => Object.assign({ $typeName: "google.protobuf.EnumValueDescriptorProto" }, e))
+  });
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/base64-encoding.js
+var nativeSetFromBase64 = Uint8Array.prototype.setFromBase64;
+function base64Decode(base64Str) {
+  const len = base64Str.length;
+  let size = len - (len + 3 >> 2);
+  if ((len & 3) == 0 && base64Str[len - 1] == "=") {
+    size -= base64Str[len - 2] == "=" ? 2 : 1;
+  }
+  const bytes = new Uint8Array(size);
+  let written = -1;
+  if (nativeSetFromBase64) {
+    try {
+      const result = nativeSetFromBase64.call(bytes, base64Str);
+      if (result.read == len) {
+        written = result.written;
+      }
+    } catch (_a5) {
+    }
+  }
+  if (written < 0) {
+    written = setFromBase64(bytes, base64Str);
+  }
+  return written == size ? bytes : bytes.subarray(0, written);
+}
+function setFromBase64(bytes, base64Str) {
+  const table = getDecodeTable();
+  let bytePos = 0, groupPos = 0, b, p = 0;
+  for (let i3 = 0; i3 < base64Str.length; i3++) {
+    b = table[base64Str.charCodeAt(i3)];
+    if (b === void 0) {
+      switch (base64Str[i3]) {
+        // @ts-ignore TS7029: Fallthrough case in switch -- ignore instead of expect-error for compiler settings without noFallthroughCasesInSwitch: true
+        case "=":
+          groupPos = 0;
+        // reset state when padding found
+        case "\n":
+        case "\r":
+        case "	":
+        case " ":
+          continue;
+        // skip white-space, and padding
+        default:
+          throw Error("invalid base64 string");
+      }
+    }
+    switch (groupPos) {
+      case 0:
+        p = b;
+        groupPos = 1;
+        break;
+      case 1:
+        bytes[bytePos++] = p << 2 | (b & 48) >> 4;
+        p = b;
+        groupPos = 2;
+        break;
+      case 2:
+        bytes[bytePos++] = (p & 15) << 4 | (b & 60) >> 2;
+        p = b;
+        groupPos = 3;
+        break;
+      case 3:
+        bytes[bytePos++] = (p & 3) << 6 | b;
+        groupPos = 0;
+        break;
+    }
+  }
+  if (groupPos == 1)
+    throw Error("invalid base64 string");
+  return bytePos;
+}
+var nativeToBase64 = Uint8Array.prototype.toBase64;
+var toBase64OptionsMap = {
+  std: { alphabet: "base64", omitPadding: false },
+  std_raw: { alphabet: "base64", omitPadding: true },
+  url: { alphabet: "base64url", omitPadding: true }
+};
+function base64Encode(bytes, encoding = "std") {
+  if (nativeToBase64) {
+    return nativeToBase64.call(bytes, toBase64OptionsMap[encoding]);
+  }
+  const table = getEncodeTable(encoding);
+  const pad2 = encoding == "std";
+  let base643 = "", groupPos = 0, b, p = 0;
+  for (let i3 = 0; i3 < bytes.length; i3++) {
+    b = bytes[i3];
+    switch (groupPos) {
+      case 0:
+        base643 += table[b >> 2];
+        p = (b & 3) << 4;
+        groupPos = 1;
+        break;
+      case 1:
+        base643 += table[p | b >> 4];
+        p = (b & 15) << 2;
+        groupPos = 2;
+        break;
+      case 2:
+        base643 += table[p | b >> 6];
+        base643 += table[b & 63];
+        groupPos = 0;
+        break;
+    }
+  }
+  if (groupPos) {
+    base643 += table[p];
+    if (pad2) {
+      base643 += "=";
+      if (groupPos == 1)
+        base643 += "=";
+    }
+  }
+  return base643;
+}
+var encodeTableStd;
+var encodeTableUrl;
+var decodeTable;
+function getEncodeTable(encoding) {
+  if (!encodeTableStd) {
+    encodeTableStd = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("");
+    encodeTableUrl = encodeTableStd.slice(0, -2).concat("-", "_");
+  }
+  return encoding == "url" ? (
+    // biome-ignore lint/style/noNonNullAssertion: TS fails to narrow down
+    encodeTableUrl
+  ) : encodeTableStd;
+}
+function getDecodeTable() {
+  if (!decodeTable) {
+    decodeTable = [];
+    const encodeTable = getEncodeTable("std");
+    for (let i3 = 0; i3 < encodeTable.length; i3++)
+      decodeTable[encodeTable[i3].charCodeAt(0)] = i3;
+    decodeTable["-".charCodeAt(0)] = encodeTable.indexOf("+");
+    decodeTable["_".charCodeAt(0)] = encodeTable.indexOf("/");
+  }
+  return decodeTable;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/error.js
+var errorNames = [
+  "FieldValueInvalidError",
+  "FieldListRangeError",
+  "ForeignFieldError"
+];
+var FieldError = class extends Error {
+  constructor(fieldOrOneof, message, name = "FieldValueInvalidError") {
+    super(message);
+    this.name = name;
+    this.field = () => fieldOrOneof;
+  }
+};
+function isFieldError(arg) {
+  return arg instanceof Error && errorNames.includes(arg.name) && "field" in arg && typeof arg.field == "function";
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/is-message.js
+function isMessage(arg, schema2) {
+  const isMessage2 = arg !== null && typeof arg == "object" && "$typeName" in arg && typeof arg.$typeName == "string";
+  if (!isMessage2) {
+    return false;
+  }
+  if (schema2 === void 0) {
+    return true;
+  }
+  return schema2.typeName === arg.$typeName;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/guard.js
+function isObject(arg) {
+  return arg !== null && typeof arg == "object" && !Array.isArray(arg);
+}
+function isReflectList(arg, field) {
+  var _a5, _b3, _c, _d;
+  if (isObject(arg) && unsafeLocal in arg && "add" in arg && "field" in arg && typeof arg.field == "function") {
+    if (field !== void 0) {
+      const a = field;
+      const b = arg.field();
+      return a.listKind == b.listKind && a.scalar === b.scalar && ((_a5 = a.message) === null || _a5 === void 0 ? void 0 : _a5.typeName) === ((_b3 = b.message) === null || _b3 === void 0 ? void 0 : _b3.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+    }
+    return true;
+  }
+  return false;
+}
+function isReflectMap(arg, field) {
+  var _a5, _b3, _c, _d;
+  if (isObject(arg) && unsafeLocal in arg && "has" in arg && "field" in arg && typeof arg.field == "function") {
+    if (field !== void 0) {
+      const a = field, b = arg.field();
+      return a.mapKey === b.mapKey && a.mapKind == b.mapKind && a.scalar === b.scalar && ((_a5 = a.message) === null || _a5 === void 0 ? void 0 : _a5.typeName) === ((_b3 = b.message) === null || _b3 === void 0 ? void 0 : _b3.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+    }
+    return true;
+  }
+  return false;
+}
+function isReflectMessage(arg, messageDesc2) {
+  return isObject(arg) && unsafeLocal in arg && "desc" in arg && isObject(arg.desc) && arg.desc.kind === "message" && (messageDesc2 === void 0 || arg.desc.typeName == messageDesc2.typeName);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/wrappers.js
+function isWrapper(arg) {
+  return isWrapperTypeName(arg.$typeName);
+}
+function isWrapperDesc(messageDesc2) {
+  const f = messageDesc2.fields[0];
+  return isWrapperTypeName(messageDesc2.typeName) && f !== void 0 && f.fieldKind == "scalar" && f.name == "value" && f.number == 1;
+}
+function hasCustomJsonRepresentation(desc) {
+  switch (desc.typeName) {
+    case "google.protobuf.Any":
+    case "google.protobuf.Timestamp":
+    case "google.protobuf.Duration":
+    case "google.protobuf.FieldMask":
+    case "google.protobuf.Struct":
+    case "google.protobuf.Value":
+    case "google.protobuf.ListValue":
+      return true;
+    default:
+      return isWrapperDesc(desc);
+  }
+}
+var wrapperTypeNames = /* @__PURE__ */ new Set([
+  "google.protobuf.DoubleValue",
+  "google.protobuf.FloatValue",
+  "google.protobuf.Int64Value",
+  "google.protobuf.UInt64Value",
+  "google.protobuf.Int32Value",
+  "google.protobuf.UInt32Value",
+  "google.protobuf.BoolValue",
+  "google.protobuf.StringValue",
+  "google.protobuf.BytesValue"
+]);
+function isWrapperTypeName(name) {
+  return wrapperTypeNames.has(name);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/create.js
+var EDITION_PROTO32 = 999;
+var EDITION_PROTO22 = 998;
+var IMPLICIT3 = 2;
+function create(schema2, init) {
+  if (isMessage(init, schema2)) {
+    return init;
+  }
+  return compiledCreate(schema2)(init);
+}
+var compiledCreates = /* @__PURE__ */ new WeakMap();
+function compiledCreate(desc) {
+  let compiled = compiledCreates.get(desc);
+  if (compiled === void 0) {
+    compiled = compileCreate(desc);
+    compiledCreates.set(desc, compiled);
+  }
+  return compiled;
+}
+var INIT_SINGULAR = 0;
+var INIT_LIST = 1;
+var INIT_MAP = 2;
+var INIT_ONEOF = 3;
+function compileCreate(desc) {
+  const typeName = desc.typeName;
+  const { properties, prototype } = compileInitMessage(desc);
+  return (init) => {
+    let message;
+    if (prototype !== void 0) {
+      message = Object.create(prototype);
+      message.$typeName = typeName;
+    } else {
+      message = { $typeName: typeName };
+    }
+    for (let i3 = 0; i3 < properties.length; i3++) {
+      const property = properties[i3];
+      const name = property.name;
+      const initValue = init === null || init === void 0 ? void 0 : init[name];
+      switch (property.kind) {
+        case INIT_SINGULAR:
+          if (initValue != null) {
+            message[name] = property.convert !== void 0 ? property.convert(initValue) : initValue;
+          } else if (property.constant !== void 0) {
+            message[name] = property.constant;
+          }
+          break;
+        case INIT_LIST:
+          message[name] = property.convert !== void 0 && Array.isArray(initValue) ? initValue.map(property.convert) : initValue !== null && initValue !== void 0 ? initValue : [];
+          break;
+        case INIT_MAP:
+          if (property.convert === void 0 || !isObject(initValue)) {
+            message[name] = initValue !== null && initValue !== void 0 ? initValue : {};
+          } else {
+            const converted = {};
+            const keys = Object.keys(initValue);
+            for (let k = 0; k < keys.length; k++) {
+              setOwn(converted, keys[k], property.convert(initValue[keys[k]]));
+            }
+            message[name] = converted;
+          }
+          break;
+        case INIT_ONEOF: {
+          const oneofValue = initValue;
+          if ((oneofValue === null || oneofValue === void 0 ? void 0 : oneofValue.case) != null) {
+            const convert = property.convert.get(oneofValue.case);
+            if (convert !== void 0) {
+              message[name] = {
+                case: oneofValue.case,
+                value: convert(oneofValue.value)
+              };
+              break;
+            }
+          }
+          message[name] = { case: void 0 };
+          break;
+        }
+      }
+    }
+    return message;
+  };
+}
+function compileInitMessage(desc) {
+  var _a5, _b3;
+  const properties = [];
+  const prototype = {};
+  const usePrototype = needsPrototypeChain(desc);
+  for (const member of desc.members) {
+    const name = member.localName;
+    if (member.kind == "oneof") {
+      properties.push({
+        name,
+        kind: INIT_ONEOF,
+        constant: void 0,
+        convert: compileConvertOneof(member)
+      });
+      continue;
+    }
+    switch (member.fieldKind) {
+      case "message": {
+        properties.push({
+          name,
+          kind: INIT_SINGULAR,
+          constant: void 0,
+          convert: compileConvertMessage(member)
+        });
+        break;
+      }
+      case "list": {
+        properties.push({
+          name,
+          kind: INIT_LIST,
+          constant: void 0,
+          convert: member.listKind == "message" ? (_a5 = compileConvertMessage(member)) !== null && _a5 !== void 0 ? _a5 : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
+        });
+        break;
+      }
+      case "map": {
+        properties.push({
+          name,
+          kind: INIT_MAP,
+          constant: void 0,
+          convert: member.mapKind == "message" ? (_b3 = compileConvertMessage(member)) !== null && _b3 !== void 0 ? _b3 : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
+        });
+        break;
+      }
+      default: {
+        const zeroValue = createZeroValue(member);
+        properties.push({
+          name,
+          kind: INIT_SINGULAR,
+          constant: member.presence == IMPLICIT3 ? zeroValue : void 0,
+          convert: member.fieldKind == "scalar" && member.scalar == ScalarType.BYTES ? toU8Arr : void 0
+        });
+        if (usePrototype) {
+          prototype[name] = zeroValue;
+        }
+        break;
+      }
+    }
+  }
+  return {
+    properties,
+    prototype: usePrototype ? prototype : void 0
+  };
+}
+function compileConvertOneof(oneof) {
+  const converters = /* @__PURE__ */ new Map();
+  for (const field of oneof.fields) {
+    let convert;
+    if (field.fieldKind == "message") {
+      convert = compileConvertMessage(field);
+    } else if (field.fieldKind == "scalar" && field.scalar == ScalarType.BYTES) {
+      convert = toU8Arr;
+    }
+    converters.set(field.localName, convert !== null && convert !== void 0 ? convert : ((value) => value));
+  }
+  return converters;
+}
+function compileConvertMessage(field) {
+  if (field.fieldKind == "message" && !field.oneof && isWrapperDesc(field.message)) {
+    return field.message.fields[0].scalar == ScalarType.BYTES ? toU8Arr : void 0;
+  }
+  if (field.message.typeName == "google.protobuf.Struct" && field.parent.typeName !== "google.protobuf.Value") {
+    return void 0;
+  }
+  const messageDesc2 = field.message;
+  let compiled;
+  return (value) => {
+    if (!isObject(value) || isMessage(value, messageDesc2)) {
+      return value;
+    }
+    compiled !== null && compiled !== void 0 ? compiled : compiled = compiledCreate(messageDesc2);
+    return compiled(value);
+  };
+}
+function toU8Arr(value) {
+  return Array.isArray(value) ? new Uint8Array(value) : value;
+}
+function needsPrototypeChain(desc) {
+  switch (desc.file.edition) {
+    case EDITION_PROTO32:
+      return false;
+    case EDITION_PROTO22:
+      return true;
+    default:
+      return desc.fields.some((f) => f.presence != IMPLICIT3 && f.fieldKind != "message" && !f.oneof);
+  }
+}
+function createZeroValue(field) {
+  const defaultValue = field.getDefaultValue();
+  if (defaultValue !== void 0) {
+    return field.fieldKind == "scalar" && field.longAsString ? defaultValue.toString() : defaultValue;
+  }
+  return field.fieldKind == "scalar" ? scalarZeroValue(field.scalar, field.longAsString) : field.enum.values[0].number;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/message.js
+var NULL_VALUE = 0;
+function localMessageMapper(field) {
+  if (usesJsonRepresentation(field)) {
+    return {
+      toMessage: (local) => wktStructToReflect(local),
+      toLocal: (message) => wktStructToLocal(message)
+    };
+  }
+  if (field.fieldKind == "message" && !field.oneof && isWrapperDesc(field.message)) {
+    const wrapperDesc = field.message;
+    const valueLocalName = wrapperDesc.fields[0].localName;
+    return {
+      toMessage: (local) => {
+        const message = create(wrapperDesc);
+        if (local !== void 0) {
+          message[valueLocalName] = local;
+        }
+        return message;
+      },
+      toLocal: (message) => message[valueLocalName]
+    };
+  }
+  const childDesc = field.message;
+  return {
+    toMessage: (local) => local === void 0 ? create(childDesc) : local,
+    toLocal: (message) => message
+  };
+}
+function usesJsonRepresentation(field) {
+  return field.message.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value";
+}
+function wktStructToReflect(json2) {
+  const struct = {
+    $typeName: "google.protobuf.Struct",
+    fields: {}
+  };
+  if (isObject(json2)) {
+    for (const k of Object.keys(json2)) {
+      setOwn(struct.fields, k, wktValueToReflect(json2[k]));
+    }
+  }
+  return struct;
+}
+function wktStructToLocal(val) {
+  const json2 = {};
+  for (const k of Object.keys(val.fields)) {
+    setOwn(json2, k, wktValueToLocal(val.fields[k]));
+  }
+  return json2;
+}
+function wktValueToLocal(val) {
+  switch (val.kind.case) {
+    case "structValue":
+      return wktStructToLocal(val.kind.value);
+    case "listValue":
+      return val.kind.value.values.map(wktValueToLocal);
+    case "nullValue":
+    case void 0:
+      return null;
+    default:
+      return val.kind.value;
+  }
+}
+function wktValueToReflect(json2) {
+  const value = {
+    $typeName: "google.protobuf.Value",
+    kind: { case: void 0 }
+  };
+  switch (typeof json2) {
+    case "number":
+      value.kind = { case: "numberValue", value: json2 };
+      break;
+    case "string":
+      value.kind = { case: "stringValue", value: json2 };
+      break;
+    case "boolean":
+      value.kind = { case: "boolValue", value: json2 };
+      break;
+    case "object":
+      if (json2 === null) {
+        value.kind = { case: "nullValue", value: NULL_VALUE };
+      } else if (Array.isArray(json2)) {
+        const listValue = {
+          $typeName: "google.protobuf.ListValue",
+          values: []
+        };
+        if (Array.isArray(json2)) {
+          for (const e of json2) {
+            listValue.values.push(wktValueToReflect(e));
+          }
+        }
+        value.kind = {
+          case: "listValue",
+          value: listValue
+        };
+      } else {
+        value.kind = {
+          case: "structValue",
+          value: wktStructToReflect(json2)
+        };
+      }
+      break;
+  }
+  return value;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/to-binary.js
+var IMPLICIT4 = 2;
+var LEGACY_REQUIRED2 = 3;
+var writeDefaults = {
+  writeUnknownFields: true
+};
+function makeWriteOptions(options2) {
+  return options2 ? Object.assign(Object.assign({}, writeDefaults), options2) : writeDefaults;
+}
+function toBinary(schema2, message, options2) {
+  const writer2 = new BinaryWriter();
+  compiledWriter(schema2)(writer2, makeWriteOptions(options2), message);
+  return writer2.finish();
+}
+var compiledWriters = /* @__PURE__ */ new WeakMap();
+function compiledWriter(desc) {
+  let compiled = compiledWriters.get(desc);
+  if (compiled === void 0) {
+    compiled = compileMessage(desc);
+  }
+  return compiled;
+}
+function compileMessage(desc) {
+  const typeName = desc.typeName;
+  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
+  const foreignField = sortedFields[0];
+  const fieldWriters = [];
+  const compiled = (writer2, opts, message) => {
+    if (message.$typeName !== typeName && foreignField !== void 0) {
+      throw new FieldError(foreignField, `cannot use ${foreignField} with message ${message.$typeName}`, "ForeignFieldError");
+    }
+    for (let i3 = 0; i3 < fieldWriters.length; i3++) {
+      fieldWriters[i3](writer2, opts, message);
+    }
+    const unknown2 = message.$unknown;
+    if (unknown2 !== void 0 && opts.writeUnknownFields) {
+      for (let i3 = 0; i3 < unknown2.length; i3++) {
+        const { no, wireType, data } = unknown2[i3];
+        writer2.tag(no, wireType).raw(data);
+      }
+    }
+  };
+  compiledWriters.set(desc, compiled);
+  for (const field of sortedFields) {
+    fieldWriters.push(compileField(field));
+  }
+  return compiled;
+}
+function compileField(field) {
+  switch (field.fieldKind) {
+    case "message":
+    case "scalar":
+    case "enum":
+      return compileSingularField(field);
+    case "list":
+      return compileListField(field);
+    case "map":
+      return compileMapField(field);
+  }
+}
+function compileSingularField(field) {
+  const writeValue = compileSingularValue(field);
+  const localName2 = field.localName;
+  if (field.oneof) {
+    const oneofLocalName = field.oneof.localName;
+    return (writer2, opts, message) => {
+      const oneof = message[oneofLocalName];
+      if (oneof.case === localName2) {
+        writeValue(writer2, opts, oneof.value);
+      }
+    };
+  }
+  if (field.presence != IMPLICIT4) {
+    const requiredError = field.presence == LEGACY_REQUIRED2 ? `cannot encode ${field} to binary: required field not set` : void 0;
+    return (writer2, opts, message) => {
+      const value = message[localName2];
+      if (value !== void 0 && Object.prototype.hasOwnProperty.call(message, localName2)) {
+        writeValue(writer2, opts, value);
+      } else if (requiredError !== void 0) {
+        throw new Error(requiredError);
+      }
+    };
+  }
+  if (field.fieldKind == "enum") {
+    const zero = field.enum.values[0].number;
+    return (writer2, opts, message) => {
+      const value = message[localName2];
+      if (value !== zero) {
+        writeValue(writer2, opts, value);
+      }
+    };
+  }
+  switch (field.scalar) {
+    case ScalarType.BOOL:
+      return (writer2, opts, message) => {
+        const value = message[localName2];
+        if (value !== false) {
+          writeValue(writer2, opts, value);
+        }
+      };
+    case ScalarType.STRING:
+      return (writer2, opts, message) => {
+        const value = message[localName2];
+        if (value !== "") {
+          writeValue(writer2, opts, value);
+        }
+      };
+    case ScalarType.BYTES:
+      return (writer2, opts, message) => {
+        const value = message[localName2];
+        if (!(value instanceof Uint8Array) || value.byteLength > 0) {
+          writeValue(writer2, opts, value);
+        }
+      };
+    case ScalarType.DOUBLE:
+    case ScalarType.FLOAT:
+      return (writer2, opts, message) => {
+        const value = message[localName2];
+        if (!Object.is(value, 0)) {
+          writeValue(writer2, opts, value);
+        }
+      };
+    default:
+      return (writer2, opts, message) => {
+        const value = message[localName2];
+        if (value != 0) {
+          writeValue(writer2, opts, value);
+        }
+      };
+  }
+}
+function compileSingularValue(field) {
+  switch (field.fieldKind) {
+    case "message": {
+      const { toMessage } = localMessageMapper(field);
+      const writeChild = compileChildWriter(field);
+      return (writer2, opts, value) => {
+        writeChild(writer2, opts, toMessage(value));
+      };
+    }
+    case "scalar":
+    case "enum": {
+      const scalarType = field.fieldKind == "enum" ? ScalarType.INT32 : field.scalar;
+      const fieldNo = field.number;
+      const wireType = writeTypeOfScalar(scalarType);
+      const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
+      return (writer2, opts, value) => {
+        writer2.tag(fieldNo, wireType);
+        writeScalar(writer2, value);
+      };
+    }
+  }
+}
+function compileListField(field) {
+  const localName2 = field.localName;
+  const fieldNo = field.number;
+  switch (field.listKind) {
+    case "message": {
+      const { toMessage } = localMessageMapper(field);
+      const writeChild = compileChildWriter(field);
+      return (writer2, opts, message) => {
+        const items2 = message[localName2];
+        for (let i3 = 0; i3 < items2.length; i3++) {
+          writeChild(writer2, opts, toMessage(items2[i3]));
+        }
+      };
+    }
+    case "scalar":
+    case "enum": {
+      const scalarType = field.listKind == "enum" ? ScalarType.INT32 : field.scalar;
+      const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
+      if (field.packed) {
+        return (writer2, opts, message) => {
+          const items2 = message[localName2];
+          if (items2.length == 0) {
+            return;
+          }
+          writer2.tag(fieldNo, WireType.LengthDelimited).fork();
+          for (let i3 = 0; i3 < items2.length; i3++) {
+            writeScalar(writer2, items2[i3]);
+          }
+          writer2.join();
+        };
+      }
+      const wireType = writeTypeOfScalar(scalarType);
+      return (writer2, opts, message) => {
+        const items2 = message[localName2];
+        for (let i3 = 0; i3 < items2.length; i3++) {
+          writer2.tag(fieldNo, wireType);
+          writeScalar(writer2, items2[i3]);
+        }
+      };
+    }
+  }
+}
+function compileMapField(field) {
+  const localName2 = field.localName;
+  const fieldNo = field.number;
+  const writeKey = compileMapKey(field);
+  if (field.mapKind == "message") {
+    const { toMessage } = localMessageMapper(field);
+    const writeMessage = compiledWriter(field.message);
+    return (writer2, opts, message) => {
+      const record12 = message[localName2];
+      const keys = Object.keys(record12);
+      for (let i3 = 0; i3 < keys.length; i3++) {
+        const key = keys[i3];
+        writer2.tag(fieldNo, WireType.LengthDelimited).fork();
+        writeKey(writer2, key);
+        writer2.tag(2, WireType.LengthDelimited).fork();
+        writeMessage(writer2, opts, toMessage(record12[key]));
+        writer2.join();
+        writer2.join();
+      }
+    };
+  }
+  const scalarType = field.mapKind == "enum" ? ScalarType.INT32 : field.scalar;
+  const valueWireType = writeTypeOfScalar(scalarType);
+  const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
+  return (writer2, opts, message) => {
+    const record12 = message[localName2];
+    const keys = Object.keys(record12);
+    for (let i3 = 0; i3 < keys.length; i3++) {
+      const key = keys[i3];
+      writer2.tag(fieldNo, WireType.LengthDelimited).fork();
+      writeKey(writer2, key);
+      writer2.tag(2, valueWireType);
+      writeScalar(writer2, record12[key]);
+      writer2.join();
+    }
+  };
+}
+function compileMapKey(field) {
+  const wireType = writeTypeOfScalar(field.mapKey);
+  const writeScalar = compileScalarValue(field.mapKey, field.parent.typeName, field.name);
+  const convertKey = compileMapKeyConverter(field.mapKey);
+  return (writer2, key) => {
+    writer2.tag(1, wireType);
+    writeScalar(writer2, convertKey(key));
+  };
+}
+function compileMapKeyConverter(type) {
+  switch (type) {
+    case ScalarType.STRING:
+      return (key) => key;
+    case ScalarType.BOOL:
+      return (key) => key === "true" ? true : key === "false" ? false : key;
+    case ScalarType.UINT64:
+    case ScalarType.FIXED64:
+      return (key) => {
+        try {
+          return protoInt64.uParse(key);
+        } catch (_a5) {
+          return key;
+        }
+      };
+    case ScalarType.INT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.SINT64:
+      return (key) => {
+        try {
+          return protoInt64.parse(key);
+        } catch (_a5) {
+          return key;
+        }
+      };
+    default:
+      return (key) => {
+        const n = Number.parseInt(key);
+        return Number.isFinite(n) ? n : key;
+      };
+  }
+}
+function compileScalarValue(type, messageName, fieldName) {
+  const writeScalar = compileScalarWrite(type);
+  return (writer2, value) => {
+    try {
+      writeScalar(writer2, value);
+    } catch (e) {
+      if (e instanceof Error) {
+        throw new Error(`cannot encode field ${messageName}.${fieldName} to binary: ${e.message}`);
+      }
+      throw e;
+    }
+  };
+}
+function compileScalarWrite(type) {
+  switch (type) {
+    case ScalarType.STRING:
+      return (writer2, value) => writer2.string(value);
+    case ScalarType.BOOL:
+      return (writer2, value) => writer2.bool(value);
+    case ScalarType.DOUBLE:
+      return (writer2, value) => writer2.double(value);
+    case ScalarType.FLOAT:
+      return (writer2, value) => writer2.float(value);
+    case ScalarType.INT32:
+      return (writer2, value) => writer2.int32(value);
+    case ScalarType.INT64:
+      return (writer2, value) => writer2.int64(value);
+    case ScalarType.UINT64:
+      return (writer2, value) => writer2.uint64(value);
+    case ScalarType.FIXED64:
+      return (writer2, value) => writer2.fixed64(value);
+    case ScalarType.BYTES:
+      return (writer2, value) => writer2.bytes(value);
+    case ScalarType.FIXED32:
+      return (writer2, value) => writer2.fixed32(value);
+    case ScalarType.SFIXED32:
+      return (writer2, value) => writer2.sfixed32(value);
+    case ScalarType.SFIXED64:
+      return (writer2, value) => writer2.sfixed64(value);
+    case ScalarType.SINT64:
+      return (writer2, value) => writer2.sint64(value);
+    case ScalarType.UINT32:
+      return (writer2, value) => writer2.uint32(value);
+    case ScalarType.SINT32:
+      return (writer2, value) => writer2.sint32(value);
+  }
+}
+function writeField(writer2, opts, msg, field) {
+  compileField(field)(writer2, opts, msg[unsafeLocal]);
+}
+function compileChildWriter(field) {
+  const fieldNo = field.number;
+  const writeMessage = compiledWriter(field.message);
+  if (field.delimitedEncoding) {
+    return (writer2, opts, child4) => {
+      writer2.tag(fieldNo, WireType.StartGroup);
+      writeMessage(writer2, opts, child4);
+      writer2.tag(fieldNo, WireType.EndGroup);
+    };
+  }
+  return (writer2, opts, child4) => {
+    writer2.tag(fieldNo, WireType.LengthDelimited).fork();
+    writeMessage(writer2, opts, child4);
+    writer2.join();
+  };
+}
+function writeTypeOfScalar(type) {
+  switch (type) {
+    case ScalarType.BYTES:
+    case ScalarType.STRING:
+      return WireType.LengthDelimited;
+    case ScalarType.DOUBLE:
+    case ScalarType.FIXED64:
+    case ScalarType.SFIXED64:
+      return WireType.Bit64;
+    case ScalarType.FIXED32:
+    case ScalarType.SFIXED32:
+    case ScalarType.FLOAT:
+      return WireType.Bit32;
+    default:
+      return WireType.Varint;
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect-check.js
+function checkField(field, value) {
+  const check2 = field.fieldKind == "list" ? isReflectList(value, field) : field.fieldKind == "map" ? isReflectMap(value, field) : checkSingular(field, value);
+  if (check2 === true) {
+    return void 0;
+  }
+  let reason;
+  switch (field.fieldKind) {
+    case "list":
+      reason = `expected ${formatReflectList(field)}, got ${formatVal(value)}`;
+      break;
+    case "map":
+      reason = `expected ${formatReflectMap(field)}, got ${formatVal(value)}`;
+      break;
+    default: {
+      reason = reasonSingular(field, value, check2);
+    }
+  }
+  return new FieldError(field, reason);
+}
+function checkListItem(field, index, value) {
+  const check2 = checkSingular(field, value);
+  if (check2 !== true) {
+    return new FieldError(field, `list item #${index + 1}: ${reasonSingular(field, value, check2)}`);
+  }
+  return void 0;
+}
+function checkMapEntry(field, key, value) {
+  const checkKey = checkScalarValue(field.mapKey)(key);
+  if (checkKey !== true) {
+    return new FieldError(field, `invalid map key: ${reasonSingular({ scalar: field.mapKey }, key, checkKey)}`);
+  }
+  const checkVal = checkSingular(field, value);
+  if (checkVal !== true) {
+    return new FieldError(field, `map entry ${formatVal(key)}: ${reasonSingular(field, value, checkVal)}`);
+  }
+  return void 0;
+}
+function checkSingular(field, value) {
+  if (field.scalar !== void 0) {
+    return checkScalarValue(field.scalar)(value);
+  }
+  if (field.enum !== void 0) {
+    if (field.enum.open) {
+      return checkScalarValue(ScalarType.INT32)(value);
+    }
+    return field.enum.values.some((v) => v.number === value);
+  }
+  return isReflectMessage(value, field.message);
+}
+function checkScalarValue(scalar4) {
+  switch (scalar4) {
+    case ScalarType.DOUBLE:
+      return (value) => typeof value == "number";
+    case ScalarType.FLOAT:
+      return (value) => {
+        if (typeof value != "number") {
+          return false;
+        }
+        if (!Number.isFinite(Math.fround(value)) && Number.isFinite(value)) {
+          return `${value.toFixed()} out of range`;
+        }
+        return true;
+      };
+    case ScalarType.INT32:
+    case ScalarType.SFIXED32:
+    case ScalarType.SINT32:
+      return (value) => {
+        if (typeof value !== "number" || !Number.isInteger(value)) {
+          return false;
+        }
+        if (value > INT32_MAX || value < INT32_MIN) {
+          return `${value.toFixed()} out of range`;
+        }
+        return true;
+      };
+    case ScalarType.FIXED32:
+    case ScalarType.UINT32:
+      return (value) => {
+        if (typeof value !== "number" || !Number.isInteger(value)) {
+          return false;
+        }
+        if (value > UINT32_MAX || value < 0) {
+          return `${value.toFixed()} out of range`;
+        }
+        return true;
+      };
+    case ScalarType.BOOL:
+      return (value) => typeof value == "boolean";
+    case ScalarType.STRING:
+      return (value) => {
+        if (typeof value != "string") {
+          return false;
+        }
+        return getTextEncoding().checkUtf8(value) || "invalid UTF8";
+      };
+    case ScalarType.BYTES:
+      return (value) => value instanceof Uint8Array;
+    case ScalarType.INT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.SINT64:
+      return (value) => {
+        if (typeof value == "bigint" || typeof value == "number" || typeof value == "string" && value.length > 0) {
+          try {
+            protoInt64.parse(value);
+            return true;
+          } catch (_) {
+            return `${value} out of range`;
+          }
+        }
+        return false;
+      };
+    case ScalarType.FIXED64:
+    case ScalarType.UINT64:
+      return (value) => {
+        if (typeof value == "bigint" || typeof value == "number" || typeof value == "string" && value.length > 0) {
+          try {
+            protoInt64.uParse(value);
+            return true;
+          } catch (_) {
+            return `${value} out of range`;
+          }
+        }
+        return false;
+      };
+  }
+}
+function reasonSingular(field, val, details) {
+  details = typeof details == "string" ? `: ${details}` : `, got ${formatVal(val)}`;
+  if (field.scalar !== void 0) {
+    return `expected ${scalarTypeDescription(field.scalar)}` + details;
+  }
+  if (field.enum !== void 0) {
+    return `expected ${field.enum.toString()}` + details;
+  }
+  return `expected ${formatReflectMessage(field.message)}` + details;
+}
+function formatVal(val) {
+  switch (typeof val) {
+    case "object":
+      if (val === null) {
+        return "null";
+      }
+      if (val instanceof Uint8Array) {
+        return `Uint8Array(${val.length})`;
+      }
+      if (Array.isArray(val)) {
+        return `Array(${val.length})`;
+      }
+      if (isReflectList(val)) {
+        return formatReflectList(val.field());
+      }
+      if (isReflectMap(val)) {
+        return formatReflectMap(val.field());
+      }
+      if (isReflectMessage(val)) {
+        return formatReflectMessage(val.desc);
+      }
+      if (isMessage(val)) {
+        return `message ${val.$typeName}`;
+      }
+      return "object";
+    case "string":
+      return val.length > 30 ? "string" : `"${val.split('"').join('\\"')}"`;
+    case "boolean":
+      return String(val);
+    case "number":
+      return String(val);
+    case "bigint":
+      return String(val) + "n";
+    default:
+      return typeof val;
+  }
+}
+function formatReflectMessage(desc) {
+  return `ReflectMessage (${desc.typeName})`;
+}
+function formatReflectList(field) {
+  switch (field.listKind) {
+    case "message":
+      return `ReflectList (${field.message.toString()})`;
+    case "enum":
+      return `ReflectList (${field.enum.toString()})`;
+    case "scalar":
+      return `ReflectList (${ScalarType[field.scalar]})`;
+  }
+}
+function formatReflectMap(field) {
+  switch (field.mapKind) {
+    case "message":
+      return `ReflectMap (${ScalarType[field.mapKey]}, ${field.message.toString()})`;
+    case "enum":
+      return `ReflectMap (${ScalarType[field.mapKey]}, ${field.enum.toString()})`;
+    case "scalar":
+      return `ReflectMap (${ScalarType[field.mapKey]}, ${ScalarType[field.scalar]})`;
+  }
+}
+function scalarTypeDescription(scalar4) {
+  switch (scalar4) {
+    case ScalarType.STRING:
+      return "string";
+    case ScalarType.BOOL:
+      return "boolean";
+    case ScalarType.INT64:
+    case ScalarType.SINT64:
+    case ScalarType.SFIXED64:
+      return "bigint (int64)";
+    case ScalarType.UINT64:
+    case ScalarType.FIXED64:
+      return "bigint (uint64)";
+    case ScalarType.BYTES:
+      return "Uint8Array";
+    case ScalarType.DOUBLE:
+      return "number (float64)";
+    case ScalarType.FLOAT:
+      return "number (float32)";
+    case ScalarType.FIXED32:
+    case ScalarType.UINT32:
+      return "number (uint32)";
+    case ScalarType.INT32:
+    case ScalarType.SFIXED32:
+    case ScalarType.SINT32:
+      return "number (int32)";
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect.js
+function reflect(messageDesc2, message, check2 = true) {
+  return new ReflectMessageImpl(messageDesc2, message, check2);
+}
+var messageSortedFields = /* @__PURE__ */ new WeakMap();
+var ReflectMessageImpl = class {
+  get sortedFields() {
+    const cached2 = messageSortedFields.get(this.desc);
+    if (cached2) {
+      return cached2;
+    }
+    const sortedFields = this.desc.fields.concat().sort((a, b) => a.number - b.number);
+    messageSortedFields.set(this.desc, sortedFields);
+    return sortedFields;
+  }
+  constructor(messageDesc2, message, check2 = true) {
+    this.lists = /* @__PURE__ */ new Map();
+    this.maps = /* @__PURE__ */ new Map();
+    this.check = check2;
+    this.desc = messageDesc2;
+    this.message = this[unsafeLocal] = message !== null && message !== void 0 ? message : create(messageDesc2);
+    this.fields = messageDesc2.fields;
+    this.oneofs = messageDesc2.oneofs;
+    this.members = messageDesc2.members;
+  }
+  findNumber(number4) {
+    if (!this._fieldsByNumber) {
+      this._fieldsByNumber = new Map(this.desc.fields.map((f) => [f.number, f]));
+    }
+    return this._fieldsByNumber.get(number4);
+  }
+  oneofCase(oneof) {
+    assertOwn(this.message, oneof);
+    return unsafeOneofCase(this.message, oneof);
+  }
+  isSet(field) {
+    assertOwn(this.message, field);
+    return unsafeIsSet(this.message, field);
+  }
+  clear(field) {
+    assertOwn(this.message, field);
+    unsafeClear(this.message, field);
+  }
+  get(field) {
+    assertOwn(this.message, field);
+    const value = unsafeGet(this.message, field);
+    switch (field.fieldKind) {
+      case "list":
+        let list3 = this.lists.get(field);
+        if (!list3 || list3[unsafeLocal] !== value) {
+          this.lists.set(
+            field,
+            // biome-ignore lint/suspicious/noAssignInExpressions: no
+            list3 = new ReflectListImpl(field, value, this.check)
+          );
+        }
+        return list3;
+      case "map":
+        let map2 = this.maps.get(field);
+        if (!map2 || map2[unsafeLocal] !== value) {
+          this.maps.set(
+            field,
+            // biome-ignore lint/suspicious/noAssignInExpressions: no
+            map2 = new ReflectMapImpl(field, value, this.check)
+          );
+        }
+        return map2;
+      case "message":
+        return messageToReflect(field, value, this.check);
+      case "scalar":
+        return value === void 0 ? scalarZeroValue(field.scalar, false) : longToReflect(field, value);
+      case "enum":
+        return value !== null && value !== void 0 ? value : field.enum.values[0].number;
+    }
+  }
+  set(field, value) {
+    assertOwn(this.message, field);
+    if (this.check) {
+      const err3 = checkField(field, value);
+      if (err3) {
+        throw err3;
+      }
+    }
+    let local;
+    if (field.fieldKind == "message") {
+      local = messageToLocal(field, value);
+    } else if (isReflectMap(value) || isReflectList(value)) {
+      local = value[unsafeLocal];
+    } else {
+      local = longToLocal(field, value);
+    }
+    unsafeSet(this.message, field, local);
+  }
+  getUnknown() {
+    return this.message.$unknown;
+  }
+  setUnknown(value) {
+    this.message.$unknown = value;
+  }
+};
+function assertOwn(owner2, member) {
+  if (member.parent.typeName !== owner2.$typeName) {
+    throw new FieldError(member, `cannot use ${member.toString()} with message ${owner2.$typeName}`, "ForeignFieldError");
+  }
+}
+var ReflectListImpl = class {
+  field() {
+    return this._field;
+  }
+  get size() {
+    return this._arr.length;
+  }
+  constructor(field, unsafeInput, check2) {
+    this._field = field;
+    this._arr = this[unsafeLocal] = unsafeInput;
+    this.check = check2;
+  }
+  get(index) {
+    const item = this._arr[index];
+    return item === void 0 ? void 0 : listItemToReflect(this._field, item, this.check);
+  }
+  set(index, item) {
+    if (index < 0 || index >= this._arr.length) {
+      throw new FieldError(this._field, `list item #${index + 1}: out of range`);
+    }
+    if (this.check) {
+      const err3 = checkListItem(this._field, index, item);
+      if (err3) {
+        throw err3;
+      }
+    }
+    this._arr[index] = listItemToLocal(this._field, item);
+  }
+  add(item) {
+    if (this.check) {
+      const err3 = checkListItem(this._field, this._arr.length, item);
+      if (err3) {
+        throw err3;
+      }
+    }
+    this._arr.push(listItemToLocal(this._field, item));
+    return void 0;
+  }
+  clear() {
+    this._arr.splice(0, this._arr.length);
+  }
+  [Symbol.iterator]() {
+    return this.values();
+  }
+  keys() {
+    return this._arr.keys();
+  }
+  *values() {
+    for (const item of this._arr) {
+      yield listItemToReflect(this._field, item, this.check);
+    }
+  }
+  *entries() {
+    for (let i3 = 0; i3 < this._arr.length; i3++) {
+      yield [i3, listItemToReflect(this._field, this._arr[i3], this.check)];
+    }
+  }
+};
+var ReflectMapImpl = class {
+  constructor(field, unsafeInput, check2 = true) {
+    this.obj = this[unsafeLocal] = unsafeInput !== null && unsafeInput !== void 0 ? unsafeInput : {};
+    this.check = check2;
+    this._field = field;
+  }
+  field() {
+    return this._field;
+  }
+  set(key, value) {
+    if (this.check) {
+      const err3 = checkMapEntry(this._field, key, value);
+      if (err3) {
+        throw err3;
+      }
+    }
+    setOwn(this.obj, mapKeyToLocal(key), mapValueToLocal(this._field, value));
+    return this;
+  }
+  delete(key) {
+    const k = mapKeyToLocal(key);
+    const has = Object.prototype.hasOwnProperty.call(this.obj, k);
+    if (has) {
+      delete this.obj[k];
+    }
+    return has;
+  }
+  clear() {
+    for (const key of Object.keys(this.obj)) {
+      delete this.obj[key];
+    }
+  }
+  get(key) {
+    let val = getOwn(this.obj, mapKeyToLocal(key));
+    if (val !== void 0) {
+      val = mapValueToReflect(this._field, val, this.check);
+    }
+    return val;
+  }
+  has(key) {
+    return Object.prototype.hasOwnProperty.call(this.obj, mapKeyToLocal(key));
+  }
+  *keys() {
+    for (const objKey of Object.keys(this.obj)) {
+      yield mapKeyToReflect(objKey, this._field.mapKey);
+    }
+  }
+  *entries() {
+    for (const objEntry of Object.entries(this.obj)) {
+      yield [
+        mapKeyToReflect(objEntry[0], this._field.mapKey),
+        mapValueToReflect(this._field, objEntry[1], this.check)
+      ];
+    }
+  }
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+  get size() {
+    return Object.keys(this.obj).length;
+  }
+  *values() {
+    for (const val of Object.values(this.obj)) {
+      yield mapValueToReflect(this._field, val, this.check);
+    }
+  }
+  forEach(callbackfn, thisArg) {
+    for (const mapEntry of this.entries()) {
+      callbackfn.call(thisArg, mapEntry[1], mapEntry[0], this);
+    }
+  }
+};
+function messageToLocal(field, value) {
+  if (!isReflectMessage(value)) {
+    return value;
+  }
+  if (isWrapper(value.message) && !field.oneof && field.fieldKind == "message") {
+    return value.message.value;
+  }
+  if (value.desc.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value") {
+    return wktStructToLocal(value.message);
+  }
+  return value.message;
+}
+function messageToReflect(field, value, check2) {
+  if (value !== void 0) {
+    if (isWrapperDesc(field.message) && !field.oneof && field.fieldKind == "message") {
+      value = {
+        $typeName: field.message.typeName,
+        value: longToReflect(field.message.fields[0], value)
+      };
+    } else if (field.message.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value" && isObject(value)) {
+      value = wktStructToReflect(value);
+    }
+  }
+  return new ReflectMessageImpl(field.message, value, check2);
+}
+function listItemToLocal(field, value) {
+  if (field.listKind == "message") {
+    return messageToLocal(field, value);
+  }
+  return longToLocal(field, value);
+}
+function listItemToReflect(field, value, check2) {
+  if (field.listKind == "message") {
+    return messageToReflect(field, value, check2);
+  }
+  return longToReflect(field, value);
+}
+function mapValueToLocal(field, value) {
+  if (field.mapKind == "message") {
+    return messageToLocal(field, value);
+  }
+  return longToLocal(field, value);
+}
+function mapValueToReflect(field, value, check2) {
+  if (field.mapKind == "message") {
+    return messageToReflect(field, value, check2);
+  }
+  return value;
+}
+function mapKeyToLocal(key) {
+  return typeof key == "string" || typeof key == "number" ? key : String(key);
+}
+function mapKeyToReflect(key, type) {
+  switch (type) {
+    case ScalarType.STRING:
+      return key;
+    case ScalarType.INT32:
+    case ScalarType.FIXED32:
+    case ScalarType.UINT32:
+    case ScalarType.SFIXED32:
+    case ScalarType.SINT32: {
+      const n = Number.parseInt(key);
+      if (Number.isFinite(n)) {
+        return n;
+      }
+      break;
+    }
+    case ScalarType.BOOL:
+      switch (key) {
+        case "true":
+          return true;
+        case "false":
+          return false;
+      }
+      break;
+    case ScalarType.UINT64:
+    case ScalarType.FIXED64:
+      try {
+        return protoInt64.uParse(key);
+      } catch (_a5) {
+      }
+      break;
+    default:
+      try {
+        return protoInt64.parse(key);
+      } catch (_b3) {
+      }
+      break;
+  }
+  return key;
+}
+function longToReflect(field, value) {
+  switch (field.scalar) {
+    case ScalarType.INT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.SINT64:
+      if ("longAsString" in field && field.longAsString && typeof value == "string") {
+        value = protoInt64.parse(value);
+      }
+      break;
+    case ScalarType.FIXED64:
+    case ScalarType.UINT64:
+      if ("longAsString" in field && field.longAsString && typeof value == "string") {
+        value = protoInt64.uParse(value);
+      }
+      break;
+  }
+  return value;
+}
+function longToLocal(field, value) {
+  switch (field.scalar) {
+    case ScalarType.INT64:
+    case ScalarType.SFIXED64:
+    case ScalarType.SINT64:
+      if ("longAsString" in field && field.longAsString) {
+        value = String(value);
+      } else if (typeof value == "string" || typeof value == "number") {
+        value = protoInt64.parse(value);
+      }
+      break;
+    case ScalarType.FIXED64:
+    case ScalarType.UINT64:
+      if ("longAsString" in field && field.longAsString) {
+        value = String(value);
+      } else if (typeof value == "string" || typeof value == "number") {
+        value = protoInt64.uParse(value);
+      }
+      break;
+  }
+  return value;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/message.js
+function messageDesc(file2, path2, ...paths2) {
+  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file2.messages[path2]);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/enum.js
+function enumDesc(file2, path2, ...paths2) {
+  if (paths2.length == 0) {
+    return file2.enums[path2];
+  }
+  const e = paths2.pop();
+  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file2.messages[path2]).nestedEnums[e];
+}
+function tsEnum(desc) {
+  const enumObject = {};
+  for (const value of desc.values) {
+    enumObject[value.localName] = value.number;
+    enumObject[value.number] = value.localName;
+  }
+  return enumObject;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/descriptor_pb.js
+var file_google_protobuf_descriptor = /* @__PURE__ */ boot({ "name": "google/protobuf/descriptor.proto", "package": "google.protobuf", "messageType": [{ "name": "FileDescriptorSet", "field": [{ "name": "file", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.FileDescriptorProto" }], "extensionRange": [{ "start": 536e6, "end": 536000001 }] }, { "name": "FileDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "package", "number": 2, "type": 9, "label": 1 }, { "name": "dependency", "number": 3, "type": 9, "label": 3 }, { "name": "public_dependency", "number": 10, "type": 5, "label": 3 }, { "name": "weak_dependency", "number": 11, "type": 5, "label": 3 }, { "name": "option_dependency", "number": 15, "type": 9, "label": 3 }, { "name": "message_type", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto" }, { "name": "enum_type", "number": 5, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto" }, { "name": "service", "number": 6, "type": 11, "label": 3, "typeName": ".google.protobuf.ServiceDescriptorProto" }, { "name": "extension", "number": 7, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "options", "number": 8, "type": 11, "label": 1, "typeName": ".google.protobuf.FileOptions" }, { "name": "source_code_info", "number": 9, "type": 11, "label": 1, "typeName": ".google.protobuf.SourceCodeInfo" }, { "name": "syntax", "number": 12, "type": 9, "label": 1 }, { "name": "edition", "number": 14, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }] }, { "name": "DescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "field", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "extension", "number": 6, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "nested_type", "number": 3, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto" }, { "name": "enum_type", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto" }, { "name": "extension_range", "number": 5, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto.ExtensionRange" }, { "name": "oneof_decl", "number": 8, "type": 11, "label": 3, "typeName": ".google.protobuf.OneofDescriptorProto" }, { "name": "options", "number": 7, "type": 11, "label": 1, "typeName": ".google.protobuf.MessageOptions" }, { "name": "reserved_range", "number": 9, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto.ReservedRange" }, { "name": "reserved_name", "number": 10, "type": 9, "label": 3 }, { "name": "visibility", "number": 11, "type": 14, "label": 1, "typeName": ".google.protobuf.SymbolVisibility" }], "nestedType": [{ "name": "ExtensionRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.ExtensionRangeOptions" }] }, { "name": "ReservedRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }] }] }, { "name": "ExtensionRangeOptions", "field": [{ "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }, { "name": "declaration", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.ExtensionRangeOptions.Declaration", "options": { "retention": 2 } }, { "name": "features", "number": 50, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "verification", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.ExtensionRangeOptions.VerificationState", "defaultValue": "UNVERIFIED", "options": { "retention": 2 } }], "nestedType": [{ "name": "Declaration", "field": [{ "name": "number", "number": 1, "type": 5, "label": 1 }, { "name": "full_name", "number": 2, "type": 9, "label": 1 }, { "name": "type", "number": 3, "type": 9, "label": 1 }, { "name": "reserved", "number": 5, "type": 8, "label": 1 }, { "name": "repeated", "number": 6, "type": 8, "label": 1 }] }], "enumType": [{ "name": "VerificationState", "value": [{ "name": "DECLARATION", "number": 0 }, { "name": "UNVERIFIED", "number": 1 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "FieldDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "number", "number": 3, "type": 5, "label": 1 }, { "name": "label", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldDescriptorProto.Label" }, { "name": "type", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldDescriptorProto.Type" }, { "name": "type_name", "number": 6, "type": 9, "label": 1 }, { "name": "extendee", "number": 2, "type": 9, "label": 1 }, { "name": "default_value", "number": 7, "type": 9, "label": 1 }, { "name": "oneof_index", "number": 9, "type": 5, "label": 1 }, { "name": "json_name", "number": 10, "type": 9, "label": 1 }, { "name": "options", "number": 8, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions" }, { "name": "proto3_optional", "number": 17, "type": 8, "label": 1 }], "enumType": [{ "name": "Type", "value": [{ "name": "TYPE_DOUBLE", "number": 1 }, { "name": "TYPE_FLOAT", "number": 2 }, { "name": "TYPE_INT64", "number": 3 }, { "name": "TYPE_UINT64", "number": 4 }, { "name": "TYPE_INT32", "number": 5 }, { "name": "TYPE_FIXED64", "number": 6 }, { "name": "TYPE_FIXED32", "number": 7 }, { "name": "TYPE_BOOL", "number": 8 }, { "name": "TYPE_STRING", "number": 9 }, { "name": "TYPE_GROUP", "number": 10 }, { "name": "TYPE_MESSAGE", "number": 11 }, { "name": "TYPE_BYTES", "number": 12 }, { "name": "TYPE_UINT32", "number": 13 }, { "name": "TYPE_ENUM", "number": 14 }, { "name": "TYPE_SFIXED32", "number": 15 }, { "name": "TYPE_SFIXED64", "number": 16 }, { "name": "TYPE_SINT32", "number": 17 }, { "name": "TYPE_SINT64", "number": 18 }] }, { "name": "Label", "value": [{ "name": "LABEL_OPTIONAL", "number": 1 }, { "name": "LABEL_REPEATED", "number": 3 }, { "name": "LABEL_REQUIRED", "number": 2 }] }] }, { "name": "OneofDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "options", "number": 2, "type": 11, "label": 1, "typeName": ".google.protobuf.OneofOptions" }] }, { "name": "EnumDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "value", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumValueDescriptorProto" }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.EnumOptions" }, { "name": "reserved_range", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto.EnumReservedRange" }, { "name": "reserved_name", "number": 5, "type": 9, "label": 3 }, { "name": "visibility", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.SymbolVisibility" }], "nestedType": [{ "name": "EnumReservedRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }] }] }, { "name": "EnumValueDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "number", "number": 2, "type": 5, "label": 1 }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.EnumValueOptions" }] }, { "name": "ServiceDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "method", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.MethodDescriptorProto" }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.ServiceOptions" }] }, { "name": "MethodDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "input_type", "number": 2, "type": 9, "label": 1 }, { "name": "output_type", "number": 3, "type": 9, "label": 1 }, { "name": "options", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.MethodOptions" }, { "name": "client_streaming", "number": 5, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "server_streaming", "number": 6, "type": 8, "label": 1, "defaultValue": "false" }] }, { "name": "FileOptions", "field": [{ "name": "java_package", "number": 1, "type": 9, "label": 1 }, { "name": "java_outer_classname", "number": 8, "type": 9, "label": 1 }, { "name": "java_multiple_files", "number": 10, "type": 8, "label": 1, "defaultValue": "false", "options": {} }, { "name": "java_generate_equals_and_hash", "number": 20, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "java_string_check_utf8", "number": 27, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "optimize_for", "number": 9, "type": 14, "label": 1, "typeName": ".google.protobuf.FileOptions.OptimizeMode", "defaultValue": "SPEED" }, { "name": "go_package", "number": 11, "type": 9, "label": 1 }, { "name": "cc_generic_services", "number": 16, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "java_generic_services", "number": 17, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "py_generic_services", "number": 18, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 23, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "cc_enable_arenas", "number": 31, "type": 8, "label": 1, "defaultValue": "true", "options": {} }, { "name": "objc_class_prefix", "number": 36, "type": 9, "label": 1 }, { "name": "csharp_namespace", "number": 37, "type": 9, "label": 1 }, { "name": "swift_prefix", "number": 39, "type": 9, "label": 1 }, { "name": "php_class_prefix", "number": 40, "type": 9, "label": 1 }, { "name": "php_namespace", "number": 41, "type": 9, "label": 1 }, { "name": "php_metadata_namespace", "number": 44, "type": 9, "label": 1 }, { "name": "ruby_package", "number": 45, "type": 9, "label": 1 }, { "name": "features", "number": 50, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "enumType": [{ "name": "OptimizeMode", "value": [{ "name": "SPEED", "number": 1 }, { "name": "CODE_SIZE", "number": 2 }, { "name": "LITE_RUNTIME", "number": 3 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "MessageOptions", "field": [{ "name": "message_set_wire_format", "number": 1, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "no_standard_descriptor_accessor", "number": 2, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "map_entry", "number": 7, "type": 8, "label": 1 }, { "name": "deprecated_legacy_json_field_conflicts", "number": 11, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "features", "number": 12, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "FieldOptions", "field": [{ "name": "ctype", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.CType", "defaultValue": "STRING" }, { "name": "packed", "number": 2, "type": 8, "label": 1 }, { "name": "jstype", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.JSType", "defaultValue": "JS_NORMAL" }, { "name": "lazy", "number": 5, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "unverified_lazy", "number": 15, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "weak", "number": 10, "type": 8, "label": 1, "defaultValue": "false", "options": { "deprecated": true } }, { "name": "debug_redact", "number": 16, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "retention", "number": 17, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.OptionRetention" }, { "name": "targets", "number": 19, "type": 14, "label": 3, "typeName": ".google.protobuf.FieldOptions.OptionTargetType" }, { "name": "edition_defaults", "number": 20, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldOptions.EditionDefault" }, { "name": "features", "number": 21, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "feature_support", "number": 22, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions.FeatureSupport" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "nestedType": [{ "name": "EditionDefault", "field": [{ "name": "edition", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "value", "number": 2, "type": 9, "label": 1 }] }, { "name": "FeatureSupport", "field": [{ "name": "edition_introduced", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "edition_deprecated", "number": 2, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "deprecation_warning", "number": 3, "type": 9, "label": 1 }, { "name": "edition_removed", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "removal_error", "number": 5, "type": 9, "label": 1 }] }], "enumType": [{ "name": "CType", "value": [{ "name": "STRING", "number": 0 }, { "name": "CORD", "number": 1 }, { "name": "STRING_PIECE", "number": 2 }] }, { "name": "JSType", "value": [{ "name": "JS_NORMAL", "number": 0 }, { "name": "JS_STRING", "number": 1 }, { "name": "JS_NUMBER", "number": 2 }] }, { "name": "OptionRetention", "value": [{ "name": "RETENTION_UNKNOWN", "number": 0 }, { "name": "RETENTION_RUNTIME", "number": 1 }, { "name": "RETENTION_SOURCE", "number": 2 }] }, { "name": "OptionTargetType", "value": [{ "name": "TARGET_TYPE_UNKNOWN", "number": 0 }, { "name": "TARGET_TYPE_FILE", "number": 1 }, { "name": "TARGET_TYPE_EXTENSION_RANGE", "number": 2 }, { "name": "TARGET_TYPE_MESSAGE", "number": 3 }, { "name": "TARGET_TYPE_FIELD", "number": 4 }, { "name": "TARGET_TYPE_ONEOF", "number": 5 }, { "name": "TARGET_TYPE_ENUM", "number": 6 }, { "name": "TARGET_TYPE_ENUM_ENTRY", "number": 7 }, { "name": "TARGET_TYPE_SERVICE", "number": 8 }, { "name": "TARGET_TYPE_METHOD", "number": 9 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "OneofOptions", "field": [{ "name": "features", "number": 1, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "EnumOptions", "field": [{ "name": "allow_alias", "number": 2, "type": 8, "label": 1 }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated_legacy_json_field_conflicts", "number": 6, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "features", "number": 7, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "EnumValueOptions", "field": [{ "name": "deprecated", "number": 1, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "features", "number": 2, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "debug_redact", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "feature_support", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions.FeatureSupport" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "ServiceOptions", "field": [{ "name": "features", "number": 34, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "deprecated", "number": 33, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "MethodOptions", "field": [{ "name": "deprecated", "number": 33, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "idempotency_level", "number": 34, "type": 14, "label": 1, "typeName": ".google.protobuf.MethodOptions.IdempotencyLevel", "defaultValue": "IDEMPOTENCY_UNKNOWN" }, { "name": "features", "number": 35, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "enumType": [{ "name": "IdempotencyLevel", "value": [{ "name": "IDEMPOTENCY_UNKNOWN", "number": 0 }, { "name": "NO_SIDE_EFFECTS", "number": 1 }, { "name": "IDEMPOTENT", "number": 2 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "UninterpretedOption", "field": [{ "name": "name", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption.NamePart" }, { "name": "identifier_value", "number": 3, "type": 9, "label": 1 }, { "name": "positive_int_value", "number": 4, "type": 4, "label": 1 }, { "name": "negative_int_value", "number": 5, "type": 3, "label": 1 }, { "name": "double_value", "number": 6, "type": 1, "label": 1 }, { "name": "string_value", "number": 7, "type": 12, "label": 1 }, { "name": "aggregate_value", "number": 8, "type": 9, "label": 1 }], "nestedType": [{ "name": "NamePart", "field": [{ "name": "name_part", "number": 1, "type": 9, "label": 2 }, { "name": "is_extension", "number": 2, "type": 8, "label": 2 }] }] }, { "name": "FeatureSet", "field": [{ "name": "field_presence", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.FieldPresence", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "EXPLICIT", "edition": 900 }, { "value": "IMPLICIT", "edition": 999 }, { "value": "EXPLICIT", "edition": 1e3 }] } }, { "name": "enum_type", "number": 2, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.EnumType", "options": { "retention": 1, "targets": [6, 1], "editionDefaults": [{ "value": "CLOSED", "edition": 900 }, { "value": "OPEN", "edition": 999 }] } }, { "name": "repeated_field_encoding", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.RepeatedFieldEncoding", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "EXPANDED", "edition": 900 }, { "value": "PACKED", "edition": 999 }] } }, { "name": "utf8_validation", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.Utf8Validation", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "NONE", "edition": 900 }, { "value": "VERIFY", "edition": 999 }] } }, { "name": "message_encoding", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.MessageEncoding", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "LENGTH_PREFIXED", "edition": 900 }] } }, { "name": "json_format", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.JsonFormat", "options": { "retention": 1, "targets": [3, 6, 1], "editionDefaults": [{ "value": "LEGACY_BEST_EFFORT", "edition": 900 }, { "value": "ALLOW", "edition": 999 }] } }, { "name": "enforce_naming_style", "number": 7, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.EnforceNamingStyle", "options": { "retention": 2, "targets": [1, 2, 3, 4, 5, 6, 7, 8, 9], "editionDefaults": [{ "value": "STYLE_LEGACY", "edition": 900 }, { "value": "STYLE2024", "edition": 1001 }, { "value": "STYLE2026", "edition": 1002 }] } }, { "name": "default_symbol_visibility", "number": 8, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility", "options": { "retention": 2, "targets": [1], "editionDefaults": [{ "value": "EXPORT_ALL", "edition": 900 }, { "value": "EXPORT_TOP_LEVEL", "edition": 1001 }, { "value": "STRICT", "edition": 1002 }] } }, { "name": "enforce_proto_limits", "number": 9, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits", "options": { "retention": 2, "targets": [6, 3, 4, 5], "editionDefaults": [{ "value": "LEGACY_NO_EXPLICIT_LIMITS", "edition": 900 }, { "value": "PROTO_LIMITS2026", "edition": 1002 }] } }], "nestedType": [{ "name": "VisibilityFeature", "enumType": [{ "name": "DefaultSymbolVisibility", "value": [{ "name": "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN", "number": 0 }, { "name": "EXPORT_ALL", "number": 1 }, { "name": "EXPORT_TOP_LEVEL", "number": 2 }, { "name": "LOCAL_ALL", "number": 3 }, { "name": "STRICT", "number": 4 }] }] }, { "name": "ProtoLimitsFeature", "enumType": [{ "name": "EnforceProtoLimits", "value": [{ "name": "PROTO_LIMITS_UNKNOWN", "number": 0 }, { "name": "LEGACY_NO_EXPLICIT_LIMITS", "number": 1 }, { "name": "PROTO_LIMITS2026", "number": 2 }] }] }], "enumType": [{ "name": "FieldPresence", "value": [{ "name": "FIELD_PRESENCE_UNKNOWN", "number": 0 }, { "name": "EXPLICIT", "number": 1 }, { "name": "IMPLICIT", "number": 2 }, { "name": "LEGACY_REQUIRED", "number": 3 }] }, { "name": "EnumType", "value": [{ "name": "ENUM_TYPE_UNKNOWN", "number": 0 }, { "name": "OPEN", "number": 1 }, { "name": "CLOSED", "number": 2 }] }, { "name": "RepeatedFieldEncoding", "value": [{ "name": "REPEATED_FIELD_ENCODING_UNKNOWN", "number": 0 }, { "name": "PACKED", "number": 1 }, { "name": "EXPANDED", "number": 2 }] }, { "name": "Utf8Validation", "value": [{ "name": "UTF8_VALIDATION_UNKNOWN", "number": 0 }, { "name": "VERIFY", "number": 2 }, { "name": "NONE", "number": 3 }] }, { "name": "MessageEncoding", "value": [{ "name": "MESSAGE_ENCODING_UNKNOWN", "number": 0 }, { "name": "LENGTH_PREFIXED", "number": 1 }, { "name": "DELIMITED", "number": 2 }] }, { "name": "JsonFormat", "value": [{ "name": "JSON_FORMAT_UNKNOWN", "number": 0 }, { "name": "ALLOW", "number": 1 }, { "name": "LEGACY_BEST_EFFORT", "number": 2 }] }, { "name": "EnforceNamingStyle", "value": [{ "name": "ENFORCE_NAMING_STYLE_UNKNOWN", "number": 0 }, { "name": "STYLE2024", "number": 1 }, { "name": "STYLE_LEGACY", "number": 2 }, { "name": "STYLE2026", "number": 3 }] }], "extensionRange": [{ "start": 1e3, "end": 9995 }, { "start": 9995, "end": 1e4 }, { "start": 1e4, "end": 10001 }] }, { "name": "FeatureSetDefaults", "field": [{ "name": "defaults", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault" }, { "name": "minimum_edition", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "maximum_edition", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }], "nestedType": [{ "name": "FeatureSetEditionDefault", "field": [{ "name": "edition", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "overridable_features", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "fixed_features", "number": 5, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }] }] }, { "name": "SourceCodeInfo", "field": [{ "name": "location", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.SourceCodeInfo.Location" }], "nestedType": [{ "name": "Location", "field": [{ "name": "path", "number": 1, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "span", "number": 2, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "leading_comments", "number": 3, "type": 9, "label": 1 }, { "name": "trailing_comments", "number": 4, "type": 9, "label": 1 }, { "name": "leading_detached_comments", "number": 6, "type": 9, "label": 3 }] }], "extensionRange": [{ "start": 536e6, "end": 536000001 }] }, { "name": "GeneratedCodeInfo", "field": [{ "name": "annotation", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.GeneratedCodeInfo.Annotation" }], "nestedType": [{ "name": "Annotation", "field": [{ "name": "path", "number": 1, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "source_file", "number": 2, "type": 9, "label": 1 }, { "name": "begin", "number": 3, "type": 5, "label": 1 }, { "name": "end", "number": 4, "type": 5, "label": 1 }, { "name": "semantic", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.GeneratedCodeInfo.Annotation.Semantic" }], "enumType": [{ "name": "Semantic", "value": [{ "name": "NONE", "number": 0 }, { "name": "SET", "number": 1 }, { "name": "ALIAS", "number": 2 }] }] }] }], "enumType": [{ "name": "Edition", "value": [{ "name": "EDITION_UNKNOWN", "number": 0 }, { "name": "EDITION_LEGACY", "number": 900 }, { "name": "EDITION_PROTO2", "number": 998 }, { "name": "EDITION_PROTO3", "number": 999 }, { "name": "EDITION_2023", "number": 1e3 }, { "name": "EDITION_2024", "number": 1001 }, { "name": "EDITION_2026", "number": 1002 }, { "name": "EDITION_UNSTABLE", "number": 9999 }, { "name": "EDITION_1_TEST_ONLY", "number": 1 }, { "name": "EDITION_2_TEST_ONLY", "number": 2 }, { "name": "EDITION_99997_TEST_ONLY", "number": 99997 }, { "name": "EDITION_99998_TEST_ONLY", "number": 99998 }, { "name": "EDITION_99999_TEST_ONLY", "number": 99999 }, { "name": "EDITION_MAX", "number": 2147483647 }] }, { "name": "SymbolVisibility", "value": [{ "name": "VISIBILITY_UNSET", "number": 0 }, { "name": "VISIBILITY_LOCAL", "number": 1 }, { "name": "VISIBILITY_EXPORT", "number": 2 }] }] });
+var FileDescriptorProtoSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_descriptor, 1);
+var ExtensionRangeOptions_VerificationState;
+(function(ExtensionRangeOptions_VerificationState2) {
+  ExtensionRangeOptions_VerificationState2[ExtensionRangeOptions_VerificationState2["DECLARATION"] = 0] = "DECLARATION";
+  ExtensionRangeOptions_VerificationState2[ExtensionRangeOptions_VerificationState2["UNVERIFIED"] = 1] = "UNVERIFIED";
+})(ExtensionRangeOptions_VerificationState || (ExtensionRangeOptions_VerificationState = {}));
+var FieldDescriptorProto_Type;
+(function(FieldDescriptorProto_Type2) {
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["DOUBLE"] = 1] = "DOUBLE";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FLOAT"] = 2] = "FLOAT";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["INT64"] = 3] = "INT64";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["UINT64"] = 4] = "UINT64";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["INT32"] = 5] = "INT32";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FIXED64"] = 6] = "FIXED64";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FIXED32"] = 7] = "FIXED32";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["BOOL"] = 8] = "BOOL";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["STRING"] = 9] = "STRING";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["GROUP"] = 10] = "GROUP";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["MESSAGE"] = 11] = "MESSAGE";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["BYTES"] = 12] = "BYTES";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["UINT32"] = 13] = "UINT32";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["ENUM"] = 14] = "ENUM";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SFIXED32"] = 15] = "SFIXED32";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SFIXED64"] = 16] = "SFIXED64";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SINT32"] = 17] = "SINT32";
+  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SINT64"] = 18] = "SINT64";
+})(FieldDescriptorProto_Type || (FieldDescriptorProto_Type = {}));
+var FieldDescriptorProto_Label;
+(function(FieldDescriptorProto_Label2) {
+  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["OPTIONAL"] = 1] = "OPTIONAL";
+  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["REPEATED"] = 3] = "REPEATED";
+  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["REQUIRED"] = 2] = "REQUIRED";
+})(FieldDescriptorProto_Label || (FieldDescriptorProto_Label = {}));
+var FileOptions_OptimizeMode;
+(function(FileOptions_OptimizeMode2) {
+  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["SPEED"] = 1] = "SPEED";
+  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["CODE_SIZE"] = 2] = "CODE_SIZE";
+  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["LITE_RUNTIME"] = 3] = "LITE_RUNTIME";
+})(FileOptions_OptimizeMode || (FileOptions_OptimizeMode = {}));
+var FieldOptions_CType;
+(function(FieldOptions_CType2) {
+  FieldOptions_CType2[FieldOptions_CType2["STRING"] = 0] = "STRING";
+  FieldOptions_CType2[FieldOptions_CType2["CORD"] = 1] = "CORD";
+  FieldOptions_CType2[FieldOptions_CType2["STRING_PIECE"] = 2] = "STRING_PIECE";
+})(FieldOptions_CType || (FieldOptions_CType = {}));
+var FieldOptions_JSType;
+(function(FieldOptions_JSType2) {
+  FieldOptions_JSType2[FieldOptions_JSType2["JS_NORMAL"] = 0] = "JS_NORMAL";
+  FieldOptions_JSType2[FieldOptions_JSType2["JS_STRING"] = 1] = "JS_STRING";
+  FieldOptions_JSType2[FieldOptions_JSType2["JS_NUMBER"] = 2] = "JS_NUMBER";
+})(FieldOptions_JSType || (FieldOptions_JSType = {}));
+var FieldOptions_OptionRetention;
+(function(FieldOptions_OptionRetention2) {
+  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_UNKNOWN"] = 0] = "RETENTION_UNKNOWN";
+  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_RUNTIME"] = 1] = "RETENTION_RUNTIME";
+  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_SOURCE"] = 2] = "RETENTION_SOURCE";
+})(FieldOptions_OptionRetention || (FieldOptions_OptionRetention = {}));
+var FieldOptions_OptionTargetType;
+(function(FieldOptions_OptionTargetType2) {
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_UNKNOWN"] = 0] = "TARGET_TYPE_UNKNOWN";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_FILE"] = 1] = "TARGET_TYPE_FILE";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_EXTENSION_RANGE"] = 2] = "TARGET_TYPE_EXTENSION_RANGE";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_MESSAGE"] = 3] = "TARGET_TYPE_MESSAGE";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_FIELD"] = 4] = "TARGET_TYPE_FIELD";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ONEOF"] = 5] = "TARGET_TYPE_ONEOF";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ENUM"] = 6] = "TARGET_TYPE_ENUM";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ENUM_ENTRY"] = 7] = "TARGET_TYPE_ENUM_ENTRY";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_SERVICE"] = 8] = "TARGET_TYPE_SERVICE";
+  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_METHOD"] = 9] = "TARGET_TYPE_METHOD";
+})(FieldOptions_OptionTargetType || (FieldOptions_OptionTargetType = {}));
+var MethodOptions_IdempotencyLevel;
+(function(MethodOptions_IdempotencyLevel2) {
+  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["IDEMPOTENCY_UNKNOWN"] = 0] = "IDEMPOTENCY_UNKNOWN";
+  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["NO_SIDE_EFFECTS"] = 1] = "NO_SIDE_EFFECTS";
+  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["IDEMPOTENT"] = 2] = "IDEMPOTENT";
+})(MethodOptions_IdempotencyLevel || (MethodOptions_IdempotencyLevel = {}));
+var FeatureSet_VisibilityFeature_DefaultSymbolVisibility;
+(function(FeatureSet_VisibilityFeature_DefaultSymbolVisibility2) {
+  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["DEFAULT_SYMBOL_VISIBILITY_UNKNOWN"] = 0] = "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN";
+  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["EXPORT_ALL"] = 1] = "EXPORT_ALL";
+  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["EXPORT_TOP_LEVEL"] = 2] = "EXPORT_TOP_LEVEL";
+  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["LOCAL_ALL"] = 3] = "LOCAL_ALL";
+  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["STRICT"] = 4] = "STRICT";
+})(FeatureSet_VisibilityFeature_DefaultSymbolVisibility || (FeatureSet_VisibilityFeature_DefaultSymbolVisibility = {}));
+var FeatureSet_ProtoLimitsFeature_EnforceProtoLimits;
+(function(FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2) {
+  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["PROTO_LIMITS_UNKNOWN"] = 0] = "PROTO_LIMITS_UNKNOWN";
+  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["LEGACY_NO_EXPLICIT_LIMITS"] = 1] = "LEGACY_NO_EXPLICIT_LIMITS";
+  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["PROTO_LIMITS2026"] = 2] = "PROTO_LIMITS2026";
+})(FeatureSet_ProtoLimitsFeature_EnforceProtoLimits || (FeatureSet_ProtoLimitsFeature_EnforceProtoLimits = {}));
+var FeatureSet_FieldPresence;
+(function(FeatureSet_FieldPresence2) {
+  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["FIELD_PRESENCE_UNKNOWN"] = 0] = "FIELD_PRESENCE_UNKNOWN";
+  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["EXPLICIT"] = 1] = "EXPLICIT";
+  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["IMPLICIT"] = 2] = "IMPLICIT";
+  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["LEGACY_REQUIRED"] = 3] = "LEGACY_REQUIRED";
+})(FeatureSet_FieldPresence || (FeatureSet_FieldPresence = {}));
+var FeatureSet_EnumType;
+(function(FeatureSet_EnumType2) {
+  FeatureSet_EnumType2[FeatureSet_EnumType2["ENUM_TYPE_UNKNOWN"] = 0] = "ENUM_TYPE_UNKNOWN";
+  FeatureSet_EnumType2[FeatureSet_EnumType2["OPEN"] = 1] = "OPEN";
+  FeatureSet_EnumType2[FeatureSet_EnumType2["CLOSED"] = 2] = "CLOSED";
+})(FeatureSet_EnumType || (FeatureSet_EnumType = {}));
+var FeatureSet_RepeatedFieldEncoding;
+(function(FeatureSet_RepeatedFieldEncoding2) {
+  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["REPEATED_FIELD_ENCODING_UNKNOWN"] = 0] = "REPEATED_FIELD_ENCODING_UNKNOWN";
+  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["PACKED"] = 1] = "PACKED";
+  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["EXPANDED"] = 2] = "EXPANDED";
+})(FeatureSet_RepeatedFieldEncoding || (FeatureSet_RepeatedFieldEncoding = {}));
+var FeatureSet_Utf8Validation;
+(function(FeatureSet_Utf8Validation2) {
+  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["UTF8_VALIDATION_UNKNOWN"] = 0] = "UTF8_VALIDATION_UNKNOWN";
+  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["VERIFY"] = 2] = "VERIFY";
+  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["NONE"] = 3] = "NONE";
+})(FeatureSet_Utf8Validation || (FeatureSet_Utf8Validation = {}));
+var FeatureSet_MessageEncoding;
+(function(FeatureSet_MessageEncoding2) {
+  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["MESSAGE_ENCODING_UNKNOWN"] = 0] = "MESSAGE_ENCODING_UNKNOWN";
+  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["LENGTH_PREFIXED"] = 1] = "LENGTH_PREFIXED";
+  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["DELIMITED"] = 2] = "DELIMITED";
+})(FeatureSet_MessageEncoding || (FeatureSet_MessageEncoding = {}));
+var FeatureSet_JsonFormat;
+(function(FeatureSet_JsonFormat2) {
+  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["JSON_FORMAT_UNKNOWN"] = 0] = "JSON_FORMAT_UNKNOWN";
+  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["ALLOW"] = 1] = "ALLOW";
+  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["LEGACY_BEST_EFFORT"] = 2] = "LEGACY_BEST_EFFORT";
+})(FeatureSet_JsonFormat || (FeatureSet_JsonFormat = {}));
+var FeatureSet_EnforceNamingStyle;
+(function(FeatureSet_EnforceNamingStyle2) {
+  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["ENFORCE_NAMING_STYLE_UNKNOWN"] = 0] = "ENFORCE_NAMING_STYLE_UNKNOWN";
+  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE2024"] = 1] = "STYLE2024";
+  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE_LEGACY"] = 2] = "STYLE_LEGACY";
+  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE2026"] = 3] = "STYLE2026";
+})(FeatureSet_EnforceNamingStyle || (FeatureSet_EnforceNamingStyle = {}));
+var GeneratedCodeInfo_Annotation_Semantic;
+(function(GeneratedCodeInfo_Annotation_Semantic2) {
+  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["NONE"] = 0] = "NONE";
+  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["SET"] = 1] = "SET";
+  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["ALIAS"] = 2] = "ALIAS";
+})(GeneratedCodeInfo_Annotation_Semantic || (GeneratedCodeInfo_Annotation_Semantic = {}));
+var Edition;
+(function(Edition2) {
+  Edition2[Edition2["EDITION_UNKNOWN"] = 0] = "EDITION_UNKNOWN";
+  Edition2[Edition2["EDITION_LEGACY"] = 900] = "EDITION_LEGACY";
+  Edition2[Edition2["EDITION_PROTO2"] = 998] = "EDITION_PROTO2";
+  Edition2[Edition2["EDITION_PROTO3"] = 999] = "EDITION_PROTO3";
+  Edition2[Edition2["EDITION_2023"] = 1e3] = "EDITION_2023";
+  Edition2[Edition2["EDITION_2024"] = 1001] = "EDITION_2024";
+  Edition2[Edition2["EDITION_2026"] = 1002] = "EDITION_2026";
+  Edition2[Edition2["EDITION_UNSTABLE"] = 9999] = "EDITION_UNSTABLE";
+  Edition2[Edition2["EDITION_1_TEST_ONLY"] = 1] = "EDITION_1_TEST_ONLY";
+  Edition2[Edition2["EDITION_2_TEST_ONLY"] = 2] = "EDITION_2_TEST_ONLY";
+  Edition2[Edition2["EDITION_99997_TEST_ONLY"] = 99997] = "EDITION_99997_TEST_ONLY";
+  Edition2[Edition2["EDITION_99998_TEST_ONLY"] = 99998] = "EDITION_99998_TEST_ONLY";
+  Edition2[Edition2["EDITION_99999_TEST_ONLY"] = 99999] = "EDITION_99999_TEST_ONLY";
+  Edition2[Edition2["EDITION_MAX"] = 2147483647] = "EDITION_MAX";
+})(Edition || (Edition = {}));
+var SymbolVisibility;
+(function(SymbolVisibility2) {
+  SymbolVisibility2[SymbolVisibility2["VISIBILITY_UNSET"] = 0] = "VISIBILITY_UNSET";
+  SymbolVisibility2[SymbolVisibility2["VISIBILITY_LOCAL"] = 1] = "VISIBILITY_LOCAL";
+  SymbolVisibility2[SymbolVisibility2["VISIBILITY_EXPORT"] = 2] = "VISIBILITY_EXPORT";
+})(SymbolVisibility || (SymbolVisibility = {}));
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/from-binary.js
+function makeReadContext(options2) {
+  return Object.assign(Object.assign({ readUnknownFields: true, recursionLimit: 100 }, options2), { depth: 0 });
+}
+function fromBinary(schema2, bytes, options2) {
+  const message = create(schema2);
+  compiledReader(schema2).read(message, new BinaryReader(bytes), makeReadContext(options2), bytes.byteLength);
+  return message;
+}
+var compiledReaders = /* @__PURE__ */ new WeakMap();
+function compiledReader(desc) {
+  let compiled = compiledReaders.get(desc);
+  if (compiled === void 0) {
+    compiled = compileMessage2(desc);
+  }
+  return compiled;
+}
+function compileMessage2(desc) {
+  const descString = String(desc);
+  const fieldReaders = /* @__PURE__ */ new Map();
+  const compiled = {
+    read: compileMessageReader(descString, fieldReaders),
+    readGroup: compileGroupReader(descString, fieldReaders)
+  };
+  compiledReaders.set(desc, compiled);
+  for (const field of desc.fields) {
+    fieldReaders.set(field.number, compileFieldReader(field));
+  }
+  return compiled;
+}
+function compileMessageReader(descString, fieldReaders) {
+  return (message, reader2, ctx, length) => {
+    var _a5;
+    if (++ctx.depth > ctx.recursionLimit) {
+      throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
+    }
+    const end2 = reader2.pos + length;
+    const unknownFields = (_a5 = message.$unknown) !== null && _a5 !== void 0 ? _a5 : [];
+    while (reader2.pos < end2) {
+      const [fieldNo, wireType] = reader2.tag();
+      const fieldReader = fieldReaders.get(fieldNo);
+      if (fieldReader === void 0) {
+        const data = reader2.skip(wireType, fieldNo, ctx.recursionLimit - ctx.depth);
+        if (ctx.readUnknownFields) {
+          unknownFields.push({ no: fieldNo, wireType, data });
+        }
+        continue;
+      }
+      fieldReader(message, reader2, ctx, wireType);
+    }
+    if (unknownFields.length > 0) {
+      message.$unknown = unknownFields;
+    }
+    ctx.depth--;
+  };
+}
+function compileGroupReader(descString, fieldReaders) {
+  return (message, reader2, ctx, fieldNo) => {
+    var _a5;
+    if (++ctx.depth > ctx.recursionLimit) {
+      throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
+    }
+    let recordFieldNo;
+    let wireType;
+    const unknownFields = (_a5 = message.$unknown) !== null && _a5 !== void 0 ? _a5 : [];
+    while (reader2.pos < reader2.len) {
+      [recordFieldNo, wireType] = reader2.tag();
+      if (wireType == WireType.EndGroup) {
+        break;
+      }
+      const fieldReader = fieldReaders.get(recordFieldNo);
+      if (fieldReader === void 0) {
+        const data = reader2.skip(wireType, recordFieldNo, ctx.recursionLimit - ctx.depth);
+        if (ctx.readUnknownFields) {
+          unknownFields.push({ no: recordFieldNo, wireType, data });
+        }
+        continue;
+      }
+      fieldReader(message, reader2, ctx, wireType);
+    }
+    if (wireType != WireType.EndGroup || recordFieldNo !== fieldNo) {
+      throw new Error("invalid end group tag");
+    }
+    if (unknownFields.length > 0) {
+      message.$unknown = unknownFields;
+    }
+    ctx.depth--;
+  };
+}
+function readField(message, reader2, field, wireType, ctx) {
+  compileFieldReader(field)(message[unsafeLocal], reader2, ctx, wireType);
+}
+function compileFieldReader(field) {
+  switch (field.fieldKind) {
+    case "scalar":
+      return compileScalarFieldReader(field);
+    case "enum":
+      return compileEnumFieldReader(field);
+    case "message":
+      return compileMessageFieldReader(field);
+    case "list":
+      return compileListFieldReader(field);
+    case "map":
+      return compileMapFieldReader(field);
+  }
+}
+function compileScalarFieldReader(field) {
+  const readScalar = compileScalarReader(field.scalar, field.utf8Validation, field.longAsString);
+  const localName2 = field.localName;
+  if (field.oneof) {
+    const oneofLocalName = field.oneof.localName;
+    return (message, reader2) => {
+      message[oneofLocalName] = {
+        case: localName2,
+        value: readScalar(reader2)
+      };
+    };
+  }
+  return (message, reader2) => {
+    message[localName2] = readScalar(reader2);
+  };
+}
+function compileEnumFieldReader(field) {
+  var _a5;
+  const localName2 = field.localName;
+  const oneofLocalName = (_a5 = field.oneof) === null || _a5 === void 0 ? void 0 : _a5.localName;
+  if (field.enum.open) {
+    if (oneofLocalName !== void 0) {
+      return (message, reader2) => {
+        message[oneofLocalName] = { case: localName2, value: reader2.int32() };
+      };
+    }
+    return (message, reader2) => {
+      message[localName2] = reader2.int32();
+    };
+  }
+  const values = field.enum.values;
+  const fieldNo = field.number;
+  return (message, reader2, ctx, wireType) => {
+    var _a6;
+    const val = reader2.int32();
+    if (values.some((v) => v.number === val)) {
+      if (oneofLocalName !== void 0) {
+        message[oneofLocalName] = { case: localName2, value: val };
+      } else {
+        message[localName2] = val;
+      }
+    } else if (ctx.readUnknownFields) {
+      const bytes = [];
+      varint32write(val, bytes);
+      const unknownFields = (_a6 = message.$unknown) !== null && _a6 !== void 0 ? _a6 : [];
+      unknownFields.push({
+        no: fieldNo,
+        wireType,
+        data: new Uint8Array(bytes)
+      });
+      message.$unknown = unknownFields;
+    }
+  };
+}
+function compileMessageFieldReader(field) {
+  const localName2 = field.localName;
+  const { toMessage, toLocal } = localMessageMapper(field);
+  const readChild = compileChildReader(field);
+  if (field.oneof) {
+    const oneofLocalName = field.oneof.localName;
+    return (message, reader2, ctx) => {
+      const oneof = message[oneofLocalName];
+      const child4 = toMessage(oneof.case === localName2 ? oneof.value : void 0);
+      readChild(child4, reader2, ctx);
+      message[oneofLocalName] = { case: localName2, value: toLocal(child4) };
+    };
+  }
+  return (message, reader2, ctx) => {
+    const child4 = toMessage(message[localName2]);
+    readChild(child4, reader2, ctx);
+    message[localName2] = toLocal(child4);
+  };
+}
+function compileChildReader(field) {
+  const compiledChild = compiledReader(field.message);
+  if (field.delimitedEncoding) {
+    const fieldNo = field.number;
+    return (child4, reader2, ctx) => compiledChild.readGroup(child4, reader2, ctx, fieldNo);
+  }
+  return (child4, reader2, ctx) => compiledChild.read(child4, reader2, ctx, reader2.uint32());
+}
+function compileListFieldReader(field) {
+  const localName2 = field.localName;
+  if (field.listKind == "message") {
+    const { toMessage, toLocal } = localMessageMapper(field);
+    const readChild = compileChildReader(field);
+    return (message, reader2, ctx) => {
+      const child4 = toMessage(void 0);
+      readChild(child4, reader2, ctx);
+      message[localName2].push(toLocal(child4));
+    };
+  }
+  const scalarType = field.listKind == "enum" ? ScalarType.INT32 : field.scalar;
+  const longAsString = field.listKind == "scalar" ? field.longAsString : false;
+  const readScalar = compileScalarReader(scalarType, field.utf8Validation, longAsString);
+  const packedPossible = scalarType != ScalarType.STRING && scalarType != ScalarType.BYTES;
+  return (message, reader2, ctx, wireType) => {
+    const items2 = message[localName2];
+    if (wireType == WireType.LengthDelimited && packedPossible) {
+      const end2 = reader2.uint32() + reader2.pos;
+      while (reader2.pos < end2) {
+        items2.push(readScalar(reader2));
+      }
+    } else {
+      items2.push(readScalar(reader2));
+    }
+  };
+}
+function compileMapFieldReader(field) {
+  const localName2 = field.localName;
+  const readKey = compileScalarReader(field.mapKey, field.utf8Validation, false);
+  const keyZero = scalarZeroValue(field.mapKey, false);
+  let readValue;
+  let valueDefault;
+  switch (field.mapKind) {
+    case "scalar": {
+      const scalar4 = field.scalar;
+      const readScalar = compileScalarReader(scalar4, field.utf8Validation, false);
+      readValue = (reader2) => readScalar(reader2);
+      if (scalar4 == ScalarType.BYTES) {
+        valueDefault = () => new Uint8Array(0);
+      } else {
+        const zero = scalarZeroValue(scalar4, false);
+        valueDefault = () => zero;
+      }
+      break;
+    }
+    case "enum": {
+      const zero = field.enum.values[0].number;
+      readValue = (reader2) => reader2.int32();
+      valueDefault = () => zero;
+      break;
+    }
+    case "message": {
+      const { toMessage, toLocal } = localMessageMapper(field);
+      const readChild = compiledReader(field.message).read;
+      readValue = (reader2, ctx, existing) => {
+        const child4 = toMessage(existing);
+        readChild(child4, reader2, ctx, reader2.uint32());
+        return toLocal(child4);
+      };
+      valueDefault = () => toLocal(toMessage(void 0));
+      break;
+    }
+  }
+  return (message, reader2, ctx) => {
+    const record12 = message[localName2];
+    let key;
+    let val;
+    const len = reader2.uint32();
+    const end2 = reader2.pos + len;
+    while (reader2.pos < end2) {
+      const [fieldNo, wireType] = reader2.tag();
+      switch (fieldNo) {
+        case 1:
+          key = readKey(reader2);
+          break;
+        case 2:
+          val = readValue(reader2, ctx, val);
+          break;
+        default:
+          reader2.skip(wireType, fieldNo, ctx.recursionLimit - ctx.depth);
+      }
+    }
+    if (key === void 0) {
+      key = keyZero;
+    }
+    if (val === void 0) {
+      val = valueDefault();
+    }
+    setOwn(record12, key, val);
+  };
+}
+function compileScalarReader(type, utf8Validation, longAsString) {
+  switch (type) {
+    case ScalarType.STRING:
+      return (reader2) => reader2.string(utf8Validation);
+    case ScalarType.BOOL:
+      return (reader2) => reader2.bool();
+    case ScalarType.DOUBLE:
+      return (reader2) => reader2.double();
+    case ScalarType.FLOAT:
+      return (reader2) => reader2.float();
+    case ScalarType.INT32:
+      return (reader2) => reader2.int32();
+    case ScalarType.INT64:
+      if (longAsString) {
+        return (reader2) => String(reader2.int64());
+      }
+      return (reader2) => reader2.int64();
+    case ScalarType.UINT64:
+      if (longAsString) {
+        return (reader2) => String(reader2.uint64());
+      }
+      return (reader2) => reader2.uint64();
+    case ScalarType.FIXED64:
+      if (longAsString) {
+        return (reader2) => String(reader2.fixed64());
+      }
+      return (reader2) => reader2.fixed64();
+    case ScalarType.BYTES:
+      return (reader2) => reader2.bytes();
+    case ScalarType.FIXED32:
+      return (reader2) => reader2.fixed32();
+    case ScalarType.SFIXED32:
+      return (reader2) => reader2.sfixed32();
+    case ScalarType.SFIXED64:
+      if (longAsString) {
+        return (reader2) => String(reader2.sfixed64());
+      }
+      return (reader2) => reader2.sfixed64();
+    case ScalarType.SINT64:
+      if (longAsString) {
+        return (reader2) => String(reader2.sint64());
+      }
+      return (reader2) => reader2.sint64();
+    case ScalarType.UINT32:
+      return (reader2) => reader2.uint32();
+    case ScalarType.SINT32:
+      return (reader2) => reader2.sint32();
+  }
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/file.js
+function fileDesc(b64, imports) {
+  var _a5;
+  const root = fromBinary(FileDescriptorProtoSchema, base64Decode(b64));
+  root.messageType.forEach(restoreJsonNames);
+  root.dependency = (_a5 = imports === null || imports === void 0 ? void 0 : imports.map((f) => f.proto.name)) !== null && _a5 !== void 0 ? _a5 : [];
+  const reg = createEmbeddedFileRegistry(root, (protoFileName) => imports === null || imports === void 0 ? void 0 : imports.find((f) => f.proto.name === protoFileName));
+  return reg.getFile(root.name);
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/service.js
+function serviceDesc(file2, path2, ...paths2) {
+  if (paths2.length > 0) {
+    throw new Error();
+  }
+  return file2.services[path2];
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/any_pb.js
+var file_google_protobuf_any = /* @__PURE__ */ fileDesc("Chlnb29nbGUvcHJvdG9idWYvYW55LnByb3RvEg9nb29nbGUucHJvdG9idWYiJgoDQW55EhAKCHR5cGVfdXJsGAEgASgJEg0KBXZhbHVlGAIgASgMQnYKE2NvbS5nb29nbGUucHJvdG9idWZCCEFueVByb3RvUAFaLGdvb2dsZS5nb2xhbmcub3JnL3Byb3RvYnVmL3R5cGVzL2tub3duL2FueXBiogIDR1BCqgIeR29vZ2xlLlByb3RvYnVmLldlbGxLbm93blR5cGVzYgZwcm90bzM");
+var AnySchema = /* @__PURE__ */ messageDesc(file_google_protobuf_any, 0);
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/any.js
+function anyPack(schema2, message, into) {
+  let ret = false;
+  if (!into) {
+    into = create(AnySchema);
+    ret = true;
+  }
+  into.value = toBinary(schema2, message);
+  into.typeUrl = typeNameToUrl(message.$typeName);
+  return ret ? into : void 0;
+}
+function anyIs(any2, descOrTypeName) {
+  if (any2.typeUrl === "") {
+    return false;
+  }
+  const want = typeof descOrTypeName == "string" ? descOrTypeName : descOrTypeName.typeName;
+  const got = typeUrlToName(any2.typeUrl);
+  return want === got;
+}
+function anyUnpack(any2, registryOrMessageDesc) {
+  if (any2.typeUrl === "") {
+    return void 0;
+  }
+  const desc = registryOrMessageDesc.kind == "message" ? registryOrMessageDesc : registryOrMessageDesc.getMessage(typeUrlToName(any2.typeUrl));
+  if (!desc || !anyIs(any2, desc)) {
+    return void 0;
+  }
+  return fromBinary(desc, any2.value);
+}
+function typeNameToUrl(name) {
+  return `type.googleapis.com/${name}`;
+}
+function typeUrlToName(url2) {
+  const slash = url2.lastIndexOf("/");
+  const name = slash >= 0 ? url2.substring(slash + 1) : url2;
+  if (!name.length) {
+    throw new Error(`invalid type url: ${url2}`);
+  }
+  return name;
+}
+
+// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/struct_pb.js
+var file_google_protobuf_struct = /* @__PURE__ */ fileDesc("Chxnb29nbGUvcHJvdG9idWYvc3RydWN0LnByb3RvEg9nb29nbGUucHJvdG9idWYihAEKBlN0cnVjdBIzCgZmaWVsZHMYASADKAsyIy5nb29nbGUucHJvdG9idWYuU3RydWN0LkZpZWxkc0VudHJ5GkUKC0ZpZWxkc0VudHJ5EgsKA2tleRgBIAEoCRIlCgV2YWx1ZRgCIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZToCOAEi6gEKBVZhbHVlEjAKCm51bGxfdmFsdWUYASABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSAASFgoMbnVtYmVyX3ZhbHVlGAIgASgBSAASFgoMc3RyaW5nX3ZhbHVlGAMgASgJSAASFAoKYm9vbF92YWx1ZRgEIAEoCEgAEi8KDHN0cnVjdF92YWx1ZRgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIABIwCgpsaXN0X3ZhbHVlGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZUgAQgYKBGtpbmQiMwoJTGlzdFZhbHVlEiYKBnZhbHVlcxgBIAMoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSobCglOdWxsVmFsdWUSDgoKTlVMTF9WQUxVRRAAQn8KE2NvbS5nb29nbGUucHJvdG9idWZCC1N0cnVjdFByb3RvUAFaL2dvb2dsZS5nb2xhbmcub3JnL3Byb3RvYnVmL3R5cGVzL2tub3duL3N0cnVjdHBi+AEBogIDR1BCqgIeR29vZ2xlLlByb3RvYnVmLldlbGxLbm93blR5cGVzYgZwcm90bzM");
+var StructSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 0);
+var ValueSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 1);
+var ListValueSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 2);
+var NullValue;
+(function(NullValue2) {
+  NullValue2[NullValue2["NULL_VALUE"] = 0] = "NULL_VALUE";
+})(NullValue || (NullValue = {}));
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_scene_pb.js
+var file_luming_studio_v1_whiteboard_scene = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2NlbmUucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi+wEKCkJvYXJkU2NlbmUSEAoIYm9hcmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSGwoOYm9hcmRfcmV2aXNpb24YAyABKARIAIgBARIxCgdvYmplY3RzGAQgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRItCgZhY2Nlc3MYBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQWNjZXNzEjoKDWN1c3RvbV9jb2xvcnMYBiABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3VzdG9tQ29sb3JzQhEKD19ib2FyZF9yZXZpc2lvbiIjChFCb2FyZEN1c3RvbUNvbG9ycxIOCgZjb2xvcnMYASADKAkiMAoLQm9hcmRBY2Nlc3MSEAoIY2FuX2VkaXQYASABKAgSDwoHdHJhc2hlZBgCIAEoCCLJBAoOT2JqZWN0TWV0YWRhdGESEQoJb2JqZWN0X2lkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSLAoIZ2VvbWV0cnkYBCABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eh0KEGdlb21ldHJ5X3ZlcnNpb24YBSABKARIAYgBARIcCg9wYXlsb2FkX3ZlcnNpb24YBiABKARIAogBARIOCgZsb2NrZWQYByABKAgSFgoJcGFyZW50X2lkGAggASgJSAOIAQESFQoIZ3JvdXBfaWQYCSABKAlIBIgBARI2CgphcHBlYXJhbmNlGAogASgLMiIubHVtaW5nLnN0dWRpby52MS5PYmplY3RBcHBlYXJhbmNlEjAKBXNoYXBlGAsgASgLMh8ubHVtaW5nLnN0dWRpby52MS5TaGFwZUdlb21ldHJ5SAASNAoHc2VjdGlvbhgMIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2VjdGlvbkdlb21ldHJ5SAASLAoDaW5rGA0gASgLMh0ubHVtaW5nLnN0dWRpby52MS5JbmtHZW9tZXRyeUgAEjgKCWNvbm5lY3RvchgOIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yR2VvbWV0cnlIAEIRCg9nZW9tZXRyeV9kZXRhaWxCEwoRX2dlb21ldHJ5X3ZlcnNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkIMCgpfcGFyZW50X2lkQgsKCV9ncm91cF9pZCJRCghHZW9tZXRyeRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhAKCHJvdGF0aW9uGAUgASgBIh0KBVBvaW50EgkKAXgYASABKAESCQoBeRgCIAEoASKaAQoQT2JqZWN0QXBwZWFyYW5jZRIRCgRmaWxsGAEgASgJSACIAQESEwoGc3Ryb2tlGAIgASgJSAGIAQESGQoMc3Ryb2tlX3dpZHRoGAMgASgBSAKIAQESDgoGZGFzaGVkGAQgASgIEg4KBmhvbGxvdxgFIAEoCEIHCgVfZmlsbEIJCgdfc3Ryb2tlQg8KDV9zdHJva2Vfd2lkdGgiIAoNU2hhcGVHZW9tZXRyeRIPCgdvdXRsaW5lGAEgASgJIiYKD1NlY3Rpb25HZW9tZXRyeRITCgt0cmFuc3BhcmVudBgBIAEoCCIcCgtJbmtHZW9tZXRyeRINCgV3aWR0aBgBIAEoASLxAgoRQ29ubmVjdG9yR2VvbWV0cnkSMgoFc3RhcnQYASABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckVuZHBvaW50EjAKA2VuZBgCIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yRW5kcG9pbnQSJgoFYmVuZHMYAyADKAsyFy5sdW1pbmcuc3R1ZGlvLnYxLlBvaW50EjcKDnJlbGF0aXZlX2JlbmRzGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5SZWxhdGl2ZUJlbmRzEi0KDGxhYmVsX29mZnNldBgFIAEoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQSMwoKc3RhcnRfaGVhZBgGIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZBIxCghlbmRfaGVhZBgHIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZCJ2ChFDb25uZWN0b3JFbmRwb2ludBImCgVwb2ludBgBIAEoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQSOQoKYXR0YWNobWVudBgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yQXR0YWNobWVudCJXChNDb25uZWN0b3JBdHRhY2htZW50EhEKCW9iamVjdF9pZBgBIAEoCRItCgRwb3J0GAIgASgOMh8ubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JQb3J0IlAKDVJlbGF0aXZlQmVuZHMSLgoKZmlyc3RfYXhpcxgBIAEoDjIaLmx1bWluZy5zdHVkaW8udjEuQmVuZEF4aXMSDwoHb2Zmc2V0cxgCIAMoASqVAQoNQ29ubmVjdG9yUG9ydBIeChpDT05ORUNUT1JfUE9SVF9VTlNQRUNJRklFRBAAEhYKEkNPTk5FQ1RPUl9QT1JUX1RPUBABEhkKFUNPTk5FQ1RPUl9QT1JUX0JPVFRPTRACEhcKE0NPTk5FQ1RPUl9QT1JUX0xFRlQQAxIYChRDT05ORUNUT1JfUE9SVF9SSUdIVBAEKn0KDUNvbm5lY3RvckhlYWQSHgoaQ09OTkVDVE9SX0hFQURfVU5TUEVDSUZJRUQQABIXChNDT05ORUNUT1JfSEVBRF9OT05FEAESGAoUQ09OTkVDVE9SX0hFQURfQVJST1cQAhIZChVDT05ORUNUT1JfSEVBRF9DSVJDTEUQAypXCghCZW5kQXhpcxIZChVCRU5EX0FYSVNfVU5TUEVDSUZJRUQQABIYChRCRU5EX0FYSVNfSE9SSVpPTlRBTBABEhYKEkJFTkRfQVhJU19WRVJUSUNBTBACYgZwcm90bzM");
+var BoardSceneSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_scene, 0);
+var ObjectMetadataSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_scene, 3);
+var ConnectorPortSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 0);
+var ConnectorPort = /* @__PURE__ */ tsEnum(ConnectorPortSchema);
+var ConnectorHeadSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 1);
+var ConnectorHead = /* @__PURE__ */ tsEnum(ConnectorHeadSchema);
+var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 2);
+var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
+var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKdBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIzCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkQgIYAUgAEi0KBHRvZG8YBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QYXlsb2FkSAASLwoFdGFibGUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZEgAEi8KBWltYWdlGAcgASgLMh4ubHVtaW5nLnN0dWRpby52MS5JbWFnZVBheWxvYWRIABIvCgV2aWRlbxgIIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVmlkZW9QYXlsb2FkSAASLQoEbGluaxgJIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTGlua1BheWxvYWRIABIzCgdzdGlja2VyGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TdGlja2VyUGF5bG9hZEgAEisKA2luaxgLIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuSW5rUGF5bG9hZEgAEjcKCWV4dGVuc2lvbhgMIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXh0ZW5zaW9uUGF5bG9hZEgAEisKA3N2ZxgNIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuU3ZnUGF5bG9hZEgAQgYKBGJvZHlCEgoQX3BheWxvYWRfdmVyc2lvbiL1AQoLVGV4dFBheWxvYWQSDAoEdGV4dBgBIAEoCRISCgVjb2xvchgCIAEoCUgAiAEBEhgKC2ZvbnRfZmFtaWx5GAMgASgJSAGIAQESFgoJZm9udF9zaXplGAQgASgBSAKIAQESLgoFYWxpZ24YBSABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLlRleHRBbGlnbm1lbnQSEQoEYm9sZBgGIAEoCEgDiAEBEhMKBml0YWxpYxgHIAEoCEgEiAEBQggKBl9jb2xvckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljImkKD0RvY3VtZW50UGF5bG9hZBINCgV0aXRsZRgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoDRIvCgZibG9ja3MYAyADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkRvY3VtZW50QmxvY2siswEKDURvY3VtZW50QmxvY2sSEAoIYmxvY2tfaWQYASABKAkSDAoEdHlwZRgCIAEoCRImCgVwcm9wcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoHY29udGVudBgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIxCghjaGlsZHJlbhgFIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKlAQoMRW1iZWRQYXlsb2FkEhIKBXRpdGxlGAEgASgJSACIAQESEQoEaHRtbBgCIAEoCUgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgCiAEBEiUKBXN0YXRlGAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlOgIYAUIICgZfdGl0bGVCBwoFX2h0bWxCEgoQX3NvdXJjZV9yZXZpc2lvbiIcCgpTdmdQYXlsb2FkEg4KBnNvdXJjZRgBIAEoCSJHCgtUb2RvUGF5bG9hZBINCgV0aXRsZRgBIAEoCRIpCgVpdGVtcxgCIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0l0ZW0ibwoIVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg8KB2NoZWNrZWQYAyABKAgSMwoKc291cmNlX3JlZhgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuVG9kb1NvdXJjZVJlZiKuAQoNVG9kb1NvdXJjZVJlZhIVCghib2FyZF9pZBgBIAEoCUgAiAEBEhEKCW9iamVjdF9pZBgCIAEoCRIVCghibG9ja19pZBgDIAEoCUgBiAEBEhQKB2l0ZW1faWQYBCABKAlIAogBARIUCgd2ZXJzaW9uGAUgASgESAOIAQFCCwoJX2JvYXJkX2lkQgsKCV9ibG9ja19pZEIKCghfaXRlbV9pZEIKCghfdmVyc2lvbiJVCgxUYWJsZVBheWxvYWQSEQoEdGV4dBgBIAEoCUgAiAEBEikKBGdyaWQYAiABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlR3JpZEIHCgVfdGV4dCKNAQoJVGFibGVHcmlkEigKBHJvd3MYASADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUm93Eg8KB3Jvd19pZHMYAiADKAkSEgoKY29sdW1uX2lkcxgDIAMoCRIVCg1jb2x1bW5fd2lkdGhzGAQgAygBEhEKBGhlYWQYBSABKAhIAIgBAUIHCgVfaGVhZCI2CghUYWJsZVJvdxIqCgVjZWxscxgBIAMoCzIbLmx1bWluZy5zdHVkaW8udjEuVGFibGVDZWxsIn4KCVRhYmxlQ2VsbBIOCgR0ZXh0GAEgASgJSAASEAoGbnVtYmVyGAIgASgBSAASFAoKYm9vbF92YWx1ZRgDIAEoCEgAEjAKCm51bGxfdmFsdWUYBCABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSABCBwoFdmFsdWUiogEKDEltYWdlUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARIRCgRocmVmGAIgASgJSAGIAQESKQoEY3JvcBgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgEIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplQgYKBF9zcmNCBwoFX2hyZWYiLwoJSW1hZ2VDcm9wEgwKBHpvb20YASABKAESCQoBeBgCIAEoARIJCgF5GAMgASgBIioKCUltYWdlU2l6ZRINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0iSAoMVmlkZW9QYXlsb2FkEhAKA3NyYxgBIAEoCUgAiAEBEhMKBnBvc3RlchgCIAEoCUgBiAEBQgYKBF9zcmNCCQoHX3Bvc3RlciIpCgtMaW5rUGF5bG9hZBIRCgRocmVmGAEgASgJSACIAQFCBwoFX2hyZWYiXAoOU3RpY2tlclBheWxvYWQSFwoKc3RpY2tlcl9pZBgBIAEoCUgAiAEBEhUKCGZhbGxiYWNrGAIgASgJSAGIAQFCDQoLX3N0aWNrZXJfaWRCCwoJX2ZhbGxiYWNrIjUKCklua1BheWxvYWQSJwoGcG9pbnRzGAEgAygLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludCIzChBFeHRlbnNpb25QYXlsb2FkEhEKCXNjaGVtYV9pZBgBIAEoCRIMCgRkYXRhGAIgASgMKn0KDVRleHRBbGlnbm1lbnQSHgoaVEVYVF9BTElHTk1FTlRfVU5TUEVDSUZJRUQQABIXChNURVhUX0FMSUdOTUVOVF9MRUZUEAESGQoVVEVYVF9BTElHTk1FTlRfQ0VOVEVSEAISGAoUVEVYVF9BTElHTk1FTlRfUklHSFQQA2IGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
+var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
+var TextPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 1);
+var DocumentPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 2);
+var TablePayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 9);
+var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_payload, 0);
+var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
+var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKDAQoeR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCW9iamVjdF9pZBgCIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhYKFF9jb252ZXJzaW9uX3JldmlzaW9uIoUCCh9HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlEhEKCW9iamVjdF9pZBgBIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAIgASgESACIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAMgASgESAGIAQESHAoPc291cmNlX3JldmlzaW9uGAQgASgESAKIAQESLQoFZW1iZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkVtYmVkUGF5bG9hZDoCGAFCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24idQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhkKCHNjcmlwdGVkGAUgASgIQgIYAUgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkieAoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIEhQKDHN2Z19wcmV2aWV3cxgDIAEoCCJlChBTdmdQcmV2aWV3VGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRIcCg9wYXlsb2FkX3ZlcnNpb24YAiABKARIAIgBARIMCgRlZGdlGAMgASgNQhIKEF9wYXlsb2FkX3ZlcnNpb24iXgoVR2V0U3ZnUHJldmlld3NSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1ByZXZpZXdUYXJnZXQibAoKU3ZnUHJldmlldxIRCglvYmplY3RfaWQYASABKAkSHAoPcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQESDAoEZWRnZRgDIAEoDRILCgNwbmcYBCABKAxCEgoQX3BheWxvYWRfdmVyc2lvbiJzChZHZXRTdmdQcmV2aWV3c1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEi4KCHByZXZpZXdzGAIgAygLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQcmV2aWV3EhcKD3Byb2Nlc3NlZF9jb3VudBgDIAEoDSKAAQoYR2V0T2JqZWN0UGF5bG9hZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCm9iamVjdF9pZHMYAiADKAkSIwoWbWF4X3BheWxvYWRfanNvbl9ieXRlcxgDIAEoDUgAiAEBQhkKF19tYXhfcGF5bG9hZF9qc29uX2J5dGVzIoIBChlHZXRPYmplY3RQYXlsb2Fkc1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEjYKB3Jlc3VsdHMYAiADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRSZXN1bHQSGwoTZGVmZXJyZWRfb2JqZWN0X2lkcxgDIAMoCSKpAQoTT2JqZWN0UGF5bG9hZFJlc3VsdBIRCglvYmplY3RfaWQYASABKAkSMgoHcGF5bG9hZBgCIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZEgAEkEKC3VuYXZhaWxhYmxlGAMgASgLMioubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVIAEIICgZyZXN1bHQiXAoYT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlEkAKBnJlYXNvbhgBIAEoDjIwLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uIpUBChJNb3ZlT2JqZWN0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIqCgVkZWx0YRgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuTW92ZURlbHRhEi0KB3RhcmdldHMYBCADKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVUYXJnZXQiIwoJTW92ZURlbHRhEgoKAmR4GAEgASgBEgoKAmR5GAIgASgBImUKCk1vdmVUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEiYKGWV4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiJIChNNb3ZlT2JqZWN0c1Jlc3BvbnNlEjEKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0ItsBCg5Db21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjAKB2FwcGxpZWQYAyABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVBcHBsaWVkSAASMgoIY29uZmxpY3QYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdEgAEjIKCHJlamVjdGVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0ZWRIAEIJCgdvdXRjb21lInAKC01vdmVBcHBsaWVkEhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESMQoHb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGFCEQoPX2JvYXJkX3JldmlzaW9uIssBCgxNb3ZlQ29uZmxpY3QSNAoGcmVhc29uGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RSZWFzb24SGwoOYm9hcmRfcmV2aXNpb24YAiABKARIAIgBARI5Cg9jdXJyZW50X29iamVjdHMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhEhoKEm1pc3Npbmdfb2JqZWN0X2lkcxgEIAMoCUIRCg9fYm9hcmRfcmV2aXNpb24iRQoMTW92ZVJlamVjdGVkEjUKBnJlYXNvbhgBIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGlvblJlYXNvbiJAChhHZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSKfAQoZR2V0Q29tbWFuZFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJBChlDb21tYW5kUmVjZWlwdE5vdFJlY29yZGVkEhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkq9AEKEUJvYXJkRXhwb3J0Rm9ybWF0EiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0pTT04QARIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1NWRxACEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfUE5HEAMSHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MEAQSGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9aSVAQBRInCh9CT0FSRF9FWFBPUlRfRk9STUFUX0hUTUxfU09VUkNFEAYaAggBKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy9AUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRKDAQoXR2V0Q29udmVydGVkRW1iZWRTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbnZlcnRlZEVtYmVkU291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZSIDiAIBEmMKDkdldFN2Z1ByZXZpZXdzEicubHVtaW5nLnN0dWRpby52MS5HZXRTdmdQcmV2aWV3c1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkdldFN2Z1ByZXZpZXdzUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
+var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 20);
+var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 26);
+var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
+var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
+var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
+var BoardExportRejectionReason = /* @__PURE__ */ tsEnum(BoardExportRejectionReasonSchema);
+var ObjectPayloadUnavailableReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 2);
+var ObjectPayloadUnavailableReason = /* @__PURE__ */ tsEnum(ObjectPayloadUnavailableReasonSchema);
+var MoveConflictReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 3);
+var MoveConflictReason = /* @__PURE__ */ tsEnum(MoveConflictReasonSchema);
+var MoveRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 4);
+var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
+var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
+var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQitAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEj0KDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlQgIYAUgAEjsKC2VtYmVkX3N0YXRlGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TYXZlRW1iZWRTdGF0ZUICGAFIABI5CgdzdGlja2VyGAsgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZWxlY3RTdGlja2VyQ29udGVudEgAEjAKBGNyb3AYDCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNyb3BCb2FyZEltYWdlSAASLwoEbGluaxgNIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuU2F2ZUJvYXJkTGlua0gAEjIKCnN2Z19zb3VyY2UYDyABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1BheWxvYWRIABJHChRjb252ZXJ0X2VtYmVkX3RvX3N2ZxgQIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29udmVydEVtYmVkVG9TdmdCAhgBSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0IrEBChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBOgIYAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbkIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIiwKDVNhdmVCb2FyZExpbmsSDQoFdGl0bGUYASABKAkSDAoEaHJlZhgCIAEoCSJ7ChBTYXZlVGFibGVDb250ZW50Ei0KBXRhYmxlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5UYWJsZVBheWxvYWQSOAoMd2lkdGhfY2hhbmdlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5UYWJsZVdpZHRoQ2hhbmdlIjkKEFRhYmxlV2lkdGhDaGFuZ2USFgoOZXhwZWN0ZWRfd2lkdGgYASABKAESDQoFd2lkdGgYAiABKAEidgoPU2F2ZUVtYmVkU291cmNlEg0KBXRpdGxlGAEgASgJEgwKBGh0bWwYAiABKAkSJQoYZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iOwoOU2F2ZUVtYmVkU3RhdGUSJQoFc3RhdGUYASABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWU6AhgBIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrfBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI4CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCxoCCAEypwYKEEJvYXJkRWRpdFNlcnZpY2USbAoRRWRpdEJvYXJkR2VvbWV0cnkSKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXNwb25zZRJsChFFZGl0T2JqZWN0Q29udGVudBIqLmx1bWluZy5zdHVkaW8udjEuRWRpdE9iamVjdENvbnRlbnRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlc3BvbnNlEmkKEEF0dGFjaEJvYXJkSW1hZ2USKS5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZEltYWdlUmVzcG9uc2USaQoQQXR0YWNoQm9hcmRWaWRlbxIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1JlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRKBAQoYVXBsb2FkQm9hcmREb2N1bWVudEltYWdlEjEubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRJpChBSZXZlcnNlQm9hcmRFZGl0EikubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEnIKE0dldEJvYXJkRWRpdFJlY2VpcHQSLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
+var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
+var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
+var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
+var BoardLayerDirection = /* @__PURE__ */ tsEnum(BoardLayerDirectionSchema);
+var BoardArrangePresetSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 2);
+var BoardArrangePreset = /* @__PURE__ */ tsEnum(BoardArrangePresetSchema);
+var BoardEditRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 3);
+var BoardEditRejectionReason = /* @__PURE__ */ tsEnum(BoardEditRejectionReasonSchema);
+var BoardEditService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_edits, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/board_suggestion_service_pb.js
+var file_luming_studio_v1_board_suggestion_service = /* @__PURE__ */ fileDesc("Ci9sdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3N1Z2dlc3Rpb25fc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChRCb2FyZFJldmlld1NlbGVjdGlvbhISCgpvYmplY3RfaWRzGAEgAygJIu0BCh5DcmVhdGVCb2FyZFJldmlld1NvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI7CglzZWxlY3Rpb24YAyABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUmV2aWV3U2VsZWN0aW9uSAASHAoSZmVlZGJhY2tfdGhyZWFkX2lkGAQgASgJSAASJAoXZXhwZWN0ZWRfYm9hcmRfcmV2aXNpb24YBSABKARIAYgBAUIICgZvcmlnaW5CGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uIrwCChFCb2FyZFJldmlld1NvdXJjZRIRCglzb3VyY2VfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSJAoXY2FwdHVyZWRfYm9hcmRfcmV2aXNpb24YAyABKARIAIgBARISCgpvYmplY3RfaWRzGAQgAygJEh8KEmZlZWRiYWNrX3RocmVhZF9pZBgFIAEoCUgBiAEBEjQKB3RhcmdldHMYBiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUmV2aWV3VGFyZ2V0EiMKFnRhcmdldHNfYm9hcmRfcmV2aXNpb24YByABKARIAogBAUIaChhfY2FwdHVyZWRfYm9hcmRfcmV2aXNpb25CFQoTX2ZlZWRiYWNrX3RocmVhZF9pZEIZChdfdGFyZ2V0c19ib2FyZF9yZXZpc2lvbiLIAQoRQm9hcmRSZXZpZXdUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEgwKBGtpbmQYAiABKAkSHQoQZ2VvbWV0cnlfdmVyc2lvbhgDIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgEIAEoBEgBiAEBEiwKCGdlb21ldHJ5GAUgASgLMhoubHVtaW5nLnN0dWRpby52MS5HZW9tZXRyeUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIlYKH0NyZWF0ZUJvYXJkUmV2aWV3U291cmNlUmVzcG9uc2USMwoGc291cmNlGAEgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJldmlld1NvdXJjZSKvAgoaQm9hcmRTdWdnZXN0aW9uT3B0aW9uSW5wdXQSEQoJb3B0aW9uX2lkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSAGIAQESPgoIZ2VvbWV0cnkYBCABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdEgAEj0KB2NvbnRlbnQYBSABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVxdWVzdEgAEj4KCm9wZXJhdGlvbnMYBiADKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbkVkaXRJbnB1dEIGCgRlZGl0Qg4KDF9kZXNjcmlwdGlvbiKhAQoYQm9hcmRTdWdnZXN0aW9uRWRpdElucHV0Ej4KCGdlb21ldHJ5GAEgASgLMioubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlcXVlc3RIABI9Cgdjb250ZW50GAIgASgLMioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3RIAEIGCgRlZGl0IqsBChxTdWJtaXRCb2FyZFN1Z2dlc3Rpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJc291cmNlX2lkGAMgASgJEhMKC29ic2VydmF0aW9uGAQgASgJEj0KB29wdGlvbnMYBSADKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbk9wdGlvbklucHV0ImMKFUJvYXJkU3VnZ2VzdGlvbk9wdGlvbhIRCglvcHRpb25faWQYASABKAkSDQoFbGFiZWwYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBAUIOCgxfZGVzY3JpcHRpb24i/gIKD0JvYXJkU3VnZ2VzdGlvbhITCgtwcm9wb3NhbF9pZBgBIAEoCRIRCglzb3VyY2VfaWQYAiABKAkSEwoLb2JzZXJ2YXRpb24YAyABKAkSHQoQcHJvcG9zYWxfdmVyc2lvbhgEIAEoBEgAiAEBEhkKEWV4cGlyZXNfYXRfbWlsbGlzGAUgASgEEjgKB29wdGlvbnMYBiADKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbk9wdGlvbhIfChJhY2NlcHRlZF9vcHRpb25faWQYByABKAlIAYgBARIkChdhY2NlcHRlZF9ib2FyZF9yZXZpc2lvbhgIIAEoBEgCiAEBEhAKCHJlamVjdGVkGAkgASgIEhkKEWFjdGl2ZV9vcHRpb25faWRzGAogAygJQhMKEV9wcm9wb3NhbF92ZXJzaW9uQhUKE19hY2NlcHRlZF9vcHRpb25faWRCGgoYX2FjY2VwdGVkX2JvYXJkX3JldmlzaW9uIlYKHVN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjUKCnN1Z2dlc3Rpb24YASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbiJ2ChtMaXN0Qm9hcmRTdWdnZXN0aW9uc1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSDQoFbGltaXQYAiABKA0SHwoSYmVmb3JlX3Byb3Bvc2FsX2lkGAMgASgJSACIAQFCFQoTX2JlZm9yZV9wcm9wb3NhbF9pZCKWAQocTGlzdEJvYXJkU3VnZ2VzdGlvbnNSZXNwb25zZRI0Cglwcm9wb3NhbHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbhIkChduZXh0X2JlZm9yZV9wcm9wb3NhbF9pZBgCIAEoCUgAiAEBQhoKGF9uZXh0X2JlZm9yZV9wcm9wb3NhbF9pZCKfAQodUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoLcHJvcG9zYWxfaWQYAiABKAkSEQoJb3B0aW9uX2lkGAMgASgJEiYKGWV4cGVjdGVkX3Byb3Bvc2FsX3ZlcnNpb24YBCABKARIAIgBAUIcChpfZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbiL2AQoWQm9hcmRTdWdnZXN0aW9uUHJldmlldxIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiLZAQoeUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjsKB3ByZXZpZXcYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvblByZXZpZXdIABI3Cghjb25mbGljdBgCIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0Q29uZmxpY3RIABI3CghyZWplY3RlZBgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVqZWN0ZWRIAEIICgZyZXN1bHQisgEKHEFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoLcHJvcG9zYWxfaWQYAiABKAkSEQoJb3B0aW9uX2lkGAMgASgJEiYKGWV4cGVjdGVkX3Byb3Bvc2FsX3ZlcnNpb24YBCABKARIAIgBARISCgpjb21tYW5kX2lkGAUgASgJQhwKGl9leHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uIlQKHUFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7gEKIUNob29zZUFnZW50Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCRIPCgd0YXNrX2lkGAMgASgJEhIKCmdlbmVyYXRpb24YBCABKAkSEgoKY29tbWFuZF9pZBgFIAEoCRITCgtwcm9wb3NhbF9pZBgGIAEoCRIRCglvcHRpb25faWQYByABKAkSJgoZZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbhgIIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uIlkKIkNob29zZUFnZW50Qm9hcmRTdWdnZXN0aW9uUmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdCKfAQocUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRITCgtwcm9wb3NhbF9pZBgCIAEoCRImChlleHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uGAMgASgESACIAQESEgoKY29tbWFuZF9pZBgEIAEoCUIcChpfZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbiJWCh1SZWplY3RCb2FyZFN1Z2dlc3Rpb25SZXNwb25zZRI1CgpzdWdnZXN0aW9uGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1Z2dlc3Rpb24yhAcKFkJvYXJkU3VnZ2VzdGlvblNlcnZpY2USfgoXQ3JlYXRlQm9hcmRSZXZpZXdTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmV2aWV3U291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXZpZXdTb3VyY2VSZXNwb25zZRJ4ChVTdWJtaXRCb2FyZFN1Z2dlc3Rpb24SLi5sdW1pbmcuc3R1ZGlvLnYxLlN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLlN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEnUKFExpc3RCb2FyZFN1Z2dlc3Rpb25zEi0ubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRTdWdnZXN0aW9uc1JlcXVlc3QaLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZFN1Z2dlc3Rpb25zUmVzcG9uc2USewoWUHJldmlld0JvYXJkU3VnZ2VzdGlvbhIvLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdCb2FyZFN1Z2dlc3Rpb25SZXNwb25zZRJ4ChVBY2NlcHRCb2FyZFN1Z2dlc3Rpb24SLi5sdW1pbmcuc3R1ZGlvLnYxLkFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEocBChpDaG9vc2VBZ2VudEJvYXJkU3VnZ2VzdGlvbhIzLmx1bWluZy5zdHVkaW8udjEuQ2hvb3NlQWdlbnRCb2FyZFN1Z2dlc3Rpb25SZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5DaG9vc2VBZ2VudEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEngKFVJlamVjdEJvYXJkU3VnZ2VzdGlvbhIuLmx1bWluZy5zdHVkaW8udjEuUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBovLmx1bWluZy5zdHVkaW8udjEuUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_edits, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
+var BoardSuggestionService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_suggestion_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/board_agent_write_service_pb.js
+var file_luming_studio_v1_board_agent_write_service = /* @__PURE__ */ fileDesc("CjBsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2FnZW50X3dyaXRlX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiuQEKGkFwcGx5QWdlbnRCb2FyZEVkaXRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEg8KB3Rhc2tfaWQYAyABKAkSEgoKZ2VuZXJhdGlvbhgEIAEoCRISCgpjb21tYW5kX2lkGAUgASgJEj4KCm9wZXJhdGlvbnMYBiADKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbkVkaXRJbnB1dCJrChtBcHBseUFnZW50Qm9hcmRFZGl0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdBIXCg9kZXRhaWxzX29taXR0ZWQYAiABKAgiYQofR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBI+CghvcmlnaW5hbBgBIAEoCzIsLmx1bWluZy5zdHVkaW8udjEuQXBwbHlBZ2VudEJvYXJkRWRpdFJlcXVlc3QicAogR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdBIXCg9kZXRhaWxzX29taXR0ZWQYAiABKAgykAIKFkJvYXJkQWdlbnRXcml0ZVNlcnZpY2UScgoTQXBwbHlBZ2VudEJvYXJkRWRpdBIsLmx1bWluZy5zdHVkaW8udjEuQXBwbHlBZ2VudEJvYXJkRWRpdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5QWdlbnRCb2FyZEVkaXRSZXNwb25zZRKBAQoYR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRBZ2VudEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRBZ2VudEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_suggestion_service, file_luming_studio_v1_whiteboard_edits]);
+var BoardAgentWriteService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_agent_write_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/board_archive_service_pb.js
+var file_luming_studio_v1_board_archive_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2FyY2hpdmVfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJdChNCb2FyZEFzc2V0UmVmZXJlbmNlEhAKCGFzc2V0X2lkGAEgASgJEgsKA3NyYxgCIAEoCRISCgptZWRpYV90eXBlGAMgASgJEhMKC2J5dGVfbGVuZ3RoGAQgASgNImgKFkxpc3RCb2FyZEFzc2V0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoGY3Vyc29yGAIgASgJSACIAQESEgoFbGltaXQYAyABKA1IAYgBAUIJCgdfY3Vyc29yQggKBl9saW1pdCJ6ChdMaXN0Qm9hcmRBc3NldHNSZXNwb25zZRI1CgZhc3NldHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQXNzZXRSZWZlcmVuY2USGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiUAoXSW1wb3J0Qm9hcmRBc3NldFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIPCgdjb250ZW50GAMgASgMIpcBChhJbXBvcnRCb2FyZEFzc2V0UmVzcG9uc2USNgoFYXNzZXQYASABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQXNzZXRSZWZlcmVuY2VIABI5CghyZWplY3RlZBgCIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRBc3NldFJlamVjdGlvbkgAQggKBnJlc3VsdCI9ChdEZWxldGVCb2FyZEFzc2V0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhc3NldF9pZBgCIAEoCSJyChhEZWxldGVCb2FyZEFzc2V0UmVzcG9uc2USEQoHcmVtb3ZlZBgBIAEoCUgAEjkKCHJlamVjdGVkGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFzc2V0UmVqZWN0aW9uSABCCAoGcmVzdWx0IlUKGkltcG9ydEJvYXJkQXJjaGl2ZVJlc3BvbnNlEjcKB3JlY2VpcHQYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWNlaXB0IqgBChRBcmNoaXZlSW1wb3J0UmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjMKCGltcG9ydGVkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5JbXBvcnRlZEJvYXJkSAASPAoIcmVqZWN0ZWQYAyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWplY3Rpb25IAEIJCgdvdXRjb21lIjAKDUltcG9ydGVkQm9hcmQSEAoIYm9hcmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiaQoWQXJjaGl2ZUltcG9ydFJlamVjdGlvbhI+CgZyZWFzb24YASABKA4yLi5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWplY3Rpb25SZWFzb24SDwoHbWVzc2FnZRgCIAEoCSI0Ch5HZXRBcmNoaXZlSW1wb3J0UmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSI1Ch9BcmNoaXZlSW1wb3J0UmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkisQEKH0dldEFyY2hpdmVJbXBvcnRSZWNlaXB0UmVzcG9uc2USOQoHcmVjZWlwdBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuQXJjaGl2ZUltcG9ydFJlY2VpcHRIABJJCgxub3RfcmVjb3JkZWQYAiABKAsyMS5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQqhwIKE0JvYXJkQXNzZXRSZWplY3Rpb24SJQohQk9BUkRfQVNTRVRfUkVKRUNUSU9OX1VOU1BFQ0lGSUVEEAASJwojQk9BUkRfQVNTRVRfUkVKRUNUSU9OX0lOVkFMSURfTUVESUEQARIjCh9CT0FSRF9BU1NFVF9SRUpFQ1RJT05fVE9PX0xBUkdFEAISKgomQk9BUkRfQVNTRVRfUkVKRUNUSU9OX0NPTU1BTkRfSURfUkVVU0UQAxIjCh9CT0FSRF9BU1NFVF9SRUpFQ1RJT05fTk9UX0ZPVU5EEAQSKgomQk9BUkRfQVNTRVRfUkVKRUNUSU9OX1JFRkVSRU5DRV9JTl9VU0UQBSqtAgocQXJjaGl2ZUltcG9ydFJlamVjdGlvblJlYXNvbhIvCitBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASMwovQVJDSElWRV9JTVBPUlRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0FSQ0hJVkUQARI3CjNBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1VQUE9SVEVEX1ZFUlNJT04QAhI4CjRBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOQ09NUEFUSUJMRV9DT05URU5UEAMSNAowQVJDSElWRV9JTVBPUlRfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy0wMKE0JvYXJkQXJjaGl2ZVNlcnZpY2USfgoXR2V0QXJjaGl2ZUltcG9ydFJlY2VpcHQSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEFyY2hpdmVJbXBvcnRSZWNlaXB0UmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0QXJjaGl2ZUltcG9ydFJlY2VpcHRSZXNwb25zZRJmCg9MaXN0Qm9hcmRBc3NldHMSKC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZEFzc2V0c1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZEFzc2V0c1Jlc3BvbnNlEmkKEEltcG9ydEJvYXJkQXNzZXQSKS5sdW1pbmcuc3R1ZGlvLnYxLkltcG9ydEJvYXJkQXNzZXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5JbXBvcnRCb2FyZEFzc2V0UmVzcG9uc2USaQoQRGVsZXRlQm9hcmRBc3NldBIpLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlQm9hcmRBc3NldFJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkQXNzZXRSZXNwb25zZWIGcHJvdG8z");
+var ImportBoardArchiveResponseSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_archive_service, 7);
+var BoardAssetRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_archive_service, 0);
+var BoardAssetRejection = /* @__PURE__ */ tsEnum(BoardAssetRejectionSchema);
+var ArchiveImportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_archive_service, 1);
+var ArchiveImportRejectionReason = /* @__PURE__ */ tsEnum(ArchiveImportRejectionReasonSchema);
+var BoardArchiveService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_archive_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ1dvcmtib29rU3VtbWFyeRITCgt3b3JrYm9va19pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeRITCgtkb2N1bWVudF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJVChZDYXRhbG9nRG9jdW1lbnRQcmV2aWV3EjsKBWxpbmVzGAEgAygLMiwubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZSJqChpDYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZRI+CgRraW5kGAEgASgOMjAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSDAoEdGV4dBgCIAEoCSJ4ChZDYXRhbG9nV29ya2Jvb2tQcmV2aWV3EhIKCnNoZWV0X25hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRI5CgRyb3dzGAMgAygLMisubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3Um93IisKGUNhdGFsb2dXb3JrYm9va1ByZXZpZXdSb3cSDgoGdmFsdWVzGAEgAygJIlgKDUNhdGFsb2dGb2xkZXISEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBQg0KC19wcm9qZWN0X2lkIvACChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBSABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgGIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiQIKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGAYgASgIEiEKGWluY2x1ZGVfd29ya2Jvb2tfcHJldmlld3MYByABKAgSGQoRaW5jbHVkZV9kb2N1bWVudHMYCCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0Qg0KC19wcm9qZWN0X2lkIqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQikgEKE0NyZWF0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARIMCgRuYW1lGAMgASgJEhcKCnByb2plY3RfaWQYBCABKAlIAYgBAUITChFfcGFyZW50X2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIitQEKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQESOQoIaG9zdF9yZWYYBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkInsKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBQgwKCl9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQi+QEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciKiBAoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAgSFwoKcHJvamVjdF9pZBgIIAEoCUgCiAEBEhMKC3B1cnBvc2VfaWRzGAkgAygJEjAKBWtpbmRzGAogAygOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSFwoPdW5hc3NpZ25lZF9vbmx5GAsgASgIEjYKCnRhZ19maWx0ZXIYDCABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dUYWdGaWx0ZXISIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGA0gASgNSAOIAQESGQoRaW5jbHVkZV93b3JrYm9va3MYDiABKAgSIQoZaW5jbHVkZV93b3JrYm9va19wcmV2aWV3cxgPIAEoCBIZChFpbmNsdWRlX2RvY3VtZW50cxgQIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXRCDQoLX3Byb2plY3RfaWRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJoChBDYXRhbG9nVGFnRmlsdGVyEgsKA2lkcxgBIAMoCRIwCgVtYXRjaBgCIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1RhZ01hdGNoEhUKDXVudGFnZ2VkX29ubHkYAyABKAgiuwIKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBCABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgFIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiowEKE0xpc3RXb3JrVGFnc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI0Cgl3b3JrX2tpbmQYAiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrS2luZBIPCgd3b3JrX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoDRITCgZvZmZzZXQYBSABKA1IAIgBAUIJCgdfb2Zmc2V0InAKFExpc3RXb3JrVGFnc1Jlc3BvbnNlEi4KBHRhZ3MYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IjgKIFdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0EhQKDGFmdGVyX2N1cnNvchgBIAEoCSI7CiFXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USFgoOY2F0YWxvZ19jdXJzb3IYASABKAkiXwoTVHJhc2hlZEJvYXJkU3VtbWFyeRItCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhkKEXRyYXNoZWRfYXRfbWlsbGlzGAIgASgEIoACChhMaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIiChVtYXhfcHVycG9zZXNfcGVyX3dvcmsYByABKA1IAogBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24i6AEKEkNyZWF0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYBiADKAkSDwoHdGFnX2lkcxgHIAMoCUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJnChVDYXRhbG9nSG9zdFByb2plY3RSZWYSDwoHaG9zdF9pZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEg0KBWxhYmVsGAMgASgJEhEKBHBhdGgYBCABKAlIAIgBAUIHCgVfcGF0aCJ/Cg5DYXRhbG9nUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSOQoIaG9zdF9yZWYYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIQCghhcmNoaXZlZBgEIAEoCCKTAQoOQ2F0YWxvZ1B1cnBvc2USEgoKcHVycG9zZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3JldGlyZWQYAyABKAgSDwoHdmVyc2lvbhgEIAEoBBINCgVjb2xvchgFIAEoCRIbCg5hZmZlY3RlZF93b3JrcxgGIAEoDUgAiAEBQhEKD19hZmZlY3RlZF93b3JrcyJiChNMaXN0UHJvamVjdHNSZXF1ZXN0EhgKEGluY2x1ZGVfYXJjaGl2ZWQYASABKAgSEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgAiAEBQgkKB19vZmZzZXQidAoUTGlzdFByb2plY3RzUmVzcG9uc2USMgoIcHJvamVjdHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0EhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0InoKFVJlc29sdmVQcm9qZWN0UmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESOQoIaG9zdF9yZWYYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkINCgtfcHJvamVjdF9pZCK9AQoWUmVzb2x2ZVByb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIyCghwdXJwb3NlcxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USIgoVaG9zdF9tZXRhZGF0YV9jaGFuZ2VkGAMgASgISACIAQFCGAoWX2hvc3RfbWV0YWRhdGFfY2hhbmdlZCJPChJTeW5jUHJvamVjdFJlcXVlc3QSOQoIaG9zdF9yZWYYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZiJIChNTeW5jUHJvamVjdFJlc3BvbnNlEjEKB3Byb2plY3QYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0IvgCChRNYW5hZ2VQdXJwb3NlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2VBY3Rpb24SFwoKcHVycG9zZV9pZBgDIAEoCUgAiAEBEhEKBG5hbWUYBCABKAlIAYgBARIUCgd3b3JrX2lkGAUgASgJSAKIAQESNAoJd29ya19raW5kGAYgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSHQoQZXhwZWN0ZWRfdmVyc2lvbhgHIAEoBEgDiAEBEhcKCmNvbW1hbmRfaWQYCCABKAlIBIgBARISCgVjb2xvchgJIAEoCUgFiAEBQg0KC19wdXJwb3NlX2lkQgcKBV9uYW1lQgoKCF93b3JrX2lkQhMKEV9leHBlY3RlZF92ZXJzaW9uQg0KC19jb21tYW5kX2lkQggKBl9jb2xvciLoAQoVTWFuYWdlUHVycG9zZVJlc3BvbnNlEjIKCHB1cnBvc2VzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIxCgdwdXJwb3NlGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIWCg5hZmZlY3RlZF93b3JrcxgDIAEoDRIUCgdjcmVhdGVkGAQgASgISACIAQESGwoOY2F0YWxvZ19jdXJzb3IYBSABKAlIAYgBAUIKCghfY3JlYXRlZEIRCg9fY2F0YWxvZ19jdXJzb3IigwEKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDRIRCgl3b3JrYm9va3MYBCABKA0SFgoJZG9jdW1lbnRzGAUgASgNSACIAQFCDAoKX2RvY3VtZW50cyIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKo4CCh5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSMgouQ0FUQUxPR19ET0NVTUVOVF9QUkVWSUVXX0xJTkVfS0lORF9VTlNQRUNJRklFRBAAEi4KKkNBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfSEVBRElORxABEisKJ0NBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEVYVBACEiwKKENBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEFCTEUQAxItCilDQVRBTE9HX0RPQ1VNRU5UX1BSRVZJRVdfTElORV9LSU5EX0ZJR1VSRRAEKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqtwEKD0NhdGFsb2dXb3JrS2luZBIhCh1DQVRBTE9HX1dPUktfS0lORF9VTlNQRUNJRklFRBAAEiAKHENBVEFMT0dfV09SS19LSU5EX1dISVRFQk9BUkQQARIfChtDQVRBTE9HX1dPUktfS0lORF9IVE1MX1BBR0UQAhIeChpDQVRBTE9HX1dPUktfS0lORF9XT1JLQk9PSxADEh4KGkNBVEFMT0dfV09SS19LSU5EX0RPQ1VNRU5UEAQqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMocWChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSUHJldmlld0ZvbGRlclB1cmdlEisubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXNwb25zZRJaCgtQdXJnZUZvbGRlchIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUZvbGRlclJlc3BvbnNlEm8KEkxpc3REZWxldGVkRm9sZGVycxIrLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
+var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 50);
+var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
+var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
+var CatalogDocumentPreviewLineKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogDocumentPreviewLineKind = /* @__PURE__ */ tsEnum(CatalogDocumentPreviewLineKindSchema);
+var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
+var CatalogTagMatch = /* @__PURE__ */ tsEnum(CatalogTagMatchSchema);
+var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
+var BoardLifecycleAction = /* @__PURE__ */ tsEnum(BoardLifecycleActionSchema);
+var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
+var CatalogRejectionReason = /* @__PURE__ */ tsEnum(CatalogRejectionReasonSchema);
+var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
+var CatalogWorkKind = /* @__PURE__ */ tsEnum(CatalogWorkKindSchema);
+var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 6);
+var CatalogPurposeAction = /* @__PURE__ */ tsEnum(CatalogPurposeActionSchema);
+var BoardCatalogService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_catalog_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/document_service_pb.js
+var file_luming_studio_v1_document_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2RvY3VtZW50X3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEihAEKEERvY3VtZW50U25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dEb2N1bWVudFN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARITCgtibG9ja3NfanNvbhgDIAEoCUILCglfcmV2aXNpb24i7QEKFUNyZWF0ZURvY3VtZW50UmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhgKC2Jsb2Nrc19qc29uGAYgASgJSAKIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZEIOCgxfYmxvY2tzX2pzb24iTgoWQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRI0Cghkb2N1bWVudBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRTbmFwc2hvdCJOChNSZWFkRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkwKFFJlYWREb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IosBChVVcGRhdGVEb2N1bWVudFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgAiAEBEhMKC2Jsb2Nrc19qc29uGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJOChZVcGRhdGVEb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IlwKDE1vdmVEb2N1bWVudBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKgAgoVTWFuYWdlRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZURvY3VtZW50SAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VEb2N1bWVudFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRTdW1tYXJ5IngKHExpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24iiAEKFUV4cG9ydERvY3VtZW50UmVxdWVzdBITCgtkb2N1bWVudF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEjYKBmZvcm1hdBgDIAEoDjImLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRFeHBvcnRGb3JtYXRCCwoJX3JldmlzaW9uIlEKFkV4cG9ydERvY3VtZW50UmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIUCgxjb250ZW50X3R5cGUYAyABKAkqtQEKF0RvY3VtZW50TGlmZWN5Y2xlQWN0aW9uEikKJURPQ1VNRU5UX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9ET0NVTUVOVF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJQohRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISIwofRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADKqUBChREb2N1bWVudEV4cG9ydEZvcm1hdBImCiJET0NVTUVOVF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHwobRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9ET0NYEAESIwofRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9NQVJLRE9XThACEh8KG0RPQ1VNRU5UX0VYUE9SVF9GT1JNQVRfSFRNTBADMv4ECg9Eb2N1bWVudFNlcnZpY2USYwoOQ3JlYXRlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRJdCgxSZWFkRG9jdW1lbnQSJS5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlc3BvbnNlEmMKDlVwZGF0ZURvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5VcGRhdGVEb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZURvY3VtZW50UmVzcG9uc2USYwoOTWFuYWdlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlRG9jdW1lbnRSZXNwb25zZRJ4ChVMaXN0RG9jdW1lbnRSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEmMKDkV4cG9ydERvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5FeHBvcnREb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydERvY3VtZW50UmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_board_catalog_service]);
+var DocumentLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 0);
+var DocumentLifecycleAction = /* @__PURE__ */ tsEnum(DocumentLifecycleActionSchema);
+var DocumentExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 1);
+var DocumentExportFormat = /* @__PURE__ */ tsEnum(DocumentExportFormatSchema);
+var DocumentService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_document_service, 0);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/board_room_service_pb.js
+var file_luming_studio_v1_board_room_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3Jvb21fc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSInChNHZXRCb2FyZFJvb21SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkcKFEdldEJvYXJkUm9vbVJlc3BvbnNlEi8KBWV2ZW50GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21FdmVudCJPCg9Cb2FyZFJvb21DdXJzb3ISGAoQcm9vbV9pbnN0YW5jZV9pZBgBIAEoCRIVCghzZXF1ZW5jZRgCIAEoBEgAiAEBQgsKCV9zZXF1ZW5jZSJxChpXYWl0Qm9hcmRSb29tRXZlbnRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEjAKBWFmdGVyGAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21DdXJzb3IiTwobV2FpdEJvYXJkUm9vbUV2ZW50c1Jlc3BvbnNlEjAKBmV2ZW50cxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tRXZlbnQicwocU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEjAKBWFmdGVyGAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21DdXJzb3IiUAodU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVzcG9uc2USLwoFZXZlbnQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbUV2ZW50ImQKEUJvYXJkUm9vbVZpZXdwb3J0EhAKCGNlbnRlcl94GAEgASgBEhAKCGNlbnRlcl95GAIgASgBEgwKBHpvb20YAyABKAESDQoFd2lkdGgYBCABKAESDgoGaGVpZ2h0GAUgASgBIjwKF0JvYXJkUm9vbVBhcnRpY2lwYW50S2V5EhAKCGFjdG9yX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkioQEKGEJvYXJkUm9vbUdlc3R1cmVHZW9tZXRyeRIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiwKCGdlb21ldHJ5GAMgASgLMhoubHVtaW5nLnN0dWRpby52MS5HZW9tZXRyeUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiKMAQoXQm9hcmRSb29tR2VzdHVyZVByZXZpZXcSNAoEa2luZBgBIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZUtpbmQSOwoHY2hhbmdlcxgCIAMoCzIqLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZUdlb21ldHJ5IpsEChRCb2FyZFJvb21QYXJ0aWNpcGFudBI2CgNrZXkYASABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50S2V5EhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhUKCHNlcXVlbmNlGAQgASgESACIAQESHwoSZXhwaXJlc19hdF91bml4X21zGAUgASgESAGIAQESJwoGY3Vyc29yGAYgASgLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludBI1Cgh2aWV3cG9ydBgHIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVmlld3BvcnQSEQoJZm9sbG93aW5nGAggASgIEjoKB2dlc3R1cmUYCSABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbUdlc3R1cmVQcmV2aWV3EicKGmdlc3R1cmVfZXhwaXJlc19hdF91bml4X21zGAogASgESAKIAQESIAoTYWN0aXZpdHlfYXRfdW5peF9tcxgLIAEoBEgDiAEBEhoKEmVkaXRpbmdfb2JqZWN0X2lkcxgMIAMoCUILCglfc2VxdWVuY2VCFQoTX2V4cGlyZXNfYXRfdW5peF9tc0IdChtfZ2VzdHVyZV9leHBpcmVzX2F0X3VuaXhfbXNCFgoUX2FjdGl2aXR5X2F0X3VuaXhfbXMirgIKGlVwZGF0ZUJvYXJkUHJlc2VuY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkSFQoIc2VxdWVuY2UYAyABKARIAIgBARInCgZjdXJzb3IYBCABKAsyFy5sdW1pbmcuc3R1ZGlvLnYxLlBvaW50EjUKCHZpZXdwb3J0GAUgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21WaWV3cG9ydBIRCglmb2xsb3dpbmcYBiABKAgSOgoHZ2VzdHVyZRgHIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZVByZXZpZXcSGgoSZWRpdGluZ19vYmplY3RfaWRzGAggAygJQgsKCV9zZXF1ZW5jZSIvChtVcGRhdGVCb2FyZFByZXNlbmNlUmVzcG9uc2USEAoIYWNjZXB0ZWQYASABKAgiYgoZTGVhdmVCb2FyZFByZXNlbmNlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEhUKCHNlcXVlbmNlGAMgASgESACIAQFCCwoJX3NlcXVlbmNlIi4KGkxlYXZlQm9hcmRQcmVzZW5jZVJlc3BvbnNlEhAKCGFjY2VwdGVkGAEgASgIIuMDChFCb2FyZFJvb21TbmFwc2hvdBIQCghhY3Rvcl9pZBgBIAEoCRIQCghjYW5fZWRpdBgCIAEoCBIbCg5ib2FyZF9yZXZpc2lvbhgDIAEoBEgAiAEBEjwKDHBhcnRpY2lwYW50cxgEIAMoCzImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tUGFydGljaXBhbnQSLwoFdGltZXIYBSABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVRpbWVyEj4KEGFnZW50X3dvcmtzcGFjZXMYBiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZRIiChpjYW5fcmVsZWFzZV9hZ2VudF9hY3Rpdml0eRgHIAEoCBIdChBmZWVkYmFja192ZXJzaW9uGAggASgESAGIAQESIAoTc3VnZ2VzdGlvbnNfdmVyc2lvbhgJIAEoBEgCiAEBEjkKDW9ubGluZV9hZ2VudHMYCiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlJvb21PbmxpbmVBZ2VudHNCEQoPX2JvYXJkX3JldmlzaW9uQhMKEV9mZWVkYmFja192ZXJzaW9uQhYKFF9zdWdnZXN0aW9uc192ZXJzaW9uIo0BChVCb2FyZFJvb21QYXJ0aWNpcGFudHMSNwoHdXBzZXJ0cxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tUGFydGljaXBhbnQSOwoIcmVtb3ZhbHMYAiADKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50S2V5ItMBChdCb2FyZFJvb21Db250ZW50Q2hhbmdlZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEhoKEmNoYW5nZWRfb2JqZWN0X2lkcxgCIAMoCRIaChJyZW1vdmVkX29iamVjdF9pZHMYAyADKAkSFQoNcmVmcmVzaF9zY2VuZRgEIAEoCBI5Cg9jaGFuZ2VkX29iamVjdHMYBSADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiIVChNCb2FyZFJvb21BY2Nlc3NMb3N0Ij4KGkJvYXJkUm9vbURpc2N1c3Npb25DaGFuZ2VkEhQKB3ZlcnNpb24YASABKARIAIgBAUIKCghfdmVyc2lvbiKzBQoOQm9hcmRSb29tRXZlbnQSEAoIYm9hcmRfaWQYASABKAkSGAoQcm9vbV9pbnN0YW5jZV9pZBgCIAEoCRIVCghzZXF1ZW5jZRgDIAEoBEgBiAEBEiAKE3NlcnZlcl90aW1lX3VuaXhfbXMYBCABKARIAogBARI3CghzbmFwc2hvdBgFIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tU25hcHNob3RIABI/CgxwYXJ0aWNpcGFudHMYBiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50c0gAEjEKBXRpbWVyGAcgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21UaW1lckgAEkQKD2NvbnRlbnRfY2hhbmdlZBgIIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tQ29udGVudENoYW5nZWRIABI8CgthY2Nlc3NfbG9zdBgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tQWNjZXNzTG9zdEgAEkQKEGFnZW50X3dvcmtzcGFjZXMYCiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZUxpc3RIABJIChBmZWVkYmFja19jaGFuZ2VkGAsgASgLMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21EaXNjdXNzaW9uQ2hhbmdlZEgAEksKE3N1Z2dlc3Rpb25zX2NoYW5nZWQYDCABKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbURpc2N1c3Npb25DaGFuZ2VkSABCCQoHcGF5bG9hZEILCglfc2VxdWVuY2VCFgoUX3NlcnZlcl90aW1lX3VuaXhfbXMixwEKDkJvYXJkUm9vbVRpbWVyEhQKB3ZlcnNpb24YASABKARIAIgBARI0CgVwaGFzZRgCIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVGltZXJQaGFzZRITCgtkdXJhdGlvbl9tcxgDIAEoDRIdChBkZWFkbGluZV91bml4X21zGAQgASgESAGIAQESFAoMcmVtYWluaW5nX21zGAUgASgNQgoKCF92ZXJzaW9uQhMKEV9kZWFkbGluZV91bml4X21zIhIKEEJvYXJkVGltZXJBY3Rpb24iiwMKF0NoYW5nZUJvYXJkVGltZXJSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHQoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoBEgBiAEBEjMKBXN0YXJ0GAQgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyQWN0aW9uSAASMwoFcGF1c2UYBSABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBY3Rpb25IABI0CgZyZXN1bWUYBiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBY3Rpb25IABIzCgVyZXNldBgHIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaW1lckFjdGlvbkgAEhkKD3NldF9kdXJhdGlvbl9tcxgIIAEoDUgAEhwKEmFkanVzdF9kdXJhdGlvbl9tcxgJIAEoEUgAQggKBmFjdGlvbkITChFfZXhwZWN0ZWRfdmVyc2lvbiJEChFCb2FyZFRpbWVyQXBwbGllZBIvCgV0aW1lchgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVGltZXIiRQoSQm9hcmRUaW1lckNvbmZsaWN0Ei8KBXRpbWVyGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21UaW1lciJLChJCb2FyZFRpbWVyUmVqZWN0ZWQSNQoGcmVhc29uGAEgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyUmVqZWN0aW9uIvABChFCb2FyZFRpbWVyUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjYKB2FwcGxpZWQYAyABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBcHBsaWVkSAASOAoIY29uZmxpY3QYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJDb25mbGljdEgAEjgKCHJlamVjdGVkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyUmVqZWN0ZWRIAEIJCgdvdXRjb21lIooBChhDaGFuZ2VCb2FyZFRpbWVyUmVzcG9uc2USNAoHcmVjZWlwdBgBIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaW1lclJlY2VpcHQSIAoTc2VydmVyX3RpbWVfdW5peF9tcxgCIAEoBEgAiAEBQhYKFF9zZXJ2ZXJfdGltZV91bml4X21zIkMKG0dldEJvYXJkVGltZXJSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIo4BChxHZXRCb2FyZFRpbWVyUmVjZWlwdFJlc3BvbnNlEjQKB3JlY2VpcHQYASABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJSZWNlaXB0EiAKE3NlcnZlcl90aW1lX3VuaXhfbXMYAiABKARIAIgBAUIWChRfc2VydmVyX3RpbWVfdW5peF9tcyJKChNBZ2VudEFjdGl2aXR5Qm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEiLgoYQWdlbnRBY3Rpdml0eU9iamVjdFNjb3BlEhIKCm9iamVjdF9pZHMYASADKAkilAEKEkFnZW50QWN0aXZpdHlTY29wZRI9CgdvYmplY3RzGAEgASgLMioubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5T2JqZWN0U2NvcGVIABI1CgRhcmVhGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5Qm91bmRzSABCCAoGdGFyZ2V0InUKEkFnZW50QWN0aXZpdHlCZWdpbhIzCgVzY29wZRgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eVNjb3BlEg0KBWxhYmVsGAIgASgJEhsKE3ByZXZpb3VzX2dlbmVyYXRpb24YAyABKAkieQoTQWdlbnRBY3Rpdml0eVVwZGF0ZRISCgpnZW5lcmF0aW9uGAEgASgJEjMKBXBoYXNlGAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UGhhc2USGQoRYWN0aXZlX29iamVjdF9pZHMYAyADKAkiJgoQQWdlbnRBY3Rpdml0eUVuZBISCgpnZW5lcmF0aW9uGAEgASgJIhUKE0FnZW50QWN0aXZpdHlTdGF0dXMiKgoUQWdlbnRBY3Rpdml0eVJlbGVhc2USEgoKZ2VuZXJhdGlvbhgBIAEoCSIZChdBZ2VudEFjdGl2aXR5RGlzY29ubmVjdCI5ChFBZ2VudFJlYWRQcmVzZW5jZRITCgthY3Rpdml0eV9pZBgBIAEoCRIPCgdyZWFkaW5nGAIgASgIIvEDChpDaGFuZ2VBZ2VudEFjdGl2aXR5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCRIPCgd0YXNrX2lkGAMgASgJEjUKBWJlZ2luGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5QmVnaW5IABI3CgZ1cGRhdGUYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlVcGRhdGVIABIxCgNlbmQYBiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlFbmRIABI3CgZzdGF0dXMYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlTdGF0dXNIABI5CgdyZWxlYXNlGAggASgLMiYubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UmVsZWFzZUgAEj8KCmRpc2Nvbm5lY3QYCSABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlEaXNjb25uZWN0SAASPAoNcmVhZF9wcmVzZW5jZRgKIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQWdlbnRSZWFkUHJlc2VuY2VIAEIICgZhY3Rpb24iawoWUm9vbUFnZW50V29ya3NwYWNlQXJlYRIKCgJpZBgBIAEoCRI1CgZib3VuZHMYAiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlCb3VuZHMSDgoGYWN0aXZlGAMgASgIIusDChJSb29tQWdlbnRXb3Jrc3BhY2USEAoIYWdlbnRfaWQYASABKAkSDwoHdGFza19pZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgJEg0KBWxhYmVsGAQgASgJEjMKBXBoYXNlGAUgASgOMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UGhhc2USNwoFYXJlYXMYBiADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZUFyZWESHwoSZXhwaXJlc19hdF91bml4X21zGAcgASgESACIAQESMwoFc2NvcGUYCCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlTY29wZRIlChhsYXN0X3Byb2dyZXNzX2F0X3VuaXhfbXMYCSABKARIAYgBARIdChBlbmRlZF9hdF91bml4X21zGAogASgESAKIAQESPAoKZW5kX3JlYXNvbhgLIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eUVuZFJlYXNvbkIVChNfZXhwaXJlc19hdF91bml4X21zQhsKGV9sYXN0X3Byb2dyZXNzX2F0X3VuaXhfbXNCEwoRX2VuZGVkX2F0X3VuaXhfbXMijQEKFlJvb21BZ2VudFdvcmtzcGFjZUxpc3QSOAoKd29ya3NwYWNlcxgBIAMoCzIkLmx1bWluZy5zdHVkaW8udjEuUm9vbUFnZW50V29ya3NwYWNlEjkKDW9ubGluZV9hZ2VudHMYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlJvb21PbmxpbmVBZ2VudHMiQAoQUm9vbU9ubGluZUFnZW50cxIRCglhZ2VudF9pZHMYASADKAkSGQoRcmVhZGluZ19hZ2VudF9pZHMYAiADKAkiYgoSQWdlbnRBY3Rpdml0eUVuZGVkEhIKCmdlbmVyYXRpb24YASABKAkSOAoGcmVhc29uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5RW5kUmVhc29uItgCChtDaGFuZ2VBZ2VudEFjdGl2aXR5UmVzcG9uc2USOQoJd29ya3NwYWNlGAEgASgLMiQubHVtaW5nLnN0dWRpby52MS5Sb29tQWdlbnRXb3Jrc3BhY2VIABI1CgVlbmRlZBgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eUVuZGVkSAASPAoIcmVqZWN0ZWQYAyABKA4yKC5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlSZWplY3Rpb25IABJBCgxkaXNjb25uZWN0ZWQYBCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlEaXNjb25uZWN0SAASPAoNcmVhZF9wcmVzZW5jZRgFIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQWdlbnRSZWFkUHJlc2VuY2VIAEIICgZyZXN1bHQiNAoOTWNwUGFuZWxDYW1lcmESCQoBeBgBIAEoARIJCgF5GAIgASgBEgwKBHpvb20YAyABKAEi8wEKDE1jcFBhbmVsVmlldxIQCghib2FyZF9pZBgBIAEoCRIUCgxzZWxlY3RlZF9pZHMYAiADKAkSFgoOc2VsZWN0ZWRfY291bnQYAyABKA0SMgoIdmlld3BvcnQYBCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk1jcFBhbmVsQ2FtZXJhEh4KEWZvY3VzZWRfb2JqZWN0X2lkGAUgASgJSACIAQESOQoPcmV0dXJuX3ZpZXdwb3J0GAYgASgLMiAubHVtaW5nLnN0dWRpby52MS5NY3BQYW5lbENhbWVyYUIUChJfZm9jdXNlZF9vYmplY3RfaWQivgEKFlVwZGF0ZVBhbmVsVmlld1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEhAKCHNlcXVlbmNlGAMgASgEEiEKGXNlc3Npb25fZXhwaXJlc19hdF9taWxsaXMYBCABKAQSLwoFc3RhdGUYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1jcFBhbmVsVmlld0gAEg8KBWNsZWFyGAYgASgISABCCAoGdXBkYXRlIhkKF1VwZGF0ZVBhbmVsVmlld1Jlc3BvbnNlIjkKFFJlYWRQYW5lbFZpZXdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkifAoVUmVhZFBhbmVsVmlld1Jlc3BvbnNlEi0KBXN0YXRlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5NY3BQYW5lbFZpZXcSHgoRdXBkYXRlZF9hdF9taWxsaXMYAiABKARIAIgBAUIUChJfdXBkYXRlZF9hdF9taWxsaXMqqQEKFEJvYXJkUm9vbUdlc3R1cmVLaW5kEicKI0JPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfUk9PTV9HRVNUVVJFX0tJTkRfTU9WRRABEiIKHkJPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1JFU0laRRACEiIKHkJPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1JPVEFURRADKscBChNCb2FyZFJvb21UaW1lclBoYXNlEiYKIkJPQVJEX1JPT01fVElNRVJfUEhBU0VfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9ST09NX1RJTUVSX1BIQVNFX0lETEUQARIiCh5CT0FSRF9ST09NX1RJTUVSX1BIQVNFX1JVTk5JTkcQAhIhCh1CT0FSRF9ST09NX1RJTUVSX1BIQVNFX1BBVVNFRBADEiAKHEJPQVJEX1JPT01fVElNRVJfUEhBU0VfRU5ERUQQBCq3AQoTQm9hcmRUaW1lclJlamVjdGlvbhIlCiFCT0FSRF9USU1FUl9SRUpFQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9CT0FSRF9USU1FUl9SRUpFQ1RJT05fRk9SQklEREVOEAESKAokQk9BUkRfVElNRVJfUkVKRUNUSU9OX0lOVkFMSURfQUNUSU9OEAISKgomQk9BUkRfVElNRVJfUkVKRUNUSU9OX0NPTU1BTkRfSURfUkVVU0UQAyqkAQoSQWdlbnRBY3Rpdml0eVBoYXNlEiQKIEFHRU5UX0FDVElWSVRZX1BIQVNFX1VOU1BFQ0lGSUVEEAASIgoeQUdFTlRfQUNUSVZJVFlfUEhBU0VfUFJFUEFSSU5HEAESIAocQUdFTlRfQUNUSVZJVFlfUEhBU0VfV1JJVElORxACEiIKHkFHRU5UX0FDVElWSVRZX1BIQVNFX1ZFUklGWUlORxADKr8CChZBZ2VudEFjdGl2aXR5UmVqZWN0aW9uEigKJEFHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9VTlNQRUNJRklFRBAAEiQKIEFHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9JTlZBTElEEAESJAogQUdFTlRfQUNUSVZJVFlfUkVKRUNUSU9OX09WRVJMQVAQAhIlCiFBR0VOVF9BQ1RJVklUWV9SRUpFQ1RJT05fQ0FQQUNJVFkQAxImCiJBR0VOVF9BQ1RJVklUWV9SRUpFQ1RJT05fTk9UX0ZPVU5EEAQSLworQUdFTlRfQUNUSVZJVFlfUkVKRUNUSU9OX0dFTkVSQVRJT05fQ0hBTkdFRBAFEi8KK0FHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9XT1JLU1BBQ0VfUkVMRUFTRUQQBiq7AQoWQWdlbnRBY3Rpdml0eUVuZFJlYXNvbhIpCiVBR0VOVF9BQ1RJVklUWV9FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASJwojQUdFTlRfQUNUSVZJVFlfRU5EX1JFQVNPTl9DT01QTEVURUQQARImCiJBR0VOVF9BQ1RJVklUWV9FTkRfUkVBU09OX1JFTEVBU0VEEAISJQohQUdFTlRfQUNUSVZJVFlfRU5EX1JFQVNPTl9FWFBJUkVEEAMynAcKEEJvYXJkUm9vbVNlcnZpY2USXQoMR2V0Qm9hcmRSb29tEiUubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFJvb21SZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFJvb21SZXNwb25zZRJyChNXYWl0Qm9hcmRSb29tRXZlbnRzEiwubHVtaW5nLnN0dWRpby52MS5XYWl0Qm9hcmRSb29tRXZlbnRzUmVxdWVzdBotLmx1bWluZy5zdHVkaW8udjEuV2FpdEJvYXJkUm9vbUV2ZW50c1Jlc3BvbnNlEnoKFVN0cmVhbUJvYXJkUm9vbUV2ZW50cxIuLmx1bWluZy5zdHVkaW8udjEuU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVxdWVzdBovLmx1bWluZy5zdHVkaW8udjEuU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVzcG9uc2UwARJyChNVcGRhdGVCb2FyZFByZXNlbmNlEiwubHVtaW5nLnN0dWRpby52MS5VcGRhdGVCb2FyZFByZXNlbmNlUmVxdWVzdBotLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRQcmVzZW5jZVJlc3BvbnNlEm8KEkxlYXZlQm9hcmRQcmVzZW5jZRIrLmx1bWluZy5zdHVkaW8udjEuTGVhdmVCb2FyZFByZXNlbmNlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGVhdmVCb2FyZFByZXNlbmNlUmVzcG9uc2USaQoQQ2hhbmdlQm9hcmRUaW1lchIpLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRUaW1lclJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZUJvYXJkVGltZXJSZXNwb25zZRJ1ChRHZXRCb2FyZFRpbWVyUmVjZWlwdBItLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaW1lclJlY2VpcHRSZXF1ZXN0Gi4ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRpbWVyUmVjZWlwdFJlc3BvbnNlEnIKE0NoYW5nZUFnZW50QWN0aXZpdHkSLC5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZUFnZW50QWN0aXZpdHlSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VBZ2VudEFjdGl2aXR5UmVzcG9uc2Uy3wEKE01jcFBhbmVsVmlld1NlcnZpY2USZgoPVXBkYXRlUGFuZWxWaWV3EigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVQYW5lbFZpZXdSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5VcGRhdGVQYW5lbFZpZXdSZXNwb25zZRJgCg1SZWFkUGFuZWxWaWV3EiYubHVtaW5nLnN0dWRpby52MS5SZWFkUGFuZWxWaWV3UmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuUmVhZFBhbmVsVmlld1Jlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_scene]);
+var WaitBoardRoomEventsResponseSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_room_service, 4);
+var BoardRoomEventSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_room_service, 21);
+var BoardRoomGestureKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 0);
+var BoardRoomGestureKind = /* @__PURE__ */ tsEnum(BoardRoomGestureKindSchema);
+var BoardRoomTimerPhaseSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 1);
+var BoardRoomTimerPhase = /* @__PURE__ */ tsEnum(BoardRoomTimerPhaseSchema);
+var BoardTimerRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 2);
+var BoardTimerRejection = /* @__PURE__ */ tsEnum(BoardTimerRejectionSchema);
+var AgentActivityPhaseSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 3);
+var AgentActivityPhase = /* @__PURE__ */ tsEnum(AgentActivityPhaseSchema);
+var AgentActivityRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 4);
+var AgentActivityRejection = /* @__PURE__ */ tsEnum(AgentActivityRejectionSchema);
+var AgentActivityEndReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 5);
+var AgentActivityEndReason = /* @__PURE__ */ tsEnum(AgentActivityEndReasonSchema);
+var BoardRoomService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 0);
+var McpPanelViewService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 1);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/workbook_service_pb.js
+var file_luming_studio_v1_workbook_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3dvcmtib29rX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiYQoRV29ya2Jvb2tOb3RlUmFuZ2USEQoJc3RhcnRfcm93GAEgASgNEg8KB2VuZF9yb3cYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhIKCmVuZF9jb2x1bW4YBCABKA0i6gEKDFdvcmtib29rTm90ZRIPCgdub3RlX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEhAKCHNoZWV0X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEjIKBXJhbmdlGAUgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va05vdGVSYW5nZRIMCgR0ZXh0GAYgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAcgASgEEjMKBnJhbmdlcxgIIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2Ui8QEKGUNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSEAoIc2hlZXRfaWQYAiABKAkSFQoIcmV2aXNpb24YAyABKARIAIgBARIyCgVyYW5nZRgEIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2USDAoEdGV4dBgFIAEoCRISCgpjb21tYW5kX2lkGAYgASgJEjMKBnJhbmdlcxgHIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2VCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZSJjChhMaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIOCgZvZmZzZXQYAyABKA1CCwoJX3NoZWV0X2lkInQKGUxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USLQoFbm90ZXMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI+ChZHZXRXb3JrYm9va05vdGVSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkiRwoXR2V0V29ya2Jvb2tOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlIkEKGURlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSItChpEZWxldGVXb3JrYm9va05vdGVSZXNwb25zZRIPCgdub3RlX2lkGAEgASgJIm8KDVdvcmtib29rVmFsdWUSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhEKB2Jvb2xlYW4YAyABKAhIABIUCgdmb3JtdWxhGAQgASgJSAGIAQFCBwoFdmFsdWVCCgoIX2Zvcm11bGEiMQoOV29ya2Jvb2tDb2x1bW4SEQoJY29sdW1uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiTgoLV29ya2Jvb2tSb3cSDgoGcm93X2lkGAEgASgJEi8KBnZhbHVlcxgCIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSLXAQoUV29ya2Jvb2tTaGVldFN1bW1hcnkSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIRCglyb3dfY291bnQYBCABKA0SGAoLbmF0aXZlX2pzb24YBSABKAlIAIgBARIvCgZjaGFydHMYBiADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRCDgoMX25hdGl2ZV9qc29uImIKEldvcmtib29rQ2hhcnRSYW5nZRIRCglzdGFydF9yb3cYASABKA0SDwoHZW5kX3JvdxgCIAEoDRIUCgxzdGFydF9jb2x1bW4YAyABKA0SEgoKZW5kX2NvbHVtbhgEIAEoDSJ8ChVXb3JrYm9va0NoYXJ0UG9zaXRpb24SCwoDcm93GAEgASgNEg4KBmNvbHVtbhgCIAEoDRIVCghvZmZzZXRfeBgDIAEoAUgAiAEBEhUKCG9mZnNldF95GAQgASgBSAGIAQFCCwoJX29mZnNldF94QgsKCV9vZmZzZXRfeSLOAQoNV29ya2Jvb2tDaGFydBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIxCgR0eXBlGAMgASgOMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0VHlwZRI0CgZzb3VyY2UYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRSYW5nZRI5Cghwb3NpdGlvbhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBvc2l0aW9uIvIBChVXb3JrYm9va1NoZWV0U25hcHNob3QSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAQgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIYCgtuYXRpdmVfanNvbhgFIAEoCUgAiAEBEi8KBmNoYXJ0cxgGIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEIOCgxfbmF0aXZlX2pzb24izwIKCFdvcmtib29rEhMKC3dvcmtib29rX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEjYKBnNoZWV0cxgEIAMoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFN1bW1hcnkSDgoGcGlubmVkGAUgASgIEhUKDWVudHJ5X3ZlcnNpb24YBiABKAQSGQoRdXBkYXRlZF9hdF9taWxsaXMYByABKAQSFgoJZm9sZGVyX2lkGAggASgJSACIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgBiAEBEg8KB3RhZ19pZHMYCiADKAkSHgoRdHJhc2hlZF9hdF9taWxsaXMYCyABKARIAogBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQhQKEl90cmFzaGVkX2F0X21pbGxpcyJDChBXb3JrYm9va0lucHV0Um93Ei8KBnZhbHVlcxgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSJqChJXb3JrYm9va0lucHV0U2hlZXQSDAoEbmFtZRgBIAEoCRIUCgxjb2x1bW5fbmFtZXMYAiADKAkSMAoEcm93cxgDIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFJvdyLPAQoVQ3JlYXRlV29ya2Jvb2tSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgEIAEoCUgBiAEBEg8KB3RhZ19pZHMYBSADKAkSNAoGc2hlZXRzGAYgAygLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0U2hlZXRCDQoLX3Byb2plY3RfaWRCDAoKX2ZvbGRlcl9pZCJGChZDcmVhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJrChJHZXRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIcChRpbmNsdWRlX3ByZXNlbnRhdGlvbhgDIAEoCEILCglfcmV2aXNpb24iQwoTR2V0V29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siuQEKGFJlYWRXb3JrYm9va1JhbmdlUmVxdWVzdBITCgt3b3JrYm9va19pZBgBIAEoCRIQCghzaGVldF9pZBgCIAEoCRIVCghyZXZpc2lvbhgDIAEoBEgAiAEBEhIKCnJvd19vZmZzZXQYBCABKA0SEQoJcm93X2xpbWl0GAUgASgNEhUKDWNvbHVtbl9vZmZzZXQYBiABKA0SFAoMY29sdW1uX2xpbWl0GAcgASgNQgsKCV9yZXZpc2lvbiKQAgoZUmVhZFdvcmtib29rUmFuZ2VSZXNwb25zZRIQCghyZXZpc2lvbhgBIAEoBBIQCghzaGVldF9pZBgCIAEoCRISCgpyb3dfb2Zmc2V0GAMgASgNEhUKDWNvbHVtbl9vZmZzZXQYBCABKA0SEgoKdG90YWxfcm93cxgFIAEoDRIxCgdjb2x1bW5zGAYgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAcgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIcCg9uZXh0X3Jvd19vZmZzZXQYCCABKA1IAIgBAUISChBfbmV4dF9yb3dfb2Zmc2V0IrgCChhGaW5kV29ya2Jvb2tDZWxsc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIVCghyZXZpc2lvbhgDIAEoBEgBiAEBEjgKBXJhbmdlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2VIAogBARINCgVxdWVyeRgFIAEoCRI1CghtYXRjaF9pbhgGIAEoDjIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGaW5kTWF0Y2gSEgoKbWF0Y2hfY2FzZRgHIAEoCBIRCglwYWdlX3NpemUYCCABKA0SDgoGY3Vyc29yGAkgASgJQgsKCV9zaGVldF9pZEILCglfcmV2aXNpb25CCAoGX3JhbmdlIpwCChFXb3JrYm9va0NlbGxNYXRjaBIQCghzaGVldF9pZBgBIAEoCRISCgpzaGVldF9uYW1lGAIgASgJEgsKA3JvdxgDIAEoDRIOCgZjb2x1bW4YBCABKA0SEwoGcm93X2lkGAUgASgJSACIAQESEQoJY29sdW1uX2lkGAYgASgJEi0KBGNlbGwYByABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsdWUSFQoNbWF0Y2hlZF92YWx1ZRgIIAEoCBIXCg9tYXRjaGVkX2Zvcm11bGEYCSABKAgSFwoPdmFsdWVfdHJ1bmNhdGVkGAogASgIEhkKEWZvcm11bGFfdHJ1bmNhdGVkGAsgASgIQgkKB19yb3dfaWQijQEKGUZpbmRXb3JrYm9va0NlbGxzUmVzcG9uc2USEAoIcmV2aXNpb24YASABKAQSNAoHbWF0Y2hlcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDZWxsTWF0Y2gSGAoLbmV4dF9jdXJzb3IYAyABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiZQoQV29ya2Jvb2tDZWxsRWRpdBIOCgZyb3dfaWQYASABKAkSEQoJY29sdW1uX2lkGAIgASgJEi4KBXZhbHVlGAMgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbHVlIlcKEFdvcmtib29rU2V0Q2VsbHMSEAoIc2hlZXRfaWQYASABKAkSMQoFY2VsbHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2VsbEVkaXQiWAoSV29ya2Jvb2tBcHBlbmRSb3dzEhAKCHNoZWV0X2lkGAEgASgJEjAKBHJvd3MYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rSW5wdXRSb3ciPwoVV29ya2Jvb2tBcHBlbmRDb2x1bW5zEhAKCHNoZWV0X2lkGAEgASgJEhQKDGNvbHVtbl9uYW1lcxgCIAMoCSJJChRXb3JrYm9va1JlbmFtZUNvbHVtbhIQCghzaGVldF9pZBgBIAEoCRIRCgljb2x1bW5faWQYAiABKAkSDAoEbmFtZRgDIAEoCSI1ChNXb3JrYm9va1JlbmFtZVNoZWV0EhAKCHNoZWV0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkiUAoVV29ya2Jvb2tSZXBsYWNlU2hlZXRzEjcKBnNoZWV0cxgBIAMoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFNuYXBzaG90IkgKEldvcmtib29rQXBwbHlCYXRjaBIyCgVlZGl0cxgBIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tCYXRjaEVkaXQilwMKEVdvcmtib29rQmF0Y2hFZGl0EhAKCHNoZWV0X2lkGAEgASgJEjsKC3dyaXRlX3JhbmdlGAIgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1dyaXRlUmFuZ2VIABI9Cgxmb3JtYXRfcmFuZ2UYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRm9ybWF0UmFuZ2VIABI/Cgp2YWxpZGF0aW9uGAQgASgLMikubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbGlkYXRpb25SYW5nZUgAEjIKBmZyZWV6ZRgFIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGcmVlemVIABI8CglkaW1lbnNpb24YBiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRGltZW5zaW9uU2l6ZUgAEjQKBWNoYXJ0GAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0RWRpdEgAQgsKCW9wZXJhdGlvbiJXChJXb3JrYm9va1dyaXRlUmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIwCgRyb3dzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0Um93IlsKE1dvcmtib29rRm9ybWF0UmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIzCgVzdHlsZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSYW5nZVN0eWxlIrIBChRXb3JrYm9va051bWJlckZvcm1hdBI4CgRraW5kGAEgASgOMioubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va051bWJlckZvcm1hdEtpbmQSGwoOZGVjaW1hbF9wbGFjZXMYAiABKA1IAIgBARIcCg9jdXJyZW5jeV9zeW1ib2wYAyABKAlIAYgBAUIRCg9fZGVjaW1hbF9wbGFjZXNCEgoQX2N1cnJlbmN5X3N5bWJvbCK0AQoOV29ya2Jvb2tCb3JkZXISNgoGcHJlc2V0GAEgASgOMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlclByZXNldBISCgVjb2xvchgCIAEoCUgAiAEBEj0KCmxpbmVfc3R5bGUYAyABKA4yJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQm9yZGVyTGluZUgBiAEBQggKBl9jb2xvckINCgtfbGluZV9zdHlsZSL7BAoSV29ya2Jvb2tSYW5nZVN0eWxlEj0KDW51bWJlcl9mb3JtYXQYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTnVtYmVyRm9ybWF0EhgKC2ZvbnRfZmFtaWx5GAIgASgJSACIAQESFgoJZm9udF9zaXplGAMgASgNSAGIAQESEQoEYm9sZBgEIAEoCEgCiAEBEhMKBml0YWxpYxgFIAEoCEgDiAEBEhYKCXVuZGVybGluZRgGIAEoCEgEiAEBEhcKCnRleHRfY29sb3IYByABKAlIBYgBARIXCgpmaWxsX2NvbG9yGAggASgJSAaIAQESSAoQaG9yaXpvbnRhbF9hbGlnbhgJIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tIb3Jpem9udGFsQWxpZ25IB4gBARJECg52ZXJ0aWNhbF9hbGlnbhgKIAEoDjInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWZXJ0aWNhbEFsaWduSAiIAQESMQoEd3JhcBgLIAEoDjIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tXcmFwSAmIAQESMAoGYm9yZGVyGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljQgwKCl91bmRlcmxpbmVCDQoLX3RleHRfY29sb3JCDQoLX2ZpbGxfY29sb3JCEwoRX2hvcml6b250YWxfYWxpZ25CEQoPX3ZlcnRpY2FsX2FsaWduQgcKBV93cmFwIoIBChdXb3JrYm9va1ZhbGlkYXRpb25SYW5nZRIPCgdhZGRyZXNzGAEgASgJEjgKBGxpc3QYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsaWRhdGlvbkxpc3RIABIPCgVjbGVhchgDIAEoCEgAQgsKCW9wZXJhdGlvbiJYChZXb3JrYm9va1ZhbGlkYXRpb25MaXN0Eg4KBnZhbHVlcxgBIAMoCRIbCg5yZWplY3RfaW52YWxpZBgCIAEoCEgAiAEBQhEKD19yZWplY3RfaW52YWxpZCIvCg5Xb3JrYm9va0ZyZWV6ZRIMCgRyb3dzGAEgASgNEg8KB2NvbHVtbnMYAiABKA0ihwEKFVdvcmtib29rRGltZW5zaW9uU2l6ZRI1CgRheGlzGAEgASgOMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0RpbWVuc2lvbkF4aXMSDQoFc3RhcnQYAiABKA0SEAoDZW5kGAMgASgNSACIAQESDgoGcGl4ZWxzGAQgASgBQgYKBF9lbmQi8AEKEldvcmtib29rQ2hhcnRQYXRjaBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEjYKBHR5cGUYAyABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRUeXBlSAGIAQESNAoGc291cmNlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2USOQoIcG9zaXRpb24YBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRQb3NpdGlvbkIICgZfdGl0bGVCBwoFX3R5cGUipgEKEVdvcmtib29rQ2hhcnRFZGl0EjEKBmNyZWF0ZRgBIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEgAEjYKBnVwZGF0ZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBhdGNoSAASGQoPZGVsZXRlX2NoYXJ0X2lkGAMgASgJSABCCwoJb3BlcmF0aW9uIpUFChVVcGRhdGVXb3JrYm9va1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRITCgt3b3JrYm9va19pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgBiAEBEjkKCWFkZF9zaGVldBgEIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFNoZWV0SAASNwoJc2V0X2NlbGxzGAUgASgLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1NldENlbGxzSAASOwoLYXBwZW5kX3Jvd3MYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQXBwZW5kUm93c0gAEkEKDmFwcGVuZF9jb2x1bW5zGAcgASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0FwcGVuZENvbHVtbnNIABI/Cg1yZW5hbWVfY29sdW1uGAggASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlbmFtZUNvbHVtbkgAEj0KDHJlbmFtZV9zaGVldBgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSZW5hbWVTaGVldEgAEkEKDnJlcGxhY2Vfc2hlZXRzGAogASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlcGxhY2VTaGVldHNIABI7CgthcHBseV9iYXRjaBgMIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tBcHBseUJhdGNoSAASHAoUaW5jbHVkZV9wcmVzZW50YXRpb24YCyABKAhCCwoJb3BlcmF0aW9uQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJGChZVcGRhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJcCgxNb3ZlV29ya2Jvb2sSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgCIAEoCUgBiAEBQg0KC19wcm9qZWN0X2lkQgwKCl9mb2xkZXJfaWQioAIKFU1hbmFnZVdvcmtib29rUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVXb3JrYm9va0gAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iRgoWTWFuYWdlV29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siWgoQV29ya2Jvb2tSZXZpc2lvbhIQCghyZXZpc2lvbhgBIAEoBBIeChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEgAiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpcyJ4ChxMaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIqsBCh1MaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXNwb25zZRIXCg9sYXRlc3RfcmV2aXNpb24YASABKAQSNQoJcmV2aXNpb25zGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JldmlzaW9uEiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAMgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIogBChVFeHBvcnRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARI2CgZmb3JtYXQYAyABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRXhwb3J0Rm9ybWF0QgsKCV9yZXZpc2lvbiI8ChZFeHBvcnRXb3JrYm9va1Jlc3BvbnNlEhEKCWZpbGVfbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMKrABChFXb3JrYm9va0NoYXJ0VHlwZRIjCh9XT1JLQk9PS19DSEFSVF9UWVBFX1VOU1BFQ0lGSUVEEAASHgoaV09SS0JPT0tfQ0hBUlRfVFlQRV9DT0xVTU4QARIbChdXT1JLQk9PS19DSEFSVF9UWVBFX0JBUhACEhwKGFdPUktCT09LX0NIQVJUX1RZUEVfTElORRADEhsKF1dPUktCT09LX0NIQVJUX1RZUEVfUElFEAQqlgEKEVdvcmtib29rRmluZE1hdGNoEiMKH1dPUktCT09LX0ZJTkRfTUFUQ0hfVU5TUEVDSUZJRUQQABIdChlXT1JLQk9PS19GSU5EX01BVENIX1ZBTFVFEAESHwobV09SS0JPT0tfRklORF9NQVRDSF9GT1JNVUxBEAISHAoYV09SS0JPT0tfRklORF9NQVRDSF9CT1RIEAMqtwIKGFdvcmtib29rTnVtYmVyRm9ybWF0S2luZBIrCidXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfR0VORVJBTBABEiQKIFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9URVhUEAISJgoiV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX05VTUJFUhADEigKJFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9DVVJSRU5DWRAEEicKI1dPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9QRVJDRU5UEAUSJAogV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX0RBVEUQBiqzAQoXV29ya2Jvb2tIb3Jpem9udGFsQWxpZ24SKQolV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9VTlNQRUNJRklFRBAAEiIKHldPUktCT09LX0hPUklaT05UQUxfQUxJR05fTEVGVBABEiQKIFdPUktCT09LX0hPUklaT05UQUxfQUxJR05fQ0VOVEVSEAISIwofV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9SSUdIVBADKqkBChVXb3JrYm9va1ZlcnRpY2FsQWxpZ24SJwojV09SS0JPT0tfVkVSVElDQUxfQUxJR05fVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19WRVJUSUNBTF9BTElHTl9UT1AQARIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9DRU5URVIQAhIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9CT1RUT00QAyp5CgxXb3JrYm9va1dyYXASHQoZV09SS0JPT0tfV1JBUF9VTlNQRUNJRklFRBAAEhYKEldPUktCT09LX1dSQVBfQ0xJUBABEhoKFldPUktCT09LX1dSQVBfT1ZFUkZMT1cQAhIWChJXT1JLQk9PS19XUkFQX1dSQVAQAyq9AwoUV29ya2Jvb2tCb3JkZXJQcmVzZXQSJgoiV09SS0JPT0tfQk9SREVSX1BSRVNFVF9VTlNQRUNJRklFRBAAEh8KG1dPUktCT09LX0JPUkRFUl9QUkVTRVRfTk9ORRABEh4KGldPUktCT09LX0JPUkRFUl9QUkVTRVRfQUxMEAISIgoeV09SS0JPT0tfQk9SREVSX1BSRVNFVF9PVVRTSURFEAMSIQodV09SS0JPT0tfQk9SREVSX1BSRVNFVF9JTlNJREUQBBIeChpXT1JLQk9PS19CT1JERVJfUFJFU0VUX1RPUBAFEiEKHVdPUktCT09LX0JPUkRFUl9QUkVTRVRfQk9UVE9NEAYSHwobV09SS0JPT0tfQk9SREVSX1BSRVNFVF9MRUZUEAcSIAocV09SS0JPT0tfQk9SREVSX1BSRVNFVF9SSUdIVBAIEiUKIVdPUktCT09LX0JPUkRFUl9QUkVTRVRfSE9SSVpPTlRBTBAJEiMKH1dPUktCT09LX0JPUkRFUl9QUkVTRVRfVkVSVElDQUwQChIjCh9XT1JLQk9PS19CT1JERVJfUFJFU0VUX0RJQUdPTkFMEAsq3AEKEldvcmtib29rQm9yZGVyTGluZRIkCiBXT1JLQk9PS19CT1JERVJfTElORV9VTlNQRUNJRklFRBAAEh0KGVdPUktCT09LX0JPUkRFUl9MSU5FX1RISU4QARIfChtXT1JLQk9PS19CT1JERVJfTElORV9ET1RURUQQAhIfChtXT1JLQk9PS19CT1JERVJfTElORV9EQVNIRUQQAxIfChtXT1JLQk9PS19CT1JERVJfTElORV9NRURJVU0QBBIeChpXT1JLQk9PS19CT1JERVJfTElORV9USElDSxAFKoUBChVXb3JrYm9va0RpbWVuc2lvbkF4aXMSJwojV09SS0JPT0tfRElNRU5TSU9OX0FYSVNfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19ESU1FTlNJT05fQVhJU19ST1cQARIiCh5XT1JLQk9PS19ESU1FTlNJT05fQVhJU19DT0xVTU4QAiq1AQoXV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb24SKQolV09SS0JPT0tfTElGRUNZQ0xFX0FDVElPTl9VTlNQRUNJRklFRBAAEiMKH1dPUktCT09LX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARIlCiFXT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIjCh9XT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1BVUkdFEAMqgAEKFFdvcmtib29rRXhwb3J0Rm9ybWF0EiYKIldPUktCT09LX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX1hMU1gQARIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX0hUTUwQAjKPCgoPV29ya2Jvb2tTZXJ2aWNlEmMKDkNyZWF0ZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rUmVzcG9uc2USWgoLR2V0V29ya2Jvb2sSJC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtib29rUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2Jvb2tSZXNwb25zZRJvChJDcmVhdGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEUxpc3RXb3JrYm9va05vdGVzEioubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USZgoPR2V0V29ya2Jvb2tOb3RlEigubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXNwb25zZRJvChJEZWxldGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEVJlYWRXb3JrYm9va1JhbmdlEioubHVtaW5nLnN0dWRpby52MS5SZWFkV29ya2Jvb2tSYW5nZVJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLlJlYWRXb3JrYm9va1JhbmdlUmVzcG9uc2USbAoRRmluZFdvcmtib29rQ2VsbHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkZpbmRXb3JrYm9va0NlbGxzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRmluZFdvcmtib29rQ2VsbHNSZXNwb25zZRJjCg5VcGRhdGVXb3JrYm9vaxInLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2Jvb2tSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYm9va1Jlc3BvbnNlEmMKDk1hbmFnZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVdvcmtib29rUmVzcG9uc2USYwoORXhwb3J0V29ya2Jvb2sSJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdvcmtib29rUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V29ya2Jvb2tSZXNwb25zZRJ4ChVMaXN0V29ya2Jvb2tSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1Jlc3BvbnNlYgZwcm90bzM");
+var WorkbookChartTypeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 0);
+var WorkbookChartType = /* @__PURE__ */ tsEnum(WorkbookChartTypeSchema);
+var WorkbookFindMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 1);
+var WorkbookFindMatch = /* @__PURE__ */ tsEnum(WorkbookFindMatchSchema);
+var WorkbookLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 9);
+var WorkbookLifecycleAction = /* @__PURE__ */ tsEnum(WorkbookLifecycleActionSchema);
+var WorkbookExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 10);
+var WorkbookExportFormat = /* @__PURE__ */ tsEnum(WorkbookExportFormatSchema);
+var WorkbookService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_workbook_service, 0);
 
 // src/modules/archives/domain/index.ts
 function isArchiveIdentifier(value) {
@@ -18330,7 +22714,7 @@ function projectObjectPoint(object4, u, v) {
     y: object4.y + object4.height / 2 + localX * sin + localY * cos
   };
 }
-function freezeFeedbackAnchor(sourceBoardRevision, target2, object4, contentSource) {
+function freezeFeedbackAnchor(sourceBoardRevision, target2, object4, contentSource2) {
   if (target2.kind === "board") {
     return validPoint(target2.point) ? { target: target2, sourceBoardRevision, frozenPoint: target2.point, targetMissing: false } : { kind: "rejected", reason: "invalidAnchor" };
   }
@@ -18348,7 +22732,7 @@ function freezeFeedbackAnchor(sourceBoardRevision, target2, object4, contentSour
     return { kind: "rejected", reason: "invalidAnchor" };
   }
   const { kind, label: label2, x: x3, y, width: width2, height: height2, rotation } = object4;
-  const content2 = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource) : {};
+  const content2 = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource2) : {};
   if ("kind" in content2) {
     return content2;
   }
@@ -18923,14 +23307,879 @@ function createFeedbackApplication(repository, services) {
   };
 }
 
+// ../../packages/contracts/src/raster-image.ts
+var maximumDimension = 16384;
+var maximumPixels = 32 * 1024 * 1024;
+var pngSignatureStart = 2303741511;
+var pngSignatureEnd = 218765834;
+var pngHeaderSize = 13;
+var pngHeaderOffset = 8;
+var pngFirstDataOffset = 33;
+var pngChunkOverhead = 12;
+var pngBitDepths = /* @__PURE__ */ new Map([
+  [0, [1, 2, 4, 8, 16]],
+  [2, [8, 16]],
+  [3, [1, 2, 4, 8]],
+  [4, [8, 16]],
+  [6, [8, 16]]
+]);
+var jpegStart = 65496;
+var jpegMarkerPrefix = 255;
+var jpegEnd = 217;
+var jpegScan = 218;
+var jpegFrameMarkers = /* @__PURE__ */ new Set([192, 193, 194]);
+function fourCc(view, offset2) {
+  return String.fromCharCode(
+    view.getUint8(offset2),
+    view.getUint8(offset2 + 1),
+    view.getUint8(offset2 + 2),
+    view.getUint8(offset2 + 3)
+  );
+}
+function validDimensions({ width: width2, height: height2 }) {
+  const withinDimensions = [width2, height2].every(
+    (dimension) => dimension > 0 && dimension <= maximumDimension
+  );
+  return withinDimensions && width2 * height2 <= maximumPixels;
+}
+function hasPngSignature(view) {
+  return view.byteLength >= pngFirstDataOffset && view.getUint32(0) === pngSignatureStart && view.getUint32(4) === pngSignatureEnd;
+}
+function hasValidPngHeader(view) {
+  if (view.getUint32(pngHeaderOffset) !== pngHeaderSize || fourCc(view, 12) !== "IHDR") {
+    return false;
+  }
+  const depths = pngBitDepths.get(view.getUint8(25));
+  const validMethods = view.getUint8(26) === 0 && view.getUint8(27) === 0;
+  return Boolean(depths?.includes(view.getUint8(24)) && validMethods && view.getUint8(28) <= 1);
+}
+function hasCompletePngData(view) {
+  let hasImageData = false;
+  const needsPalette = view.getUint8(25) === 3;
+  let hasPalette = false;
+  let imageDataClosed = false;
+  for (let offset2 = pngFirstDataOffset; offset2 + pngChunkOverhead <= view.byteLength; ) {
+    const length = view.getUint32(offset2);
+    const type = fourCc(view, offset2 + 4);
+    const end2 = offset2 + pngChunkOverhead + length;
+    if (end2 > view.byteLength || type === "IHDR" || type === "acTL") {
+      return false;
+    }
+    if (type === "IEND") {
+      return hasImageData && length === 0 && end2 === view.byteLength;
+    }
+    if (type === "PLTE") {
+      if (hasPalette || hasImageData || length === 0) {
+        return false;
+      }
+      hasPalette = length <= 768 && length % 3 === 0;
+      if (!hasPalette) {
+        return false;
+      }
+    }
+    if (type === "IDAT") {
+      const paletteMissing = needsPalette && !hasPalette;
+      if (imageDataClosed || paletteMissing) {
+        return false;
+      }
+      hasImageData ||= length > 0;
+    } else {
+      imageDataClosed ||= hasImageData;
+    }
+    offset2 = end2;
+  }
+  return false;
+}
+function readPngSize(view) {
+  if (!hasValidPngHeader(view)) {
+    return void 0;
+  }
+  const size = { width: view.getUint32(16), height: view.getUint32(20) };
+  return validDimensions(size) && hasCompletePngData(view) ? size : void 0;
+}
+function jpegMarkerOffset(bytes, prefix) {
+  let offset2 = prefix + 1;
+  while (bytes[offset2] === jpegMarkerPrefix) {
+    offset2 += 1;
+  }
+  return offset2;
+}
+function isRestartMarker(marker) {
+  return marker >= 208 && marker <= 215;
+}
+function findJpegScanEnd(bytes, start) {
+  let prefix = bytes.indexOf(jpegMarkerPrefix, start);
+  while (prefix !== -1) {
+    const offset2 = jpegMarkerOffset(bytes, prefix);
+    const marker = bytes[offset2];
+    if (marker === void 0) {
+      return -1;
+    }
+    if (marker !== 0 && !isRestartMarker(marker)) {
+      return prefix;
+    }
+    prefix = bytes.indexOf(jpegMarkerPrefix, offset2 + 1);
+  }
+  return -1;
+}
+function readJpegFrame(view, segment2, length) {
+  if (length < 8 || view.getUint8(segment2 + 2) !== 8) {
+    return void 0;
+  }
+  const components = view.getUint8(segment2 + 7);
+  if (![1, 3, 4].includes(components) || length !== 8 + 3 * components) {
+    return void 0;
+  }
+  const size = { width: view.getUint16(segment2 + 5), height: view.getUint16(segment2 + 3) };
+  return validDimensions(size) ? size : void 0;
+}
+function validJpegScanHeader(view, segment2, length) {
+  if (length < 6) {
+    return false;
+  }
+  const components = view.getUint8(segment2 + 2);
+  return components > 0 && components <= 4 && length === 6 + 2 * components;
+}
+function readJpegSize(view, bytes) {
+  let size;
+  let hasScan = false;
+  for (let offset2 = 2; bytes[offset2] === jpegMarkerPrefix; ) {
+    const markerOffset = jpegMarkerOffset(bytes, offset2);
+    const marker = bytes[markerOffset];
+    const segment2 = markerOffset + 1;
+    if (marker === jpegEnd) {
+      return hasScan && segment2 === view.byteLength ? size : void 0;
+    }
+    const markerOutOfRange = marker === void 0 || marker < 192 || marker === 216;
+    if (markerOutOfRange || isRestartMarker(marker) || segment2 + 2 > view.byteLength) {
+      return void 0;
+    }
+    const length = view.getUint16(segment2);
+    const end2 = segment2 + length;
+    if (length < 2 || end2 > view.byteLength) {
+      return void 0;
+    }
+    if (jpegFrameMarkers.has(marker)) {
+      if (size) {
+        return void 0;
+      }
+      size = readJpegFrame(view, segment2, length);
+      if (!size) {
+        return void 0;
+      }
+    }
+    if (marker !== jpegScan) {
+      offset2 = end2;
+      continue;
+    }
+    if (!size || !validJpegScanHeader(view, segment2, length)) {
+      return void 0;
+    }
+    offset2 = findJpegScanEnd(bytes, end2);
+    if (offset2 <= end2) {
+      return void 0;
+    }
+    hasScan = true;
+  }
+  return void 0;
+}
+function inspectRasterImage(content2) {
+  const view = new DataView(content2.buffer, content2.byteOffset, content2.byteLength);
+  if (hasPngSignature(view)) {
+    return { mimeType: "image/png", size: readPngSize(view) };
+  }
+  if (view.byteLength >= 2 && view.getUint16(0) === jpegStart) {
+    return { mimeType: "image/jpeg", size: readJpegSize(view, content2) };
+  }
+  return void 0;
+}
+
+// ../../packages/contracts/src/svg-image.ts
+var maximumElements = 4096;
+var maximumAttributes = 256;
+var maximumDepth = 128;
+var maximumSide = 16384;
+var maximumPixels2 = 32e6;
+var namespace2 = "http://www.w3.org/2000/svg";
+var xlinkNamespace = "http://www.w3.org/1999/xlink";
+var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
+var localReference = /^#[A-Za-z_][\w.:-]*$/u;
+var localPaint = /url\(\s*(?:"#[A-Za-z_][\w.:-]*"|'#[A-Za-z_][\w.:-]*'|#[A-Za-z_][\w.:-]*)\s*\)/giu;
+var unsafeReference = /[\\@&]|\b(?:https?|file|data|javascript|blob|ftp):|\/\/|\burl\s*\(/iu;
+var textEntity = /&(?:amp|lt|gt|quot|apos|#(\d{1,7})|#x([\da-fA-F]{1,6}));/gu;
+var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
+var xmlWhitespace = /[\t\n\r ]*/uy;
+var absoluteDimension = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/u;
+var svgElements = /* @__PURE__ */ new Set([
+  "svg",
+  "g",
+  "defs",
+  "path",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "circle",
+  "ellipse",
+  "text",
+  "tspan",
+  "textPath",
+  "title",
+  "desc",
+  "style",
+  "symbol",
+  "use",
+  "marker",
+  "mask",
+  "clipPath",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "filter",
+  "feGaussianBlur",
+  "feColorMatrix",
+  "feOffset",
+  "feMerge",
+  "feMergeNode",
+  "feBlend",
+  "feComposite",
+  "feFlood",
+  "feDropShadow"
+]);
+function safeReferences(value) {
+  return !unsafeReference.test(value.replace(localPaint, ""));
+}
+function safeAttribute(name, value) {
+  if (name === "xmlns") {
+    return value === namespace2;
+  }
+  if (name === "xmlns:xlink") {
+    return value === xlinkNamespace;
+  }
+  if (name === "xml:space") {
+    return value === "default" || value === "preserve";
+  }
+  if (name === "href" || name === "xlink:href") {
+    return localReference.test(value);
+  }
+  const asksForResource = /^(?:on|src|background|xmlns|xml)/iu.test(name) || name.includes(":");
+  return !asksForResource && safeReferences(value);
+}
+function readAttributes(tail) {
+  const attributes = /* @__PURE__ */ new Map();
+  const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
+  let offset2 = 0;
+  while (offset2 < tail.length) {
+    assignment.lastIndex = offset2;
+    const match = assignment.exec(tail);
+    if (!match) {
+      xmlWhitespace.lastIndex = offset2;
+      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes : void 0;
+    }
+    const name = match[1];
+    const value = match[2] ?? match[3];
+    if (name === void 0 || value === void 0) {
+      return void 0;
+    }
+    if (attributes.has(name) || attributes.size >= maximumAttributes) {
+      return void 0;
+    }
+    if (!safeAttribute(name, value)) {
+      return void 0;
+    }
+    attributes.set(name, value);
+    offset2 = assignment.lastIndex;
+  }
+  return attributes;
+}
+function safeText(text3, parent) {
+  if (parent === "style") {
+    const css = text3.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/u, "$1");
+    return !css.includes("<") && !css.includes("]]>") && safeReferences(css);
+  }
+  if (!parent) {
+    return /^[\t\n\r ]*$/u.test(text3);
+  }
+  if (text3.includes("<") || text3.includes("]]>")) {
+    return false;
+  }
+  return !text3.replace(textEntity, (_entity, decimal2, hex3) => {
+    if (decimal2 === void 0 && hex3 === void 0) {
+      return "";
+    }
+    const point3 = decimal2 === void 0 ? Number.parseInt(hex3 ?? "", 16) : Number(decimal2);
+    const whitespace = point3 === 9 || point3 === 10 || point3 === 13;
+    const basic = point3 >= 32 && point3 <= 55295 || point3 >= 57344 && point3 <= 65533;
+    const supplementary = point3 >= 65536 && point3 <= 1114111;
+    return whitespace || basic || supplementary ? "" : "&";
+  }).includes("&");
+}
+function readSvgRoot(source2) {
+  const stack = [];
+  const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
+  let offset2 = 0;
+  let elements3 = 0;
+  let root;
+  for (const match of source2.matchAll(token2)) {
+    const [markup, closing, name, tail] = match;
+    if (!name || tail === void 0 || !svgElements.has(name)) {
+      return void 0;
+    }
+    if (!safeText(source2.slice(offset2, match.index), stack.at(-1))) {
+      return void 0;
+    }
+    offset2 = match.index + markup.length;
+    if (closing) {
+      if (!/^[\t\n\r ]*$/u.test(tail) || stack.pop() !== name) {
+        return void 0;
+      }
+      continue;
+    }
+    const empty = tail.endsWith("/");
+    const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
+    elements3 += 1;
+    if (!parameters || elements3 > maximumElements || stack.length >= maximumDepth) {
+      return void 0;
+    }
+    if (stack.length === 0) {
+      if (root || name !== "svg") {
+        return void 0;
+      }
+      root = { attributes: parameters, end: offset2, empty };
+    }
+    if (!empty) {
+      stack.push(name);
+    }
+  }
+  return stack.length === 0 && safeText(source2.slice(offset2), void 0) ? root : void 0;
+}
+function dimensions2(attributes) {
+  const viewBox = attributes.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
+  const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
+  const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
+  const rawWidth = attributes.get("width")?.trim().match(absoluteDimension)?.[1];
+  const rawHeight = attributes.get("height")?.trim().match(absoluteDimension)?.[1];
+  const width2 = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
+  const height2 = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
+  const validWidth2 = width2 > 0 && width2 <= maximumSide;
+  const validHeight = height2 > 0 && height2 <= maximumSide;
+  return validWidth2 && validHeight && width2 * height2 <= maximumPixels2 ? { width: width2, height: height2 } : void 0;
+}
+function looksLikeSvgImage(bytes) {
+  const head2 = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
+  return !head2 || head2.startsWith("<");
+}
+function readSafeSvgImage(bytes) {
+  let decoded;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (error62) {
+    if (!(error62 instanceof TypeError)) {
+      throw error62;
+    }
+    return void 0;
+  }
+  const source2 = decoded.replace(xmlDeclaration, "").replace(/<!--[\s\S]*?-->/gu, "");
+  if (invalidXmlCharacters.test(source2)) {
+    return void 0;
+  }
+  const root = readSvgRoot(source2);
+  const size = root ? dimensions2(root.attributes) : void 0;
+  if (!root || !size) {
+    return void 0;
+  }
+  const extra = [...root.attributes].filter(([name]) => !["width", "height", "xmlns"].includes(name)).map(([name, value]) => {
+    const quote = value.includes('"') ? "'" : '"';
+    return ` ${name}=${quote}${value}${quote}`;
+  }).join("");
+  const xlink = !root.attributes.has("xmlns:xlink") && source2.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
+  const start = `<svg xmlns="${namespace2}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
+  const markup = start + (root.empty ? "/>" : ">") + source2.slice(root.end);
+  const validDimensions2 = ["width", "height"].every((name) => {
+    const value = root.attributes.get(name)?.trim();
+    return value === void 0 || absoluteDimension.test(value);
+  });
+  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions2;
+  return {
+    markup,
+    size,
+    originalDimensionsMarkup: canKeepOriginalDimensions ? source2.trim() : void 0
+  };
+}
+function encodeSafeSvgImage(image, maximumBytes2) {
+  const encoder8 = new TextEncoder();
+  const bytes = encoder8.encode(image.markup);
+  return bytes.byteLength > maximumBytes2 && image.originalDimensionsMarkup ? encoder8.encode(image.originalDimensionsMarkup) : bytes;
+}
+
+// ../../packages/contracts/src/workbook-address.ts
+var reference = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,4})$/u;
+var maxRow = 10001;
+var maxColumn = 128;
+function indexOfColumn(text3) {
+  let index = 0;
+  for (const letter of text3.toUpperCase()) {
+    index = index * 26 + letter.charCodeAt(0) - 64;
+  }
+  return index - 1;
+}
+function coordinate(text3) {
+  const parts = text3?.match(reference);
+  if (!parts?.[1] || !parts[2]) {
+    return void 0;
+  }
+  const row = Number(parts[2]) - 1;
+  const column = indexOfColumn(parts[1]);
+  return row < maxRow && column < maxColumn ? { row, column } : void 0;
+}
+function addressBounds(address) {
+  const [left, right, extra] = address.split(":");
+  if (extra !== void 0) {
+    return void 0;
+  }
+  const first = coordinate(left);
+  const last = coordinate(right ?? left);
+  if (!first || !last) {
+    return void 0;
+  }
+  if (first.row > last.row || first.column > last.column) {
+    return void 0;
+  }
+  return {
+    startRow: first.row,
+    endRow: last.row,
+    startColumn: first.column,
+    endColumn: last.column
+  };
+}
+function cellAddress(row, column) {
+  let letters2 = "";
+  for (let remaining = column + 1; remaining > 0; remaining = Math.floor((remaining - 1) / 26)) {
+    letters2 = String.fromCharCode(65 + (remaining - 1) % 26) + letters2;
+  }
+  return letters2 + String(row + 1);
+}
+function rangeAddress(bounds2) {
+  const first = cellAddress(bounds2.startRow, bounds2.startColumn);
+  const last = cellAddress(bounds2.endRow, bounds2.endColumn);
+  return first === last ? first : first + ":" + last;
+}
+
+// ../../packages/contracts/src/document-model.ts
+var identifierPattern = /^[\p{L}\p{N}_-]{1,128}$/u;
+var revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u;
+var maxRevision = 18446744073709551615n;
+var encoder = new TextEncoder();
+var maxDocumentImageBytes = 768 * 1024;
+var maxDocumentImageBase64 = Math.ceil(maxDocumentImageBytes / 3) * 4;
+function fields(value, label2) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`Invalid document ${label2}`);
+  }
+  return value;
+}
+function items(value, label2) {
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid document ${label2}`);
+  }
+  return value;
+}
+function stringValue(value, label2) {
+  if (typeof value !== "string" || value.includes("\0")) {
+    throw new Error(`Invalid document ${label2}`);
+  }
+  return value;
+}
+function matchingString(value, label2, pattern) {
+  const result = stringValue(value, label2);
+  if (!pattern.test(result)) {
+    throw new Error(`Invalid document ${label2}`);
+  }
+  return result;
+}
+function identifier(value) {
+  return matchingString(value, "identifier", identifierPattern);
+}
+function sourceRevision(value) {
+  const revision2 = matchingString(value, "revision", revisionPattern);
+  if (BigInt(revision2) > maxRevision) {
+    throw new Error("Invalid document source revision");
+  }
+  return revision2;
+}
+function workbookAddress(value) {
+  const bounds2 = addressBounds(stringValue(value, "workbook address").trim());
+  if (!bounds2) {
+    throw new Error("Invalid document workbook address");
+  }
+  return rangeAddress(bounds2);
+}
+function parseSource(input2) {
+  const value = fields(input2, "reference source");
+  const revision2 = sourceRevision(value.revision);
+  switch (value.kind) {
+    case "workbook":
+      return {
+        kind: value.kind,
+        revision: revision2,
+        workbookId: identifier(value.workbookId),
+        sheetId: identifier(value.sheetId),
+        address: workbookAddress(value.address)
+      };
+    case "whiteboard":
+      return {
+        kind: value.kind,
+        revision: revision2,
+        boardId: identifier(value.boardId),
+        regionId: identifier(value.regionId)
+      };
+    case "html":
+      return {
+        kind: value.kind,
+        revision: revision2,
+        pageId: identifier(value.pageId),
+        selector: matchingString(value.selector, "HTML element selector", /\S/u),
+        ...value.reproduction !== void 0 ? { reproduction: stringValue(value.reproduction, "reproduction steps") } : {}
+      };
+    default:
+      throw new Error("Invalid document reference source kind");
+  }
+}
+function parseHeading(id, value) {
+  const level = value.level;
+  if (level !== 1 && level !== 2 && level !== 3) {
+    throw new Error("Invalid document heading level");
+  }
+  return { id, kind: "heading", level, text: stringValue(value.text, "heading text") };
+}
+function parseTable(id, value) {
+  const headers3 = items(value.headers, "table headers").map((cell3) => stringValue(cell3, "table header"));
+  const rows3 = items(value.rows, "table rows").map(
+    (row) => items(row, "table row").map((cell3) => stringValue(cell3, "table cell"))
+  );
+  if (!headers3.length || rows3.some((row) => row.length !== headers3.length)) {
+    throw new Error("Document table data must match its columns");
+  }
+  return { id, kind: "table", headers: headers3, rows: rows3 };
+}
+function parseFigure(id, value) {
+  const svg = stringValue(value.svg, "figure SVG");
+  if (!readSafeSvgImage(encoder.encode(svg))) {
+    throw new Error("Invalid document SVG figure");
+  }
+  return { id, kind: "figure", svg, caption: stringValue(value.caption, "figure caption") };
+}
+function decodeDocumentImage(image) {
+  if (image.base64.length > maxDocumentImageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(image.base64)) {
+    throw new Error("Invalid or oversized document image");
+  }
+  const binary = atob(image.base64);
+  if (binary.length > maxDocumentImageBytes || btoa(binary) !== image.base64) {
+    throw new Error("Invalid or oversized document image");
+  }
+  const data = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const raster = inspectRasterImage(data);
+  if (raster?.mimeType !== image.mimeType || !raster.size) {
+    throw new Error("Invalid PNG or JPEG document image");
+  }
+  return { data, ...raster.size };
+}
+function parseImage(id, value) {
+  const mimeType = value.mimeType;
+  if (mimeType !== "image/png" && mimeType !== "image/jpeg") {
+    throw new Error("Invalid document image format");
+  }
+  const image = {
+    id,
+    kind: "image",
+    mimeType,
+    caption: stringValue(value.caption, "image caption"),
+    base64: stringValue(value.base64, "image data")
+  };
+  decodeDocumentImage(image);
+  return image;
+}
+function parseTask(id, value) {
+  const relatedBlockIds = value.relatedBlockIds;
+  return {
+    id,
+    kind: "task",
+    title: stringValue(value.title, "task title"),
+    markdown: stringValue(value.markdown, "task Markdown"),
+    ...relatedBlockIds === void 0 ? {} : { relatedBlockIds: items(relatedBlockIds, "related blocks").map(identifier) }
+  };
+}
+function parseBlock(input2) {
+  const value = fields(input2, "block");
+  const id = identifier(value.id);
+  switch (value.kind) {
+    case "heading":
+      return parseHeading(id, value);
+    case "text":
+      return { id, kind: value.kind, markdown: stringValue(value.markdown, "Markdown") };
+    case "table":
+      return parseTable(id, value);
+    case "figure":
+      return parseFigure(id, value);
+    case "image":
+      return parseImage(id, value);
+    case "reference":
+      return { id, kind: value.kind, label: stringValue(value.label, "reference label"), source: parseSource(value.source) };
+    case "task":
+      return parseTask(id, value);
+    default:
+      throw new Error("Invalid document block kind");
+  }
+}
+function validateBlockLinks(blocks) {
+  const blockIds = new Set(blocks.map((block2) => block2.id));
+  if (blockIds.size !== blocks.length) {
+    throw new Error("Document block identifiers must be unique");
+  }
+  for (const block2 of blocks) {
+    if (block2.kind !== "task" || !block2.relatedBlockIds) {
+      continue;
+    }
+    const relatedIds = new Set(block2.relatedBlockIds);
+    if (relatedIds.size !== block2.relatedBlockIds.length || relatedIds.has(block2.id)) {
+      throw new Error(`Invalid related block identifiers for task ${block2.id}`);
+    }
+    if (block2.relatedBlockIds.some((id) => !blockIds.has(id))) {
+      throw new Error(`Missing related block for task ${block2.id}`);
+    }
+  }
+}
+function parseDocumentContent(input2) {
+  const content2 = fields(input2, "content");
+  const blocks = items(content2.blocks, "blocks").map(parseBlock);
+  validateBlockLinks(blocks);
+  return { blocks };
+}
+function markdownText(text3) {
+  return text3.replace(/[<>]/gu, (character) => character === "<" ? "&lt;" : "&gt;").replace(/([\\`*_\[\]~|])/gu, "\\$1").replace(/\r?\n|\r/gu, " ");
+}
+function markdownTable(table) {
+  const row = (cells) => "| " + cells.map(markdownText).join(" | ") + " |";
+  return [row(table.headers), row(table.headers.map(() => "---")), ...table.rows.map(row)].join("\n");
+}
+function markdownReference(reference3) {
+  const source2 = reference3.source;
+  const label2 = markdownText(reference3.label);
+  switch (source2.kind) {
+    case "workbook":
+      return `\u5F15\u7528\u300C${label2}\u300D \xB7 \u5DE5\u4F5C\u7C3F \`${source2.workbookId}\` \xB7 \u5DE5\u4F5C\u8868 \`${source2.sheetId}\` \xB7 \`${source2.address}\` \xB7 r${source2.revision}`;
+    case "whiteboard":
+      return `\u5F15\u7528\u300C${label2}\u300D \xB7 \u767D\u677F \`${source2.boardId}\` \xB7 \u5206\u533A \`${source2.regionId}\` \xB7 r${source2.revision}`;
+    case "html": {
+      const locator = markdownText(source2.selector);
+      const steps = source2.reproduction ? "\n\n" + source2.reproduction : "";
+      return `\u5F15\u7528\u300C${label2}\u300D \xB7 HTML \u539F\u578B \`${source2.pageId}\` \xB7 \u5143\u7D20 ${locator} \xB7 r${source2.revision}${steps}`;
+    }
+  }
+}
+function blockMarkdown(block2, options2) {
+  switch (block2.kind) {
+    case "heading":
+      return "#".repeat(block2.level) + " " + markdownText(block2.text);
+    case "text":
+      return block2.markdown.trimEnd();
+    case "table":
+      return markdownTable(block2);
+    case "figure": {
+      const caption = markdownText(block2.caption || "\u63D2\u56FE");
+      return options2.figurePath ? `![${caption}](${options2.figurePath(block2)})` : `${caption} \xB7 SVG \`${block2.id}\``;
+    }
+    case "image": {
+      const caption = markdownText(block2.caption || "\u63D2\u56FE");
+      return options2.imagePath ? `![${caption}](${options2.imagePath(block2)})` : `${caption} \xB7 \u56FE\u7247 \`${block2.id}\``;
+    }
+    case "reference":
+      return markdownReference(block2);
+    case "task":
+      return `**${markdownText(block2.id)} ${markdownText(block2.title)}**
+
+${block2.markdown.trimEnd()}`.trimEnd();
+  }
+}
+function documentMarkdown(blocks, options2 = {}) {
+  return blocks.map((block2) => blockMarkdown(block2, options2)).filter((markdown2) => markdown2.length > 0).join("\n\n");
+}
+
+// src/modules/documents/domain/index.ts
+var DocumentError = class extends Error {
+  constructor(code, message, options2) {
+    super(message, options2);
+    this.code = code;
+  }
+  code;
+};
+
+// src/modules/documents/application/index.ts
+function isDocumentError(error62) {
+  return error62 instanceof DocumentError;
+}
+var maxDocumentBytes = 2 * 1024 * 1024;
+var maxInt64 = (1n << 63n) - 1n;
+var invalidCharacters = new RegExp("\\p{Cc}", "u");
+function requireId(value) {
+  if (!value.trim() || value.length > 128 || invalidCharacters.test(value)) {
+    throw new DocumentError("invalid", "\u4F5C\u54C1\u4E0E\u64CD\u4F5C\u7F16\u53F7\u5FC5\u987B\u6709\u6548\u3002");
+  }
+  return value;
+}
+function requireTitle(value) {
+  const title2 = value.trim();
+  if (!title2 || title2.length > 200 || invalidCharacters.test(title2)) {
+    throw new DocumentError("invalid", "\u8BF7\u8F93\u5165\u6709\u6548\u7684\u6587\u6863\u540D\u79F0\u3002");
+  }
+  return title2;
+}
+function requireVersion(version5) {
+  if (version5 === void 0 || version5 < 0n || version5 > maxInt64) {
+    throw new DocumentError("invalid", "\u8BF7\u63D0\u4F9B\u6709\u6548\u7684\u6587\u6863\u7248\u672C\u3002");
+  }
+  return version5;
+}
+function normalizeContent(source2) {
+  if (source2.length > maxDocumentBytes || new TextEncoder().encode(source2).length > maxDocumentBytes) {
+    throw new DocumentError("tooLarge", "\u6587\u6863\u5185\u5BB9\u8D85\u8FC7 2 MiB\u3002");
+  }
+  try {
+    return JSON.stringify(parseDocumentContent(JSON.parse(source2)));
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new DocumentError("invalid", "\u6587\u6863\u5185\u5BB9\u65E0\u6548\uFF1A" + reason, { cause: error62 });
+  }
+}
+function normalizeChange(change) {
+  return change.kind === "title" ? { ...change, title: requireTitle(change.title) } : change;
+}
+function referenceBlocks(block2, resolve) {
+  if (block2.kind !== "reference" || block2.source.kind !== "workbook") {
+    return [block2];
+  }
+  const { address, revision: revision2 } = block2.source;
+  const excerpt3 = resolve(block2.source);
+  const noteId = block2.id + "-export-note";
+  if (!excerpt3) {
+    return [
+      block2,
+      {
+        id: noteId,
+        kind: "text",
+        markdown: "\u65E0\u6CD5\u8BFB\u53D6\u6B64\u5DE5\u4F5C\u7C3F\u7684\u4FDD\u5B58\u7248 r" + revision2 + "\u3001\u9009\u533A " + address + "\u3002"
+      }
+    ];
+  }
+  const table = {
+    id: block2.id + "-export-table",
+    kind: "table",
+    headers: excerpt3.headers,
+    rows: excerpt3.rows
+  };
+  return excerpt3.truncated ? [
+    block2,
+    table,
+    {
+      id: noteId,
+      kind: "text",
+      markdown: "\u6B64\u8868\u53EA\u663E\u793A\u9009\u533A " + address + " \u7684\u90E8\u5206\u5185\u5BB9\uFF0C\u5B8C\u6574\u6570\u636E\u8BF7\u67E5\u9605\u5DE5\u4F5C\u7C3F\u4FDD\u5B58\u7248 r" + revision2 + "\u3002"
+    }
+  ] : [block2, table];
+}
+function createDocumentApplication(repository, env) {
+  function command(actorId2, commandId, details) {
+    return {
+      actorId: actorId2,
+      commandId: requireId(commandId),
+      at: BigInt(env.now()),
+      fingerprint: env.fingerprint(JSON.stringify(details))
+    };
+  }
+  function get(actorId2, documentId, revision2) {
+    return repository.get(
+      actorId2,
+      requireId(documentId),
+      revision2 === void 0 ? void 0 : requireVersion(revision2)
+    );
+  }
+  return {
+    get,
+    create(actorId2, { title: inputTitle, commandId, blocksJson: input2, ...placement }) {
+      const title2 = requireTitle(inputTitle);
+      const blocksJson = normalizeContent(input2 ?? '{"blocks":[]}');
+      return repository.create({
+        ...placement,
+        ...command(actorId2, commandId, ["create", placement, title2, blocksJson]),
+        documentId: env.newId(),
+        title: title2,
+        blocksJson
+      });
+    },
+    update(actorId2, documentId, commandId, currentRevision, input2) {
+      const expectedRevision = requireVersion(currentRevision);
+      const blocksJson = normalizeContent(input2);
+      return repository.update({
+        ...command(actorId2, commandId, [
+          "update",
+          documentId,
+          expectedRevision.toString(),
+          blocksJson
+        ]),
+        documentId: requireId(documentId),
+        expectedRevision,
+        blocksJson
+      });
+    },
+    manage(actorId2, documentId, commandId, entryVersion, operation) {
+      const expectedEntryVersion = requireVersion(entryVersion);
+      const change = normalizeChange(operation);
+      return repository.manage({
+        ...command(actorId2, commandId, [
+          "manage",
+          documentId,
+          expectedEntryVersion.toString(),
+          change
+        ]),
+        documentId: requireId(documentId),
+        expectedEntryVersion,
+        change
+      });
+    },
+    listRevisions(actorId2, documentId, before, pageSize2 = 20) {
+      const limit = Math.min(pageSize2 || 20, 100);
+      const beforeRevision = before === void 0 ? void 0 : requireVersion(before);
+      const revisions = repository.listRevisions(
+        actorId2,
+        requireId(documentId),
+        beforeRevision,
+        limit + 1
+      );
+      return {
+        revisions: revisions.slice(0, limit),
+        nextBeforeRevision: revisions.length > limit ? revisions[limit - 1]?.revision : void 0
+      };
+    },
+    export(actorId2, documentId, revision2, format) {
+      const { entry, blocksJson } = get(actorId2, documentId, revision2);
+      const content2 = parseDocumentContent(JSON.parse(blocksJson));
+      const blocks = content2.blocks.flatMap(
+        (block2) => referenceBlocks(block2, (source2) => env.readWorkbookReference(actorId2, source2))
+      );
+      return env.exportDocument(entry.title, { blocks }, format);
+    }
+  };
+}
+
 // src/modules/rooms/domain/agent-activity.ts
 var maxAgentActivityObjects = 24;
 var declaredAreaId = "@area";
 var coordinateLimit = 1e7;
-var identifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
+var identifier2 = /^[A-Za-z0-9_.:-]{1,160}$/u;
 var phases = /* @__PURE__ */ new Set(["preparing", "writing", "verifying"]);
 function validAgentActivityId(value) {
-  return identifier.test(value);
+  return identifier2.test(value);
 }
 function insideWorld(value) {
   return Number.isFinite(value) && Math.abs(value) <= coordinateLimit;
@@ -20494,6 +25743,19 @@ function connectionPathData(points2) {
 }
 
 // src/modules/whiteboard/domain/vector-geometry/export-geometry.ts
+function expandFrame(frame, points2) {
+  let left = frame?.left ?? Infinity;
+  let top = frame?.top ?? Infinity;
+  let right = frame?.right ?? -Infinity;
+  let bottom = frame?.bottom ?? -Infinity;
+  for (const { x: x3, y } of points2) {
+    left = Math.min(left, x3);
+    top = Math.min(top, y);
+    right = Math.max(right, x3);
+    bottom = Math.max(bottom, y);
+  }
+  return { left, top, right, bottom };
+}
 var maxCoordinate = 1e9;
 function finitePoint({ x: x3, y }) {
   return Math.abs(x3) <= maxCoordinate && Math.abs(y) <= maxCoordinate;
@@ -20932,225 +26194,6 @@ function svgShape(shape, width2, height2, appearance3) {
   return `<g fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${dashed}>${outline}</g>`;
 }
 
-// ../../packages/contracts/src/svg-image.ts
-var maximumElements = 4096;
-var maximumAttributes = 256;
-var maximumDepth = 128;
-var maximumSide = 16384;
-var maximumPixels = 32e6;
-var namespace2 = "http://www.w3.org/2000/svg";
-var xlinkNamespace = "http://www.w3.org/1999/xlink";
-var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
-var localReference = /^#[A-Za-z_][\w.:-]*$/u;
-var localPaint = /url\(\s*(?:"#[A-Za-z_][\w.:-]*"|'#[A-Za-z_][\w.:-]*'|#[A-Za-z_][\w.:-]*)\s*\)/giu;
-var unsafeReference = /[\\@&]|\b(?:https?|file|data|javascript|blob|ftp):|\/\/|\burl\s*\(/iu;
-var textEntity = /&(?:amp|lt|gt|quot|apos|#(\d{1,7})|#x([\da-fA-F]{1,6}));/gu;
-var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
-var xmlWhitespace = /[\t\n\r ]*/uy;
-var absoluteDimension = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/u;
-var svgElements = /* @__PURE__ */ new Set([
-  "svg",
-  "g",
-  "defs",
-  "path",
-  "rect",
-  "line",
-  "polyline",
-  "polygon",
-  "circle",
-  "ellipse",
-  "text",
-  "tspan",
-  "textPath",
-  "title",
-  "desc",
-  "style",
-  "symbol",
-  "use",
-  "marker",
-  "mask",
-  "clipPath",
-  "pattern",
-  "linearGradient",
-  "radialGradient",
-  "stop",
-  "filter",
-  "feGaussianBlur",
-  "feColorMatrix",
-  "feOffset",
-  "feMerge",
-  "feMergeNode",
-  "feBlend",
-  "feComposite",
-  "feFlood",
-  "feDropShadow"
-]);
-function safeReferences(value) {
-  return !unsafeReference.test(value.replace(localPaint, ""));
-}
-function safeAttribute(name, value) {
-  if (name === "xmlns") {
-    return value === namespace2;
-  }
-  if (name === "xmlns:xlink") {
-    return value === xlinkNamespace;
-  }
-  if (name === "xml:space") {
-    return value === "default" || value === "preserve";
-  }
-  if (name === "href" || name === "xlink:href") {
-    return localReference.test(value);
-  }
-  const asksForResource = /^(?:on|src|background|xmlns|xml)/iu.test(name) || name.includes(":");
-  return !asksForResource && safeReferences(value);
-}
-function readAttributes(tail) {
-  const attributes = /* @__PURE__ */ new Map();
-  const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
-  let offset2 = 0;
-  while (offset2 < tail.length) {
-    assignment.lastIndex = offset2;
-    const match = assignment.exec(tail);
-    if (!match) {
-      xmlWhitespace.lastIndex = offset2;
-      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes : void 0;
-    }
-    const name = match[1];
-    const value = match[2] ?? match[3];
-    if (name === void 0 || value === void 0) {
-      return void 0;
-    }
-    if (attributes.has(name) || attributes.size >= maximumAttributes) {
-      return void 0;
-    }
-    if (!safeAttribute(name, value)) {
-      return void 0;
-    }
-    attributes.set(name, value);
-    offset2 = assignment.lastIndex;
-  }
-  return attributes;
-}
-function safeText(text3, parent) {
-  if (parent === "style") {
-    const css = text3.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/u, "$1");
-    return !css.includes("<") && !css.includes("]]>") && safeReferences(css);
-  }
-  if (!parent) {
-    return /^[\t\n\r ]*$/u.test(text3);
-  }
-  if (text3.includes("<") || text3.includes("]]>")) {
-    return false;
-  }
-  return !text3.replace(textEntity, (_entity, decimal2, hex3) => {
-    if (decimal2 === void 0 && hex3 === void 0) {
-      return "";
-    }
-    const point3 = decimal2 === void 0 ? Number.parseInt(hex3 ?? "", 16) : Number(decimal2);
-    const whitespace = point3 === 9 || point3 === 10 || point3 === 13;
-    const basic = point3 >= 32 && point3 <= 55295 || point3 >= 57344 && point3 <= 65533;
-    const supplementary = point3 >= 65536 && point3 <= 1114111;
-    return whitespace || basic || supplementary ? "" : "&";
-  }).includes("&");
-}
-function readSvgRoot(source2) {
-  const stack = [];
-  const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
-  let offset2 = 0;
-  let elements3 = 0;
-  let root;
-  for (const match of source2.matchAll(token2)) {
-    const [markup, closing, name, tail] = match;
-    if (!name || tail === void 0 || !svgElements.has(name)) {
-      return void 0;
-    }
-    if (!safeText(source2.slice(offset2, match.index), stack.at(-1))) {
-      return void 0;
-    }
-    offset2 = match.index + markup.length;
-    if (closing) {
-      if (!/^[\t\n\r ]*$/u.test(tail) || stack.pop() !== name) {
-        return void 0;
-      }
-      continue;
-    }
-    const empty = tail.endsWith("/");
-    const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
-    elements3 += 1;
-    if (!parameters || elements3 > maximumElements || stack.length >= maximumDepth) {
-      return void 0;
-    }
-    if (stack.length === 0) {
-      if (root || name !== "svg") {
-        return void 0;
-      }
-      root = { attributes: parameters, end: offset2, empty };
-    }
-    if (!empty) {
-      stack.push(name);
-    }
-  }
-  return stack.length === 0 && safeText(source2.slice(offset2), void 0) ? root : void 0;
-}
-function dimensions2(attributes) {
-  const viewBox = attributes.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
-  const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
-  const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
-  const rawWidth = attributes.get("width")?.trim().match(absoluteDimension)?.[1];
-  const rawHeight = attributes.get("height")?.trim().match(absoluteDimension)?.[1];
-  const width2 = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
-  const height2 = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
-  const validWidth2 = width2 > 0 && width2 <= maximumSide;
-  const validHeight = height2 > 0 && height2 <= maximumSide;
-  return validWidth2 && validHeight && width2 * height2 <= maximumPixels ? { width: width2, height: height2 } : void 0;
-}
-function looksLikeSvgImage(bytes) {
-  const head2 = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
-  return !head2 || head2.startsWith("<");
-}
-function readSafeSvgImage(bytes) {
-  let decoded;
-  try {
-    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch (error62) {
-    if (!(error62 instanceof TypeError)) {
-      throw error62;
-    }
-    return void 0;
-  }
-  const source2 = decoded.replace(xmlDeclaration, "").replace(/<!--[\s\S]*?-->/gu, "");
-  if (invalidXmlCharacters.test(source2)) {
-    return void 0;
-  }
-  const root = readSvgRoot(source2);
-  const size = root ? dimensions2(root.attributes) : void 0;
-  if (!root || !size) {
-    return void 0;
-  }
-  const extra = [...root.attributes].filter(([name]) => !["width", "height", "xmlns"].includes(name)).map(([name, value]) => {
-    const quote = value.includes('"') ? "'" : '"';
-    return ` ${name}=${quote}${value}${quote}`;
-  }).join("");
-  const xlink = !root.attributes.has("xmlns:xlink") && source2.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
-  const start = `<svg xmlns="${namespace2}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
-  const markup = start + (root.empty ? "/>" : ">") + source2.slice(root.end);
-  const validDimensions2 = ["width", "height"].every((name) => {
-    const value = root.attributes.get(name)?.trim();
-    return value === void 0 || absoluteDimension.test(value);
-  });
-  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions2;
-  return {
-    markup,
-    size,
-    originalDimensionsMarkup: canKeepOriginalDimensions ? source2.trim() : void 0
-  };
-}
-function encodeSafeSvgImage(image, maximumBytes2) {
-  const encoder8 = new TextEncoder();
-  const bytes = encoder8.encode(image.markup);
-  return bytes.byteLength > maximumBytes2 && image.originalDimensionsMarkup ? encoder8.encode(image.originalDimensionsMarkup) : bytes;
-}
-
 // src/modules/whiteboard/domain/svg-image.ts
 function encodeSafeSvgImage2(image, maximumBytes2) {
   return encodeSafeSvgImage(image, maximumBytes2);
@@ -21184,7 +26227,7 @@ function escapeXml(value) {
 function record3(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
-function stringValue(value) {
+function stringValue2(value) {
   return typeof value === "string" ? value : "";
 }
 function bounded(value, minimum, maximum, fallback2) {
@@ -21226,7 +26269,7 @@ function svgCaption(value, width2, fontSize2) {
 }
 function svgLabel(label2, width2, height2, data, centered, mode = "rich") {
   const fontSize2 = bounded(data.fontSize, 8, 72, 14);
-  const fill = svgColor(stringValue(data.color), "#2d3142");
+  const fill = svgColor(stringValue2(data.color), "#2d3142");
   const count = Math.max(1, Math.min(maxRows, Math.floor(height2 / rowHeight)));
   const lines2 = mode === "rich" ? parseRichText(label2).slice(0, count).map((line) => svgTextLine(line, width2, fontSize2)) : compactLines(label2, width2, fontSize2, count).map(escapeXml);
   const right = data.align === "TEXT_ALIGNMENT_RIGHT";
@@ -21265,19 +26308,19 @@ function todoCard(object4, data) {
   const count = rows3.filter(({ checked }) => checked === true).length;
   const paper2 = svgColor(object4.appearance?.fill, "#ffffff");
   const line = svgColor(object4.appearance?.stroke, "#bfc0c0");
-  const ink3 = svgColor(stringValue(data.color), "#2d3142");
+  const ink3 = svgColor(stringValue2(data.color), "#2d3142");
   const muted3 = "#4f5d75";
   const accent2 = "#7657c6";
-  const title2 = stringValue(data.title) || object4.label || "\u4EFB\u52A1\u6E05\u5355";
+  const title2 = stringValue2(data.title) || object4.label || "\u4EFB\u52A1\u6E05\u5355";
   const progress = rows3.length ? Math.max(width2 - 24, 0) * count / rows3.length : 0;
   const heading2 = `<svg x="12" width="${Math.max(1, width2 - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink3}" font-size="17" font-weight="600">${escapeXml(title2)}</text></svg><text x="${width2 - 12}" y="25" fill="${muted3}" font-size="12" text-anchor="end">${count}/${rows3.length}</text>`;
   const bar = `<rect x="12" y="32" width="${Math.max(width2 - 24, 0)}" height="3" rx="1.5" fill="${line}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent2}"/>`;
   const content2 = rows3.map((row, index) => {
     const checked = row.checked === true;
-    const taskId = escapeXml(stringValue(row.itemId));
+    const taskId = escapeXml(stringValue2(row.itemId));
     const source2 = todoSourceAttribute(record3(row.sourceRef));
     const check2 = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
-    const text3 = stringValue(row.text).replace(/\s+/gu, " ");
+    const text3 = stringValue2(row.text).replace(/\s+/gu, " ");
     const caption = svgCaption(text3, Math.max(0, width2 - (source2 ? 72 : 48)), 14);
     const sourceIcon = source2 ? `<g transform="translate(${width2 - 24} 10)" fill="none" stroke="${accent2}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
     return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml(text3)}</title><path d="M0 0H${width2}" stroke="${line}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent2 : paper2}" stroke="${checked ? accent2 : line}"/>${check2}<text x="38" y="21" fill="${checked ? muted3 : ink3}" font-size="14">${caption}</text>${sourceIcon}</g>`;
@@ -21286,7 +26329,7 @@ function todoCard(object4, data) {
 }
 function svgNote(object4, data) {
   const { width: width2, height: height2 } = object4.geometry;
-  const text3 = stringValue(data.text ?? data.title) || object4.label;
+  const text3 = stringValue2(data.text ?? data.title) || object4.label;
   const fill = svgColor(object4.appearance?.fill, "#f6e39c");
   const stroke = svgColor(object4.appearance?.stroke, "#bfc0c0");
   const caption = svgLabel(text3, Math.max(0, width2 - 20), height2, data, false);
@@ -21294,11 +26337,11 @@ function svgNote(object4, data) {
 }
 function svgSticker(object4, data) {
   const { width: width2, height: height2 } = object4.geometry;
-  const graphic = stickerSvgContent(stringValue(data.stickerId));
+  const graphic = stickerSvgContent(stringValue2(data.stickerId));
   if (graphic) {
     return `<svg width="${width2}" height="${height2}" viewBox="0 0 24 24" overflow="visible">${graphic}</svg>`;
   }
-  const fallback2 = stringValue(data.fallback) || object4.label;
+  const fallback2 = stringValue2(data.fallback) || object4.label;
   return svgLabel(
     fallback2,
     width2,
@@ -21312,7 +26355,7 @@ function svgLink(object4, data) {
   const { width: width2, height: height2 } = object4.geometry;
   const textWidth2 = Math.max(0, width2 - 54);
   const title2 = svgLabel(object4.label, textWidth2, 22, { bold: true }, false, "literal");
-  const address = stringValue(data.href);
+  const address = stringValue2(data.href);
   const href = svgLabel(
     address,
     textWidth2,
@@ -21424,7 +26467,7 @@ function svgContent(object4, payload, assets) {
     case "ink":
       return svgInk(object4, data);
     case "text":
-      return svgLabel(stringValue(data.text) || object4.label, width2, height2, data, false);
+      return svgLabel(stringValue2(data.text) || object4.label, width2, height2, data, false);
     case "sticker":
       return svgSticker(object4, data);
     case "link":
@@ -21702,31 +26745,6 @@ function todoMarkup(value) {
 
 // src/modules/whiteboard/domain/vector-geometry/export-svg.ts
 var pad = 32;
-function frameFrom(points2) {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const { x: x3, y } of points2) {
-    left = Math.min(left, x3);
-    top = Math.min(top, y);
-    right = Math.max(right, x3);
-    bottom = Math.max(bottom, y);
-  }
-  return { left, top, right, bottom };
-}
-function expandFrame(frame, points2) {
-  const bounds2 = frameFrom(points2);
-  if (!frame) {
-    return bounds2;
-  }
-  return {
-    left: Math.min(frame.left, bounds2.left),
-    top: Math.min(frame.top, bounds2.top),
-    right: Math.max(frame.right, bounds2.right),
-    bottom: Math.max(frame.bottom, bounds2.bottom)
-  };
-}
 function arrowHead(head2, points2, atStart, stroke, width2) {
   if (!head2 || head2 === "none" || points2.length < 2) {
     return "";
@@ -21800,7 +26818,8 @@ function positionedSvgMarkup(object4, index, snapshot, payload, richMarkup2) {
   const { x: x3, y, width: width2, height: height2, rotation } = object4.geometry;
   const transform5 = `translate(${x3} ${y}) rotate(${rotation % 360} ${width2 / 2} ${height2 / 2})`;
   const id = "board-object-" + index;
-  const clip = object4.kind === "image" || object4.kind === "video" ? `<clipPath id="${id}"><rect width="${width2}" height="${height2}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width2}" height="${height2}"/></clipPath>`;
+  const radius = object4.kind === "image" || object4.kind === "video" ? ' rx="4"' : "";
+  const clip = `<clipPath id="${id}"><rect width="${width2}" height="${height2}"${radius}/></clipPath>`;
   const body = `<g clip-path="url(#${id})">${markup}</g>`;
   return { value: `<g transform="${transform5}">${clip}${body}</g>`, bounds: points2 };
 }
@@ -21849,7 +26868,18 @@ function richRegion(object4, index, payload, snapshot) {
 function richMarkup({ index, width: width2, height: height2 }) {
   return `<foreignObject width="${width2}" height="${height2}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
 }
-function renderExportSvg(snapshot, options2) {
+function svgLayer(object4, index, snapshot, payload) {
+  const region = richRegion(object4, index, payload, snapshot);
+  const markup = positionedSvgMarkup(
+    object4,
+    index,
+    snapshot,
+    payload,
+    region && richMarkup(region)
+  );
+  return region && markup ? { ...markup, region } : markup;
+}
+function renderLayers(snapshot, render2, cropped = false) {
   const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
   const layers = [];
   const regions = [];
@@ -21857,31 +26887,34 @@ function renderExportSvg(snapshot, options2) {
   let length = 0;
   let frame;
   for (const [index, object4] of snapshot.objects.entries()) {
-    const payload = payloads.get(object4.objectId);
-    const region = richRegion(object4, index, payload, snapshot);
-    const markup = positionedSvgMarkup(
-      object4,
-      index,
-      snapshot,
-      payload,
-      region && richMarkup(region)
-    );
+    const markup = render2(object4, index, snapshot, payloads.get(object4.objectId));
     if (!markup) {
       return { kind: "rejected", reason: "unsupported" };
     }
+    if ("kind" in markup) {
+      return markup;
+    }
     length += utf82.encode(markup.value).byteLength;
-    if (region) {
-      regions.push(region);
-      length += utf82.encode(region.html).byteLength;
+    if (markup.region) {
+      regions.push(markup.region);
+      length += utf82.encode(markup.region.html).byteLength;
     }
     if (length > maxExportFileBytes) {
       return { kind: "rejected", reason: "tooLarge" };
     }
     layers.push(markup.value);
-    if (!options2?.rectangle) {
+    if (!cropped) {
       frame = expandFrame(frame, markup.bounds);
     }
   }
+  return { body: layers.join(""), regions, frame };
+}
+function renderExportSvg(snapshot, options2) {
+  const rendered = renderLayers(snapshot, svgLayer, !!options2?.rectangle);
+  if ("kind" in rendered) {
+    return rendered;
+  }
+  const { body, regions, frame } = rendered;
   const viewBox = options2?.rectangle ?? exportViewport(frame);
   const scale2 = options2?.scale ?? 1;
   const exactCrop = options2?.rectangle !== void 0;
@@ -21890,7 +26923,7 @@ function renderExportSvg(snapshot, options2) {
     height: Math.max(1, Math.floor(viewBox.height * scale2))
   } : viewBox;
   return {
-    svg: svgDocument(snapshot, viewBox, viewport, layers.join(""), exactCrop),
+    svg: svgDocument(snapshot, viewBox, viewport, body, exactCrop),
     regions,
     viewport
   };
@@ -22008,30 +27041,14 @@ function objectLayer(object4, index, snapshot, payload) {
   return bounds2.every(finitePoint) ? { value: native, bounds: bounds2 } : void 0;
 }
 function renderExportHtml(snapshot) {
-  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
-  const layers = [];
-  const utf82 = new TextEncoder();
-  let bytes = 0;
-  let frame;
-  for (const [index, object4] of snapshot.objects.entries()) {
-    const layer = objectLayer(object4, index, snapshot, payloads.get(object4.objectId));
-    if (!layer) {
-      return { kind: "rejected", reason: "unsupported" };
-    }
-    if ("kind" in layer) {
-      return layer;
-    }
-    bytes += utf82.encode(layer.value).byteLength;
-    if (bytes > maxExportFileBytes) {
-      return { kind: "rejected", reason: "tooLarge" };
-    }
-    frame = expandFrame(frame, layer.bounds);
-    layers.push(layer.value);
+  const rendered = renderLayers(snapshot, objectLayer);
+  if ("kind" in rendered) {
+    return rendered;
   }
-  const { x: x3, y, width: width2, height: height2 } = exportViewport(frame);
+  const { x: x3, y, width: width2, height: height2 } = exportViewport(rendered.frame);
   const title2 = escapeXml(snapshot.board.title);
   return `<!doctype html>
-<html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width2}px;height:${height2}px"><div class="world" style="transform:translate(${-x3}px,${-y}px)">${layers.join("")}</div></main></body></html>
+<html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width2}px;height:${height2}px"><div class="world" style="transform:translate(${-x3}px,${-y}px)">${rendered.body}</div></main></body></html>
 `;
 }
 
@@ -22105,7 +27122,7 @@ function encodeFile(snapshot, data, extension, mimeType, title2 = snapshot.board
 }
 function renderVectorFile(snapshot, format, options2) {
   const scene = renderExportSvg(snapshot, options2);
-  if (scene.kind === "rejected") {
+  if ("kind" in scene) {
     return scene;
   }
   const { width: width2, height: height2 } = scene.viewport;
@@ -22160,7 +27177,7 @@ function rewriteAssetText(text3, resolve) {
 function hasAssetTextReference(text3, source2) {
   return Array.from(text3.matchAll(literalAssetSource)).some((match) => match[2] === source2);
 }
-function fields(value) {
+function fields2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
 function rewriteValues(value, resolve, includeText, linkFields = []) {
@@ -22170,7 +27187,7 @@ function rewriteValues(value, resolve, includeText, linkFields = []) {
   if (Array.isArray(value)) {
     return value.map((item) => rewriteValues(item, resolve, includeText, linkFields));
   }
-  const record12 = fields(value);
+  const record12 = fields2(value);
   return record12 ? Object.fromEntries(
     Object.entries(record12).map(([key, item]) => [
       key,
@@ -22186,13 +27203,13 @@ function rewriteDocumentBlocks(blocks, resolve) {
     return blocks;
   }
   return blocks.map((value) => {
-    const block2 = fields(value);
+    const block2 = fields2(value);
     if (!block2) {
       return value;
     }
     const image = block2.type === "image";
     const rewritten = { ...block2 };
-    const props = fields(block2.props);
+    const props = fields2(block2.props);
     if (image && props) {
       rewritten.props = rewriteFields(props, ["url"], resolve);
     }
@@ -22231,7 +27248,7 @@ function rewritePayloadAssetReferences(bodyKind, data, resolve) {
   }
 }
 function hasPayloadAssetReference(bodyKind, value, source2) {
-  const record12 = fields(value);
+  const record12 = fields2(value);
   if (!record12) {
     return false;
   }
@@ -22657,14 +27674,13 @@ function isSupportedPayload(bodyKind) {
   return payloadKinds.has(bodyKind);
 }
 
-// src/modules/whiteboard/domain/geometry-edits.ts
-var worldLimit = 1e7;
-var rotationLimit = 360;
-var maximumLabelLength = 4096;
-var maximumPaths = 64;
-var maximumInkSamples = 2e4;
-var minimumInkWidth = 0.1;
-var maximumInkWidth = 100;
+// ../../packages/whiteboard-shared/src/section-title.ts
+function normalizeSectionTitle(title2) {
+  return typeof title2 === "string" ? title2.trim() || void 0 : void 0;
+}
+
+// src/modules/whiteboard/domain/geometry-style.ts
+var colorValue = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 var shapes = /* @__PURE__ */ new Set([
   "rounded",
   "rect",
@@ -22679,8 +27695,139 @@ var shapes = /* @__PURE__ */ new Set([
   "cloud",
   "person"
 ]);
+var align = /* @__PURE__ */ new Set(["TEXT_ALIGNMENT_LEFT", "TEXT_ALIGNMENT_CENTER", "TEXT_ALIGNMENT_RIGHT"]);
+var maxLabelBytes = 4096;
+var encoder2 = new TextEncoder();
+function validObjectColor(value) {
+  return value === void 0 || colorValue.test(value);
+}
+function isShapeOutline(value) {
+  return shapes.has(value);
+}
+function validStylePatch(patch) {
+  const palette2 = [patch.fill, patch.stroke, patch.textColor].every(validObjectColor);
+  const stroke = patch.strokeWidth === void 0 || Number.isFinite(patch.strokeWidth) && patch.strokeWidth >= 0 && patch.strokeWidth <= 100;
+  const fontSize2 = patch.fontSize === void 0 || Number.isFinite(patch.fontSize) && patch.fontSize >= 1 && patch.fontSize <= 512;
+  const fontFamily2 = patch.fontFamily === void 0 || patch.fontFamily.length <= 128 && !new RegExp("\\p{Cc}", "u").test(patch.fontFamily);
+  const shape = patch.shapeForm === void 0 || patch.shapeForm === "text" || shapes.has(patch.shapeForm);
+  const alignment2 = patch.textAlign === void 0 || align.has(patch.textAlign);
+  const { label: label2 } = patch;
+  const validLabel = label2 === void 0 || normalizeSectionTitle(label2) !== void 0 && encoder2.encode(label2).byteLength <= maxLabelBytes;
+  return [palette2, stroke, fontSize2, fontFamily2, shape, alignment2, validLabel].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
+}
+function styleTouchesText(patch) {
+  return [
+    patch.textColor,
+    patch.fontFamily,
+    patch.fontSize,
+    patch.textAlign,
+    patch.bold,
+    patch.italic
+  ].some((value) => value !== void 0);
+}
+function styleTouchesObject(patch) {
+  const { fill, stroke, strokeWidth, dashed, hollow, shapeForm, startHead, endHead } = patch;
+  return [
+    fill,
+    stroke,
+    strokeWidth,
+    dashed,
+    hollow,
+    shapeForm,
+    startHead,
+    endHead,
+    patch.label
+  ].some((value) => value !== void 0);
+}
+function styleChangesObjectKind(object4, patch) {
+  const { shapeForm } = patch;
+  if (shapeForm === void 0) {
+    return false;
+  }
+  const nextKind = shapeForm === "text" ? "text" : "shape";
+  return nextKind !== object4.kind;
+}
+function objectAllowsStyle(object4, patch) {
+  const { shapeForm, startHead, endHead } = patch;
+  const supportsForm = shapeForm === void 0 || object4.kind === "text" || object4.kind === "shape";
+  const connectorHeads2 = startHead !== void 0 || endHead !== void 0;
+  const supportsHeads = !connectorHeads2 || object4.detail?.kind === "connector";
+  const supportsLabel = patch.label === void 0 || object4.kind === "section";
+  return supportsForm && supportsHeads && supportsLabel;
+}
+function appearanceOf(object4, patch) {
+  const { fill, stroke, strokeWidth, dashed, hollow } = patch;
+  if ([fill, stroke, strokeWidth, dashed, hollow].every((value) => value === void 0)) {
+    return object4.appearance;
+  }
+  return {
+    ...object4.appearance,
+    ...fill === void 0 ? {} : { fill },
+    ...stroke === void 0 ? {} : { stroke },
+    ...strokeWidth === void 0 ? {} : { strokeWidth },
+    ...dashed === void 0 ? {} : { dashed },
+    ...hollow === void 0 ? {} : { hollow }
+  };
+}
+function formOf(object4, shapeForm) {
+  if (shapeForm === void 0) {
+    return object4.kind;
+  }
+  return shapeForm === "text" ? "text" : "shape";
+}
+function styledDetail(object4, { shapeForm, startHead, endHead, fill, strokeWidth }) {
+  if (shapeForm !== void 0) {
+    return shapeForm === "text" ? void 0 : { kind: "shape", outline: shapeForm };
+  }
+  const { detail } = object4;
+  if (detail?.kind === "connector") {
+    return {
+      ...detail,
+      startHead: startHead ?? detail.startHead,
+      endHead: endHead ?? detail.endHead
+    };
+  }
+  if (detail?.kind === "section" && fill !== void 0) {
+    return { ...detail, transparent: fill === "transparent" };
+  }
+  if (detail?.kind === "ink" && strokeWidth !== void 0 && strokeWidth > 0) {
+    return { ...detail, width: strokeWidth };
+  }
+  return detail;
+}
+function styledObject(object4, patch) {
+  return {
+    ...object4,
+    kind: formOf(object4, patch.shapeForm),
+    label: patch.label?.trim() ?? object4.label,
+    geometryVersion: object4.geometryVersion + 1n,
+    appearance: appearanceOf(object4, patch),
+    detail: styledDetail(object4, patch)
+  };
+}
+function styledText(current, patch) {
+  const { textColor, fontSize: fontSize2, fontFamily: fontFamily2, textAlign, label: label2, bold, italic } = patch;
+  return {
+    ...current,
+    ...textColor === void 0 ? {} : { color: textColor },
+    ...fontSize2 === void 0 ? {} : { fontSize: fontSize2 },
+    ...fontFamily2 === void 0 ? {} : { fontFamily: fontFamily2 },
+    ...textAlign === void 0 ? {} : { align: textAlign },
+    ...label2 === void 0 ? {} : { text: label2.trim() },
+    ...bold === void 0 ? {} : { bold },
+    ...italic === void 0 ? {} : { italic }
+  };
+}
+
+// src/modules/whiteboard/domain/geometry-edits.ts
+var worldLimit = 1e7;
+var rotationLimit = 360;
+var maximumLabelLength = 4096;
+var maximumPaths = 64;
+var maximumInkSamples = 2e4;
+var minimumInkWidth = 0.1;
+var maximumInkWidth = 100;
 var fixedOrientationKinds = /* @__PURE__ */ new Set(["section", "document", "todo", "table"]);
-var colorLiteral3 = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 function inWorld(value) {
   return Number.isFinite(value) && Math.abs(value) <= worldLimit;
 }
@@ -22695,7 +27842,7 @@ function validAppearance({ appearance: appearance3 }) {
     return true;
   }
   const { fill, stroke, strokeWidth } = appearance3;
-  return [fill, stroke].every((value) => value === void 0 || colorLiteral3.test(value)) && (strokeWidth === void 0 || strokeWidth >= 0 && strokeWidth <= maximumInkWidth);
+  return [fill, stroke].every(validObjectColor) && (strokeWidth === void 0 || strokeWidth >= 0 && strokeWidth <= maximumInkWidth);
 }
 function validInkWidth(width2) {
   return width2 >= minimumInkWidth && width2 <= maximumInkWidth;
@@ -22722,7 +27869,7 @@ function validNewObjectId(id) {
 function validDetail({ kind, detail }) {
   switch (kind) {
     case "shape":
-      return detail?.kind === "shape" && shapes.has(detail.outline);
+      return detail?.kind === "shape" && isShapeOutline(detail.outline);
     case "section":
       return detail?.kind === "section";
     case "ink":
@@ -22808,13 +27955,13 @@ function geometryInWorld(geometry) {
 var contentTitleLimit = 200;
 var contentIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
 var maximumContentBytes = 1024 * 1024;
-var encoder = new TextEncoder();
+var encoder3 = new TextEncoder();
 function contentRecord(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
 function contentFits(data) {
   const json2 = JSON.stringify(data);
-  return json2.length <= maximumContentBytes && encoder.encode(json2).byteLength <= maximumContentBytes;
+  return json2.length <= maximumContentBytes && encoder3.encode(json2).byteLength <= maximumContentBytes;
 }
 
 // src/modules/whiteboard/domain/link-content.ts
@@ -23006,7 +28153,7 @@ function editTableContent(object4, current, { data, widthChange }, locked) {
 }
 
 // src/modules/whiteboard/domain/svg-content.ts
-var encoder2 = new TextEncoder();
+var encoder4 = new TextEncoder();
 function validateSvgSource(source2) {
   if (typeof source2 !== "string" || !source2.trim()) {
     return { kind: "rejected", reason: "invalidEdit" };
@@ -23015,7 +28162,7 @@ function validateSvgSource(source2) {
   if (!contentFits(data)) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  if (!readSafeSvgImage2(encoder2.encode(source2))) {
+  if (!readSafeSvgImage2(encoder4.encode(source2))) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   return { kind: "updated", data };
@@ -23101,15 +28248,15 @@ function validInkPoints(points2) {
   if (!Array.isArray(points2)) {
     return false;
   }
-  const path3 = [];
+  const path2 = [];
   for (const value of points2) {
     const point3 = readInkPoint(value);
     if (!point3) {
       return false;
     }
-    path3.push(point3);
+    path2.push(point3);
   }
-  return hasValidEditInk(path3);
+  return hasValidEditInk(path2);
 }
 function validInitialText({ text: text3, color: color3, fontFamily: fontFamily2, fontSize: fontSize2, align: align2 }) {
   const validFont = fontSize2 === void 0 || typeof fontSize2 === "number" && fontSize2 > 0 && fontSize2 <= maxFontSize;
@@ -23385,9 +28532,9 @@ function editTextContent(edit2, current) {
 var maxTodoItems = 200;
 var maxTodoTextBytes = 2e3;
 var untitledTodo = "\u4EFB\u52A1\u6E05\u5355";
-var encoder3 = new TextEncoder();
+var encoder5 = new TextEncoder();
 function validText(text3) {
-  return text3.length <= maxTodoTextBytes && encoder3.encode(text3).byteLength <= maxTodoTextBytes;
+  return text3.length <= maxTodoTextBytes && encoder5.encode(text3).byteLength <= maxTodoTextBytes;
 }
 function sourceData(source2) {
   const { boardId, objectId, blockId, itemId, version: version5 } = source2;
@@ -23632,193 +28779,6 @@ function editImageCrop(current, label2, { crop, naturalSize: naturalSize2 }, ass
   }
   const data = { ...current, crop: { ...crop }, naturalSize: { ...naturalSize2 } };
   return { kind: "updated", label: label2, data };
-}
-
-// ../../packages/contracts/src/raster-image.ts
-var maximumDimension = 16384;
-var maximumPixels2 = 32 * 1024 * 1024;
-var pngSignatureStart = 2303741511;
-var pngSignatureEnd = 218765834;
-var pngHeaderSize = 13;
-var pngHeaderOffset = 8;
-var pngFirstDataOffset = 33;
-var pngChunkOverhead = 12;
-var pngBitDepths = /* @__PURE__ */ new Map([
-  [0, [1, 2, 4, 8, 16]],
-  [2, [8, 16]],
-  [3, [1, 2, 4, 8]],
-  [4, [8, 16]],
-  [6, [8, 16]]
-]);
-var jpegStart = 65496;
-var jpegMarkerPrefix = 255;
-var jpegEnd = 217;
-var jpegScan = 218;
-var jpegFrameMarkers = /* @__PURE__ */ new Set([192, 193, 194]);
-function fourCc(view, offset2) {
-  return String.fromCharCode(
-    view.getUint8(offset2),
-    view.getUint8(offset2 + 1),
-    view.getUint8(offset2 + 2),
-    view.getUint8(offset2 + 3)
-  );
-}
-function validDimensions({ width: width2, height: height2 }) {
-  const withinDimensions = [width2, height2].every(
-    (dimension) => dimension > 0 && dimension <= maximumDimension
-  );
-  return withinDimensions && width2 * height2 <= maximumPixels2;
-}
-function hasPngSignature(view) {
-  return view.byteLength >= pngFirstDataOffset && view.getUint32(0) === pngSignatureStart && view.getUint32(4) === pngSignatureEnd;
-}
-function hasValidPngHeader(view) {
-  if (view.getUint32(pngHeaderOffset) !== pngHeaderSize || fourCc(view, 12) !== "IHDR") {
-    return false;
-  }
-  const depths = pngBitDepths.get(view.getUint8(25));
-  const validMethods = view.getUint8(26) === 0 && view.getUint8(27) === 0;
-  return Boolean(depths?.includes(view.getUint8(24)) && validMethods && view.getUint8(28) <= 1);
-}
-function hasCompletePngData(view) {
-  let hasImageData = false;
-  const needsPalette = view.getUint8(25) === 3;
-  let hasPalette = false;
-  let imageDataClosed = false;
-  for (let offset2 = pngFirstDataOffset; offset2 + pngChunkOverhead <= view.byteLength; ) {
-    const length = view.getUint32(offset2);
-    const type = fourCc(view, offset2 + 4);
-    const end2 = offset2 + pngChunkOverhead + length;
-    if (end2 > view.byteLength || type === "IHDR" || type === "acTL") {
-      return false;
-    }
-    if (type === "IEND") {
-      return hasImageData && length === 0 && end2 === view.byteLength;
-    }
-    if (type === "PLTE") {
-      if (hasPalette || hasImageData || length === 0) {
-        return false;
-      }
-      hasPalette = length <= 768 && length % 3 === 0;
-      if (!hasPalette) {
-        return false;
-      }
-    }
-    if (type === "IDAT") {
-      const paletteMissing = needsPalette && !hasPalette;
-      if (imageDataClosed || paletteMissing) {
-        return false;
-      }
-      hasImageData ||= length > 0;
-    } else {
-      imageDataClosed ||= hasImageData;
-    }
-    offset2 = end2;
-  }
-  return false;
-}
-function readPngSize(view) {
-  if (!hasValidPngHeader(view)) {
-    return void 0;
-  }
-  const size = { width: view.getUint32(16), height: view.getUint32(20) };
-  return validDimensions(size) && hasCompletePngData(view) ? size : void 0;
-}
-function jpegMarkerOffset(bytes, prefix) {
-  let offset2 = prefix + 1;
-  while (bytes[offset2] === jpegMarkerPrefix) {
-    offset2 += 1;
-  }
-  return offset2;
-}
-function isRestartMarker(marker) {
-  return marker >= 208 && marker <= 215;
-}
-function findJpegScanEnd(bytes, start) {
-  let prefix = bytes.indexOf(jpegMarkerPrefix, start);
-  while (prefix !== -1) {
-    const offset2 = jpegMarkerOffset(bytes, prefix);
-    const marker = bytes[offset2];
-    if (marker === void 0) {
-      return -1;
-    }
-    if (marker !== 0 && !isRestartMarker(marker)) {
-      return prefix;
-    }
-    prefix = bytes.indexOf(jpegMarkerPrefix, offset2 + 1);
-  }
-  return -1;
-}
-function readJpegFrame(view, segment2, length) {
-  if (length < 8 || view.getUint8(segment2 + 2) !== 8) {
-    return void 0;
-  }
-  const components = view.getUint8(segment2 + 7);
-  if (![1, 3, 4].includes(components) || length !== 8 + 3 * components) {
-    return void 0;
-  }
-  const size = { width: view.getUint16(segment2 + 5), height: view.getUint16(segment2 + 3) };
-  return validDimensions(size) ? size : void 0;
-}
-function validJpegScanHeader(view, segment2, length) {
-  if (length < 6) {
-    return false;
-  }
-  const components = view.getUint8(segment2 + 2);
-  return components > 0 && components <= 4 && length === 6 + 2 * components;
-}
-function readJpegSize(view, bytes) {
-  let size;
-  let hasScan = false;
-  for (let offset2 = 2; bytes[offset2] === jpegMarkerPrefix; ) {
-    const markerOffset = jpegMarkerOffset(bytes, offset2);
-    const marker = bytes[markerOffset];
-    const segment2 = markerOffset + 1;
-    if (marker === jpegEnd) {
-      return hasScan && segment2 === view.byteLength ? size : void 0;
-    }
-    const markerOutOfRange = marker === void 0 || marker < 192 || marker === 216;
-    if (markerOutOfRange || isRestartMarker(marker) || segment2 + 2 > view.byteLength) {
-      return void 0;
-    }
-    const length = view.getUint16(segment2);
-    const end2 = segment2 + length;
-    if (length < 2 || end2 > view.byteLength) {
-      return void 0;
-    }
-    if (jpegFrameMarkers.has(marker)) {
-      if (size) {
-        return void 0;
-      }
-      size = readJpegFrame(view, segment2, length);
-      if (!size) {
-        return void 0;
-      }
-    }
-    if (marker !== jpegScan) {
-      offset2 = end2;
-      continue;
-    }
-    if (!size || !validJpegScanHeader(view, segment2, length)) {
-      return void 0;
-    }
-    offset2 = findJpegScanEnd(bytes, end2);
-    if (offset2 <= end2) {
-      return void 0;
-    }
-    hasScan = true;
-  }
-  return void 0;
-}
-function inspectRasterImage(content2) {
-  const view = new DataView(content2.buffer, content2.byteOffset, content2.byteLength);
-  if (hasPngSignature(view)) {
-    return { mimeType: "image/png", size: readPngSize(view) };
-  }
-  if (view.byteLength >= 2 && view.getUint16(0) === jpegStart) {
-    return { mimeType: "image/jpeg", size: readJpegSize(view, content2) };
-  }
-  return void 0;
 }
 
 // src/modules/whiteboard/domain/gif-image.ts
@@ -24373,11 +29333,8 @@ var gap = 24;
 var sectionLabelHeight = 35.5;
 var notTidied = /* @__PURE__ */ new Set(["connector", "ink", "section"]);
 function boundsOf(points2) {
-  const xs = points2.map(({ x: x4 }) => x4);
-  const ys = points2.map(({ y: y2 }) => y2);
-  const x3 = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x: x3, y, width: Math.max(...xs) - x3, height: Math.max(...ys) - y, rotation: 0 };
+  const { left, top, right, bottom } = expandFrame(void 0, points2);
+  return { x: left, y: top, width: right - left, height: bottom - top, rotation: 0 };
 }
 function objectPoints(object4, scene, includeLabels) {
   const { detail, kind } = object4;
@@ -24492,147 +29449,6 @@ function arrangeSelection(selection, movable, preset) {
     }
   }
   return result;
-}
-
-// ../../packages/whiteboard-shared/src/section-title.ts
-function normalizeSectionTitle(title2) {
-  return typeof title2 === "string" ? title2.trim() || void 0 : void 0;
-}
-
-// src/modules/whiteboard/domain/geometry-style.ts
-var colorValue = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
-var shapes2 = /* @__PURE__ */ new Set([
-  "rounded",
-  "rect",
-  "ellipse",
-  "diamond",
-  "pill",
-  "hexagon",
-  "parallelogram",
-  "database",
-  "queue",
-  "document",
-  "cloud",
-  "person"
-]);
-var align = /* @__PURE__ */ new Set(["TEXT_ALIGNMENT_LEFT", "TEXT_ALIGNMENT_CENTER", "TEXT_ALIGNMENT_RIGHT"]);
-var maxLabelBytes = 4096;
-var encoder4 = new TextEncoder();
-function validStylePatch(patch) {
-  const palette2 = [patch.fill, patch.stroke, patch.textColor].every(
-    (value) => value === void 0 || colorValue.test(value)
-  );
-  const stroke = patch.strokeWidth === void 0 || Number.isFinite(patch.strokeWidth) && patch.strokeWidth >= 0 && patch.strokeWidth <= 100;
-  const fontSize2 = patch.fontSize === void 0 || Number.isFinite(patch.fontSize) && patch.fontSize >= 1 && patch.fontSize <= 512;
-  const fontFamily2 = patch.fontFamily === void 0 || patch.fontFamily.length <= 128 && !new RegExp("\\p{Cc}", "u").test(patch.fontFamily);
-  const shape = patch.shapeForm === void 0 || patch.shapeForm === "text" || shapes2.has(patch.shapeForm);
-  const alignment2 = patch.textAlign === void 0 || align.has(patch.textAlign);
-  const { label: label2 } = patch;
-  const validLabel = label2 === void 0 || normalizeSectionTitle(label2) !== void 0 && encoder4.encode(label2).byteLength <= maxLabelBytes;
-  return [palette2, stroke, fontSize2, fontFamily2, shape, alignment2, validLabel].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
-}
-function styleTouchesText(patch) {
-  return [
-    patch.textColor,
-    patch.fontFamily,
-    patch.fontSize,
-    patch.textAlign,
-    patch.bold,
-    patch.italic
-  ].some((value) => value !== void 0);
-}
-function styleTouchesObject(patch) {
-  const { fill, stroke, strokeWidth, dashed, hollow, shapeForm, startHead, endHead } = patch;
-  return [
-    fill,
-    stroke,
-    strokeWidth,
-    dashed,
-    hollow,
-    shapeForm,
-    startHead,
-    endHead,
-    patch.label
-  ].some((value) => value !== void 0);
-}
-function styleChangesObjectKind(object4, patch) {
-  const { shapeForm } = patch;
-  if (shapeForm === void 0) {
-    return false;
-  }
-  const nextKind = shapeForm === "text" ? "text" : "shape";
-  return nextKind !== object4.kind;
-}
-function objectAllowsStyle(object4, patch) {
-  const { shapeForm, startHead, endHead } = patch;
-  const supportsForm = shapeForm === void 0 || object4.kind === "text" || object4.kind === "shape";
-  const connectorHeads2 = startHead !== void 0 || endHead !== void 0;
-  const supportsHeads = !connectorHeads2 || object4.detail?.kind === "connector";
-  const supportsLabel = patch.label === void 0 || object4.kind === "section";
-  return supportsForm && supportsHeads && supportsLabel;
-}
-function appearanceOf(object4, patch) {
-  const { fill, stroke, strokeWidth, dashed, hollow } = patch;
-  if ([fill, stroke, strokeWidth, dashed, hollow].every((value) => value === void 0)) {
-    return object4.appearance;
-  }
-  return {
-    ...object4.appearance,
-    ...fill === void 0 ? {} : { fill },
-    ...stroke === void 0 ? {} : { stroke },
-    ...strokeWidth === void 0 ? {} : { strokeWidth },
-    ...dashed === void 0 ? {} : { dashed },
-    ...hollow === void 0 ? {} : { hollow }
-  };
-}
-function formOf(object4, shapeForm) {
-  if (shapeForm === void 0) {
-    return object4.kind;
-  }
-  return shapeForm === "text" ? "text" : "shape";
-}
-function styledDetail(object4, { shapeForm, startHead, endHead, fill, strokeWidth }) {
-  if (shapeForm !== void 0) {
-    return shapeForm === "text" ? void 0 : { kind: "shape", outline: shapeForm };
-  }
-  const { detail } = object4;
-  if (detail?.kind === "connector") {
-    return {
-      ...detail,
-      startHead: startHead ?? detail.startHead,
-      endHead: endHead ?? detail.endHead
-    };
-  }
-  if (detail?.kind === "section" && fill !== void 0) {
-    return { ...detail, transparent: fill === "transparent" };
-  }
-  if (detail?.kind === "ink" && strokeWidth !== void 0 && strokeWidth > 0) {
-    return { ...detail, width: strokeWidth };
-  }
-  return detail;
-}
-function styledObject(object4, patch) {
-  return {
-    ...object4,
-    kind: formOf(object4, patch.shapeForm),
-    label: patch.label?.trim() ?? object4.label,
-    geometryVersion: object4.geometryVersion + 1n,
-    appearance: appearanceOf(object4, patch),
-    detail: styledDetail(object4, patch)
-  };
-}
-function styledText(current, patch) {
-  const { textColor, fontSize: fontSize2, fontFamily: fontFamily2, textAlign, label: label2, bold, italic } = patch;
-  return {
-    ...current,
-    ...textColor === void 0 ? {} : { color: textColor },
-    ...fontSize2 === void 0 ? {} : { fontSize: fontSize2 },
-    ...fontFamily2 === void 0 ? {} : { fontFamily: fontFamily2 },
-    ...textAlign === void 0 ? {} : { align: textAlign },
-    ...label2 === void 0 ? {} : { text: label2.trim() },
-    ...bold === void 0 ? {} : { bold },
-    ...italic === void 0 ? {} : { italic }
-  };
 }
 
 // src/modules/whiteboard/domain/clipboard-geometry.ts
@@ -25564,15 +30380,17 @@ function createImageEdit(repository, now, validateUploadedSvg) {
 }
 
 // src/modules/whiteboard/application/board-suggestion-overlay.ts
-function createSuggestionOverlay(base, boardId, pinClocks) {
+function clockOf(physical, alias) {
+  return alias?.physical === physical ? alias.logical : physical;
+}
+function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
+  const aliases = clocks && byObjectId(clocks);
   const objects = /* @__PURE__ */ new Map();
   const payloads = /* @__PURE__ */ new Map();
   let order;
   let placement;
   let structuralEdits = 0;
   function overlayMetadata(next, original) {
-    const staged = payloads.get(next.objectId);
-    const payloadVersion = staged === void 0 ? next.payloadVersion : staged?.payloadVersion;
     if (pinClocks && original) {
       return {
         ...next,
@@ -25580,7 +30398,19 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
         payloadVersion: original.payloadVersion
       };
     }
-    return { ...next, payloadVersion };
+    const alias = objects.has(next.objectId) ? void 0 : aliases?.get(next.objectId);
+    const staged = payloads.get(next.objectId);
+    let payloadVersion = next.payloadVersion;
+    if (staged !== void 0) {
+      payloadVersion = staged?.payloadVersion;
+    } else if (alias && payloadVersion !== void 0) {
+      payloadVersion = clockOf(payloadVersion, alias.payload);
+    }
+    return {
+      ...next,
+      geometryVersion: clockOf(next.geometryVersion, alias?.geometry),
+      payloadVersion
+    };
   }
   function orderObjects(result) {
     if (!order) {
@@ -25617,15 +30447,18 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
     if (current !== boardId) {
       return originals;
     }
-    const byId2 = new Map(originals.map((payload) => [payload.objectId, payload]));
+    const byId2 = byObjectId(originals);
     const result = [];
     for (const id of ids) {
       const saved = byId2.get(id);
       const pending2 = payloads.get(id);
       const next = pending2 === void 0 ? saved : pending2;
-      if (next) {
-        result.push(pinClocks && saved ? { ...next, payloadVersion: saved.payloadVersion } : next);
+      if (!next) {
+        continue;
       }
+      const alias = pending2 === void 0 ? aliases?.get(id)?.payload : void 0;
+      const payloadVersion = pinClocks && saved ? saved.payloadVersion : clockOf(next.payloadVersion, alias);
+      result.push(payloadVersion === next.payloadVersion ? next : { ...next, payloadVersion });
     }
     return result;
   }
@@ -26669,9 +31502,6 @@ function normalizeOptions(options2) {
     description: option.description?.trim()
   }));
 }
-function operationFitsSource(request, sourceIds) {
-  return scopedOperationTargets(request)?.every((id) => sourceIds.has(id)) === true;
-}
 function scopedOperationTargets(request) {
   if (request.kind === "content") {
     return [request.operation.objectId];
@@ -26700,24 +31530,6 @@ function suggestionWrittenIds(changes) {
     ])
   ];
 }
-function changesFitSource(changes, sourceIds) {
-  return suggestionWrittenIds(changes).every((id) => sourceIds.has(id));
-}
-function planScopedSuggestion(reader2, board, request, sourceIds, authorizeChanges) {
-  if (!operationFitsSource(request, sourceIds)) {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  const decision = planSuggestion(reader2, board, request);
-  if (decision.kind !== "changes") {
-    return decision;
-  }
-  const withinSource = changesFitSource(decision, sourceIds);
-  const authorized = authorizeChanges?.(reader2, decision);
-  if (!withinSource || authorized === false) {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  return decision;
-}
 function lexicalJson(value) {
   return JSON.stringify(
     value,
@@ -26728,30 +31540,34 @@ function changeFingerprint(changes, digest2) {
   return digest2(lexicalJson(changes));
 }
 function planSuggestionOption(reader2, board, option, sourceIds, decodeEdit, authorizeChanges) {
-  if (!option.additionalEdits?.length) {
-    return planScopedSuggestion(
-      reader2,
-      board,
-      decodeEdit(option.edit),
-      sourceIds,
-      authorizeChanges
-    );
-  }
-  const staged = createSuggestionOverlay(reader2, board.boardId, true);
-  for (const edit2 of [option.edit, ...option.additionalEdits]) {
-    const decision = planScopedSuggestion(
-      staged.reader,
-      board,
-      decodeEdit(edit2),
-      sourceIds,
-      authorizeChanges
-    );
+  function plan(active, edit2) {
+    const request = decodeEdit(edit2);
+    if (!scopedOperationTargets(request)?.every((id) => sourceIds.has(id))) {
+      return { kind: "rejected", reason: "forbidden" };
+    }
+    const decision = planSuggestion(active, board, request);
     if (decision.kind !== "changes") {
       return decision;
     }
-    staged.stage(decision);
+    const withinSource = suggestionWrittenIds(decision).every((id) => sourceIds.has(id));
+    const authorized = authorizeChanges?.(active, decision);
+    if (!withinSource || authorized === false) {
+      return { kind: "rejected", reason: "forbidden" };
+    }
+    return decision;
   }
-  return staged.changes();
+  if (!option.additionalEdits?.length) {
+    return plan(reader2, option.edit);
+  }
+  const overlay = createSuggestionOverlay(reader2, board.boardId, true);
+  for (const edit2 of [option.edit, ...option.additionalEdits]) {
+    const decision = plan(overlay.reader, edit2);
+    if (decision.kind !== "changes") {
+      return decision;
+    }
+    overlay.stage(decision);
+  }
+  return overlay.changes();
 }
 function publicSuggestion(proposal) {
   const { proposalId, sourceId, observation, proposalVersion, expiresAtMillis } = proposal;
@@ -27030,43 +31846,6 @@ function scopesOverlap(left, right) {
   const ids = new Set(left.objectIds);
   return right.objectIds.some((id) => ids.has(id));
 }
-function clockOf(physical, alias) {
-  return alias?.physical === physical ? alias.logical : physical;
-}
-function aliasedReader(reader2, boardId, state) {
-  const aliases = byObjectId(state.objectClocks);
-  function withClocks(id, objects) {
-    if (id !== boardId) {
-      return objects;
-    }
-    return objects.map((object4) => {
-      const clock = aliases.get(object4.objectId);
-      return {
-        ...object4,
-        geometryVersion: clockOf(object4.geometryVersion, clock?.geometry),
-        payloadVersion: object4.payloadVersion === void 0 ? void 0 : clockOf(object4.payloadVersion, clock?.payload)
-      };
-    });
-  }
-  return {
-    ...reader2,
-    getObjects: (id, ids) => withClocks(id, reader2.getObjects(id, ids)),
-    listObjects: (id, limit) => withClocks(id, reader2.listObjects(id, limit)),
-    listGroupObjects: (id, group) => withClocks(id, reader2.listGroupObjects(id, group)),
-    listChildObjects: (id, parent) => withClocks(id, reader2.listChildObjects(id, parent)),
-    listRelatedConnectors: (id, ids) => withClocks(id, reader2.listRelatedConnectors(id, ids)),
-    getPayloads(id, ids) {
-      const payloads = reader2.getPayloads(id, ids);
-      if (id !== boardId) {
-        return payloads;
-      }
-      return payloads.map((payload) => ({
-        ...payload,
-        payloadVersion: clockOf(payload.payloadVersion, aliases.get(payload.objectId)?.payload)
-      }));
-    }
-  };
-}
 function comparableGeometry({
   kind,
   geometry,
@@ -27081,55 +31860,44 @@ function comparableGeometry({
 function advancesGeometry(before, after) {
   return !before || lexicalJson(comparableGeometry(before)) !== lexicalJson(comparableGeometry(after));
 }
-function clockBase(boardRevision, logical, current) {
-  return current ?? (boardRevision > logical ? boardRevision : logical);
-}
 function nextClock(boardRevision, logical, current) {
-  return clockBase(boardRevision, logical, current) + 1n;
+  const latest = current ?? (boardRevision > logical ? boardRevision : logical);
+  return canAdvanceVersion(latest) ? latest + 1n : void 0;
 }
-function materialize(reader2, board, changes) {
-  const metadata2 = byObjectId(reader2.getObjects(board.boardId, objectIds(changes.objects ?? [])));
-  const bodies = byObjectId(reader2.getPayloads(board.boardId, objectIds(changes.payloads ?? [])));
-  const exhaustedPayload = changes.payloads?.some(
-    (payload) => !canAdvanceVersion(
-      clockBase(
-        board.revision,
-        payload.payloadVersion,
-        bodies.get(payload.objectId)?.payloadVersion
-      )
-    )
-  );
-  const exhaustedGeometry = changes.objects?.some((object4) => {
-    const live = metadata2.get(object4.objectId);
-    return advancesGeometry(live, object4) && !canAdvanceVersion(clockBase(board.revision, object4.geometryVersion, live?.geometryVersion));
-  });
-  if (exhaustedGeometry || exhaustedPayload) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  const updatedPayloads = changes.payloads?.map((payload) => ({
-    ...payload,
-    payloadVersion: nextClock(
-      board.revision,
+function materialize(reader2, { boardId, revision: revision2 }, changes) {
+  const metadata2 = byObjectId(reader2.getObjects(boardId, objectIds(changes.objects ?? [])));
+  const bodies = byObjectId(reader2.getPayloads(boardId, objectIds(changes.payloads ?? [])));
+  const payloads = [];
+  const versions = /* @__PURE__ */ new Map();
+  for (const payload of changes.payloads ?? []) {
+    const { objectId } = payload;
+    const payloadVersion = nextClock(
+      revision2,
       payload.payloadVersion,
-      bodies.get(payload.objectId)?.payloadVersion
-    )
-  }));
-  const versions = new Map(
-    updatedPayloads?.map(({ objectId, payloadVersion }) => [objectId, payloadVersion])
-  );
-  const removedBodies = new Set(changes.removedPayloadObjectIds);
+      bodies.get(objectId)?.payloadVersion
+    );
+    if (payloadVersion === void 0) {
+      return { kind: "rejected", reason: "invalidEdit" };
+    }
+    versions.set(objectId, payloadVersion);
+    payloads.push({ ...payload, payloadVersion });
+  }
+  const removed = new Set(changes.removedPayloadObjectIds);
+  const objects = [];
+  for (const object4 of changes.objects ?? []) {
+    const { objectId } = object4;
+    const live = metadata2.get(objectId);
+    const geometryVersion = advancesGeometry(live, object4) ? nextClock(revision2, object4.geometryVersion, live?.geometryVersion) : live?.geometryVersion ?? object4.geometryVersion;
+    if (geometryVersion === void 0) {
+      return { kind: "rejected", reason: "invalidEdit" };
+    }
+    const payloadVersion = removed.has(objectId) ? void 0 : versions.get(objectId) ?? live?.payloadVersion ?? object4.payloadVersion;
+    objects.push({ ...object4, payloadVersion, geometryVersion });
+  }
   return {
     ...changes,
-    payloads: updatedPayloads,
-    objects: changes.objects?.map((object4) => {
-      const live = metadata2.get(object4.objectId);
-      const payloadVersion = removedBodies.has(object4.objectId) ? void 0 : versions.get(object4.objectId) ?? live?.payloadVersion ?? object4.payloadVersion;
-      return {
-        ...object4,
-        payloadVersion,
-        geometryVersion: advancesGeometry(live, object4) ? nextClock(board.revision, object4.geometryVersion, live?.geometryVersion) : live?.geometryVersion ?? object4.geometryVersion
-      };
-    })
+    payloads: changes.payloads && payloads,
+    objects: changes.objects && objects
   };
 }
 function conflict3(revision2) {
@@ -27163,16 +31931,11 @@ function reviewBoardRevision(board, state, reversed) {
   const matching = reversed.find(({ footprint: footprint2 }) => footprint2.editsOrder);
   return matching?.baselineBoardRevision ?? clockOf(board.revision, state.boardClock);
 }
-function prepareSuggestionDecision({
-  reader: reader2,
-  board,
-  proposal,
-  choice,
-  decodeEdit,
-  digest: digest2,
-  applying,
-  authorizeChanges
-}) {
+function prepareSuggestionDecision(request, proposal, now) {
+  if (!proposal || proposal.expiresAtMillis <= BigInt(now)) {
+    return { decision: { kind: "rejected", reason: "versionUnavailable" } };
+  }
+  const { reader: reader2, board, choice } = request;
   const option = proposal.options.find(({ optionId }) => optionId === choice.optionId);
   if (!option) {
     return unavailableVersion;
@@ -27187,22 +31950,10 @@ function prepareSuggestionDecision({
   if (!source2) {
     return { decision: { kind: "rejected", reason: "forbidden" } };
   }
-  return prepareFromSource(
-    { reader: reader2, board, proposal, choice, decodeEdit, digest: digest2, applying, authorizeChanges },
-    new Set(source2.objectIds),
-    option
-  );
+  return prepareFromSource(request, proposal, new Set(source2.objectIds), option);
 }
-function prepareFromSource({
-  reader: reader2,
-  board,
-  proposal,
-  choice,
-  decodeEdit,
-  digest: digest2,
-  applying,
-  authorizeChanges
-}, sourceIds, option) {
+function prepareFromSource(request, proposal, sourceIds, option) {
+  const { reader: reader2, board, choice, digest: digest2, applying, authorizeChanges } = request;
   if (proposal.acceptedOptionId && !proposal.reviewState) {
     return unavailableVersion;
   }
@@ -27223,11 +31974,7 @@ function prepareFromSource({
   if (reversed.some((application) => undoChangesLockedGeometry(reader2, board.boardId, application))) {
     return { decision: { kind: "rejected", reason: "geometryLocked" } };
   }
-  const working = createSuggestionOverlay(
-    aliasedReader(reader2, board.boardId, state),
-    board.boardId,
-    false
-  );
+  const working = createSuggestionOverlay(reader2, board.boardId, false, state.objectClocks);
   for (const application of reversed) {
     if (authorizeChanges?.(working.reader, application.inverse) === false) {
       return { decision: { kind: "rejected", reason: "forbidden" } };
@@ -27248,12 +31995,13 @@ function prepareFromSource({
       }
     };
   }
-  return prepareCandidate(
-    { reader: reader2, board, proposal, choice, decodeEdit, digest: digest2, applying, authorizeChanges },
-    sourceIds,
-    option,
-    { working, state, reversed, logicalRevision, restored }
-  );
+  return prepareCandidate(request, sourceIds, option, {
+    working,
+    state,
+    reversed,
+    logicalRevision,
+    restored
+  });
 }
 function prepareCandidate({ reader: reader2, board, choice, decodeEdit, digest: digest2, authorizeChanges }, sourceIds, option, { working, state, reversed, logicalRevision, restored }) {
   const logicalBoard = { ...board, revision: logicalRevision };
@@ -27408,33 +32156,26 @@ function captureSource(writer2, board, actor, request, sourceId, frozen) {
   if (expectedBoardRevision !== void 0 && expectedBoardRevision !== board.revision) {
     throw new BoardSuggestionError(409, "\u767D\u677F\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9644\u52A0\u9009\u533A\u3002");
   }
+  let objectIds2;
   if (origin.kind === "feedback") {
     if (!frozen) {
       throw new BoardSuggestionError(404, "\u8FD9\u6761\u6279\u6CE8\u5DF2\u4E0D\u5B58\u5728\u3002");
     }
-    const objectIds3 = frozen.objectIds ?? (frozen.objectId ? [frozen.objectId] : []);
-    return {
-      boardId: board.boardId,
-      sourceId,
-      ownerActorId: actor.id,
-      capturedBoardRevision: frozen.capturedBoardRevision,
-      objectIds: objectIds3,
-      feedbackThreadId: origin.threadId,
-      targets: writer2.getObjects(board.boardId, objectIds3).map(reviewTarget),
-      targetsBoardRevision: board.revision
-    };
+    objectIds2 = frozen.objectIds ?? (frozen.objectId ? [frozen.objectId] : []);
+  } else {
+    objectIds2 = sourceTargets(origin.objectIds);
   }
-  const objectIds2 = sourceTargets(origin.objectIds);
   const targets2 = writer2.getObjects(board.boardId, objectIds2).map(reviewTarget);
-  if (targets2.length !== objectIds2.length) {
+  if (origin.kind === "selection" && targets2.length !== objectIds2.length) {
     throw new BoardSuggestionError(409, "\u767D\u677F\u4E0A\u5DF2\u6709\u5BF9\u8C61\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6846\u9009\u3002");
   }
   return {
     boardId: board.boardId,
     sourceId,
     ownerActorId: actor.id,
-    capturedBoardRevision: board.revision,
+    capturedBoardRevision: frozen?.capturedBoardRevision ?? board.revision,
     objectIds: objectIds2,
+    ...origin.kind === "feedback" && { feedbackThreadId: origin.threadId },
     targets: targets2,
     targetsBoardRevision: board.revision
   };
@@ -27462,21 +32203,6 @@ function rejectPending(writer2, request, now) {
     throw new BoardSuggestionError(409, "\u5EFA\u8BAE\u72B6\u6001\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u67E5\u770B\u3002");
   }
   return { ...proposal, proposalVersion: proposal.proposalVersion + 1n, rejected: true };
-}
-function reviewChoice(reader2, board, proposed, choice, decodeEdit, time3, digest2, applying, authorizeChanges) {
-  if (!proposed || proposed.expiresAtMillis <= BigInt(time3)) {
-    return { decision: { kind: "rejected", reason: "versionUnavailable" } };
-  }
-  return prepareSuggestionDecision({
-    reader: reader2,
-    board,
-    proposal: proposed,
-    choice,
-    decodeEdit,
-    digest: digest2,
-    applying,
-    authorizeChanges
-  });
 }
 function authorizeAgentChoice(reader2, request, workspaces) {
   const { boardId } = request;
@@ -27514,16 +32240,18 @@ function acceptPending(writer2, actor, request, decodeEdit, timeMillis, digest2,
       if (agent && !authorize) {
         return { kind: "rejected", reason: "forbidden" };
       }
-      const prepared = reviewChoice(
-        writer2,
-        board,
+      const prepared = prepareSuggestionDecision(
+        {
+          reader: writer2,
+          board,
+          choice: request,
+          decodeEdit,
+          digest: digest2,
+          applying: true,
+          authorizeChanges: authorize
+        },
         proposal,
-        request,
-        decodeEdit,
-        timeMillis,
-        digest2,
-        true,
-        authorize
+        timeMillis
       );
       if (prepared.decision.kind === "changes" && authorize?.(writer2, prepared.decision) === false) {
         return { kind: "rejected", reason: "forbidden" };
@@ -27577,6 +32305,68 @@ function createBoardSuggestionApplication(repository, {
     }
     return publishBoardContentChange(receipt2, boardChanges);
   }
+  function submitProposal(writer2, board, actor, request) {
+    const source2 = writer2.getReviewSource(board.boardId, request.sourceId);
+    if (!source2 || source2.ownerActorId !== actor.id) {
+      throw new BoardSuggestionError(403, "\u7F3A\u5C11\u4E0E\u5F53\u524D\u767D\u677F\u76F8\u7B26\u7684\u7528\u6237\u9644\u52A0\u6765\u6E90\u3002");
+    }
+    const observation = request.observation.trim();
+    if (!observation || observation.length > 160) {
+      throw new BoardSuggestionError(400, "\u8BF7\u7B80\u77ED\u63CF\u8FF0\u89C2\u5BDF\u5230\u7684\u95EE\u9898\u3002");
+    }
+    const options2 = planDraftOptions(
+      writer2,
+      board,
+      normalizeOptions(request.options),
+      new Set(source2.objectIds),
+      decodeEdit,
+      digest2
+    );
+    const createdAtMillis = BigInt(now());
+    return {
+      boardId: board.boardId,
+      ownerActorId: source2.ownerActorId,
+      sourceId: source2.sourceId,
+      proposalId: newId(),
+      observation,
+      createdAtMillis,
+      expiresAtMillis: createdAtMillis + proposalLifetimeMillis,
+      proposalVersion: 0n,
+      options: options2,
+      rejected: false
+    };
+  }
+  function changeProposal(actor, ...[kind, request]) {
+    let changed = false;
+    const result = repository.write((writer2) => {
+      const board = requireOwner2(
+        writer2,
+        actor,
+        request.boardId,
+        kind === "submit" ? "agent" : "human"
+      );
+      const replay2 = commandReplay(writer2, actor, request, kind);
+      if (replay2) {
+        const proposal2 = recordedSuggestion(writer2, board.boardId, replay2);
+        return kind === "submit" ? firstSubmission(proposal2) : publicSuggestion(proposal2);
+      }
+      let proposal;
+      if (kind === "submit") {
+        proposal = submitProposal(writer2, board, actor, request);
+        writer2.createSuggestion(proposal);
+      } else {
+        proposal = rejectPending(writer2, request, BigInt(now()));
+        writer2.decideSuggestion(proposal);
+      }
+      preserveReceipt(writer2, actor, request, kind, proposal.proposalId);
+      changed = true;
+      return publicSuggestion(proposal);
+    });
+    if (changed) {
+      notifySuggestionChange(request.boardId);
+    }
+    return result;
+  }
   return {
     createSource(actor, request) {
       const frozen = attachedFeedback(repository, actor, request, readFeedbackSource);
@@ -27592,53 +32382,8 @@ function createBoardSuggestionApplication(repository, {
         return source2;
       });
     },
-    submit(actor, request) {
-      let changed = false;
-      const result = repository.write((writer2) => {
-        const board = requireOwner2(writer2, actor, request.boardId, "agent");
-        const replay2 = commandReplay(writer2, actor, request, "submit");
-        if (replay2) {
-          return firstSubmission(recordedSuggestion(writer2, board.boardId, replay2));
-        }
-        const source2 = writer2.getReviewSource(board.boardId, request.sourceId);
-        if (!source2 || source2.ownerActorId !== actor.id) {
-          throw new BoardSuggestionError(403, "\u7F3A\u5C11\u4E0E\u5F53\u524D\u767D\u677F\u76F8\u7B26\u7684\u7528\u6237\u9644\u52A0\u6765\u6E90\u3002");
-        }
-        const observation = request.observation.trim();
-        if (!observation || observation.length > 160) {
-          throw new BoardSuggestionError(400, "\u8BF7\u7B80\u77ED\u63CF\u8FF0\u89C2\u5BDF\u5230\u7684\u95EE\u9898\u3002");
-        }
-        const options2 = planDraftOptions(
-          writer2,
-          board,
-          normalizeOptions(request.options),
-          new Set(source2.objectIds),
-          decodeEdit,
-          digest2
-        );
-        const createdAtMillis = BigInt(now());
-        const proposal = {
-          boardId: board.boardId,
-          ownerActorId: source2.ownerActorId,
-          sourceId: source2.sourceId,
-          proposalId: newId(),
-          observation,
-          createdAtMillis,
-          expiresAtMillis: createdAtMillis + proposalLifetimeMillis,
-          proposalVersion: 0n,
-          options: options2,
-          rejected: false
-        };
-        writer2.createSuggestion(proposal);
-        preserveReceipt(writer2, actor, request, "submit", proposal.proposalId);
-        changed = true;
-        return publicSuggestion(proposal);
-      });
-      if (changed) {
-        notifySuggestionChange(request.boardId);
-      }
-      return result;
-    },
+    submit: (actor, request) => changeProposal(actor, "submit", request),
+    reject: (actor, request) => changeProposal(actor, "reject", request),
     list(actor, { boardId, limit, beforeProposalId }) {
       return repository.read((reader2) => {
         requireOwner2(reader2, actor, boardId, "human");
@@ -27661,7 +32406,11 @@ function createBoardSuggestionApplication(repository, {
         const proposal = reader2.getSuggestion(board.boardId, choice.proposalId);
         return {
           boardRevision: board.revision,
-          decision: reviewChoice(reader2, board, proposal, choice, decodeEdit, now(), digest2, false).decision
+          decision: prepareSuggestionDecision(
+            { reader: reader2, board, choice, decodeEdit, digest: digest2, applying: false },
+            proposal,
+            now()
+          ).decision
         };
       });
     },
@@ -27677,25 +32426,6 @@ function createBoardSuggestionApplication(repository, {
           resolveAgentWorkspaces?.(request.boardId, actor.id) ?? []
         )
       });
-    },
-    reject(actor, request) {
-      let changed = false;
-      const result = repository.write((writer2) => {
-        const board = requireOwner2(writer2, actor, request.boardId, "human");
-        const replay2 = commandReplay(writer2, actor, request, "reject");
-        if (replay2) {
-          return publicSuggestion(recordedSuggestion(writer2, board.boardId, replay2));
-        }
-        const rejected8 = rejectPending(writer2, request, BigInt(now()));
-        writer2.decideSuggestion(rejected8);
-        preserveReceipt(writer2, actor, request, "reject", rejected8.proposalId);
-        changed = true;
-        return publicSuggestion(rejected8);
-      });
-      if (changed) {
-        notifySuggestionChange(request.boardId);
-      }
-      return result;
     }
   };
 }
@@ -28034,6 +32764,63 @@ function samePayloadContent(left, right) {
   return left?.bodyKind === right?.bodyKind && sameReversalValue(left?.data, right?.data);
 }
 
+// src/modules/whiteboard/application/reverse-board-order.ts
+function reverseExplicitOrder({ current, desired, expected = [], existing }) {
+  const originallyPresent = new Set(expected);
+  const live = new Set(current);
+  const actual = current.filter((id) => originallyPresent.has(id));
+  if (!sameReversalValue(
+    actual,
+    expected.filter((id) => live.has(id))
+  )) {
+    return void 0;
+  }
+  const replacement = desired.filter((id) => live.has(id) && existing.has(id));
+  const sequence3 = replacement.values();
+  const order = [];
+  for (const id of current) {
+    if (originallyPresent.has(id)) {
+      const next = sequence3.next().value;
+      if (next !== void 0) {
+        order.push(next);
+      }
+    } else if (existing.has(id)) {
+      order.push(id);
+    }
+  }
+  return reinsertRestoredObjects({ current: [...order, ...sequence3], desired, existing });
+}
+function reinsertRestoredObjects({ current, desired, existing }) {
+  return restoreMissingLayers(
+    current.filter((id) => existing.has(id)),
+    desired.filter((id) => existing.has(id)),
+    (id) => id
+  );
+}
+function restoreMissingLayers(current, desired, key) {
+  const live = new Set(current.map(key));
+  const restored = /* @__PURE__ */ new Map();
+  let anchor3;
+  for (const item of desired) {
+    const id = key(item);
+    if (live.has(id)) {
+      anchor3 = id;
+      continue;
+    }
+    const related = restored.get(anchor3) ?? [];
+    related.push(item);
+    restored.set(anchor3, related);
+  }
+  const result = restored.get(void 0) ?? [];
+  for (const item of current) {
+    result.push(item, ...restored.get(key(item)) ?? []);
+  }
+  return result;
+}
+function planReverseOrder(change) {
+  return change.expected ? reverseExplicitOrder(change) : reinsertRestoredObjects(change);
+}
+
 // src/modules/whiteboard/application/board-restore.ts
 var maxRestoreObjects = 2e4;
 var maxRestoreSelection = 500;
@@ -28042,39 +32829,15 @@ function sameGeometry(left, right) {
   return left.kind === right.kind && left.parentId === right.parentId && left.groupId === right.groupId && sameReversalValue(left.geometry, right.geometry) && sameReversalValue(left.detail, right.detail);
 }
 function selectedRestore(current, historical, targets2) {
-  const head2 = [];
-  const insertions = /* @__PURE__ */ new Map();
-  const selected = [];
-  let anchor3;
-  for (const saved of historical) {
-    const { objectId } = saved;
-    if (current.has(objectId)) {
-      anchor3 = objectId;
-      if (targets2.has(objectId)) {
-        selected.push(saved);
-      }
-    } else if (targets2.has(objectId)) {
-      appendRestoredObject(saved, anchor3, head2, insertions);
-    }
-  }
-  const inOrder = selected.values();
-  const next = [...head2];
-  for (const object4 of current.values()) {
-    const replacement = targets2.has(object4.objectId) ? inOrder.next().value : object4;
-    if (replacement) {
-      next.push(replacement, ...insertions.get(replacement.objectId) ?? []);
-    }
-  }
-  return next;
-}
-function appendRestoredObject(object4, anchor3, head2, insertions) {
-  if (anchor3 === void 0) {
-    head2.push(object4);
-    return;
-  }
-  const siblings = insertions.get(anchor3) ?? [];
-  siblings.push(object4);
-  insertions.set(anchor3, siblings);
+  const selected = historical.filter(({ objectId }) => current.has(objectId) && targets2.has(objectId)).values();
+  const retained = [...current.values()].flatMap(
+    (object4) => targets2.has(object4.objectId) ? selected.next().value ?? [] : object4
+  );
+  return restoreMissingLayers(
+    retained,
+    historical.filter(({ objectId }) => current.has(objectId) || targets2.has(objectId)),
+    (object4) => object4.objectId
+  );
 }
 function planScope(current, historical, scope2) {
   if (scope2.kind === "whole") {
@@ -28097,13 +32860,13 @@ function attachedIds(object4) {
   return object4.detail?.kind === "connector" ? connectorAttachmentIds(object4.detail) : [];
 }
 function validParentChain(object4, objects, verified) {
-  const path3 = /* @__PURE__ */ new Set();
+  const path2 = /* @__PURE__ */ new Set();
   let node2 = object4;
   while (!verified.has(node2.objectId)) {
-    if (path3.has(node2.objectId)) {
+    if (path2.has(node2.objectId)) {
       return false;
     }
-    path3.add(node2.objectId);
+    path2.add(node2.objectId);
     if (node2.parentId === void 0) {
       break;
     }
@@ -28113,7 +32876,7 @@ function validParentChain(object4, objects, verified) {
     }
     node2 = parent;
   }
-  for (const id of path3) {
+  for (const id of path2) {
     verified.add(id);
   }
   return true;
@@ -28132,11 +32895,11 @@ function protectedObjectIds(objects, isLocked = (object4) => object4.locked) {
   const visited = /* @__PURE__ */ new Set();
   const protectedObjects = /* @__PURE__ */ new Set();
   for (const object4 of objects.values()) {
-    const path3 = [];
+    const path2 = [];
     let current = object4;
     while (current && !visited.has(current.objectId)) {
       visited.add(current.objectId);
-      path3.push(current.objectId);
+      path2.push(current.objectId);
       if (isLocked(current)) {
         protectedObjects.add(current.objectId);
         break;
@@ -28144,7 +32907,7 @@ function protectedObjectIds(objects, isLocked = (object4) => object4.locked) {
       current = current.parentId === void 0 ? void 0 : objects.get(current.parentId);
     }
     if (current && protectedObjects.has(current.objectId)) {
-      for (const id of path3) {
+      for (const id of path2) {
         protectedObjects.add(id);
       }
     }
@@ -28196,14 +32959,14 @@ function validateReversedScene(current, next, targets2, order = [...next.keys()]
     const kind = current.get(id)?.kind;
     return protectedObjects.has(id) && (kind === "ink" || kind === "image");
   });
+  return validateRestoredLayout(current, next, order, targets2, protectedObjects, protectedPayload);
+}
+function validateRestoredLayout(current, next, order, targets2, protectedObjects, protectedPayload = false) {
   const protectedLayout = changesLockedLayout(current, next, protectedObjects) || lockedLayerMoved(current, order, targets2, protectedObjects) || addsToProtectedParent(current, next, protectedObjects);
   if (protectedLayout || protectedPayload) {
     return { kind: "rejected", reason: "geometryLocked" };
   }
-  if (!validRelations(next)) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  return void 0;
+  return validRelations(next) ? void 0 : { kind: "rejected", reason: "invalidEdit" };
 }
 function lockedLayerMoved(current, order, targets2, protectedObjects) {
   const result = new Set(order);
@@ -28325,11 +33088,9 @@ function planBoardRestore(reader2, board, revision2, scope2) {
   const next = byObjectId(restore.objects);
   const order = [...next.keys()];
   const protectedObjects = protectedObjectIds(current);
-  if (changesLockedLayout(current, next, protectedObjects) || lockedLayerMoved(current, order, restore.targets, protectedObjects) || addsToProtectedParent(current, next, protectedObjects)) {
-    return { kind: "rejected", reason: "geometryLocked" };
-  }
-  if (!validRelations(next)) {
-    return { kind: "rejected", reason: "invalidEdit" };
+  const invalid2 = validateRestoredLayout(current, next, order, restore.targets, protectedObjects);
+  if (invalid2) {
+    return invalid2;
   }
   const payloadIds = [...restore.targets].filter(
     (id) => current.get(id)?.payloadVersion !== next.get(id)?.payloadVersion
@@ -28355,57 +33116,6 @@ function planBoardRestore(reader2, board, revision2, scope2) {
     ...payloads
   };
   return collectRestoredChanges(context, restore, removedObjectIds, order);
-}
-
-// src/modules/whiteboard/application/reverse-board-order.ts
-function reverseExplicitOrder({ current, desired, expected = [], existing }) {
-  const originallyPresent = new Set(expected);
-  const live = new Set(current);
-  const actual = current.filter((id) => originallyPresent.has(id));
-  if (!sameReversalValue(
-    actual,
-    expected.filter((id) => live.has(id))
-  )) {
-    return void 0;
-  }
-  const replacement = desired.filter((id) => live.has(id) && existing.has(id));
-  const sequence3 = replacement.values();
-  const order = [];
-  for (const id of current) {
-    if (originallyPresent.has(id)) {
-      const next = sequence3.next().value;
-      if (next !== void 0) {
-        order.push(next);
-      }
-    } else if (existing.has(id)) {
-      order.push(id);
-    }
-  }
-  return reinsertRestoredObjects({ current: [...order, ...sequence3], desired, existing });
-}
-function reinsertRestoredObjects({ current, desired, existing }) {
-  const live = new Set(current);
-  const restored = /* @__PURE__ */ new Map();
-  let anchor3;
-  for (const id of desired) {
-    if (!existing.has(id)) {
-      continue;
-    }
-    if (live.has(id)) {
-      anchor3 = id;
-      continue;
-    }
-    const related = restored.get(anchor3) ?? [];
-    related.push(id);
-    restored.set(anchor3, related);
-  }
-  return [
-    ...restored.get(void 0) ?? [],
-    ...current.filter((id) => existing.has(id)).flatMap((id) => [id, ...restored.get(id) ?? []])
-  ];
-}
-function planReverseOrder(change) {
-  return change.expected ? reverseExplicitOrder(change) : reinsertRestoredObjects(change);
 }
 
 // src/modules/whiteboard/application/reverse-board-edit.ts
@@ -29010,11 +33720,11 @@ function memberUrl(origin, boardId) {
   url2.searchParams.set("board", boardId);
   return url2.href;
 }
-function invitationUrl(path3, boardId, invitation, services) {
-  if (!path3 || !invitation.enabled) {
+function invitationUrl(path2, boardId, invitation, services) {
+  if (!path2 || !invitation.enabled) {
     return "";
   }
-  const url2 = new URL(path3);
+  const url2 = new URL(path2);
   url2.hash = new URLSearchParams({ invite: credential(boardId, invitation, services) }).toString();
   return url2.href;
 }
@@ -29051,13 +33761,13 @@ function sharingView(reader2, services, boardId, role) {
   const settings = getSettings(reader2, boardId);
   const invitations = reader2.listInvitations(boardId);
   const permitted = permittedInvitations(role);
-  const path3 = settings.enabled ? memberUrl(services.inviteOrigin(settings.scope), boardId) : "";
+  const path2 = settings.enabled ? memberUrl(services.inviteOrigin(settings.scope), boardId) : "";
   const links = permitted.map((grade) => {
     const invitation = invitations.find(({ role: invitedRole }) => invitedRole === grade);
     return {
       role: grade,
       enabled: invitation?.enabled ?? false,
-      url: invitation ? invitationUrl(path3, boardId, invitation, services) : ""
+      url: invitation ? invitationUrl(path2, boardId, invitation, services) : ""
     };
   });
   const members2 = role === "owner" ? reader2.listMembers(boardId).map((member) => ({
@@ -29071,7 +33781,7 @@ function sharingView(reader2, services, boardId, role) {
       invitations.find(({ role: invitedRole }) => invitedRole === member.role)
     ) && reader2.actorSessionIsActive(member.actorId, services.now())
   })) : [];
-  return { ...settings, ...capabilities(role), boardId, role, links, members: members2, memberUrl: path3 };
+  return { ...settings, ...capabilities(role), boardId, role, links, members: members2, memberUrl: path2 };
 }
 
 // src/modules/sharing/application/commands.ts
@@ -29316,4259 +34026,6 @@ function createSharingApplication(repository, services) {
     }
   };
 }
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/is-message.js
-function isMessage(arg, schema2) {
-  const isMessage2 = arg !== null && typeof arg == "object" && "$typeName" in arg && typeof arg.$typeName == "string";
-  if (!isMessage2) {
-    return false;
-  }
-  if (schema2 === void 0) {
-    return true;
-  }
-  return schema2.typeName === arg.$typeName;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/descriptors.js
-var ScalarType;
-(function(ScalarType2) {
-  ScalarType2[ScalarType2["DOUBLE"] = 1] = "DOUBLE";
-  ScalarType2[ScalarType2["FLOAT"] = 2] = "FLOAT";
-  ScalarType2[ScalarType2["INT64"] = 3] = "INT64";
-  ScalarType2[ScalarType2["UINT64"] = 4] = "UINT64";
-  ScalarType2[ScalarType2["INT32"] = 5] = "INT32";
-  ScalarType2[ScalarType2["FIXED64"] = 6] = "FIXED64";
-  ScalarType2[ScalarType2["FIXED32"] = 7] = "FIXED32";
-  ScalarType2[ScalarType2["BOOL"] = 8] = "BOOL";
-  ScalarType2[ScalarType2["STRING"] = 9] = "STRING";
-  ScalarType2[ScalarType2["BYTES"] = 12] = "BYTES";
-  ScalarType2[ScalarType2["UINT32"] = 13] = "UINT32";
-  ScalarType2[ScalarType2["SFIXED32"] = 15] = "SFIXED32";
-  ScalarType2[ScalarType2["SFIXED64"] = 16] = "SFIXED64";
-  ScalarType2[ScalarType2["SINT32"] = 17] = "SINT32";
-  ScalarType2[ScalarType2["SINT64"] = 18] = "SINT64";
-})(ScalarType || (ScalarType = {}));
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/varint.js
-function varint64read() {
-  const buf = this.buf;
-  let pos = this.pos;
-  let lo = 0;
-  let hi = 0;
-  for (let shift = 0; shift < 28; shift += 7) {
-    const b = buf[pos++];
-    lo |= (b & 127) << shift;
-    if ((b & 128) == 0) {
-      this.pos = pos;
-      this.assertBounds();
-      this.varint64Lo = lo;
-      this.varint64Hi = hi;
-      return;
-    }
-  }
-  const middleByte = buf[pos++];
-  lo |= (middleByte & 15) << 28;
-  hi = (middleByte & 112) >> 4;
-  if ((middleByte & 128) == 0) {
-    this.pos = pos;
-    this.assertBounds();
-    this.varint64Lo = lo;
-    this.varint64Hi = hi;
-    return;
-  }
-  for (let shift = 3; shift <= 31; shift += 7) {
-    const b = buf[pos++];
-    hi |= (b & 127) << shift;
-    if ((b & 128) == 0) {
-      this.pos = pos;
-      this.assertBounds();
-      this.varint64Lo = lo;
-      this.varint64Hi = hi;
-      return;
-    }
-  }
-  throw new Error("invalid varint");
-}
-var TWO_PWR_32_DBL = 4294967296;
-function int64FromString(dec) {
-  const minus = dec[0] === "-";
-  if (minus) {
-    dec = dec.slice(1);
-  }
-  const base = 1e6;
-  let lowBits = 0;
-  let highBits = 0;
-  function add1e6digit(begin, end2) {
-    const digit1e6 = Number(dec.slice(begin, end2));
-    highBits *= base;
-    lowBits = lowBits * base + digit1e6;
-    if (lowBits >= TWO_PWR_32_DBL) {
-      highBits = highBits + (lowBits / TWO_PWR_32_DBL | 0);
-      lowBits = lowBits % TWO_PWR_32_DBL;
-    }
-  }
-  add1e6digit(-24, -18);
-  add1e6digit(-18, -12);
-  add1e6digit(-12, -6);
-  add1e6digit(-6);
-  return minus ? negate(lowBits, highBits) : newBits(lowBits, highBits);
-}
-function int64ToString(lo, hi) {
-  let bits2 = newBits(lo, hi);
-  const negative = bits2.hi & 2147483648;
-  if (negative) {
-    bits2 = negate(bits2.lo, bits2.hi);
-  }
-  const result = uInt64ToString(bits2.lo, bits2.hi);
-  return negative ? "-" + result : result;
-}
-function uInt64ToString(lo, hi) {
-  ({ lo, hi } = toUnsigned(lo, hi));
-  if (hi <= 2097151) {
-    return String(TWO_PWR_32_DBL * hi + lo);
-  }
-  const low = lo & 16777215;
-  const mid = (lo >>> 24 | hi << 8) & 16777215;
-  const high = hi >> 16 & 65535;
-  let digitA = low + mid * 6777216 + high * 6710656;
-  let digitB = mid + high * 8147497;
-  let digitC = high * 2;
-  const base = 1e7;
-  if (digitA >= base) {
-    digitB += Math.floor(digitA / base);
-    digitA %= base;
-  }
-  if (digitB >= base) {
-    digitC += Math.floor(digitB / base);
-    digitB %= base;
-  }
-  return digitC.toString() + decimalFrom1e7WithLeadingZeros(digitB) + decimalFrom1e7WithLeadingZeros(digitA);
-}
-function toUnsigned(lo, hi) {
-  return { lo: lo >>> 0, hi: hi >>> 0 };
-}
-function newBits(lo, hi) {
-  return { lo: lo | 0, hi: hi | 0 };
-}
-function negate(lowBits, highBits) {
-  highBits = ~highBits;
-  if (lowBits) {
-    lowBits = ~lowBits + 1;
-  } else {
-    highBits += 1;
-  }
-  return newBits(lowBits, highBits);
-}
-var decimalFrom1e7WithLeadingZeros = (digit1e7) => {
-  const partial2 = String(digit1e7);
-  return "0000000".slice(partial2.length) + partial2;
-};
-function varint32write(value, bytes) {
-  if (value >>> 0 < 128) {
-    bytes.push(value);
-    return;
-  }
-  if (value >= 0) {
-    while (value > 127) {
-      bytes.push(value & 127 | 128);
-      value = value >>> 7;
-    }
-    bytes.push(value);
-  } else {
-    for (let i3 = 0; i3 < 9; i3++) {
-      bytes.push(value & 127 | 128);
-      value = value >> 7;
-    }
-    bytes.push(1);
-  }
-}
-function varint32read() {
-  let b = this.buf[this.pos++];
-  if ((b & 128) === 0) {
-    this.assertBounds();
-    return b;
-  }
-  let result = b & 127;
-  b = this.buf[this.pos++];
-  result |= (b & 127) << 7;
-  if ((b & 128) === 0) {
-    this.assertBounds();
-    return result;
-  }
-  b = this.buf[this.pos++];
-  result |= (b & 127) << 14;
-  if ((b & 128) === 0) {
-    this.assertBounds();
-    return result;
-  }
-  b = this.buf[this.pos++];
-  result |= (b & 127) << 21;
-  if ((b & 128) === 0) {
-    this.assertBounds();
-    return result;
-  }
-  b = this.buf[this.pos++];
-  result |= (b & 15) << 28;
-  for (let readBytes2 = 5; (b & 128) !== 0 && readBytes2 < 10; readBytes2++)
-    b = this.buf[this.pos++];
-  if ((b & 128) !== 0)
-    throw new Error("invalid varint");
-  this.assertBounds();
-  return result >>> 0;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/proto-int64.js
-var protoInt64 = /* @__PURE__ */ makeInt64Support();
-function makeInt64Support() {
-  const dv = new DataView(new ArrayBuffer(8));
-  const ok = typeof BigInt === "function" && typeof dv.getBigInt64 === "function" && typeof dv.getBigUint64 === "function" && typeof dv.setBigInt64 === "function" && typeof dv.setBigUint64 === "function" && (!!globalThis.Deno || !!globalThis.Bun || typeof process != "object" || typeof process.env != "object" || process.env.BUF_BIGINT_DISABLE !== "1");
-  if (ok) {
-    const MIN = BigInt("-9223372036854775808");
-    const MAX = BigInt("9223372036854775807");
-    const UMIN = BigInt("0");
-    const UMAX = BigInt("18446744073709551615");
-    return {
-      zero: BigInt(0),
-      supported: true,
-      parse(value) {
-        const bi = typeof value == "bigint" ? value : BigInt(value);
-        if (bi > MAX || bi < MIN) {
-          throw new Error(`invalid int64: ${value}`);
-        }
-        return bi;
-      },
-      uParse(value) {
-        const bi = typeof value == "bigint" ? value : BigInt(value);
-        if (bi > UMAX || bi < UMIN) {
-          throw new Error(`invalid uint64: ${value}`);
-        }
-        return bi;
-      },
-      enc(value) {
-        dv.setBigInt64(0, this.parse(value), true);
-        return {
-          lo: dv.getInt32(0, true),
-          hi: dv.getInt32(4, true)
-        };
-      },
-      uEnc(value) {
-        dv.setBigInt64(0, this.uParse(value), true);
-        return {
-          lo: dv.getInt32(0, true),
-          hi: dv.getInt32(4, true)
-        };
-      },
-      dec(lo, hi) {
-        dv.setInt32(0, lo, true);
-        dv.setInt32(4, hi, true);
-        return dv.getBigInt64(0, true);
-      },
-      uDec(lo, hi) {
-        dv.setInt32(0, lo, true);
-        dv.setInt32(4, hi, true);
-        return dv.getBigUint64(0, true);
-      }
-    };
-  }
-  return {
-    zero: "0",
-    supported: false,
-    parse(value) {
-      if (typeof value != "string") {
-        value = value.toString();
-      }
-      assertInt64String(value);
-      return value;
-    },
-    uParse(value) {
-      if (typeof value != "string") {
-        value = value.toString();
-      }
-      assertUInt64String(value);
-      return value;
-    },
-    enc(value) {
-      if (typeof value != "string") {
-        value = value.toString();
-      }
-      assertInt64String(value);
-      return int64FromString(value);
-    },
-    uEnc(value) {
-      if (typeof value != "string") {
-        value = value.toString();
-      }
-      assertUInt64String(value);
-      return int64FromString(value);
-    },
-    dec(lo, hi) {
-      return int64ToString(lo, hi);
-    },
-    uDec(lo, hi) {
-      return uInt64ToString(lo, hi);
-    }
-  };
-}
-function assertInt64String(value) {
-  if (!/^-?[0-9]+$/.test(value)) {
-    throw new Error("invalid int64: " + value);
-  }
-}
-function assertUInt64String(value) {
-  if (!/^[0-9]+$/.test(value)) {
-    throw new Error("invalid uint64: " + value);
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/scalar.js
-function scalarZeroValue(type, longAsString) {
-  switch (type) {
-    case ScalarType.STRING:
-      return "";
-    case ScalarType.BOOL:
-      return false;
-    case ScalarType.DOUBLE:
-    case ScalarType.FLOAT:
-      return 0;
-    case ScalarType.INT64:
-    case ScalarType.UINT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.FIXED64:
-    case ScalarType.SINT64:
-      return longAsString ? "0" : protoInt64.zero;
-    case ScalarType.BYTES:
-      return new Uint8Array(0);
-    default:
-      return 0;
-  }
-}
-function isScalarZeroValue(type, value) {
-  switch (type) {
-    case ScalarType.BOOL:
-      return value === false;
-    case ScalarType.STRING:
-      return value === "";
-    case ScalarType.BYTES:
-      return value instanceof Uint8Array && !value.byteLength;
-    case ScalarType.DOUBLE:
-    case ScalarType.FLOAT:
-      return Object.is(value, 0);
-    default:
-      return value == 0;
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/unsafe.js
-var IMPLICIT = 2;
-var unsafeLocal = /* @__PURE__ */ Symbol.for("reflect unsafe local");
-function unsafeOneofCase(target2, oneof) {
-  const c = target2[oneof.localName].case;
-  if (c === void 0) {
-    return c;
-  }
-  return oneof.fields.find((f) => f.localName === c);
-}
-function unsafeIsSet(target2, field) {
-  const name = field.localName;
-  if (field.oneof) {
-    return target2[field.oneof.localName].case === name;
-  }
-  if (field.presence != IMPLICIT) {
-    return target2[name] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name);
-  }
-  switch (field.fieldKind) {
-    case "list":
-      return target2[name].length > 0;
-    case "map":
-      return Object.keys(target2[name]).length > 0;
-    case "scalar":
-      return !isScalarZeroValue(field.scalar, target2[name]);
-    case "enum":
-      return target2[name] !== field.enum.values[0].number;
-  }
-  throw new Error("message field with implicit presence");
-}
-function unsafeIsSetExplicit(target2, localName2) {
-  return Object.prototype.hasOwnProperty.call(target2, localName2) && target2[localName2] !== void 0;
-}
-function unsafeGet(target2, field) {
-  if (field.oneof) {
-    const oneof = target2[field.oneof.localName];
-    if (oneof.case === field.localName) {
-      return oneof.value;
-    }
-    return void 0;
-  }
-  return target2[field.localName];
-}
-function unsafeSet(target2, field, value) {
-  if (field.oneof) {
-    target2[field.oneof.localName] = {
-      case: field.localName,
-      value
-    };
-  } else {
-    target2[field.localName] = value;
-  }
-}
-function setOwn(obj, key, value) {
-  if (key === "__proto__") {
-    Object.defineProperty(obj, "__proto__", {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true
-    });
-  } else {
-    obj[key] = value;
-  }
-}
-function getOwn(obj, key) {
-  return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : void 0;
-}
-function unsafeClear(target2, field) {
-  const name = field.localName;
-  if (field.oneof) {
-    const oneofLocalName = field.oneof.localName;
-    if (target2[oneofLocalName].case === name) {
-      target2[oneofLocalName] = { case: void 0 };
-    }
-  } else if (field.presence != IMPLICIT) {
-    delete target2[name];
-  } else {
-    switch (field.fieldKind) {
-      case "map":
-        target2[name] = {};
-        break;
-      case "list":
-        target2[name] = [];
-        break;
-      case "enum":
-        target2[name] = field.enum.values[0].number;
-        break;
-      case "scalar":
-        target2[name] = scalarZeroValue(field.scalar, field.longAsString);
-        break;
-    }
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/guard.js
-function isObject(arg) {
-  return arg !== null && typeof arg == "object" && !Array.isArray(arg);
-}
-function isReflectList(arg, field) {
-  var _a5, _b3, _c, _d;
-  if (isObject(arg) && unsafeLocal in arg && "add" in arg && "field" in arg && typeof arg.field == "function") {
-    if (field !== void 0) {
-      const a = field;
-      const b = arg.field();
-      return a.listKind == b.listKind && a.scalar === b.scalar && ((_a5 = a.message) === null || _a5 === void 0 ? void 0 : _a5.typeName) === ((_b3 = b.message) === null || _b3 === void 0 ? void 0 : _b3.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
-    }
-    return true;
-  }
-  return false;
-}
-function isReflectMap(arg, field) {
-  var _a5, _b3, _c, _d;
-  if (isObject(arg) && unsafeLocal in arg && "has" in arg && "field" in arg && typeof arg.field == "function") {
-    if (field !== void 0) {
-      const a = field, b = arg.field();
-      return a.mapKey === b.mapKey && a.mapKind == b.mapKind && a.scalar === b.scalar && ((_a5 = a.message) === null || _a5 === void 0 ? void 0 : _a5.typeName) === ((_b3 = b.message) === null || _b3 === void 0 ? void 0 : _b3.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
-    }
-    return true;
-  }
-  return false;
-}
-function isReflectMessage(arg, messageDesc2) {
-  return isObject(arg) && unsafeLocal in arg && "desc" in arg && isObject(arg.desc) && arg.desc.kind === "message" && (messageDesc2 === void 0 || arg.desc.typeName == messageDesc2.typeName);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/wrappers.js
-function isWrapper(arg) {
-  return isWrapperTypeName(arg.$typeName);
-}
-function isWrapperDesc(messageDesc2) {
-  const f = messageDesc2.fields[0];
-  return isWrapperTypeName(messageDesc2.typeName) && f !== void 0 && f.fieldKind == "scalar" && f.name == "value" && f.number == 1;
-}
-function hasCustomJsonRepresentation(desc) {
-  switch (desc.typeName) {
-    case "google.protobuf.Any":
-    case "google.protobuf.Timestamp":
-    case "google.protobuf.Duration":
-    case "google.protobuf.FieldMask":
-    case "google.protobuf.Struct":
-    case "google.protobuf.Value":
-    case "google.protobuf.ListValue":
-      return true;
-    default:
-      return isWrapperDesc(desc);
-  }
-}
-var wrapperTypeNames = /* @__PURE__ */ new Set([
-  "google.protobuf.DoubleValue",
-  "google.protobuf.FloatValue",
-  "google.protobuf.Int64Value",
-  "google.protobuf.UInt64Value",
-  "google.protobuf.Int32Value",
-  "google.protobuf.UInt32Value",
-  "google.protobuf.BoolValue",
-  "google.protobuf.StringValue",
-  "google.protobuf.BytesValue"
-]);
-function isWrapperTypeName(name) {
-  return wrapperTypeNames.has(name);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/create.js
-var EDITION_PROTO3 = 999;
-var EDITION_PROTO2 = 998;
-var IMPLICIT2 = 2;
-function create(schema2, init) {
-  if (isMessage(init, schema2)) {
-    return init;
-  }
-  return compiledCreate(schema2)(init);
-}
-var compiledCreates = /* @__PURE__ */ new WeakMap();
-function compiledCreate(desc) {
-  let compiled = compiledCreates.get(desc);
-  if (compiled === void 0) {
-    compiled = compileCreate(desc);
-    compiledCreates.set(desc, compiled);
-  }
-  return compiled;
-}
-var INIT_SINGULAR = 0;
-var INIT_LIST = 1;
-var INIT_MAP = 2;
-var INIT_ONEOF = 3;
-function compileCreate(desc) {
-  const typeName = desc.typeName;
-  const { properties, prototype } = compileInitMessage(desc);
-  return (init) => {
-    let message;
-    if (prototype !== void 0) {
-      message = Object.create(prototype);
-      message.$typeName = typeName;
-    } else {
-      message = { $typeName: typeName };
-    }
-    for (let i3 = 0; i3 < properties.length; i3++) {
-      const property = properties[i3];
-      const name = property.name;
-      const initValue = init === null || init === void 0 ? void 0 : init[name];
-      switch (property.kind) {
-        case INIT_SINGULAR:
-          if (initValue != null) {
-            message[name] = property.convert !== void 0 ? property.convert(initValue) : initValue;
-          } else if (property.constant !== void 0) {
-            message[name] = property.constant;
-          }
-          break;
-        case INIT_LIST:
-          message[name] = property.convert !== void 0 && Array.isArray(initValue) ? initValue.map(property.convert) : initValue !== null && initValue !== void 0 ? initValue : [];
-          break;
-        case INIT_MAP:
-          if (property.convert === void 0 || !isObject(initValue)) {
-            message[name] = initValue !== null && initValue !== void 0 ? initValue : {};
-          } else {
-            const converted = {};
-            const keys = Object.keys(initValue);
-            for (let k = 0; k < keys.length; k++) {
-              setOwn(converted, keys[k], property.convert(initValue[keys[k]]));
-            }
-            message[name] = converted;
-          }
-          break;
-        case INIT_ONEOF: {
-          const oneofValue = initValue;
-          if ((oneofValue === null || oneofValue === void 0 ? void 0 : oneofValue.case) != null) {
-            const convert = property.convert.get(oneofValue.case);
-            if (convert !== void 0) {
-              message[name] = {
-                case: oneofValue.case,
-                value: convert(oneofValue.value)
-              };
-              break;
-            }
-          }
-          message[name] = { case: void 0 };
-          break;
-        }
-      }
-    }
-    return message;
-  };
-}
-function compileInitMessage(desc) {
-  var _a5, _b3;
-  const properties = [];
-  const prototype = {};
-  const usePrototype = needsPrototypeChain(desc);
-  for (const member of desc.members) {
-    const name = member.localName;
-    if (member.kind == "oneof") {
-      properties.push({
-        name,
-        kind: INIT_ONEOF,
-        constant: void 0,
-        convert: compileConvertOneof(member)
-      });
-      continue;
-    }
-    switch (member.fieldKind) {
-      case "message": {
-        properties.push({
-          name,
-          kind: INIT_SINGULAR,
-          constant: void 0,
-          convert: compileConvertMessage(member)
-        });
-        break;
-      }
-      case "list": {
-        properties.push({
-          name,
-          kind: INIT_LIST,
-          constant: void 0,
-          convert: member.listKind == "message" ? (_a5 = compileConvertMessage(member)) !== null && _a5 !== void 0 ? _a5 : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
-        });
-        break;
-      }
-      case "map": {
-        properties.push({
-          name,
-          kind: INIT_MAP,
-          constant: void 0,
-          convert: member.mapKind == "message" ? (_b3 = compileConvertMessage(member)) !== null && _b3 !== void 0 ? _b3 : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
-        });
-        break;
-      }
-      default: {
-        const zeroValue = createZeroValue(member);
-        properties.push({
-          name,
-          kind: INIT_SINGULAR,
-          constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
-          convert: member.fieldKind == "scalar" && member.scalar == ScalarType.BYTES ? toU8Arr : void 0
-        });
-        if (usePrototype) {
-          prototype[name] = zeroValue;
-        }
-        break;
-      }
-    }
-  }
-  return {
-    properties,
-    prototype: usePrototype ? prototype : void 0
-  };
-}
-function compileConvertOneof(oneof) {
-  const converters = /* @__PURE__ */ new Map();
-  for (const field of oneof.fields) {
-    let convert;
-    if (field.fieldKind == "message") {
-      convert = compileConvertMessage(field);
-    } else if (field.fieldKind == "scalar" && field.scalar == ScalarType.BYTES) {
-      convert = toU8Arr;
-    }
-    converters.set(field.localName, convert !== null && convert !== void 0 ? convert : ((value) => value));
-  }
-  return converters;
-}
-function compileConvertMessage(field) {
-  if (field.fieldKind == "message" && !field.oneof && isWrapperDesc(field.message)) {
-    return field.message.fields[0].scalar == ScalarType.BYTES ? toU8Arr : void 0;
-  }
-  if (field.message.typeName == "google.protobuf.Struct" && field.parent.typeName !== "google.protobuf.Value") {
-    return void 0;
-  }
-  const messageDesc2 = field.message;
-  let compiled;
-  return (value) => {
-    if (!isObject(value) || isMessage(value, messageDesc2)) {
-      return value;
-    }
-    compiled !== null && compiled !== void 0 ? compiled : compiled = compiledCreate(messageDesc2);
-    return compiled(value);
-  };
-}
-function toU8Arr(value) {
-  return Array.isArray(value) ? new Uint8Array(value) : value;
-}
-function needsPrototypeChain(desc) {
-  switch (desc.file.edition) {
-    case EDITION_PROTO3:
-      return false;
-    case EDITION_PROTO2:
-      return true;
-    default:
-      return desc.fields.some((f) => f.presence != IMPLICIT2 && f.fieldKind != "message" && !f.oneof);
-  }
-}
-function createZeroValue(field) {
-  const defaultValue = field.getDefaultValue();
-  if (defaultValue !== void 0) {
-    return field.fieldKind == "scalar" && field.longAsString ? defaultValue.toString() : defaultValue;
-  }
-  return field.fieldKind == "scalar" ? scalarZeroValue(field.scalar, field.longAsString) : field.enum.values[0].number;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/error.js
-var errorNames = [
-  "FieldValueInvalidError",
-  "FieldListRangeError",
-  "ForeignFieldError"
-];
-var FieldError = class extends Error {
-  constructor(fieldOrOneof, message, name = "FieldValueInvalidError") {
-    super(message);
-    this.name = name;
-    this.field = () => fieldOrOneof;
-  }
-};
-function isFieldError(arg) {
-  return arg instanceof Error && errorNames.includes(arg.name) && "field" in arg && typeof arg.field == "function";
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/text-encoding.js
-var te;
-function configureTextEncoding(textEncoding) {
-  var _a5;
-  te = Object.assign(Object.assign({}, textEncoding), { encodeUtf8Into: (_a5 = textEncoding.encodeUtf8Into) !== null && _a5 !== void 0 ? _a5 : emulateEncodeInto(textEncoding.encodeUtf8.bind(textEncoding)) });
-}
-function getTextEncoding() {
-  if (!te) {
-    const globals = globalThis;
-    if (!globals.TextEncoder || !globals.TextDecoder) {
-      throw new Error("encoding API missing: install TextEncoder and TextDecoder on globalThis");
-    }
-    const textEncoder = new globals.TextEncoder();
-    const textDecoder = new globals.TextDecoder("utf-8", {
-      ignoreBOM: true
-    });
-    let textDecoderStrict;
-    const config2 = {
-      encodeUtf8(text3) {
-        return textEncoder.encode(text3);
-      },
-      decodeUtf8(bytes, strict) {
-        if (strict) {
-          if (!textDecoderStrict) {
-            textDecoderStrict = new globals.TextDecoder("utf-8", {
-              fatal: true,
-              ignoreBOM: true
-            });
-          }
-          return textDecoderStrict.decode(bytes);
-        }
-        return textDecoder.decode(bytes);
-      },
-      checkUtf8(text3) {
-        try {
-          encodeURIComponent(text3);
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }
-    };
-    if (textEncoder.encodeInto) {
-      config2.encodeUtf8Into = textEncoder.encodeInto.bind(textEncoder);
-    }
-    const nativeStringIsWellFormed = String.prototype.isWellFormed;
-    if (nativeStringIsWellFormed) {
-      config2.checkUtf8 = (text3) => {
-        return nativeStringIsWellFormed.call(text3);
-      };
-    }
-    configureTextEncoding(config2);
-  }
-  return te;
-}
-function emulateEncodeInto(encodeUtf82) {
-  return (text3, dest) => {
-    const bytes = encodeUtf82(text3);
-    dest.set(bytes);
-    return { written: bytes.byteLength };
-  };
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/binary-encoding.js
-var WireType;
-(function(WireType2) {
-  WireType2[WireType2["Varint"] = 0] = "Varint";
-  WireType2[WireType2["Bit64"] = 1] = "Bit64";
-  WireType2[WireType2["LengthDelimited"] = 2] = "LengthDelimited";
-  WireType2[WireType2["StartGroup"] = 3] = "StartGroup";
-  WireType2[WireType2["EndGroup"] = 4] = "EndGroup";
-  WireType2[WireType2["Bit32"] = 5] = "Bit32";
-})(WireType || (WireType = {}));
-var UINT32_MAX = 4294967295;
-var INT32_MAX = 2147483647;
-var INT32_MIN = -2147483648;
-var BinaryWriter = class {
-  constructor(encodeUtf82) {
-    this.stackPos = [];
-    this.encodeUtf8Into = encodeUtf82 ? emulateEncodeInto(encodeUtf82) : getTextEncoding().encodeUtf8Into;
-    this.buffer = EMPTY_BUFFER;
-    this.viewCache = EMPTY_VIEW;
-    this.pos = 0;
-  }
-  ensureCapacity(size) {
-    const required3 = this.pos + size;
-    if (required3 > this.buffer.length) {
-      let newLen = this.buffer.length || INITIAL_SIZE;
-      while (newLen < required3)
-        newLen *= 2;
-      const newBuf = new Uint8Array(newLen);
-      if (this.pos > 0)
-        newBuf.set(this.buffer);
-      this.buffer = newBuf;
-    }
-  }
-  /**
-   * The DataView over `buffer`, rebuilt only if the buffer has grown since it
-   * was last used.
-   */
-  view() {
-    const bytes = this.buffer;
-    const view = this.viewCache;
-    if (view.byteLength === bytes.byteLength)
-      return view;
-    const newView = new DataView(bytes.buffer);
-    this.viewCache = newView;
-    return newView;
-  }
-  /**
-   * Return all bytes written and reset this writer.
-   */
-  finish() {
-    const result = this.buffer.slice(0, this.pos);
-    this.pos = 0;
-    this.stackPos = [];
-    return result;
-  }
-  /**
-   * Start a new fork for length-delimited data like a message
-   * or a packed repeated field.
-   *
-   * Must be joined later with `join()`.
-   */
-  fork() {
-    this.stackPos.push(this.pos);
-    this.ensureCapacity(DEFAULT_LEN_PREFIX_SIZE);
-    this.buffer[this.pos++] = 0;
-    return this;
-  }
-  /**
-   * Join the last fork. Write its length and bytes, then
-   * return to the previous state.
-   */
-  join() {
-    const forkPos = this.stackPos.pop();
-    if (forkPos === void 0)
-      throw new Error("invalid state, fork stack empty");
-    const len = this.pos - forkPos - DEFAULT_LEN_PREFIX_SIZE;
-    const lenPrefixSize = varint32Size(len);
-    if (lenPrefixSize > DEFAULT_LEN_PREFIX_SIZE) {
-      this.ensureCapacity(lenPrefixSize - DEFAULT_LEN_PREFIX_SIZE);
-      this.buffer.copyWithin(forkPos + lenPrefixSize, forkPos + DEFAULT_LEN_PREFIX_SIZE, this.pos);
-    }
-    this.pos = forkPos;
-    this.uint32(len);
-    this.pos += len;
-    return this;
-  }
-  /**
-   * Writes a tag (field number and wire type).
-   *
-   * Equivalent to `uint32( (fieldNo << 3 | type) >>> 0 )`.
-   *
-   * Generated code should compute the tag ahead of time and call `uint32()`.
-   */
-  tag(fieldNo, type) {
-    return this.uint32((fieldNo << 3 | type) >>> 0);
-  }
-  /**
-   * Write a chunk of raw bytes.
-   */
-  raw(chunk) {
-    this.ensureCapacity(chunk.length);
-    this.buffer.set(chunk, this.pos);
-    this.pos += chunk.length;
-    return this;
-  }
-  /**
-   * Write a `uint32` value, an unsigned 32 bit varint.
-   */
-  uint32(value) {
-    assertUInt32(value);
-    this.ensureCapacity(5);
-    if (value < 128) {
-      this.buffer[this.pos++] = value;
-      return this;
-    }
-    while (value > 127) {
-      this.buffer[this.pos++] = value & 127 | 128;
-      value >>>= 7;
-    }
-    this.buffer[this.pos++] = value;
-    return this;
-  }
-  /**
-   * Write a `int32` value, a signed 32 bit varint.
-   */
-  int32(value) {
-    assertInt32(value);
-    if (value >= 0) {
-      return this.uint32(value);
-    }
-    this.ensureCapacity(10);
-    for (let i3 = 0; i3 < 9; i3++) {
-      this.buffer[this.pos++] = value & 127 | 128;
-      value >>= 7;
-    }
-    this.buffer[this.pos++] = 1;
-    return this;
-  }
-  /**
-   * Write a `bool` value, a varint.
-   */
-  bool(value) {
-    this.ensureCapacity(1);
-    this.buffer[this.pos++] = value ? 1 : 0;
-    return this;
-  }
-  /**
-   * Write a `bytes` value, length-delimited arbitrary data.
-   */
-  bytes(value) {
-    this.uint32(value.byteLength);
-    return this.raw(value);
-  }
-  /**
-   * Write a `string` value, length-delimited data converted to UTF-8 text.
-   */
-  string(value) {
-    if (typeof value !== "string") {
-      value = String(value);
-    }
-    const len = value.length;
-    if (len <= ASCII_MAX_LENGTH) {
-      this.ensureCapacity(len + 1);
-      const ascii = this.buffer;
-      let pos = this.pos;
-      ascii[pos++] = len;
-      let i3 = 0;
-      for (; i3 < len; i3++) {
-        const code = value.charCodeAt(i3);
-        if (code > 127)
-          break;
-        ascii[pos++] = code;
-      }
-      if (i3 == len) {
-        this.pos = pos;
-        return this;
-      }
-    }
-    this.ensureCapacity(len * 3 + 5);
-    const lenPrefixSizeGuess = varint32Size(len);
-    const buf = this.buffer;
-    const start = this.pos;
-    const { written } = this.encodeUtf8Into(value, buf.subarray(start + lenPrefixSizeGuess));
-    const lenPrefixSize = varint32Size(written);
-    if (lenPrefixSize != lenPrefixSizeGuess) {
-      buf.copyWithin(start + lenPrefixSize, start + lenPrefixSizeGuess, start + lenPrefixSizeGuess + written);
-    }
-    this.uint32(written);
-    this.pos += written;
-    return this;
-  }
-  /**
-   * Write a `float` value, 32-bit floating point number.
-   */
-  float(value) {
-    assertFloat32(value);
-    this.ensureCapacity(4);
-    this.view().setFloat32(this.pos, value, true);
-    this.pos += 4;
-    return this;
-  }
-  /**
-   * Write a `double` value, a 64-bit floating point number.
-   */
-  double(value) {
-    this.ensureCapacity(8);
-    this.view().setFloat64(this.pos, value, true);
-    this.pos += 8;
-    return this;
-  }
-  /**
-   * Write a `fixed32` value, an unsigned, fixed-length 32-bit integer.
-   */
-  fixed32(value) {
-    assertUInt32(value);
-    this.ensureCapacity(4);
-    this.view().setUint32(this.pos, value, true);
-    this.pos += 4;
-    return this;
-  }
-  /**
-   * Write a `sfixed32` value, a signed, fixed-length 32-bit integer.
-   */
-  sfixed32(value) {
-    assertInt32(value);
-    this.ensureCapacity(4);
-    this.view().setInt32(this.pos, value, true);
-    this.pos += 4;
-    return this;
-  }
-  /**
-   * Write a `sint32` value, a signed, zigzag-encoded 32-bit varint.
-   */
-  sint32(value) {
-    assertInt32(value);
-    return this.uint32((value << 1 ^ value >> 31) >>> 0);
-  }
-  /**
-   * Write a `sfixed64` value, a signed, fixed-length 64-bit integer.
-   */
-  sfixed64(value) {
-    const tc = protoInt64.enc(value);
-    this.ensureCapacity(8);
-    const view = this.view();
-    view.setInt32(this.pos, tc.lo, true);
-    view.setInt32(this.pos + 4, tc.hi, true);
-    this.pos += 8;
-    return this;
-  }
-  /**
-   * Write a `fixed64` value, an unsigned, fixed-length 64 bit integer.
-   */
-  fixed64(value) {
-    const tc = protoInt64.uEnc(value);
-    this.ensureCapacity(8);
-    const view = this.view();
-    view.setInt32(this.pos, tc.lo, true);
-    view.setInt32(this.pos + 4, tc.hi, true);
-    this.pos += 8;
-    return this;
-  }
-  /**
-   * Write a `int64` value, a signed 64-bit varint.
-   */
-  int64(value) {
-    const tc = protoInt64.enc(value);
-    return this.writeVarint64(tc.lo, tc.hi);
-  }
-  /**
-   * Write a `sint64` value, a signed, zig-zag-encoded 64-bit varint.
-   */
-  sint64(value) {
-    const tc = protoInt64.enc(value), sign = tc.hi >> 31, lo = tc.lo << 1 ^ sign, hi = (tc.hi << 1 | tc.lo >>> 31) ^ sign;
-    return this.writeVarint64(lo, hi);
-  }
-  /**
-   * Write a `uint64` value, an unsigned 64-bit varint.
-   */
-  uint64(value) {
-    const tc = protoInt64.uEnc(value);
-    return this.writeVarint64(tc.lo, tc.hi);
-  }
-  /**
-   * Write a 64-bit varint directly into the buffer. Accepts the value as
-   * split low/high 32-bit words.
-   *
-   * Ported from varint64write() to avoid the intermediate number[] buffer.
-   * See https://github.com/protocolbuffers/protobuf/blob/8a71927d74a4ce34efe2d8769fda198f52d20d12/js/experimental/runtime/kernel/writer.js#L344
-   */
-  writeVarint64(lo, hi) {
-    this.ensureCapacity(10);
-    const buf = this.buffer;
-    let pos = this.pos;
-    for (let i3 = 0; i3 < 28; i3 = i3 + 7) {
-      const shift = lo >>> i3;
-      const hasNext = !(shift >>> 7 == 0 && hi == 0);
-      buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
-      if (!hasNext) {
-        this.pos = pos;
-        return this;
-      }
-    }
-    const splitBits = lo >>> 28 & 15 | (hi & 7) << 4;
-    const hasMoreBits = !(hi >> 3 == 0);
-    buf[pos++] = (hasMoreBits ? splitBits | 128 : splitBits) & 255;
-    if (!hasMoreBits) {
-      this.pos = pos;
-      return this;
-    }
-    for (let i3 = 3; i3 < 31; i3 = i3 + 7) {
-      const shift = hi >>> i3;
-      const hasNext = !(shift >>> 7 == 0);
-      buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
-      if (!hasNext) {
-        this.pos = pos;
-        return this;
-      }
-    }
-    buf[pos++] = hi >>> 31 & 1;
-    this.pos = pos;
-    return this;
-  }
-};
-var INITIAL_SIZE = 128;
-var DEFAULT_LEN_PREFIX_SIZE = 1;
-var EMPTY_BUFFER = new Uint8Array(0);
-var EMPTY_VIEW = new DataView(EMPTY_BUFFER.buffer);
-var ASCII_MAX_LENGTH = 32;
-function varint32Size(value) {
-  if (value < 128)
-    return 1;
-  if (value < 16384)
-    return 2;
-  if (value < 2097152)
-    return 3;
-  if (value < 268435456)
-    return 4;
-  return 5;
-}
-var BinaryReader = class {
-  constructor(buf, decodeUtf82 = getTextEncoding().decodeUtf8) {
-    this.decodeUtf8 = decodeUtf82;
-    this.varint64Lo = 0;
-    this.varint64Hi = 0;
-    this.varint64 = varint64read;
-    this.uint32 = varint32read;
-    this.buf = buf;
-    this.len = buf.length;
-    this.pos = 0;
-    this.view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  }
-  /**
-   * Reads a tag - field number and wire type. Tags are uint32 varints; values
-   * that do not fit in uint32 are rejected.
-   */
-  tag() {
-    const start = this.pos;
-    const tag3 = this.uint32();
-    const bytesRead = this.pos - start;
-    if (bytesRead > 5 || bytesRead == 5 && this.buf[this.pos - 1] > 15) {
-      throw new Error("illegal tag: varint overflows uint32");
-    }
-    const fieldNo = tag3 >>> 3;
-    const wireType = tag3 & 7;
-    if (fieldNo <= 0 || wireType > 5) {
-      throw new Error("illegal tag: field no " + fieldNo + " wire type " + wireType);
-    }
-    return [fieldNo, wireType];
-  }
-  /**
-   * Skip one element and return the skipped data.
-   *
-   * When skipping StartGroup, provide the tags field number to check for
-   * matching field number in the EndGroup tag. Recursion into nested groups
-   * is guarded by the `recursionLimit` argument: When the limit is reached,
-   * this method throws.
-   */
-  skip(wireType, fieldNo, recursionLimit = 100) {
-    let start = this.pos;
-    switch (wireType) {
-      case WireType.Varint:
-        while (this.buf[this.pos++] & 128) {
-        }
-        break;
-      // @ts-ignore TS7029: Fallthrough case in switch -- ignore instead of expect-error for compiler settings without noFallthroughCasesInSwitch: true
-      case WireType.Bit64:
-        this.pos += 4;
-      case WireType.Bit32:
-        this.pos += 4;
-        break;
-      case WireType.LengthDelimited:
-        let len = this.uint32();
-        this.pos += len;
-        break;
-      case WireType.StartGroup:
-        if (recursionLimit <= 0) {
-          throw new Error("maximum recursion depth reached");
-        }
-        for (; ; ) {
-          const [fn, wt] = this.tag();
-          if (wt === WireType.EndGroup) {
-            if (fieldNo !== void 0 && fn !== fieldNo) {
-              throw new Error("invalid end group tag");
-            }
-            break;
-          }
-          this.skip(wt, fn, recursionLimit - 1);
-        }
-        break;
-      default:
-        throw new Error("cant skip wire type " + wireType);
-    }
-    this.assertBounds();
-    return this.buf.subarray(start, this.pos);
-  }
-  /**
-   * Throws error if position in byte array is out of range.
-   */
-  assertBounds() {
-    if (this.pos > this.len)
-      throw new RangeError("premature EOF");
-  }
-  /**
-   * Read a `int32` field, a signed 32 bit varint.
-   */
-  int32() {
-    return this.uint32() | 0;
-  }
-  /**
-   * Read a `sint32` field, a signed, zigzag-encoded 32-bit varint.
-   */
-  sint32() {
-    let zze = this.uint32();
-    return zze >>> 1 ^ -(zze & 1);
-  }
-  /**
-   * Read a `int64` field, a signed 64-bit varint.
-   */
-  int64() {
-    this.varint64();
-    return protoInt64.dec(this.varint64Lo, this.varint64Hi);
-  }
-  /**
-   * Read a `uint64` field, an unsigned 64-bit varint.
-   */
-  uint64() {
-    this.varint64();
-    return protoInt64.uDec(this.varint64Lo, this.varint64Hi);
-  }
-  /**
-   * Read a `sint64` field, a signed, zig-zag-encoded 64-bit varint.
-   */
-  sint64() {
-    this.varint64();
-    let lo = this.varint64Lo;
-    let hi = this.varint64Hi;
-    let s = -(lo & 1);
-    lo = (lo >>> 1 | (hi & 1) << 31) ^ s;
-    hi = hi >>> 1 ^ s;
-    return protoInt64.dec(lo, hi);
-  }
-  /**
-   * Read a `bool` field, a variant.
-   */
-  bool() {
-    const b = this.buf[this.pos];
-    if (b < 128) {
-      this.pos++;
-      return b !== 0;
-    }
-    this.varint64();
-    return this.varint64Lo !== 0 || this.varint64Hi !== 0;
-  }
-  /**
-   * Read a `fixed32` field, an unsigned, fixed-length 32-bit integer.
-   */
-  fixed32() {
-    return this.view.getUint32((this.pos += 4) - 4, true);
-  }
-  /**
-   * Read a `sfixed32` field, a signed, fixed-length 32-bit integer.
-   */
-  sfixed32() {
-    return this.view.getInt32((this.pos += 4) - 4, true);
-  }
-  /**
-   * Read a `fixed64` field, an unsigned, fixed-length 64 bit integer.
-   */
-  fixed64() {
-    return protoInt64.uDec(this.sfixed32(), this.sfixed32());
-  }
-  /**
-   * Read a `fixed64` field, a signed, fixed-length 64-bit integer.
-   */
-  sfixed64() {
-    return protoInt64.dec(this.sfixed32(), this.sfixed32());
-  }
-  /**
-   * Read a `float` field, 32-bit floating point number.
-   */
-  float() {
-    return this.view.getFloat32((this.pos += 4) - 4, true);
-  }
-  /**
-   * Read a `double` field, a 64-bit floating point number.
-   */
-  double() {
-    return this.view.getFloat64((this.pos += 8) - 8, true);
-  }
-  /**
-   * Read a `bytes` field, length-delimited arbitrary data.
-   */
-  bytes() {
-    let len = this.uint32(), start = this.pos;
-    this.pos += len;
-    this.assertBounds();
-    return this.buf.subarray(start, start + len);
-  }
-  /**
-   * Read a `string` field, length-delimited data converted to UTF-8 text. If
-   * `strict` is true, throw on invalid UTF-8 instead of substituting U+FFFD.
-   */
-  string(strict) {
-    const len = this.uint32();
-    const start = this.pos;
-    this.pos += len;
-    this.assertBounds();
-    const buf = this.buf;
-    if (len <= ASCII_MAX_LENGTH) {
-      const codes = new Array(len);
-      for (let i3 = 0; i3 < len; i3++) {
-        const byte = buf[start + i3];
-        if (byte > 127) {
-          return this.decodeUtf8(buf.subarray(start, this.pos), strict);
-        }
-        codes[i3] = byte;
-      }
-      return String.fromCharCode.apply(String, codes);
-    }
-    return this.decodeUtf8(buf.subarray(start, this.pos), strict);
-  }
-};
-function assertInt32(arg) {
-  if (typeof arg == "string") {
-    arg = Number(arg);
-  } else if (typeof arg != "number") {
-    throw new Error("invalid int32: " + typeof arg);
-  }
-  if (!Number.isInteger(arg) || arg > INT32_MAX || arg < INT32_MIN)
-    throw new Error("invalid int32: " + arg);
-}
-function assertUInt32(arg) {
-  if (typeof arg == "string") {
-    arg = Number(arg);
-  } else if (typeof arg != "number") {
-    throw new Error("invalid uint32: " + typeof arg);
-  }
-  if (!Number.isInteger(arg) || arg > UINT32_MAX || arg < 0)
-    throw new Error("invalid uint32: " + arg);
-}
-function assertFloat32(arg) {
-  if (typeof arg == "string") {
-    const o = arg;
-    arg = Number(arg);
-    if (Number.isNaN(arg) && o !== "NaN") {
-      throw new Error("invalid float32: " + o);
-    }
-  } else if (typeof arg != "number") {
-    throw new Error("invalid float32: " + typeof arg);
-  }
-  if (!Number.isFinite(Math.fround(arg)) && Number.isFinite(arg)) {
-    throw new Error("invalid float32: " + arg);
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect-check.js
-function checkField(field, value) {
-  const check2 = field.fieldKind == "list" ? isReflectList(value, field) : field.fieldKind == "map" ? isReflectMap(value, field) : checkSingular(field, value);
-  if (check2 === true) {
-    return void 0;
-  }
-  let reason;
-  switch (field.fieldKind) {
-    case "list":
-      reason = `expected ${formatReflectList(field)}, got ${formatVal(value)}`;
-      break;
-    case "map":
-      reason = `expected ${formatReflectMap(field)}, got ${formatVal(value)}`;
-      break;
-    default: {
-      reason = reasonSingular(field, value, check2);
-    }
-  }
-  return new FieldError(field, reason);
-}
-function checkListItem(field, index, value) {
-  const check2 = checkSingular(field, value);
-  if (check2 !== true) {
-    return new FieldError(field, `list item #${index + 1}: ${reasonSingular(field, value, check2)}`);
-  }
-  return void 0;
-}
-function checkMapEntry(field, key, value) {
-  const checkKey = checkScalarValue(field.mapKey)(key);
-  if (checkKey !== true) {
-    return new FieldError(field, `invalid map key: ${reasonSingular({ scalar: field.mapKey }, key, checkKey)}`);
-  }
-  const checkVal = checkSingular(field, value);
-  if (checkVal !== true) {
-    return new FieldError(field, `map entry ${formatVal(key)}: ${reasonSingular(field, value, checkVal)}`);
-  }
-  return void 0;
-}
-function checkSingular(field, value) {
-  if (field.scalar !== void 0) {
-    return checkScalarValue(field.scalar)(value);
-  }
-  if (field.enum !== void 0) {
-    if (field.enum.open) {
-      return checkScalarValue(ScalarType.INT32)(value);
-    }
-    return field.enum.values.some((v) => v.number === value);
-  }
-  return isReflectMessage(value, field.message);
-}
-function checkScalarValue(scalar4) {
-  switch (scalar4) {
-    case ScalarType.DOUBLE:
-      return (value) => typeof value == "number";
-    case ScalarType.FLOAT:
-      return (value) => {
-        if (typeof value != "number") {
-          return false;
-        }
-        if (!Number.isFinite(Math.fround(value)) && Number.isFinite(value)) {
-          return `${value.toFixed()} out of range`;
-        }
-        return true;
-      };
-    case ScalarType.INT32:
-    case ScalarType.SFIXED32:
-    case ScalarType.SINT32:
-      return (value) => {
-        if (typeof value !== "number" || !Number.isInteger(value)) {
-          return false;
-        }
-        if (value > INT32_MAX || value < INT32_MIN) {
-          return `${value.toFixed()} out of range`;
-        }
-        return true;
-      };
-    case ScalarType.FIXED32:
-    case ScalarType.UINT32:
-      return (value) => {
-        if (typeof value !== "number" || !Number.isInteger(value)) {
-          return false;
-        }
-        if (value > UINT32_MAX || value < 0) {
-          return `${value.toFixed()} out of range`;
-        }
-        return true;
-      };
-    case ScalarType.BOOL:
-      return (value) => typeof value == "boolean";
-    case ScalarType.STRING:
-      return (value) => {
-        if (typeof value != "string") {
-          return false;
-        }
-        return getTextEncoding().checkUtf8(value) || "invalid UTF8";
-      };
-    case ScalarType.BYTES:
-      return (value) => value instanceof Uint8Array;
-    case ScalarType.INT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.SINT64:
-      return (value) => {
-        if (typeof value == "bigint" || typeof value == "number" || typeof value == "string" && value.length > 0) {
-          try {
-            protoInt64.parse(value);
-            return true;
-          } catch (_) {
-            return `${value} out of range`;
-          }
-        }
-        return false;
-      };
-    case ScalarType.FIXED64:
-    case ScalarType.UINT64:
-      return (value) => {
-        if (typeof value == "bigint" || typeof value == "number" || typeof value == "string" && value.length > 0) {
-          try {
-            protoInt64.uParse(value);
-            return true;
-          } catch (_) {
-            return `${value} out of range`;
-          }
-        }
-        return false;
-      };
-  }
-}
-function reasonSingular(field, val, details) {
-  details = typeof details == "string" ? `: ${details}` : `, got ${formatVal(val)}`;
-  if (field.scalar !== void 0) {
-    return `expected ${scalarTypeDescription(field.scalar)}` + details;
-  }
-  if (field.enum !== void 0) {
-    return `expected ${field.enum.toString()}` + details;
-  }
-  return `expected ${formatReflectMessage(field.message)}` + details;
-}
-function formatVal(val) {
-  switch (typeof val) {
-    case "object":
-      if (val === null) {
-        return "null";
-      }
-      if (val instanceof Uint8Array) {
-        return `Uint8Array(${val.length})`;
-      }
-      if (Array.isArray(val)) {
-        return `Array(${val.length})`;
-      }
-      if (isReflectList(val)) {
-        return formatReflectList(val.field());
-      }
-      if (isReflectMap(val)) {
-        return formatReflectMap(val.field());
-      }
-      if (isReflectMessage(val)) {
-        return formatReflectMessage(val.desc);
-      }
-      if (isMessage(val)) {
-        return `message ${val.$typeName}`;
-      }
-      return "object";
-    case "string":
-      return val.length > 30 ? "string" : `"${val.split('"').join('\\"')}"`;
-    case "boolean":
-      return String(val);
-    case "number":
-      return String(val);
-    case "bigint":
-      return String(val) + "n";
-    default:
-      return typeof val;
-  }
-}
-function formatReflectMessage(desc) {
-  return `ReflectMessage (${desc.typeName})`;
-}
-function formatReflectList(field) {
-  switch (field.listKind) {
-    case "message":
-      return `ReflectList (${field.message.toString()})`;
-    case "enum":
-      return `ReflectList (${field.enum.toString()})`;
-    case "scalar":
-      return `ReflectList (${ScalarType[field.scalar]})`;
-  }
-}
-function formatReflectMap(field) {
-  switch (field.mapKind) {
-    case "message":
-      return `ReflectMap (${ScalarType[field.mapKey]}, ${field.message.toString()})`;
-    case "enum":
-      return `ReflectMap (${ScalarType[field.mapKey]}, ${field.enum.toString()})`;
-    case "scalar":
-      return `ReflectMap (${ScalarType[field.mapKey]}, ${ScalarType[field.scalar]})`;
-  }
-}
-function scalarTypeDescription(scalar4) {
-  switch (scalar4) {
-    case ScalarType.STRING:
-      return "string";
-    case ScalarType.BOOL:
-      return "boolean";
-    case ScalarType.INT64:
-    case ScalarType.SINT64:
-    case ScalarType.SFIXED64:
-      return "bigint (int64)";
-    case ScalarType.UINT64:
-    case ScalarType.FIXED64:
-      return "bigint (uint64)";
-    case ScalarType.BYTES:
-      return "Uint8Array";
-    case ScalarType.DOUBLE:
-      return "number (float64)";
-    case ScalarType.FLOAT:
-      return "number (float32)";
-    case ScalarType.FIXED32:
-    case ScalarType.UINT32:
-      return "number (uint32)";
-    case ScalarType.INT32:
-    case ScalarType.SFIXED32:
-    case ScalarType.SINT32:
-      return "number (int32)";
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/message.js
-var NULL_VALUE = 0;
-function localMessageMapper(field) {
-  if (usesJsonRepresentation(field)) {
-    return {
-      toMessage: (local) => wktStructToReflect(local),
-      toLocal: (message) => wktStructToLocal(message)
-    };
-  }
-  if (field.fieldKind == "message" && !field.oneof && isWrapperDesc(field.message)) {
-    const wrapperDesc = field.message;
-    const valueLocalName = wrapperDesc.fields[0].localName;
-    return {
-      toMessage: (local) => {
-        const message = create(wrapperDesc);
-        if (local !== void 0) {
-          message[valueLocalName] = local;
-        }
-        return message;
-      },
-      toLocal: (message) => message[valueLocalName]
-    };
-  }
-  const childDesc = field.message;
-  return {
-    toMessage: (local) => local === void 0 ? create(childDesc) : local,
-    toLocal: (message) => message
-  };
-}
-function usesJsonRepresentation(field) {
-  return field.message.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value";
-}
-function wktStructToReflect(json2) {
-  const struct = {
-    $typeName: "google.protobuf.Struct",
-    fields: {}
-  };
-  if (isObject(json2)) {
-    for (const k of Object.keys(json2)) {
-      setOwn(struct.fields, k, wktValueToReflect(json2[k]));
-    }
-  }
-  return struct;
-}
-function wktStructToLocal(val) {
-  const json2 = {};
-  for (const k of Object.keys(val.fields)) {
-    setOwn(json2, k, wktValueToLocal(val.fields[k]));
-  }
-  return json2;
-}
-function wktValueToLocal(val) {
-  switch (val.kind.case) {
-    case "structValue":
-      return wktStructToLocal(val.kind.value);
-    case "listValue":
-      return val.kind.value.values.map(wktValueToLocal);
-    case "nullValue":
-    case void 0:
-      return null;
-    default:
-      return val.kind.value;
-  }
-}
-function wktValueToReflect(json2) {
-  const value = {
-    $typeName: "google.protobuf.Value",
-    kind: { case: void 0 }
-  };
-  switch (typeof json2) {
-    case "number":
-      value.kind = { case: "numberValue", value: json2 };
-      break;
-    case "string":
-      value.kind = { case: "stringValue", value: json2 };
-      break;
-    case "boolean":
-      value.kind = { case: "boolValue", value: json2 };
-      break;
-    case "object":
-      if (json2 === null) {
-        value.kind = { case: "nullValue", value: NULL_VALUE };
-      } else if (Array.isArray(json2)) {
-        const listValue = {
-          $typeName: "google.protobuf.ListValue",
-          values: []
-        };
-        if (Array.isArray(json2)) {
-          for (const e of json2) {
-            listValue.values.push(wktValueToReflect(e));
-          }
-        }
-        value.kind = {
-          case: "listValue",
-          value: listValue
-        };
-      } else {
-        value.kind = {
-          case: "structValue",
-          value: wktStructToReflect(json2)
-        };
-      }
-      break;
-  }
-  return value;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect.js
-function reflect(messageDesc2, message, check2 = true) {
-  return new ReflectMessageImpl(messageDesc2, message, check2);
-}
-var messageSortedFields = /* @__PURE__ */ new WeakMap();
-var ReflectMessageImpl = class {
-  get sortedFields() {
-    const cached2 = messageSortedFields.get(this.desc);
-    if (cached2) {
-      return cached2;
-    }
-    const sortedFields = this.desc.fields.concat().sort((a, b) => a.number - b.number);
-    messageSortedFields.set(this.desc, sortedFields);
-    return sortedFields;
-  }
-  constructor(messageDesc2, message, check2 = true) {
-    this.lists = /* @__PURE__ */ new Map();
-    this.maps = /* @__PURE__ */ new Map();
-    this.check = check2;
-    this.desc = messageDesc2;
-    this.message = this[unsafeLocal] = message !== null && message !== void 0 ? message : create(messageDesc2);
-    this.fields = messageDesc2.fields;
-    this.oneofs = messageDesc2.oneofs;
-    this.members = messageDesc2.members;
-  }
-  findNumber(number4) {
-    if (!this._fieldsByNumber) {
-      this._fieldsByNumber = new Map(this.desc.fields.map((f) => [f.number, f]));
-    }
-    return this._fieldsByNumber.get(number4);
-  }
-  oneofCase(oneof) {
-    assertOwn(this.message, oneof);
-    return unsafeOneofCase(this.message, oneof);
-  }
-  isSet(field) {
-    assertOwn(this.message, field);
-    return unsafeIsSet(this.message, field);
-  }
-  clear(field) {
-    assertOwn(this.message, field);
-    unsafeClear(this.message, field);
-  }
-  get(field) {
-    assertOwn(this.message, field);
-    const value = unsafeGet(this.message, field);
-    switch (field.fieldKind) {
-      case "list":
-        let list3 = this.lists.get(field);
-        if (!list3 || list3[unsafeLocal] !== value) {
-          this.lists.set(
-            field,
-            // biome-ignore lint/suspicious/noAssignInExpressions: no
-            list3 = new ReflectListImpl(field, value, this.check)
-          );
-        }
-        return list3;
-      case "map":
-        let map2 = this.maps.get(field);
-        if (!map2 || map2[unsafeLocal] !== value) {
-          this.maps.set(
-            field,
-            // biome-ignore lint/suspicious/noAssignInExpressions: no
-            map2 = new ReflectMapImpl(field, value, this.check)
-          );
-        }
-        return map2;
-      case "message":
-        return messageToReflect(field, value, this.check);
-      case "scalar":
-        return value === void 0 ? scalarZeroValue(field.scalar, false) : longToReflect(field, value);
-      case "enum":
-        return value !== null && value !== void 0 ? value : field.enum.values[0].number;
-    }
-  }
-  set(field, value) {
-    assertOwn(this.message, field);
-    if (this.check) {
-      const err3 = checkField(field, value);
-      if (err3) {
-        throw err3;
-      }
-    }
-    let local;
-    if (field.fieldKind == "message") {
-      local = messageToLocal(field, value);
-    } else if (isReflectMap(value) || isReflectList(value)) {
-      local = value[unsafeLocal];
-    } else {
-      local = longToLocal(field, value);
-    }
-    unsafeSet(this.message, field, local);
-  }
-  getUnknown() {
-    return this.message.$unknown;
-  }
-  setUnknown(value) {
-    this.message.$unknown = value;
-  }
-};
-function assertOwn(owner2, member) {
-  if (member.parent.typeName !== owner2.$typeName) {
-    throw new FieldError(member, `cannot use ${member.toString()} with message ${owner2.$typeName}`, "ForeignFieldError");
-  }
-}
-var ReflectListImpl = class {
-  field() {
-    return this._field;
-  }
-  get size() {
-    return this._arr.length;
-  }
-  constructor(field, unsafeInput, check2) {
-    this._field = field;
-    this._arr = this[unsafeLocal] = unsafeInput;
-    this.check = check2;
-  }
-  get(index) {
-    const item = this._arr[index];
-    return item === void 0 ? void 0 : listItemToReflect(this._field, item, this.check);
-  }
-  set(index, item) {
-    if (index < 0 || index >= this._arr.length) {
-      throw new FieldError(this._field, `list item #${index + 1}: out of range`);
-    }
-    if (this.check) {
-      const err3 = checkListItem(this._field, index, item);
-      if (err3) {
-        throw err3;
-      }
-    }
-    this._arr[index] = listItemToLocal(this._field, item);
-  }
-  add(item) {
-    if (this.check) {
-      const err3 = checkListItem(this._field, this._arr.length, item);
-      if (err3) {
-        throw err3;
-      }
-    }
-    this._arr.push(listItemToLocal(this._field, item));
-    return void 0;
-  }
-  clear() {
-    this._arr.splice(0, this._arr.length);
-  }
-  [Symbol.iterator]() {
-    return this.values();
-  }
-  keys() {
-    return this._arr.keys();
-  }
-  *values() {
-    for (const item of this._arr) {
-      yield listItemToReflect(this._field, item, this.check);
-    }
-  }
-  *entries() {
-    for (let i3 = 0; i3 < this._arr.length; i3++) {
-      yield [i3, listItemToReflect(this._field, this._arr[i3], this.check)];
-    }
-  }
-};
-var ReflectMapImpl = class {
-  constructor(field, unsafeInput, check2 = true) {
-    this.obj = this[unsafeLocal] = unsafeInput !== null && unsafeInput !== void 0 ? unsafeInput : {};
-    this.check = check2;
-    this._field = field;
-  }
-  field() {
-    return this._field;
-  }
-  set(key, value) {
-    if (this.check) {
-      const err3 = checkMapEntry(this._field, key, value);
-      if (err3) {
-        throw err3;
-      }
-    }
-    setOwn(this.obj, mapKeyToLocal(key), mapValueToLocal(this._field, value));
-    return this;
-  }
-  delete(key) {
-    const k = mapKeyToLocal(key);
-    const has = Object.prototype.hasOwnProperty.call(this.obj, k);
-    if (has) {
-      delete this.obj[k];
-    }
-    return has;
-  }
-  clear() {
-    for (const key of Object.keys(this.obj)) {
-      delete this.obj[key];
-    }
-  }
-  get(key) {
-    let val = getOwn(this.obj, mapKeyToLocal(key));
-    if (val !== void 0) {
-      val = mapValueToReflect(this._field, val, this.check);
-    }
-    return val;
-  }
-  has(key) {
-    return Object.prototype.hasOwnProperty.call(this.obj, mapKeyToLocal(key));
-  }
-  *keys() {
-    for (const objKey of Object.keys(this.obj)) {
-      yield mapKeyToReflect(objKey, this._field.mapKey);
-    }
-  }
-  *entries() {
-    for (const objEntry of Object.entries(this.obj)) {
-      yield [
-        mapKeyToReflect(objEntry[0], this._field.mapKey),
-        mapValueToReflect(this._field, objEntry[1], this.check)
-      ];
-    }
-  }
-  [Symbol.iterator]() {
-    return this.entries();
-  }
-  get size() {
-    return Object.keys(this.obj).length;
-  }
-  *values() {
-    for (const val of Object.values(this.obj)) {
-      yield mapValueToReflect(this._field, val, this.check);
-    }
-  }
-  forEach(callbackfn, thisArg) {
-    for (const mapEntry of this.entries()) {
-      callbackfn.call(thisArg, mapEntry[1], mapEntry[0], this);
-    }
-  }
-};
-function messageToLocal(field, value) {
-  if (!isReflectMessage(value)) {
-    return value;
-  }
-  if (isWrapper(value.message) && !field.oneof && field.fieldKind == "message") {
-    return value.message.value;
-  }
-  if (value.desc.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value") {
-    return wktStructToLocal(value.message);
-  }
-  return value.message;
-}
-function messageToReflect(field, value, check2) {
-  if (value !== void 0) {
-    if (isWrapperDesc(field.message) && !field.oneof && field.fieldKind == "message") {
-      value = {
-        $typeName: field.message.typeName,
-        value: longToReflect(field.message.fields[0], value)
-      };
-    } else if (field.message.typeName == "google.protobuf.Struct" && field.parent.typeName != "google.protobuf.Value" && isObject(value)) {
-      value = wktStructToReflect(value);
-    }
-  }
-  return new ReflectMessageImpl(field.message, value, check2);
-}
-function listItemToLocal(field, value) {
-  if (field.listKind == "message") {
-    return messageToLocal(field, value);
-  }
-  return longToLocal(field, value);
-}
-function listItemToReflect(field, value, check2) {
-  if (field.listKind == "message") {
-    return messageToReflect(field, value, check2);
-  }
-  return longToReflect(field, value);
-}
-function mapValueToLocal(field, value) {
-  if (field.mapKind == "message") {
-    return messageToLocal(field, value);
-  }
-  return longToLocal(field, value);
-}
-function mapValueToReflect(field, value, check2) {
-  if (field.mapKind == "message") {
-    return messageToReflect(field, value, check2);
-  }
-  return value;
-}
-function mapKeyToLocal(key) {
-  return typeof key == "string" || typeof key == "number" ? key : String(key);
-}
-function mapKeyToReflect(key, type) {
-  switch (type) {
-    case ScalarType.STRING:
-      return key;
-    case ScalarType.INT32:
-    case ScalarType.FIXED32:
-    case ScalarType.UINT32:
-    case ScalarType.SFIXED32:
-    case ScalarType.SINT32: {
-      const n = Number.parseInt(key);
-      if (Number.isFinite(n)) {
-        return n;
-      }
-      break;
-    }
-    case ScalarType.BOOL:
-      switch (key) {
-        case "true":
-          return true;
-        case "false":
-          return false;
-      }
-      break;
-    case ScalarType.UINT64:
-    case ScalarType.FIXED64:
-      try {
-        return protoInt64.uParse(key);
-      } catch (_a5) {
-      }
-      break;
-    default:
-      try {
-        return protoInt64.parse(key);
-      } catch (_b3) {
-      }
-      break;
-  }
-  return key;
-}
-function longToReflect(field, value) {
-  switch (field.scalar) {
-    case ScalarType.INT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.SINT64:
-      if ("longAsString" in field && field.longAsString && typeof value == "string") {
-        value = protoInt64.parse(value);
-      }
-      break;
-    case ScalarType.FIXED64:
-    case ScalarType.UINT64:
-      if ("longAsString" in field && field.longAsString && typeof value == "string") {
-        value = protoInt64.uParse(value);
-      }
-      break;
-  }
-  return value;
-}
-function longToLocal(field, value) {
-  switch (field.scalar) {
-    case ScalarType.INT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.SINT64:
-      if ("longAsString" in field && field.longAsString) {
-        value = String(value);
-      } else if (typeof value == "string" || typeof value == "number") {
-        value = protoInt64.parse(value);
-      }
-      break;
-    case ScalarType.FIXED64:
-    case ScalarType.UINT64:
-      if ("longAsString" in field && field.longAsString) {
-        value = String(value);
-      } else if (typeof value == "string" || typeof value == "number") {
-        value = protoInt64.uParse(value);
-      }
-      break;
-  }
-  return value;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/base64-encoding.js
-var nativeSetFromBase64 = Uint8Array.prototype.setFromBase64;
-function base64Decode(base64Str) {
-  const len = base64Str.length;
-  let size = len - (len + 3 >> 2);
-  if ((len & 3) == 0 && base64Str[len - 1] == "=") {
-    size -= base64Str[len - 2] == "=" ? 2 : 1;
-  }
-  const bytes = new Uint8Array(size);
-  let written = -1;
-  if (nativeSetFromBase64) {
-    try {
-      const result = nativeSetFromBase64.call(bytes, base64Str);
-      if (result.read == len) {
-        written = result.written;
-      }
-    } catch (_a5) {
-    }
-  }
-  if (written < 0) {
-    written = setFromBase64(bytes, base64Str);
-  }
-  return written == size ? bytes : bytes.subarray(0, written);
-}
-function setFromBase64(bytes, base64Str) {
-  const table = getDecodeTable();
-  let bytePos = 0, groupPos = 0, b, p = 0;
-  for (let i3 = 0; i3 < base64Str.length; i3++) {
-    b = table[base64Str.charCodeAt(i3)];
-    if (b === void 0) {
-      switch (base64Str[i3]) {
-        // @ts-ignore TS7029: Fallthrough case in switch -- ignore instead of expect-error for compiler settings without noFallthroughCasesInSwitch: true
-        case "=":
-          groupPos = 0;
-        // reset state when padding found
-        case "\n":
-        case "\r":
-        case "	":
-        case " ":
-          continue;
-        // skip white-space, and padding
-        default:
-          throw Error("invalid base64 string");
-      }
-    }
-    switch (groupPos) {
-      case 0:
-        p = b;
-        groupPos = 1;
-        break;
-      case 1:
-        bytes[bytePos++] = p << 2 | (b & 48) >> 4;
-        p = b;
-        groupPos = 2;
-        break;
-      case 2:
-        bytes[bytePos++] = (p & 15) << 4 | (b & 60) >> 2;
-        p = b;
-        groupPos = 3;
-        break;
-      case 3:
-        bytes[bytePos++] = (p & 3) << 6 | b;
-        groupPos = 0;
-        break;
-    }
-  }
-  if (groupPos == 1)
-    throw Error("invalid base64 string");
-  return bytePos;
-}
-var nativeToBase64 = Uint8Array.prototype.toBase64;
-var toBase64OptionsMap = {
-  std: { alphabet: "base64", omitPadding: false },
-  std_raw: { alphabet: "base64", omitPadding: true },
-  url: { alphabet: "base64url", omitPadding: true }
-};
-function base64Encode(bytes, encoding = "std") {
-  if (nativeToBase64) {
-    return nativeToBase64.call(bytes, toBase64OptionsMap[encoding]);
-  }
-  const table = getEncodeTable(encoding);
-  const pad2 = encoding == "std";
-  let base643 = "", groupPos = 0, b, p = 0;
-  for (let i3 = 0; i3 < bytes.length; i3++) {
-    b = bytes[i3];
-    switch (groupPos) {
-      case 0:
-        base643 += table[b >> 2];
-        p = (b & 3) << 4;
-        groupPos = 1;
-        break;
-      case 1:
-        base643 += table[p | b >> 4];
-        p = (b & 15) << 2;
-        groupPos = 2;
-        break;
-      case 2:
-        base643 += table[p | b >> 6];
-        base643 += table[b & 63];
-        groupPos = 0;
-        break;
-    }
-  }
-  if (groupPos) {
-    base643 += table[p];
-    if (pad2) {
-      base643 += "=";
-      if (groupPos == 1)
-        base643 += "=";
-    }
-  }
-  return base643;
-}
-var encodeTableStd;
-var encodeTableUrl;
-var decodeTable;
-function getEncodeTable(encoding) {
-  if (!encodeTableStd) {
-    encodeTableStd = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("");
-    encodeTableUrl = encodeTableStd.slice(0, -2).concat("-", "_");
-  }
-  return encoding == "url" ? (
-    // biome-ignore lint/style/noNonNullAssertion: TS fails to narrow down
-    encodeTableUrl
-  ) : encodeTableStd;
-}
-function getDecodeTable() {
-  if (!decodeTable) {
-    decodeTable = [];
-    const encodeTable = getEncodeTable("std");
-    for (let i3 = 0; i3 < encodeTable.length; i3++)
-      decodeTable[encodeTable[i3].charCodeAt(0)] = i3;
-    decodeTable["-".charCodeAt(0)] = encodeTable.indexOf("+");
-    decodeTable["_".charCodeAt(0)] = encodeTable.indexOf("/");
-  }
-  return decodeTable;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/names.js
-function protoCamelCase(snakeCase) {
-  let capNext = false;
-  const b = [];
-  for (let i3 = 0; i3 < snakeCase.length; i3++) {
-    let c = snakeCase.charAt(i3);
-    switch (c) {
-      case "_":
-        capNext = true;
-        break;
-      case "0":
-      case "1":
-      case "2":
-      case "3":
-      case "4":
-      case "5":
-      case "6":
-      case "7":
-      case "8":
-      case "9":
-        b.push(c);
-        capNext = false;
-        break;
-      default:
-        if (capNext) {
-          capNext = false;
-          c = c.toUpperCase();
-        }
-        b.push(c);
-        break;
-    }
-  }
-  return b.join("");
-}
-function protoSnakeCase(lowerCamelCase) {
-  return lowerCamelCase.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase());
-}
-var reservedObjectProperties = /* @__PURE__ */ new Set([
-  // names reserved by JavaScript
-  "constructor",
-  "toString",
-  "toJSON",
-  "valueOf"
-]);
-function safeObjectProperty(name) {
-  return reservedObjectProperties.has(name) ? name + "$" : name;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/restore-json-names.js
-function restoreJsonNames(message) {
-  for (const f of message.field) {
-    if (!unsafeIsSetExplicit(f, "jsonName")) {
-      f.jsonName = protoCamelCase(f.name);
-    }
-  }
-  message.nestedType.forEach(restoreJsonNames);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wire/text-format.js
-function parseTextFormatEnumValue(descEnum, value) {
-  const enumValue2 = descEnum.values.find((v) => v.name === value);
-  if (!enumValue2) {
-    throw new Error(`cannot parse ${descEnum} default value: ${value}`);
-  }
-  return enumValue2.number;
-}
-function parseTextFormatScalarValue(type, value) {
-  switch (type) {
-    case ScalarType.STRING:
-      return value;
-    case ScalarType.BYTES: {
-      const u = unescapeBytesDefaultValue(value);
-      if (u === false) {
-        throw new Error(`cannot parse ${ScalarType[type]} default value: ${value}`);
-      }
-      return u;
-    }
-    case ScalarType.INT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.SINT64:
-      return protoInt64.parse(value);
-    case ScalarType.UINT64:
-    case ScalarType.FIXED64:
-      return protoInt64.uParse(value);
-    case ScalarType.DOUBLE:
-    case ScalarType.FLOAT:
-      switch (value) {
-        case "inf":
-          return Number.POSITIVE_INFINITY;
-        case "-inf":
-          return Number.NEGATIVE_INFINITY;
-        case "nan":
-          return Number.NaN;
-        default:
-          return parseFloat(value);
-      }
-    case ScalarType.BOOL:
-      return value === "true";
-    case ScalarType.INT32:
-    case ScalarType.UINT32:
-    case ScalarType.SINT32:
-    case ScalarType.FIXED32:
-    case ScalarType.SFIXED32:
-      return parseInt(value, 10);
-  }
-}
-function unescapeBytesDefaultValue(str) {
-  const b = [];
-  const input2 = {
-    tail: str,
-    c: "",
-    next() {
-      if (this.tail.length == 0) {
-        return false;
-      }
-      this.c = this.tail[0];
-      this.tail = this.tail.substring(1);
-      return true;
-    },
-    take(n) {
-      if (this.tail.length >= n) {
-        const r = this.tail.substring(0, n);
-        this.tail = this.tail.substring(n);
-        return r;
-      }
-      return false;
-    }
-  };
-  while (input2.next()) {
-    switch (input2.c) {
-      case "\\":
-        if (input2.next()) {
-          switch (input2.c) {
-            case "\\":
-              b.push(input2.c.charCodeAt(0));
-              break;
-            case "b":
-              b.push(8);
-              break;
-            case "f":
-              b.push(12);
-              break;
-            case "n":
-              b.push(10);
-              break;
-            case "r":
-              b.push(13);
-              break;
-            case "t":
-              b.push(9);
-              break;
-            case "v":
-              b.push(11);
-              break;
-            case "0":
-            case "1":
-            case "2":
-            case "3":
-            case "4":
-            case "5":
-            case "6":
-            case "7": {
-              const s = input2.c;
-              const t = input2.take(2);
-              if (t === false) {
-                return false;
-              }
-              const n = parseInt(s + t, 8);
-              if (Number.isNaN(n)) {
-                return false;
-              }
-              b.push(n);
-              break;
-            }
-            case "x": {
-              const s = input2.c;
-              const t = input2.take(2);
-              if (t === false) {
-                return false;
-              }
-              const n = parseInt(s + t, 16);
-              if (Number.isNaN(n)) {
-                return false;
-              }
-              b.push(n);
-              break;
-            }
-            case "u": {
-              const s = input2.c;
-              const t = input2.take(4);
-              if (t === false) {
-                return false;
-              }
-              const n = parseInt(s + t, 16);
-              if (Number.isNaN(n)) {
-                return false;
-              }
-              const chunk = new Uint8Array(4);
-              const view = new DataView(chunk.buffer);
-              view.setInt32(0, n, true);
-              b.push(chunk[0], chunk[1], chunk[2], chunk[3]);
-              break;
-            }
-            case "U": {
-              const s = input2.c;
-              const t = input2.take(8);
-              if (t === false) {
-                return false;
-              }
-              const tc = protoInt64.uEnc(s + t);
-              const chunk = new Uint8Array(8);
-              const view = new DataView(chunk.buffer);
-              view.setInt32(0, tc.lo, true);
-              view.setInt32(4, tc.hi, true);
-              b.push(chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7]);
-              break;
-            }
-          }
-        }
-        break;
-      default:
-        b.push(input2.c.charCodeAt(0));
-    }
-  }
-  return new Uint8Array(b);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/nested-types.js
-function* nestedTypes(desc) {
-  switch (desc.kind) {
-    case "file":
-      for (const message of desc.messages) {
-        yield message;
-        yield* nestedTypes(message);
-      }
-      yield* desc.enums;
-      yield* desc.services;
-      yield* desc.extensions;
-      break;
-    case "message":
-      for (const message of desc.nestedMessages) {
-        yield message;
-        yield* nestedTypes(message);
-      }
-      yield* desc.nestedEnums;
-      yield* desc.nestedExtensions;
-      break;
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/registry.js
-function createEmbeddedFileRegistry(fileDescriptorProto, resolve) {
-  return buildFileRegistry([fileDescriptorProto, resolve]);
-}
-function buildFileRegistry(args, check2) {
-  const registry2 = createBaseRegistry();
-  if (!args.length) {
-    return registry2;
-  }
-  if ("$typeName" in args[0] && args[0].$typeName == "google.protobuf.FileDescriptorSet") {
-    for (const file2 of args[0].file) {
-      check2 === null || check2 === void 0 ? void 0 : check2(file2);
-      addFile(file2, registry2);
-    }
-    return registry2;
-  }
-  if ("$typeName" in args[0]) {
-    let recurseDeps = function(file2) {
-      const deps = [];
-      for (const protoFileName of file2.dependency) {
-        if (registry2.getFile(protoFileName) != void 0) {
-          continue;
-        }
-        if (seen.has(protoFileName)) {
-          continue;
-        }
-        const dep = resolve(protoFileName);
-        if (!dep) {
-          throw new Error(`Unable to resolve ${protoFileName}, imported by ${file2.name}`);
-        }
-        if ("kind" in dep) {
-          registry2.addFile(dep, false, true);
-        } else {
-          seen.add(dep.name);
-          deps.push(dep);
-        }
-      }
-      return deps.concat(...deps.map(recurseDeps));
-    };
-    const input2 = args[0];
-    const resolve = args[1];
-    const seen = /* @__PURE__ */ new Set();
-    for (const file2 of [input2, ...recurseDeps(input2)].reverse()) {
-      check2 === null || check2 === void 0 ? void 0 : check2(file2);
-      addFile(file2, registry2);
-    }
-  } else {
-    for (const fileReg of args) {
-      for (const file2 of fileReg.files) {
-        registry2.addFile(file2);
-      }
-    }
-  }
-  return registry2;
-}
-function createBaseRegistry() {
-  const types = /* @__PURE__ */ new Map();
-  const extendees = /* @__PURE__ */ new Map();
-  const files2 = /* @__PURE__ */ new Map();
-  return {
-    kind: "registry",
-    types,
-    extendees,
-    [Symbol.iterator]() {
-      return types.values();
-    },
-    get files() {
-      return files2.values();
-    },
-    addFile(file2, skipTypes, withDeps) {
-      files2.set(file2.proto.name, file2);
-      if (!skipTypes) {
-        for (const type of nestedTypes(file2)) {
-          this.add(type);
-        }
-      }
-      if (withDeps) {
-        for (const f of file2.dependencies) {
-          this.addFile(f, skipTypes, withDeps);
-        }
-      }
-    },
-    add(desc) {
-      if (desc.kind == "extension") {
-        let numberToExt = extendees.get(desc.extendee.typeName);
-        if (!numberToExt) {
-          extendees.set(
-            desc.extendee.typeName,
-            // biome-ignore lint/suspicious/noAssignInExpressions: no
-            numberToExt = /* @__PURE__ */ new Map()
-          );
-        }
-        numberToExt.set(desc.number, desc);
-      }
-      types.set(desc.typeName, desc);
-    },
-    get(typeName) {
-      return types.get(typeName);
-    },
-    getFile(fileName2) {
-      return files2.get(fileName2);
-    },
-    getMessage(typeName) {
-      const t = types.get(typeName);
-      return (t === null || t === void 0 ? void 0 : t.kind) == "message" ? t : void 0;
-    },
-    getEnum(typeName) {
-      const t = types.get(typeName);
-      return (t === null || t === void 0 ? void 0 : t.kind) == "enum" ? t : void 0;
-    },
-    getExtension(typeName) {
-      const t = types.get(typeName);
-      return (t === null || t === void 0 ? void 0 : t.kind) == "extension" ? t : void 0;
-    },
-    getExtensionFor(extendee, no) {
-      var _a5;
-      return (_a5 = extendees.get(extendee.typeName)) === null || _a5 === void 0 ? void 0 : _a5.get(no);
-    },
-    getService(typeName) {
-      const t = types.get(typeName);
-      return (t === null || t === void 0 ? void 0 : t.kind) == "service" ? t : void 0;
-    }
-  };
-}
-var EDITION_PROTO22 = 998;
-var EDITION_PROTO32 = 999;
-var EDITION_UNSTABLE = 9999;
-var TYPE_STRING = 9;
-var TYPE_GROUP = 10;
-var TYPE_MESSAGE = 11;
-var TYPE_BYTES = 12;
-var TYPE_ENUM = 14;
-var LABEL_REPEATED = 3;
-var LABEL_REQUIRED = 2;
-var JS_STRING = 1;
-var IDEMPOTENCY_UNKNOWN = 0;
-var EXPLICIT = 1;
-var IMPLICIT3 = 2;
-var LEGACY_REQUIRED = 3;
-var PACKED = 1;
-var DELIMITED = 2;
-var OPEN = 1;
-var VERIFY = 2;
-var maximumEdition = 1002;
-var featureDefaults = {
-  // EDITION_PROTO2
-  998: {
-    fieldPresence: 1,
-    // EXPLICIT,
-    enumType: 2,
-    // CLOSED,
-    repeatedFieldEncoding: 2,
-    // EXPANDED,
-    utf8Validation: 3,
-    // NONE,
-    messageEncoding: 1,
-    // LENGTH_PREFIXED,
-    jsonFormat: 2,
-    // LEGACY_BEST_EFFORT,
-    enforceNamingStyle: 2,
-    // STYLE_LEGACY,
-    defaultSymbolVisibility: 1,
-    // EXPORT_ALL,
-    enforceProtoLimits: 1
-    // LEGACY_NO_EXPLICIT_LIMITS,
-  },
-  // EDITION_PROTO3
-  999: {
-    fieldPresence: 2,
-    // IMPLICIT,
-    enumType: 1,
-    // OPEN,
-    repeatedFieldEncoding: 1,
-    // PACKED,
-    utf8Validation: 2,
-    // VERIFY,
-    messageEncoding: 1,
-    // LENGTH_PREFIXED,
-    jsonFormat: 1,
-    // ALLOW,
-    enforceNamingStyle: 2,
-    // STYLE_LEGACY,
-    defaultSymbolVisibility: 1,
-    // EXPORT_ALL,
-    enforceProtoLimits: 1
-    // LEGACY_NO_EXPLICIT_LIMITS,
-  },
-  // EDITION_2023
-  1e3: {
-    fieldPresence: 1,
-    // EXPLICIT,
-    enumType: 1,
-    // OPEN,
-    repeatedFieldEncoding: 1,
-    // PACKED,
-    utf8Validation: 2,
-    // VERIFY,
-    messageEncoding: 1,
-    // LENGTH_PREFIXED,
-    jsonFormat: 1,
-    // ALLOW,
-    enforceNamingStyle: 2,
-    // STYLE_LEGACY,
-    defaultSymbolVisibility: 1,
-    // EXPORT_ALL,
-    enforceProtoLimits: 1
-    // LEGACY_NO_EXPLICIT_LIMITS,
-  },
-  // EDITION_2024
-  1001: {
-    fieldPresence: 1,
-    // EXPLICIT,
-    enumType: 1,
-    // OPEN,
-    repeatedFieldEncoding: 1,
-    // PACKED,
-    utf8Validation: 2,
-    // VERIFY,
-    messageEncoding: 1,
-    // LENGTH_PREFIXED,
-    jsonFormat: 1,
-    // ALLOW,
-    enforceNamingStyle: 1,
-    // STYLE2024,
-    defaultSymbolVisibility: 2,
-    // EXPORT_TOP_LEVEL,
-    enforceProtoLimits: 1
-    // LEGACY_NO_EXPLICIT_LIMITS,
-  },
-  // EDITION_2026
-  1002: {
-    fieldPresence: 1,
-    // EXPLICIT,
-    enumType: 1,
-    // OPEN,
-    repeatedFieldEncoding: 1,
-    // PACKED,
-    utf8Validation: 2,
-    // VERIFY,
-    messageEncoding: 1,
-    // LENGTH_PREFIXED,
-    jsonFormat: 1,
-    // ALLOW,
-    enforceNamingStyle: 3,
-    // STYLE2026,
-    defaultSymbolVisibility: 4,
-    // STRICT,
-    enforceProtoLimits: 2
-    // PROTO_LIMITS2026,
-  }
-};
-function addFile(proto, reg) {
-  var _a5, _b3;
-  const file2 = {
-    kind: "file",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    edition: getFileEdition(proto),
-    name: proto.name.replace(/\.proto$/, ""),
-    dependencies: findFileDependencies(proto, reg),
-    enums: [],
-    messages: [],
-    extensions: [],
-    services: [],
-    toString() {
-      return `file ${proto.name}`;
-    }
-  };
-  const mapEntriesStore = /* @__PURE__ */ new Map();
-  const mapEntries = {
-    get(typeName) {
-      return mapEntriesStore.get(typeName);
-    },
-    add(desc) {
-      var _a6;
-      assert(((_a6 = desc.proto.options) === null || _a6 === void 0 ? void 0 : _a6.mapEntry) === true);
-      mapEntriesStore.set(desc.typeName, desc);
-    }
-  };
-  for (const enumProto of proto.enumType) {
-    addEnum(enumProto, file2, void 0, reg);
-  }
-  for (const messageProto of proto.messageType) {
-    addMessage(messageProto, file2, void 0, reg, mapEntries);
-  }
-  for (const serviceProto of proto.service) {
-    addService(serviceProto, file2, reg);
-  }
-  addExtensions(file2, reg);
-  for (const mapEntry of mapEntriesStore.values()) {
-    addFields(mapEntry, reg, mapEntries);
-  }
-  for (const message of file2.messages) {
-    addFields(message, reg, mapEntries);
-    addExtensions(message, reg);
-  }
-  reg.addFile(file2, true);
-}
-function addExtensions(desc, reg) {
-  switch (desc.kind) {
-    case "file":
-      for (const proto of desc.proto.extension) {
-        const ext = newField(proto, desc, reg);
-        desc.extensions.push(ext);
-        reg.add(ext);
-      }
-      break;
-    case "message":
-      for (const proto of desc.proto.extension) {
-        const ext = newField(proto, desc, reg);
-        desc.nestedExtensions.push(ext);
-        reg.add(ext);
-      }
-      for (const message of desc.nestedMessages) {
-        addExtensions(message, reg);
-      }
-      break;
-  }
-}
-function addFields(message, reg, mapEntries) {
-  const allOneofs = message.proto.oneofDecl.map((proto) => newOneof(proto, message));
-  const oneofsSeen = /* @__PURE__ */ new Set();
-  for (const proto of message.proto.field) {
-    const oneof = findOneof(proto, allOneofs);
-    const field = newField(proto, message, reg, oneof, mapEntries);
-    message.fields.push(field);
-    message.field[field.localName] = field;
-    if (oneof === void 0) {
-      message.members.push(field);
-    } else {
-      oneof.fields.push(field);
-      if (!oneofsSeen.has(oneof)) {
-        oneofsSeen.add(oneof);
-        message.members.push(oneof);
-      }
-    }
-  }
-  for (const oneof of allOneofs.filter((o) => oneofsSeen.has(o))) {
-    message.oneofs.push(oneof);
-  }
-  for (const child4 of message.nestedMessages) {
-    addFields(child4, reg, mapEntries);
-  }
-}
-function addEnum(proto, file2, parent, reg) {
-  var _a5, _b3, _c, _d, _e, _f, _g;
-  var _h, _j;
-  const sharedPrefix = findEnumSharedPrefix(proto.name, proto.value);
-  const desc = {
-    kind: "enum",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    file: file2,
-    parent,
-    open: true,
-    name: proto.name,
-    typeName: makeTypeName(proto, parent, file2),
-    value: {},
-    values: [],
-    sharedPrefix,
-    toString() {
-      return `enum ${this.typeName}`;
-    }
-  };
-  desc.open = isEnumOpen(desc);
-  reg.add(desc);
-  for (const p of proto.value) {
-    const name = p.name;
-    const value = {
-      kind: "enum_value",
-      proto: p,
-      deprecated: (_d = (_c = p.options) === null || _c === void 0 ? void 0 : _c.deprecated) !== null && _d !== void 0 ? _d : false,
-      parent: desc,
-      name,
-      localName: safeObjectProperty(sharedPrefix == void 0 ? name : name.substring(sharedPrefix.length)),
-      number: p.number,
-      jsonName: (_e = findEnumValueJsonName(p)) !== null && _e !== void 0 ? _e : name,
-      toString() {
-        return `enum value ${desc.typeName}.${name}`;
-      }
-    };
-    desc.values.push(value);
-    (_f = (_h = desc.value)[_j = p.number]) !== null && _f !== void 0 ? _f : _h[_j] = value;
-  }
-  ((_g = parent === null || parent === void 0 ? void 0 : parent.nestedEnums) !== null && _g !== void 0 ? _g : file2.enums).push(desc);
-}
-function addMessage(proto, file2, parent, reg, mapEntries) {
-  var _a5, _b3, _c, _d;
-  const desc = {
-    kind: "message",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    file: file2,
-    parent,
-    name: proto.name,
-    typeName: makeTypeName(proto, parent, file2),
-    fields: [],
-    field: {},
-    oneofs: [],
-    members: [],
-    nestedEnums: [],
-    nestedMessages: [],
-    nestedExtensions: [],
-    toString() {
-      return `message ${this.typeName}`;
-    }
-  };
-  if (((_c = proto.options) === null || _c === void 0 ? void 0 : _c.mapEntry) === true) {
-    mapEntries.add(desc);
-  } else {
-    ((_d = parent === null || parent === void 0 ? void 0 : parent.nestedMessages) !== null && _d !== void 0 ? _d : file2.messages).push(desc);
-    reg.add(desc);
-  }
-  for (const enumProto of proto.enumType) {
-    addEnum(enumProto, file2, desc, reg);
-  }
-  for (const messageProto of proto.nestedType) {
-    addMessage(messageProto, file2, desc, reg, mapEntries);
-  }
-}
-function addService(proto, file2, reg) {
-  var _a5, _b3;
-  const desc = {
-    kind: "service",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    file: file2,
-    name: proto.name,
-    typeName: makeTypeName(proto, void 0, file2),
-    methods: [],
-    method: {},
-    toString() {
-      return `service ${this.typeName}`;
-    }
-  };
-  file2.services.push(desc);
-  reg.add(desc);
-  for (const methodProto of proto.method) {
-    const method5 = newMethod(methodProto, desc, reg);
-    desc.methods.push(method5);
-    desc.method[method5.localName] = method5;
-  }
-}
-function newMethod(proto, parent, reg) {
-  var _a5, _b3, _c, _d;
-  let methodKind;
-  if (proto.clientStreaming && proto.serverStreaming) {
-    methodKind = "bidi_streaming";
-  } else if (proto.clientStreaming) {
-    methodKind = "client_streaming";
-  } else if (proto.serverStreaming) {
-    methodKind = "server_streaming";
-  } else {
-    methodKind = "unary";
-  }
-  const input2 = reg.getMessage(trimLeadingDot(proto.inputType));
-  const output2 = reg.getMessage(trimLeadingDot(proto.outputType));
-  assert(input2, `invalid MethodDescriptorProto: input_type ${proto.inputType} not found`);
-  assert(output2, `invalid MethodDescriptorProto: output_type ${proto.inputType} not found`);
-  const name = proto.name;
-  return {
-    kind: "rpc",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    parent,
-    name,
-    localName: safeObjectProperty(name.length ? safeObjectProperty(name[0].toLowerCase() + name.substring(1)) : name),
-    methodKind,
-    input: input2,
-    output: output2,
-    idempotency: (_d = (_c = proto.options) === null || _c === void 0 ? void 0 : _c.idempotencyLevel) !== null && _d !== void 0 ? _d : IDEMPOTENCY_UNKNOWN,
-    toString() {
-      return `rpc ${parent.typeName}.${name}`;
-    }
-  };
-}
-function newOneof(proto, parent) {
-  return {
-    kind: "oneof",
-    proto,
-    deprecated: false,
-    parent,
-    fields: [],
-    name: proto.name,
-    localName: safeObjectProperty(protoCamelCase(proto.name)),
-    toString() {
-      return `oneof ${parent.typeName}.${this.name}`;
-    }
-  };
-}
-function newField(proto, parentOrFile, reg, oneof, mapEntries) {
-  var _a5, _b3, _c;
-  const isExtension = mapEntries === void 0;
-  const field = {
-    kind: "field",
-    proto,
-    deprecated: (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.deprecated) !== null && _b3 !== void 0 ? _b3 : false,
-    name: proto.name,
-    number: proto.number,
-    scalar: void 0,
-    message: void 0,
-    enum: void 0,
-    presence: getFieldPresence(proto, oneof, isExtension, parentOrFile),
-    utf8Validation: isUtf8Validated(proto, parentOrFile),
-    listKind: void 0,
-    mapKind: void 0,
-    mapKey: void 0,
-    delimitedEncoding: void 0,
-    packed: void 0,
-    longAsString: false,
-    getDefaultValue: void 0
-  };
-  let toStr;
-  if (isExtension) {
-    const file2 = parentOrFile.kind == "file" ? parentOrFile : parentOrFile.file;
-    const parent = parentOrFile.kind == "file" ? void 0 : parentOrFile;
-    const typeName = makeTypeName(proto, parent, file2);
-    field.kind = "extension";
-    field.file = file2;
-    field.parent = parent;
-    field.oneof = void 0;
-    field.typeName = typeName;
-    field.jsonName = `[${typeName}]`;
-    toStr = () => `extension ${typeName}`;
-    const extendee = reg.getMessage(trimLeadingDot(proto.extendee));
-    assert(extendee, `invalid FieldDescriptorProto: extendee ${proto.extendee} not found`);
-    field.extendee = extendee;
-  } else {
-    const parent = parentOrFile;
-    assert(parent.kind == "message");
-    field.parent = parent;
-    field.oneof = oneof;
-    field.localName = oneof ? protoCamelCase(proto.name) : safeObjectProperty(protoCamelCase(proto.name));
-    field.jsonName = proto.jsonName;
-    toStr = () => `field ${parent.typeName}.${proto.name}`;
-  }
-  Object.defineProperty(field, "toString", {
-    value: toStr,
-    writable: true,
-    enumerable: true,
-    configurable: true
-  });
-  const label2 = proto.label;
-  const type = proto.type;
-  const jstype = (_c = proto.options) === null || _c === void 0 ? void 0 : _c.jstype;
-  if (label2 === LABEL_REPEATED) {
-    const mapEntry = type == TYPE_MESSAGE ? mapEntries === null || mapEntries === void 0 ? void 0 : mapEntries.get(trimLeadingDot(proto.typeName)) : void 0;
-    if (mapEntry) {
-      field.fieldKind = "map";
-      const { key, value } = findMapEntryFields(mapEntry);
-      field.mapKey = key.scalar;
-      field.mapKind = value.fieldKind;
-      field.message = value.message;
-      field.delimitedEncoding = false;
-      field.enum = value.enum;
-      field.scalar = value.scalar;
-      return field;
-    }
-    field.fieldKind = "list";
-    switch (type) {
-      case TYPE_MESSAGE:
-      case TYPE_GROUP:
-        field.listKind = "message";
-        field.message = reg.getMessage(trimLeadingDot(proto.typeName));
-        assert(field.message);
-        field.delimitedEncoding = isDelimitedEncoding(proto, parentOrFile);
-        break;
-      case TYPE_ENUM:
-        field.listKind = "enum";
-        field.enum = reg.getEnum(trimLeadingDot(proto.typeName));
-        assert(field.enum);
-        break;
-      default:
-        field.listKind = "scalar";
-        field.scalar = type;
-        field.longAsString = jstype == JS_STRING;
-        break;
-    }
-    field.packed = isPackedField(proto, parentOrFile);
-    return field;
-  }
-  switch (type) {
-    case TYPE_MESSAGE:
-    case TYPE_GROUP:
-      field.fieldKind = "message";
-      field.message = reg.getMessage(trimLeadingDot(proto.typeName));
-      assert(field.message, `invalid FieldDescriptorProto: type_name ${proto.typeName} not found`);
-      field.delimitedEncoding = isDelimitedEncoding(proto, parentOrFile);
-      field.getDefaultValue = () => void 0;
-      break;
-    case TYPE_ENUM: {
-      const enumeration = reg.getEnum(trimLeadingDot(proto.typeName));
-      assert(enumeration !== void 0, `invalid FieldDescriptorProto: type_name ${proto.typeName} not found`);
-      field.fieldKind = "enum";
-      field.enum = reg.getEnum(trimLeadingDot(proto.typeName));
-      field.getDefaultValue = () => {
-        return unsafeIsSetExplicit(proto, "defaultValue") ? parseTextFormatEnumValue(enumeration, proto.defaultValue) : void 0;
-      };
-      break;
-    }
-    default: {
-      field.fieldKind = "scalar";
-      field.scalar = type;
-      field.longAsString = jstype == JS_STRING;
-      field.getDefaultValue = () => {
-        return unsafeIsSetExplicit(proto, "defaultValue") ? parseTextFormatScalarValue(type, proto.defaultValue) : void 0;
-      };
-      break;
-    }
-  }
-  return field;
-}
-function getFileEdition(proto) {
-  switch (proto.syntax) {
-    case "":
-    case "proto2":
-      return EDITION_PROTO22;
-    case "proto3":
-      return EDITION_PROTO32;
-    case "editions":
-      if (proto.edition === EDITION_UNSTABLE) {
-        return maximumEdition;
-      }
-      if (proto.edition in featureDefaults) {
-        return proto.edition;
-      }
-      throw new Error(`${proto.name}: unsupported edition`);
-    default:
-      throw new Error(`${proto.name}: unsupported syntax "${proto.syntax}"`);
-  }
-}
-function findFileDependencies(proto, reg) {
-  return proto.dependency.map((wantName) => {
-    const dep = reg.getFile(wantName);
-    if (!dep) {
-      throw new Error(`Cannot find ${wantName}, imported by ${proto.name}`);
-    }
-    return dep;
-  });
-}
-function findEnumSharedPrefix(enumName, values) {
-  const prefix = camelToSnakeCase(enumName) + "_";
-  for (const value of values) {
-    if (!value.name.toLowerCase().startsWith(prefix)) {
-      return void 0;
-    }
-    const shortName = value.name.substring(prefix.length);
-    if (shortName.length == 0) {
-      return void 0;
-    }
-    if (/^\d/.test(shortName)) {
-      return void 0;
-    }
-  }
-  return prefix;
-}
-function findEnumValueJsonName(proto) {
-  var _a5, _b3;
-  const extensionNumber = 998;
-  const fieldNumber = 1;
-  let jsonName;
-  for (const uf of (_b3 = (_a5 = proto.options) === null || _a5 === void 0 ? void 0 : _a5.$unknown) !== null && _b3 !== void 0 ? _b3 : []) {
-    if (uf.no !== extensionNumber || uf.wireType !== WireType.LengthDelimited) {
-      continue;
-    }
-    const reader2 = new BinaryReader(new BinaryReader(uf.data).bytes());
-    while (reader2.pos < reader2.len) {
-      const [no, wireType] = reader2.tag();
-      if (no === fieldNumber && wireType === WireType.LengthDelimited) {
-        jsonName = reader2.string();
-      } else {
-        reader2.skip(wireType, no);
-      }
-    }
-  }
-  return jsonName;
-}
-function camelToSnakeCase(camel) {
-  return (camel.substring(0, 1) + camel.substring(1).replace(/[A-Z]/g, (c) => "_" + c)).toLowerCase();
-}
-function makeTypeName(proto, parent, file2) {
-  let typeName;
-  if (parent) {
-    typeName = `${parent.typeName}.${proto.name}`;
-  } else if (file2.proto.package.length > 0) {
-    typeName = `${file2.proto.package}.${proto.name}`;
-  } else {
-    typeName = `${proto.name}`;
-  }
-  return typeName;
-}
-function trimLeadingDot(typeName) {
-  return typeName.startsWith(".") ? typeName.substring(1) : typeName;
-}
-function findOneof(proto, allOneofs) {
-  if (!unsafeIsSetExplicit(proto, "oneofIndex")) {
-    return void 0;
-  }
-  if (proto.proto3Optional) {
-    return void 0;
-  }
-  const oneof = allOneofs[proto.oneofIndex];
-  assert(oneof, `invalid FieldDescriptorProto: oneof #${proto.oneofIndex} for field #${proto.number} not found`);
-  return oneof;
-}
-function getFieldPresence(proto, oneof, isExtension, parent) {
-  if (proto.label == LABEL_REQUIRED) {
-    return LEGACY_REQUIRED;
-  }
-  if (proto.label == LABEL_REPEATED) {
-    return IMPLICIT3;
-  }
-  if (!!oneof || proto.proto3Optional) {
-    return EXPLICIT;
-  }
-  if (isExtension) {
-    return EXPLICIT;
-  }
-  const resolved = resolveFeature("fieldPresence", { proto, parent });
-  if (resolved == IMPLICIT3 && (proto.type == TYPE_MESSAGE || proto.type == TYPE_GROUP)) {
-    return EXPLICIT;
-  }
-  return resolved;
-}
-function isPackedField(proto, parent) {
-  if (proto.label != LABEL_REPEATED) {
-    return false;
-  }
-  switch (proto.type) {
-    case TYPE_STRING:
-    case TYPE_BYTES:
-    case TYPE_GROUP:
-    case TYPE_MESSAGE:
-      return false;
-  }
-  const o = proto.options;
-  if (o && unsafeIsSetExplicit(o, "packed")) {
-    return o.packed;
-  }
-  return PACKED == resolveFeature("repeatedFieldEncoding", {
-    proto,
-    parent
-  });
-}
-function findMapEntryFields(mapEntry) {
-  const key = mapEntry.fields.find((f) => f.number === 1);
-  const value = mapEntry.fields.find((f) => f.number === 2);
-  assert(key && key.fieldKind == "scalar" && key.scalar != ScalarType.BYTES && key.scalar != ScalarType.FLOAT && key.scalar != ScalarType.DOUBLE && value && value.fieldKind != "list" && value.fieldKind != "map");
-  return { key, value };
-}
-function isEnumOpen(desc) {
-  var _a5;
-  return OPEN == resolveFeature("enumType", {
-    proto: desc.proto,
-    parent: (_a5 = desc.parent) !== null && _a5 !== void 0 ? _a5 : desc.file
-  });
-}
-function isDelimitedEncoding(proto, parent) {
-  if (proto.type == TYPE_GROUP) {
-    return true;
-  }
-  return DELIMITED == resolveFeature("messageEncoding", {
-    proto,
-    parent
-  });
-}
-function isUtf8Validated(proto, parent) {
-  return VERIFY == resolveFeature("utf8Validation", {
-    proto,
-    parent
-  });
-}
-function resolveFeature(name, ref) {
-  var _a5, _b3;
-  const featureSet = (_a5 = ref.proto.options) === null || _a5 === void 0 ? void 0 : _a5.features;
-  if (featureSet) {
-    const val = featureSet[name];
-    if (val != 0) {
-      return val;
-    }
-  }
-  if ("kind" in ref) {
-    if (ref.kind == "message") {
-      return resolveFeature(name, (_b3 = ref.parent) !== null && _b3 !== void 0 ? _b3 : ref.file);
-    }
-    const editionDefaults = featureDefaults[ref.edition];
-    if (!editionDefaults) {
-      throw new Error(`feature default for edition ${ref.edition} not found`);
-    }
-    return editionDefaults[name];
-  }
-  return resolveFeature(name, ref.parent);
-}
-function assert(condition, msg) {
-  if (!condition) {
-    throw new Error(msg);
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/boot.js
-function boot(boot2) {
-  const root = bootFileDescriptorProto(boot2);
-  root.messageType.forEach(restoreJsonNames);
-  const reg = createEmbeddedFileRegistry(root, () => void 0);
-  return reg.getFile(root.name);
-}
-function bootFileDescriptorProto(init) {
-  const proto = /* @__PURE__ */ Object.create({
-    syntax: "",
-    edition: 0
-  });
-  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FileDescriptorProto", dependency: [], publicDependency: [], weakDependency: [], optionDependency: [], service: [], extension: [] }, init), { messageType: init.messageType.map(bootDescriptorProto), enumType: init.enumType.map(bootEnumDescriptorProto) }));
-}
-function bootDescriptorProto(init) {
-  var _a5, _b3, _c, _d, _e, _f, _g, _h;
-  const proto = /* @__PURE__ */ Object.create({
-    visibility: 0
-  });
-  return Object.assign(proto, {
-    $typeName: "google.protobuf.DescriptorProto",
-    name: init.name,
-    field: (_b3 = (_a5 = init.field) === null || _a5 === void 0 ? void 0 : _a5.map(bootFieldDescriptorProto)) !== null && _b3 !== void 0 ? _b3 : [],
-    extension: [],
-    nestedType: (_d = (_c = init.nestedType) === null || _c === void 0 ? void 0 : _c.map(bootDescriptorProto)) !== null && _d !== void 0 ? _d : [],
-    enumType: (_f = (_e = init.enumType) === null || _e === void 0 ? void 0 : _e.map(bootEnumDescriptorProto)) !== null && _f !== void 0 ? _f : [],
-    extensionRange: (_h = (_g = init.extensionRange) === null || _g === void 0 ? void 0 : _g.map((e) => Object.assign({ $typeName: "google.protobuf.DescriptorProto.ExtensionRange" }, e))) !== null && _h !== void 0 ? _h : [],
-    oneofDecl: [],
-    reservedRange: [],
-    reservedName: []
-  });
-}
-function bootFieldDescriptorProto(init) {
-  const proto = /* @__PURE__ */ Object.create({
-    label: 1,
-    typeName: "",
-    extendee: "",
-    defaultValue: "",
-    oneofIndex: 0,
-    jsonName: "",
-    proto3Optional: false
-  });
-  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldDescriptorProto" }, init), { options: init.options ? bootFieldOptions(init.options) : void 0 }));
-}
-function bootFieldOptions(init) {
-  var _a5, _b3, _c;
-  const proto = /* @__PURE__ */ Object.create({
-    ctype: 0,
-    packed: false,
-    jstype: 0,
-    lazy: false,
-    unverifiedLazy: false,
-    deprecated: false,
-    weak: false,
-    debugRedact: false,
-    retention: 0
-  });
-  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldOptions" }, init), { targets: (_a5 = init.targets) !== null && _a5 !== void 0 ? _a5 : [], editionDefaults: (_c = (_b3 = init.editionDefaults) === null || _b3 === void 0 ? void 0 : _b3.map((e) => Object.assign({ $typeName: "google.protobuf.FieldOptions.EditionDefault" }, e))) !== null && _c !== void 0 ? _c : [], uninterpretedOption: [] }));
-}
-function bootEnumDescriptorProto(init) {
-  const proto = /* @__PURE__ */ Object.create({
-    visibility: 0
-  });
-  return Object.assign(proto, {
-    $typeName: "google.protobuf.EnumDescriptorProto",
-    name: init.name,
-    reservedName: [],
-    reservedRange: [],
-    value: init.value.map((e) => Object.assign({ $typeName: "google.protobuf.EnumValueDescriptorProto" }, e))
-  });
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/message.js
-function messageDesc(file2, path3, ...paths2) {
-  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file2.messages[path3]);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/enum.js
-function enumDesc(file2, path3, ...paths2) {
-  if (paths2.length == 0) {
-    return file2.enums[path3];
-  }
-  const e = paths2.pop();
-  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file2.messages[path3]).nestedEnums[e];
-}
-function tsEnum(desc) {
-  const enumObject = {};
-  for (const value of desc.values) {
-    enumObject[value.localName] = value.number;
-    enumObject[value.number] = value.localName;
-  }
-  return enumObject;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/descriptor_pb.js
-var file_google_protobuf_descriptor = /* @__PURE__ */ boot({ "name": "google/protobuf/descriptor.proto", "package": "google.protobuf", "messageType": [{ "name": "FileDescriptorSet", "field": [{ "name": "file", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.FileDescriptorProto" }], "extensionRange": [{ "start": 536e6, "end": 536000001 }] }, { "name": "FileDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "package", "number": 2, "type": 9, "label": 1 }, { "name": "dependency", "number": 3, "type": 9, "label": 3 }, { "name": "public_dependency", "number": 10, "type": 5, "label": 3 }, { "name": "weak_dependency", "number": 11, "type": 5, "label": 3 }, { "name": "option_dependency", "number": 15, "type": 9, "label": 3 }, { "name": "message_type", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto" }, { "name": "enum_type", "number": 5, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto" }, { "name": "service", "number": 6, "type": 11, "label": 3, "typeName": ".google.protobuf.ServiceDescriptorProto" }, { "name": "extension", "number": 7, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "options", "number": 8, "type": 11, "label": 1, "typeName": ".google.protobuf.FileOptions" }, { "name": "source_code_info", "number": 9, "type": 11, "label": 1, "typeName": ".google.protobuf.SourceCodeInfo" }, { "name": "syntax", "number": 12, "type": 9, "label": 1 }, { "name": "edition", "number": 14, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }] }, { "name": "DescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "field", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "extension", "number": 6, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldDescriptorProto" }, { "name": "nested_type", "number": 3, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto" }, { "name": "enum_type", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto" }, { "name": "extension_range", "number": 5, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto.ExtensionRange" }, { "name": "oneof_decl", "number": 8, "type": 11, "label": 3, "typeName": ".google.protobuf.OneofDescriptorProto" }, { "name": "options", "number": 7, "type": 11, "label": 1, "typeName": ".google.protobuf.MessageOptions" }, { "name": "reserved_range", "number": 9, "type": 11, "label": 3, "typeName": ".google.protobuf.DescriptorProto.ReservedRange" }, { "name": "reserved_name", "number": 10, "type": 9, "label": 3 }, { "name": "visibility", "number": 11, "type": 14, "label": 1, "typeName": ".google.protobuf.SymbolVisibility" }], "nestedType": [{ "name": "ExtensionRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.ExtensionRangeOptions" }] }, { "name": "ReservedRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }] }] }, { "name": "ExtensionRangeOptions", "field": [{ "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }, { "name": "declaration", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.ExtensionRangeOptions.Declaration", "options": { "retention": 2 } }, { "name": "features", "number": 50, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "verification", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.ExtensionRangeOptions.VerificationState", "defaultValue": "UNVERIFIED", "options": { "retention": 2 } }], "nestedType": [{ "name": "Declaration", "field": [{ "name": "number", "number": 1, "type": 5, "label": 1 }, { "name": "full_name", "number": 2, "type": 9, "label": 1 }, { "name": "type", "number": 3, "type": 9, "label": 1 }, { "name": "reserved", "number": 5, "type": 8, "label": 1 }, { "name": "repeated", "number": 6, "type": 8, "label": 1 }] }], "enumType": [{ "name": "VerificationState", "value": [{ "name": "DECLARATION", "number": 0 }, { "name": "UNVERIFIED", "number": 1 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "FieldDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "number", "number": 3, "type": 5, "label": 1 }, { "name": "label", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldDescriptorProto.Label" }, { "name": "type", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldDescriptorProto.Type" }, { "name": "type_name", "number": 6, "type": 9, "label": 1 }, { "name": "extendee", "number": 2, "type": 9, "label": 1 }, { "name": "default_value", "number": 7, "type": 9, "label": 1 }, { "name": "oneof_index", "number": 9, "type": 5, "label": 1 }, { "name": "json_name", "number": 10, "type": 9, "label": 1 }, { "name": "options", "number": 8, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions" }, { "name": "proto3_optional", "number": 17, "type": 8, "label": 1 }], "enumType": [{ "name": "Type", "value": [{ "name": "TYPE_DOUBLE", "number": 1 }, { "name": "TYPE_FLOAT", "number": 2 }, { "name": "TYPE_INT64", "number": 3 }, { "name": "TYPE_UINT64", "number": 4 }, { "name": "TYPE_INT32", "number": 5 }, { "name": "TYPE_FIXED64", "number": 6 }, { "name": "TYPE_FIXED32", "number": 7 }, { "name": "TYPE_BOOL", "number": 8 }, { "name": "TYPE_STRING", "number": 9 }, { "name": "TYPE_GROUP", "number": 10 }, { "name": "TYPE_MESSAGE", "number": 11 }, { "name": "TYPE_BYTES", "number": 12 }, { "name": "TYPE_UINT32", "number": 13 }, { "name": "TYPE_ENUM", "number": 14 }, { "name": "TYPE_SFIXED32", "number": 15 }, { "name": "TYPE_SFIXED64", "number": 16 }, { "name": "TYPE_SINT32", "number": 17 }, { "name": "TYPE_SINT64", "number": 18 }] }, { "name": "Label", "value": [{ "name": "LABEL_OPTIONAL", "number": 1 }, { "name": "LABEL_REPEATED", "number": 3 }, { "name": "LABEL_REQUIRED", "number": 2 }] }] }, { "name": "OneofDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "options", "number": 2, "type": 11, "label": 1, "typeName": ".google.protobuf.OneofOptions" }] }, { "name": "EnumDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "value", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumValueDescriptorProto" }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.EnumOptions" }, { "name": "reserved_range", "number": 4, "type": 11, "label": 3, "typeName": ".google.protobuf.EnumDescriptorProto.EnumReservedRange" }, { "name": "reserved_name", "number": 5, "type": 9, "label": 3 }, { "name": "visibility", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.SymbolVisibility" }], "nestedType": [{ "name": "EnumReservedRange", "field": [{ "name": "start", "number": 1, "type": 5, "label": 1 }, { "name": "end", "number": 2, "type": 5, "label": 1 }] }] }, { "name": "EnumValueDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "number", "number": 2, "type": 5, "label": 1 }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.EnumValueOptions" }] }, { "name": "ServiceDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "method", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.MethodDescriptorProto" }, { "name": "options", "number": 3, "type": 11, "label": 1, "typeName": ".google.protobuf.ServiceOptions" }] }, { "name": "MethodDescriptorProto", "field": [{ "name": "name", "number": 1, "type": 9, "label": 1 }, { "name": "input_type", "number": 2, "type": 9, "label": 1 }, { "name": "output_type", "number": 3, "type": 9, "label": 1 }, { "name": "options", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.MethodOptions" }, { "name": "client_streaming", "number": 5, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "server_streaming", "number": 6, "type": 8, "label": 1, "defaultValue": "false" }] }, { "name": "FileOptions", "field": [{ "name": "java_package", "number": 1, "type": 9, "label": 1 }, { "name": "java_outer_classname", "number": 8, "type": 9, "label": 1 }, { "name": "java_multiple_files", "number": 10, "type": 8, "label": 1, "defaultValue": "false", "options": {} }, { "name": "java_generate_equals_and_hash", "number": 20, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "java_string_check_utf8", "number": 27, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "optimize_for", "number": 9, "type": 14, "label": 1, "typeName": ".google.protobuf.FileOptions.OptimizeMode", "defaultValue": "SPEED" }, { "name": "go_package", "number": 11, "type": 9, "label": 1 }, { "name": "cc_generic_services", "number": 16, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "java_generic_services", "number": 17, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "py_generic_services", "number": 18, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 23, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "cc_enable_arenas", "number": 31, "type": 8, "label": 1, "defaultValue": "true", "options": {} }, { "name": "objc_class_prefix", "number": 36, "type": 9, "label": 1 }, { "name": "csharp_namespace", "number": 37, "type": 9, "label": 1 }, { "name": "swift_prefix", "number": 39, "type": 9, "label": 1 }, { "name": "php_class_prefix", "number": 40, "type": 9, "label": 1 }, { "name": "php_namespace", "number": 41, "type": 9, "label": 1 }, { "name": "php_metadata_namespace", "number": 44, "type": 9, "label": 1 }, { "name": "ruby_package", "number": 45, "type": 9, "label": 1 }, { "name": "features", "number": 50, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "enumType": [{ "name": "OptimizeMode", "value": [{ "name": "SPEED", "number": 1 }, { "name": "CODE_SIZE", "number": 2 }, { "name": "LITE_RUNTIME", "number": 3 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "MessageOptions", "field": [{ "name": "message_set_wire_format", "number": 1, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "no_standard_descriptor_accessor", "number": 2, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "map_entry", "number": 7, "type": 8, "label": 1 }, { "name": "deprecated_legacy_json_field_conflicts", "number": 11, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "features", "number": 12, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "FieldOptions", "field": [{ "name": "ctype", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.CType", "defaultValue": "STRING" }, { "name": "packed", "number": 2, "type": 8, "label": 1 }, { "name": "jstype", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.JSType", "defaultValue": "JS_NORMAL" }, { "name": "lazy", "number": 5, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "unverified_lazy", "number": 15, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "weak", "number": 10, "type": 8, "label": 1, "defaultValue": "false", "options": { "deprecated": true } }, { "name": "debug_redact", "number": 16, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "retention", "number": 17, "type": 14, "label": 1, "typeName": ".google.protobuf.FieldOptions.OptionRetention" }, { "name": "targets", "number": 19, "type": 14, "label": 3, "typeName": ".google.protobuf.FieldOptions.OptionTargetType" }, { "name": "edition_defaults", "number": 20, "type": 11, "label": 3, "typeName": ".google.protobuf.FieldOptions.EditionDefault" }, { "name": "features", "number": 21, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "feature_support", "number": 22, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions.FeatureSupport" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "nestedType": [{ "name": "EditionDefault", "field": [{ "name": "edition", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "value", "number": 2, "type": 9, "label": 1 }] }, { "name": "FeatureSupport", "field": [{ "name": "edition_introduced", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "edition_deprecated", "number": 2, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "deprecation_warning", "number": 3, "type": 9, "label": 1 }, { "name": "edition_removed", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "removal_error", "number": 5, "type": 9, "label": 1 }] }], "enumType": [{ "name": "CType", "value": [{ "name": "STRING", "number": 0 }, { "name": "CORD", "number": 1 }, { "name": "STRING_PIECE", "number": 2 }] }, { "name": "JSType", "value": [{ "name": "JS_NORMAL", "number": 0 }, { "name": "JS_STRING", "number": 1 }, { "name": "JS_NUMBER", "number": 2 }] }, { "name": "OptionRetention", "value": [{ "name": "RETENTION_UNKNOWN", "number": 0 }, { "name": "RETENTION_RUNTIME", "number": 1 }, { "name": "RETENTION_SOURCE", "number": 2 }] }, { "name": "OptionTargetType", "value": [{ "name": "TARGET_TYPE_UNKNOWN", "number": 0 }, { "name": "TARGET_TYPE_FILE", "number": 1 }, { "name": "TARGET_TYPE_EXTENSION_RANGE", "number": 2 }, { "name": "TARGET_TYPE_MESSAGE", "number": 3 }, { "name": "TARGET_TYPE_FIELD", "number": 4 }, { "name": "TARGET_TYPE_ONEOF", "number": 5 }, { "name": "TARGET_TYPE_ENUM", "number": 6 }, { "name": "TARGET_TYPE_ENUM_ENTRY", "number": 7 }, { "name": "TARGET_TYPE_SERVICE", "number": 8 }, { "name": "TARGET_TYPE_METHOD", "number": 9 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "OneofOptions", "field": [{ "name": "features", "number": 1, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "EnumOptions", "field": [{ "name": "allow_alias", "number": 2, "type": 8, "label": 1 }, { "name": "deprecated", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "deprecated_legacy_json_field_conflicts", "number": 6, "type": 8, "label": 1, "options": { "deprecated": true } }, { "name": "features", "number": 7, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "EnumValueOptions", "field": [{ "name": "deprecated", "number": 1, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "features", "number": 2, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "debug_redact", "number": 3, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "feature_support", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.FieldOptions.FeatureSupport" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "ServiceOptions", "field": [{ "name": "features", "number": 34, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "deprecated", "number": 33, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "MethodOptions", "field": [{ "name": "deprecated", "number": 33, "type": 8, "label": 1, "defaultValue": "false" }, { "name": "idempotency_level", "number": 34, "type": 14, "label": 1, "typeName": ".google.protobuf.MethodOptions.IdempotencyLevel", "defaultValue": "IDEMPOTENCY_UNKNOWN" }, { "name": "features", "number": 35, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "uninterpreted_option", "number": 999, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption" }], "enumType": [{ "name": "IdempotencyLevel", "value": [{ "name": "IDEMPOTENCY_UNKNOWN", "number": 0 }, { "name": "NO_SIDE_EFFECTS", "number": 1 }, { "name": "IDEMPOTENT", "number": 2 }] }], "extensionRange": [{ "start": 990, "end": 999 }, { "start": 1e3, "end": 536870912 }] }, { "name": "UninterpretedOption", "field": [{ "name": "name", "number": 2, "type": 11, "label": 3, "typeName": ".google.protobuf.UninterpretedOption.NamePart" }, { "name": "identifier_value", "number": 3, "type": 9, "label": 1 }, { "name": "positive_int_value", "number": 4, "type": 4, "label": 1 }, { "name": "negative_int_value", "number": 5, "type": 3, "label": 1 }, { "name": "double_value", "number": 6, "type": 1, "label": 1 }, { "name": "string_value", "number": 7, "type": 12, "label": 1 }, { "name": "aggregate_value", "number": 8, "type": 9, "label": 1 }], "nestedType": [{ "name": "NamePart", "field": [{ "name": "name_part", "number": 1, "type": 9, "label": 2 }, { "name": "is_extension", "number": 2, "type": 8, "label": 2 }] }] }, { "name": "FeatureSet", "field": [{ "name": "field_presence", "number": 1, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.FieldPresence", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "EXPLICIT", "edition": 900 }, { "value": "IMPLICIT", "edition": 999 }, { "value": "EXPLICIT", "edition": 1e3 }] } }, { "name": "enum_type", "number": 2, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.EnumType", "options": { "retention": 1, "targets": [6, 1], "editionDefaults": [{ "value": "CLOSED", "edition": 900 }, { "value": "OPEN", "edition": 999 }] } }, { "name": "repeated_field_encoding", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.RepeatedFieldEncoding", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "EXPANDED", "edition": 900 }, { "value": "PACKED", "edition": 999 }] } }, { "name": "utf8_validation", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.Utf8Validation", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "NONE", "edition": 900 }, { "value": "VERIFY", "edition": 999 }] } }, { "name": "message_encoding", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.MessageEncoding", "options": { "retention": 1, "targets": [4, 1], "editionDefaults": [{ "value": "LENGTH_PREFIXED", "edition": 900 }] } }, { "name": "json_format", "number": 6, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.JsonFormat", "options": { "retention": 1, "targets": [3, 6, 1], "editionDefaults": [{ "value": "LEGACY_BEST_EFFORT", "edition": 900 }, { "value": "ALLOW", "edition": 999 }] } }, { "name": "enforce_naming_style", "number": 7, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.EnforceNamingStyle", "options": { "retention": 2, "targets": [1, 2, 3, 4, 5, 6, 7, 8, 9], "editionDefaults": [{ "value": "STYLE_LEGACY", "edition": 900 }, { "value": "STYLE2024", "edition": 1001 }, { "value": "STYLE2026", "edition": 1002 }] } }, { "name": "default_symbol_visibility", "number": 8, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility", "options": { "retention": 2, "targets": [1], "editionDefaults": [{ "value": "EXPORT_ALL", "edition": 900 }, { "value": "EXPORT_TOP_LEVEL", "edition": 1001 }, { "value": "STRICT", "edition": 1002 }] } }, { "name": "enforce_proto_limits", "number": 9, "type": 14, "label": 1, "typeName": ".google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits", "options": { "retention": 2, "targets": [6, 3, 4, 5], "editionDefaults": [{ "value": "LEGACY_NO_EXPLICIT_LIMITS", "edition": 900 }, { "value": "PROTO_LIMITS2026", "edition": 1002 }] } }], "nestedType": [{ "name": "VisibilityFeature", "enumType": [{ "name": "DefaultSymbolVisibility", "value": [{ "name": "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN", "number": 0 }, { "name": "EXPORT_ALL", "number": 1 }, { "name": "EXPORT_TOP_LEVEL", "number": 2 }, { "name": "LOCAL_ALL", "number": 3 }, { "name": "STRICT", "number": 4 }] }] }, { "name": "ProtoLimitsFeature", "enumType": [{ "name": "EnforceProtoLimits", "value": [{ "name": "PROTO_LIMITS_UNKNOWN", "number": 0 }, { "name": "LEGACY_NO_EXPLICIT_LIMITS", "number": 1 }, { "name": "PROTO_LIMITS2026", "number": 2 }] }] }], "enumType": [{ "name": "FieldPresence", "value": [{ "name": "FIELD_PRESENCE_UNKNOWN", "number": 0 }, { "name": "EXPLICIT", "number": 1 }, { "name": "IMPLICIT", "number": 2 }, { "name": "LEGACY_REQUIRED", "number": 3 }] }, { "name": "EnumType", "value": [{ "name": "ENUM_TYPE_UNKNOWN", "number": 0 }, { "name": "OPEN", "number": 1 }, { "name": "CLOSED", "number": 2 }] }, { "name": "RepeatedFieldEncoding", "value": [{ "name": "REPEATED_FIELD_ENCODING_UNKNOWN", "number": 0 }, { "name": "PACKED", "number": 1 }, { "name": "EXPANDED", "number": 2 }] }, { "name": "Utf8Validation", "value": [{ "name": "UTF8_VALIDATION_UNKNOWN", "number": 0 }, { "name": "VERIFY", "number": 2 }, { "name": "NONE", "number": 3 }] }, { "name": "MessageEncoding", "value": [{ "name": "MESSAGE_ENCODING_UNKNOWN", "number": 0 }, { "name": "LENGTH_PREFIXED", "number": 1 }, { "name": "DELIMITED", "number": 2 }] }, { "name": "JsonFormat", "value": [{ "name": "JSON_FORMAT_UNKNOWN", "number": 0 }, { "name": "ALLOW", "number": 1 }, { "name": "LEGACY_BEST_EFFORT", "number": 2 }] }, { "name": "EnforceNamingStyle", "value": [{ "name": "ENFORCE_NAMING_STYLE_UNKNOWN", "number": 0 }, { "name": "STYLE2024", "number": 1 }, { "name": "STYLE_LEGACY", "number": 2 }, { "name": "STYLE2026", "number": 3 }] }], "extensionRange": [{ "start": 1e3, "end": 9995 }, { "start": 9995, "end": 1e4 }, { "start": 1e4, "end": 10001 }] }, { "name": "FeatureSetDefaults", "field": [{ "name": "defaults", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault" }, { "name": "minimum_edition", "number": 4, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "maximum_edition", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }], "nestedType": [{ "name": "FeatureSetEditionDefault", "field": [{ "name": "edition", "number": 3, "type": 14, "label": 1, "typeName": ".google.protobuf.Edition" }, { "name": "overridable_features", "number": 4, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }, { "name": "fixed_features", "number": 5, "type": 11, "label": 1, "typeName": ".google.protobuf.FeatureSet" }] }] }, { "name": "SourceCodeInfo", "field": [{ "name": "location", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.SourceCodeInfo.Location" }], "nestedType": [{ "name": "Location", "field": [{ "name": "path", "number": 1, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "span", "number": 2, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "leading_comments", "number": 3, "type": 9, "label": 1 }, { "name": "trailing_comments", "number": 4, "type": 9, "label": 1 }, { "name": "leading_detached_comments", "number": 6, "type": 9, "label": 3 }] }], "extensionRange": [{ "start": 536e6, "end": 536000001 }] }, { "name": "GeneratedCodeInfo", "field": [{ "name": "annotation", "number": 1, "type": 11, "label": 3, "typeName": ".google.protobuf.GeneratedCodeInfo.Annotation" }], "nestedType": [{ "name": "Annotation", "field": [{ "name": "path", "number": 1, "type": 5, "label": 3, "options": { "packed": true } }, { "name": "source_file", "number": 2, "type": 9, "label": 1 }, { "name": "begin", "number": 3, "type": 5, "label": 1 }, { "name": "end", "number": 4, "type": 5, "label": 1 }, { "name": "semantic", "number": 5, "type": 14, "label": 1, "typeName": ".google.protobuf.GeneratedCodeInfo.Annotation.Semantic" }], "enumType": [{ "name": "Semantic", "value": [{ "name": "NONE", "number": 0 }, { "name": "SET", "number": 1 }, { "name": "ALIAS", "number": 2 }] }] }] }], "enumType": [{ "name": "Edition", "value": [{ "name": "EDITION_UNKNOWN", "number": 0 }, { "name": "EDITION_LEGACY", "number": 900 }, { "name": "EDITION_PROTO2", "number": 998 }, { "name": "EDITION_PROTO3", "number": 999 }, { "name": "EDITION_2023", "number": 1e3 }, { "name": "EDITION_2024", "number": 1001 }, { "name": "EDITION_2026", "number": 1002 }, { "name": "EDITION_UNSTABLE", "number": 9999 }, { "name": "EDITION_1_TEST_ONLY", "number": 1 }, { "name": "EDITION_2_TEST_ONLY", "number": 2 }, { "name": "EDITION_99997_TEST_ONLY", "number": 99997 }, { "name": "EDITION_99998_TEST_ONLY", "number": 99998 }, { "name": "EDITION_99999_TEST_ONLY", "number": 99999 }, { "name": "EDITION_MAX", "number": 2147483647 }] }, { "name": "SymbolVisibility", "value": [{ "name": "VISIBILITY_UNSET", "number": 0 }, { "name": "VISIBILITY_LOCAL", "number": 1 }, { "name": "VISIBILITY_EXPORT", "number": 2 }] }] });
-var FileDescriptorProtoSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_descriptor, 1);
-var ExtensionRangeOptions_VerificationState;
-(function(ExtensionRangeOptions_VerificationState2) {
-  ExtensionRangeOptions_VerificationState2[ExtensionRangeOptions_VerificationState2["DECLARATION"] = 0] = "DECLARATION";
-  ExtensionRangeOptions_VerificationState2[ExtensionRangeOptions_VerificationState2["UNVERIFIED"] = 1] = "UNVERIFIED";
-})(ExtensionRangeOptions_VerificationState || (ExtensionRangeOptions_VerificationState = {}));
-var FieldDescriptorProto_Type;
-(function(FieldDescriptorProto_Type2) {
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["DOUBLE"] = 1] = "DOUBLE";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FLOAT"] = 2] = "FLOAT";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["INT64"] = 3] = "INT64";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["UINT64"] = 4] = "UINT64";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["INT32"] = 5] = "INT32";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FIXED64"] = 6] = "FIXED64";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["FIXED32"] = 7] = "FIXED32";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["BOOL"] = 8] = "BOOL";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["STRING"] = 9] = "STRING";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["GROUP"] = 10] = "GROUP";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["MESSAGE"] = 11] = "MESSAGE";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["BYTES"] = 12] = "BYTES";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["UINT32"] = 13] = "UINT32";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["ENUM"] = 14] = "ENUM";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SFIXED32"] = 15] = "SFIXED32";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SFIXED64"] = 16] = "SFIXED64";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SINT32"] = 17] = "SINT32";
-  FieldDescriptorProto_Type2[FieldDescriptorProto_Type2["SINT64"] = 18] = "SINT64";
-})(FieldDescriptorProto_Type || (FieldDescriptorProto_Type = {}));
-var FieldDescriptorProto_Label;
-(function(FieldDescriptorProto_Label2) {
-  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["OPTIONAL"] = 1] = "OPTIONAL";
-  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["REPEATED"] = 3] = "REPEATED";
-  FieldDescriptorProto_Label2[FieldDescriptorProto_Label2["REQUIRED"] = 2] = "REQUIRED";
-})(FieldDescriptorProto_Label || (FieldDescriptorProto_Label = {}));
-var FileOptions_OptimizeMode;
-(function(FileOptions_OptimizeMode2) {
-  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["SPEED"] = 1] = "SPEED";
-  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["CODE_SIZE"] = 2] = "CODE_SIZE";
-  FileOptions_OptimizeMode2[FileOptions_OptimizeMode2["LITE_RUNTIME"] = 3] = "LITE_RUNTIME";
-})(FileOptions_OptimizeMode || (FileOptions_OptimizeMode = {}));
-var FieldOptions_CType;
-(function(FieldOptions_CType2) {
-  FieldOptions_CType2[FieldOptions_CType2["STRING"] = 0] = "STRING";
-  FieldOptions_CType2[FieldOptions_CType2["CORD"] = 1] = "CORD";
-  FieldOptions_CType2[FieldOptions_CType2["STRING_PIECE"] = 2] = "STRING_PIECE";
-})(FieldOptions_CType || (FieldOptions_CType = {}));
-var FieldOptions_JSType;
-(function(FieldOptions_JSType2) {
-  FieldOptions_JSType2[FieldOptions_JSType2["JS_NORMAL"] = 0] = "JS_NORMAL";
-  FieldOptions_JSType2[FieldOptions_JSType2["JS_STRING"] = 1] = "JS_STRING";
-  FieldOptions_JSType2[FieldOptions_JSType2["JS_NUMBER"] = 2] = "JS_NUMBER";
-})(FieldOptions_JSType || (FieldOptions_JSType = {}));
-var FieldOptions_OptionRetention;
-(function(FieldOptions_OptionRetention2) {
-  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_UNKNOWN"] = 0] = "RETENTION_UNKNOWN";
-  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_RUNTIME"] = 1] = "RETENTION_RUNTIME";
-  FieldOptions_OptionRetention2[FieldOptions_OptionRetention2["RETENTION_SOURCE"] = 2] = "RETENTION_SOURCE";
-})(FieldOptions_OptionRetention || (FieldOptions_OptionRetention = {}));
-var FieldOptions_OptionTargetType;
-(function(FieldOptions_OptionTargetType2) {
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_UNKNOWN"] = 0] = "TARGET_TYPE_UNKNOWN";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_FILE"] = 1] = "TARGET_TYPE_FILE";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_EXTENSION_RANGE"] = 2] = "TARGET_TYPE_EXTENSION_RANGE";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_MESSAGE"] = 3] = "TARGET_TYPE_MESSAGE";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_FIELD"] = 4] = "TARGET_TYPE_FIELD";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ONEOF"] = 5] = "TARGET_TYPE_ONEOF";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ENUM"] = 6] = "TARGET_TYPE_ENUM";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_ENUM_ENTRY"] = 7] = "TARGET_TYPE_ENUM_ENTRY";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_SERVICE"] = 8] = "TARGET_TYPE_SERVICE";
-  FieldOptions_OptionTargetType2[FieldOptions_OptionTargetType2["TARGET_TYPE_METHOD"] = 9] = "TARGET_TYPE_METHOD";
-})(FieldOptions_OptionTargetType || (FieldOptions_OptionTargetType = {}));
-var MethodOptions_IdempotencyLevel;
-(function(MethodOptions_IdempotencyLevel2) {
-  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["IDEMPOTENCY_UNKNOWN"] = 0] = "IDEMPOTENCY_UNKNOWN";
-  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["NO_SIDE_EFFECTS"] = 1] = "NO_SIDE_EFFECTS";
-  MethodOptions_IdempotencyLevel2[MethodOptions_IdempotencyLevel2["IDEMPOTENT"] = 2] = "IDEMPOTENT";
-})(MethodOptions_IdempotencyLevel || (MethodOptions_IdempotencyLevel = {}));
-var FeatureSet_VisibilityFeature_DefaultSymbolVisibility;
-(function(FeatureSet_VisibilityFeature_DefaultSymbolVisibility2) {
-  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["DEFAULT_SYMBOL_VISIBILITY_UNKNOWN"] = 0] = "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN";
-  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["EXPORT_ALL"] = 1] = "EXPORT_ALL";
-  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["EXPORT_TOP_LEVEL"] = 2] = "EXPORT_TOP_LEVEL";
-  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["LOCAL_ALL"] = 3] = "LOCAL_ALL";
-  FeatureSet_VisibilityFeature_DefaultSymbolVisibility2[FeatureSet_VisibilityFeature_DefaultSymbolVisibility2["STRICT"] = 4] = "STRICT";
-})(FeatureSet_VisibilityFeature_DefaultSymbolVisibility || (FeatureSet_VisibilityFeature_DefaultSymbolVisibility = {}));
-var FeatureSet_ProtoLimitsFeature_EnforceProtoLimits;
-(function(FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2) {
-  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["PROTO_LIMITS_UNKNOWN"] = 0] = "PROTO_LIMITS_UNKNOWN";
-  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["LEGACY_NO_EXPLICIT_LIMITS"] = 1] = "LEGACY_NO_EXPLICIT_LIMITS";
-  FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2[FeatureSet_ProtoLimitsFeature_EnforceProtoLimits2["PROTO_LIMITS2026"] = 2] = "PROTO_LIMITS2026";
-})(FeatureSet_ProtoLimitsFeature_EnforceProtoLimits || (FeatureSet_ProtoLimitsFeature_EnforceProtoLimits = {}));
-var FeatureSet_FieldPresence;
-(function(FeatureSet_FieldPresence2) {
-  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["FIELD_PRESENCE_UNKNOWN"] = 0] = "FIELD_PRESENCE_UNKNOWN";
-  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["EXPLICIT"] = 1] = "EXPLICIT";
-  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["IMPLICIT"] = 2] = "IMPLICIT";
-  FeatureSet_FieldPresence2[FeatureSet_FieldPresence2["LEGACY_REQUIRED"] = 3] = "LEGACY_REQUIRED";
-})(FeatureSet_FieldPresence || (FeatureSet_FieldPresence = {}));
-var FeatureSet_EnumType;
-(function(FeatureSet_EnumType2) {
-  FeatureSet_EnumType2[FeatureSet_EnumType2["ENUM_TYPE_UNKNOWN"] = 0] = "ENUM_TYPE_UNKNOWN";
-  FeatureSet_EnumType2[FeatureSet_EnumType2["OPEN"] = 1] = "OPEN";
-  FeatureSet_EnumType2[FeatureSet_EnumType2["CLOSED"] = 2] = "CLOSED";
-})(FeatureSet_EnumType || (FeatureSet_EnumType = {}));
-var FeatureSet_RepeatedFieldEncoding;
-(function(FeatureSet_RepeatedFieldEncoding2) {
-  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["REPEATED_FIELD_ENCODING_UNKNOWN"] = 0] = "REPEATED_FIELD_ENCODING_UNKNOWN";
-  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["PACKED"] = 1] = "PACKED";
-  FeatureSet_RepeatedFieldEncoding2[FeatureSet_RepeatedFieldEncoding2["EXPANDED"] = 2] = "EXPANDED";
-})(FeatureSet_RepeatedFieldEncoding || (FeatureSet_RepeatedFieldEncoding = {}));
-var FeatureSet_Utf8Validation;
-(function(FeatureSet_Utf8Validation2) {
-  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["UTF8_VALIDATION_UNKNOWN"] = 0] = "UTF8_VALIDATION_UNKNOWN";
-  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["VERIFY"] = 2] = "VERIFY";
-  FeatureSet_Utf8Validation2[FeatureSet_Utf8Validation2["NONE"] = 3] = "NONE";
-})(FeatureSet_Utf8Validation || (FeatureSet_Utf8Validation = {}));
-var FeatureSet_MessageEncoding;
-(function(FeatureSet_MessageEncoding2) {
-  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["MESSAGE_ENCODING_UNKNOWN"] = 0] = "MESSAGE_ENCODING_UNKNOWN";
-  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["LENGTH_PREFIXED"] = 1] = "LENGTH_PREFIXED";
-  FeatureSet_MessageEncoding2[FeatureSet_MessageEncoding2["DELIMITED"] = 2] = "DELIMITED";
-})(FeatureSet_MessageEncoding || (FeatureSet_MessageEncoding = {}));
-var FeatureSet_JsonFormat;
-(function(FeatureSet_JsonFormat2) {
-  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["JSON_FORMAT_UNKNOWN"] = 0] = "JSON_FORMAT_UNKNOWN";
-  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["ALLOW"] = 1] = "ALLOW";
-  FeatureSet_JsonFormat2[FeatureSet_JsonFormat2["LEGACY_BEST_EFFORT"] = 2] = "LEGACY_BEST_EFFORT";
-})(FeatureSet_JsonFormat || (FeatureSet_JsonFormat = {}));
-var FeatureSet_EnforceNamingStyle;
-(function(FeatureSet_EnforceNamingStyle2) {
-  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["ENFORCE_NAMING_STYLE_UNKNOWN"] = 0] = "ENFORCE_NAMING_STYLE_UNKNOWN";
-  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE2024"] = 1] = "STYLE2024";
-  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE_LEGACY"] = 2] = "STYLE_LEGACY";
-  FeatureSet_EnforceNamingStyle2[FeatureSet_EnforceNamingStyle2["STYLE2026"] = 3] = "STYLE2026";
-})(FeatureSet_EnforceNamingStyle || (FeatureSet_EnforceNamingStyle = {}));
-var GeneratedCodeInfo_Annotation_Semantic;
-(function(GeneratedCodeInfo_Annotation_Semantic2) {
-  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["NONE"] = 0] = "NONE";
-  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["SET"] = 1] = "SET";
-  GeneratedCodeInfo_Annotation_Semantic2[GeneratedCodeInfo_Annotation_Semantic2["ALIAS"] = 2] = "ALIAS";
-})(GeneratedCodeInfo_Annotation_Semantic || (GeneratedCodeInfo_Annotation_Semantic = {}));
-var Edition;
-(function(Edition2) {
-  Edition2[Edition2["EDITION_UNKNOWN"] = 0] = "EDITION_UNKNOWN";
-  Edition2[Edition2["EDITION_LEGACY"] = 900] = "EDITION_LEGACY";
-  Edition2[Edition2["EDITION_PROTO2"] = 998] = "EDITION_PROTO2";
-  Edition2[Edition2["EDITION_PROTO3"] = 999] = "EDITION_PROTO3";
-  Edition2[Edition2["EDITION_2023"] = 1e3] = "EDITION_2023";
-  Edition2[Edition2["EDITION_2024"] = 1001] = "EDITION_2024";
-  Edition2[Edition2["EDITION_2026"] = 1002] = "EDITION_2026";
-  Edition2[Edition2["EDITION_UNSTABLE"] = 9999] = "EDITION_UNSTABLE";
-  Edition2[Edition2["EDITION_1_TEST_ONLY"] = 1] = "EDITION_1_TEST_ONLY";
-  Edition2[Edition2["EDITION_2_TEST_ONLY"] = 2] = "EDITION_2_TEST_ONLY";
-  Edition2[Edition2["EDITION_99997_TEST_ONLY"] = 99997] = "EDITION_99997_TEST_ONLY";
-  Edition2[Edition2["EDITION_99998_TEST_ONLY"] = 99998] = "EDITION_99998_TEST_ONLY";
-  Edition2[Edition2["EDITION_99999_TEST_ONLY"] = 99999] = "EDITION_99999_TEST_ONLY";
-  Edition2[Edition2["EDITION_MAX"] = 2147483647] = "EDITION_MAX";
-})(Edition || (Edition = {}));
-var SymbolVisibility;
-(function(SymbolVisibility2) {
-  SymbolVisibility2[SymbolVisibility2["VISIBILITY_UNSET"] = 0] = "VISIBILITY_UNSET";
-  SymbolVisibility2[SymbolVisibility2["VISIBILITY_LOCAL"] = 1] = "VISIBILITY_LOCAL";
-  SymbolVisibility2[SymbolVisibility2["VISIBILITY_EXPORT"] = 2] = "VISIBILITY_EXPORT";
-})(SymbolVisibility || (SymbolVisibility = {}));
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/from-binary.js
-function makeReadContext(options2) {
-  return Object.assign(Object.assign({ readUnknownFields: true, recursionLimit: 100 }, options2), { depth: 0 });
-}
-function fromBinary(schema2, bytes, options2) {
-  const message = create(schema2);
-  compiledReader(schema2).read(message, new BinaryReader(bytes), makeReadContext(options2), bytes.byteLength);
-  return message;
-}
-var compiledReaders = /* @__PURE__ */ new WeakMap();
-function compiledReader(desc) {
-  let compiled = compiledReaders.get(desc);
-  if (compiled === void 0) {
-    compiled = compileMessage(desc);
-  }
-  return compiled;
-}
-function compileMessage(desc) {
-  const descString = String(desc);
-  const fieldReaders = /* @__PURE__ */ new Map();
-  const compiled = {
-    read: compileMessageReader(descString, fieldReaders),
-    readGroup: compileGroupReader(descString, fieldReaders)
-  };
-  compiledReaders.set(desc, compiled);
-  for (const field of desc.fields) {
-    fieldReaders.set(field.number, compileFieldReader(field));
-  }
-  return compiled;
-}
-function compileMessageReader(descString, fieldReaders) {
-  return (message, reader2, ctx, length) => {
-    var _a5;
-    if (++ctx.depth > ctx.recursionLimit) {
-      throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
-    }
-    const end2 = reader2.pos + length;
-    const unknownFields = (_a5 = message.$unknown) !== null && _a5 !== void 0 ? _a5 : [];
-    while (reader2.pos < end2) {
-      const [fieldNo, wireType] = reader2.tag();
-      const fieldReader = fieldReaders.get(fieldNo);
-      if (fieldReader === void 0) {
-        const data = reader2.skip(wireType, fieldNo, ctx.recursionLimit - ctx.depth);
-        if (ctx.readUnknownFields) {
-          unknownFields.push({ no: fieldNo, wireType, data });
-        }
-        continue;
-      }
-      fieldReader(message, reader2, ctx, wireType);
-    }
-    if (unknownFields.length > 0) {
-      message.$unknown = unknownFields;
-    }
-    ctx.depth--;
-  };
-}
-function compileGroupReader(descString, fieldReaders) {
-  return (message, reader2, ctx, fieldNo) => {
-    var _a5;
-    if (++ctx.depth > ctx.recursionLimit) {
-      throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
-    }
-    let recordFieldNo;
-    let wireType;
-    const unknownFields = (_a5 = message.$unknown) !== null && _a5 !== void 0 ? _a5 : [];
-    while (reader2.pos < reader2.len) {
-      [recordFieldNo, wireType] = reader2.tag();
-      if (wireType == WireType.EndGroup) {
-        break;
-      }
-      const fieldReader = fieldReaders.get(recordFieldNo);
-      if (fieldReader === void 0) {
-        const data = reader2.skip(wireType, recordFieldNo, ctx.recursionLimit - ctx.depth);
-        if (ctx.readUnknownFields) {
-          unknownFields.push({ no: recordFieldNo, wireType, data });
-        }
-        continue;
-      }
-      fieldReader(message, reader2, ctx, wireType);
-    }
-    if (wireType != WireType.EndGroup || recordFieldNo !== fieldNo) {
-      throw new Error("invalid end group tag");
-    }
-    if (unknownFields.length > 0) {
-      message.$unknown = unknownFields;
-    }
-    ctx.depth--;
-  };
-}
-function readField(message, reader2, field, wireType, ctx) {
-  compileFieldReader(field)(message[unsafeLocal], reader2, ctx, wireType);
-}
-function compileFieldReader(field) {
-  switch (field.fieldKind) {
-    case "scalar":
-      return compileScalarFieldReader(field);
-    case "enum":
-      return compileEnumFieldReader(field);
-    case "message":
-      return compileMessageFieldReader(field);
-    case "list":
-      return compileListFieldReader(field);
-    case "map":
-      return compileMapFieldReader(field);
-  }
-}
-function compileScalarFieldReader(field) {
-  const readScalar = compileScalarReader(field.scalar, field.utf8Validation, field.longAsString);
-  const localName2 = field.localName;
-  if (field.oneof) {
-    const oneofLocalName = field.oneof.localName;
-    return (message, reader2) => {
-      message[oneofLocalName] = {
-        case: localName2,
-        value: readScalar(reader2)
-      };
-    };
-  }
-  return (message, reader2) => {
-    message[localName2] = readScalar(reader2);
-  };
-}
-function compileEnumFieldReader(field) {
-  var _a5;
-  const localName2 = field.localName;
-  const oneofLocalName = (_a5 = field.oneof) === null || _a5 === void 0 ? void 0 : _a5.localName;
-  if (field.enum.open) {
-    if (oneofLocalName !== void 0) {
-      return (message, reader2) => {
-        message[oneofLocalName] = { case: localName2, value: reader2.int32() };
-      };
-    }
-    return (message, reader2) => {
-      message[localName2] = reader2.int32();
-    };
-  }
-  const values = field.enum.values;
-  const fieldNo = field.number;
-  return (message, reader2, ctx, wireType) => {
-    var _a6;
-    const val = reader2.int32();
-    if (values.some((v) => v.number === val)) {
-      if (oneofLocalName !== void 0) {
-        message[oneofLocalName] = { case: localName2, value: val };
-      } else {
-        message[localName2] = val;
-      }
-    } else if (ctx.readUnknownFields) {
-      const bytes = [];
-      varint32write(val, bytes);
-      const unknownFields = (_a6 = message.$unknown) !== null && _a6 !== void 0 ? _a6 : [];
-      unknownFields.push({
-        no: fieldNo,
-        wireType,
-        data: new Uint8Array(bytes)
-      });
-      message.$unknown = unknownFields;
-    }
-  };
-}
-function compileMessageFieldReader(field) {
-  const localName2 = field.localName;
-  const { toMessage, toLocal } = localMessageMapper(field);
-  const readChild = compileChildReader(field);
-  if (field.oneof) {
-    const oneofLocalName = field.oneof.localName;
-    return (message, reader2, ctx) => {
-      const oneof = message[oneofLocalName];
-      const child4 = toMessage(oneof.case === localName2 ? oneof.value : void 0);
-      readChild(child4, reader2, ctx);
-      message[oneofLocalName] = { case: localName2, value: toLocal(child4) };
-    };
-  }
-  return (message, reader2, ctx) => {
-    const child4 = toMessage(message[localName2]);
-    readChild(child4, reader2, ctx);
-    message[localName2] = toLocal(child4);
-  };
-}
-function compileChildReader(field) {
-  const compiledChild = compiledReader(field.message);
-  if (field.delimitedEncoding) {
-    const fieldNo = field.number;
-    return (child4, reader2, ctx) => compiledChild.readGroup(child4, reader2, ctx, fieldNo);
-  }
-  return (child4, reader2, ctx) => compiledChild.read(child4, reader2, ctx, reader2.uint32());
-}
-function compileListFieldReader(field) {
-  const localName2 = field.localName;
-  if (field.listKind == "message") {
-    const { toMessage, toLocal } = localMessageMapper(field);
-    const readChild = compileChildReader(field);
-    return (message, reader2, ctx) => {
-      const child4 = toMessage(void 0);
-      readChild(child4, reader2, ctx);
-      message[localName2].push(toLocal(child4));
-    };
-  }
-  const scalarType = field.listKind == "enum" ? ScalarType.INT32 : field.scalar;
-  const longAsString = field.listKind == "scalar" ? field.longAsString : false;
-  const readScalar = compileScalarReader(scalarType, field.utf8Validation, longAsString);
-  const packedPossible = scalarType != ScalarType.STRING && scalarType != ScalarType.BYTES;
-  return (message, reader2, ctx, wireType) => {
-    const items2 = message[localName2];
-    if (wireType == WireType.LengthDelimited && packedPossible) {
-      const end2 = reader2.uint32() + reader2.pos;
-      while (reader2.pos < end2) {
-        items2.push(readScalar(reader2));
-      }
-    } else {
-      items2.push(readScalar(reader2));
-    }
-  };
-}
-function compileMapFieldReader(field) {
-  const localName2 = field.localName;
-  const readKey = compileScalarReader(field.mapKey, field.utf8Validation, false);
-  const keyZero = scalarZeroValue(field.mapKey, false);
-  let readValue;
-  let valueDefault;
-  switch (field.mapKind) {
-    case "scalar": {
-      const scalar4 = field.scalar;
-      const readScalar = compileScalarReader(scalar4, field.utf8Validation, false);
-      readValue = (reader2) => readScalar(reader2);
-      if (scalar4 == ScalarType.BYTES) {
-        valueDefault = () => new Uint8Array(0);
-      } else {
-        const zero = scalarZeroValue(scalar4, false);
-        valueDefault = () => zero;
-      }
-      break;
-    }
-    case "enum": {
-      const zero = field.enum.values[0].number;
-      readValue = (reader2) => reader2.int32();
-      valueDefault = () => zero;
-      break;
-    }
-    case "message": {
-      const { toMessage, toLocal } = localMessageMapper(field);
-      const readChild = compiledReader(field.message).read;
-      readValue = (reader2, ctx, existing) => {
-        const child4 = toMessage(existing);
-        readChild(child4, reader2, ctx, reader2.uint32());
-        return toLocal(child4);
-      };
-      valueDefault = () => toLocal(toMessage(void 0));
-      break;
-    }
-  }
-  return (message, reader2, ctx) => {
-    const record12 = message[localName2];
-    let key;
-    let val;
-    const len = reader2.uint32();
-    const end2 = reader2.pos + len;
-    while (reader2.pos < end2) {
-      const [fieldNo, wireType] = reader2.tag();
-      switch (fieldNo) {
-        case 1:
-          key = readKey(reader2);
-          break;
-        case 2:
-          val = readValue(reader2, ctx, val);
-          break;
-        default:
-          reader2.skip(wireType, fieldNo, ctx.recursionLimit - ctx.depth);
-      }
-    }
-    if (key === void 0) {
-      key = keyZero;
-    }
-    if (val === void 0) {
-      val = valueDefault();
-    }
-    setOwn(record12, key, val);
-  };
-}
-function compileScalarReader(type, utf8Validation, longAsString) {
-  switch (type) {
-    case ScalarType.STRING:
-      return (reader2) => reader2.string(utf8Validation);
-    case ScalarType.BOOL:
-      return (reader2) => reader2.bool();
-    case ScalarType.DOUBLE:
-      return (reader2) => reader2.double();
-    case ScalarType.FLOAT:
-      return (reader2) => reader2.float();
-    case ScalarType.INT32:
-      return (reader2) => reader2.int32();
-    case ScalarType.INT64:
-      if (longAsString) {
-        return (reader2) => String(reader2.int64());
-      }
-      return (reader2) => reader2.int64();
-    case ScalarType.UINT64:
-      if (longAsString) {
-        return (reader2) => String(reader2.uint64());
-      }
-      return (reader2) => reader2.uint64();
-    case ScalarType.FIXED64:
-      if (longAsString) {
-        return (reader2) => String(reader2.fixed64());
-      }
-      return (reader2) => reader2.fixed64();
-    case ScalarType.BYTES:
-      return (reader2) => reader2.bytes();
-    case ScalarType.FIXED32:
-      return (reader2) => reader2.fixed32();
-    case ScalarType.SFIXED32:
-      return (reader2) => reader2.sfixed32();
-    case ScalarType.SFIXED64:
-      if (longAsString) {
-        return (reader2) => String(reader2.sfixed64());
-      }
-      return (reader2) => reader2.sfixed64();
-    case ScalarType.SINT64:
-      if (longAsString) {
-        return (reader2) => String(reader2.sint64());
-      }
-      return (reader2) => reader2.sint64();
-    case ScalarType.UINT32:
-      return (reader2) => reader2.uint32();
-    case ScalarType.SINT32:
-      return (reader2) => reader2.sint32();
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/file.js
-function fileDesc(b64, imports) {
-  var _a5;
-  const root = fromBinary(FileDescriptorProtoSchema, base64Decode(b64));
-  root.messageType.forEach(restoreJsonNames);
-  root.dependency = (_a5 = imports === null || imports === void 0 ? void 0 : imports.map((f) => f.proto.name)) !== null && _a5 !== void 0 ? _a5 : [];
-  const reg = createEmbeddedFileRegistry(root, (protoFileName) => imports === null || imports === void 0 ? void 0 : imports.find((f) => f.proto.name === protoFileName));
-  return reg.getFile(root.name);
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/any_pb.js
-var file_google_protobuf_any = /* @__PURE__ */ fileDesc("Chlnb29nbGUvcHJvdG9idWYvYW55LnByb3RvEg9nb29nbGUucHJvdG9idWYiJgoDQW55EhAKCHR5cGVfdXJsGAEgASgJEg0KBXZhbHVlGAIgASgMQnYKE2NvbS5nb29nbGUucHJvdG9idWZCCEFueVByb3RvUAFaLGdvb2dsZS5nb2xhbmcub3JnL3Byb3RvYnVmL3R5cGVzL2tub3duL2FueXBiogIDR1BCqgIeR29vZ2xlLlByb3RvYnVmLldlbGxLbm93blR5cGVzYgZwcm90bzM");
-var AnySchema = /* @__PURE__ */ messageDesc(file_google_protobuf_any, 0);
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/to-binary.js
-var IMPLICIT4 = 2;
-var LEGACY_REQUIRED2 = 3;
-var writeDefaults = {
-  writeUnknownFields: true
-};
-function makeWriteOptions(options2) {
-  return options2 ? Object.assign(Object.assign({}, writeDefaults), options2) : writeDefaults;
-}
-function toBinary(schema2, message, options2) {
-  const writer2 = new BinaryWriter();
-  compiledWriter(schema2)(writer2, makeWriteOptions(options2), message);
-  return writer2.finish();
-}
-var compiledWriters = /* @__PURE__ */ new WeakMap();
-function compiledWriter(desc) {
-  let compiled = compiledWriters.get(desc);
-  if (compiled === void 0) {
-    compiled = compileMessage2(desc);
-  }
-  return compiled;
-}
-function compileMessage2(desc) {
-  const typeName = desc.typeName;
-  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
-  const foreignField = sortedFields[0];
-  const fieldWriters = [];
-  const compiled = (writer2, opts, message) => {
-    if (message.$typeName !== typeName && foreignField !== void 0) {
-      throw new FieldError(foreignField, `cannot use ${foreignField} with message ${message.$typeName}`, "ForeignFieldError");
-    }
-    for (let i3 = 0; i3 < fieldWriters.length; i3++) {
-      fieldWriters[i3](writer2, opts, message);
-    }
-    const unknown2 = message.$unknown;
-    if (unknown2 !== void 0 && opts.writeUnknownFields) {
-      for (let i3 = 0; i3 < unknown2.length; i3++) {
-        const { no, wireType, data } = unknown2[i3];
-        writer2.tag(no, wireType).raw(data);
-      }
-    }
-  };
-  compiledWriters.set(desc, compiled);
-  for (const field of sortedFields) {
-    fieldWriters.push(compileField(field));
-  }
-  return compiled;
-}
-function compileField(field) {
-  switch (field.fieldKind) {
-    case "message":
-    case "scalar":
-    case "enum":
-      return compileSingularField(field);
-    case "list":
-      return compileListField(field);
-    case "map":
-      return compileMapField(field);
-  }
-}
-function compileSingularField(field) {
-  const writeValue = compileSingularValue(field);
-  const localName2 = field.localName;
-  if (field.oneof) {
-    const oneofLocalName = field.oneof.localName;
-    return (writer2, opts, message) => {
-      const oneof = message[oneofLocalName];
-      if (oneof.case === localName2) {
-        writeValue(writer2, opts, oneof.value);
-      }
-    };
-  }
-  if (field.presence != IMPLICIT4) {
-    const requiredError = field.presence == LEGACY_REQUIRED2 ? `cannot encode ${field} to binary: required field not set` : void 0;
-    return (writer2, opts, message) => {
-      const value = message[localName2];
-      if (value !== void 0 && Object.prototype.hasOwnProperty.call(message, localName2)) {
-        writeValue(writer2, opts, value);
-      } else if (requiredError !== void 0) {
-        throw new Error(requiredError);
-      }
-    };
-  }
-  if (field.fieldKind == "enum") {
-    const zero = field.enum.values[0].number;
-    return (writer2, opts, message) => {
-      const value = message[localName2];
-      if (value !== zero) {
-        writeValue(writer2, opts, value);
-      }
-    };
-  }
-  switch (field.scalar) {
-    case ScalarType.BOOL:
-      return (writer2, opts, message) => {
-        const value = message[localName2];
-        if (value !== false) {
-          writeValue(writer2, opts, value);
-        }
-      };
-    case ScalarType.STRING:
-      return (writer2, opts, message) => {
-        const value = message[localName2];
-        if (value !== "") {
-          writeValue(writer2, opts, value);
-        }
-      };
-    case ScalarType.BYTES:
-      return (writer2, opts, message) => {
-        const value = message[localName2];
-        if (!(value instanceof Uint8Array) || value.byteLength > 0) {
-          writeValue(writer2, opts, value);
-        }
-      };
-    case ScalarType.DOUBLE:
-    case ScalarType.FLOAT:
-      return (writer2, opts, message) => {
-        const value = message[localName2];
-        if (!Object.is(value, 0)) {
-          writeValue(writer2, opts, value);
-        }
-      };
-    default:
-      return (writer2, opts, message) => {
-        const value = message[localName2];
-        if (value != 0) {
-          writeValue(writer2, opts, value);
-        }
-      };
-  }
-}
-function compileSingularValue(field) {
-  switch (field.fieldKind) {
-    case "message": {
-      const { toMessage } = localMessageMapper(field);
-      const writeChild = compileChildWriter(field);
-      return (writer2, opts, value) => {
-        writeChild(writer2, opts, toMessage(value));
-      };
-    }
-    case "scalar":
-    case "enum": {
-      const scalarType = field.fieldKind == "enum" ? ScalarType.INT32 : field.scalar;
-      const fieldNo = field.number;
-      const wireType = writeTypeOfScalar(scalarType);
-      const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
-      return (writer2, opts, value) => {
-        writer2.tag(fieldNo, wireType);
-        writeScalar(writer2, value);
-      };
-    }
-  }
-}
-function compileListField(field) {
-  const localName2 = field.localName;
-  const fieldNo = field.number;
-  switch (field.listKind) {
-    case "message": {
-      const { toMessage } = localMessageMapper(field);
-      const writeChild = compileChildWriter(field);
-      return (writer2, opts, message) => {
-        const items2 = message[localName2];
-        for (let i3 = 0; i3 < items2.length; i3++) {
-          writeChild(writer2, opts, toMessage(items2[i3]));
-        }
-      };
-    }
-    case "scalar":
-    case "enum": {
-      const scalarType = field.listKind == "enum" ? ScalarType.INT32 : field.scalar;
-      const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
-      if (field.packed) {
-        return (writer2, opts, message) => {
-          const items2 = message[localName2];
-          if (items2.length == 0) {
-            return;
-          }
-          writer2.tag(fieldNo, WireType.LengthDelimited).fork();
-          for (let i3 = 0; i3 < items2.length; i3++) {
-            writeScalar(writer2, items2[i3]);
-          }
-          writer2.join();
-        };
-      }
-      const wireType = writeTypeOfScalar(scalarType);
-      return (writer2, opts, message) => {
-        const items2 = message[localName2];
-        for (let i3 = 0; i3 < items2.length; i3++) {
-          writer2.tag(fieldNo, wireType);
-          writeScalar(writer2, items2[i3]);
-        }
-      };
-    }
-  }
-}
-function compileMapField(field) {
-  const localName2 = field.localName;
-  const fieldNo = field.number;
-  const writeKey = compileMapKey(field);
-  if (field.mapKind == "message") {
-    const { toMessage } = localMessageMapper(field);
-    const writeMessage = compiledWriter(field.message);
-    return (writer2, opts, message) => {
-      const record12 = message[localName2];
-      const keys = Object.keys(record12);
-      for (let i3 = 0; i3 < keys.length; i3++) {
-        const key = keys[i3];
-        writer2.tag(fieldNo, WireType.LengthDelimited).fork();
-        writeKey(writer2, key);
-        writer2.tag(2, WireType.LengthDelimited).fork();
-        writeMessage(writer2, opts, toMessage(record12[key]));
-        writer2.join();
-        writer2.join();
-      }
-    };
-  }
-  const scalarType = field.mapKind == "enum" ? ScalarType.INT32 : field.scalar;
-  const valueWireType = writeTypeOfScalar(scalarType);
-  const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
-  return (writer2, opts, message) => {
-    const record12 = message[localName2];
-    const keys = Object.keys(record12);
-    for (let i3 = 0; i3 < keys.length; i3++) {
-      const key = keys[i3];
-      writer2.tag(fieldNo, WireType.LengthDelimited).fork();
-      writeKey(writer2, key);
-      writer2.tag(2, valueWireType);
-      writeScalar(writer2, record12[key]);
-      writer2.join();
-    }
-  };
-}
-function compileMapKey(field) {
-  const wireType = writeTypeOfScalar(field.mapKey);
-  const writeScalar = compileScalarValue(field.mapKey, field.parent.typeName, field.name);
-  const convertKey = compileMapKeyConverter(field.mapKey);
-  return (writer2, key) => {
-    writer2.tag(1, wireType);
-    writeScalar(writer2, convertKey(key));
-  };
-}
-function compileMapKeyConverter(type) {
-  switch (type) {
-    case ScalarType.STRING:
-      return (key) => key;
-    case ScalarType.BOOL:
-      return (key) => key === "true" ? true : key === "false" ? false : key;
-    case ScalarType.UINT64:
-    case ScalarType.FIXED64:
-      return (key) => {
-        try {
-          return protoInt64.uParse(key);
-        } catch (_a5) {
-          return key;
-        }
-      };
-    case ScalarType.INT64:
-    case ScalarType.SFIXED64:
-    case ScalarType.SINT64:
-      return (key) => {
-        try {
-          return protoInt64.parse(key);
-        } catch (_a5) {
-          return key;
-        }
-      };
-    default:
-      return (key) => {
-        const n = Number.parseInt(key);
-        return Number.isFinite(n) ? n : key;
-      };
-  }
-}
-function compileScalarValue(type, messageName, fieldName) {
-  const writeScalar = compileScalarWrite(type);
-  return (writer2, value) => {
-    try {
-      writeScalar(writer2, value);
-    } catch (e) {
-      if (e instanceof Error) {
-        throw new Error(`cannot encode field ${messageName}.${fieldName} to binary: ${e.message}`);
-      }
-      throw e;
-    }
-  };
-}
-function compileScalarWrite(type) {
-  switch (type) {
-    case ScalarType.STRING:
-      return (writer2, value) => writer2.string(value);
-    case ScalarType.BOOL:
-      return (writer2, value) => writer2.bool(value);
-    case ScalarType.DOUBLE:
-      return (writer2, value) => writer2.double(value);
-    case ScalarType.FLOAT:
-      return (writer2, value) => writer2.float(value);
-    case ScalarType.INT32:
-      return (writer2, value) => writer2.int32(value);
-    case ScalarType.INT64:
-      return (writer2, value) => writer2.int64(value);
-    case ScalarType.UINT64:
-      return (writer2, value) => writer2.uint64(value);
-    case ScalarType.FIXED64:
-      return (writer2, value) => writer2.fixed64(value);
-    case ScalarType.BYTES:
-      return (writer2, value) => writer2.bytes(value);
-    case ScalarType.FIXED32:
-      return (writer2, value) => writer2.fixed32(value);
-    case ScalarType.SFIXED32:
-      return (writer2, value) => writer2.sfixed32(value);
-    case ScalarType.SFIXED64:
-      return (writer2, value) => writer2.sfixed64(value);
-    case ScalarType.SINT64:
-      return (writer2, value) => writer2.sint64(value);
-    case ScalarType.UINT32:
-      return (writer2, value) => writer2.uint32(value);
-    case ScalarType.SINT32:
-      return (writer2, value) => writer2.sint32(value);
-  }
-}
-function writeField(writer2, opts, msg, field) {
-  compileField(field)(writer2, opts, msg[unsafeLocal]);
-}
-function compileChildWriter(field) {
-  const fieldNo = field.number;
-  const writeMessage = compiledWriter(field.message);
-  if (field.delimitedEncoding) {
-    return (writer2, opts, child4) => {
-      writer2.tag(fieldNo, WireType.StartGroup);
-      writeMessage(writer2, opts, child4);
-      writer2.tag(fieldNo, WireType.EndGroup);
-    };
-  }
-  return (writer2, opts, child4) => {
-    writer2.tag(fieldNo, WireType.LengthDelimited).fork();
-    writeMessage(writer2, opts, child4);
-    writer2.join();
-  };
-}
-function writeTypeOfScalar(type) {
-  switch (type) {
-    case ScalarType.BYTES:
-    case ScalarType.STRING:
-      return WireType.LengthDelimited;
-    case ScalarType.DOUBLE:
-    case ScalarType.FIXED64:
-    case ScalarType.SFIXED64:
-      return WireType.Bit64;
-    case ScalarType.FIXED32:
-    case ScalarType.SFIXED32:
-    case ScalarType.FLOAT:
-      return WireType.Bit32;
-    default:
-      return WireType.Varint;
-  }
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/any.js
-function anyPack(schema2, message, into) {
-  let ret = false;
-  if (!into) {
-    into = create(AnySchema);
-    ret = true;
-  }
-  into.value = toBinary(schema2, message);
-  into.typeUrl = typeNameToUrl(message.$typeName);
-  return ret ? into : void 0;
-}
-function anyIs(any2, descOrTypeName) {
-  if (any2.typeUrl === "") {
-    return false;
-  }
-  const want = typeof descOrTypeName == "string" ? descOrTypeName : descOrTypeName.typeName;
-  const got = typeUrlToName(any2.typeUrl);
-  return want === got;
-}
-function anyUnpack(any2, registryOrMessageDesc) {
-  if (any2.typeUrl === "") {
-    return void 0;
-  }
-  const desc = registryOrMessageDesc.kind == "message" ? registryOrMessageDesc : registryOrMessageDesc.getMessage(typeUrlToName(any2.typeUrl));
-  if (!desc || !anyIs(any2, desc)) {
-    return void 0;
-  }
-  return fromBinary(desc, any2.value);
-}
-function typeNameToUrl(name) {
-  return `type.googleapis.com/${name}`;
-}
-function typeUrlToName(url2) {
-  const slash = url2.lastIndexOf("/");
-  const name = slash >= 0 ? url2.substring(slash + 1) : url2;
-  if (!name.length) {
-    throw new Error(`invalid type url: ${url2}`);
-  }
-  return name;
-}
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/struct_pb.js
-var file_google_protobuf_struct = /* @__PURE__ */ fileDesc("Chxnb29nbGUvcHJvdG9idWYvc3RydWN0LnByb3RvEg9nb29nbGUucHJvdG9idWYihAEKBlN0cnVjdBIzCgZmaWVsZHMYASADKAsyIy5nb29nbGUucHJvdG9idWYuU3RydWN0LkZpZWxkc0VudHJ5GkUKC0ZpZWxkc0VudHJ5EgsKA2tleRgBIAEoCRIlCgV2YWx1ZRgCIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZToCOAEi6gEKBVZhbHVlEjAKCm51bGxfdmFsdWUYASABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSAASFgoMbnVtYmVyX3ZhbHVlGAIgASgBSAASFgoMc3RyaW5nX3ZhbHVlGAMgASgJSAASFAoKYm9vbF92YWx1ZRgEIAEoCEgAEi8KDHN0cnVjdF92YWx1ZRgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIABIwCgpsaXN0X3ZhbHVlGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZUgAQgYKBGtpbmQiMwoJTGlzdFZhbHVlEiYKBnZhbHVlcxgBIAMoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSobCglOdWxsVmFsdWUSDgoKTlVMTF9WQUxVRRAAQn8KE2NvbS5nb29nbGUucHJvdG9idWZCC1N0cnVjdFByb3RvUAFaL2dvb2dsZS5nb2xhbmcub3JnL3Byb3RvYnVmL3R5cGVzL2tub3duL3N0cnVjdHBi+AEBogIDR1BCqgIeR29vZ2xlLlByb3RvYnVmLldlbGxLbm93blR5cGVzYgZwcm90bzM");
-var StructSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 0);
-var ValueSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 1);
-var ListValueSchema = /* @__PURE__ */ messageDesc(file_google_protobuf_struct, 2);
-var NullValue;
-(function(NullValue2) {
-  NullValue2[NullValue2["NULL_VALUE"] = 0] = "NULL_VALUE";
-})(NullValue || (NullValue = {}));
 
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/extensions.js
 function getExtension(message, extension, options2) {
@@ -34918,11 +35375,11 @@ function fieldMaskFromJson(fieldMask, json2) {
   if (json2 === "") {
     return;
   }
-  fieldMask.paths = json2.split(",").map((path3) => {
-    if (path3.includes("_")) {
+  fieldMask.paths = json2.split(",").map((path2) => {
+    if (path2.includes("_")) {
       throw new Error(`cannot decode message ${fieldMask.$typeName} from JSON: path names must be lowerCamelCase`);
     }
-    return protoSnakeCase(path3);
+    return protoSnakeCase(path2);
   });
 }
 function structFromJson(struct, json2, ctx) {
@@ -34980,70 +35437,6 @@ function listValueFromJson(listValue, json2, ctx) {
     listValue.values.push(value);
   }
 }
-
-// ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/service.js
-function serviceDesc(file2, path3, ...paths2) {
-  if (paths2.length > 0) {
-    throw new Error();
-  }
-  return file2.services[path3];
-}
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_scene_pb.js
-var file_luming_studio_v1_whiteboard_scene = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2NlbmUucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi+wEKCkJvYXJkU2NlbmUSEAoIYm9hcmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSGwoOYm9hcmRfcmV2aXNpb24YAyABKARIAIgBARIxCgdvYmplY3RzGAQgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRItCgZhY2Nlc3MYBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQWNjZXNzEjoKDWN1c3RvbV9jb2xvcnMYBiABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3VzdG9tQ29sb3JzQhEKD19ib2FyZF9yZXZpc2lvbiIjChFCb2FyZEN1c3RvbUNvbG9ycxIOCgZjb2xvcnMYASADKAkiMAoLQm9hcmRBY2Nlc3MSEAoIY2FuX2VkaXQYASABKAgSDwoHdHJhc2hlZBgCIAEoCCLJBAoOT2JqZWN0TWV0YWRhdGESEQoJb2JqZWN0X2lkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSLAoIZ2VvbWV0cnkYBCABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eh0KEGdlb21ldHJ5X3ZlcnNpb24YBSABKARIAYgBARIcCg9wYXlsb2FkX3ZlcnNpb24YBiABKARIAogBARIOCgZsb2NrZWQYByABKAgSFgoJcGFyZW50X2lkGAggASgJSAOIAQESFQoIZ3JvdXBfaWQYCSABKAlIBIgBARI2CgphcHBlYXJhbmNlGAogASgLMiIubHVtaW5nLnN0dWRpby52MS5PYmplY3RBcHBlYXJhbmNlEjAKBXNoYXBlGAsgASgLMh8ubHVtaW5nLnN0dWRpby52MS5TaGFwZUdlb21ldHJ5SAASNAoHc2VjdGlvbhgMIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2VjdGlvbkdlb21ldHJ5SAASLAoDaW5rGA0gASgLMh0ubHVtaW5nLnN0dWRpby52MS5JbmtHZW9tZXRyeUgAEjgKCWNvbm5lY3RvchgOIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yR2VvbWV0cnlIAEIRCg9nZW9tZXRyeV9kZXRhaWxCEwoRX2dlb21ldHJ5X3ZlcnNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkIMCgpfcGFyZW50X2lkQgsKCV9ncm91cF9pZCJRCghHZW9tZXRyeRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhAKCHJvdGF0aW9uGAUgASgBIh0KBVBvaW50EgkKAXgYASABKAESCQoBeRgCIAEoASKaAQoQT2JqZWN0QXBwZWFyYW5jZRIRCgRmaWxsGAEgASgJSACIAQESEwoGc3Ryb2tlGAIgASgJSAGIAQESGQoMc3Ryb2tlX3dpZHRoGAMgASgBSAKIAQESDgoGZGFzaGVkGAQgASgIEg4KBmhvbGxvdxgFIAEoCEIHCgVfZmlsbEIJCgdfc3Ryb2tlQg8KDV9zdHJva2Vfd2lkdGgiIAoNU2hhcGVHZW9tZXRyeRIPCgdvdXRsaW5lGAEgASgJIiYKD1NlY3Rpb25HZW9tZXRyeRITCgt0cmFuc3BhcmVudBgBIAEoCCIcCgtJbmtHZW9tZXRyeRINCgV3aWR0aBgBIAEoASLxAgoRQ29ubmVjdG9yR2VvbWV0cnkSMgoFc3RhcnQYASABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckVuZHBvaW50EjAKA2VuZBgCIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yRW5kcG9pbnQSJgoFYmVuZHMYAyADKAsyFy5sdW1pbmcuc3R1ZGlvLnYxLlBvaW50EjcKDnJlbGF0aXZlX2JlbmRzGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5SZWxhdGl2ZUJlbmRzEi0KDGxhYmVsX29mZnNldBgFIAEoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQSMwoKc3RhcnRfaGVhZBgGIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZBIxCghlbmRfaGVhZBgHIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZCJ2ChFDb25uZWN0b3JFbmRwb2ludBImCgVwb2ludBgBIAEoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQSOQoKYXR0YWNobWVudBgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yQXR0YWNobWVudCJXChNDb25uZWN0b3JBdHRhY2htZW50EhEKCW9iamVjdF9pZBgBIAEoCRItCgRwb3J0GAIgASgOMh8ubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JQb3J0IlAKDVJlbGF0aXZlQmVuZHMSLgoKZmlyc3RfYXhpcxgBIAEoDjIaLmx1bWluZy5zdHVkaW8udjEuQmVuZEF4aXMSDwoHb2Zmc2V0cxgCIAMoASqVAQoNQ29ubmVjdG9yUG9ydBIeChpDT05ORUNUT1JfUE9SVF9VTlNQRUNJRklFRBAAEhYKEkNPTk5FQ1RPUl9QT1JUX1RPUBABEhkKFUNPTk5FQ1RPUl9QT1JUX0JPVFRPTRACEhcKE0NPTk5FQ1RPUl9QT1JUX0xFRlQQAxIYChRDT05ORUNUT1JfUE9SVF9SSUdIVBAEKn0KDUNvbm5lY3RvckhlYWQSHgoaQ09OTkVDVE9SX0hFQURfVU5TUEVDSUZJRUQQABIXChNDT05ORUNUT1JfSEVBRF9OT05FEAESGAoUQ09OTkVDVE9SX0hFQURfQVJST1cQAhIZChVDT05ORUNUT1JfSEVBRF9DSVJDTEUQAypXCghCZW5kQXhpcxIZChVCRU5EX0FYSVNfVU5TUEVDSUZJRUQQABIYChRCRU5EX0FYSVNfSE9SSVpPTlRBTBABEhYKEkJFTkRfQVhJU19WRVJUSUNBTBACYgZwcm90bzM");
-var BoardSceneSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_scene, 0);
-var ObjectMetadataSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_scene, 3);
-var ConnectorPortSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 0);
-var ConnectorPort = /* @__PURE__ */ tsEnum(ConnectorPortSchema);
-var ConnectorHeadSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 1);
-var ConnectorHead = /* @__PURE__ */ tsEnum(ConnectorHeadSchema);
-var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_scene, 2);
-var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
-var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKdBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIzCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkQgIYAUgAEi0KBHRvZG8YBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QYXlsb2FkSAASLwoFdGFibGUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZEgAEi8KBWltYWdlGAcgASgLMh4ubHVtaW5nLnN0dWRpby52MS5JbWFnZVBheWxvYWRIABIvCgV2aWRlbxgIIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVmlkZW9QYXlsb2FkSAASLQoEbGluaxgJIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTGlua1BheWxvYWRIABIzCgdzdGlja2VyGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TdGlja2VyUGF5bG9hZEgAEisKA2luaxgLIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuSW5rUGF5bG9hZEgAEjcKCWV4dGVuc2lvbhgMIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXh0ZW5zaW9uUGF5bG9hZEgAEisKA3N2ZxgNIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuU3ZnUGF5bG9hZEgAQgYKBGJvZHlCEgoQX3BheWxvYWRfdmVyc2lvbiL1AQoLVGV4dFBheWxvYWQSDAoEdGV4dBgBIAEoCRISCgVjb2xvchgCIAEoCUgAiAEBEhgKC2ZvbnRfZmFtaWx5GAMgASgJSAGIAQESFgoJZm9udF9zaXplGAQgASgBSAKIAQESLgoFYWxpZ24YBSABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLlRleHRBbGlnbm1lbnQSEQoEYm9sZBgGIAEoCEgDiAEBEhMKBml0YWxpYxgHIAEoCEgEiAEBQggKBl9jb2xvckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljImkKD0RvY3VtZW50UGF5bG9hZBINCgV0aXRsZRgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoDRIvCgZibG9ja3MYAyADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkRvY3VtZW50QmxvY2siswEKDURvY3VtZW50QmxvY2sSEAoIYmxvY2tfaWQYASABKAkSDAoEdHlwZRgCIAEoCRImCgVwcm9wcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoHY29udGVudBgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIxCghjaGlsZHJlbhgFIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKlAQoMRW1iZWRQYXlsb2FkEhIKBXRpdGxlGAEgASgJSACIAQESEQoEaHRtbBgCIAEoCUgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgCiAEBEiUKBXN0YXRlGAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlOgIYAUIICgZfdGl0bGVCBwoFX2h0bWxCEgoQX3NvdXJjZV9yZXZpc2lvbiIcCgpTdmdQYXlsb2FkEg4KBnNvdXJjZRgBIAEoCSJHCgtUb2RvUGF5bG9hZBINCgV0aXRsZRgBIAEoCRIpCgVpdGVtcxgCIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0l0ZW0ibwoIVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg8KB2NoZWNrZWQYAyABKAgSMwoKc291cmNlX3JlZhgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuVG9kb1NvdXJjZVJlZiKuAQoNVG9kb1NvdXJjZVJlZhIVCghib2FyZF9pZBgBIAEoCUgAiAEBEhEKCW9iamVjdF9pZBgCIAEoCRIVCghibG9ja19pZBgDIAEoCUgBiAEBEhQKB2l0ZW1faWQYBCABKAlIAogBARIUCgd2ZXJzaW9uGAUgASgESAOIAQFCCwoJX2JvYXJkX2lkQgsKCV9ibG9ja19pZEIKCghfaXRlbV9pZEIKCghfdmVyc2lvbiJVCgxUYWJsZVBheWxvYWQSEQoEdGV4dBgBIAEoCUgAiAEBEikKBGdyaWQYAiABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlR3JpZEIHCgVfdGV4dCKNAQoJVGFibGVHcmlkEigKBHJvd3MYASADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUm93Eg8KB3Jvd19pZHMYAiADKAkSEgoKY29sdW1uX2lkcxgDIAMoCRIVCg1jb2x1bW5fd2lkdGhzGAQgAygBEhEKBGhlYWQYBSABKAhIAIgBAUIHCgVfaGVhZCI2CghUYWJsZVJvdxIqCgVjZWxscxgBIAMoCzIbLmx1bWluZy5zdHVkaW8udjEuVGFibGVDZWxsIn4KCVRhYmxlQ2VsbBIOCgR0ZXh0GAEgASgJSAASEAoGbnVtYmVyGAIgASgBSAASFAoKYm9vbF92YWx1ZRgDIAEoCEgAEjAKCm51bGxfdmFsdWUYBCABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSABCBwoFdmFsdWUiogEKDEltYWdlUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARIRCgRocmVmGAIgASgJSAGIAQESKQoEY3JvcBgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgEIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplQgYKBF9zcmNCBwoFX2hyZWYiLwoJSW1hZ2VDcm9wEgwKBHpvb20YASABKAESCQoBeBgCIAEoARIJCgF5GAMgASgBIioKCUltYWdlU2l6ZRINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0iSAoMVmlkZW9QYXlsb2FkEhAKA3NyYxgBIAEoCUgAiAEBEhMKBnBvc3RlchgCIAEoCUgBiAEBQgYKBF9zcmNCCQoHX3Bvc3RlciIpCgtMaW5rUGF5bG9hZBIRCgRocmVmGAEgASgJSACIAQFCBwoFX2hyZWYiXAoOU3RpY2tlclBheWxvYWQSFwoKc3RpY2tlcl9pZBgBIAEoCUgAiAEBEhUKCGZhbGxiYWNrGAIgASgJSAGIAQFCDQoLX3N0aWNrZXJfaWRCCwoJX2ZhbGxiYWNrIjUKCklua1BheWxvYWQSJwoGcG9pbnRzGAEgAygLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludCIzChBFeHRlbnNpb25QYXlsb2FkEhEKCXNjaGVtYV9pZBgBIAEoCRIMCgRkYXRhGAIgASgMKn0KDVRleHRBbGlnbm1lbnQSHgoaVEVYVF9BTElHTk1FTlRfVU5TUEVDSUZJRUQQABIXChNURVhUX0FMSUdOTUVOVF9MRUZUEAESGQoVVEVYVF9BTElHTk1FTlRfQ0VOVEVSEAISGAoUVEVYVF9BTElHTk1FTlRfUklHSFQQA2IGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
-var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
-var TextPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 1);
-var DocumentPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 2);
-var TablePayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 9);
-var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_payload, 0);
-var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
-var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKDAQoeR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCW9iamVjdF9pZBgCIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhYKFF9jb252ZXJzaW9uX3JldmlzaW9uIoUCCh9HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlEhEKCW9iamVjdF9pZBgBIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAIgASgESACIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAMgASgESAGIAQESHAoPc291cmNlX3JldmlzaW9uGAQgASgESAKIAQESLQoFZW1iZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkVtYmVkUGF5bG9hZDoCGAFCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24idQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhkKCHNjcmlwdGVkGAUgASgIQgIYAUgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkieAoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIEhQKDHN2Z19wcmV2aWV3cxgDIAEoCCJlChBTdmdQcmV2aWV3VGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRIcCg9wYXlsb2FkX3ZlcnNpb24YAiABKARIAIgBARIMCgRlZGdlGAMgASgNQhIKEF9wYXlsb2FkX3ZlcnNpb24iXgoVR2V0U3ZnUHJldmlld3NSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1ByZXZpZXdUYXJnZXQibAoKU3ZnUHJldmlldxIRCglvYmplY3RfaWQYASABKAkSHAoPcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQESDAoEZWRnZRgDIAEoDRILCgNwbmcYBCABKAxCEgoQX3BheWxvYWRfdmVyc2lvbiJzChZHZXRTdmdQcmV2aWV3c1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEi4KCHByZXZpZXdzGAIgAygLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQcmV2aWV3EhcKD3Byb2Nlc3NlZF9jb3VudBgDIAEoDSKAAQoYR2V0T2JqZWN0UGF5bG9hZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCm9iamVjdF9pZHMYAiADKAkSIwoWbWF4X3BheWxvYWRfanNvbl9ieXRlcxgDIAEoDUgAiAEBQhkKF19tYXhfcGF5bG9hZF9qc29uX2J5dGVzIoIBChlHZXRPYmplY3RQYXlsb2Fkc1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEjYKB3Jlc3VsdHMYAiADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRSZXN1bHQSGwoTZGVmZXJyZWRfb2JqZWN0X2lkcxgDIAMoCSKpAQoTT2JqZWN0UGF5bG9hZFJlc3VsdBIRCglvYmplY3RfaWQYASABKAkSMgoHcGF5bG9hZBgCIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZEgAEkEKC3VuYXZhaWxhYmxlGAMgASgLMioubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVIAEIICgZyZXN1bHQiXAoYT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlEkAKBnJlYXNvbhgBIAEoDjIwLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uIpUBChJNb3ZlT2JqZWN0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIqCgVkZWx0YRgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuTW92ZURlbHRhEi0KB3RhcmdldHMYBCADKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVUYXJnZXQiIwoJTW92ZURlbHRhEgoKAmR4GAEgASgBEgoKAmR5GAIgASgBImUKCk1vdmVUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEiYKGWV4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiJIChNNb3ZlT2JqZWN0c1Jlc3BvbnNlEjEKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0ItsBCg5Db21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjAKB2FwcGxpZWQYAyABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVBcHBsaWVkSAASMgoIY29uZmxpY3QYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdEgAEjIKCHJlamVjdGVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0ZWRIAEIJCgdvdXRjb21lInAKC01vdmVBcHBsaWVkEhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESMQoHb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGFCEQoPX2JvYXJkX3JldmlzaW9uIssBCgxNb3ZlQ29uZmxpY3QSNAoGcmVhc29uGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RSZWFzb24SGwoOYm9hcmRfcmV2aXNpb24YAiABKARIAIgBARI5Cg9jdXJyZW50X29iamVjdHMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhEhoKEm1pc3Npbmdfb2JqZWN0X2lkcxgEIAMoCUIRCg9fYm9hcmRfcmV2aXNpb24iRQoMTW92ZVJlamVjdGVkEjUKBnJlYXNvbhgBIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGlvblJlYXNvbiJAChhHZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSKfAQoZR2V0Q29tbWFuZFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJBChlDb21tYW5kUmVjZWlwdE5vdFJlY29yZGVkEhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkq9AEKEUJvYXJkRXhwb3J0Rm9ybWF0EiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0pTT04QARIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1NWRxACEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfUE5HEAMSHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MEAQSGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9aSVAQBRInCh9CT0FSRF9FWFBPUlRfRk9STUFUX0hUTUxfU09VUkNFEAYaAggBKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy9AUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRKDAQoXR2V0Q29udmVydGVkRW1iZWRTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbnZlcnRlZEVtYmVkU291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZSIDiAIBEmMKDkdldFN2Z1ByZXZpZXdzEicubHVtaW5nLnN0dWRpby52MS5HZXRTdmdQcmV2aWV3c1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkdldFN2Z1ByZXZpZXdzUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
-var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 20);
-var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 26);
-var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
-var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
-var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
-var BoardExportRejectionReason = /* @__PURE__ */ tsEnum(BoardExportRejectionReasonSchema);
-var ObjectPayloadUnavailableReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 2);
-var ObjectPayloadUnavailableReason = /* @__PURE__ */ tsEnum(ObjectPayloadUnavailableReasonSchema);
-var MoveConflictReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 3);
-var MoveConflictReason = /* @__PURE__ */ tsEnum(MoveConflictReasonSchema);
-var MoveRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 4);
-var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
-var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
-var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQitAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEj0KDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlQgIYAUgAEjsKC2VtYmVkX3N0YXRlGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TYXZlRW1iZWRTdGF0ZUICGAFIABI5CgdzdGlja2VyGAsgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZWxlY3RTdGlja2VyQ29udGVudEgAEjAKBGNyb3AYDCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNyb3BCb2FyZEltYWdlSAASLwoEbGluaxgNIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuU2F2ZUJvYXJkTGlua0gAEjIKCnN2Z19zb3VyY2UYDyABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1BheWxvYWRIABJHChRjb252ZXJ0X2VtYmVkX3RvX3N2ZxgQIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29udmVydEVtYmVkVG9TdmdCAhgBSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0IrEBChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBOgIYAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbkIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIiwKDVNhdmVCb2FyZExpbmsSDQoFdGl0bGUYASABKAkSDAoEaHJlZhgCIAEoCSJ7ChBTYXZlVGFibGVDb250ZW50Ei0KBXRhYmxlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5UYWJsZVBheWxvYWQSOAoMd2lkdGhfY2hhbmdlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5UYWJsZVdpZHRoQ2hhbmdlIjkKEFRhYmxlV2lkdGhDaGFuZ2USFgoOZXhwZWN0ZWRfd2lkdGgYASABKAESDQoFd2lkdGgYAiABKAEidgoPU2F2ZUVtYmVkU291cmNlEg0KBXRpdGxlGAEgASgJEgwKBGh0bWwYAiABKAkSJQoYZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iOwoOU2F2ZUVtYmVkU3RhdGUSJQoFc3RhdGUYASABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWU6AhgBIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrfBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI4CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCxoCCAEypwYKEEJvYXJkRWRpdFNlcnZpY2USbAoRRWRpdEJvYXJkR2VvbWV0cnkSKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXNwb25zZRJsChFFZGl0T2JqZWN0Q29udGVudBIqLmx1bWluZy5zdHVkaW8udjEuRWRpdE9iamVjdENvbnRlbnRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlc3BvbnNlEmkKEEF0dGFjaEJvYXJkSW1hZ2USKS5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZEltYWdlUmVzcG9uc2USaQoQQXR0YWNoQm9hcmRWaWRlbxIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1JlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRKBAQoYVXBsb2FkQm9hcmREb2N1bWVudEltYWdlEjEubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRJpChBSZXZlcnNlQm9hcmRFZGl0EikubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEnIKE0dldEJvYXJkRWRpdFJlY2VpcHQSLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
-var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
-var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
-var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
-var BoardLayerDirection = /* @__PURE__ */ tsEnum(BoardLayerDirectionSchema);
-var BoardArrangePresetSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 2);
-var BoardArrangePreset = /* @__PURE__ */ tsEnum(BoardArrangePresetSchema);
-var BoardEditRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 3);
-var BoardEditRejectionReason = /* @__PURE__ */ tsEnum(BoardEditRejectionReasonSchema);
-var BoardEditService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_edits, 0);
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/board_suggestion_service_pb.js
-var file_luming_studio_v1_board_suggestion_service = /* @__PURE__ */ fileDesc("Ci9sdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3N1Z2dlc3Rpb25fc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChRCb2FyZFJldmlld1NlbGVjdGlvbhISCgpvYmplY3RfaWRzGAEgAygJIu0BCh5DcmVhdGVCb2FyZFJldmlld1NvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI7CglzZWxlY3Rpb24YAyABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUmV2aWV3U2VsZWN0aW9uSAASHAoSZmVlZGJhY2tfdGhyZWFkX2lkGAQgASgJSAASJAoXZXhwZWN0ZWRfYm9hcmRfcmV2aXNpb24YBSABKARIAYgBAUIICgZvcmlnaW5CGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uIrwCChFCb2FyZFJldmlld1NvdXJjZRIRCglzb3VyY2VfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSJAoXY2FwdHVyZWRfYm9hcmRfcmV2aXNpb24YAyABKARIAIgBARISCgpvYmplY3RfaWRzGAQgAygJEh8KEmZlZWRiYWNrX3RocmVhZF9pZBgFIAEoCUgBiAEBEjQKB3RhcmdldHMYBiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUmV2aWV3VGFyZ2V0EiMKFnRhcmdldHNfYm9hcmRfcmV2aXNpb24YByABKARIAogBAUIaChhfY2FwdHVyZWRfYm9hcmRfcmV2aXNpb25CFQoTX2ZlZWRiYWNrX3RocmVhZF9pZEIZChdfdGFyZ2V0c19ib2FyZF9yZXZpc2lvbiLIAQoRQm9hcmRSZXZpZXdUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEgwKBGtpbmQYAiABKAkSHQoQZ2VvbWV0cnlfdmVyc2lvbhgDIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgEIAEoBEgBiAEBEiwKCGdlb21ldHJ5GAUgASgLMhoubHVtaW5nLnN0dWRpby52MS5HZW9tZXRyeUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIlYKH0NyZWF0ZUJvYXJkUmV2aWV3U291cmNlUmVzcG9uc2USMwoGc291cmNlGAEgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJldmlld1NvdXJjZSKvAgoaQm9hcmRTdWdnZXN0aW9uT3B0aW9uSW5wdXQSEQoJb3B0aW9uX2lkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2Rlc2NyaXB0aW9uGAMgASgJSAGIAQESPgoIZ2VvbWV0cnkYBCABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdEgAEj0KB2NvbnRlbnQYBSABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVxdWVzdEgAEj4KCm9wZXJhdGlvbnMYBiADKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbkVkaXRJbnB1dEIGCgRlZGl0Qg4KDF9kZXNjcmlwdGlvbiKhAQoYQm9hcmRTdWdnZXN0aW9uRWRpdElucHV0Ej4KCGdlb21ldHJ5GAEgASgLMioubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlcXVlc3RIABI9Cgdjb250ZW50GAIgASgLMioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3RIAEIGCgRlZGl0IqsBChxTdWJtaXRCb2FyZFN1Z2dlc3Rpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJc291cmNlX2lkGAMgASgJEhMKC29ic2VydmF0aW9uGAQgASgJEj0KB29wdGlvbnMYBSADKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbk9wdGlvbklucHV0ImMKFUJvYXJkU3VnZ2VzdGlvbk9wdGlvbhIRCglvcHRpb25faWQYASABKAkSDQoFbGFiZWwYAiABKAkSGAoLZGVzY3JpcHRpb24YAyABKAlIAIgBAUIOCgxfZGVzY3JpcHRpb24i/gIKD0JvYXJkU3VnZ2VzdGlvbhITCgtwcm9wb3NhbF9pZBgBIAEoCRIRCglzb3VyY2VfaWQYAiABKAkSEwoLb2JzZXJ2YXRpb24YAyABKAkSHQoQcHJvcG9zYWxfdmVyc2lvbhgEIAEoBEgAiAEBEhkKEWV4cGlyZXNfYXRfbWlsbGlzGAUgASgEEjgKB29wdGlvbnMYBiADKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbk9wdGlvbhIfChJhY2NlcHRlZF9vcHRpb25faWQYByABKAlIAYgBARIkChdhY2NlcHRlZF9ib2FyZF9yZXZpc2lvbhgIIAEoBEgCiAEBEhAKCHJlamVjdGVkGAkgASgIEhkKEWFjdGl2ZV9vcHRpb25faWRzGAogAygJQhMKEV9wcm9wb3NhbF92ZXJzaW9uQhUKE19hY2NlcHRlZF9vcHRpb25faWRCGgoYX2FjY2VwdGVkX2JvYXJkX3JldmlzaW9uIlYKHVN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjUKCnN1Z2dlc3Rpb24YASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbiJ2ChtMaXN0Qm9hcmRTdWdnZXN0aW9uc1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSDQoFbGltaXQYAiABKA0SHwoSYmVmb3JlX3Byb3Bvc2FsX2lkGAMgASgJSACIAQFCFQoTX2JlZm9yZV9wcm9wb3NhbF9pZCKWAQocTGlzdEJvYXJkU3VnZ2VzdGlvbnNSZXNwb25zZRI0Cglwcm9wb3NhbHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbhIkChduZXh0X2JlZm9yZV9wcm9wb3NhbF9pZBgCIAEoCUgAiAEBQhoKGF9uZXh0X2JlZm9yZV9wcm9wb3NhbF9pZCKfAQodUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoLcHJvcG9zYWxfaWQYAiABKAkSEQoJb3B0aW9uX2lkGAMgASgJEiYKGWV4cGVjdGVkX3Byb3Bvc2FsX3ZlcnNpb24YBCABKARIAIgBAUIcChpfZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbiL2AQoWQm9hcmRTdWdnZXN0aW9uUHJldmlldxIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiLZAQoeUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjsKB3ByZXZpZXcYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvblByZXZpZXdIABI3Cghjb25mbGljdBgCIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0Q29uZmxpY3RIABI3CghyZWplY3RlZBgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVqZWN0ZWRIAEIICgZyZXN1bHQisgEKHEFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoLcHJvcG9zYWxfaWQYAiABKAkSEQoJb3B0aW9uX2lkGAMgASgJEiYKGWV4cGVjdGVkX3Byb3Bvc2FsX3ZlcnNpb24YBCABKARIAIgBARISCgpjb21tYW5kX2lkGAUgASgJQhwKGl9leHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uIlQKHUFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7gEKIUNob29zZUFnZW50Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCRIPCgd0YXNrX2lkGAMgASgJEhIKCmdlbmVyYXRpb24YBCABKAkSEgoKY29tbWFuZF9pZBgFIAEoCRITCgtwcm9wb3NhbF9pZBgGIAEoCRIRCglvcHRpb25faWQYByABKAkSJgoZZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbhgIIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uIlkKIkNob29zZUFnZW50Qm9hcmRTdWdnZXN0aW9uUmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdCKfAQocUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRITCgtwcm9wb3NhbF9pZBgCIAEoCRImChlleHBlY3RlZF9wcm9wb3NhbF92ZXJzaW9uGAMgASgESACIAQESEgoKY29tbWFuZF9pZBgEIAEoCUIcChpfZXhwZWN0ZWRfcHJvcG9zYWxfdmVyc2lvbiJWCh1SZWplY3RCb2FyZFN1Z2dlc3Rpb25SZXNwb25zZRI1CgpzdWdnZXN0aW9uGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1Z2dlc3Rpb24yhAcKFkJvYXJkU3VnZ2VzdGlvblNlcnZpY2USfgoXQ3JlYXRlQm9hcmRSZXZpZXdTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmV2aWV3U291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXZpZXdTb3VyY2VSZXNwb25zZRJ4ChVTdWJtaXRCb2FyZFN1Z2dlc3Rpb24SLi5sdW1pbmcuc3R1ZGlvLnYxLlN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLlN1Ym1pdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEnUKFExpc3RCb2FyZFN1Z2dlc3Rpb25zEi0ubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRTdWdnZXN0aW9uc1JlcXVlc3QaLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZFN1Z2dlc3Rpb25zUmVzcG9uc2USewoWUHJldmlld0JvYXJkU3VnZ2VzdGlvbhIvLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0JvYXJkU3VnZ2VzdGlvblJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdCb2FyZFN1Z2dlc3Rpb25SZXNwb25zZRJ4ChVBY2NlcHRCb2FyZFN1Z2dlc3Rpb24SLi5sdW1pbmcuc3R1ZGlvLnYxLkFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkFjY2VwdEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEocBChpDaG9vc2VBZ2VudEJvYXJkU3VnZ2VzdGlvbhIzLmx1bWluZy5zdHVkaW8udjEuQ2hvb3NlQWdlbnRCb2FyZFN1Z2dlc3Rpb25SZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5DaG9vc2VBZ2VudEJvYXJkU3VnZ2VzdGlvblJlc3BvbnNlEngKFVJlamVjdEJvYXJkU3VnZ2VzdGlvbhIuLmx1bWluZy5zdHVkaW8udjEuUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVxdWVzdBovLmx1bWluZy5zdHVkaW8udjEuUmVqZWN0Qm9hcmRTdWdnZXN0aW9uUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_edits, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
-var BoardSuggestionService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_suggestion_service, 0);
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/board_agent_write_service_pb.js
-var file_luming_studio_v1_board_agent_write_service = /* @__PURE__ */ fileDesc("CjBsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2FnZW50X3dyaXRlX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiuQEKGkFwcGx5QWdlbnRCb2FyZEVkaXRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEg8KB3Rhc2tfaWQYAyABKAkSEgoKZ2VuZXJhdGlvbhgEIAEoCRISCgpjb21tYW5kX2lkGAUgASgJEj4KCm9wZXJhdGlvbnMYBiADKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VnZ2VzdGlvbkVkaXRJbnB1dCJrChtBcHBseUFnZW50Qm9hcmRFZGl0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdBIXCg9kZXRhaWxzX29taXR0ZWQYAiABKAgiYQofR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBI+CghvcmlnaW5hbBgBIAEoCzIsLmx1bWluZy5zdHVkaW8udjEuQXBwbHlBZ2VudEJvYXJkRWRpdFJlcXVlc3QicAogR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFZGl0UmVjZWlwdBIXCg9kZXRhaWxzX29taXR0ZWQYAiABKAgykAIKFkJvYXJkQWdlbnRXcml0ZVNlcnZpY2UScgoTQXBwbHlBZ2VudEJvYXJkRWRpdBIsLmx1bWluZy5zdHVkaW8udjEuQXBwbHlBZ2VudEJvYXJkRWRpdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5QWdlbnRCb2FyZEVkaXRSZXNwb25zZRKBAQoYR2V0QWdlbnRCb2FyZEVkaXRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRBZ2VudEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRBZ2VudEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_suggestion_service, file_luming_studio_v1_whiteboard_edits]);
-var BoardAgentWriteService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_agent_write_service, 0);
 
 // src/infrastructure/adapters/payload-codec/index.ts
 function parseStoredObjectPayload({ bodyKind, data, payloadVersion }) {
@@ -35259,7 +35652,7 @@ function decodeRequest(schema2, body) {
     throw new HttpRequestError(400, "Malformed Protobuf request", { cause: error62 });
   }
 }
-function requireId(value) {
+function requireId2(value) {
   if (!value.trim()) {
     throw new HttpRequestError(400, "Request identifier is required");
   }
@@ -35269,10 +35662,10 @@ function requireId(value) {
 // src/entrypoints/http/content-edits.ts
 function readSourceRef(source2) {
   return {
-    ...source2.boardId === void 0 ? {} : { boardId: requireId(source2.boardId) },
-    objectId: requireId(source2.objectId),
-    ...source2.blockId === void 0 ? {} : { blockId: requireId(source2.blockId) },
-    ...source2.itemId === void 0 ? {} : { itemId: requireId(source2.itemId) },
+    ...source2.boardId === void 0 ? {} : { boardId: requireId2(source2.boardId) },
+    objectId: requireId2(source2.objectId),
+    ...source2.blockId === void 0 ? {} : { blockId: requireId2(source2.blockId) },
+    ...source2.itemId === void 0 ? {} : { itemId: requireId2(source2.itemId) },
     ...source2.version === void 0 ? {} : { version: source2.version.toString() }
   };
 }
@@ -35290,7 +35683,7 @@ function readPlacement(placement) {
       }
       break;
     case "afterItemId":
-      return { kind: "after", itemId: requireId(position.value) };
+      return { kind: "after", itemId: requireId2(position.value) };
     case void 0:
       break;
   }
@@ -35321,7 +35714,7 @@ function readTodoEdit({ operation }) {
       return {
         kind: "insert",
         item: {
-          itemId: requireId(item.itemId),
+          itemId: requireId2(item.itemId),
           text: item.text,
           checked: item.checked,
           sourceRef: item.sourceRef && readSourceRef(item.sourceRef)
@@ -35333,18 +35726,18 @@ function readTodoEdit({ operation }) {
       const { itemId, text: text3, checked, sourceChange } = operation.value;
       return {
         kind: "update",
-        itemId: requireId(itemId),
+        itemId: requireId2(itemId),
         text: text3,
         checked,
         sourceRef: readSourceChange(sourceChange)
       };
     }
     case "deleteItemId":
-      return { kind: "delete", itemId: requireId(operation.value) };
+      return { kind: "delete", itemId: requireId2(operation.value) };
     case "move":
       return {
         kind: "move",
-        itemId: requireId(operation.value.itemId),
+        itemId: requireId2(operation.value.itemId),
         placement: readPlacement(operation.value.placement)
       };
     case void 0:
@@ -35380,7 +35773,7 @@ function readContentOperation({
   if (expectedPayloadVersion === void 0) {
     throw new HttpRequestError(400, "An expected payload version is required");
   }
-  const target2 = { objectId: requireId(objectId), expectedPayloadVersion };
+  const target2 = { objectId: requireId2(objectId), expectedPayloadVersion };
   switch (edit2.case) {
     case "document": {
       const data = contentJson(
@@ -35426,7 +35819,7 @@ function readContentOperation({
         return {
           ...target2,
           kind: "sticker",
-          selection: { kind: "icon", id: requireId(stickerId) }
+          selection: { kind: "icon", id: requireId2(stickerId) }
         };
       }
       if (stickerId !== "") {
@@ -35493,7 +35886,7 @@ function requireField(value, name) {
 function readTarget(value) {
   const { objectId, expectedGeometryVersion } = requireField(value, "Edit target");
   return {
-    objectId: requireId(objectId),
+    objectId: requireId2(objectId),
     expectedGeometryVersion: requireField(expectedGeometryVersion, "Expected geometry version")
   };
 }
@@ -35510,7 +35903,7 @@ function readEndpoint(value) {
   if (!attachment) {
     return { point: origin };
   }
-  const objectId = requireId(attachment.objectId);
+  const objectId = requireId2(attachment.objectId);
   const port = attachment.port === ConnectorPort.UNSPECIFIED ? void 0 : requireField(ports.get(attachment.port), "Connector port");
   return { point: origin, attachment: { objectId, port } };
 }
@@ -35576,7 +35969,7 @@ function readCreatedObject(value) {
     geometryDetail: geometryDetail2
   } = requireField(value, "New object");
   return {
-    objectId: requireId(objectId),
+    objectId: requireId2(objectId),
     kind,
     label: label2,
     geometry: readGeometry(geometry),
@@ -35609,7 +36002,7 @@ function readCreationAttachment(value) {
     source: readTarget(value.source),
     sourcePort: requireField(ports.get(value.sourcePort), "Source port"),
     targetPort: requireField(ports.get(value.targetPort), "Target port"),
-    connectorId: requireId(value.connectorId),
+    connectorId: requireId2(value.connectorId),
     stroke: value.stroke,
     strokeWidth: value.strokeWidth
   };
@@ -35689,14 +36082,14 @@ function readGeometryOperation({ operation }) {
         delta: { dx, dy },
         targets: targets2.map(({ source: source2, newObjectId }) => ({
           source: readTarget(source2),
-          newObjectId: requireId(newObjectId)
+          newObjectId: requireId2(newObjectId)
         }))
       };
     }
     case "group":
       return {
         kind: "group",
-        groupId: requireId(operation.value.groupId),
+        groupId: requireId2(operation.value.groupId),
         targets: operation.value.targets.map(readTarget)
       };
     case "ungroup":
@@ -35704,7 +36097,7 @@ function readGeometryOperation({ operation }) {
     case "createSection":
       return {
         kind: "createSection",
-        sectionId: requireId(operation.value.sectionId),
+        sectionId: requireId2(operation.value.sectionId),
         title: operation.value.title,
         targets: operation.value.targets.map(readTarget)
       };
@@ -35731,11 +36124,11 @@ function readGeometryOperation({ operation }) {
       const { dx, dy } = requireField(delta2, "Paste offset");
       return {
         kind: "paste",
-        sourceBoardId: requireId(sourceBoardId),
+        sourceBoardId: requireId2(sourceBoardId),
         sourceRevision: requireField(sourceRevision2, "Source revision"),
         targets: targets2.map(({ sourceObjectId, objectId }) => ({
-          sourceObjectId: requireId(sourceObjectId),
-          objectId: requireId(objectId)
+          sourceObjectId: requireId2(sourceObjectId),
+          objectId: requireId2(objectId)
         })),
         delta: { dx, dy }
       };
@@ -35746,13 +36139,15 @@ function readGeometryOperation({ operation }) {
 }
 
 // src/entrypoints/http/unary-route.ts
+function methodPath(method5) {
+  return `/${method5.parent.typeName}/${method5.name}`;
+}
 function canReadTrashedBoard(actor) {
   return actor.kind !== "agent" && actor.guestScope === void 0;
 }
 function unaryRoute(method5, handle) {
-  const path3 = `/${method5.parent.typeName}/${method5.name}`;
   return [
-    path3,
+    methodPath(method5),
     (actor, body) => {
       const request = decodeRequest(method5.input, body);
       actor.authorize?.(request);
@@ -35762,9 +36157,8 @@ function unaryRoute(method5, handle) {
   ];
 }
 function asyncUnaryRoute(method5, handle) {
-  const path3 = `/${method5.parent.typeName}/${method5.name}`;
   return [
-    path3,
+    methodPath(method5),
     async (actor, body) => {
       const request = decodeRequest(method5.input, body);
       actor.authorize?.(request);
@@ -35776,16 +36170,12 @@ function asyncUnaryRoute(method5, handle) {
 
 // src/entrypoints/http/agent-board-write.ts
 var { applyAgentBoardEdit, getAgentBoardEditReceipt } = BoardAgentWriteService.method;
-var identifier2 = /^[A-Za-z0-9_.:-]{1,160}$/u;
+var identifier3 = /^[A-Za-z0-9_.:-]{1,160}$/u;
 var maximumReceiptDetails = 64;
-var agentBoardPath = "/" + BoardAgentWriteService.typeName + "/";
-var agentBoardWritePath = agentBoardPath + applyAgentBoardEdit.name;
-var agentBoardReceiptPath = agentBoardPath + getAgentBoardEditReceipt.name;
-var agentBoardWriteRequestLimit = 256 * 1024;
 function readIdentity2(request, ownerId2) {
   const { boardId, commandId, agentId, taskId, generation } = request;
   const validValues = [boardId, commandId, agentId, taskId, generation].every(
-    (id) => identifier2.test(id)
+    (id) => identifier3.test(id)
   );
   const agentSession = agentId.startsWith("agent-") && agentId !== ownerId2;
   if (!validValues || !agentSession) {
@@ -35889,15 +36279,6 @@ function createAgentBoardWriteRoutes(application, digest2) {
 
 // src/entrypoints/http/archive-routes.ts
 import { Buffer as Buffer3 } from "node:buffer";
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/board_archive_service_pb.js
-var file_luming_studio_v1_board_archive_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2FyY2hpdmVfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJdChNCb2FyZEFzc2V0UmVmZXJlbmNlEhAKCGFzc2V0X2lkGAEgASgJEgsKA3NyYxgCIAEoCRISCgptZWRpYV90eXBlGAMgASgJEhMKC2J5dGVfbGVuZ3RoGAQgASgNImgKFkxpc3RCb2FyZEFzc2V0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEwoGY3Vyc29yGAIgASgJSACIAQESEgoFbGltaXQYAyABKA1IAYgBAUIJCgdfY3Vyc29yQggKBl9saW1pdCJ6ChdMaXN0Qm9hcmRBc3NldHNSZXNwb25zZRI1CgZhc3NldHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQXNzZXRSZWZlcmVuY2USGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiUAoXSW1wb3J0Qm9hcmRBc3NldFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIPCgdjb250ZW50GAMgASgMIpcBChhJbXBvcnRCb2FyZEFzc2V0UmVzcG9uc2USNgoFYXNzZXQYASABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQXNzZXRSZWZlcmVuY2VIABI5CghyZWplY3RlZBgCIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRBc3NldFJlamVjdGlvbkgAQggKBnJlc3VsdCI9ChdEZWxldGVCb2FyZEFzc2V0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhc3NldF9pZBgCIAEoCSJyChhEZWxldGVCb2FyZEFzc2V0UmVzcG9uc2USEQoHcmVtb3ZlZBgBIAEoCUgAEjkKCHJlamVjdGVkGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFzc2V0UmVqZWN0aW9uSABCCAoGcmVzdWx0IlUKGkltcG9ydEJvYXJkQXJjaGl2ZVJlc3BvbnNlEjcKB3JlY2VpcHQYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWNlaXB0IqgBChRBcmNoaXZlSW1wb3J0UmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjMKCGltcG9ydGVkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5JbXBvcnRlZEJvYXJkSAASPAoIcmVqZWN0ZWQYAyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWplY3Rpb25IAEIJCgdvdXRjb21lIjAKDUltcG9ydGVkQm9hcmQSEAoIYm9hcmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiaQoWQXJjaGl2ZUltcG9ydFJlamVjdGlvbhI+CgZyZWFzb24YASABKA4yLi5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWplY3Rpb25SZWFzb24SDwoHbWVzc2FnZRgCIAEoCSI0Ch5HZXRBcmNoaXZlSW1wb3J0UmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSI1Ch9BcmNoaXZlSW1wb3J0UmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkisQEKH0dldEFyY2hpdmVJbXBvcnRSZWNlaXB0UmVzcG9uc2USOQoHcmVjZWlwdBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuQXJjaGl2ZUltcG9ydFJlY2VpcHRIABJJCgxub3RfcmVjb3JkZWQYAiABKAsyMS5sdW1pbmcuc3R1ZGlvLnYxLkFyY2hpdmVJbXBvcnRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQqhwIKE0JvYXJkQXNzZXRSZWplY3Rpb24SJQohQk9BUkRfQVNTRVRfUkVKRUNUSU9OX1VOU1BFQ0lGSUVEEAASJwojQk9BUkRfQVNTRVRfUkVKRUNUSU9OX0lOVkFMSURfTUVESUEQARIjCh9CT0FSRF9BU1NFVF9SRUpFQ1RJT05fVE9PX0xBUkdFEAISKgomQk9BUkRfQVNTRVRfUkVKRUNUSU9OX0NPTU1BTkRfSURfUkVVU0UQAxIjCh9CT0FSRF9BU1NFVF9SRUpFQ1RJT05fTk9UX0ZPVU5EEAQSKgomQk9BUkRfQVNTRVRfUkVKRUNUSU9OX1JFRkVSRU5DRV9JTl9VU0UQBSqtAgocQXJjaGl2ZUltcG9ydFJlamVjdGlvblJlYXNvbhIvCitBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASMwovQVJDSElWRV9JTVBPUlRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0FSQ0hJVkUQARI3CjNBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1VQUE9SVEVEX1ZFUlNJT04QAhI4CjRBUkNISVZFX0lNUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOQ09NUEFUSUJMRV9DT05URU5UEAMSNAowQVJDSElWRV9JTVBPUlRfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy0wMKE0JvYXJkQXJjaGl2ZVNlcnZpY2USfgoXR2V0QXJjaGl2ZUltcG9ydFJlY2VpcHQSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEFyY2hpdmVJbXBvcnRSZWNlaXB0UmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0QXJjaGl2ZUltcG9ydFJlY2VpcHRSZXNwb25zZRJmCg9MaXN0Qm9hcmRBc3NldHMSKC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZEFzc2V0c1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZEFzc2V0c1Jlc3BvbnNlEmkKEEltcG9ydEJvYXJkQXNzZXQSKS5sdW1pbmcuc3R1ZGlvLnYxLkltcG9ydEJvYXJkQXNzZXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5JbXBvcnRCb2FyZEFzc2V0UmVzcG9uc2USaQoQRGVsZXRlQm9hcmRBc3NldBIpLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlQm9hcmRBc3NldFJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkQXNzZXRSZXNwb25zZWIGcHJvdG8z");
-var ImportBoardArchiveResponseSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_archive_service, 7);
-var BoardAssetRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_archive_service, 0);
-var BoardAssetRejection = /* @__PURE__ */ tsEnum(BoardAssetRejectionSchema);
-var ArchiveImportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_archive_service, 1);
-var ArchiveImportRejectionReason = /* @__PURE__ */ tsEnum(ArchiveImportRejectionReasonSchema);
-var BoardArchiveService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_archive_service, 0);
 
 // src/entrypoints/http/response.ts
 var protobufContentType = "application/protobuf";
@@ -36004,8 +36385,8 @@ async function importArchive(application, actor, request, response) {
   const schema2 = ImportBoardArchiveResponseSchema;
   sendProtobuf(response, toBinary(schema2, create(schema2, { receipt: receiptMessage(receipt2) })));
 }
-function serveArchiveAsset(application, actor, path3, response) {
-  const [boardId, assetId, extra] = path3.slice(archiveAssetPrefix.length).split("/");
+function serveArchiveAsset(application, actor, path2, response) {
+  const [boardId, assetId, extra] = path2.slice(archiveAssetPrefix.length).split("/");
   if (!boardId || !assetId || extra !== void 0) {
     sendStatus(response, 404);
     return;
@@ -36030,44 +36411,25 @@ function serveArchiveAsset(application, actor, path3, response) {
   });
   response.end(bytes);
 }
-function archiveRoute(path3, application) {
-  if (path3 === archiveImportPath) {
+function archiveRoute(path2, application) {
+  if (path2 === archiveImportPath) {
     return {
       method: "POST",
       run: (actor, request, response) => importArchive(application, actor, request, response)
     };
   }
-  if (path3.startsWith(archiveAssetPrefix)) {
+  if (path2.startsWith(archiveAssetPrefix)) {
     return {
       method: "GET",
-      run: (actor, _request, response) => serveArchiveAsset(application, actor, path3, response)
+      run: (actor, _request, response) => serveArchiveAsset(application, actor, path2, response)
     };
   }
   return void 0;
 }
 
-// ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ1dvcmtib29rU3VtbWFyeRITCgt3b3JrYm9va19pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeRITCgtkb2N1bWVudF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJVChZDYXRhbG9nRG9jdW1lbnRQcmV2aWV3EjsKBWxpbmVzGAEgAygLMiwubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZSJqChpDYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZRI+CgRraW5kGAEgASgOMjAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSDAoEdGV4dBgCIAEoCSJ4ChZDYXRhbG9nV29ya2Jvb2tQcmV2aWV3EhIKCnNoZWV0X25hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRI5CgRyb3dzGAMgAygLMisubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3Um93IisKGUNhdGFsb2dXb3JrYm9va1ByZXZpZXdSb3cSDgoGdmFsdWVzGAEgAygJIlgKDUNhdGFsb2dGb2xkZXISEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBQg0KC19wcm9qZWN0X2lkIvACChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBSABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgGIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiQIKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGAYgASgIEiEKGWluY2x1ZGVfd29ya2Jvb2tfcHJldmlld3MYByABKAgSGQoRaW5jbHVkZV9kb2N1bWVudHMYCCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0Qg0KC19wcm9qZWN0X2lkIqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQikgEKE0NyZWF0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARIMCgRuYW1lGAMgASgJEhcKCnByb2plY3RfaWQYBCABKAlIAYgBAUITChFfcGFyZW50X2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIitQEKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQESOQoIaG9zdF9yZWYYBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkInsKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBQgwKCl9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQi+QEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciKiBAoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAgSFwoKcHJvamVjdF9pZBgIIAEoCUgCiAEBEhMKC3B1cnBvc2VfaWRzGAkgAygJEjAKBWtpbmRzGAogAygOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSFwoPdW5hc3NpZ25lZF9vbmx5GAsgASgIEjYKCnRhZ19maWx0ZXIYDCABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dUYWdGaWx0ZXISIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGA0gASgNSAOIAQESGQoRaW5jbHVkZV93b3JrYm9va3MYDiABKAgSIQoZaW5jbHVkZV93b3JrYm9va19wcmV2aWV3cxgPIAEoCBIZChFpbmNsdWRlX2RvY3VtZW50cxgQIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXRCDQoLX3Byb2plY3RfaWRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJoChBDYXRhbG9nVGFnRmlsdGVyEgsKA2lkcxgBIAMoCRIwCgVtYXRjaBgCIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1RhZ01hdGNoEhUKDXVudGFnZ2VkX29ubHkYAyABKAgiuwIKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBCABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgFIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiowEKE0xpc3RXb3JrVGFnc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI0Cgl3b3JrX2tpbmQYAiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrS2luZBIPCgd3b3JrX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoDRITCgZvZmZzZXQYBSABKA1IAIgBAUIJCgdfb2Zmc2V0InAKFExpc3RXb3JrVGFnc1Jlc3BvbnNlEi4KBHRhZ3MYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IjgKIFdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0EhQKDGFmdGVyX2N1cnNvchgBIAEoCSI7CiFXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USFgoOY2F0YWxvZ19jdXJzb3IYASABKAkiXwoTVHJhc2hlZEJvYXJkU3VtbWFyeRItCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhkKEXRyYXNoZWRfYXRfbWlsbGlzGAIgASgEIoACChhMaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIiChVtYXhfcHVycG9zZXNfcGVyX3dvcmsYByABKA1IAogBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24i6AEKEkNyZWF0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYBiADKAkSDwoHdGFnX2lkcxgHIAMoCUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJnChVDYXRhbG9nSG9zdFByb2plY3RSZWYSDwoHaG9zdF9pZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEg0KBWxhYmVsGAMgASgJEhEKBHBhdGgYBCABKAlIAIgBAUIHCgVfcGF0aCJ/Cg5DYXRhbG9nUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSOQoIaG9zdF9yZWYYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIQCghhcmNoaXZlZBgEIAEoCCKTAQoOQ2F0YWxvZ1B1cnBvc2USEgoKcHVycG9zZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3JldGlyZWQYAyABKAgSDwoHdmVyc2lvbhgEIAEoBBINCgVjb2xvchgFIAEoCRIbCg5hZmZlY3RlZF93b3JrcxgGIAEoDUgAiAEBQhEKD19hZmZlY3RlZF93b3JrcyJiChNMaXN0UHJvamVjdHNSZXF1ZXN0EhgKEGluY2x1ZGVfYXJjaGl2ZWQYASABKAgSEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgAiAEBQgkKB19vZmZzZXQidAoUTGlzdFByb2plY3RzUmVzcG9uc2USMgoIcHJvamVjdHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0EhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0InoKFVJlc29sdmVQcm9qZWN0UmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESOQoIaG9zdF9yZWYYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkINCgtfcHJvamVjdF9pZCK9AQoWUmVzb2x2ZVByb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIyCghwdXJwb3NlcxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USIgoVaG9zdF9tZXRhZGF0YV9jaGFuZ2VkGAMgASgISACIAQFCGAoWX2hvc3RfbWV0YWRhdGFfY2hhbmdlZCJPChJTeW5jUHJvamVjdFJlcXVlc3QSOQoIaG9zdF9yZWYYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZiJIChNTeW5jUHJvamVjdFJlc3BvbnNlEjEKB3Byb2plY3QYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0IvgCChRNYW5hZ2VQdXJwb3NlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2VBY3Rpb24SFwoKcHVycG9zZV9pZBgDIAEoCUgAiAEBEhEKBG5hbWUYBCABKAlIAYgBARIUCgd3b3JrX2lkGAUgASgJSAKIAQESNAoJd29ya19raW5kGAYgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSHQoQZXhwZWN0ZWRfdmVyc2lvbhgHIAEoBEgDiAEBEhcKCmNvbW1hbmRfaWQYCCABKAlIBIgBARISCgVjb2xvchgJIAEoCUgFiAEBQg0KC19wdXJwb3NlX2lkQgcKBV9uYW1lQgoKCF93b3JrX2lkQhMKEV9leHBlY3RlZF92ZXJzaW9uQg0KC19jb21tYW5kX2lkQggKBl9jb2xvciLoAQoVTWFuYWdlUHVycG9zZVJlc3BvbnNlEjIKCHB1cnBvc2VzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIxCgdwdXJwb3NlGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIWCg5hZmZlY3RlZF93b3JrcxgDIAEoDRIUCgdjcmVhdGVkGAQgASgISACIAQESGwoOY2F0YWxvZ19jdXJzb3IYBSABKAlIAYgBAUIKCghfY3JlYXRlZEIRCg9fY2F0YWxvZ19jdXJzb3IigwEKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDRIRCgl3b3JrYm9va3MYBCABKA0SFgoJZG9jdW1lbnRzGAUgASgNSACIAQFCDAoKX2RvY3VtZW50cyIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKo4CCh5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSMgouQ0FUQUxPR19ET0NVTUVOVF9QUkVWSUVXX0xJTkVfS0lORF9VTlNQRUNJRklFRBAAEi4KKkNBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfSEVBRElORxABEisKJ0NBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEVYVBACEiwKKENBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEFCTEUQAxItCilDQVRBTE9HX0RPQ1VNRU5UX1BSRVZJRVdfTElORV9LSU5EX0ZJR1VSRRAEKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqtwEKD0NhdGFsb2dXb3JrS2luZBIhCh1DQVRBTE9HX1dPUktfS0lORF9VTlNQRUNJRklFRBAAEiAKHENBVEFMT0dfV09SS19LSU5EX1dISVRFQk9BUkQQARIfChtDQVRBTE9HX1dPUktfS0lORF9IVE1MX1BBR0UQAhIeChpDQVRBTE9HX1dPUktfS0lORF9XT1JLQk9PSxADEh4KGkNBVEFMT0dfV09SS19LSU5EX0RPQ1VNRU5UEAQqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMocWChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSUHJldmlld0ZvbGRlclB1cmdlEisubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXNwb25zZRJaCgtQdXJnZUZvbGRlchIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUZvbGRlclJlc3BvbnNlEm8KEkxpc3REZWxldGVkRm9sZGVycxIrLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
-var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 50);
-var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
-var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
-var CatalogDocumentPreviewLineKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
-var CatalogDocumentPreviewLineKind = /* @__PURE__ */ tsEnum(CatalogDocumentPreviewLineKindSchema);
-var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
-var CatalogTagMatch = /* @__PURE__ */ tsEnum(CatalogTagMatchSchema);
-var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
-var BoardLifecycleAction = /* @__PURE__ */ tsEnum(BoardLifecycleActionSchema);
-var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
-var CatalogRejectionReason = /* @__PURE__ */ tsEnum(CatalogRejectionReasonSchema);
-var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
-var CatalogWorkKind = /* @__PURE__ */ tsEnum(CatalogWorkKindSchema);
-var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 6);
-var CatalogPurposeAction = /* @__PURE__ */ tsEnum(CatalogPurposeActionSchema);
-var BoardCatalogService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_catalog_service, 0);
-
 // src/entrypoints/http/catalog-change-wait.ts
 var method = BoardCatalogService.method.waitForBoardCatalogChange;
-var catalogChangeWaitPath = `/${method.parent.typeName}/${method.name}`;
+var catalogChangeWaitPath = methodPath(method);
 var waitMs = 2e4;
 var maxCursorLength2 = 128;
 function wait(changes, response) {
@@ -36121,7 +36483,7 @@ var documentPreviewKind = {
 };
 function catalogWorkbookPreviews(reader2, actorId2, works) {
   const targets2 = works.flatMap((work) => work.kind === "workbook" ? [work.workbook] : []);
-  return reader2?.(actorId2, targets2);
+  return reader2(actorId2, targets2);
 }
 function toCatalogWorkCase(work, previews) {
   if (work.kind === "board") {
@@ -36198,7 +36560,7 @@ function createCatalogFolderRoutes(application, readPreviews) {
     unaryRoute(moveBoardToFolder2, (actor, { boardId, folderId, projectId, hostRef }) => {
       requireLocalCatalogActor(actor);
       const result = application.moveBoardToFolder(actor, {
-        boardId: requireId(boardId),
+        boardId: requireId2(boardId),
         folderId,
         projectId,
         hostRef
@@ -36268,7 +36630,7 @@ function createProjectCatalogRoutes(application, changes) {
         throw new HttpRequestError(400, "A valid purpose action is required.");
       }
       const purposeAction = actions[action];
-      const priorCursor = changes?.cursor;
+      const priorCursor = changes.cursor;
       const result = application.managePurpose(actor, {
         projectId: request.projectId,
         purposeId: request.purposeId,
@@ -36280,7 +36642,7 @@ function createProjectCatalogRoutes(application, changes) {
         action: purposeAction,
         workKind: workKind === CatalogWorkKind.UNSPECIFIED ? void 0 : catalogWorkKind(workKind)
       });
-      const cursor = changes?.cursor;
+      const cursor = changes.cursor;
       return {
         ...result,
         purposes: [...result.purposes],
@@ -36475,7 +36837,6 @@ function toManageOperation(operation) {
       throw new HttpRequestError(400, "Catalogue operation is required");
   }
 }
-var boardCreateRoutePath = "/" + BoardCatalogService.typeName + "/" + BoardCatalogService.method.createBoard.name;
 function createCatalogRoutes(application, changes, readPreviews) {
   const {
     listBoards,
@@ -36499,7 +36860,7 @@ function createCatalogRoutes(application, changes, readPreviews) {
       return {
         boards: result.boards.map(toBoardSummary),
         nextCursor: result.nextCursor,
-        catalogCursor: changes?.cursor
+        catalogCursor: changes.cursor
       };
     }),
     unaryRoute(listTrashedBoards, (actor, request) => {
@@ -36532,15 +36893,15 @@ function createCatalogRoutes(application, changes, readPreviews) {
           trashedAtMillis: work.trashedAtMillis
         })),
         nextCursor: result.nextCursor,
-        catalogCursor: changes?.cursor
+        catalogCursor: changes.cursor
       };
     }),
     unaryRoute(listWorkTags2, (actor, { projectId, workKind, workId, pageSize: pageSize2, offset: offset2 }) => {
       requireLocalCatalogActor(actor);
       const result = application.listWorkTags(actor, {
-        projectId: requireId(projectId),
+        projectId: requireId2(projectId),
         workKind: catalogWorkKind(workKind),
-        workId: requireId(workId),
+        workId: requireId2(workId),
         pageSize: pageSize2,
         offset: offset2
       });
@@ -36551,7 +36912,7 @@ function createCatalogRoutes(application, changes, readPreviews) {
     }),
     unaryRoute(getBoardThumbnail, (actor, { boardId, revision: revision2, trashed }) => {
       const result = application.getBoardThumbnail(actor, {
-        boardId: requireId(boardId),
+        boardId: requireId2(boardId),
         revision: requireThumbnailRevision(revision2),
         trashed
       });
@@ -36571,7 +36932,7 @@ function createCatalogRoutes(application, changes, readPreviews) {
           creationAuthorId: actor.kind === "agent" ? actor.creationAuthorId : void 0
         },
         {
-          commandId: requireId(request.commandId),
+          commandId: requireId2(request.commandId),
           title: request.title,
           folderId: request.folderId,
           projectId: request.projectId,
@@ -36584,15 +36945,15 @@ function createCatalogRoutes(application, changes, readPreviews) {
     }),
     unaryRoute(duplicateBoard3, (actor, request) => {
       const receipt2 = application.duplicateBoard(actor, {
-        commandId: requireId(request.commandId),
-        sourceBoardId: requireId(request.sourceBoardId)
+        commandId: requireId2(request.commandId),
+        sourceBoardId: requireId2(request.sourceBoardId)
       });
       return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(manageBoard2, (actor, request) => {
       const receipt2 = application.manageBoard(actor, {
-        commandId: requireId(request.commandId),
-        boardId: requireId(request.boardId),
+        commandId: requireId2(request.commandId),
+        boardId: requireId2(request.boardId),
         expectedEntryVersion: requireEntryVersion(request.expectedEntryVersion),
         operation: toManageOperation(request.operation)
       });
@@ -36600,16 +36961,16 @@ function createCatalogRoutes(application, changes, readPreviews) {
     }),
     unaryRoute(purgeBoards2, (actor, request) => {
       const receipt2 = application.purgeBoards(actor, {
-        commandId: requireId(request.commandId),
+        commandId: requireId2(request.commandId),
         targets: request.targets.map(({ boardId, expectedEntryVersion }) => ({
-          boardId: requireId(boardId),
+          boardId: requireId2(boardId),
           expectedEntryVersion: requireEntryVersion(expectedEntryVersion)
         }))
       });
       return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(getCatalogCommandReceipt, (actor, request) => {
-      const commandId = requireId(request.commandId);
+      const commandId = requireId2(request.commandId);
       const receipt2 = application.getReceipt(actor, commandId);
       return {
         result: receipt2 ? { case: "receipt", value: toCatalogReceipt(receipt2) } : { case: "notRecorded", value: { commandId } }
@@ -36621,12 +36982,11 @@ function createCatalogRoutes(application, changes, readPreviews) {
 // src/entrypoints/http/document-image-route.ts
 var upload = BoardEditService.method.uploadBoardDocumentImage;
 var assetPrefix3 = "document-image-";
-var boardDocumentImageRoutePath = "/" + BoardEditService.typeName + "/" + upload.name;
 function createDocumentImageRoute(application, digest2) {
   return asyncUnaryRoute(upload, async (actor, request) => {
-    const boardId = requireId(request.boardId);
-    const commandId = requireId(request.commandId);
-    const objectId = requireId(request.objectId);
+    const boardId = requireId2(request.boardId);
+    const commandId = requireId2(request.commandId);
+    const objectId = requireId2(request.objectId);
     const identity = new TextEncoder().encode(JSON.stringify([boardId, actor.id, commandId]));
     const assetId = assetPrefix3 + digest2(identity);
     const signature = assetPrefix3 + digest2(toBinary(upload.input, request));
@@ -36662,8 +37022,6 @@ var {
   reverseBoardEdit,
   getBoardEditReceipt
 } = BoardEditService.method;
-var boardImageRoutePath = "/" + BoardEditService.typeName + "/" + attachBoardImage.name;
-var boardImageRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
 function createBoardEditRoutes(application, digest2) {
   return [
     unaryRoute(editBoardGeometry, (actor, request) => {
@@ -36674,8 +37032,8 @@ function createBoardEditRoutes(application, digest2) {
       return {
         receipt: toBoardEditReceipt(
           application.editGeometry(actor, {
-            boardId: requireId(request.boardId),
-            commandId: requireId(request.commandId),
+            boardId: requireId2(request.boardId),
+            commandId: requireId2(request.commandId),
             operation,
             signature: "geometry:" + digest2(toBinary(editBoardGeometry.input, request))
           })
@@ -36685,8 +37043,8 @@ function createBoardEditRoutes(application, digest2) {
     unaryRoute(editObjectContent, (actor, request) => ({
       receipt: toBoardEditReceipt(
         application.editContent(actor, {
-          boardId: requireId(request.boardId),
-          commandId: requireId(request.commandId),
+          boardId: requireId2(request.boardId),
+          commandId: requireId2(request.commandId),
           operation: readContentOperation(request),
           signature: "content:" + digest2(toBinary(editObjectContent.input, request))
         })
@@ -36695,8 +37053,8 @@ function createBoardEditRoutes(application, digest2) {
     asyncUnaryRoute(attachBoardImage, async (actor, request) => ({
       receipt: toBoardEditReceipt(
         await application.attachImage(actor, {
-          boardId: requireId(request.boardId),
-          commandId: requireId(request.commandId),
+          boardId: requireId2(request.boardId),
+          commandId: requireId2(request.commandId),
           operation: readImageOperation(request),
           signature: "image:" + digest2(toBinary(attachBoardImage.input, request))
         })
@@ -36708,9 +37066,9 @@ function createBoardEditRoutes(application, digest2) {
       return {
         receipt: toBoardEditReceipt(
           application.reverseEdit(actor, {
-            boardId: requireId(request.boardId),
-            commandId: requireId(request.commandId),
-            operation: { kind, commandId: requireId(source2.value ?? "") },
+            boardId: requireId2(request.boardId),
+            commandId: requireId2(request.commandId),
+            operation: { kind, commandId: requireId2(source2.value ?? "") },
             signature: "reverse:" + digest2(toBinary(reverseBoardEdit.input, request))
           })
         )
@@ -36718,8 +37076,8 @@ function createBoardEditRoutes(application, digest2) {
     }),
     unaryRoute(getBoardEditReceipt, (actor, request) => {
       const receipt2 = application.getEditReceipt(actor, {
-        boardId: requireId(request.boardId),
-        commandId: requireId(request.commandId)
+        boardId: requireId2(request.boardId),
+        commandId: requireId2(request.commandId)
       });
       return { receipt: receipt2 && toBoardEditReceipt(receipt2) };
     })
@@ -36739,12 +37097,10 @@ var FeedbackService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_feedback
 // src/entrypoints/http/feedback-routes.ts
 var { listThreads, getThread, applyFeedback: applyFeedback2, getFeedbackReceipt } = FeedbackService.method;
 var agentFeedbackPaths = new Set(
-  [listThreads, getThread, applyFeedback2, getFeedbackReceipt].map(
-    ({ parent, name }) => "/" + parent.typeName + "/" + name
-  )
+  [listThreads, getThread, applyFeedback2, getFeedbackReceipt].map(methodPath)
 );
-function isAgentFeedbackRequest(path3, actor) {
-  return actor.feedbackAuthorId !== void 0 && agentFeedbackPaths.has(path3);
+function isAgentFeedbackRequest(path2, actor) {
+  return actor.feedbackAuthorId !== void 0 && agentFeedbackPaths.has(path2);
 }
 function feedbackActor(actor) {
   if (actor.kind !== "agent") {
@@ -36766,7 +37122,7 @@ var rejections = {
   commandIdReuse: FeedbackRejectionReason.COMMAND_ID_REUSE,
   attachmentClaimed: FeedbackRejectionReason.ATTACHMENT_CLAIMED
 };
-function requireVersion(version5) {
+function requireVersion2(version5) {
   if (version5 === void 0) {
     throw new HttpRequestError(400, "Feedback expected version is required.");
   }
@@ -36777,7 +37133,7 @@ function readContent(content2) {
     case "document":
       return { kind: "document", blockIds: content2.value.blockIds };
     case "todoItemId":
-      return { kind: "todo", itemId: requireId(content2.value) };
+      return { kind: "todo", itemId: requireId2(content2.value) };
     case "html":
       throw new HttpRequestError(
         400,
@@ -36799,21 +37155,21 @@ function readTarget2(anchor3) {
       const { objectId, u, v, geometryVersion } = target2.value;
       return {
         kind: "object",
-        objectId: requireId(objectId),
+        objectId: requireId2(objectId),
         u,
         v,
-        geometryVersion: requireVersion(geometryVersion)
+        geometryVersion: requireVersion2(geometryVersion)
       };
     }
     case "contentPoint": {
       const { objectId, u, v, geometryVersion, payloadVersion, content: content2 } = target2.value;
       return {
         kind: "content",
-        objectId: requireId(objectId),
+        objectId: requireId2(objectId),
         u,
         v,
-        geometryVersion: requireVersion(geometryVersion),
-        payloadVersion: requireVersion(payloadVersion),
+        geometryVersion: requireVersion2(geometryVersion),
+        payloadVersion: requireVersion2(payloadVersion),
         content: readContent(content2)
       };
     }
@@ -36827,11 +37183,11 @@ function readTarget2(anchor3) {
         point: point3,
         bounds: bounds2,
         objects: objects.map(({ objectId, geometryVersion, payloadVersion }) => ({
-          objectId: requireId(objectId),
-          geometryVersion: requireVersion(geometryVersion),
+          objectId: requireId2(objectId),
+          geometryVersion: requireVersion2(geometryVersion),
           payloadVersion
         })),
-        expectedBoardRevision: requireVersion(expectedBoardRevision)
+        expectedBoardRevision: requireVersion2(expectedBoardRevision)
       };
     }
     case void 0:
@@ -36849,15 +37205,15 @@ function readOperation3(operation) {
     case "reply":
       return {
         kind: "reply",
-        threadId: requireId(operation.value.threadId),
+        threadId: requireId2(operation.value.threadId),
         text: operation.value.text
       };
     case "edit":
       return {
         kind: "edit",
-        threadId: requireId(operation.value.threadId),
-        messageId: requireId(operation.value.messageId),
-        expectedMessageVersion: requireVersion(operation.value.expectedMessageVersion),
+        threadId: requireId2(operation.value.threadId),
+        messageId: requireId2(operation.value.messageId),
+        expectedMessageVersion: requireVersion2(operation.value.expectedMessageVersion),
         text: operation.value.text
       };
     case "resolve":
@@ -36866,22 +37222,22 @@ function readOperation3(operation) {
     case "requestAttachment":
       return {
         kind: operation.case,
-        threadId: requireId(operation.value.threadId),
-        expectedThreadVersion: requireVersion(operation.value.expectedThreadVersion)
+        threadId: requireId2(operation.value.threadId),
+        expectedThreadVersion: requireVersion2(operation.value.expectedThreadVersion)
       };
     case "claimAttachment":
     case "resetAttachmentClaim":
       return {
         kind: operation.case,
-        threadId: requireId(operation.value.threadId),
-        requestId: requireId(operation.value.requestId)
+        threadId: requireId2(operation.value.threadId),
+        requestId: requireId2(operation.value.requestId)
       };
     case "confirmAttachment":
       return {
         kind: operation.case,
-        threadId: requireId(operation.value.threadId),
-        requestId: requireId(operation.value.requestId),
-        claimId: requireId(operation.value.claimId)
+        threadId: requireId2(operation.value.threadId),
+        requestId: requireId2(operation.value.requestId),
+        claimId: requireId2(operation.value.claimId)
       };
     case void 0:
       throw new HttpRequestError(400, "Feedback operation is required.");
@@ -37001,7 +37357,7 @@ function createFeedbackRoutes(application) {
         pendingAttachment
       } = request;
       const author = feedbackActor(actor);
-      const page = application.listThreads(author, requireId(boardId), {
+      const page = application.listThreads(author, requireId2(boardId), {
         pageSize: pageSize2,
         cursor,
         status: readStatus(status2),
@@ -37014,8 +37370,8 @@ function createFeedbackRoutes(application) {
       const { boardId, threadId, pageSize: pageSize2, cursor } = request;
       const page = application.getThread(
         feedbackActor(actor),
-        requireId(boardId),
-        requireId(threadId),
+        requireId2(boardId),
+        requireId2(threadId),
         {
           pageSize: pageSize2,
           cursor
@@ -37025,8 +37381,8 @@ function createFeedbackRoutes(application) {
     }),
     unaryRoute(applyFeedback2, (actor, request) => {
       const receipt2 = application.applyFeedback(feedbackActor(actor), {
-        boardId: requireId(request.boardId),
-        commandId: requireId(request.commandId),
+        boardId: requireId2(request.boardId),
+        commandId: requireId2(request.commandId),
         operation: readOperation3(request.operation)
       });
       return { receipt: writeReceipt(receipt2) };
@@ -37034,10 +37390,10 @@ function createFeedbackRoutes(application) {
     unaryRoute(
       getFeedbackReceipt,
       (actor, request) => {
-        const commandId = requireId(request.commandId);
+        const commandId = requireId2(request.commandId);
         const receipt2 = application.getReceipt(
           feedbackActor(actor),
-          requireId(request.boardId),
+          requireId2(request.boardId),
           commandId
         );
         if (!receipt2) {
@@ -37122,7 +37478,7 @@ function toExportCommand(request) {
     throw new HttpRequestError(400, "A saved board revision is required");
   }
   return {
-    boardId: requireId(request.boardId),
+    boardId: requireId2(request.boardId),
     expectedRevision: request.expectedRevision,
     ...toExportOptions(request)
   };
@@ -37193,7 +37549,7 @@ function requirePayloadIds(ids) {
   if (ids.length > maxPayloadIds) {
     throw new HttpRequestError(400, "Too many historical object payloads requested");
   }
-  return ids.map(requireId);
+  return ids.map(requireId2);
 }
 function toVersionSummary(version5) {
   const { kind, savedAtMillis, actorKind, ...summary } = version5;
@@ -37206,8 +37562,8 @@ function toVersionSummary(version5) {
 }
 function toRestoreCommand(request) {
   return {
-    boardId: requireId(request.boardId),
-    commandId: requireId(request.commandId),
+    boardId: requireId2(request.boardId),
+    commandId: requireId2(request.commandId),
     revision: requireRevision(request.revision),
     expectedCurrentRevision: requireRevision(request.expectedCurrentRevision),
     scope: toExportScope(request.scope)
@@ -37234,7 +37590,7 @@ function createBoardHistoryRoutes(application, digest2) {
     unaryRoute(listBoardVersions, (actor, request) => {
       const result = application.listVersions(
         actor,
-        requireId(request.boardId),
+        requireId2(request.boardId),
         request.beforeRevision,
         request.limit
       );
@@ -37243,13 +37599,13 @@ function createBoardHistoryRoutes(application, digest2) {
     unaryRoute(getBoardVersionScene, (actor, request) => {
       const scene = application.getVersionScene(
         actor,
-        requireId(request.boardId),
+        requireId2(request.boardId),
         requireRevision(request.revision)
       );
       return { scene: scene && toBoardScene(scene) };
     }),
     unaryRoute(getBoardVersionPayloads, (actor, request) => {
-      const boardId = requireId(request.boardId);
+      const boardId = requireId2(request.boardId);
       const revision2 = requireRevision(request.revision);
       const results = application.getVersionPayloads(
         actor,
@@ -37272,7 +37628,7 @@ function createBoardHistoryRoutes(application, digest2) {
     }),
     asyncUnaryRoute(exportBoardVersion, async (actor, request) => {
       const result = await application.exportVersionFile(actor, {
-        boardId: requireId(request.boardId),
+        boardId: requireId2(request.boardId),
         expectedRevision: requireRevision(request.revision),
         ...toExportOptions(request)
       });
@@ -37283,25 +37639,6 @@ function createBoardHistoryRoutes(application, digest2) {
     })
   ];
 }
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/board_room_service_pb.js
-var file_luming_studio_v1_board_room_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3Jvb21fc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSInChNHZXRCb2FyZFJvb21SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkcKFEdldEJvYXJkUm9vbVJlc3BvbnNlEi8KBWV2ZW50GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21FdmVudCJPCg9Cb2FyZFJvb21DdXJzb3ISGAoQcm9vbV9pbnN0YW5jZV9pZBgBIAEoCRIVCghzZXF1ZW5jZRgCIAEoBEgAiAEBQgsKCV9zZXF1ZW5jZSJxChpXYWl0Qm9hcmRSb29tRXZlbnRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEjAKBWFmdGVyGAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21DdXJzb3IiTwobV2FpdEJvYXJkUm9vbUV2ZW50c1Jlc3BvbnNlEjAKBmV2ZW50cxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tRXZlbnQicwocU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEjAKBWFmdGVyGAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21DdXJzb3IiUAodU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVzcG9uc2USLwoFZXZlbnQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbUV2ZW50ImQKEUJvYXJkUm9vbVZpZXdwb3J0EhAKCGNlbnRlcl94GAEgASgBEhAKCGNlbnRlcl95GAIgASgBEgwKBHpvb20YAyABKAESDQoFd2lkdGgYBCABKAESDgoGaGVpZ2h0GAUgASgBIjwKF0JvYXJkUm9vbVBhcnRpY2lwYW50S2V5EhAKCGFjdG9yX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkioQEKGEJvYXJkUm9vbUdlc3R1cmVHZW9tZXRyeRIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiwKCGdlb21ldHJ5GAMgASgLMhoubHVtaW5nLnN0dWRpby52MS5HZW9tZXRyeUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiKMAQoXQm9hcmRSb29tR2VzdHVyZVByZXZpZXcSNAoEa2luZBgBIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZUtpbmQSOwoHY2hhbmdlcxgCIAMoCzIqLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZUdlb21ldHJ5IpsEChRCb2FyZFJvb21QYXJ0aWNpcGFudBI2CgNrZXkYASABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50S2V5EhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhUKCHNlcXVlbmNlGAQgASgESACIAQESHwoSZXhwaXJlc19hdF91bml4X21zGAUgASgESAGIAQESJwoGY3Vyc29yGAYgASgLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludBI1Cgh2aWV3cG9ydBgHIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVmlld3BvcnQSEQoJZm9sbG93aW5nGAggASgIEjoKB2dlc3R1cmUYCSABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbUdlc3R1cmVQcmV2aWV3EicKGmdlc3R1cmVfZXhwaXJlc19hdF91bml4X21zGAogASgESAKIAQESIAoTYWN0aXZpdHlfYXRfdW5peF9tcxgLIAEoBEgDiAEBEhoKEmVkaXRpbmdfb2JqZWN0X2lkcxgMIAMoCUILCglfc2VxdWVuY2VCFQoTX2V4cGlyZXNfYXRfdW5peF9tc0IdChtfZ2VzdHVyZV9leHBpcmVzX2F0X3VuaXhfbXNCFgoUX2FjdGl2aXR5X2F0X3VuaXhfbXMirgIKGlVwZGF0ZUJvYXJkUHJlc2VuY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkSFQoIc2VxdWVuY2UYAyABKARIAIgBARInCgZjdXJzb3IYBCABKAsyFy5sdW1pbmcuc3R1ZGlvLnYxLlBvaW50EjUKCHZpZXdwb3J0GAUgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21WaWV3cG9ydBIRCglmb2xsb3dpbmcYBiABKAgSOgoHZ2VzdHVyZRgHIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tR2VzdHVyZVByZXZpZXcSGgoSZWRpdGluZ19vYmplY3RfaWRzGAggAygJQgsKCV9zZXF1ZW5jZSIvChtVcGRhdGVCb2FyZFByZXNlbmNlUmVzcG9uc2USEAoIYWNjZXB0ZWQYASABKAgiYgoZTGVhdmVCb2FyZFByZXNlbmNlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEhUKCHNlcXVlbmNlGAMgASgESACIAQFCCwoJX3NlcXVlbmNlIi4KGkxlYXZlQm9hcmRQcmVzZW5jZVJlc3BvbnNlEhAKCGFjY2VwdGVkGAEgASgIIuMDChFCb2FyZFJvb21TbmFwc2hvdBIQCghhY3Rvcl9pZBgBIAEoCRIQCghjYW5fZWRpdBgCIAEoCBIbCg5ib2FyZF9yZXZpc2lvbhgDIAEoBEgAiAEBEjwKDHBhcnRpY2lwYW50cxgEIAMoCzImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tUGFydGljaXBhbnQSLwoFdGltZXIYBSABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVRpbWVyEj4KEGFnZW50X3dvcmtzcGFjZXMYBiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZRIiChpjYW5fcmVsZWFzZV9hZ2VudF9hY3Rpdml0eRgHIAEoCBIdChBmZWVkYmFja192ZXJzaW9uGAggASgESAGIAQESIAoTc3VnZ2VzdGlvbnNfdmVyc2lvbhgJIAEoBEgCiAEBEjkKDW9ubGluZV9hZ2VudHMYCiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlJvb21PbmxpbmVBZ2VudHNCEQoPX2JvYXJkX3JldmlzaW9uQhMKEV9mZWVkYmFja192ZXJzaW9uQhYKFF9zdWdnZXN0aW9uc192ZXJzaW9uIo0BChVCb2FyZFJvb21QYXJ0aWNpcGFudHMSNwoHdXBzZXJ0cxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tUGFydGljaXBhbnQSOwoIcmVtb3ZhbHMYAiADKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50S2V5ItMBChdCb2FyZFJvb21Db250ZW50Q2hhbmdlZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEhoKEmNoYW5nZWRfb2JqZWN0X2lkcxgCIAMoCRIaChJyZW1vdmVkX29iamVjdF9pZHMYAyADKAkSFQoNcmVmcmVzaF9zY2VuZRgEIAEoCBI5Cg9jaGFuZ2VkX29iamVjdHMYBSADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiIVChNCb2FyZFJvb21BY2Nlc3NMb3N0Ij4KGkJvYXJkUm9vbURpc2N1c3Npb25DaGFuZ2VkEhQKB3ZlcnNpb24YASABKARIAIgBAUIKCghfdmVyc2lvbiKzBQoOQm9hcmRSb29tRXZlbnQSEAoIYm9hcmRfaWQYASABKAkSGAoQcm9vbV9pbnN0YW5jZV9pZBgCIAEoCRIVCghzZXF1ZW5jZRgDIAEoBEgBiAEBEiAKE3NlcnZlcl90aW1lX3VuaXhfbXMYBCABKARIAogBARI3CghzbmFwc2hvdBgFIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tU25hcHNob3RIABI/CgxwYXJ0aWNpcGFudHMYBiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbVBhcnRpY2lwYW50c0gAEjEKBXRpbWVyGAcgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21UaW1lckgAEkQKD2NvbnRlbnRfY2hhbmdlZBgIIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tQ29udGVudENoYW5nZWRIABI8CgthY2Nlc3NfbG9zdBgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tQWNjZXNzTG9zdEgAEkQKEGFnZW50X3dvcmtzcGFjZXMYCiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZUxpc3RIABJIChBmZWVkYmFja19jaGFuZ2VkGAsgASgLMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21EaXNjdXNzaW9uQ2hhbmdlZEgAEksKE3N1Z2dlc3Rpb25zX2NoYW5nZWQYDCABKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkUm9vbURpc2N1c3Npb25DaGFuZ2VkSABCCQoHcGF5bG9hZEILCglfc2VxdWVuY2VCFgoUX3NlcnZlcl90aW1lX3VuaXhfbXMixwEKDkJvYXJkUm9vbVRpbWVyEhQKB3ZlcnNpb24YASABKARIAIgBARI0CgVwaGFzZRgCIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVGltZXJQaGFzZRITCgtkdXJhdGlvbl9tcxgDIAEoDRIdChBkZWFkbGluZV91bml4X21zGAQgASgESAGIAQESFAoMcmVtYWluaW5nX21zGAUgASgNQgoKCF92ZXJzaW9uQhMKEV9kZWFkbGluZV91bml4X21zIhIKEEJvYXJkVGltZXJBY3Rpb24iiwMKF0NoYW5nZUJvYXJkVGltZXJSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHQoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoBEgBiAEBEjMKBXN0YXJ0GAQgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyQWN0aW9uSAASMwoFcGF1c2UYBSABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBY3Rpb25IABI0CgZyZXN1bWUYBiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBY3Rpb25IABIzCgVyZXNldBgHIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaW1lckFjdGlvbkgAEhkKD3NldF9kdXJhdGlvbl9tcxgIIAEoDUgAEhwKEmFkanVzdF9kdXJhdGlvbl9tcxgJIAEoEUgAQggKBmFjdGlvbkITChFfZXhwZWN0ZWRfdmVyc2lvbiJEChFCb2FyZFRpbWVyQXBwbGllZBIvCgV0aW1lchgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRSb29tVGltZXIiRQoSQm9hcmRUaW1lckNvbmZsaWN0Ei8KBXRpbWVyGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFJvb21UaW1lciJLChJCb2FyZFRpbWVyUmVqZWN0ZWQSNQoGcmVhc29uGAEgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyUmVqZWN0aW9uIvABChFCb2FyZFRpbWVyUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjYKB2FwcGxpZWQYAyABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJBcHBsaWVkSAASOAoIY29uZmxpY3QYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJDb25mbGljdEgAEjgKCHJlamVjdGVkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRpbWVyUmVqZWN0ZWRIAEIJCgdvdXRjb21lIooBChhDaGFuZ2VCb2FyZFRpbWVyUmVzcG9uc2USNAoHcmVjZWlwdBgBIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaW1lclJlY2VpcHQSIAoTc2VydmVyX3RpbWVfdW5peF9tcxgCIAEoBEgAiAEBQhYKFF9zZXJ2ZXJfdGltZV91bml4X21zIkMKG0dldEJvYXJkVGltZXJSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIo4BChxHZXRCb2FyZFRpbWVyUmVjZWlwdFJlc3BvbnNlEjQKB3JlY2VpcHQYASABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGltZXJSZWNlaXB0EiAKE3NlcnZlcl90aW1lX3VuaXhfbXMYAiABKARIAIgBAUIWChRfc2VydmVyX3RpbWVfdW5peF9tcyJKChNBZ2VudEFjdGl2aXR5Qm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEiLgoYQWdlbnRBY3Rpdml0eU9iamVjdFNjb3BlEhIKCm9iamVjdF9pZHMYASADKAkilAEKEkFnZW50QWN0aXZpdHlTY29wZRI9CgdvYmplY3RzGAEgASgLMioubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5T2JqZWN0U2NvcGVIABI1CgRhcmVhGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5Qm91bmRzSABCCAoGdGFyZ2V0InUKEkFnZW50QWN0aXZpdHlCZWdpbhIzCgVzY29wZRgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eVNjb3BlEg0KBWxhYmVsGAIgASgJEhsKE3ByZXZpb3VzX2dlbmVyYXRpb24YAyABKAkieQoTQWdlbnRBY3Rpdml0eVVwZGF0ZRISCgpnZW5lcmF0aW9uGAEgASgJEjMKBXBoYXNlGAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UGhhc2USGQoRYWN0aXZlX29iamVjdF9pZHMYAyADKAkiJgoQQWdlbnRBY3Rpdml0eUVuZBISCgpnZW5lcmF0aW9uGAEgASgJIhUKE0FnZW50QWN0aXZpdHlTdGF0dXMiKgoUQWdlbnRBY3Rpdml0eVJlbGVhc2USEgoKZ2VuZXJhdGlvbhgBIAEoCSIZChdBZ2VudEFjdGl2aXR5RGlzY29ubmVjdCI5ChFBZ2VudFJlYWRQcmVzZW5jZRITCgthY3Rpdml0eV9pZBgBIAEoCRIPCgdyZWFkaW5nGAIgASgIIvEDChpDaGFuZ2VBZ2VudEFjdGl2aXR5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCRIPCgd0YXNrX2lkGAMgASgJEjUKBWJlZ2luGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5QmVnaW5IABI3CgZ1cGRhdGUYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlVcGRhdGVIABIxCgNlbmQYBiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlFbmRIABI3CgZzdGF0dXMYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlTdGF0dXNIABI5CgdyZWxlYXNlGAggASgLMiYubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UmVsZWFzZUgAEj8KCmRpc2Nvbm5lY3QYCSABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlEaXNjb25uZWN0SAASPAoNcmVhZF9wcmVzZW5jZRgKIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQWdlbnRSZWFkUHJlc2VuY2VIAEIICgZhY3Rpb24iawoWUm9vbUFnZW50V29ya3NwYWNlQXJlYRIKCgJpZBgBIAEoCRI1CgZib3VuZHMYAiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlCb3VuZHMSDgoGYWN0aXZlGAMgASgIIusDChJSb29tQWdlbnRXb3Jrc3BhY2USEAoIYWdlbnRfaWQYASABKAkSDwoHdGFza19pZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgJEg0KBWxhYmVsGAQgASgJEjMKBXBoYXNlGAUgASgOMiQubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5UGhhc2USNwoFYXJlYXMYBiADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJvb21BZ2VudFdvcmtzcGFjZUFyZWESHwoSZXhwaXJlc19hdF91bml4X21zGAcgASgESACIAQESMwoFc2NvcGUYCCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlTY29wZRIlChhsYXN0X3Byb2dyZXNzX2F0X3VuaXhfbXMYCSABKARIAYgBARIdChBlbmRlZF9hdF91bml4X21zGAogASgESAKIAQESPAoKZW5kX3JlYXNvbhgLIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eUVuZFJlYXNvbkIVChNfZXhwaXJlc19hdF91bml4X21zQhsKGV9sYXN0X3Byb2dyZXNzX2F0X3VuaXhfbXNCEwoRX2VuZGVkX2F0X3VuaXhfbXMijQEKFlJvb21BZ2VudFdvcmtzcGFjZUxpc3QSOAoKd29ya3NwYWNlcxgBIAMoCzIkLmx1bWluZy5zdHVkaW8udjEuUm9vbUFnZW50V29ya3NwYWNlEjkKDW9ubGluZV9hZ2VudHMYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlJvb21PbmxpbmVBZ2VudHMiQAoQUm9vbU9ubGluZUFnZW50cxIRCglhZ2VudF9pZHMYASADKAkSGQoRcmVhZGluZ19hZ2VudF9pZHMYAiADKAkiYgoSQWdlbnRBY3Rpdml0eUVuZGVkEhIKCmdlbmVyYXRpb24YASABKAkSOAoGcmVhc29uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5BZ2VudEFjdGl2aXR5RW5kUmVhc29uItgCChtDaGFuZ2VBZ2VudEFjdGl2aXR5UmVzcG9uc2USOQoJd29ya3NwYWNlGAEgASgLMiQubHVtaW5nLnN0dWRpby52MS5Sb29tQWdlbnRXb3Jrc3BhY2VIABI1CgVlbmRlZBgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQWdlbnRBY3Rpdml0eUVuZGVkSAASPAoIcmVqZWN0ZWQYAyABKA4yKC5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlSZWplY3Rpb25IABJBCgxkaXNjb25uZWN0ZWQYBCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkFnZW50QWN0aXZpdHlEaXNjb25uZWN0SAASPAoNcmVhZF9wcmVzZW5jZRgFIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQWdlbnRSZWFkUHJlc2VuY2VIAEIICgZyZXN1bHQiNAoOTWNwUGFuZWxDYW1lcmESCQoBeBgBIAEoARIJCgF5GAIgASgBEgwKBHpvb20YAyABKAEi8wEKDE1jcFBhbmVsVmlldxIQCghib2FyZF9pZBgBIAEoCRIUCgxzZWxlY3RlZF9pZHMYAiADKAkSFgoOc2VsZWN0ZWRfY291bnQYAyABKA0SMgoIdmlld3BvcnQYBCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk1jcFBhbmVsQ2FtZXJhEh4KEWZvY3VzZWRfb2JqZWN0X2lkGAUgASgJSACIAQESOQoPcmV0dXJuX3ZpZXdwb3J0GAYgASgLMiAubHVtaW5nLnN0dWRpby52MS5NY3BQYW5lbENhbWVyYUIUChJfZm9jdXNlZF9vYmplY3RfaWQivgEKFlVwZGF0ZVBhbmVsVmlld1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgd2aWV3X2lkGAIgASgJEhAKCHNlcXVlbmNlGAMgASgEEiEKGXNlc3Npb25fZXhwaXJlc19hdF9taWxsaXMYBCABKAQSLwoFc3RhdGUYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1jcFBhbmVsVmlld0gAEg8KBWNsZWFyGAYgASgISABCCAoGdXBkYXRlIhkKF1VwZGF0ZVBhbmVsVmlld1Jlc3BvbnNlIjkKFFJlYWRQYW5lbFZpZXdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEg8KB3ZpZXdfaWQYAiABKAkifAoVUmVhZFBhbmVsVmlld1Jlc3BvbnNlEi0KBXN0YXRlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5NY3BQYW5lbFZpZXcSHgoRdXBkYXRlZF9hdF9taWxsaXMYAiABKARIAIgBAUIUChJfdXBkYXRlZF9hdF9taWxsaXMqqQEKFEJvYXJkUm9vbUdlc3R1cmVLaW5kEicKI0JPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfUk9PTV9HRVNUVVJFX0tJTkRfTU9WRRABEiIKHkJPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1JFU0laRRACEiIKHkJPQVJEX1JPT01fR0VTVFVSRV9LSU5EX1JPVEFURRADKscBChNCb2FyZFJvb21UaW1lclBoYXNlEiYKIkJPQVJEX1JPT01fVElNRVJfUEhBU0VfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9ST09NX1RJTUVSX1BIQVNFX0lETEUQARIiCh5CT0FSRF9ST09NX1RJTUVSX1BIQVNFX1JVTk5JTkcQAhIhCh1CT0FSRF9ST09NX1RJTUVSX1BIQVNFX1BBVVNFRBADEiAKHEJPQVJEX1JPT01fVElNRVJfUEhBU0VfRU5ERUQQBCq3AQoTQm9hcmRUaW1lclJlamVjdGlvbhIlCiFCT0FSRF9USU1FUl9SRUpFQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9CT0FSRF9USU1FUl9SRUpFQ1RJT05fRk9SQklEREVOEAESKAokQk9BUkRfVElNRVJfUkVKRUNUSU9OX0lOVkFMSURfQUNUSU9OEAISKgomQk9BUkRfVElNRVJfUkVKRUNUSU9OX0NPTU1BTkRfSURfUkVVU0UQAyqkAQoSQWdlbnRBY3Rpdml0eVBoYXNlEiQKIEFHRU5UX0FDVElWSVRZX1BIQVNFX1VOU1BFQ0lGSUVEEAASIgoeQUdFTlRfQUNUSVZJVFlfUEhBU0VfUFJFUEFSSU5HEAESIAocQUdFTlRfQUNUSVZJVFlfUEhBU0VfV1JJVElORxACEiIKHkFHRU5UX0FDVElWSVRZX1BIQVNFX1ZFUklGWUlORxADKr8CChZBZ2VudEFjdGl2aXR5UmVqZWN0aW9uEigKJEFHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9VTlNQRUNJRklFRBAAEiQKIEFHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9JTlZBTElEEAESJAogQUdFTlRfQUNUSVZJVFlfUkVKRUNUSU9OX09WRVJMQVAQAhIlCiFBR0VOVF9BQ1RJVklUWV9SRUpFQ1RJT05fQ0FQQUNJVFkQAxImCiJBR0VOVF9BQ1RJVklUWV9SRUpFQ1RJT05fTk9UX0ZPVU5EEAQSLworQUdFTlRfQUNUSVZJVFlfUkVKRUNUSU9OX0dFTkVSQVRJT05fQ0hBTkdFRBAFEi8KK0FHRU5UX0FDVElWSVRZX1JFSkVDVElPTl9XT1JLU1BBQ0VfUkVMRUFTRUQQBiq7AQoWQWdlbnRBY3Rpdml0eUVuZFJlYXNvbhIpCiVBR0VOVF9BQ1RJVklUWV9FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASJwojQUdFTlRfQUNUSVZJVFlfRU5EX1JFQVNPTl9DT01QTEVURUQQARImCiJBR0VOVF9BQ1RJVklUWV9FTkRfUkVBU09OX1JFTEVBU0VEEAISJQohQUdFTlRfQUNUSVZJVFlfRU5EX1JFQVNPTl9FWFBJUkVEEAMynAcKEEJvYXJkUm9vbVNlcnZpY2USXQoMR2V0Qm9hcmRSb29tEiUubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFJvb21SZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFJvb21SZXNwb25zZRJyChNXYWl0Qm9hcmRSb29tRXZlbnRzEiwubHVtaW5nLnN0dWRpby52MS5XYWl0Qm9hcmRSb29tRXZlbnRzUmVxdWVzdBotLmx1bWluZy5zdHVkaW8udjEuV2FpdEJvYXJkUm9vbUV2ZW50c1Jlc3BvbnNlEnoKFVN0cmVhbUJvYXJkUm9vbUV2ZW50cxIuLmx1bWluZy5zdHVkaW8udjEuU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVxdWVzdBovLmx1bWluZy5zdHVkaW8udjEuU3RyZWFtQm9hcmRSb29tRXZlbnRzUmVzcG9uc2UwARJyChNVcGRhdGVCb2FyZFByZXNlbmNlEiwubHVtaW5nLnN0dWRpby52MS5VcGRhdGVCb2FyZFByZXNlbmNlUmVxdWVzdBotLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRQcmVzZW5jZVJlc3BvbnNlEm8KEkxlYXZlQm9hcmRQcmVzZW5jZRIrLmx1bWluZy5zdHVkaW8udjEuTGVhdmVCb2FyZFByZXNlbmNlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGVhdmVCb2FyZFByZXNlbmNlUmVzcG9uc2USaQoQQ2hhbmdlQm9hcmRUaW1lchIpLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRUaW1lclJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZUJvYXJkVGltZXJSZXNwb25zZRJ1ChRHZXRCb2FyZFRpbWVyUmVjZWlwdBItLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaW1lclJlY2VpcHRSZXF1ZXN0Gi4ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRpbWVyUmVjZWlwdFJlc3BvbnNlEnIKE0NoYW5nZUFnZW50QWN0aXZpdHkSLC5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZUFnZW50QWN0aXZpdHlSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VBZ2VudEFjdGl2aXR5UmVzcG9uc2Uy3wEKE01jcFBhbmVsVmlld1NlcnZpY2USZgoPVXBkYXRlUGFuZWxWaWV3EigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVQYW5lbFZpZXdSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5VcGRhdGVQYW5lbFZpZXdSZXNwb25zZRJgCg1SZWFkUGFuZWxWaWV3EiYubHVtaW5nLnN0dWRpby52MS5SZWFkUGFuZWxWaWV3UmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuUmVhZFBhbmVsVmlld1Jlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_scene]);
-var WaitBoardRoomEventsResponseSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_room_service, 4);
-var BoardRoomEventSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_room_service, 21);
-var BoardRoomGestureKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 0);
-var BoardRoomGestureKind = /* @__PURE__ */ tsEnum(BoardRoomGestureKindSchema);
-var BoardRoomTimerPhaseSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 1);
-var BoardRoomTimerPhase = /* @__PURE__ */ tsEnum(BoardRoomTimerPhaseSchema);
-var BoardTimerRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 2);
-var BoardTimerRejection = /* @__PURE__ */ tsEnum(BoardTimerRejectionSchema);
-var AgentActivityPhaseSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 3);
-var AgentActivityPhase = /* @__PURE__ */ tsEnum(AgentActivityPhaseSchema);
-var AgentActivityRejectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 4);
-var AgentActivityRejection = /* @__PURE__ */ tsEnum(AgentActivityRejectionSchema);
-var AgentActivityEndReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_room_service, 5);
-var AgentActivityEndReason = /* @__PURE__ */ tsEnum(AgentActivityEndReasonSchema);
-var BoardRoomService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 0);
-var McpPanelViewService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 1);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_sharing_service_pb.js
 var file_luming_studio_v1_board_sharing_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3NoYXJpbmdfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChZHZXRCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkoKF0dldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEi8KB3NoYXJpbmcYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2hhcmluZyLgAwoMQm9hcmRTaGFyaW5nEhAKCGJvYXJkX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSLQoFc2NvcGUYAyABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZRIUCgd2ZXJzaW9uGAQgASgESACIAQESKwoEcm9sZRgFIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSEAoIY2FuX2VkaXQYBiABKAgSEwoLY2FuX2NvbW1lbnQYByABKAgSLAoFbGlua3MYCCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdMaW5rEjAKB21lbWJlcnMYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXISEgoKbWVtYmVyX3VybBgKIAEoCRIfChJvd25lcl9kaXNwbGF5X25hbWUYCyABKAlIAYgBARJHChBsaXN0ZW5lcl9mYWlsdXJlGAwgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nTGlzdGVuZXJGYWlsdXJlSAKIAQFCCgoIX3ZlcnNpb25CFQoTX293bmVyX2Rpc3BsYXlfbmFtZUITChFfbGlzdGVuZXJfZmFpbHVyZSJYCgtTaGFyaW5nTGluaxIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIEgsKA3VybBgDIAEoCSLXAQoNU2hhcmluZ01lbWJlchIQCghhY3Rvcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEisKBHJvbGUYAyABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB3JlbW92ZWQYBCABKAgSDgoGYWN0aXZlGAUgASgIEhMKBm9ubGluZRgGIAEoCEgAiAEBEiAKE2xhc3Rfc2Vlbl9hdF9taWxsaXMYByABKARIAYgBAUIJCgdfb25saW5lQhYKFF9sYXN0X3NlZW5fYXRfbWlsbGlzIoQFChlVcGRhdGVCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHQoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoBEgBiAEBEjYKCXNldF9zY29wZRgEIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2V0U2hhcmluZ1Njb3BlSAASMgoEc3RvcBgFIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU3RvcEJvYXJkU2hhcmluZ0gAEkAKDnNldF9pbnZpdGF0aW9uGAYgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZXRTaGFyaW5nSW52aXRhdGlvbkgAEkQKEHJlc2V0X2ludml0YXRpb24YByABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc2V0U2hhcmluZ0ludml0YXRpb25IABJHChJjaGFuZ2VfbWVtYmVyX3JvbGUYCCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZVNoYXJpbmdNZW1iZXJSb2xlSAASPgoNcmVtb3ZlX21lbWJlchgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ01lbWJlclRhcmdldEgAEkMKDnJlc3RvcmVfbWVtYmVyGAogASgLMikubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VTaGFyaW5nTWVtYmVyUm9sZUgAEj4KDWZvcmdldF9tZW1iZXIYCyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXJUYXJnZXRIAEILCglvcGVyYXRpb25CEwoRX2V4cGVjdGVkX3ZlcnNpb24iQAoPU2V0U2hhcmluZ1Njb3BlEi0KBXNjb3BlGAEgASgOMh4ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nU2NvcGUiEgoQU3RvcEJvYXJkU2hhcmluZyJUChRTZXRTaGFyaW5nSW52aXRhdGlvbhIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIIkUKFlJlc2V0U2hhcmluZ0ludml0YXRpb24SKwoEcm9sZRgBIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiWAoXQ2hhbmdlU2hhcmluZ01lbWJlclJvbGUSEAoIYWN0b3JfaWQYASABKAkSKwoEcm9sZRgCIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiJwoTU2hhcmluZ01lbWJlclRhcmdldBIQCghhY3Rvcl9pZBgBIAEoCSJWChpVcGRhdGVCb2FyZFNoYXJpbmdSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlY2VpcHQiRQodR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJaCh5HZXRCb2FyZFNoYXJpbmdSZWNlaXB0UmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWNlaXB0IsIBChVTaGFyaW5nQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI6CgdhcHBsaWVkGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZEFwcGxpZWRIABI8CghyZWplY3RlZBgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWplY3RlZEgAQgkKB291dGNvbWUiOQoVU2hhcmluZ0NvbW1hbmRBcHBsaWVkEhQKB3ZlcnNpb24YASABKARIAIgBAUIKCghfdmVyc2lvbiJSChZTaGFyaW5nQ29tbWFuZFJlamVjdGVkEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiJLCh1JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJIswBCh5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVzcG9uc2USNQoKaW52aXRhdGlvbhgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuQm9hcmRJbnZpdGF0aW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbhI2CgdzZXNzaW9uGAMgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uIl8KD0JvYXJkSW52aXRhdGlvbhIQCghib2FyZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIrCgRyb2xlGAMgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSJWChpKb2luQm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJEgwKBG5hbWUYAyABKAkikgEKG0pvaW5Cb2FyZEludml0YXRpb25SZXNwb25zZRI2CgdzZXNzaW9uGAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiK9AQoTU2hhcmluZ0d1ZXN0U2Vzc2lvbhIQCghib2FyZF9pZBgBIAEoCRIQCghhY3Rvcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEisKBHJvbGUYBCABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEhQKB3ZlcnNpb24YBSABKARIAIgBARIQCghjYW5fZWRpdBgGIAEoCBITCgtjYW5fY29tbWVudBgHIAEoCEIKCghfdmVyc2lvbiqRAQoLU2hhcmluZ1JvbGUSHAoYU0hBUklOR19ST0xFX1VOU1BFQ0lGSUVEEAASFgoSU0hBUklOR19ST0xFX09XTkVSEAESFwoTU0hBUklOR19ST0xFX0VESVRPUhACEhoKFlNIQVJJTkdfUk9MRV9DT01NRU5URVIQAxIXChNTSEFSSU5HX1JPTEVfVklFV0VSEAQqXQoMU2hhcmluZ1Njb3BlEh0KGVNIQVJJTkdfU0NPUEVfVU5TUEVDSUZJRUQQABIXChNTSEFSSU5HX1NDT1BFX0xPQ0FMEAESFQoRU0hBUklOR19TQ09QRV9MQU4QAir7AQoWU2hhcmluZ0xpc3RlbmVyRmFpbHVyZRIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfUE9SVF9JTl9VU0UQARIwCixTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfQUREUkVTU19VTkFWQUlMQUJMRRACEi4KKlNIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9QRVJNSVNTSU9OX0RFTklFRBADEisKJ1NIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9TVEFSVFVQX0ZBSUxFRBAEKt4DChZTaGFyaW5nUmVqZWN0aW9uUmVhc29uEigKJFNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fVkVSU0lPTl9DSEFOR0VEEAISLQopU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAxIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAQSLAooU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0xBTl9VTkFWQUlMQUJMRRAFEjMKL1NIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9JTlZJVEFUSU9OX1VOQVZBSUxBQkxFEAYSJwojU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX05BTUVfVEFLRU4QBxIvCitTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fTUVNQkVSX1VOQVZBSUxBQkxFEAgSKgomU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX1JPTEVfRElTQUJMRUQQCTLcBAoTQm9hcmRTaGFyaW5nU2VydmljZRJmCg9HZXRCb2FyZFNoYXJpbmcSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEm8KElVwZGF0ZUJvYXJkU2hhcmluZxIrLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVzcG9uc2USewoWR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdBIvLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRJ7ChZJbnNwZWN0Qm9hcmRJbnZpdGF0aW9uEi8ubHVtaW5nLnN0dWRpby52MS5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBowLmx1bWluZy5zdHVkaW8udjEuSW5zcGVjdEJvYXJkSW52aXRhdGlvblJlc3BvbnNlEnIKE0pvaW5Cb2FyZEludml0YXRpb24SLC5sdW1pbmcuc3R1ZGlvLnYxLkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5Kb2luQm9hcmRJbnZpdGF0aW9uUmVzcG9uc2ViBnByb3RvMw");
@@ -37317,8 +37654,6 @@ var BoardSharingService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_boar
 
 // src/entrypoints/http/room-agent-activity.ts
 var method2 = BoardRoomService.method.changeAgentActivity;
-var agentActivityPath = "/" + BoardRoomService.typeName + "/" + method2.name;
-var agentActivityRequestLimit = 16 * 1024;
 var agentIdentifier = /^agent-[\w.:-]{1,122}$/u;
 var phases2 = {
   preparing: AgentActivityPhase.PREPARING,
@@ -37441,7 +37776,7 @@ function agentActivityRoute(application) {
       application.disconnectAgent(ownerId2, agentId);
       return { result: { case: "disconnected", value: {} } };
     }
-    const boardId = requireId(request.boardId);
+    const boardId = requireId2(request.boardId);
     if (action.case === "release") {
       if (actor.kind === "agent" || actor.guestScope) {
         throw new RoomAccessError("Only the board owner can release an Agent workspace.");
@@ -37862,13 +38197,13 @@ var {
   getBoardTimerReceipt
 } = BoardRoomService.method;
 function roomId(id) {
-  const value = requireId(id);
+  const value = requireId2(id);
   if (value.length > 160) {
     throw new HttpRequestError(400, "Room identifiers are too long");
   }
   return value;
 }
-function requireVersion2(value) {
+function requireVersion3(value) {
   if (value === void 0) {
     throw new HttpRequestError(400, "A room sequence or version is required");
   }
@@ -37911,7 +38246,7 @@ function readGesture(wire) {
       const { x: x3, y, width: width2, height: height2, rotation } = geometry;
       return {
         objectId: roomId(objectId),
-        expectedGeometryVersion: requireVersion2(expectedGeometryVersion),
+        expectedGeometryVersion: requireVersion3(expectedGeometryVersion),
         geometry: { x: x3, y, width: width2, height: height2, rotation }
       };
     })
@@ -37921,7 +38256,7 @@ function readPresence(request) {
   const { viewId, sequence: sequence3, cursor, viewport, following, gesture, editingObjectIds } = request;
   return {
     viewId: roomId(viewId),
-    sequence: requireVersion2(sequence3),
+    sequence: requireVersion3(sequence3),
     cursor: cursor && { x: cursor.x, y: cursor.y },
     viewport: viewport && {
       centerX: viewport.centerX,
@@ -37952,14 +38287,14 @@ function createRoomRoutes(application) {
       accepted: application.leavePresence(
         roomId(request.boardId),
         { actorId: actor.id, viewId: roomId(request.viewId) },
-        requireVersion2(request.sequence)
+        requireVersion3(request.sequence)
       )
     })),
     unaryRoute(changeBoardTimer, (actor, request) => {
       const result = application.changeTimer(actor.id, {
         boardId: roomId(request.boardId),
         commandId: roomId(request.commandId),
-        expectedVersion: requireVersion2(request.expectedVersion),
+        expectedVersion: requireVersion3(request.expectedVersion),
         action: actionOf(request.action)
       });
       return {
@@ -38048,12 +38383,12 @@ function readOperation5(operation) {
     case "restoreMember":
       return {
         kind: operation.case,
-        actorId: requireId(operation.value.actorId),
+        actorId: requireId2(operation.value.actorId),
         role: guestRole(operation.value.role)
       };
     case "removeMember":
     case "forgetMember":
-      return { kind: operation.case, actorId: requireId(operation.value.actorId) };
+      return { kind: operation.case, actorId: requireId2(operation.value.actorId) };
     case void 0:
       throw new HttpRequestError(400, "A sharing operation is required.");
   }
@@ -38064,8 +38399,8 @@ function readCommand(request) {
     throw new HttpRequestError(400, "The expected sharing version is required.");
   }
   return {
-    boardId: requireId(boardId),
-    commandId: requireId(commandId),
+    boardId: requireId2(boardId),
+    commandId: requireId2(commandId),
     expectedVersion,
     operation: readOperation5(operation)
   };
@@ -38130,7 +38465,7 @@ function createSharingRoutes(options2) {
   return [
     unaryRoute(getBoardSharing, (actor, { boardId }) => ({
       sharing: writeSharing(
-        application.getSharing(requireId(boardId), actor.id, actor.guestScope),
+        application.getSharing(requireId2(boardId), actor.id, actor.guestScope),
         options2
       )
     })),
@@ -38138,7 +38473,7 @@ function createSharingRoutes(options2) {
       receipt: await update(options2, actor.id, readCommand(request))
     })),
     unaryRoute(getBoardSharingReceipt, (actor, { boardId, commandId }) => {
-      const receipt2 = application.getReceipt(requireId(boardId), actor.id, requireId(commandId));
+      const receipt2 = application.getReceipt(requireId2(boardId), actor.id, requireId2(commandId));
       return { receipt: receipt2 && writeReceipt2(receipt2) };
     })
   ];
@@ -38148,43 +38483,40 @@ function createSharingRoutes(options2) {
 var cookieName = "luming-studio-ii-guest";
 var cookieLifetimeSeconds = 31536e3;
 var invitationBodyLimit = 16 * 1024;
-function path2(method5) {
-  return "/" + method5.parent.typeName + "/" + method5.name;
-}
 var paths = /* @__PURE__ */ new Map([
-  [path2(WhiteboardService.method.getBoardScene), "read"],
-  [path2(WhiteboardService.method.getObjectPayloads), "read"],
-  [path2(WhiteboardService.method.getSvgPreviews), "read"],
-  [path2(WhiteboardService.method.exportBoard), "read"],
-  [path2(WhiteboardService.method.moveObjects), "edit"],
-  [path2(WhiteboardService.method.getCommandReceipt), "edit"],
-  [path2(BoardEditService.method.editBoardGeometry), "edit"],
-  [path2(BoardEditService.method.editObjectContent), "edit"],
-  [path2(BoardEditService.method.attachBoardImage), "edit"],
-  [path2(BoardEditService.method.attachBoardVideo), "edit"],
-  [path2(BoardEditService.method.uploadBoardDocumentImage), "edit"],
-  [path2(BoardEditService.method.reverseBoardEdit), "edit"],
-  [path2(BoardEditService.method.getBoardEditReceipt), "edit"],
-  [path2(BoardHistoryService.method.listBoardVersions), "read"],
-  [path2(BoardHistoryService.method.getBoardVersionScene), "read"],
-  [path2(BoardHistoryService.method.getBoardVersionPayloads), "read"],
-  [path2(BoardHistoryService.method.exportBoardVersion), "read"],
-  [path2(BoardHistoryService.method.restoreBoardVersion), "edit"],
-  [path2(FeedbackService.method.listThreads), "read"],
-  [path2(FeedbackService.method.getThread), "read"],
-  [path2(FeedbackService.method.applyFeedback), "comment"],
-  [path2(FeedbackService.method.getFeedbackReceipt), "comment"],
-  [path2(BoardSharingService.method.getBoardSharing), "read"],
-  [path2(BoardRoomService.method.getBoardRoom), "read"],
-  [path2(BoardRoomService.method.streamBoardRoomEvents), "read"],
-  [path2(BoardRoomService.method.updateBoardPresence), "read"],
-  [path2(BoardRoomService.method.leaveBoardPresence), "read"],
-  [path2(BoardRoomService.method.changeBoardTimer), "edit"],
-  [path2(BoardRoomService.method.getBoardTimerReceipt), "edit"]
+  [methodPath(WhiteboardService.method.getBoardScene), "read"],
+  [methodPath(WhiteboardService.method.getObjectPayloads), "read"],
+  [methodPath(WhiteboardService.method.getSvgPreviews), "read"],
+  [methodPath(WhiteboardService.method.exportBoard), "read"],
+  [methodPath(WhiteboardService.method.moveObjects), "edit"],
+  [methodPath(WhiteboardService.method.getCommandReceipt), "edit"],
+  [methodPath(BoardEditService.method.editBoardGeometry), "edit"],
+  [methodPath(BoardEditService.method.editObjectContent), "edit"],
+  [methodPath(BoardEditService.method.attachBoardImage), "edit"],
+  [methodPath(BoardEditService.method.attachBoardVideo), "edit"],
+  [methodPath(BoardEditService.method.uploadBoardDocumentImage), "edit"],
+  [methodPath(BoardEditService.method.reverseBoardEdit), "edit"],
+  [methodPath(BoardEditService.method.getBoardEditReceipt), "edit"],
+  [methodPath(BoardHistoryService.method.listBoardVersions), "read"],
+  [methodPath(BoardHistoryService.method.getBoardVersionScene), "read"],
+  [methodPath(BoardHistoryService.method.getBoardVersionPayloads), "read"],
+  [methodPath(BoardHistoryService.method.exportBoardVersion), "read"],
+  [methodPath(BoardHistoryService.method.restoreBoardVersion), "edit"],
+  [methodPath(FeedbackService.method.listThreads), "read"],
+  [methodPath(FeedbackService.method.getThread), "read"],
+  [methodPath(FeedbackService.method.applyFeedback), "comment"],
+  [methodPath(FeedbackService.method.getFeedbackReceipt), "comment"],
+  [methodPath(BoardSharingService.method.getBoardSharing), "read"],
+  [methodPath(BoardRoomService.method.getBoardRoom), "read"],
+  [methodPath(BoardRoomService.method.streamBoardRoomEvents), "read"],
+  [methodPath(BoardRoomService.method.updateBoardPresence), "read"],
+  [methodPath(BoardRoomService.method.leaveBoardPresence), "read"],
+  [methodPath(BoardRoomService.method.changeBoardTimer), "edit"],
+  [methodPath(BoardRoomService.method.getBoardTimerReceipt), "edit"]
 ]);
 var { inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method;
-var inspectPath = path2(inspectBoardInvitation);
-var joinPath = path2(joinBoardInvitation);
+var inspectPath = methodPath(inspectBoardInvitation);
+var joinPath = methodPath(joinBoardInvitation);
 function isGuestInvitationPath(value) {
   return value === inspectPath || value === joinPath;
 }
@@ -38221,7 +38553,7 @@ function setCookie(response, token2, guest) {
 }
 function boardIdIn(value) {
   if ("boardId" in value && typeof value.boardId === "string") {
-    return requireId(value.boardId);
+    return requireId2(value.boardId);
   }
   throw new SharingAccessError("Board-scoped guest access is required.");
 }
@@ -38251,7 +38583,7 @@ function resolveGuestActor(request, options2, guest, access2) {
     id: actorId2,
     guestScope: guest.scope,
     authorize: (value) => requireGuestAccess(boardIdIn(value), access2),
-    authorizeRead: (boardId) => requireGuestAccess(requireId(boardId), "read")
+    authorizeRead: (boardId) => requireGuestAccess(requireId2(boardId), "read")
   };
 }
 function existingInvitationSession(request, { application }, boardId, scope2, role) {
@@ -38265,7 +38597,7 @@ function existingInvitationSession(request, { application }, boardId, scope2, ro
 function inspectInvitation(request, response, options2, guest, bytes) {
   const { boardId, invitationToken } = decodeRequest(inspectBoardInvitation.input, bytes);
   const result = options2.application.inspectInvitation({
-    boardId: requireId(boardId),
+    boardId: requireId2(boardId),
     invitationToken,
     scope: guest.scope
   });
@@ -38290,7 +38622,7 @@ function joinInvitation(request, response, options2, guest, bytes) {
   const { boardId, invitationToken, name } = decodeRequest(joinBoardInvitation.input, bytes);
   const browser = stagedToken(request, options2);
   const result = options2.application.joinInvitation({
-    boardId: requireId(boardId),
+    boardId: requireId2(boardId),
     invitationToken,
     name,
     scope: guest.scope,
@@ -38319,473 +38651,6 @@ async function handleGuestInvitation(request, response, options2, guest) {
   } else {
     joinInvitation(request, response, options2, guest, bytes);
   }
-}
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/document_service_pb.js
-var file_luming_studio_v1_document_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2RvY3VtZW50X3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEihAEKEERvY3VtZW50U25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dEb2N1bWVudFN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARITCgtibG9ja3NfanNvbhgDIAEoCUILCglfcmV2aXNpb24i7QEKFUNyZWF0ZURvY3VtZW50UmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhgKC2Jsb2Nrc19qc29uGAYgASgJSAKIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZEIOCgxfYmxvY2tzX2pzb24iTgoWQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRI0Cghkb2N1bWVudBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRTbmFwc2hvdCJOChNSZWFkRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkwKFFJlYWREb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IosBChVVcGRhdGVEb2N1bWVudFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgAiAEBEhMKC2Jsb2Nrc19qc29uGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJOChZVcGRhdGVEb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IlwKDE1vdmVEb2N1bWVudBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKgAgoVTWFuYWdlRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZURvY3VtZW50SAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VEb2N1bWVudFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRTdW1tYXJ5IngKHExpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24iiAEKFUV4cG9ydERvY3VtZW50UmVxdWVzdBITCgtkb2N1bWVudF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEjYKBmZvcm1hdBgDIAEoDjImLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRFeHBvcnRGb3JtYXRCCwoJX3JldmlzaW9uIlEKFkV4cG9ydERvY3VtZW50UmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIUCgxjb250ZW50X3R5cGUYAyABKAkqtQEKF0RvY3VtZW50TGlmZWN5Y2xlQWN0aW9uEikKJURPQ1VNRU5UX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9ET0NVTUVOVF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJQohRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISIwofRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADKqUBChREb2N1bWVudEV4cG9ydEZvcm1hdBImCiJET0NVTUVOVF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHwobRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9ET0NYEAESIwofRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9NQVJLRE9XThACEh8KG0RPQ1VNRU5UX0VYUE9SVF9GT1JNQVRfSFRNTBADMv4ECg9Eb2N1bWVudFNlcnZpY2USYwoOQ3JlYXRlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRJdCgxSZWFkRG9jdW1lbnQSJS5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlc3BvbnNlEmMKDlVwZGF0ZURvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5VcGRhdGVEb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZURvY3VtZW50UmVzcG9uc2USYwoOTWFuYWdlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlRG9jdW1lbnRSZXNwb25zZRJ4ChVMaXN0RG9jdW1lbnRSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEmMKDkV4cG9ydERvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5FeHBvcnREb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydERvY3VtZW50UmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_board_catalog_service]);
-var DocumentLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 0);
-var DocumentLifecycleAction = /* @__PURE__ */ tsEnum(DocumentLifecycleActionSchema);
-var DocumentExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 1);
-var DocumentExportFormat = /* @__PURE__ */ tsEnum(DocumentExportFormatSchema);
-var DocumentService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_document_service, 0);
-
-// ../../packages/contracts/src/workbook-address.ts
-var reference = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,4})$/u;
-var maxRow = 10001;
-var maxColumn = 128;
-function indexOfColumn(text3) {
-  let index = 0;
-  for (const letter of text3.toUpperCase()) {
-    index = index * 26 + letter.charCodeAt(0) - 64;
-  }
-  return index - 1;
-}
-function coordinate(text3) {
-  const parts = text3?.match(reference);
-  if (!parts?.[1] || !parts[2]) {
-    return void 0;
-  }
-  const row = Number(parts[2]) - 1;
-  const column = indexOfColumn(parts[1]);
-  return row < maxRow && column < maxColumn ? { row, column } : void 0;
-}
-function addressBounds(address) {
-  const [left, right, extra] = address.split(":");
-  if (extra !== void 0) {
-    return void 0;
-  }
-  const first = coordinate(left);
-  const last = coordinate(right ?? left);
-  if (!first || !last) {
-    return void 0;
-  }
-  if (first.row > last.row || first.column > last.column) {
-    return void 0;
-  }
-  return {
-    startRow: first.row,
-    endRow: last.row,
-    startColumn: first.column,
-    endColumn: last.column
-  };
-}
-function cellAddress(row, column) {
-  let letters2 = "";
-  for (let remaining = column + 1; remaining > 0; remaining = Math.floor((remaining - 1) / 26)) {
-    letters2 = String.fromCharCode(65 + (remaining - 1) % 26) + letters2;
-  }
-  return letters2 + String(row + 1);
-}
-function rangeAddress(bounds2) {
-  const first = cellAddress(bounds2.startRow, bounds2.startColumn);
-  const last = cellAddress(bounds2.endRow, bounds2.endColumn);
-  return first === last ? first : first + ":" + last;
-}
-
-// ../../packages/contracts/src/document-model.ts
-var identifierPattern = /^[\p{L}\p{N}_-]{1,128}$/u;
-var revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u;
-var maxRevision = 18446744073709551615n;
-var encoder5 = new TextEncoder();
-var maxDocumentImageBytes = 768 * 1024;
-var maxDocumentImageBase64 = Math.ceil(maxDocumentImageBytes / 3) * 4;
-function fields2(value, label2) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`Invalid document ${label2}`);
-  }
-  return value;
-}
-function items(value, label2) {
-  if (!Array.isArray(value)) {
-    throw new Error(`Invalid document ${label2}`);
-  }
-  return value;
-}
-function stringValue2(value, label2) {
-  if (typeof value !== "string" || value.includes("\0")) {
-    throw new Error(`Invalid document ${label2}`);
-  }
-  return value;
-}
-function matchingString(value, label2, pattern) {
-  const result = stringValue2(value, label2);
-  if (!pattern.test(result)) {
-    throw new Error(`Invalid document ${label2}`);
-  }
-  return result;
-}
-function identifier3(value) {
-  return matchingString(value, "identifier", identifierPattern);
-}
-function sourceRevision(value) {
-  const revision2 = matchingString(value, "revision", revisionPattern);
-  if (BigInt(revision2) > maxRevision) {
-    throw new Error("Invalid document source revision");
-  }
-  return revision2;
-}
-function workbookAddress(value) {
-  const bounds2 = addressBounds(stringValue2(value, "workbook address").trim());
-  if (!bounds2) {
-    throw new Error("Invalid document workbook address");
-  }
-  return rangeAddress(bounds2);
-}
-function parseSource(input2) {
-  const value = fields2(input2, "reference source");
-  const revision2 = sourceRevision(value.revision);
-  switch (value.kind) {
-    case "workbook":
-      return {
-        kind: value.kind,
-        revision: revision2,
-        workbookId: identifier3(value.workbookId),
-        sheetId: identifier3(value.sheetId),
-        address: workbookAddress(value.address)
-      };
-    case "whiteboard":
-      return {
-        kind: value.kind,
-        revision: revision2,
-        boardId: identifier3(value.boardId),
-        regionId: identifier3(value.regionId)
-      };
-    case "html":
-      return {
-        kind: value.kind,
-        revision: revision2,
-        pageId: identifier3(value.pageId),
-        selector: matchingString(value.selector, "HTML element selector", /\S/u),
-        ...value.reproduction !== void 0 ? { reproduction: stringValue2(value.reproduction, "reproduction steps") } : {}
-      };
-    default:
-      throw new Error("Invalid document reference source kind");
-  }
-}
-function parseHeading(id, value) {
-  const level = value.level;
-  if (level !== 1 && level !== 2 && level !== 3) {
-    throw new Error("Invalid document heading level");
-  }
-  return { id, kind: "heading", level, text: stringValue2(value.text, "heading text") };
-}
-function parseTable(id, value) {
-  const headers3 = items(value.headers, "table headers").map((cell3) => stringValue2(cell3, "table header"));
-  const rows3 = items(value.rows, "table rows").map(
-    (row) => items(row, "table row").map((cell3) => stringValue2(cell3, "table cell"))
-  );
-  if (!headers3.length || rows3.some((row) => row.length !== headers3.length)) {
-    throw new Error("Document table data must match its columns");
-  }
-  return { id, kind: "table", headers: headers3, rows: rows3 };
-}
-function parseFigure(id, value) {
-  const svg = stringValue2(value.svg, "figure SVG");
-  if (!readSafeSvgImage(encoder5.encode(svg))) {
-    throw new Error("Invalid document SVG figure");
-  }
-  return { id, kind: "figure", svg, caption: stringValue2(value.caption, "figure caption") };
-}
-function decodeDocumentImage(image) {
-  if (image.base64.length > maxDocumentImageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(image.base64)) {
-    throw new Error("Invalid or oversized document image");
-  }
-  const binary = atob(image.base64);
-  if (binary.length > maxDocumentImageBytes || btoa(binary) !== image.base64) {
-    throw new Error("Invalid or oversized document image");
-  }
-  const data = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  const raster = inspectRasterImage(data);
-  if (raster?.mimeType !== image.mimeType || !raster.size) {
-    throw new Error("Invalid PNG or JPEG document image");
-  }
-  return { data, ...raster.size };
-}
-function parseImage(id, value) {
-  const mimeType = value.mimeType;
-  if (mimeType !== "image/png" && mimeType !== "image/jpeg") {
-    throw new Error("Invalid document image format");
-  }
-  const image = {
-    id,
-    kind: "image",
-    mimeType,
-    caption: stringValue2(value.caption, "image caption"),
-    base64: stringValue2(value.base64, "image data")
-  };
-  decodeDocumentImage(image);
-  return image;
-}
-function parseTask(id, value) {
-  const relatedBlockIds = value.relatedBlockIds;
-  return {
-    id,
-    kind: "task",
-    title: stringValue2(value.title, "task title"),
-    markdown: stringValue2(value.markdown, "task Markdown"),
-    ...relatedBlockIds === void 0 ? {} : { relatedBlockIds: items(relatedBlockIds, "related blocks").map(identifier3) }
-  };
-}
-function parseBlock(input2) {
-  const value = fields2(input2, "block");
-  const id = identifier3(value.id);
-  switch (value.kind) {
-    case "heading":
-      return parseHeading(id, value);
-    case "text":
-      return { id, kind: value.kind, markdown: stringValue2(value.markdown, "Markdown") };
-    case "table":
-      return parseTable(id, value);
-    case "figure":
-      return parseFigure(id, value);
-    case "image":
-      return parseImage(id, value);
-    case "reference":
-      return { id, kind: value.kind, label: stringValue2(value.label, "reference label"), source: parseSource(value.source) };
-    case "task":
-      return parseTask(id, value);
-    default:
-      throw new Error("Invalid document block kind");
-  }
-}
-function validateBlockLinks(blocks) {
-  const blockIds = new Set(blocks.map((block2) => block2.id));
-  if (blockIds.size !== blocks.length) {
-    throw new Error("Document block identifiers must be unique");
-  }
-  for (const block2 of blocks) {
-    if (block2.kind !== "task" || !block2.relatedBlockIds) {
-      continue;
-    }
-    const relatedIds = new Set(block2.relatedBlockIds);
-    if (relatedIds.size !== block2.relatedBlockIds.length || relatedIds.has(block2.id)) {
-      throw new Error(`Invalid related block identifiers for task ${block2.id}`);
-    }
-    if (block2.relatedBlockIds.some((id) => !blockIds.has(id))) {
-      throw new Error(`Missing related block for task ${block2.id}`);
-    }
-  }
-}
-function parseDocumentContent(input2) {
-  const content2 = fields2(input2, "content");
-  const blocks = items(content2.blocks, "blocks").map(parseBlock);
-  validateBlockLinks(blocks);
-  return { blocks };
-}
-function markdownText(text3) {
-  return text3.replace(/[<>]/gu, (character) => character === "<" ? "&lt;" : "&gt;").replace(/([\\`*_\[\]~|])/gu, "\\$1").replace(/\r?\n|\r/gu, " ");
-}
-function markdownTable(table) {
-  const row = (cells) => "| " + cells.map(markdownText).join(" | ") + " |";
-  return [row(table.headers), row(table.headers.map(() => "---")), ...table.rows.map(row)].join("\n");
-}
-function markdownReference(reference3) {
-  const source2 = reference3.source;
-  const label2 = markdownText(reference3.label);
-  switch (source2.kind) {
-    case "workbook":
-      return `\u5F15\u7528\u300C${label2}\u300D \xB7 \u5DE5\u4F5C\u7C3F \`${source2.workbookId}\` \xB7 \u5DE5\u4F5C\u8868 \`${source2.sheetId}\` \xB7 \`${source2.address}\` \xB7 r${source2.revision}`;
-    case "whiteboard":
-      return `\u5F15\u7528\u300C${label2}\u300D \xB7 \u767D\u677F \`${source2.boardId}\` \xB7 \u5206\u533A \`${source2.regionId}\` \xB7 r${source2.revision}`;
-    case "html": {
-      const locator = markdownText(source2.selector);
-      const steps = source2.reproduction ? "\n\n" + source2.reproduction : "";
-      return `\u5F15\u7528\u300C${label2}\u300D \xB7 HTML \u539F\u578B \`${source2.pageId}\` \xB7 \u5143\u7D20 ${locator} \xB7 r${source2.revision}${steps}`;
-    }
-  }
-}
-function blockMarkdown(block2, options2) {
-  switch (block2.kind) {
-    case "heading":
-      return "#".repeat(block2.level) + " " + markdownText(block2.text);
-    case "text":
-      return block2.markdown.trimEnd();
-    case "table":
-      return markdownTable(block2);
-    case "figure": {
-      const caption = markdownText(block2.caption || "\u63D2\u56FE");
-      return options2.figurePath ? `![${caption}](${options2.figurePath(block2)})` : `${caption} \xB7 SVG \`${block2.id}\``;
-    }
-    case "image": {
-      const caption = markdownText(block2.caption || "\u63D2\u56FE");
-      return options2.imagePath ? `![${caption}](${options2.imagePath(block2)})` : `${caption} \xB7 \u56FE\u7247 \`${block2.id}\``;
-    }
-    case "reference":
-      return markdownReference(block2);
-    case "task":
-      return `**${markdownText(block2.id)} ${markdownText(block2.title)}**
-
-${block2.markdown.trimEnd()}`.trimEnd();
-  }
-}
-function documentMarkdown(blocks, options2 = {}) {
-  return blocks.map((block2) => blockMarkdown(block2, options2)).filter((markdown2) => markdown2.length > 0).join("\n\n");
-}
-
-// src/modules/documents/domain/index.ts
-var DocumentError = class extends Error {
-  constructor(code, message, options2) {
-    super(message, options2);
-    this.code = code;
-  }
-  code;
-};
-
-// src/modules/documents/application/index.ts
-function isDocumentError(error62) {
-  return error62 instanceof DocumentError;
-}
-var maxDocumentBytes = 2 * 1024 * 1024;
-var maxInt64 = (1n << 63n) - 1n;
-var invalidCharacters = new RegExp("\\p{Cc}", "u");
-function requireId2(value) {
-  if (!value.trim() || value.length > 128 || invalidCharacters.test(value)) {
-    throw new DocumentError("invalid", "\u4F5C\u54C1\u4E0E\u64CD\u4F5C\u7F16\u53F7\u5FC5\u987B\u6709\u6548\u3002");
-  }
-  return value;
-}
-function requireTitle(value) {
-  const title2 = value.trim();
-  if (!title2 || title2.length > 200 || invalidCharacters.test(title2)) {
-    throw new DocumentError("invalid", "\u8BF7\u8F93\u5165\u6709\u6548\u7684\u6587\u6863\u540D\u79F0\u3002");
-  }
-  return title2;
-}
-function requireVersion3(version5) {
-  if (version5 === void 0 || version5 < 0n || version5 > maxInt64) {
-    throw new DocumentError("invalid", "\u8BF7\u63D0\u4F9B\u6709\u6548\u7684\u6587\u6863\u7248\u672C\u3002");
-  }
-  return version5;
-}
-function normalizeContent(source2) {
-  if (source2.length > maxDocumentBytes || new TextEncoder().encode(source2).length > maxDocumentBytes) {
-    throw new DocumentError("tooLarge", "\u6587\u6863\u5185\u5BB9\u8D85\u8FC7 2 MiB\u3002");
-  }
-  try {
-    return JSON.stringify(parseDocumentContent(JSON.parse(source2)));
-  } catch (error62) {
-    const reason = error62 instanceof Error ? error62.message : String(error62);
-    throw new DocumentError("invalid", "\u6587\u6863\u5185\u5BB9\u65E0\u6548\uFF1A" + reason, { cause: error62 });
-  }
-}
-function normalizeChange(change) {
-  return change.kind === "title" ? { ...change, title: requireTitle(change.title) } : change;
-}
-function referenceBlocks(block2, resolve) {
-  if (block2.kind !== "reference" || block2.source.kind !== "workbook") {
-    return [block2];
-  }
-  const { address, revision: revision2 } = block2.source;
-  const excerpt3 = resolve(block2.source);
-  const noteId = block2.id + "-export-note";
-  if (!excerpt3) {
-    return [
-      block2,
-      {
-        id: noteId,
-        kind: "text",
-        markdown: "\u65E0\u6CD5\u8BFB\u53D6\u6B64\u5DE5\u4F5C\u7C3F\u7684\u4FDD\u5B58\u7248 r" + revision2 + "\u3001\u9009\u533A " + address + "\u3002"
-      }
-    ];
-  }
-  const table = {
-    id: block2.id + "-export-table",
-    kind: "table",
-    headers: excerpt3.headers,
-    rows: excerpt3.rows
-  };
-  return excerpt3.truncated ? [
-    block2,
-    table,
-    {
-      id: noteId,
-      kind: "text",
-      markdown: "\u6B64\u8868\u53EA\u663E\u793A\u9009\u533A " + address + " \u7684\u90E8\u5206\u5185\u5BB9\uFF0C\u5B8C\u6574\u6570\u636E\u8BF7\u67E5\u9605\u5DE5\u4F5C\u7C3F\u4FDD\u5B58\u7248 r" + revision2 + "\u3002"
-    }
-  ] : [block2, table];
-}
-function createDocumentApplication(repository, env) {
-  function command(actorId2, commandId, details) {
-    return {
-      actorId: actorId2,
-      commandId: requireId2(commandId),
-      at: BigInt(env.now()),
-      fingerprint: env.fingerprint(JSON.stringify(details))
-    };
-  }
-  function get(actorId2, documentId, revision2) {
-    return repository.get(
-      actorId2,
-      requireId2(documentId),
-      revision2 === void 0 ? void 0 : requireVersion3(revision2)
-    );
-  }
-  return {
-    get,
-    create(actorId2, { title: inputTitle, commandId, blocksJson: input2, ...placement }) {
-      const title2 = requireTitle(inputTitle);
-      const blocksJson = normalizeContent(input2 ?? '{"blocks":[]}');
-      return repository.create({
-        ...placement,
-        ...command(actorId2, commandId, ["create", placement, title2, blocksJson]),
-        documentId: env.newId(),
-        title: title2,
-        blocksJson
-      });
-    },
-    update(actorId2, documentId, commandId, currentRevision, input2) {
-      const expectedRevision = requireVersion3(currentRevision);
-      const blocksJson = normalizeContent(input2);
-      return repository.update({
-        ...command(actorId2, commandId, [
-          "update",
-          documentId,
-          expectedRevision.toString(),
-          blocksJson
-        ]),
-        documentId: requireId2(documentId),
-        expectedRevision,
-        blocksJson
-      });
-    },
-    manage(actorId2, documentId, commandId, entryVersion, operation) {
-      const expectedEntryVersion = requireVersion3(entryVersion);
-      const change = normalizeChange(operation);
-      return repository.manage({
-        ...command(actorId2, commandId, [
-          "manage",
-          documentId,
-          expectedEntryVersion.toString(),
-          change
-        ]),
-        documentId: requireId2(documentId),
-        expectedEntryVersion,
-        change
-      });
-    },
-    listRevisions(actorId2, documentId, before, pageSize2 = 20) {
-      const limit = Math.min(pageSize2 || 20, 100);
-      const beforeRevision = before === void 0 ? void 0 : requireVersion3(before);
-      const revisions = repository.listRevisions(
-        actorId2,
-        requireId2(documentId),
-        beforeRevision,
-        limit + 1
-      );
-      return {
-        revisions: revisions.slice(0, limit),
-        nextBeforeRevision: revisions.length > limit ? revisions[limit - 1]?.revision : void 0
-      };
-    },
-    export(actorId2, documentId, revision2, format) {
-      const { entry, blocksJson } = get(actorId2, documentId, revision2);
-      const content2 = parseDocumentContent(JSON.parse(blocksJson));
-      const blocks = content2.blocks.flatMap(
-        (block2) => referenceBlocks(block2, (source2) => env.readWorkbookReference(actorId2, source2))
-      );
-      return env.exportDocument(entry.title, { blocks }, format);
-    }
-  };
 }
 
 // src/entrypoints/http/work-entry.ts
@@ -38847,9 +38712,6 @@ function readEntryChange(operation, actions2, invalidOperation, invalidLifecycle
 
 // src/entrypoints/http/document-routes.ts
 var methods = DocumentService.method;
-var documentCreatePath = "/" + DocumentService.typeName + "/" + methods.createDocument.name;
-var documentUpdatePath = "/" + DocumentService.typeName + "/" + methods.updateDocument.name;
-var documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
 var { route, fail } = workRoutes(
   (error62) => isDocumentError(error62) ? [error62.code, error62.message] : void 0
 );
@@ -38932,18 +38794,6 @@ function createDocumentRoutes(application) {
     })
   ];
 }
-
-// ../../packages/contracts/dist/proto/luming/studio/v1/workbook_service_pb.js
-var file_luming_studio_v1_workbook_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3dvcmtib29rX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiYQoRV29ya2Jvb2tOb3RlUmFuZ2USEQoJc3RhcnRfcm93GAEgASgNEg8KB2VuZF9yb3cYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhIKCmVuZF9jb2x1bW4YBCABKA0i6gEKDFdvcmtib29rTm90ZRIPCgdub3RlX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEhAKCHNoZWV0X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEjIKBXJhbmdlGAUgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va05vdGVSYW5nZRIMCgR0ZXh0GAYgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAcgASgEEjMKBnJhbmdlcxgIIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2Ui8QEKGUNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSEAoIc2hlZXRfaWQYAiABKAkSFQoIcmV2aXNpb24YAyABKARIAIgBARIyCgVyYW5nZRgEIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2USDAoEdGV4dBgFIAEoCRISCgpjb21tYW5kX2lkGAYgASgJEjMKBnJhbmdlcxgHIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2VCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZSJjChhMaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIOCgZvZmZzZXQYAyABKA1CCwoJX3NoZWV0X2lkInQKGUxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USLQoFbm90ZXMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI+ChZHZXRXb3JrYm9va05vdGVSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkiRwoXR2V0V29ya2Jvb2tOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlIkEKGURlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSItChpEZWxldGVXb3JrYm9va05vdGVSZXNwb25zZRIPCgdub3RlX2lkGAEgASgJIm8KDVdvcmtib29rVmFsdWUSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhEKB2Jvb2xlYW4YAyABKAhIABIUCgdmb3JtdWxhGAQgASgJSAGIAQFCBwoFdmFsdWVCCgoIX2Zvcm11bGEiMQoOV29ya2Jvb2tDb2x1bW4SEQoJY29sdW1uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiTgoLV29ya2Jvb2tSb3cSDgoGcm93X2lkGAEgASgJEi8KBnZhbHVlcxgCIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSLXAQoUV29ya2Jvb2tTaGVldFN1bW1hcnkSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIRCglyb3dfY291bnQYBCABKA0SGAoLbmF0aXZlX2pzb24YBSABKAlIAIgBARIvCgZjaGFydHMYBiADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRCDgoMX25hdGl2ZV9qc29uImIKEldvcmtib29rQ2hhcnRSYW5nZRIRCglzdGFydF9yb3cYASABKA0SDwoHZW5kX3JvdxgCIAEoDRIUCgxzdGFydF9jb2x1bW4YAyABKA0SEgoKZW5kX2NvbHVtbhgEIAEoDSJ8ChVXb3JrYm9va0NoYXJ0UG9zaXRpb24SCwoDcm93GAEgASgNEg4KBmNvbHVtbhgCIAEoDRIVCghvZmZzZXRfeBgDIAEoAUgAiAEBEhUKCG9mZnNldF95GAQgASgBSAGIAQFCCwoJX29mZnNldF94QgsKCV9vZmZzZXRfeSLOAQoNV29ya2Jvb2tDaGFydBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIxCgR0eXBlGAMgASgOMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0VHlwZRI0CgZzb3VyY2UYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRSYW5nZRI5Cghwb3NpdGlvbhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBvc2l0aW9uIvIBChVXb3JrYm9va1NoZWV0U25hcHNob3QSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAQgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIYCgtuYXRpdmVfanNvbhgFIAEoCUgAiAEBEi8KBmNoYXJ0cxgGIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEIOCgxfbmF0aXZlX2pzb24izwIKCFdvcmtib29rEhMKC3dvcmtib29rX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEjYKBnNoZWV0cxgEIAMoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFN1bW1hcnkSDgoGcGlubmVkGAUgASgIEhUKDWVudHJ5X3ZlcnNpb24YBiABKAQSGQoRdXBkYXRlZF9hdF9taWxsaXMYByABKAQSFgoJZm9sZGVyX2lkGAggASgJSACIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgBiAEBEg8KB3RhZ19pZHMYCiADKAkSHgoRdHJhc2hlZF9hdF9taWxsaXMYCyABKARIAogBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQhQKEl90cmFzaGVkX2F0X21pbGxpcyJDChBXb3JrYm9va0lucHV0Um93Ei8KBnZhbHVlcxgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSJqChJXb3JrYm9va0lucHV0U2hlZXQSDAoEbmFtZRgBIAEoCRIUCgxjb2x1bW5fbmFtZXMYAiADKAkSMAoEcm93cxgDIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFJvdyLPAQoVQ3JlYXRlV29ya2Jvb2tSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgEIAEoCUgBiAEBEg8KB3RhZ19pZHMYBSADKAkSNAoGc2hlZXRzGAYgAygLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0U2hlZXRCDQoLX3Byb2plY3RfaWRCDAoKX2ZvbGRlcl9pZCJGChZDcmVhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJrChJHZXRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIcChRpbmNsdWRlX3ByZXNlbnRhdGlvbhgDIAEoCEILCglfcmV2aXNpb24iQwoTR2V0V29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siuQEKGFJlYWRXb3JrYm9va1JhbmdlUmVxdWVzdBITCgt3b3JrYm9va19pZBgBIAEoCRIQCghzaGVldF9pZBgCIAEoCRIVCghyZXZpc2lvbhgDIAEoBEgAiAEBEhIKCnJvd19vZmZzZXQYBCABKA0SEQoJcm93X2xpbWl0GAUgASgNEhUKDWNvbHVtbl9vZmZzZXQYBiABKA0SFAoMY29sdW1uX2xpbWl0GAcgASgNQgsKCV9yZXZpc2lvbiKQAgoZUmVhZFdvcmtib29rUmFuZ2VSZXNwb25zZRIQCghyZXZpc2lvbhgBIAEoBBIQCghzaGVldF9pZBgCIAEoCRISCgpyb3dfb2Zmc2V0GAMgASgNEhUKDWNvbHVtbl9vZmZzZXQYBCABKA0SEgoKdG90YWxfcm93cxgFIAEoDRIxCgdjb2x1bW5zGAYgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAcgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIcCg9uZXh0X3Jvd19vZmZzZXQYCCABKA1IAIgBAUISChBfbmV4dF9yb3dfb2Zmc2V0IrgCChhGaW5kV29ya2Jvb2tDZWxsc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIVCghyZXZpc2lvbhgDIAEoBEgBiAEBEjgKBXJhbmdlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2VIAogBARINCgVxdWVyeRgFIAEoCRI1CghtYXRjaF9pbhgGIAEoDjIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGaW5kTWF0Y2gSEgoKbWF0Y2hfY2FzZRgHIAEoCBIRCglwYWdlX3NpemUYCCABKA0SDgoGY3Vyc29yGAkgASgJQgsKCV9zaGVldF9pZEILCglfcmV2aXNpb25CCAoGX3JhbmdlIpwCChFXb3JrYm9va0NlbGxNYXRjaBIQCghzaGVldF9pZBgBIAEoCRISCgpzaGVldF9uYW1lGAIgASgJEgsKA3JvdxgDIAEoDRIOCgZjb2x1bW4YBCABKA0SEwoGcm93X2lkGAUgASgJSACIAQESEQoJY29sdW1uX2lkGAYgASgJEi0KBGNlbGwYByABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsdWUSFQoNbWF0Y2hlZF92YWx1ZRgIIAEoCBIXCg9tYXRjaGVkX2Zvcm11bGEYCSABKAgSFwoPdmFsdWVfdHJ1bmNhdGVkGAogASgIEhkKEWZvcm11bGFfdHJ1bmNhdGVkGAsgASgIQgkKB19yb3dfaWQijQEKGUZpbmRXb3JrYm9va0NlbGxzUmVzcG9uc2USEAoIcmV2aXNpb24YASABKAQSNAoHbWF0Y2hlcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDZWxsTWF0Y2gSGAoLbmV4dF9jdXJzb3IYAyABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiZQoQV29ya2Jvb2tDZWxsRWRpdBIOCgZyb3dfaWQYASABKAkSEQoJY29sdW1uX2lkGAIgASgJEi4KBXZhbHVlGAMgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbHVlIlcKEFdvcmtib29rU2V0Q2VsbHMSEAoIc2hlZXRfaWQYASABKAkSMQoFY2VsbHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2VsbEVkaXQiWAoSV29ya2Jvb2tBcHBlbmRSb3dzEhAKCHNoZWV0X2lkGAEgASgJEjAKBHJvd3MYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rSW5wdXRSb3ciPwoVV29ya2Jvb2tBcHBlbmRDb2x1bW5zEhAKCHNoZWV0X2lkGAEgASgJEhQKDGNvbHVtbl9uYW1lcxgCIAMoCSJJChRXb3JrYm9va1JlbmFtZUNvbHVtbhIQCghzaGVldF9pZBgBIAEoCRIRCgljb2x1bW5faWQYAiABKAkSDAoEbmFtZRgDIAEoCSI1ChNXb3JrYm9va1JlbmFtZVNoZWV0EhAKCHNoZWV0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkiUAoVV29ya2Jvb2tSZXBsYWNlU2hlZXRzEjcKBnNoZWV0cxgBIAMoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFNuYXBzaG90IkgKEldvcmtib29rQXBwbHlCYXRjaBIyCgVlZGl0cxgBIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tCYXRjaEVkaXQilwMKEVdvcmtib29rQmF0Y2hFZGl0EhAKCHNoZWV0X2lkGAEgASgJEjsKC3dyaXRlX3JhbmdlGAIgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1dyaXRlUmFuZ2VIABI9Cgxmb3JtYXRfcmFuZ2UYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRm9ybWF0UmFuZ2VIABI/Cgp2YWxpZGF0aW9uGAQgASgLMikubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbGlkYXRpb25SYW5nZUgAEjIKBmZyZWV6ZRgFIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGcmVlemVIABI8CglkaW1lbnNpb24YBiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRGltZW5zaW9uU2l6ZUgAEjQKBWNoYXJ0GAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0RWRpdEgAQgsKCW9wZXJhdGlvbiJXChJXb3JrYm9va1dyaXRlUmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIwCgRyb3dzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0Um93IlsKE1dvcmtib29rRm9ybWF0UmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIzCgVzdHlsZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSYW5nZVN0eWxlIrIBChRXb3JrYm9va051bWJlckZvcm1hdBI4CgRraW5kGAEgASgOMioubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va051bWJlckZvcm1hdEtpbmQSGwoOZGVjaW1hbF9wbGFjZXMYAiABKA1IAIgBARIcCg9jdXJyZW5jeV9zeW1ib2wYAyABKAlIAYgBAUIRCg9fZGVjaW1hbF9wbGFjZXNCEgoQX2N1cnJlbmN5X3N5bWJvbCK0AQoOV29ya2Jvb2tCb3JkZXISNgoGcHJlc2V0GAEgASgOMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlclByZXNldBISCgVjb2xvchgCIAEoCUgAiAEBEj0KCmxpbmVfc3R5bGUYAyABKA4yJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQm9yZGVyTGluZUgBiAEBQggKBl9jb2xvckINCgtfbGluZV9zdHlsZSL7BAoSV29ya2Jvb2tSYW5nZVN0eWxlEj0KDW51bWJlcl9mb3JtYXQYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTnVtYmVyRm9ybWF0EhgKC2ZvbnRfZmFtaWx5GAIgASgJSACIAQESFgoJZm9udF9zaXplGAMgASgNSAGIAQESEQoEYm9sZBgEIAEoCEgCiAEBEhMKBml0YWxpYxgFIAEoCEgDiAEBEhYKCXVuZGVybGluZRgGIAEoCEgEiAEBEhcKCnRleHRfY29sb3IYByABKAlIBYgBARIXCgpmaWxsX2NvbG9yGAggASgJSAaIAQESSAoQaG9yaXpvbnRhbF9hbGlnbhgJIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tIb3Jpem9udGFsQWxpZ25IB4gBARJECg52ZXJ0aWNhbF9hbGlnbhgKIAEoDjInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWZXJ0aWNhbEFsaWduSAiIAQESMQoEd3JhcBgLIAEoDjIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tXcmFwSAmIAQESMAoGYm9yZGVyGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljQgwKCl91bmRlcmxpbmVCDQoLX3RleHRfY29sb3JCDQoLX2ZpbGxfY29sb3JCEwoRX2hvcml6b250YWxfYWxpZ25CEQoPX3ZlcnRpY2FsX2FsaWduQgcKBV93cmFwIoIBChdXb3JrYm9va1ZhbGlkYXRpb25SYW5nZRIPCgdhZGRyZXNzGAEgASgJEjgKBGxpc3QYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsaWRhdGlvbkxpc3RIABIPCgVjbGVhchgDIAEoCEgAQgsKCW9wZXJhdGlvbiJYChZXb3JrYm9va1ZhbGlkYXRpb25MaXN0Eg4KBnZhbHVlcxgBIAMoCRIbCg5yZWplY3RfaW52YWxpZBgCIAEoCEgAiAEBQhEKD19yZWplY3RfaW52YWxpZCIvCg5Xb3JrYm9va0ZyZWV6ZRIMCgRyb3dzGAEgASgNEg8KB2NvbHVtbnMYAiABKA0ihwEKFVdvcmtib29rRGltZW5zaW9uU2l6ZRI1CgRheGlzGAEgASgOMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0RpbWVuc2lvbkF4aXMSDQoFc3RhcnQYAiABKA0SEAoDZW5kGAMgASgNSACIAQESDgoGcGl4ZWxzGAQgASgBQgYKBF9lbmQi8AEKEldvcmtib29rQ2hhcnRQYXRjaBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEjYKBHR5cGUYAyABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRUeXBlSAGIAQESNAoGc291cmNlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2USOQoIcG9zaXRpb24YBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRQb3NpdGlvbkIICgZfdGl0bGVCBwoFX3R5cGUipgEKEVdvcmtib29rQ2hhcnRFZGl0EjEKBmNyZWF0ZRgBIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEgAEjYKBnVwZGF0ZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBhdGNoSAASGQoPZGVsZXRlX2NoYXJ0X2lkGAMgASgJSABCCwoJb3BlcmF0aW9uIpUFChVVcGRhdGVXb3JrYm9va1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRITCgt3b3JrYm9va19pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgBiAEBEjkKCWFkZF9zaGVldBgEIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFNoZWV0SAASNwoJc2V0X2NlbGxzGAUgASgLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1NldENlbGxzSAASOwoLYXBwZW5kX3Jvd3MYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQXBwZW5kUm93c0gAEkEKDmFwcGVuZF9jb2x1bW5zGAcgASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0FwcGVuZENvbHVtbnNIABI/Cg1yZW5hbWVfY29sdW1uGAggASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlbmFtZUNvbHVtbkgAEj0KDHJlbmFtZV9zaGVldBgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSZW5hbWVTaGVldEgAEkEKDnJlcGxhY2Vfc2hlZXRzGAogASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlcGxhY2VTaGVldHNIABI7CgthcHBseV9iYXRjaBgMIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tBcHBseUJhdGNoSAASHAoUaW5jbHVkZV9wcmVzZW50YXRpb24YCyABKAhCCwoJb3BlcmF0aW9uQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJGChZVcGRhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJcCgxNb3ZlV29ya2Jvb2sSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgCIAEoCUgBiAEBQg0KC19wcm9qZWN0X2lkQgwKCl9mb2xkZXJfaWQioAIKFU1hbmFnZVdvcmtib29rUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVXb3JrYm9va0gAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iRgoWTWFuYWdlV29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siWgoQV29ya2Jvb2tSZXZpc2lvbhIQCghyZXZpc2lvbhgBIAEoBBIeChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEgAiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpcyJ4ChxMaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIqsBCh1MaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXNwb25zZRIXCg9sYXRlc3RfcmV2aXNpb24YASABKAQSNQoJcmV2aXNpb25zGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JldmlzaW9uEiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAMgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIogBChVFeHBvcnRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARI2CgZmb3JtYXQYAyABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRXhwb3J0Rm9ybWF0QgsKCV9yZXZpc2lvbiI8ChZFeHBvcnRXb3JrYm9va1Jlc3BvbnNlEhEKCWZpbGVfbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMKrABChFXb3JrYm9va0NoYXJ0VHlwZRIjCh9XT1JLQk9PS19DSEFSVF9UWVBFX1VOU1BFQ0lGSUVEEAASHgoaV09SS0JPT0tfQ0hBUlRfVFlQRV9DT0xVTU4QARIbChdXT1JLQk9PS19DSEFSVF9UWVBFX0JBUhACEhwKGFdPUktCT09LX0NIQVJUX1RZUEVfTElORRADEhsKF1dPUktCT09LX0NIQVJUX1RZUEVfUElFEAQqlgEKEVdvcmtib29rRmluZE1hdGNoEiMKH1dPUktCT09LX0ZJTkRfTUFUQ0hfVU5TUEVDSUZJRUQQABIdChlXT1JLQk9PS19GSU5EX01BVENIX1ZBTFVFEAESHwobV09SS0JPT0tfRklORF9NQVRDSF9GT1JNVUxBEAISHAoYV09SS0JPT0tfRklORF9NQVRDSF9CT1RIEAMqtwIKGFdvcmtib29rTnVtYmVyRm9ybWF0S2luZBIrCidXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfR0VORVJBTBABEiQKIFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9URVhUEAISJgoiV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX05VTUJFUhADEigKJFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9DVVJSRU5DWRAEEicKI1dPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9QRVJDRU5UEAUSJAogV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX0RBVEUQBiqzAQoXV29ya2Jvb2tIb3Jpem9udGFsQWxpZ24SKQolV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9VTlNQRUNJRklFRBAAEiIKHldPUktCT09LX0hPUklaT05UQUxfQUxJR05fTEVGVBABEiQKIFdPUktCT09LX0hPUklaT05UQUxfQUxJR05fQ0VOVEVSEAISIwofV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9SSUdIVBADKqkBChVXb3JrYm9va1ZlcnRpY2FsQWxpZ24SJwojV09SS0JPT0tfVkVSVElDQUxfQUxJR05fVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19WRVJUSUNBTF9BTElHTl9UT1AQARIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9DRU5URVIQAhIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9CT1RUT00QAyp5CgxXb3JrYm9va1dyYXASHQoZV09SS0JPT0tfV1JBUF9VTlNQRUNJRklFRBAAEhYKEldPUktCT09LX1dSQVBfQ0xJUBABEhoKFldPUktCT09LX1dSQVBfT1ZFUkZMT1cQAhIWChJXT1JLQk9PS19XUkFQX1dSQVAQAyq9AwoUV29ya2Jvb2tCb3JkZXJQcmVzZXQSJgoiV09SS0JPT0tfQk9SREVSX1BSRVNFVF9VTlNQRUNJRklFRBAAEh8KG1dPUktCT09LX0JPUkRFUl9QUkVTRVRfTk9ORRABEh4KGldPUktCT09LX0JPUkRFUl9QUkVTRVRfQUxMEAISIgoeV09SS0JPT0tfQk9SREVSX1BSRVNFVF9PVVRTSURFEAMSIQodV09SS0JPT0tfQk9SREVSX1BSRVNFVF9JTlNJREUQBBIeChpXT1JLQk9PS19CT1JERVJfUFJFU0VUX1RPUBAFEiEKHVdPUktCT09LX0JPUkRFUl9QUkVTRVRfQk9UVE9NEAYSHwobV09SS0JPT0tfQk9SREVSX1BSRVNFVF9MRUZUEAcSIAocV09SS0JPT0tfQk9SREVSX1BSRVNFVF9SSUdIVBAIEiUKIVdPUktCT09LX0JPUkRFUl9QUkVTRVRfSE9SSVpPTlRBTBAJEiMKH1dPUktCT09LX0JPUkRFUl9QUkVTRVRfVkVSVElDQUwQChIjCh9XT1JLQk9PS19CT1JERVJfUFJFU0VUX0RJQUdPTkFMEAsq3AEKEldvcmtib29rQm9yZGVyTGluZRIkCiBXT1JLQk9PS19CT1JERVJfTElORV9VTlNQRUNJRklFRBAAEh0KGVdPUktCT09LX0JPUkRFUl9MSU5FX1RISU4QARIfChtXT1JLQk9PS19CT1JERVJfTElORV9ET1RURUQQAhIfChtXT1JLQk9PS19CT1JERVJfTElORV9EQVNIRUQQAxIfChtXT1JLQk9PS19CT1JERVJfTElORV9NRURJVU0QBBIeChpXT1JLQk9PS19CT1JERVJfTElORV9USElDSxAFKoUBChVXb3JrYm9va0RpbWVuc2lvbkF4aXMSJwojV09SS0JPT0tfRElNRU5TSU9OX0FYSVNfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19ESU1FTlNJT05fQVhJU19ST1cQARIiCh5XT1JLQk9PS19ESU1FTlNJT05fQVhJU19DT0xVTU4QAiq1AQoXV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb24SKQolV09SS0JPT0tfTElGRUNZQ0xFX0FDVElPTl9VTlNQRUNJRklFRBAAEiMKH1dPUktCT09LX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARIlCiFXT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIjCh9XT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1BVUkdFEAMqgAEKFFdvcmtib29rRXhwb3J0Rm9ybWF0EiYKIldPUktCT09LX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX1hMU1gQARIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX0hUTUwQAjKPCgoPV29ya2Jvb2tTZXJ2aWNlEmMKDkNyZWF0ZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rUmVzcG9uc2USWgoLR2V0V29ya2Jvb2sSJC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtib29rUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2Jvb2tSZXNwb25zZRJvChJDcmVhdGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEUxpc3RXb3JrYm9va05vdGVzEioubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USZgoPR2V0V29ya2Jvb2tOb3RlEigubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXNwb25zZRJvChJEZWxldGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEVJlYWRXb3JrYm9va1JhbmdlEioubHVtaW5nLnN0dWRpby52MS5SZWFkV29ya2Jvb2tSYW5nZVJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLlJlYWRXb3JrYm9va1JhbmdlUmVzcG9uc2USbAoRRmluZFdvcmtib29rQ2VsbHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkZpbmRXb3JrYm9va0NlbGxzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRmluZFdvcmtib29rQ2VsbHNSZXNwb25zZRJjCg5VcGRhdGVXb3JrYm9vaxInLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2Jvb2tSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYm9va1Jlc3BvbnNlEmMKDk1hbmFnZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVdvcmtib29rUmVzcG9uc2USYwoORXhwb3J0V29ya2Jvb2sSJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdvcmtib29rUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V29ya2Jvb2tSZXNwb25zZRJ4ChVMaXN0V29ya2Jvb2tSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1Jlc3BvbnNlYgZwcm90bzM");
-var WorkbookChartTypeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 0);
-var WorkbookChartType = /* @__PURE__ */ tsEnum(WorkbookChartTypeSchema);
-var WorkbookFindMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 1);
-var WorkbookFindMatch = /* @__PURE__ */ tsEnum(WorkbookFindMatchSchema);
-var WorkbookLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 9);
-var WorkbookLifecycleAction = /* @__PURE__ */ tsEnum(WorkbookLifecycleActionSchema);
-var WorkbookExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 10);
-var WorkbookExportFormat = /* @__PURE__ */ tsEnum(WorkbookExportFormatSchema);
-var WorkbookService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_workbook_service, 0);
 
 // src/modules/workbooks/domain/model.ts
 var maxWorkbookRows = 1e4;
@@ -40588,9 +40438,6 @@ function decodeWorkbookBatchEdit({ sheetId, operation }, decode4) {
 
 // src/entrypoints/http/workbook-routes.ts
 var methods2 = WorkbookService.method;
-var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods2.createWorkbook.name;
-var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods2.updateWorkbook.name;
-var workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
 var { route: route2, fail: fail2 } = workRoutes(
   (error62) => isWorkbookError(error62) ? [error62.reason, error62.message] : void 0
 );
@@ -44125,7 +43972,7 @@ var fallback = (request, response) => {
 
 // src/entrypoints/http/room-event-stream.ts
 var method3 = BoardRoomService.method.streamBoardRoomEvents;
-var roomEventStreamPath = `/${method3.parent.typeName}/${method3.name}`;
+var roomEventStreamPath = methodPath(method3);
 var maxEventBytes = 96 * 1024;
 var maxQueuedEvents = 32;
 var maxQueuedBytes = 512 * 1024;
@@ -44395,7 +44242,7 @@ function createRoomEventStreamRoute(application, reportError) {
 
 // src/entrypoints/http/room-event-wait.ts
 var method4 = BoardRoomService.method.waitBoardRoomEvents;
-var roomEventWaitPath = `/${method4.parent.typeName}/${method4.name}`;
+var roomEventWaitPath = methodPath(method4);
 var waitMs2 = 2e4;
 var recheckMs = 1500;
 var maxEvents = 12;
@@ -44500,7 +44347,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
 async function serveRoomEventWait(application, request, response, actor, authorize) {
   const input2 = decodeRequest(method4.input, await readBody(request, 2048));
   actor.authorize?.(input2);
-  const boardId = requireId(input2.boardId);
+  const boardId = requireId2(input2.boardId);
   const { after } = input2;
   if (boardId.length > 160) {
     throw new HttpRequestError(400, "Room identifier is too long");
@@ -44545,8 +44392,8 @@ function toMoveCommand(request) {
     throw new HttpRequestError(400, "Move delta is required");
   }
   return {
-    boardId: requireId(boardId),
-    commandId: requireId(commandId),
+    boardId: requireId2(boardId),
+    commandId: requireId2(commandId),
     delta: { dx: delta2.dx, dy: delta2.dy },
     targets: targets2.map(toCommandTarget)
   };
@@ -44591,7 +44438,7 @@ function readTargets2(wire) {
   }
   const seen = /* @__PURE__ */ new Set();
   return wire.map(({ objectId, payloadVersion, edge }) => {
-    requireId(objectId);
+    requireId2(objectId);
     if (payloadVersion === void 0 || !isSvgPreviewEdge(edge)) {
       throw new HttpRequestError(
         400,
@@ -44608,7 +44455,7 @@ function readTargets2(wire) {
 }
 function createSvgPreviewRoute(application) {
   return asyncUnaryRoute(WhiteboardService.method.getSvgPreviews, async (actor, request) => {
-    const boardId = requireId(request.boardId);
+    const boardId = requireId2(request.boardId);
     const targets2 = readTargets2(request.targets);
     if (!application.getSvgPreviews) {
       application.getObjectPayloads(actor, boardId, []);
@@ -44629,7 +44476,7 @@ function createWhiteboardRoutes(application) {
     unaryRoute(getBoardScene, (actor, request) => {
       const scene = application.getBoardScene(
         actor,
-        requireId(request.boardId),
+        requireId2(request.boardId),
         canReadTrashedBoard(actor)
       );
       return {
@@ -44639,7 +44486,7 @@ function createWhiteboardRoutes(application) {
       };
     }),
     unaryRoute(getObjectPayloads, (actor, request) => {
-      const boardId = requireId(request.boardId);
+      const boardId = requireId2(request.boardId);
       if (request.maxPayloadJsonBytes !== void 0) {
         const page = application.getObjectPayloadPage(
           actor,
@@ -44667,8 +44514,8 @@ function createWhiteboardRoutes(application) {
       return { receipt: toCommandReceipt(receipt2) };
     }),
     unaryRoute(getCommandReceipt, (actor, request) => {
-      const boardId = requireId(request.boardId);
-      const commandId = requireId(request.commandId);
+      const boardId = requireId2(request.boardId);
+      const commandId = requireId2(request.commandId);
       const receipt2 = application.getCommandReceipt(actor, boardId, commandId);
       return {
         result: receipt2 ? { case: "receipt", value: toCommandReceipt(receipt2) } : { case: "notRecorded", value: { boardId, commandId } }
@@ -44688,8 +44535,6 @@ var {
   rejectBoardSuggestion
 } = BoardSuggestionService.method;
 var { editBoardGeometry: editBoardGeometry2, editObjectContent: editObjectContent2 } = BoardEditService.method;
-var boardSuggestionSubmitPath = "/" + BoardSuggestionService.typeName + "/" + submitBoardSuggestion.name;
-var agentSuggestionChoosePath = "/" + BoardSuggestionService.typeName + "/" + chooseAgentBoardSuggestion.name;
 var agentChoiceIdentifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
 function toAgentChoiceReceipt(receipt2) {
   const { outcome } = receipt2;
@@ -44710,9 +44555,9 @@ function reviewActor(actor) {
 function readOrigin({ origin }) {
   switch (origin.case) {
     case "selection":
-      return { kind: "selection", objectIds: origin.value.objectIds.map(requireId) };
+      return { kind: "selection", objectIds: origin.value.objectIds.map(requireId2) };
     case "feedbackThreadId":
-      return { kind: "feedback", threadId: requireId(origin.value) };
+      return { kind: "feedback", threadId: requireId2(origin.value) };
     case void 0:
       throw new HttpRequestError(400, "An attached suggestion origin is required.");
   }
@@ -44776,7 +44621,7 @@ function readOption(value, digest2) {
     throw new HttpRequestError(400, "A typed suggestion edit is required.");
   }
   return {
-    optionId: requireId(value.optionId),
+    optionId: requireId2(value.optionId),
     label: value.label,
     description: value.description,
     edit: edit2,
@@ -44824,8 +44669,8 @@ function createBoardSuggestionRoutes(application, digest2) {
     unaryRoute(createBoardReviewSource, (actor, request) => ({
       source: toSource(
         application.createSource(reviewActor(actor), {
-          boardId: requireId(request.boardId),
-          commandId: requireId(request.commandId),
+          boardId: requireId2(request.boardId),
+          commandId: requireId2(request.commandId),
           expectedBoardRevision: request.expectedBoardRevision,
           origin: readOrigin(request),
           signature: "suggestion-source:" + digest2(toBinary(createBoardReviewSource.input, request))
@@ -44835,9 +44680,9 @@ function createBoardSuggestionRoutes(application, digest2) {
     unaryRoute(submitBoardSuggestion, (actor, request) => ({
       suggestion: toSuggestion(
         application.submit(reviewActor(actor), {
-          boardId: requireId(request.boardId),
-          commandId: requireId(request.commandId),
-          sourceId: requireId(request.sourceId),
+          boardId: requireId2(request.boardId),
+          commandId: requireId2(request.commandId),
+          sourceId: requireId2(request.sourceId),
           observation: request.observation,
           options: request.options.map((option) => readOption(option, digest2)),
           signature: "suggestion-submit:" + digest2(toBinary(submitBoardSuggestion.input, request))
@@ -44846,9 +44691,9 @@ function createBoardSuggestionRoutes(application, digest2) {
     })),
     unaryRoute(listBoardSuggestions, (actor, { boardId, limit, beforeProposalId }) => {
       const result = application.list(reviewActor(actor), {
-        boardId: requireId(boardId),
+        boardId: requireId2(boardId),
         limit: listLimit(limit),
-        beforeProposalId: beforeProposalId && requireId(beforeProposalId)
+        beforeProposalId: beforeProposalId && requireId2(beforeProposalId)
       });
       return {
         proposals: result.proposals.map(toSuggestion),
@@ -44858,9 +44703,9 @@ function createBoardSuggestionRoutes(application, digest2) {
     unaryRoute(previewBoardSuggestion, (actor, request) => {
       const { boardId, proposalId, optionId, expectedProposalVersion } = request;
       const preview = application.preview(reviewActor(actor), {
-        boardId: requireId(boardId),
-        proposalId: requireId(proposalId),
-        optionId: requireId(optionId),
+        boardId: requireId2(boardId),
+        proposalId: requireId2(proposalId),
+        optionId: requireId2(optionId),
         expectedProposalVersion: compareVersion(expectedProposalVersion)
       });
       return toPreview(boardId, proposalId, preview);
@@ -44868,10 +44713,10 @@ function createBoardSuggestionRoutes(application, digest2) {
     unaryRoute(acceptBoardSuggestion, (actor, request) => {
       const { boardId, commandId, proposalId, optionId, expectedProposalVersion } = request;
       const receipt2 = application.accept(reviewActor(actor), {
-        boardId: requireId(boardId),
-        commandId: requireId(commandId),
-        proposalId: requireId(proposalId),
-        optionId: requireId(optionId),
+        boardId: requireId2(boardId),
+        commandId: requireId2(commandId),
+        proposalId: requireId2(proposalId),
+        optionId: requireId2(optionId),
         expectedProposalVersion: compareVersion(expectedProposalVersion),
         signature: "suggestion-accept:" + digest2(toBinary(acceptBoardSuggestion.input, request))
       });
@@ -44895,10 +44740,10 @@ function createBoardSuggestionRoutes(application, digest2) {
         throw new HttpRequestError(400, "A current Agent suggestion workspace is required.");
       }
       const receipt2 = application.acceptAgent(reviewActor(actor), {
-        boardId: requireId(boardId),
-        commandId: requireId(commandId),
-        proposalId: requireId(proposalId),
-        optionId: requireId(optionId),
+        boardId: requireId2(boardId),
+        commandId: requireId2(commandId),
+        proposalId: requireId2(proposalId),
+        optionId: requireId2(optionId),
         expectedProposalVersion: compareVersion(expectedProposalVersion),
         agentId,
         taskId,
@@ -44910,9 +44755,9 @@ function createBoardSuggestionRoutes(application, digest2) {
     unaryRoute(rejectBoardSuggestion, (actor, request) => ({
       suggestion: toSuggestion(
         application.reject(reviewActor(actor), {
-          boardId: requireId(request.boardId),
-          commandId: requireId(request.commandId),
-          proposalId: requireId(request.proposalId),
+          boardId: requireId2(request.boardId),
+          commandId: requireId2(request.commandId),
+          proposalId: requireId2(request.proposalId),
           expectedProposalVersion: compareVersion(request.expectedProposalVersion),
           signature: "suggestion-reject:" + digest2(toBinary(rejectBoardSuggestion.input, request))
         })
@@ -44924,8 +44769,6 @@ function createBoardSuggestionRoutes(application, digest2) {
 // src/entrypoints/http/video-edits.ts
 var attach = BoardEditService.method.attachBoardVideo;
 var emptyContent = new Uint8Array();
-var boardVideoRoutePath = "/" + BoardEditService.typeName + "/" + attach.name;
-var boardVideoRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
 function readOperation6({
   objectId,
   displayName,
@@ -44944,8 +44787,8 @@ function createVideoEditRoute(application, digest2) {
     const { boardId, commandId, content: content2 } = request;
     const metadata2 = toBinary(attach.input, { ...request, content: emptyContent });
     const receipt2 = application.attachVideo(actor, {
-      boardId: requireId(boardId),
-      commandId: requireId(commandId),
+      boardId: requireId2(boardId),
+      commandId: requireId2(commandId),
       operation: readOperation6(request),
       signature: "video:" + digest2(metadata2) + ":" + digest2(content2)
     });
@@ -44976,8 +44819,8 @@ function bindingFailure(error62) {
   const cause = error62 instanceof Error ? error62.cause : void 0;
   return bindingFailures.get(errorCode(error62) || errorCode(cause)) ?? "startupFailed";
 }
-async function sendAsset(read, path3, request, response) {
-  const asset = await read(path3);
+async function sendAsset(read, path2, request, response) {
+  const asset = await read(path2);
   if (!asset) {
     response.writeHead(404).end();
     return;
@@ -44993,11 +44836,11 @@ async function sendAsset(read, path3, request, response) {
 function listener(read, guest, onError) {
   return (request, response) => {
     response.setHeader("referrer-policy", "no-referrer");
-    const path3 = request.url?.split("?", 1)[0] ?? "/";
-    const asset = path3 === "/" || path3.startsWith("/assets/");
+    const path2 = request.url?.split("?", 1)[0] ?? "/";
+    const asset = path2 === "/" || path2.startsWith("/assets/");
     const readable = request.method === "GET" || request.method === "HEAD";
     if (asset && readable) {
-      sendAsset(read, path3, request, response).catch((error62) => {
+      sendAsset(read, path2, request, response).catch((error62) => {
         onError?.(error62);
         response.writeHead(500).end();
       });
@@ -45138,28 +44981,40 @@ var maximumReplyBytes = 32 * 1024;
 var submission = BoardSuggestionService.method.submitBoardSuggestion;
 
 // src/entrypoints/http/index.ts
-var REQUEST_METHOD = "POST";
+var workbookLimit = 8 * 1024 * 1024 + 64 * 1024;
+var documentLimit = maxDocumentBytes + 64 * 1024;
+var mediaLimit = 20 * 1024 * 1024 + 32 * 1024;
+var writeLimit = 256 * 1024;
 var requestLimits = /* @__PURE__ */ new Map([
-  [workbookCreatePath, workbookWriteRequestLimit],
-  [workbookUpdatePath, workbookWriteRequestLimit],
-  [documentCreatePath, documentWriteRequestLimit],
-  [documentUpdatePath, documentWriteRequestLimit],
-  [boardImageRoutePath, boardImageRequestLimit],
-  [boardDocumentImageRoutePath, boardImageRequestLimit],
-  [boardVideoRoutePath, boardVideoRequestLimit],
-  [agentActivityPath, agentActivityRequestLimit],
-  [agentBoardWritePath, agentBoardWriteRequestLimit],
-  [agentBoardReceiptPath, agentBoardWriteRequestLimit + 16],
-  ["/luming.studio.v1.BoardArchiveService/ImportBoardAsset", MAX_BOARD_ASSET_IMPORT_BYTES + 1024]
+  [methodPath(WorkbookService.method.createWorkbook), workbookLimit],
+  [methodPath(WorkbookService.method.updateWorkbook), workbookLimit],
+  [methodPath(DocumentService.method.createDocument), documentLimit],
+  [methodPath(DocumentService.method.updateDocument), documentLimit],
+  [methodPath(BoardEditService.method.attachBoardImage), mediaLimit],
+  [methodPath(BoardEditService.method.uploadBoardDocumentImage), mediaLimit],
+  [methodPath(BoardEditService.method.attachBoardVideo), mediaLimit],
+  [methodPath(BoardRoomService.method.changeAgentActivity), 16 * 1024],
+  [methodPath(BoardAgentWriteService.method.applyAgentBoardEdit), writeLimit],
+  [methodPath(BoardAgentWriteService.method.getAgentBoardEditReceipt), writeLimit + 16],
+  [methodPath(BoardArchiveService.method.importBoardAsset), MAX_BOARD_ASSET_IMPORT_BYTES + 1024]
 ]);
-function serveRoomConnection(request, response, { features, resolveActor, onError }, roomStream) {
-  const path3 = request.url ?? "";
-  const rooms = features?.rooms;
-  if (roomStream && path3 === roomEventStreamPath) {
+var agentOperations = new Set(
+  [
+    BoardSuggestionService.method.submitBoardSuggestion,
+    BoardRoomService.method.changeAgentActivity,
+    BoardAgentWriteService.method.applyAgentBoardEdit,
+    BoardAgentWriteService.method.getAgentBoardEditReceipt,
+    BoardSuggestionService.method.chooseAgentBoardSuggestion,
+    BoardCatalogService.method.createBoard
+  ].map(methodPath)
+);
+function serveRoomConnection(request, response, { rooms, resolveActor, onError }, roomStream) {
+  const path2 = request.url ?? "";
+  if (path2 === roomEventStreamPath) {
     roomStream(request, response, () => resolveActor(request));
     return true;
   }
-  if (!rooms || !roomEventPath(path3)) {
+  if (!roomEventPath(path2)) {
     return false;
   }
   serveRoomEvents(
@@ -45178,16 +45033,16 @@ async function handleRequest(request, response, routes, options2) {
   if (serveRoomConnection(request, response, options2, routes.roomStream)) {
     return;
   }
-  const { archiveApplication, resolveActor, agentSuggestionPath } = options2;
-  const path3 = request.url ?? "";
-  const route4 = routes.unary.get(path3);
-  const rawRoute = archiveRoute(path3, archiveApplication);
-  const wait2 = eventWaitRoute(path3, options2);
+  const { archiveApplication, resolveActor } = options2;
+  const path2 = request.url ?? "";
+  const route4 = routes.unary.get(path2);
+  const rawRoute = archiveRoute(path2, archiveApplication);
+  const wait2 = eventWaitRoute(path2, options2);
   if (!route4 && !rawRoute && !wait2) {
     sendStatus(response, 404);
     return;
   }
-  const method5 = rawRoute?.method ?? REQUEST_METHOD;
+  const method5 = rawRoute?.method ?? "POST";
   if (request.method !== method5) {
     response.setHeader("allow", method5);
     sendStatus(response, 405);
@@ -45198,16 +45053,8 @@ async function handleRequest(request, response, routes, options2) {
     sendStatus(response, 401);
     return;
   }
-  const agentOperation = [
-    agentSuggestionPath,
-    agentActivityPath,
-    agentBoardWritePath,
-    agentBoardReceiptPath,
-    agentSuggestionChoosePath,
-    boardCreateRoutePath
-  ].includes(path3);
-  const agentFeedback = isAgentFeedbackRequest(path3, actor);
-  if (actor.kind === "agent" && !agentOperation && !agentFeedback) {
+  const agentFeedback = isAgentFeedbackRequest(path2, actor);
+  if (actor.kind === "agent" && !agentOperations.has(path2) && !agentFeedback) {
     sendStatus(response, 403);
     return;
   }
@@ -45224,16 +45071,15 @@ async function handleRequest(request, response, routes, options2) {
     return;
   }
   if (route4) {
-    const limit = requestLimits.get(path3);
+    const limit = requestLimits.get(path2);
     sendProtobuf(response, await route4(actor, await readBody(request, limit)));
   }
 }
-function eventWaitRoute(path3, { catalogChanges, features, resolveActor }) {
-  const rooms = features?.rooms;
-  if (path3 === roomEventWaitPath && rooms) {
+function eventWaitRoute(path2, { catalogChanges, rooms, resolveActor }) {
+  if (path2 === roomEventWaitPath) {
     return (request, response, actor) => serveRoomEventWait(rooms, request, response, actor, () => resolveActor(request));
   }
-  if (path3 === catalogChangeWaitPath && catalogChanges) {
+  if (path2 === catalogChangeWaitPath) {
     return (request, response, actor) => serveCatalogChangeWait(catalogChanges, request, response, actor);
   }
 }
@@ -45274,20 +45120,16 @@ function handleError2(response, error62, onError) {
 }
 async function handleGuestRequest(request, response, routes, options2, guest) {
   const { sharing } = options2;
-  if (!sharing) {
-    sendStatus(response, 404);
-    return;
-  }
   if (!allowsGuestOrigin(request, guest)) {
     sendStatus(response, 403);
     return;
   }
-  const path3 = request.url ?? "";
-  if (isGuestInvitationPath(path3)) {
+  const path2 = request.url ?? "";
+  if (isGuestInvitationPath(path2)) {
     await handleGuestInvitation(request, response, sharing, guest);
     return;
   }
-  const access2 = guestAccessForPath(path3);
+  const access2 = guestAccessForPath(path2);
   if (!access2) {
     sendStatus(response, 404);
     return;
@@ -45298,46 +45140,34 @@ async function handleGuestRequest(request, response, routes, options2, guest) {
   });
 }
 function createWhiteboardRequestHandler(options2, guest) {
-  const {
-    application,
-    catalogApplication,
-    htmlPageApplication,
-    workbookApplication,
-    documentApplication,
-    archiveApplication,
-    features,
-    sharing,
-    onError,
-    serviceLifecycle
-  } = options2;
-  const studioRoutes = features ? [
-    ...createBoardEditRoutes(features.editor, features.digest),
-    createVideoEditRoute(features.editor, features.digest),
-    createDocumentImageRoute(features.editor, features.digest),
-    ...createBoardHistoryRoutes(features.history, features.digest),
-    ...createFeedbackRoutes(features.feedback),
-    ...features.agentBoardWrite ? createAgentBoardWriteRoutes(features.agentBoardWrite, features.digest) : [],
-    ...features.rooms ? createRoomRoutes(features.rooms) : [],
-    ...features.suggestions ? createBoardSuggestionRoutes(features.suggestions, features.digest) : []
-  ] : [];
+  const { rooms, editor, digest: digest2, onError, serviceLifecycle } = options2;
   const routes = {
     unary: new Map([
-      ...createWhiteboardRoutes(application),
-      ...createMcpPanelViewRoutes(application, Date.now),
-      ...studioRoutes,
+      ...createWhiteboardRoutes(options2.application),
+      ...createMcpPanelViewRoutes(options2.application, Date.now),
+      ...createBoardEditRoutes(editor, digest2),
+      createVideoEditRoute(editor, digest2),
+      createDocumentImageRoute(editor, digest2),
+      ...createBoardHistoryRoutes(options2.history, digest2),
+      ...createFeedbackRoutes(options2.feedback),
+      ...createAgentBoardWriteRoutes(options2.agentBoardWrite, digest2),
+      ...createRoomRoutes(rooms),
+      ...createBoardSuggestionRoutes(options2.suggestions, digest2),
       ...createCatalogRoutes(
-        catalogApplication,
+        options2.catalogApplication,
         options2.catalogChanges,
         options2.readWorkbookCardPreviews
       ),
-      ...!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : [],
-      ...!guest && workbookApplication ? createWorkbookRoutes(workbookApplication) : [],
-      ...!guest && documentApplication ? createDocumentRoutes(documentApplication) : [],
-      createArchiveReceiptRoute(archiveApplication),
-      ...createBoardAssetRoutes(archiveApplication),
-      ...sharing ? createSharingRoutes(sharing) : []
+      ...guest ? [] : [
+        ...createHtmlPageRoutes(options2.htmlPageApplication),
+        ...createWorkbookRoutes(options2.workbookApplication),
+        ...createDocumentRoutes(options2.documentApplication)
+      ],
+      createArchiveReceiptRoute(options2.archiveApplication),
+      ...createBoardAssetRoutes(options2.archiveApplication),
+      ...createSharingRoutes(options2.sharing)
     ]),
-    roomStream: features?.rooms && createRoomEventStreamRoute(features.rooms, onError)
+    roomStream: createRoomEventStreamRoute(rooms, onError)
   };
   return (request, response) => {
     function report(error62) {
@@ -45999,8 +45829,8 @@ function invalidPathSegment(segment2) {
   return !pathSegment3.test(segment2) || deviceName.test(segment2);
 }
 function requireEntryLimit(name, limitForName) {
-  const path3 = name.endsWith("/") ? name.slice(0, -1) : name;
-  if (path3.split("/").some(invalidPathSegment)) {
+  const path2 = name.endsWith("/") ? name.slice(0, -1) : name;
+  if (path2.split("/").some(invalidPathSegment)) {
     throw invalidZip("Invalid ZIP entry name");
   }
   const limit = limitForName(name);
@@ -46222,9 +46052,9 @@ async function extractEntry(archive, entry, file2) {
 async function extractEntries(archive, directory, entries) {
   const files2 = /* @__PURE__ */ new Map();
   for (const [index, entry] of entries.entries()) {
-    const path3 = join6(directory, "entry-" + index);
-    await extractEntry(archive, entry, path3);
-    files2.set(entry.name, { path: path3, size: entry.size });
+    const path2 = join6(directory, "entry-" + index);
+    await extractEntry(archive, entry, path2);
+    files2.set(entry.name, { path: path2, size: entry.size });
   }
   return files2;
 }
@@ -48000,6 +47830,7 @@ function readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashed
 }
 
 // src/infrastructure/adapters/archives/board-assets.ts
+var assetMetadata = "SELECT asset_id, mime_type, length(bytes) AS byte_length FROM board_archive_assets";
 function assetSource2(boardId, assetId) {
   return "/studio-archive-assets/" + boardId + "/" + assetId;
 }
@@ -48023,8 +47854,7 @@ function listBoardAssets(connection, actorId2, boardId, cursor, limit) {
     return void 0;
   }
   const rows3 = connection.prepare(`
-    SELECT asset_id, mime_type, length(bytes) AS byte_length
-    FROM board_archive_assets
+    ${assetMetadata}
     WHERE board_id = ? AND asset_id > ?
     ORDER BY asset_id
     LIMIT ?
@@ -48033,22 +47863,18 @@ function listBoardAssets(connection, actorId2, boardId, cursor, limit) {
   return { assets, nextCursor: rows3.length > limit ? assets.at(-1)?.assetId : void 0 };
 }
 function readRemoved(connection, boardId, assetId) {
-  return connection.prepare(`
-    SELECT 1 FROM board_removed_assets WHERE board_id = ? AND asset_id = ?
-  `).get(boardId, assetId) !== void 0;
+  return connection.prepare("SELECT 1 FROM board_removed_assets WHERE board_id=? AND asset_id=?").get(boardId, assetId) !== void 0;
 }
 function importBoardAsset(connection, actorId2, boardId, assetId, signature, asset) {
   if (!isActiveBoardOwner(connection, actorId2, boardId)) {
     return void 0;
   }
   const prior = connection.prepare("SELECT signature FROM board_asset_imports WHERE board_id = ? AND asset_id = ?").get(boardId, assetId);
-  if (prior && prior.signature !== signature) {
+  const conflict4 = prior ? prior.signature !== signature : readRemoved(connection, boardId, assetId);
+  if (conflict4) {
     return { kind: "rejected", reason: "commandIdReuse" };
   }
   if (!prior) {
-    if (readRemoved(connection, boardId, assetId)) {
-      return { kind: "rejected", reason: "commandIdReuse" };
-    }
     const inserted = connection.prepare(`
         INSERT INTO board_archive_assets (board_id, asset_id, mime_type, bytes)
         VALUES (?, ?, ?, ?)
@@ -48060,8 +47886,7 @@ function importBoardAsset(connection, actorId2, boardId, assetId, signature, ass
     connection.prepare("INSERT INTO board_asset_imports (board_id, asset_id, signature) VALUES (?, ?, ?)").run(boardId, assetId, signature);
   }
   const existing = connection.prepare(`
-    SELECT asset_id, mime_type, length(bytes) AS byte_length
-    FROM board_archive_assets
+    ${assetMetadata}
     WHERE board_id = ? AND asset_id = ?
   `).get(boardId, assetId);
   return existing ? { kind: "asset", asset: reference2(boardId, existing) } : { kind: "rejected", reason: "notFound" };
@@ -48736,13 +48561,13 @@ function assignInitialPurposes(db, actor, kind, id, placement) {
     purposes: workPurposes(db, actor, projectId, kind, id)
   };
 }
-function moveTarget(db, actor, currentFolder, targetFolder2, explicitProjectId, hostRef) {
+function moveTarget(db, actor, currentFolder, targetFolder, explicitProjectId, hostRef) {
   if (explicitProjectId && hostRef) {
     throw new CatalogLibraryError(400, "Supply one project identity.");
   }
   const requested = hostRef ? fromHost(db, actor, hostRef) ?? createProjectBinding(db, actor, hostRef) : void 0;
   const projectId = requested?.projectId ?? explicitProjectId;
-  const target2 = targetFolder2 ?? projectId;
+  const target2 = targetFolder ?? projectId;
   const project2 = folderProject(db, actor, target2);
   if (projectId && project2?.projectId !== projectId) {
     throw new CatalogLibraryError(409, "Target folder is outside the requested project.");
@@ -48776,6 +48601,67 @@ function decodePlacement(text3) {
   return { ...placement, purposes: placement.purposes?.map((purpose) => replayedPurpose(purpose)) };
 }
 
+// src/infrastructure/adapters/library-placement/restorable-folder.ts
+function contentSource(kind, from, id) {
+  const individualTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='${kind}' AND bw.work_id=${id} AND bw.inherited=1)`;
+  const placement = `SELECT p.folder_id ${from} WHERE p.owner_actor_id=? AND ${id}=?`;
+  return {
+    from,
+    id,
+    individualTrash,
+    placement,
+    activePlacement: `${placement} AND p.trashed_at_millis IS NULL`,
+    visiblePlacement: `${placement} AND (p.trashed_at_millis IS NULL OR ${individualTrash})`
+  };
+}
+var contentSources = {
+  htmlPage: contentSource("htmlPage", "FROM html_pages AS p", "p.page_id"),
+  workbook: contentSource("workbook", "FROM workbooks AS p", "p.workbook_id"),
+  document: contentSource("document", "FROM documents AS p", "p.document_id")
+};
+function folderAfterPurge(db, actorId2, folderId) {
+  if (folderId === void 0) {
+    return void 0;
+  }
+  const row = db.prepare(`WITH RECURSIVE ancestry(folder_id) AS (
+      VALUES($folder)
+      UNION ALL
+      SELECT f.parent_folder_id FROM ancestry a
+      JOIN catalog_purged_folders p ON p.actor_id=$actor AND p.folder_id=a.folder_id
+      JOIN catalog_folders f ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id
+    ) SELECT a.folder_id FROM ancestry a WHERE NOT EXISTS (
+      SELECT 1 FROM catalog_purged_folders p WHERE p.actor_id=$actor AND p.folder_id=a.folder_id
+    )`).get({ $actor: actorId2, $folder: folderId });
+  return typeof row?.folder_id === "string" ? row.folder_id : void 0;
+}
+function folderExists(db, actorId2, folderId) {
+  return folderId === void 0 || db.prepare("SELECT 1 FROM catalog_active_folders WHERE actor_id=? AND folder_id=?").get(actorId2, folderId) !== void 0;
+}
+function inheritedTrash(db, actorId2, kind, workId) {
+  return db.prepare(`SELECT 1 FROM catalog_folder_batch_works
+      WHERE actor_id=? AND kind=? AND work_id=? AND inherited=1`).get(actorId2, kind, workId) !== void 0;
+}
+function entryDestination(db, actorId2, currentFolder, change) {
+  if (change.kind === "move") {
+    return folderExists(db, actorId2, change.folderId ?? change.projectId) ? moveTarget(db, actorId2, currentFolder, change.folderId, change.projectId) : void 0;
+  }
+  if (change.kind === "restore") {
+    const folderId = folderAfterPurge(db, actorId2, currentFolder);
+    return folderExists(db, actorId2, folderId) ? { folderId } : void 0;
+  }
+  return { folderId: currentFolder };
+}
+function allowsEntryChange(kind, trashed) {
+  return trashed === (kind === "restore" || kind === "purge");
+}
+function trashTimestamp(kind, previous, at) {
+  if (kind === "trash") {
+    return at;
+  }
+  return kind === "restore" ? null : previous;
+}
+
 // src/infrastructure/adapters/library-placement/purposes.ts
 var versionedActions = /* @__PURE__ */ new Set(["update", "retire", "undo_retire"]);
 function removeWorkPurposes(db, kind, workId) {
@@ -48792,15 +48678,9 @@ function requireWork(db, actor, request) {
   if (!workId || missingKind) {
     throw new CatalogLibraryError(400, "Supply a work kind and work ID.");
   }
-  const queries = {
-    board: `SELECT p.folder_id FROM catalog_board_placements p
+  const row = workKind === "board" ? db.prepare(`SELECT p.folder_id FROM catalog_board_placements p
       JOIN board_lifecycle l ON l.board_id=p.board_id
-      WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`,
-    workbook: "SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=? AND trashed_at_millis IS NULL",
-    htmlPage: "SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL",
-    document: "SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=? AND trashed_at_millis IS NULL"
-  };
-  const row = db.prepare(queries[workKind]).get(actor, workId);
+      WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`).get(actor, workId) : db.prepare(contentSources[workKind].activePlacement).get(actor, workId);
   if (!row || typeof row.folder_id !== "string" || folderProject(db, actor, row.folder_id)?.projectId !== projectId) {
     throw new CatalogLibraryError(404, "Work not found in this project.");
   }
@@ -48999,39 +48879,6 @@ function managePurpose(db, actor, request) {
   return change;
 }
 
-// src/infrastructure/adapters/library-placement/restorable-folder.ts
-function folderAfterPurge(db, actorId2, folderId) {
-  if (folderId === void 0) {
-    return void 0;
-  }
-  const row = db.prepare(`WITH RECURSIVE ancestry(folder_id) AS (
-      VALUES($folder)
-      UNION ALL
-      SELECT f.parent_folder_id FROM ancestry a
-      JOIN catalog_purged_folders p ON p.actor_id=$actor AND p.folder_id=a.folder_id
-      JOIN catalog_folders f ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id
-    ) SELECT a.folder_id FROM ancestry a WHERE NOT EXISTS (
-      SELECT 1 FROM catalog_purged_folders p WHERE p.actor_id=$actor AND p.folder_id=a.folder_id
-    )`).get({ $actor: actorId2, $folder: folderId });
-  return typeof row?.folder_id === "string" ? row.folder_id : void 0;
-}
-function folderExists(db, actorId2, folderId) {
-  return folderId === void 0 || db.prepare("SELECT 1 FROM catalog_active_folders WHERE actor_id=? AND folder_id=?").get(actorId2, folderId) !== void 0;
-}
-function inheritedTrash(db, actorId2, kind, workId) {
-  return db.prepare(`SELECT 1 FROM catalog_folder_batch_works
-      WHERE actor_id=? AND kind=? AND work_id=? AND inherited=1`).get(actorId2, kind, workId) !== void 0;
-}
-function allowsEntryChange(kind, trashed) {
-  return trashed === (kind === "restore" || kind === "purge");
-}
-function trashTimestamp(kind, previous, at) {
-  if (kind === "trash") {
-    return at;
-  }
-  return kind === "restore" ? null : previous;
-}
-
 // src/infrastructure/adapters/catalog/folder-storage.ts
 function readFolderSummary(row) {
   const { folder_id: folderId, name } = row;
@@ -49149,8 +48996,8 @@ function folderImpact(connection, actorId2, folderId, fingerprint) {
   if (!folder) {
     throw new CatalogLibraryError(404, "\u6587\u4EF6\u5939\u4E0D\u5B58\u5728\u6216\u5DF2\u79FB\u9664\u3002");
   }
-  const path3 = readFolderPath(connection, actorId2, folderId);
-  const project2 = path3[0]?.projectId ? path3[0] : void 0;
+  const path2 = readFolderPath(connection, actorId2, folderId);
+  const project2 = path2[0]?.projectId ? path2[0] : void 0;
   const projectId = project2?.projectId;
   if (projectId === folderId) {
     throw new CatalogLibraryError(403, "\u4E0D\u80FD\u5220\u9664\u9879\u76EE\u3002");
@@ -49204,7 +49051,7 @@ function folderImpact(connection, actorId2, folderId, fingerprint) {
     conflicts,
     version: fingerprint(JSON.stringify([dirs, works, conflicts]))
   };
-  return { preview, dirs, works, children, directWorks, path: path3, project: project2 };
+  return { preview, dirs, works, children, directWorks, path: path2, project: project2 };
 }
 
 // src/infrastructure/adapters/catalog/folder-lift-destinations.ts
@@ -49512,31 +49359,13 @@ function validateCommand(id) {
     throw new CatalogLibraryError(400, "\u64CD\u4F5C\u6807\u8BC6\u65E0\u6548\u3002");
   }
 }
-function moveWork(db, actor, kind, id, parent, now, changeDocument) {
-  if (kind === "board") {
-    placeBoard(db, actor, id, parent);
-  } else if (!changeDocument[kind](db, actor, id, { kind: "move", folderId: parent }, BigInt(now))) {
-    movedMember();
-  }
-}
-function changeState(db, actor, kind, id, trash, now, board, changeDocument) {
-  const action = trash ? "trash" : "restore";
-  if (kind === "board") {
-    board(db, actor, id, action, now);
-  } else if (!changeDocument[kind](db, actor, id, { kind: action }, BigInt(now))) {
-    movedMember();
-  }
-}
 function currentPlacement(db, actor, kind, id) {
-  if (kind === "document") {
-    return db.prepare("SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=?").get(actor, id);
-  }
-  if (kind === "workbook") {
-    return db.prepare("SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=?").get(actor, id);
-  }
   return kind === "board" ? db.prepare(
     `SELECT p.folder_id FROM boards b LEFT JOIN catalog_board_placements p ON b.board_id=p.board_id AND p.actor_id=? WHERE b.board_id=?`
-  ).get(actor, id) : db.prepare("SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=?").get(actor, id);
+  ).get(actor, id) : db.prepare(contentSources[kind].placement).get(actor, id);
+}
+function folderChange(recursive2, kind, folderId) {
+  return recursive2 ? { kind } : { kind: "move", folderId };
 }
 function changeParent(db, actor, folder, parent) {
   db.prepare("UPDATE catalog_folders SET parent_folder_id=? WHERE actor_id=? AND folder_id=?").run(
@@ -49563,6 +49392,17 @@ function restoreLiftedFolders(db, actor, batch) {
   }
 }
 function createFolderLifecycleRepository(database, fingerprint, board, changeDocument, purgeWork, readers, onChanged) {
+  function changeWork(db, actor, kind, id, change, now) {
+    if (kind !== "board") {
+      if (!changeDocument[kind](db, actor, id, change, BigInt(now))) {
+        movedMember();
+      }
+    } else if (change.kind === "move") {
+      placeBoard(db, actor, id, change.folderId);
+    } else {
+      board(db, actor, id, change.kind, now);
+    }
+  }
   return {
     previewFolderDelete: (actor, folderId) => database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
     previewFolderPurge: (actor, batchId) => database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
@@ -49598,7 +49438,7 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
         if (db.prepare("SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND restore_command=?").get(actor, command.commandId)) {
           differentFolderCommand();
         }
-        const { preview, works, dirs, children, directWorks, path: path3, project: project2 } = folderImpact(
+        const { preview, works, dirs, children, directWorks, path: path2, project: project2 } = folderImpact(
           db,
           actor,
           command.folderId,
@@ -49623,7 +49463,7 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
           trashedAtMillis: BigInt(now),
           originalProjectId: project2?.projectId,
           originalProjectName: project2?.name,
-          originalPath: path3
+          originalPath: path2
         };
         recordBatch(db, actor, batch, signature);
         const rememberFolder = db.prepare(
@@ -49646,14 +49486,13 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
         const rememberWorkOrigin = db.prepare(
           "INSERT INTO catalog_folder_batch_work_origins(actor_id,batch_id,kind,work_id,folder_id) VALUES(?,?,?,?,?)"
         );
+        const change = folderChange(recursive2, "trash", preview.parentFolderId);
         for (const work of recursive2 ? works : directWorks) {
           rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive2));
           if (recursive2) {
             rememberWorkOrigin.run(actor, batchId, work.kind, work.id, work.folderId);
-            changeState(db, actor, work.kind, work.id, true, now, board, changeDocument);
-          } else {
-            moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, changeDocument);
           }
+          changeWork(db, actor, work.kind, work.id, change, now);
         }
         return { result: batch, changed: true };
       });
@@ -49703,18 +49542,17 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
             FROM catalog_folder_batch_works w LEFT JOIN catalog_folder_lift_destinations d
               ON d.actor_id=w.actor_id AND d.batch_id=w.batch_id AND d.kind=w.kind AND d.member_id=w.work_id
             WHERE w.actor_id=$actor AND w.batch_id=$batch`).all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
+        const change = folderChange(batch.recursive, "restore", batch.folder.folderId);
         for (const work of works) {
           const kind = folderWorkKind(work.kind);
           const id = storedString(work.work_id);
-          if (batch.recursive) {
-            changeState(db, actor, kind, id, false, now, board, changeDocument);
-          } else {
+          if (!batch.recursive) {
             const current = currentPlacement(db, actor, kind, id);
             if (!current || current.folder_id !== work.destination) {
               movedMember();
             }
-            moveWork(db, actor, kind, id, batch.folder.folderId, now, changeDocument);
           }
+          changeWork(db, actor, kind, id, change, now);
         }
         if (!batch.recursive) {
           restoreLiftedFolders(db, actor, batch);
@@ -50555,12 +50393,6 @@ var activeBoards = "l.trashed_at_millis IS NULL";
 var ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
     WHERE bw.actor_id=m.actor_id AND bw.kind='board' AND bw.work_id=b.board_id AND bw.inherited=1)`;
-var individualHtmlTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='htmlPage' AND bw.work_id=p.page_id AND bw.inherited=1)`;
-var individualWorkbookTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='workbook' AND bw.work_id=p.workbook_id AND bw.inherited=1)`;
-var individualDocumentTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='document' AND bw.work_id=p.document_id AND bw.inherited=1)`;
 var workKindNumbers = { board: 1, htmlPage: 2, workbook: 3, document: 4 };
 var workKindNames = /* @__PURE__ */ new Map([
   [1n, "board"],
@@ -50568,10 +50400,20 @@ var workKindNames = /* @__PURE__ */ new Map([
   [3n, "workbook"],
   [4n, "document"]
 ]);
-var htmlPageColumns = `
-  NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
-  1 AS can_manage, p.trashed_at_millis
-`;
+function contentRows(kind, view) {
+  const { from, id, individualTrash } = contentSources[kind];
+  const folder = view === "folder";
+  const preview = kind === "document" ? "p.preview_json" : "NULL";
+  const enabled = !folder && kind === "document" ? "AND ?" : "";
+  const trash = view === "works-trash" ? "NOT NULL AND " + individualTrash : "NULL";
+  return `UNION ALL
+    SELECT ${workKindNumbers[kind]}, ${folder ? "NULL, NULL," : ""}
+      NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
+      1 AS can_manage, p.trashed_at_millis, p.head_revision,
+      ${id}, p.folder_id, '${kind}:' || ${id}, ${folder ? "NULL," : ""} ${preview}
+    ${from} WHERE p.owner_actor_id=$actor ${enabled} AND p.trashed_at_millis IS ${trash}
+    ${folder ? "AND p.folder_id IS $parent" : ""}`;
+}
 function readUnsigned(value, fieldName) {
   if (typeof value !== "bigint" || value < 0n) {
     throw new Error(`Invalid catalog integer for ${fieldName}.`);
@@ -50745,9 +50587,6 @@ function workTagCondition(tags) {
   const ids = JSON.stringify(tags.ids);
   return tags.match === "all" ? { sql: `(SELECT COUNT(*) ${selectedLinks}) = ?`, values: [ids, tags.ids.length] } : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
-function documentTrashFilter(trashed, individualTrash) {
-  return trashed ? "NOT NULL AND " + individualTrash : "NULL";
-}
 function listWorks2(connection, lookup) {
   const { actorId: actorId2, query, order, view, pinnedOnly, after, limit, offset: offset2 = 0 } = lookup;
   const trashed = view === "works-trash";
@@ -50795,18 +50634,9 @@ function listWorks2(connection, lookup) {
       ${catalogTables}
       ${boardPlacementJoin}
       WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
-      UNION ALL
-      SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL
-      FROM html_pages AS p
-      WHERE p.owner_actor_id = $actor AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualHtmlTrash)}
-      UNION ALL
-      SELECT 3, ${htmlPageColumns}, p.head_revision, p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id, NULL
-      FROM workbooks AS p
-      WHERE p.owner_actor_id = $actor AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualWorkbookTrash)}
-      UNION ALL
-      SELECT 4, ${htmlPageColumns}, p.head_revision, p.document_id, p.folder_id, 'document:' || p.document_id, p.preview_json
-      FROM documents AS p
-      WHERE p.owner_actor_id = $actor AND ? AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualDocumentTrash)}
+      ${contentRows("htmlPage", view)}
+      ${contentRows("workbook", view)}
+      ${contentRows("document", view)}
     )
     SELECT visible.*, places.project_id, project.name AS project_name FROM visible
     ${workProjectJoin}
@@ -50826,17 +50656,9 @@ function listWorks2(connection, lookup) {
 }
 function listWorkTags(connection, lookup) {
   const { actorId: actorId2, workId, workKind, projectId, limit, offset: offset2 } = lookup;
-  const statements = {
-    board: `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
-      WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`,
-    htmlPage: `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`,
-    workbook: `SELECT p.folder_id FROM workbooks AS p WHERE p.owner_actor_id=? AND p.workbook_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualWorkbookTrash})`,
-    document: `SELECT p.folder_id FROM documents AS p WHERE p.owner_actor_id=? AND p.document_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualDocumentTrash})`
-  };
-  const placement = connection.prepare(statements[workKind]).get(actorId2, workId);
+  const sql = workKind === "board" ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+      WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))` : contentSources[workKind].visiblePlacement;
+  const placement = connection.prepare(sql).get(actorId2, workId);
   const folderId = placement?.folder_id;
   if (typeof folderId !== "string" || folderProject(connection, actorId2, folderId)?.projectId !== projectId) {
     return void 0;
@@ -50854,8 +50676,8 @@ function listFolder2(connection, {
   offset: offset2
 }) {
   const folderId = selectedFolderId ?? projectId;
-  const path3 = folderId === void 0 ? [] : readFolderPath(connection, actorId2, folderId);
-  if (folderId !== void 0 && path3.length === 0) {
+  const path2 = folderId === void 0 ? [] : readFolderPath(connection, actorId2, folderId);
+  if (folderId !== void 0 && path2.length === 0) {
     const removed = connection.prepare(
       `SELECT b.project_id FROM catalog_folder_batch_folders f
         JOIN catalog_folder_batches b ON b.actor_id=f.actor_id AND b.batch_id=f.batch_id
@@ -50866,31 +50688,10 @@ function listFolder2(connection, {
     }
     return void 0;
   }
-  const project2 = path3[0]?.projectId ? path3[0] : void 0;
+  const project2 = path2[0]?.projectId ? path2[0] : void 0;
   if (projectId !== void 0 && projectId !== project2?.projectId) {
     return void 0;
   }
-  const pages = includeHtmlPages ? `
-      UNION ALL
-      SELECT 2, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL, NULL
-      FROM html_pages AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    ` : "";
-  const workbooks = includeWorkbooks ? `
-      UNION ALL
-      SELECT 3, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id, NULL, NULL
-      FROM workbooks AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    ` : "";
-  const documents = includeDocuments ? `
-      UNION ALL
-      SELECT 4, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.document_id, p.folder_id, 'document:' || p.document_id, NULL, p.preview_json
-      FROM documents AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    ` : "";
   const statement = connection.prepare(`
     WITH members AS (
       SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
@@ -50911,9 +50712,9 @@ function listFolder2(connection, {
       ${catalogTables}
       ${boardPlacementJoin}
       WHERE m.actor_id=$actor AND ${activeBoards} AND placement.folder_id IS $parent
-      ${pages}
-      ${workbooks}
-      ${documents}
+      ${includeHtmlPages ? contentRows("htmlPage", "folder") : ""}
+      ${includeWorkbooks ? contentRows("workbook", "folder") : ""}
+      ${includeDocuments ? contentRows("document", "folder") : ""}
     )
     SELECT members.*, roots.project_id AS root_id FROM members
     LEFT JOIN catalog_projects AS roots ON roots.actor_id=$actor AND roots.project_id=members.folder_id
@@ -50938,7 +50739,7 @@ function listFolder2(connection, {
     project_name: project2?.name ?? null
   }));
   const items2 = [...folders, ...readWorkPage(connection, actorId2, workRows)];
-  return { path: path3, items: items2 };
+  return { path: path2, items: items2 };
 }
 function getCreatedReceipt(connection, actorId2, commandId) {
   const statement = connection.prepare(`
@@ -51099,6 +50900,11 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
     migrateFolderLifecycleCounts(connection);
     migrateLibraryPlacement(connection);
   });
+  const purgeByKind = {
+    htmlPage: purgeHtmlPage2,
+    workbook: purgeWorkbook2,
+    document: documents.purge
+  };
   return {
     folderLifecycle: createFolderLifecycleRepository(
       database,
@@ -51128,18 +50934,7 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
         workbook: changeFolderWorkbook2,
         document: documents.change
       },
-      (connection, actorId2, { kind, id, entryVersion }) => {
-        if (kind === "document") {
-          return documents.purge(connection, actorId2, id, entryVersion);
-        }
-        if (kind === "workbook") {
-          return purgeWorkbook2(connection, actorId2, id, entryVersion);
-        }
-        if (kind === "htmlPage") {
-          return purgeHtmlPage2(connection, actorId2, id, entryVersion);
-        }
-        return deleteBoard(connection, id, { actorId: actorId2, entryVersion });
-      },
+      (connection, actorId2, { kind, id, entryVersion }) => kind === "board" ? deleteBoard(connection, id, { actorId: actorId2, entryVersion }) : purgeByKind[kind](connection, actorId2, id, entryVersion),
       {
         htmlPage: readHtmlPages,
         workbook: readTrashedFolderWorkbooks2,
@@ -51175,13 +50970,13 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
       const duplicated = /* @__PURE__ */ new Set();
       const result = database.write(
         (connection) => work({
-          getReceipt: (actorId2, commandId) => getReceipt(connection, actorId2, commandId),
-          preparePlacement: (actor, request, folderId) => preparePlacement(connection, actor, request, folderId),
-          assertMove: (actor, boardId, targetFolder2, projectId, hostRef) => moveTarget(
+          getReceipt: getReceipt.bind(null, connection),
+          preparePlacement: preparePlacement.bind(null, connection),
+          assertMove: (actor, boardId, targetFolder, projectId, hostRef) => moveTarget(
             connection,
             actor,
             boardFolder(connection, actor, boardId),
-            targetFolder2,
+            targetFolder,
             projectId,
             hostRef
           ),
@@ -51216,8 +51011,8 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
           },
           duplicateBoard: (actorId2, sourceBoardId, receipt2) => {
             const rejected8 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt2);
-            changed ||= rejected8 === void 0;
             if (rejected8 === void 0) {
+              changed = true;
               duplicated.add(receipt2.board.boardId);
             }
             return rejected8;
@@ -51237,8 +51032,8 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             );
             return folderId && !readFolder(connection, actorId2, folderId) ? { ...managed2, parentRemoved: true } : managed2;
           },
-          getActiveBoard: (actorId2, boardId) => getActiveBoard(connection, actorId2, boardId),
-          readFolder: (actorId2, folderId) => readFolder(connection, actorId2, folderId),
+          getActiveBoard: getActiveBoard.bind(null, connection),
+          readFolder: readFolder.bind(null, connection),
           saveFolder: (actorId2, folder) => {
             saveFolder(connection, actorId2, folder);
             changed = true;
@@ -51277,7 +51072,7 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             deleteBoard(connection, boardId);
             changed = true;
           },
-          saveManagementReceipt: (actorId2, signature, receipt2) => saveManagementReceipt(connection, actorId2, signature, receipt2)
+          saveManagementReceipt: saveManagementReceipt.bind(null, connection)
         })
       );
       if (changed) {
@@ -52108,10 +51903,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema2) {
   return mergeDefs(schema2._zod.def);
 }
-function getElementAtPath(obj, path3) {
-  if (!path3)
+function getElementAtPath(obj, path2) {
+  if (!path2)
     return obj;
-  return path3.reduce((acc, key) => acc?.[key], obj);
+  return path2.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -52451,11 +52246,11 @@ function explicitlyAborted(x3, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path3, issues) {
+function prefixIssues(path2, issues) {
   return issues.map((iss) => {
     var _a5;
     (_a5 = iss).path ?? (_a5.path = []);
-    iss.path.unshift(path3);
+    iss.path.unshift(path2);
     return iss;
   });
 }
@@ -52917,16 +52712,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path3 = []) => {
+  const processError = (error63, path2 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path3, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -52965,17 +52760,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path3 = []) => {
+  const processError = (error63, path2 = []) => {
     var _a5;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path3, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -53014,8 +52809,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path3 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path3) {
+  const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path2) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -70153,13 +69948,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path3 = ref.slice(1).split("/").filter(Boolean);
-  if (path3.length === 0) {
+  const path2 = ref.slice(1).split("/").filter(Boolean);
+  if (path2.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path3[0] === defsKey) {
-    const key = path3[1] === void 0 ? void 0 : decodeJSONPointerSegment(path3[1]);
+  if (path2[0] === defsKey) {
+    const key = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -71373,15 +71168,15 @@ function saveWorkbookCardPreview(db, workbookId2, revision2, sheet) {
      ON CONFLICT(workbook_id) DO UPDATE SET revision=excluded.revision, preview=excluded.preview`
   ).run(workbookId2, revision2, encodedPreview(sheet));
 }
-function legacyScalar(path3) {
-  return `CASE json_type(legacy, '${path3}')
+function legacyScalar(path2) {
+  return `CASE json_type(legacy, '${path2}')
     WHEN 'true' THEN 'true' WHEN 'false' THEN 'false'
-    ELSE json_extract(legacy, '${path3}') END`;
+    ELSE json_extract(legacy, '${path2}') END`;
 }
-function extractText(path3) {
-  return `substr(CASE json_type(legacy, '${path3}')
-    WHEN 'object' THEN ${legacyScalar(path3 + ".value")}
-    ELSE ${legacyScalar(path3)} END, 1, ${textLimit + 1})`;
+function extractText(path2) {
+  return `substr(CASE json_type(legacy, '${path2}')
+    WHEN 'object' THEN ${legacyScalar(path2 + ".value")}
+    ELSE ${legacyScalar(path2)} END, 1, ${textLimit + 1})`;
 }
 var legacyColumns = Array.from(
   { length: columnLimit },
@@ -71458,14 +71253,11 @@ function saveRevision(db, workbookId2, revision2, sheets, atMillis) {
   ).run(workbookId2, revision2, encodeWorkbook(sheets), atMillis);
   saveWorkbookCardPreview(db, workbookId2, revision2, sheets[0]);
 }
-function requireFolder(db, actorId2, folderId) {
-  if (!folderExists(db, actorId2, folderId)) {
-    throw new WorkbookError("folderNotFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
-  }
-}
 function createWorkbook(db, command) {
   const { actorId: actorId2, atMillis, title: title2 } = command;
-  requireFolder(db, actorId2, command.folderId);
+  if (!folderExists(db, actorId2, command.folderId)) {
+    throw new WorkbookError("folderNotFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
+  }
   const placement = preparePlacement(db, actorId2, command, command.folderId);
   const { workbookId: workbookId2, sheets } = command.initialize();
   db.prepare(`INSERT INTO workbooks (workbook_id, owner_actor_id, title, updated_at_millis, folder_id)
@@ -71540,20 +71332,6 @@ function purgeWorkbook(db, actorId2, workbookId2, entryVersion) {
   ).run(actorId2, workbookId2);
   return true;
 }
-function entryFolder(db, actorId2, current, change) {
-  if (change.kind === "restore") {
-    const folderId = folderAfterPurge(db, actorId2, current.folderId);
-    if (!folderExists(db, actorId2, folderId)) {
-      throw new WorkbookError("invalidLifecycle", "\u8BF7\u5148\u6062\u590D\u5DE5\u4F5C\u7C3F\u6240\u5728\u7684\u6587\u4EF6\u5939\u3002");
-    }
-    return folderId;
-  }
-  if (change.kind === "move") {
-    requireFolder(db, actorId2, change.folderId ?? change.projectId);
-    return moveTarget(db, actorId2, current.folderId, change.folderId, change.projectId).folderId;
-  }
-  return current.folderId;
-}
 function versionConflict() {
   return new WorkbookError("versionConflict", "\u5DE5\u4F5C\u7C3F\u76EE\u5F55\u4FE1\u606F\u5DF2\u7ECF\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
 }
@@ -71585,7 +71363,14 @@ function manageWorkbook(db, command, rememberRestoredFolder) {
   if (change.kind === "purge") {
     return removeWorkbook(db, current, command);
   }
-  const folderId = entryFolder(db, actorId2, current, change);
+  const destination = entryDestination(db, actorId2, current.folderId, change);
+  if (!destination) {
+    if (change.kind === "restore") {
+      throw new WorkbookError("invalidLifecycle", "\u8BF7\u5148\u6062\u590D\u5DE5\u4F5C\u7C3F\u6240\u5728\u7684\u6587\u4EF6\u5939\u3002");
+    }
+    throw new WorkbookError("folderNotFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
+  }
+  const { folderId } = destination;
   if (!setEntry(db, current, change, atMillis, folderId)) {
     throw versionConflict();
   }
@@ -75736,15 +75521,15 @@ function generateXlsxFileContents(arg1, arg2, arg3) {
   sheetsOptions = setConditionalFormattingRulesGlobalIndexes(sheetsOptions);
   var features = getFeatures(options2.features);
   var files2 = {};
-  var readFile7 = function readFile8(path3) {
-    return files2[path3];
+  var readFile7 = function readFile8(path2) {
+    return files2[path2];
   };
   var writeFiles = function writeFiles2(filesToWrite) {
     for (var _i2 = 0, _Object$keys = Object.keys(filesToWrite); _i2 < _Object$keys.length; _i2++) {
-      var path3 = _Object$keys[_i2];
-      validateFilePath(path3);
-      validateFileContent(path3, filesToWrite[path3]);
-      files2[path3] = filesToWrite[path3];
+      var path2 = _Object$keys[_i2];
+      validateFilePath(path2);
+      validateFileContent(path2, filesToWrite[path2]);
+      files2[path2] = filesToWrite[path2];
     }
   };
   var _initializeSheets = initializeSheets(sheetsData, sheetsOptions, options2), sheets = _initializeSheets.sheets, getSharedStrings = _initializeSheets.getSharedStrings, getCellStyles = _initializeSheets.getCellStyles;
@@ -75840,14 +75625,14 @@ function removeSubstring(files2, key, substring) {
   files2[key] = stringAfterRemoval;
   return stringBeforeRemoval !== stringAfterRemoval;
 }
-function validateFilePath(path3) {
-  if (path3[0] === "/") {
+function validateFilePath(path2) {
+  if (path2[0] === "/") {
     throw new Error("File path must not start with a slash (/)");
   }
 }
-function validateFileContent(path3, content2) {
+function validateFileContent(path2, content2) {
   if (!content2) {
-    throw new Error("File `content` not specified: ".concat(path3));
+    throw new Error("File `content` not specified: ".concat(path2));
   }
 }
 function setSheetNames(sheetsOptions) {
@@ -75939,7 +75724,7 @@ function worksheetReference(sheetName, startRow, endRow, column) {
 
 // src/infrastructure/adapters/workbooks/xlsx-format.ts
 function record10(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function coordinate5(value) {
   return Number.isInteger(value) && Number(value) >= 0 ? Number(value) : 0;
@@ -76077,7 +75862,9 @@ function dropdowns(native) {
     if (!formula2 || rule2.type2) {
       continue;
     }
-    const template = '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="' + String(Number(Boolean(rule2.prohibitInput))) + '" sqref="__RANGE__"><formula1>' + escapeXml2(escapeSpreadsheetText(formula2)) + "</formula1></dataValidation>";
+    const showError = Number(Boolean(rule2.prohibitInput));
+    const options2 = escapeXml2(escapeSpreadsheetText(formula2));
+    const template = `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="${showError}" sqref="__RANGE__"><formula1>${options2}</formula1></dataValidation>`;
     const address = validationAddress(position);
     if (!address) {
       continue;
@@ -76102,7 +75889,7 @@ function validationMarkup(rules) {
       entries.push(template.replace("__RANGE__", cells.slice(offset2, offset2 + 128).join(" ")));
     }
   }
-  return entries.length ? '<dataValidations count="' + String(entries.length) + '">' + entries.join("") + "</dataValidations>" : "";
+  return entries.length ? `<dataValidations count="${entries.length}">${entries.join("")}</dataValidations>` : "";
 }
 
 // src/infrastructure/adapters/workbooks/xlsx-borders.ts
@@ -76175,69 +75962,46 @@ function cellRule(value) {
     const { style: style2, color: color3 } = record10(input2.s);
     overrides.diagonal = border(style2, color3);
   }
-  return {
-    area: { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column },
-    edges: () => overrides
-  };
+  return oneCell(row, column, overrides);
 }
-function slashRules(range2, line) {
-  if (!Array.isArray(range2)) {
-    return [];
+function oneCell(row, column, edges) {
+  return { rows: [row, row], columns: [column, column], edges: () => edges };
+}
+function rangeRule(type, value, line) {
+  const selection = record10(value);
+  const rows3 = parseSpan(selection.row);
+  const columns4 = parseSpan(selection.column);
+  if (type === "border-slash") {
+    const row = isIndex(selection.row_focus) ? selection.row_focus : rows3?.[0];
+    const column = isIndex(selection.column_focus) ? selection.column_focus : columns4?.[0];
+    return row === void 0 || column === void 0 ? void 0 : oneCell(row, column, { diagonal: line });
   }
-  return range2.flatMap((value) => {
-    const selection = record10(value);
-    const row = isIndex(selection.row_focus) ? selection.row_focus : parseSpan(selection.row)?.[0];
-    const column = isIndex(selection.column_focus) ? selection.column_focus : parseSpan(selection.column)?.[0];
-    if (row === void 0 || column === void 0) {
-      return [];
-    }
-    return [
-      {
-        area: { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column },
-        edges: () => ({ diagonal: line })
-      }
-    ];
-  });
-}
-function rangeRules(type, range2, line) {
-  if (!Object.hasOwn(presets2, type) || !Array.isArray(range2)) {
-    return [];
+  if (!rows3 || !columns4 || !Object.hasOwn(presets2, type)) {
+    return void 0;
   }
   const applies = presets2[type];
-  return range2.flatMap((item) => {
-    const { row, column } = record10(item);
-    const rows3 = parseSpan(row);
-    const columns4 = parseSpan(column);
-    if (!rows3 || !columns4) {
-      return [];
-    }
-    const area = {
-      firstRow: rows3[0],
-      lastRow: rows3[1],
-      firstColumn: columns4[0],
-      lastColumn: columns4[1]
-    };
-    return [
-      {
-        area,
-        edges: (selectedRow, selectedColumn) => ({
-          ...rangeEdges(area, applies, line, selectedRow, selectedColumn),
-          ...type === "border-none" && { diagonal: null }
-        })
+  return {
+    rows: rows3,
+    columns: columns4,
+    edges(row, column) {
+      const perimeter = {
+        left: column === columns4[0],
+        right: column === columns4[1],
+        top: row === rows3[0],
+        bottom: row === rows3[1]
+      };
+      const edges = {};
+      for (const side of sides) {
+        if (applies(perimeter, side)) {
+          edges[side] = line;
+        }
       }
-    ];
-  });
-}
-function rangeEdges(area, applies, line, row, column) {
-  const perimeter = {
-    left: column === area.firstColumn,
-    right: column === area.lastColumn,
-    top: row === area.firstRow,
-    bottom: row === area.lastRow
+      if (type === "border-none") {
+        edges.diagonal = null;
+      }
+      return edges;
+    }
   };
-  return Object.fromEntries(
-    sides.filter((side) => applies(perimeter, side)).map((side) => [side, line])
-  );
 }
 function parseRules(native) {
   const { borderInfo } = record10(native.config);
@@ -76250,10 +76014,10 @@ function parseRules(native) {
       const single = cellRule(rule2.value);
       return single ? [single] : [];
     }
-    if (rule2.rangeType === "range" && typeof rule2.borderType === "string") {
+    if (rule2.rangeType === "range" && typeof rule2.borderType === "string" && Array.isArray(rule2.range)) {
       const type = rule2.borderType;
       const line = type === "border-none" ? null : border(rule2.style, rule2.color);
-      return type === "border-slash" ? slashRules(rule2.range, line) : rangeRules(type, rule2.range, line);
+      return rule2.range.flatMap((item2) => rangeRule(type, item2, line) ?? []);
     }
     return [];
   });
@@ -76261,21 +76025,21 @@ function parseRules(native) {
 function inside2(value, bounds2) {
   return value >= bounds2[0] && value <= bounds2[1];
 }
-function within2({ firstRow, lastRow, firstColumn, lastColumn }, row, column) {
-  return inside2(row, [firstRow, lastRow]) && inside2(column, [firstColumn, lastColumn]);
+function within2(rule2, row, column) {
+  return inside2(row, rule2.rows) && inside2(column, rule2.columns);
 }
 function sharedEdge(rule2, row, column, side) {
   const neighbor = sharedSides[side];
   const neighborRow = row + neighbor.row;
   const neighborColumn = column + neighbor.column;
-  if (within2(rule2.area, neighborRow, neighborColumn)) {
+  if (within2(rule2, neighborRow, neighborColumn)) {
     return rule2.edges(neighborRow, neighborColumn)[neighbor.opposite];
   }
 }
 function cellEdges(rules, row, column) {
   const result = {};
   for (const rule2 of rules) {
-    const own2 = within2(rule2.area, row, column) ? rule2.edges(row, column) : {};
+    const own2 = within2(rule2, row, column) ? rule2.edges(row, column) : {};
     if ("diagonal" in own2) {
       result.diagonal = own2.diagonal ?? null;
     }
@@ -76310,12 +76074,9 @@ function sheetBorders(native) {
   const rules = parseRules(native);
   const positions = diagonalPositions(rules);
   const row = (rowIndex) => {
-    const rowRules = rules.filter(
-      ({ area }) => inside2(rowIndex, [area.firstRow - 1, area.lastRow + 1])
-    );
-    const edges = (column) => cellEdges(rowRules, rowIndex, column);
+    const rowRules = rules.filter(({ rows: rows3 }) => rowIndex >= rows3[0] - 1 && rowIndex <= rows3[1] + 1);
     return (column) => {
-      const cell3 = edges(column);
+      const cell3 = cellEdges(rowRules, rowIndex, column);
       return { edges: excelEdges(cell3), diagonal: cell3.diagonal };
     };
   };
@@ -76324,10 +76085,11 @@ function sheetBorders(native) {
 function diagonalPositions(rules) {
   const positions = /* @__PURE__ */ new Map();
   for (const rule2 of rules) {
-    const { firstRow, lastRow, firstColumn, lastColumn } = rule2.area;
-    const oneCell = firstRow === lastRow && firstColumn === lastColumn;
+    const [firstRow, lastRow] = rule2.rows;
+    const [firstColumn, lastColumn] = rule2.columns;
+    const oneCell2 = firstRow === lastRow && firstColumn === lastColumn;
     const withinLimits = firstRow <= maxWorkbookRows && firstColumn < maxWorkbookColumns;
-    if (!oneCell || !withinLimits || !rule2.edges(firstRow, firstColumn).diagonal) {
+    if (!oneCell2 || !withinLimits || !rule2.edges(firstRow, firstColumn).diagonal) {
       continue;
     }
     const columns4 = positions.get(firstRow) ?? /* @__PURE__ */ new Set();
@@ -76546,7 +76308,8 @@ function elements2(parentXml, pattern) {
   return [...parentXml.matchAll(pattern)].map(([xml2]) => xml2);
 }
 function diagonalBorder(existing, { style: style2, color: color3 }) {
-  const diagonal = '<diagonal style="' + style2 + '"><color rgb="FF' + color3.slice(1).toUpperCase() + '"/></diagonal>';
+  const rgb = color3.slice(1).toUpperCase();
+  const diagonal = `<diagonal style="${style2}"><color rgb="FF${rgb}"/></diagonal>`;
   return existing.replace(/^<border\b/u, '<border diagonalDown="1"').replace("<diagonal/>", diagonal);
 }
 function copyStyle(style2, borderId) {
@@ -76574,12 +76337,14 @@ function combineStyles(xml2, { firstStyle, copies }) {
     }
     return copyStyle(original, borderId);
   });
+  const bordersXml = [...newBorders.keys()].join("");
+  const stylesXml = additionalXfs.join("");
   return xml2.replace(
     /<borders count="([0-9]+)">([\s\S]*?)<\/borders>/u,
-    (_, count, contents) => '<borders count="' + String(Number(count) + newBorders.size) + '">' + contents + [...newBorders.keys()].join("") + "</borders>"
+    (_, count, contents) => `<borders count="${Number(count) + newBorders.size}">${contents}${bordersXml}</borders>`
   ).replace(
     /<cellXfs count="([0-9]+)">([\s\S]*?)<\/cellXfs>/u,
-    (_, count, contents) => '<cellXfs count="' + String(Number(count) + additionalXfs.length) + '">' + contents + additionalXfs.join("") + "</cellXfs>"
+    (_, count, contents) => `<cellXfs count="${Number(count) + additionalXfs.length}">${contents}${stylesXml}</cellXfs>`
   );
 }
 function nativeDiagonals(diagonals) {
@@ -76683,6 +76448,7 @@ function cellValue(cell3, format) {
   return { value: cell3 ?? void 0, type: Number, format };
 }
 function styledSheet(sheet, native) {
+  const formulas = /* @__PURE__ */ new Map();
   const cells = cellSettings(native);
   const borders = sheetBorders(native);
   const diagonals = /* @__PURE__ */ new Map();
@@ -76702,6 +76468,9 @@ function styledSheet(sheet, native) {
     }
     return cellsWithDiagonals.map((cell3, column) => {
       const address = cellAddress2(rowIndex, column);
+      if (formula(cell3)) {
+        formulas.set(address, cell3.value);
+      }
       const settings = cells.get(address) ?? {};
       const { edges, diagonal } = rowBorders(column);
       if (diagonal) {
@@ -76732,6 +76501,8 @@ function styledSheet(sheet, native) {
     )
   ];
   return {
+    formulas,
+    native,
     diagonals,
     options: {
       sheet: sheet.name,
@@ -76753,7 +76524,7 @@ function cacheXml(formulas, xml2) {
       if (value === void 0 || value === null) {
         return markup;
       }
-      return '<c r="' + address + '"' + attributes + cacheType(value) + ">" + expression + "<v>" + cacheValue(value) + "</v></c>";
+      return `<c r="${address}"${attributes}${cacheType(value)}>${expression}<v>${cacheValue(value)}</v></c>`;
     }
   );
 }
@@ -76769,21 +76540,9 @@ function cacheValue(value) {
   }
   return typeof value === "boolean" ? String(Number(value)) : String(value);
 }
-function sheetFormulas(sheet) {
-  const formulas = /* @__PURE__ */ new Map();
-  sheet.rows.forEach(({ values }, row) => {
-    values.forEach((cell3, column) => {
-      if (formula(cell3)) {
-        formulas.set(cellAddress2(row + 1, column), cell3.value);
-      }
-    });
-  });
-  return formulas;
-}
-function workbookFeatures(sheets, settings, diagonals) {
+function workbookFeatures(sheets, styled) {
   const charts2 = nativeCharts(sheets);
-  const diagonal = nativeDiagonals(diagonals);
-  const formulas = sheets.map(sheetFormulas);
+  const diagonal = nativeDiagonals(styled.map(({ diagonals }) => diagonals));
   return {
     files: {
       transform: {
@@ -76810,8 +76569,9 @@ function workbookFeatures(sheets, settings, diagonals) {
         },
         "xl/worksheets/sheet{id}.xml": {
           transform(content2, _sheet, { sheetIndex }) {
-            const validation = dropdowns(settings[sheetIndex]);
-            const result = cacheXml(formulas[sheetIndex], content2);
+            const { native, formulas } = styled[sheetIndex];
+            const validation = dropdowns(native);
+            const result = cacheXml(formulas, content2);
             return validation ? result.replace(/<(?:pageMargins|pageSetup|drawing)\b/u, (tag3) => validation + tag3) : result;
           }
         },
@@ -76832,18 +76592,12 @@ function workbookFeatures(sheets, settings, diagonals) {
   };
 }
 async function exportWorkbookXlsx(snapshot) {
-  const settings = snapshot.sheets.map(({ nativeJson }) => nativeMetadata(nativeJson));
-  const styled = snapshot.sheets.map((sheet, index) => styledSheet(sheet, settings[index]));
+  const metadata2 = snapshot.sheets.map(({ nativeJson }) => nativeMetadata(nativeJson));
+  const styled = snapshot.sheets.map((sheet, index) => styledSheet(sheet, metadata2[index]));
   const workbook = writeXlsxFile(
     styled.map(({ options: options2 }) => options2),
     {
-      features: [
-        workbookFeatures(
-          snapshot.sheets,
-          settings,
-          styled.map(({ diagonals }) => diagonals)
-        )
-      ],
+      features: [workbookFeatures(snapshot.sheets, styled)],
       fontFamily: "Arial",
       fontSize: 11
     }
@@ -79398,7 +79152,7 @@ function storedDocument(db, actorId2, row) {
       headRevision: row.head_revision,
       pinned: Boolean(row.pinned)
     },
-    trashed: row.trashed_at_millis !== null
+    trashedAtMillis: row.trashed_at_millis
   };
 }
 function findDocument(db, actorId2, documentId) {
@@ -79416,7 +79170,7 @@ function requireDocument(db, actorId2, documentId) {
 }
 function activeDocument(db, actorId2, documentId) {
   const found = requireDocument(db, actorId2, documentId);
-  if (found.trashed) {
+  if (found.trashedAtMillis !== null) {
     throw new DocumentError("notFound", "\u627E\u4E0D\u5230\u8FD9\u4EFD\u6587\u6863\u3002");
   }
   return found.entry;
@@ -79450,18 +79204,15 @@ function readTrashedFolderDocuments(db, actorId2, ids, atMillis) {
 }
 
 // src/infrastructure/adapters/documents/writes.ts
-function requireFolder2(db, actorId2, folderId) {
-  if (!folderExists(db, actorId2, folderId)) {
-    throw new DocumentError("notFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
-  }
-}
 function saveRevision2(db, id, revision2, json2, at) {
   db.prepare(`INSERT INTO document_revisions (document_id, revision, content, updated_at_millis)
     VALUES (?, ?, ?, ?)`).run(id, revision2, json2, at);
 }
 function createDocument(db, command) {
   const { actorId: actorId2, documentId, title: title2, at, blocksJson } = command;
-  requireFolder2(db, actorId2, command.folderId);
+  if (!folderExists(db, actorId2, command.folderId)) {
+    throw new DocumentError("notFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
+  }
   const { folderId } = preparePlacement(db, actorId2, command, command.folderId);
   db.prepare(`INSERT INTO documents
     (document_id, owner_actor_id, title, updated_at_millis, folder_id, preview_json)
@@ -79488,35 +79239,24 @@ function updateDocument(db, command) {
     WHERE document_id=?`).run(revision2, at, documentPreviewJson(blocksJson), documentId);
   return { entry: { ...entry, headRevision: revision2, updatedAtMillis: at }, revision: revision2, blocksJson };
 }
-function setEntry2(db, entry, change, at, folderId) {
-  if (change.kind === "trash") {
-    db.prepare(
-      "UPDATE documents SET trashed_at_millis=?, updated_at_millis=?, entry_version=entry_version+1 WHERE document_id=?"
-    ).run(at, at, entry.documentId);
-    return;
-  }
+function setEntry2(db, { entry, trashedAtMillis }, change, at, folderId) {
   db.prepare(`UPDATE documents SET title=?, pinned=?, folder_id=?, updated_at_millis=?,
-    entry_version=entry_version+1, trashed_at_millis=NULL WHERE document_id=?`).run(
+    entry_version=entry_version+1, trashed_at_millis=? WHERE document_id=?`).run(
     change.kind === "title" ? change.title : entry.title,
     Number(change.kind === "pinned" ? change.pinned : entry.pinned),
     folderId ?? null,
     at,
+    trashTimestamp(change.kind, trashedAtMillis, at),
     entry.documentId
   );
 }
 function changeFolderDocument(db, actorId2, documentId, change, at) {
   const current = findDocument(db, actorId2, documentId);
-  if (!current || change.kind !== "move" && !allowsEntryChange(change.kind, current.trashed)) {
+  if (!current || change.kind !== "move" && !allowsEntryChange(change.kind, current.trashedAtMillis !== null)) {
     return false;
   }
-  if (change.kind === "move" && current.trashed) {
-    db.prepare(
-      "UPDATE documents SET folder_id=?, updated_at_millis=?, entry_version=entry_version+1 WHERE document_id=?"
-    ).run(change.folderId ?? null, at, documentId);
-  } else {
-    const folder = change.kind === "move" ? change.folderId : current.entry.folderId;
-    setEntry2(db, current.entry, change, at, folder);
-  }
+  const folder = change.kind === "move" ? change.folderId : current.entry.folderId;
+  setEntry2(db, current, change, at, folder);
   return true;
 }
 function purgeDocument(db, actorId2, documentId, version5) {
@@ -79531,21 +79271,11 @@ function purgeDocument(db, actorId2, documentId, version5) {
   ).run(actorId2, documentId);
   return true;
 }
-function targetFolder(db, actorId2, entry, change) {
-  if (change.kind === "restore") {
-    const folder = folderAfterPurge(db, actorId2, entry.folderId);
-    requireFolder2(db, actorId2, folder);
-    return folder;
-  }
-  if (change.kind === "move") {
-    requireFolder2(db, actorId2, change.folderId ?? change.projectId);
-    return moveTarget(db, actorId2, entry.folderId, change.folderId, change.projectId).folderId;
-  }
-  return entry.folderId;
-}
 function manageDocument(db, command, rememberRestored) {
   const { actorId: actorId2, documentId, expectedEntryVersion, change, at } = command;
-  const { entry, trashed } = requireDocument(db, actorId2, documentId);
+  const current = requireDocument(db, actorId2, documentId);
+  const { entry } = current;
+  const trashed = current.trashedAtMillis !== null;
   if (entry.entryVersion !== expectedEntryVersion) {
     throw new DocumentError("versionConflict", "\u6587\u6863\u76EE\u5F55\u4FE1\u606F\u5DF2\u7ECF\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
   }
@@ -79556,8 +79286,12 @@ function manageDocument(db, command, rememberRestored) {
     purgeDocument(db, actorId2, documentId, entry.entryVersion);
     return;
   }
-  const folder = targetFolder(db, actorId2, entry, change);
-  setEntry2(db, entry, change, at, folder);
+  const destination = entryDestination(db, actorId2, entry.folderId, change);
+  if (!destination) {
+    throw new DocumentError("notFound", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u6587\u4EF6\u5939\u3002");
+  }
+  const folder = destination.folderId;
+  setEntry2(db, current, change, at, folder);
   if (change.kind === "restore" && entry.folderId && folder !== entry.folderId) {
     rememberRestored(db, actorId2, documentId, entry.folderId, folder);
   }
@@ -87086,8 +86820,8 @@ var Media = class {
   */
   addImage(key, mediaData) {
     if (this.map.has(key)) return;
-    const path3 = this.takePath(mediaData.type);
-    this.map.set(key, _objectSpread22(_objectSpread22({}, mediaData), {}, { fileName: path3.slice(path3.lastIndexOf("/") + 1) }));
+    const path2 = this.takePath(mediaData.type);
+    this.map.set(key, _objectSpread22(_objectSpread22({}, mediaData), {}, { fileName: path2.slice(path2.lastIndexOf("/") + 1) }));
   }
   /**
   * Gets all images as an array, in the order they were added, each with the file name it is written with.
@@ -87687,10 +87421,10 @@ var PackageParts = class {
     const added = this.paths.get(part);
     if (added !== void 0) return added;
     const { folder, name, extension, contentType } = part.options;
-    const path3 = this.takePath(folder, name, extension);
-    this.paths.set(part, path3);
-    this.contentTypes.addOverride(contentType, `/word/${path3}`);
-    return path3;
+    const path2 = this.takePath(folder, name, extension);
+    this.paths.set(part, path2);
+    this.contentTypes.addOverride(contentType, `/word/${path2}`);
+    return path2;
   }
   /**
   * Takes the lowest-numbered path in a folder that nothing has yet, so that nothing else is written there: the
@@ -87705,9 +87439,9 @@ var PackageParts = class {
   takePath(folder, name, extension) {
     let index = 1;
     while (this.taken.has(`${folder}/${name}${index}.${extension}`)) index++;
-    const path3 = `${folder}/${name}${index}.${extension}`;
-    this.taken.add(path3);
-    return path3;
+    const path2 = `${folder}/${name}${index}.${extension}`;
+    this.taken.add(path2);
+    return path2;
   }
   /**
   * Each part added, with its path under word/, in the order they were added.
@@ -87716,9 +87450,9 @@ var PackageParts = class {
   * `File`, whose type is public, has these parts, and the compiler only writes their content.
   */
   get Array() {
-    return [...this.paths].map(([part, path3]) => ({
+    return [...this.paths].map(([part, path2]) => ({
       part,
-      path: path3
+      path: path2
     }));
   }
   /**
@@ -87727,9 +87461,9 @@ var PackageParts = class {
   *
   * @param path - The part's path under word/
   */
-  createRelationships(path3) {
+  createRelationships(path2) {
     const relationships2 = new Relationships();
-    this.folders.set(relationships2, path3.slice(0, path3.indexOf("/")));
+    this.folders.set(relationships2, path2.slice(0, path2.indexOf("/")));
     return relationships2;
   }
   /**
@@ -87738,10 +87472,10 @@ var PackageParts = class {
   *
   * @param path - The part's path under word/
   */
-  getTarget(relationships2, path3) {
+  getTarget(relationships2, path2) {
     const from = this.folders.get(relationships2);
-    if (from === void 0) return path3;
-    return path3.startsWith(`${from}/`) ? path3.slice(from.length + 1) : `../${path3}`;
+    if (from === void 0) return path2;
+    return path2.startsWith(`${from}/`) ? path2.slice(from.length + 1) : `../${path2}`;
   }
 };
 var createCompatibilitySetting = (version5) => new BuilderElement({
@@ -89077,12 +88811,12 @@ var Theme = class extends XmlComponent {
     return this.colors;
   }
 };
-var relationshipsPathOf = (path3) => {
-  const slash = path3.lastIndexOf("/");
-  return `${path3.slice(0, slash + 1)}_rels/${path3.slice(slash + 1)}.rels`;
+var relationshipsPathOf = (path2) => {
+  const slash = path2.lastIndexOf("/");
+  return `${path2.slice(0, slash + 1)}_rels/${path2.slice(slash + 1)}.rels`;
 };
-var sourceOfRelationships = (path3) => path3.replace(/(^|\/)_rels\/([^/]*)\.rels$/, "$1$2");
-var folderOf = (path3) => path3.slice(0, path3.lastIndexOf("/") + 1);
+var sourceOfRelationships = (path2) => path2.replace(/(^|\/)_rels\/([^/]*)\.rels$/, "$1$2");
+var folderOf = (path2) => path2.slice(0, path2.lastIndexOf("/") + 1);
 var resolveTarget = (from, target2) => {
   const normalized = target2.replace(/\\/g, "/");
   return (normalized.startsWith("/") ? normalized : `${folderOf(from)}${normalized}`).split("/").reduce((segments, segment2) => {
@@ -89097,7 +88831,7 @@ var relativeTarget = (from, to) => {
   const shared = common === -1 ? folders.length : common;
   return [...folders.slice(shared).map(() => ".."), ...segments.slice(shared)].join("/");
 };
-var isSamePart = (path3, other2) => path3.toLowerCase() === other2.toLowerCase();
+var isSamePart = (path2, other2) => path2.toLowerCase() === other2.toLowerCase();
 var u82 = Uint8Array;
 var u162 = Uint16Array;
 var i322 = Int32Array;
@@ -90004,9 +89738,9 @@ function unzipSync(data, opts) {
   return files2;
 }
 var bytesOf$2 = (data) => typeof data === "string" ? encodeUtf8(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
-var zipFiles = (files2) => zipSync2(Object.fromEntries([...files2].map(([path3, data]) => [path3, bytesOf$2(data)])));
+var zipFiles = (files2) => zipSync2(Object.fromEntries([...files2].map(([path2, data]) => [path2, bytesOf$2(data)])));
 var MAX_DEFLATE_RATIO = 1032;
-var wrongSize = (path3) => /* @__PURE__ */ new Error(`Corrupted zip: ${path3} isn't the size the zip file gives it`);
+var wrongSize = (path2) => /* @__PURE__ */ new Error(`Corrupted zip: ${path2} isn't the size the zip file gives it`);
 var unzipFiles = (data, include = () => true) => {
   const sizes = /* @__PURE__ */ new Map();
   let compressed = 0;
@@ -90017,7 +89751,7 @@ var unzipFiles = (data, include = () => true) => {
     sizes.set(name, originalSize);
     return true;
   } });
-  const wrong = Object.entries(files2).find(([path3, file2]) => file2.length !== sizes.get(path3));
+  const wrong = Object.entries(files2).find(([path2, file2]) => file2.length !== sizes.get(path2));
   if (wrong !== void 0) throw wrongSize(wrong[0]);
   return new Map(Object.entries(files2));
 };
@@ -90466,23 +90200,23 @@ var createDrawingNumbering = () => {
         else drawings.push(/* @__PURE__ */ new Map());
         continue;
       }
-      const shapes3 = drawings[drawings.length - 1];
+      const shapes2 = drawings[drawings.length - 1];
       const id = Number((_ID$exec = ID$1.exec(tag3)) === null || _ID$exec === void 0 ? void 0 : _ID$exec[2]);
-      if (closing || !shapes3 || !Number.isInteger(id) || name === "pic:cNvPr" && id === 0) continue;
+      if (closing || !shapes2 || !Number.isInteger(id) || name === "pic:cNvPr" && id === 0) continue;
       if (name === "a:stCxn" || name === "a:endCxn") {
         ends.push({
           offset: offset2,
-          shapes: shapes3,
+          shapes: shapes2,
           id
         });
         continue;
       }
       lastId++;
       newIds.set(offset2, lastId);
-      if (name !== "wp:docPr" && !shapes3.has(id)) shapes3.set(id, lastId);
+      if (name !== "wp:docPr" && !shapes2.has(id)) shapes2.set(id, lastId);
     }
-    for (const { offset: offset2, shapes: shapes3, id } of ends) {
-      const shape = shapes3.get(id);
+    for (const { offset: offset2, shapes: shapes2, id } of ends) {
+      const shape = shapes2.get(id);
       if (shape !== void 0) newIds.set(offset2, shape);
     }
     return newIds.size === 0 ? xml2 : xml2.replace(TAG$1, (tag3, _closing, _name, offset2) => {
@@ -90565,23 +90299,23 @@ var xmlifyPart = (file2, content2, prettify, relationships2, standalone = true) 
     encoding: "UTF-8"
   } : { encoding: "UTF-8" }
 });
-var xmlifyPackagePart = (file2, part, path3, prettify) => {
+var xmlifyPackagePart = (file2, part, path2, prettify) => {
   const { content: content2 } = part.options;
   if (content2 instanceof Uint8Array) return [{
     data: content2,
-    path: `word/${path3}`
+    path: `word/${path2}`
   }];
   if ("files" in content2) return [{
     data: zipFiles(content2.files.map(({ path: filePath, content: fileContent }) => [filePath, fileContent instanceof Uint8Array ? fileContent : xmlifyPart(file2, fileContent, prettify, new Relationships())])),
-    path: `word/${path3}`
+    path: `word/${path2}`
   }];
-  const relationships2 = file2.PackageParts.createRelationships(path3);
+  const relationships2 = file2.PackageParts.createRelationships(path2);
   const data = xmlifyPart(file2, content2, prettify, relationships2);
-  const folder = path3.slice(0, path3.lastIndexOf("/"));
-  const name = path3.slice(path3.lastIndexOf("/") + 1);
+  const folder = path2.slice(0, path2.lastIndexOf("/"));
+  const name = path2.slice(path2.lastIndexOf("/") + 1);
   return [{
     data,
-    path: `word/${path3}`
+    path: `word/${path2}`
   }, ...relationships2.RelationshipCount > 0 ? [{
     data: xmlifyPart(file2, relationships2, prettify, relationships2, false),
     path: `word/${folder}/_rels/${name}.rels`
@@ -90590,7 +90324,7 @@ var xmlifyPackagePart = (file2, part, path3, prettify) => {
 var xmlifyPackageParts = (file2, prettify, from = 0) => {
   const parts = file2.PackageParts.Array.slice(from);
   if (parts.length === 0) return [];
-  return [...parts.flatMap(({ part, path: path3 }) => xmlifyPackagePart(file2, part, path3, prettify)), ...xmlifyPackageParts(file2, prettify, from + parts.length)];
+  return [...parts.flatMap(({ part, path: path2 }) => xmlifyPackagePart(file2, part, path2, prettify)), ...xmlifyPackageParts(file2, prettify, from + parts.length)];
 };
 var _excluded2 = ["PackageParts"];
 var Compiler = class {
@@ -90625,9 +90359,9 @@ var Compiler = class {
     const _this$xmlifyFile = this.xmlifyFile(file2, prettifyXml), { PackageParts: packageParts } = _this$xmlifyFile, xmlifiedFileMapping = _objectWithoutProperties2(_this$xmlifyFile, _excluded2);
     const xmlifiedFiles = Object.values(xmlifiedFileMapping).flatMap((obj) => Array.isArray(obj) ? obj : [obj]);
     return new Map([
-      ...xmlifiedFiles.map(({ path: path3, data }) => [path3, data]),
-      ...packageParts.map(({ path: path3, data }) => [path3, data]),
-      ...overrides.map(({ path: path3, data }) => [path3, data]),
+      ...xmlifiedFiles.map(({ path: path2, data }) => [path2, data]),
+      ...packageParts.map(({ path: path2, data }) => [path2, data]),
+      ...overrides.map(({ path: path2, data }) => [path2, data]),
       ...file2.Macros === void 0 ? [] : [["word/vbaProject.bin", file2.Macros.project]],
       ...file2.Media.Array.map((data) => [`word/media/${data.fileName}`, data.data]),
       ...file2.FontTable.files.map(({ data: buffer, fontKey }, i3) => [`word/fonts/font${i3 + 1}.odttf`, obfuscate(buffer, fontKey)])
@@ -91789,14 +91523,14 @@ var decode3 = (bytes) => {
   const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
   return new TextDecoder(encoding).decode(bytes);
 };
-var readPart = (parts, binaryParts, path3) => {
+var readPart = (parts, binaryParts, path2) => {
   var _part$declaration;
-  const bytes = binaryParts.get(path3);
-  if (bytes === void 0) return parts.get(path3);
+  const bytes = binaryParts.get(path2);
+  if (bytes === void 0) return parts.get(path2);
   const part = toJson2(decode3(bytes));
   if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
-  binaryParts.delete(path3);
-  parts.set(path3, part);
+  binaryParts.delete(path2);
+  parts.set(path2, part);
   return part;
 };
 var corePropertiesPathOf = (parts) => {
@@ -91813,8 +91547,8 @@ var corePropertiesPathOf = (parts) => {
 };
 var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
   var _part$elements, _root$elements;
-  const path3 = corePropertiesPathOf(parts);
-  const existing = readPart(parts, binaryParts, path3);
+  const path2 = corePropertiesPathOf(parts);
+  const existing = readPart(parts, binaryParts, path2);
   const part = existing !== null && existing !== void 0 ? existing : {
     declaration: { attributes: {
       version: "1.0",
@@ -91829,11 +91563,11 @@ var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverr
     }]
   };
   if (existing === void 0) {
-    parts.set(path3, part);
-    addContentTypeOverride(CORE_PROPERTIES_CONTENT_TYPE, `/${path3}`);
+    parts.set(path2, part);
+    addContentTypeOverride(CORE_PROPERTIES_CONTENT_TYPE, `/${path2}`);
   }
   const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => localName(element) === "coreProperties");
-  if (root === void 0) throw new Error(`Could not find the core properties in ${path3}`);
+  if (root === void 0) throw new Error(`Could not find the core properties in ${path2}`);
   (_root$elements = root.elements) !== null && _root$elements !== void 0 || (root.elements = []);
   for (const [key, { namespace: namespace3, name }] of Object.entries(ELEMENTS)) {
     const value = properties[key];
@@ -91957,18 +91691,18 @@ var relationshipIdsIn = (element, prefixes) => {
   return /* @__PURE__ */ new Set([...Object.entries((_element$attributes2 = element.attributes) !== null && _element$attributes2 !== void 0 ? _element$attributes2 : {}).flatMap(([name, value]) => name.includes(":") && prefixes.has(name.slice(0, name.indexOf(":"))) ? [String(value)] : []), ...((_element$elements3 = element.elements) !== null && _element$elements3 !== void 0 ? _element$elements3 : []).flatMap((child4) => [...relationshipIdsIn(child4, prefixes)])]);
 };
 var contentsOf = (parts, binaryParts) => {
-  const has = (path3) => parts.has(path3) || binaryParts.has(path3);
-  const findPath = (path3) => {
-    if (has(path3)) return path3;
+  const has = (path2) => parts.has(path2) || binaryParts.has(path2);
+  const findPath = (path2) => {
+    if (has(path2)) return path2;
     const decoded = (() => {
       try {
-        return decodeURI(path3);
+        return decodeURI(path2);
       } catch (_unused) {
         return;
       }
     })();
     if (decoded !== void 0 && has(decoded)) return decoded;
-    const lower = path3.toLowerCase();
+    const lower = path2.toLowerCase();
     return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
   };
   const findRelationship = (from, id) => {
@@ -91983,16 +91717,16 @@ var contentsOf = (parts, binaryParts) => {
     const target2 = (_relationship$attribu2 = relationship.attributes) === null || _relationship$attribu2 === void 0 ? void 0 : _relationship$attribu2.Target;
     return ((_relationship$attribu3 = relationship.attributes) === null || _relationship$attribu3 === void 0 ? void 0 : _relationship$attribu3.TargetMode) === "External" || target2 === void 0 ? void 0 : findPath(resolveTarget(from, String(target2)));
   };
-  const isReferenced = (path3) => [...parts].some(([relationshipsPath, relationships2]) => relationshipsPath.endsWith(".rels") && getFirstLevelElements(relationships2, "Relationships").some((relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path3));
-  const removeIfUnreferenced = (from, path3) => {
-    if (path3 === void 0 || path3 === from || path3 === CONTENT_TYPES$1 || path3.endsWith(".rels") || isReferenced(path3)) return;
-    const relationships2 = parts.get(relationshipsPathOf(path3));
-    parts.delete(path3);
-    binaryParts.delete(path3);
-    parts.delete(relationshipsPathOf(path3));
+  const isReferenced = (path2) => [...parts].some(([relationshipsPath, relationships2]) => relationshipsPath.endsWith(".rels") && getFirstLevelElements(relationships2, "Relationships").some((relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path2));
+  const removeIfUnreferenced = (from, path2) => {
+    if (path2 === void 0 || path2 === from || path2 === CONTENT_TYPES$1 || path2.endsWith(".rels") || isReferenced(path2)) return;
+    const relationships2 = parts.get(relationshipsPathOf(path2));
+    parts.delete(path2);
+    binaryParts.delete(path2);
+    parts.delete(relationshipsPathOf(path2));
     const contentTypes = parts.get(CONTENT_TYPES$1);
-    if (contentTypes !== void 0) removeContentTypeOverride(contentTypes, `/${path3}`);
-    for (const relationship of relationships2 === void 0 ? [] : getFirstLevelElements(relationships2, "Relationships")) removeIfUnreferenced(path3, pathOf(path3, relationship));
+    if (contentTypes !== void 0) removeContentTypeOverride(contentTypes, `/${path2}`);
+    for (const relationship of relationships2 === void 0 ? [] : getFirstLevelElements(relationships2, "Relationships")) removeIfUnreferenced(path2, pathOf(path2, relationship));
   };
   const removeRelationships = (from, ids) => {
     var _parts$get, _relationships$elemen3;
@@ -92017,16 +91751,16 @@ var createTemplatePackage = (parts, { findRelationship, pathOf, removeIfUnrefere
   return {
     getRelatedPart: (from, relationshipId) => {
       const relationship = findRelationship(from.path, relationshipId);
-      const path3 = relationship === void 0 ? void 0 : pathOf(from.path, relationship);
-      return path3 === void 0 ? void 0 : {
-        path: path3,
-        xml: parts.get(path3)
+      const path2 = relationship === void 0 ? void 0 : pathOf(from.path, relationship);
+      return path2 === void 0 ? void 0 : {
+        path: path2,
+        xml: parts.get(path2)
       };
     },
     replaceRelatedPart: (from, relationshipId, part) => {
-      const path3 = `word/${file2.PackageParts.add(part)}`;
+      const path2 = `word/${file2.PackageParts.add(part)}`;
       const { relationshipType } = part.options;
-      const target2 = relativeTarget(from.path, path3);
+      const target2 = relativeTarget(from.path, path2);
       const relationship = relationshipId === void 0 ? void 0 : findRelationship(from.path, relationshipId);
       if (relationship === void 0) {
         var _parts$get2;
@@ -92061,16 +91795,16 @@ var patchDrawings = ({ parts, binaryParts, file: file2, patches, delimiters }, c
     placeholder: `${delimiters.start}${key}${delimiters.end}`,
     patch
   }));
-  const found = [...parts].filter(([path3]) => path3.startsWith("word/") && !path3.endsWith(".rels")).flatMap(([path3, xmlPart]) => findDrawings(xmlPart).flatMap((drawing2) => {
+  const found = [...parts].filter(([path2]) => path2.startsWith("word/") && !path2.endsWith(".rels")).flatMap(([path2, xmlPart]) => findDrawings(xmlPart).flatMap((drawing2) => {
     const altText = altTextOf(drawing2.properties);
     const matches = placeholders.filter(({ placeholder }) => altText.some((text3) => text3.includes(placeholder)));
     if (matches.length > 1) {
       var _drawing$properties$a, _drawing$properties$a2;
-      throw new Error(`The drawing "${(_drawing$properties$a = (_drawing$properties$a2 = drawing2.properties.attributes) === null || _drawing$properties$a2 === void 0 ? void 0 : _drawing$properties$a2.name) !== null && _drawing$properties$a !== void 0 ? _drawing$properties$a : ""}" in ${path3} has the placeholders ${matches.map(({ placeholder }) => placeholder).join(" and ")} in its alt text. A drawing can only be patched once`);
+      throw new Error(`The drawing "${(_drawing$properties$a = (_drawing$properties$a2 = drawing2.properties.attributes) === null || _drawing$properties$a2 === void 0 ? void 0 : _drawing$properties$a2.name) !== null && _drawing$properties$a !== void 0 ? _drawing$properties$a : ""}" in ${path2} has the placeholders ${matches.map(({ placeholder }) => placeholder).join(" and ")} in its alt text. A drawing can only be patched once`);
     }
     return matches.map(({ placeholder, patch }) => ({
       drawing: _objectSpread22(_objectSpread22({ placeholder }, drawing2), {}, { part: {
-        path: path3,
+        path: path2,
         xml: xmlPart
       } }),
       patch
@@ -92228,30 +91962,30 @@ var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverr
       var _element$attributes3;
       return ((_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3.Type) === kind.relationshipType;
     });
-    const path3 = relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : kind.path;
-    if (!parts.has(path3)) {
-      parts.set(path3, {
+    const path2 = relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : kind.path;
+    if (!parts.has(path2)) {
+      parts.set(path2, {
         declaration: { attributes: {
           version: "1.0",
           encoding: "UTF-8",
           standalone: "yes"
         } },
-        elements: [formatElement$1(kind.create.part(), createContext(path3))]
+        elements: [formatElement$1(kind.create.part(), createContext(path2))]
       });
-      addContentTypeOverride(kind.contentType, `/${path3}`);
+      addContentTypeOverride(kind.contentType, `/${path2}`);
     }
-    if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), kind.relationshipType, relativeTarget(DOCUMENT_PATH$1, path3));
-    return path3;
+    if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), kind.relationshipType, relativeTarget(DOCUMENT_PATH$1, path2));
+    return path2;
   };
   const write3 = () => {
     if (noteOfId.size === 0) return;
-    const path3 = findOrAddPart();
-    const context = createContext(path3);
+    const path2 = findOrAddPart();
+    const context = createContext(path2);
     const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
       const mark = formatElement$1(kind.create.mark(), context);
       return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(note.children.map((paragraph2) => formatElement$1(paragraph2, context)).map((paragraph2, index) => index === 0 ? withMark(paragraph2, mark) : paragraph2)))))];
     }));
-    getFirstLevelElements(parts.get(path3), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
+    getFirstLevelElements(parts.get(path2), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
       type: "element",
       name: kind.noteName,
       attributes: { "w:id": String(id) },
@@ -92346,9 +92080,9 @@ var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride 
   };
   const findOrAddPart = (written) => {
     const relationship = numberingRelationship();
-    const path3 = numberingPath(relationship);
-    if (!parts.has(path3)) {
-      parts.set(path3, {
+    const path2 = numberingPath(relationship);
+    if (!parts.has(path2)) {
+      parts.set(path2, {
         declaration: { attributes: {
           version: "1.0",
           encoding: "UTF-8",
@@ -92356,10 +92090,10 @@ var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride 
         } },
         elements: [_objectSpread22(_objectSpread22({}, written), {}, { elements: [] })]
       });
-      addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path3}`);
+      addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path2}`);
     }
-    if (!relationship) createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH, path3));
-    return path3;
+    if (!relationship) createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH, path2));
+    return path2;
   };
   const write3 = () => {
     var _root$attributes$mcI, _root$attributes;
@@ -92373,10 +92107,10 @@ var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride 
       const newId = element.name === "w:abstractNum" ? newAbstractNumIds.get(Number(element.attributes["w:abstractNumId"])) : void 0;
       return newId === void 0 ? [] : [_objectSpread22(_objectSpread22({}, element), {}, { attributes: _objectSpread22(_objectSpread22({}, element.attributes), {}, { "w:abstractNumId": String(newId) }) })];
     });
-    const path3 = findOrAddPart(written);
-    const root = parts.get(path3).elements.find((element) => element.name === "w:numbering");
+    const path2 = findOrAddPart(written);
+    const root = parts.get(path2).elements.find((element) => element.name === "w:numbering");
     root.attributes = _objectSpread22(_objectSpread22(_objectSpread22({}, Object.fromEntries(Object.entries(written.attributes).filter(([name]) => name.startsWith("xmlns:")))), root.attributes), {}, { "mc:Ignorable": [.../* @__PURE__ */ new Set([...String((_root$attributes$mcI = (_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes["mc:Ignorable"]) !== null && _root$attributes$mcI !== void 0 ? _root$attributes$mcI : "").split(" "), ...String(written.attributes["mc:Ignorable"]).split(" ")])].filter((prefix) => prefix !== "").join(" ") });
-    const elements3 = getFirstLevelElements(parts.get(path3), "w:numbering");
+    const elements3 = getFirstLevelElements(parts.get(path2), "w:numbering");
     const firstIndexOf = (names) => {
       const index = elements3.findIndex((element) => names.includes(element.name));
       return index === -1 ? elements3.length : index;
@@ -92438,8 +92172,8 @@ var readPackage = (function() {
     try {
       const parts = /* @__PURE__ */ new Map();
       const binaryParts = /* @__PURE__ */ new Map();
-      for (const [path3, file2] of unzipFiles(data)) if (/\.(xml|rels)$/.test(path3)) parts.set(path3, toJson2(decodeUtf8(file2)));
-      else binaryParts.set(path3, file2);
+      for (const [path2, file2] of unzipFiles(data)) if (/\.(xml|rels)$/.test(path2)) parts.set(path2, toJson2(decodeUtf8(file2)));
+      else binaryParts.set(path2, file2);
       const importedDocuments = yield readImportedDocuments(parts, binaryParts);
       return _objectSpread22({
         parts,
@@ -92456,11 +92190,11 @@ var readPackage = (function() {
 var readImportedDocuments = (function() {
   var _ref2 = _asyncToGenerator(function* (parts, binaryParts) {
     const imported = /* @__PURE__ */ new Map();
-    for (const [path3, relationships2] of parts) {
+    for (const [path2, relationships2] of parts) {
       var _rootOf$elements, _rootOf;
-      if (!path3.endsWith(".rels")) continue;
+      if (!path2.endsWith(".rels")) continue;
       for (const { attributes = {} } of (_rootOf$elements = (_rootOf = rootOf2(relationships2)) === null || _rootOf === void 0 ? void 0 : _rootOf.elements) !== null && _rootOf$elements !== void 0 ? _rootOf$elements : []) {
-        const target2 = resolveTarget(sourceOfRelationships(path3), String(attributes.Target));
+        const target2 = resolveTarget(sourceOfRelationships(path2), String(attributes.Target));
         const data = binaryParts.get(target2);
         const read = attributes.Type === IMPORT && attributes.TargetMode !== "External" && data ? yield readPackage(data) : void 0;
         if (read) imported.set(target2, read);
@@ -92512,18 +92246,18 @@ var RUN_CONTAINERS = /* @__PURE__ */ new Set([
   "w:dir",
   "w:bdo"
 ]);
-var runsIn = (element, path3) => {
+var runsIn = (element, path2) => {
   var _element$elements;
   return ((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child4, i3) => {
     var _child$name;
     if (child4.name === "w:r") return [{
       element: child4,
-      path: [...path3, i3]
+      path: [...path2, i3]
     }];
-    return RUN_CONTAINERS.has((_child$name = child4.name) !== null && _child$name !== void 0 ? _child$name : "") ? runsIn(child4, [...path3, i3]) : [];
+    return RUN_CONTAINERS.has((_child$name = child4.name) !== null && _child$name !== void 0 ? _child$name : "") ? runsIn(child4, [...path2, i3]) : [];
   });
 };
-var elementAtPath = (element, path3) => path3.reduce((parent, index) => parent.elements[index], element);
+var elementAtPath = (element, path2) => path2.reduce((parent, index) => parent.elements[index], element);
 var renderParagraphNode = (node2) => {
   if (node2.element.name !== "w:p") throw new Error(`Invalid node type: ${node2.element.name}`);
   if (!node2.element.elements) return {
@@ -92533,8 +92267,8 @@ var renderParagraphNode = (node2) => {
     pathToParagraph: []
   };
   let currentRunStringLength = 0;
-  const runs = runsIn(node2.element, []).map(({ element, path: path3 }) => {
-    const renderedRunNode = renderRunNode(element, path3, currentRunStringLength);
+  const runs = runsIn(node2.element, []).map(({ element, path: path2 }) => {
+    const renderedRunNode = renderRunNode(element, path2, currentRunStringLength);
     currentRunStringLength += renderedRunNode.text.length;
     return renderedRunNode;
   });
@@ -92545,11 +92279,11 @@ var renderParagraphNode = (node2) => {
     pathToParagraph: buildNodePath(node2)
   };
 };
-var renderRunNode = (node2, path3, currentRunStringIndex) => {
+var renderRunNode = (node2, path2, currentRunStringIndex) => {
   if (!node2.elements) return {
     text: "",
     parts: [],
-    path: path3,
+    path: path2,
     start: currentRunStringIndex,
     end: currentRunStringIndex
   };
@@ -92570,7 +92304,7 @@ var renderRunNode = (node2, path3, currentRunStringIndex) => {
   return {
     text: parts.reduce((acc, curr) => acc + curr.text, ""),
     parts,
-    path: path3,
+    path: path2,
     start: currentRunStringIndex,
     end: parts.length > 0 ? parts[parts.length - 1].end : currentRunStringIndex
   };
@@ -92911,18 +92645,18 @@ var highestIdIn = (element) => {
   const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
   return ((_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : []).reduce((highest, child4) => Math.max(highest, highestIdIn(child4)), Number.isInteger(id) ? id : 0);
 };
-var isInsideElementAtPath = (path3, ancestorPath) => path3.length > ancestorPath.length && ancestorPath.every((index, i3) => path3[i3] === index);
+var isInsideElementAtPath = (path2, ancestorPath) => path2.length > ancestorPath.length && ancestorPath.every((index, i3) => path2[i3] === index);
 var withoutNestedParagraphs = (paragraphs) => paragraphs.filter((paragraph2) => !paragraphs.some((other2) => isInsideElementAtPath(paragraph2.pathToParagraph, other2.pathToParagraph)));
-var goToElementFromPath = (json2, path3) => {
+var goToElementFromPath = (json2, path2) => {
   let element = json2;
-  for (let i3 = 1; i3 < path3.length; i3++) {
-    const index = path3[i3];
+  for (let i3 = 1; i3 < path2.length; i3++) {
+    const index = path2[i3];
     element = element.elements[index];
   }
   return element;
 };
-var goToParentElementFromPath = (json2, path3) => goToElementFromPath(json2, path3.slice(0, path3.length - 1));
-var getLastElementIndexFromPath = (path3) => path3[path3.length - 1];
+var goToParentElementFromPath = (json2, path2) => goToElementFromPath(json2, path2.slice(0, path2.length - 1));
+var getLastElementIndexFromPath = (path2) => path2[path2.length - 1];
 var formatter = new Formatter();
 var STYLES_PATH = "word/styles.xml";
 var REFERENCES = /* @__PURE__ */ new Set([
@@ -93077,7 +92811,7 @@ var rowHolding = (json2, pathToParagraph) => {
   }
   return row;
 };
-var isInside = (path3, ancestorPath) => path3.length > ancestorPath.length && ancestorPath.every((index, i3) => path3[i3] === index);
+var isInside = (path2, ancestorPath) => path2.length > ancestorPath.length && ancestorPath.every((index, i3) => path2[i3] === index);
 var hasRows = (table) => {
   var _table$elements;
   return ((_table$elements = table.elements) !== null && _table$elements !== void 0 ? _table$elements : []).some((e) => e.name === "w:tr" || e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e));
@@ -93099,8 +92833,8 @@ var withoutIds = (elements3, parent) => elements3.filter((e) => {
 var isUtf16 = (bytes) => bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
 var readThemeColors = (files2) => {
   var _find;
-  const path3 = themePathOf(files2, "word/document.xml");
-  const theme = path3 === void 0 ? void 0 : (_find = [...files2].find(([name]) => isSamePart(name, path3))) === null || _find === void 0 ? void 0 : _find[1];
+  const path2 = themePathOf(files2, "word/document.xml");
+  const theme = path2 === void 0 ? void 0 : (_find = [...files2].find(([name]) => isSamePart(name, path2))) === null || _find === void 0 ? void 0 : _find[1];
   return theme === void 0 || isUtf16(theme) ? void 0 : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
 };
 var findSpacedPlaceholder = (text3, from, { start, end: end2 }, isKey) => {
@@ -93209,7 +92943,7 @@ var patchDocument = (function() {
     const parts = new PackageParts({ addOverride: (contentType, partName) => contentTypeOverrides.push({
       contentType,
       partName
-    }) }, new Set([...zipContent.keys()].filter((path3) => path3.startsWith("word/")).map((path3) => path3.slice(5))));
+    }) }, new Set([...zipContent.keys()].filter((path2) => path2.startsWith("word/")).map((path2) => path2.slice(5))));
     const file2 = {
       Media: new Media((extension) => parts.takePath("media", "image", extension)),
       Numbering: new Numbering(numbering),
@@ -93430,14 +93164,14 @@ var patchDocument = (function() {
       ...[...map2].map(([key, value]) => [key, stringifyElement(value)]),
       ...binaryContentMap,
       ...file2.Media.Array.map(({ data: media, fileName: fileName2 }) => [`word/media/${fileName2}`, media]),
-      ...packageParts.map(({ path: path3, data: partData }) => [path3, partData])
+      ...packageParts.map(({ path: path2, data: partData }) => [path2, partData])
     ]), outputType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   });
   return function patchDocument2(_x) {
     return _ref.apply(this, arguments);
   };
 })();
-var isSearched = (path3) => path3.startsWith("word/") && /\.(xml|rels)$/.test(path3) && !path3.endsWith(".xml.rels");
+var isSearched = (path2) => path2.startsWith("word/") && /\.(xml|rels)$/.test(path2) && !path2.endsWith(".xml.rels");
 var patchDetector = (function() {
   var _ref = _asyncToGenerator(function* ({ data, placeholderDelimiters = {
     start: "{{",
@@ -93982,16 +93716,16 @@ function exportMarkdown(title2, filename, content2) {
   const body = documentMarkdown(content2.blocks, {
     figurePath: (figure) => {
       count += 1;
-      const path3 = "assets/figure-" + count + ".svg";
-      assets[path3] = encode3.encode(documentFigure(figure).markup);
-      return path3;
+      const path2 = "assets/figure-" + count + ".svg";
+      assets[path2] = encode3.encode(documentFigure(figure).markup);
+      return path2;
     },
     imagePath: (image) => {
       count += 1;
       const extension = image.mimeType === "image/png" ? ".png" : ".jpg";
-      const path3 = "assets/figure-" + count + extension;
-      assets[path3] = decodeDocumentImage(image).data;
-      return path3;
+      const path2 = "assets/figure-" + count + extension;
+      assets[path2] = decodeDocumentImage(image).data;
+      return path2;
     }
   });
   const escapedTitle = title2.replace(/[\\`*_{}[\]<>&]/gu, "\\$&");
@@ -94745,15 +94479,15 @@ function allocateId(connection) {
 }
 function createReader(connection) {
   return {
-    getAccess: (boardId, actorId2) => readBoardAccess(connection, boardId, actorId2),
-    getBoardRevision: (boardId) => getBoardRevision(connection, boardId),
-    getObject: (boardId, objectId) => getObject2(connection, boardId, objectId),
-    getContentSource: (boardId, target2) => readContentSource(connection, boardId, target2),
-    listThreads: (lookup) => listThreads2(connection, lookup),
-    getThread: (boardId, threadId) => getThread2(connection, boardId, threadId),
-    listReplies: (boardId, threadId, afterPosition, limit) => listReplies(connection, boardId, threadId, afterPosition, limit),
-    getMessage: (boardId, threadId, messageId) => getMessage(connection, boardId, threadId, messageId),
-    getReceipt: (boardId, actorId2, commandId) => getReceipt2(connection, boardId, actorId2, commandId)
+    getAccess: readBoardAccess.bind(null, connection),
+    getBoardRevision: getBoardRevision.bind(null, connection),
+    getObject: getObject2.bind(null, connection),
+    getContentSource: readContentSource.bind(null, connection),
+    listThreads: listThreads2.bind(null, connection),
+    getThread: getThread2.bind(null, connection),
+    listReplies: listReplies.bind(null, connection),
+    getMessage: getMessage.bind(null, connection),
+    getReceipt: getReceipt2.bind(null, connection)
   };
 }
 function createFeedbackRepository(database) {
@@ -94777,13 +94511,13 @@ function createFeedbackRepository(database) {
     write: (work) => database.write(
       (connection) => work({
         ...createReader(connection),
-        allocateId: () => allocateId(connection),
-        insertThread: (boardId, thread) => insertThread(connection, boardId, thread),
-        updateThread: (boardId, thread) => updateThread(connection, boardId, thread),
-        insertReply: (boardId, threadId, position, message) => insertMessage(connection, boardId, threadId, position, message),
-        updateMessage: (boardId, threadId, message) => updateMessage(connection, boardId, threadId, message),
-        deleteThread: (boardId, threadId) => deleteThread(connection, boardId, threadId),
-        saveReceipt: (actorId2, stored) => saveReceipt(connection, actorId2, stored)
+        allocateId: allocateId.bind(null, connection),
+        insertThread: insertThread.bind(null, connection),
+        updateThread: updateThread.bind(null, connection),
+        insertReply: insertMessage.bind(null, connection),
+        updateMessage: updateMessage.bind(null, connection),
+        deleteThread: deleteThread.bind(null, connection),
+        saveReceipt: saveReceipt.bind(null, connection)
       })
     )
   };
@@ -94857,10 +94591,10 @@ function candidates() {
   return [];
 }
 async function browserPath() {
-  for (const path3 of candidates()) {
+  for (const path2 of candidates()) {
     try {
-      await access(path3);
-      return path3;
+      await access(path2);
+      return path2;
     } catch (error62) {
       if (error62.code !== "ENOENT") {
         throw error62;
@@ -95018,18 +94752,13 @@ function readTrashedFolderHtmlPages(connection, actorId2, pageIds, trashedAtMill
     entryVersion: unsignedInteger2(row.entry_version)
   }));
 }
-function findPage(connection, actorId2, pageId) {
+function activePage(connection, actorId2, pageId) {
   const page = findStoredPage(connection, actorId2, pageId);
   if (!page) {
     return;
   }
-  return {
-    ...page,
-    entry: {
-      ...page.entry,
-      ...readPlacement2(connection, actorId2, "htmlPage", pageId, page.entry.folderId)
-    }
-  };
+  const placement = readPlacement2(connection, actorId2, "htmlPage", pageId, page.entry.folderId);
+  return page.trashedAtMillis === null ? { ...page, entry: { ...page.entry, ...placement } } : void 0;
 }
 function readRevision2(connection, pageId, revision2) {
   const row = connection.prepare("SELECT source FROM html_page_revisions WHERE page_id = ? AND revision = ?").get(pageId, revision2);
@@ -95041,8 +94770,8 @@ function writeRevision(connection, pageId, revision2, atMillis, source2) {
   ).run(pageId, revision2, atMillis, source2);
 }
 function getPage(connection, actorId2, pageId, revision2) {
-  const page = findPage(connection, actorId2, pageId);
-  if (!page || page.trashedAtMillis !== null) {
+  const page = activePage(connection, actorId2, pageId);
+  if (!page) {
     return;
   }
   const requested = revision2 ?? page.headRevision;
@@ -95056,15 +94785,8 @@ function getPage(connection, actorId2, pageId, revision2) {
     )
   };
 }
-function readRevisionSummary(row) {
-  return {
-    revision: unsignedInteger2(row.revision),
-    updatedAtMillis: unsignedInteger2(row.updated_at_millis)
-  };
-}
 function listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize2) {
-  const page = findPage(connection, actorId2, pageId);
-  if (!page || page.trashedAtMillis !== null) {
+  if (!activePage(connection, actorId2, pageId)) {
     return;
   }
   const query = connection.prepare(
@@ -95074,7 +94796,10 @@ function listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSiz
   );
   query.setReadBigInts(true);
   const entries = query.all(pageId, beforeRevision ?? null, beforeRevision ?? null, pageSize2 + 1);
-  const revisions = entries.slice(0, pageSize2).map(readRevisionSummary);
+  const revisions = entries.slice(0, pageSize2).map((row) => ({
+    revision: unsignedInteger2(row.revision),
+    updatedAtMillis: unsignedInteger2(row.updated_at_millis)
+  }));
   return {
     revisions,
     nextBeforeRevision: entries.length > pageSize2 ? revisions.at(-1)?.revision : void 0
@@ -95197,8 +94922,8 @@ function insertPage(connection, command) {
   };
 }
 function savePage(connection, command) {
-  const current = findPage(connection, command.actorId, command.pageId);
-  if (!current || current.trashedAtMillis !== null) {
+  const current = activePage(connection, command.actorId, command.pageId);
+  if (!current) {
     return rejected7("notFound");
   }
   if (current.headRevision !== command.expectedRevision) {
@@ -95321,22 +95046,23 @@ function managePage(connection, command, rememberRestoredFolder) {
     }
   } : rejected7("versionConflict");
 }
-function applyWrite(connection, command, rememberRestoredFolder) {
-  switch (command.kind) {
-    case "create":
-      return insertPage(connection, command);
-    case "save":
-      return savePage(connection, command);
-    case "manage":
-      return managePage(connection, command, rememberRestoredFolder);
-  }
-}
 function writeHtmlPage(connection, command, rememberRestoredFolder) {
   const prior = replay(connection, command);
   if (prior) {
     return prior;
   }
-  const result = applyWrite(connection, command, rememberRestoredFolder);
+  let result;
+  switch (command.kind) {
+    case "create":
+      result = insertPage(connection, command);
+      break;
+    case "save":
+      result = savePage(connection, command);
+      break;
+    case "manage":
+      result = managePage(connection, command, rememberRestoredFolder);
+      break;
+  }
   if (result.kind === "committed") {
     recordReceipt2(connection, command, result);
   }
@@ -95370,16 +95096,20 @@ function metadata(db, pageId, id) {
   }
   return note;
 }
-function deletedReceipt(db, actor, commandId) {
-  return db.prepare(
-    "SELECT fingerprint,deleted_note_id FROM html_deleted_note_receipts WHERE actor=? AND command_id=?"
-  ).get(actor, commandId);
+function noteReceipt(db, actor, commandId) {
+  return db.prepare(`
+    SELECT fingerprint, deleted_note_id AS note_id, 1 AS retired FROM html_deleted_note_receipts
+    WHERE actor = ?1 AND command_id = ?2
+    UNION ALL
+    SELECT fingerprint, note_id, 0 FROM html_note_receipts
+    WHERE actor = ?1 AND command_id = ?2
+    ORDER BY retired DESC LIMIT 1`).get(actor, commandId);
 }
 function noteRepository(database) {
   return {
     getNote(actorId2, pageId, noteId) {
       return database.read((db) => {
-        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId2, pageId)) {
           return;
         }
         const note = findNote(db, pageId, noteId);
@@ -95388,7 +95118,7 @@ function noteRepository(database) {
     },
     listNotes(actorId2, pageId, offset2, cursor) {
       return database.read((db) => {
-        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId2, pageId)) {
           return;
         }
         const query = "SELECT " + columns3 + " FROM html_page_notes WHERE page_id=? ";
@@ -95408,15 +95138,13 @@ function noteRepository(database) {
     deleteNote(command) {
       return database.write((db) => {
         const { actorId: actorId2, pageId, noteId, commandId, fingerprint } = command;
-        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId2, pageId)) {
           return rejected7("notFound");
         }
-        const prior = deletedReceipt(db, actorId2, commandId);
+        const prior = noteReceipt(db, actorId2, commandId);
         if (prior) {
-          return prior.fingerprint === fingerprint && prior.deleted_note_id === noteId ? { noteId } : rejected7("commandConflict");
-        }
-        if (db.prepare("SELECT 1 FROM html_note_receipts WHERE actor=? AND command_id=?").get(actorId2, commandId)) {
-          return rejected7("commandConflict");
+          const replay2 = prior.retired === 1 && prior.fingerprint === fingerprint && prior.note_id === noteId;
+          return replay2 ? { noteId } : rejected7("commandConflict");
         }
         if (!findNote(db, pageId, noteId)) {
           return rejected7("notFound");
@@ -95438,19 +95166,16 @@ function noteRepository(database) {
     writeNote(command) {
       return database.write((db) => {
         const { actorId: actorId2, pageId, noteId, commandId, fingerprint } = command;
-        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId2, pageId)) {
           return rejected7("notFound");
         }
-        const retired = deletedReceipt(db, actorId2, commandId);
-        if (retired) {
-          return rejected7(retired.fingerprint === fingerprint ? "notFound" : "commandConflict");
-        }
-        const receipt2 = db.prepare(
-          "SELECT fingerprint,note_id FROM html_note_receipts WHERE actor=? AND command_id=?"
-        ).get(actorId2, commandId);
+        const receipt2 = noteReceipt(db, actorId2, commandId);
         if (receipt2) {
           if (receipt2.fingerprint !== fingerprint) {
             return rejected7("commandConflict");
+          }
+          if (receipt2.retired === 1) {
+            return rejected7("notFound");
           }
           return {
             ...metadata(db, pageId, String(receipt2.note_id)),
@@ -96111,15 +95836,22 @@ var capturePayloads = `
   LEFT JOIN object_payloads AS p ON p.board_id = b.board_id AND p.object_id = target.value
   WHERE b.board_id = ?1
 `;
-function recordObjectHistory(connection, boardId, objectIds2) {
-  if (objectIds2.length > 0) {
+function recordHistory(connection, boardId, objectIds2, payloadIds = []) {
+  if (objectIds2.length) {
     connection.prepare(captureObjects).run(boardId, JSON.stringify(objectIds2));
   }
-}
-function recordPayloadHistory(connection, boardId, objectIds2) {
-  if (objectIds2.length > 0) {
-    connection.prepare(capturePayloads).run(boardId, JSON.stringify(objectIds2));
+  if (payloadIds.length) {
+    connection.prepare(capturePayloads).run(boardId, JSON.stringify(payloadIds));
   }
+}
+function advanceBoardRevision(connection, boardId) {
+  const update2 = connection.prepare(`
+    UPDATE boards SET revision = revision + 1
+    WHERE board_id = ?
+    RETURNING revision
+  `);
+  update2.setReadBigInts(true);
+  return storedVersion2(update2.get(boardId)?.revision, "revision");
 }
 function pruneBoardVersions(connection, boardId) {
   const query = connection.prepare(`
@@ -96177,11 +95909,7 @@ function recordAgentBoardCreationVersion(connection, { boardId, title: title2, a
     `).run(boardId, title2, actorId2, savedAtMillis);
 }
 function recordBoardLifecycleVersion(connection, { boardId, title: title2, actorId: actorId2, action, savedAtMillis }) {
-  const advance = connection.prepare(`
-    UPDATE boards SET revision = revision + 1 WHERE board_id = ? RETURNING revision
-  `);
-  advance.setReadBigInts(true);
-  const revision2 = storedVersion2(advance.get(boardId)?.revision, "revision");
+  const revision2 = advanceBoardRevision(connection, boardId);
   publishBoardVersion(connection, { boardId, title: title2, revision: revision2 - 1n }, revision2, {
     kind: action === "trash" ? "trash" : "restoreTrash",
     actorId: actorId2,
@@ -96365,29 +96093,44 @@ function readVersionObjects(connection, boardId, revision2, objectIds2) {
     () => readRetiredVersionIds(connection, boardId, revision2)
   );
 }
-function readVersionPayloads(connection, boardId, revision2, objectIds2) {
-  if (objectIds2.length === 0) {
+function payloadSelection(boardId, objectIds2, revision2) {
+  const ids = JSON.stringify(objectIds2);
+  if (revision2 === void 0) {
+    return {
+      prefix: "",
+      source: `FROM object_payloads WHERE board_id = ? AND body_kind <> 'embed'
+        AND object_id IN (SELECT value FROM json_each(?))`,
+      parameters: [boardId, ids]
+    };
+  }
+  return {
+    prefix: historyPayloadSelection,
+    source: "FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'",
+    parameters: [boardId, revision2, ids]
+  };
+}
+function readPayloads(connection, boardId, objectIds2, revision2) {
+  if (!objectIds2.length) {
     return [];
   }
-  const query = connection.prepare(`
-    ${historyPayloadSelection}
-    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
-  `);
+  const { prefix, source: source2, parameters } = payloadSelection(boardId, objectIds2, revision2);
+  const query = connection.prepare(`${prefix}
+    SELECT object_id, payload_version, body_kind, body_json ${source2}`);
   query.setReadBigInts(true);
-  return query.all(boardId, revision2, JSON.stringify(objectIds2)).map(decodePayloadRow);
+  return query.all(...parameters).map(decodePayloadRow);
 }
-function readVersionPayloadByteSize(connection, boardId, revision2, objectIds2) {
-  if (objectIds2.length === 0) {
+function readPayloadByteSize(connection, boardId, objectIds2, revision2) {
+  if (!objectIds2.length) {
     return 0n;
   }
-  const query = connection.prepare(`
-    ${historyPayloadSelection}
-    SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS byte_size
-    FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
-  `);
+  const { prefix, source: source2, parameters } = payloadSelection(boardId, objectIds2, revision2);
+  const query = connection.prepare(`${prefix}
+    SELECT COALESCE(SUM(octet_length(body_json)), 0) AS bytes ${source2}`);
   query.setReadBigInts(true);
-  const row = query.get(boardId, revision2, JSON.stringify(objectIds2));
-  return storedVersion2(row?.byte_size, "byte_size");
+  return storedVersion2(
+    query.get(...parameters)?.bytes,
+    revision2 === void 0 ? "total_bytes" : "byte_size"
+  );
 }
 
 // src/infrastructure/adapters/whiteboard/board-edit-storage.ts
@@ -96412,21 +96155,12 @@ var boardEditSchema = `
 `;
 function hasUsedObjectId(connection, boardId, objectId) {
   const query = connection.prepare(`
-    SELECT 1 FROM board_objects WHERE board_id = ? AND object_id = ?
+    SELECT 1 FROM board_objects WHERE board_id = ?1 AND object_id = ?2
     UNION ALL
-    SELECT 1 FROM board_used_object_ids WHERE board_id = ? AND object_id = ?
+    SELECT 1 FROM board_used_object_ids WHERE board_id = ?1 AND object_id = ?2
     LIMIT 1
   `);
-  return query.get(boardId, objectId, boardId, objectId) !== void 0;
-}
-function advanceBoardRevision(connection, boardId) {
-  const update2 = connection.prepare(`
-    UPDATE boards SET revision = revision + 1
-    WHERE board_id = ?
-    RETURNING revision
-  `);
-  update2.setReadBigInts(true);
-  return storedVersion2(update2.get(boardId)?.revision, "revision");
+  return query.get(boardId, objectId) !== void 0;
 }
 function recordUsedIds(connection, boardId, ids) {
   if (!ids.length) {
@@ -96542,7 +96276,7 @@ function writeLayerRanks(connection, boardId, changes) {
     return [];
   }
   const ids = changes.map(({ objectId }) => objectId);
-  recordObjectHistory(connection, boardId, ids);
+  recordHistory(connection, boardId, ids);
   const update2 = connection.prepare(`
     UPDATE board_objects SET layer_index = ? WHERE board_id = ? AND object_id = ?
   `);
@@ -96586,12 +96320,6 @@ function reserveLayerRanks(connection, boardId, count) {
     normalizedIds: writeLayerRanks(connection, boardId, changes)
   };
 }
-function validLayerOrder(order, positions) {
-  if (positions.size !== order.length || new Set(order).size !== positions.size || !order.every((id) => positions.has(id))) {
-    return false;
-  }
-  return true;
-}
 function boundaryLayerChanges(current, order, positions, placement) {
   const selected = new Set(placement.objectIds);
   const rest = current.filter(({ objectId }) => !selected.has(objectId));
@@ -96625,7 +96353,8 @@ function writeLayerOrder(connection, boardId, order, placement) {
   }
   const current = readLayerRanks(connection, boardId);
   const positions = new Map(current.map(({ objectId, rank }) => [objectId, rank]));
-  if (!validLayerOrder(order, positions)) {
+  const complete = positions.size === order.length && new Set(order).size === positions.size;
+  if (!complete || !order.every((id) => positions.has(id))) {
     throw new Error("Updated layer order must describe exactly the objects in the board.");
   }
   if (order.every((id, index) => current[index]?.objectId === id)) {
@@ -96637,25 +96366,6 @@ function writeLayerOrder(connection, boardId, order, placement) {
   const rankAt = canReuseRanks ? (index) => current[index]?.rank : BigInt;
   const changes = sparse ?? layerChanges(order, positions, rankAt);
   return writeLayerRanks(connection, boardId, changes);
-}
-function persistChanges(connection, boardId, change) {
-  const { objects, removedObjectIds, payloads, removedPayloadObjectIds } = change;
-  const objectIds2 = [.../* @__PURE__ */ new Set([...objects.map(({ objectId }) => objectId), ...removedObjectIds])];
-  const payloadIds = [
-    .../* @__PURE__ */ new Set([
-      ...payloads.map(({ objectId }) => objectId),
-      ...removedPayloadObjectIds,
-      ...removedObjectIds
-    ])
-  ];
-  recordObjectHistory(connection, boardId, objectIds2);
-  recordPayloadHistory(connection, boardId, payloadIds);
-  recordUsedIds(connection, boardId, objectIds2);
-  removeObjects(connection, boardId, removedObjectIds, "board_objects");
-  removeObjects(connection, boardId, removedPayloadObjectIds, "object_payloads");
-  const normalizedLayerIds = storeObjects(connection, boardId, objects);
-  savePayloads(connection, boardId, payloads);
-  return { metadataIds: [.../* @__PURE__ */ new Set([...objectIds2, ...payloadIds])], normalizedLayerIds };
 }
 function applyBoardChanges(connection, board, changes, commit, getObjects) {
   const { boardId } = board;
@@ -96670,12 +96380,19 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
     customColors
   } = changes;
   saveAssets(connection, boardId, assets);
-  const { metadataIds, normalizedLayerIds } = persistChanges(connection, boardId, {
-    objects,
-    removedObjectIds,
-    payloads,
-    removedPayloadObjectIds
-  });
+  const objectIds2 = [.../* @__PURE__ */ new Set([...objects.map(({ objectId }) => objectId), ...removedObjectIds])];
+  const payloadIds = /* @__PURE__ */ new Set([
+    ...payloads.map(({ objectId }) => objectId),
+    ...removedPayloadObjectIds,
+    ...removedObjectIds
+  ]);
+  recordHistory(connection, boardId, objectIds2, [...payloadIds]);
+  recordUsedIds(connection, boardId, objectIds2);
+  removeObjects(connection, boardId, removedObjectIds, "board_objects");
+  removeObjects(connection, boardId, removedPayloadObjectIds, "object_payloads");
+  const normalizedLayerIds = storeObjects(connection, boardId, objects);
+  savePayloads(connection, boardId, payloads);
+  const metadataIds = [.../* @__PURE__ */ new Set([...objectIds2, ...payloadIds])];
   const orderedIds = writeLayerOrder(connection, boardId, order, layerPlacement);
   const changed = /* @__PURE__ */ new Set([...metadataIds, ...normalizedLayerIds, ...orderedIds]);
   const previousCustomColors = customColors && readBoardCustomColors(connection, boardId);
@@ -96746,11 +96463,11 @@ function readReceiptDetails(connection, boardId, revision2, snapshot) {
     return { payloads: [] };
   }
   const available = hasVersion(connection, boardId, revision2);
-  const found = available ? readVersionPayloads(
+  const found = available ? readPayloads(
     connection,
     boardId,
-    revision2,
-    references.map(({ objectId }) => objectId)
+    references.map(({ objectId }) => objectId),
+    revision2
   ) : readMatchingCurrentPayloads(connection, boardId, references);
   const byId2 = new Map(found.map((payload) => [payload.objectId, payload]));
   const payloads = references.flatMap(({ objectId, payloadVersion }) => {
@@ -97324,10 +97041,10 @@ function createSuggestionQueries(connection) {
       const access2 = readBoardAccess(connection, boardId, actorId2);
       return access2?.isOwner === true && access2.canEdit;
     },
-    getReviewSource: (boardId, sourceId) => readSource2(connection, boardId, sourceId),
-    getSuggestion: (boardId, proposalId) => readProposal(connection, boardId, proposalId),
-    listSuggestions: (boardId, now, limit, cursor) => listProposals(connection, boardId, now, limit, cursor),
-    getSuggestionReceipt: (boardId, actorId2, commandId) => readReceipt4(connection, boardId, actorId2, commandId)
+    getReviewSource: readSource2.bind(null, connection),
+    getSuggestion: readProposal.bind(null, connection),
+    listSuggestions: listProposals.bind(null, connection),
+    getSuggestionReceipt: readReceipt4.bind(null, connection)
   };
 }
 function insertSource(connection, source2) {
@@ -97445,9 +97162,9 @@ function updateProposal(connection, proposal) {
 }
 function createSuggestionMutations(connection) {
   return {
-    createReviewSource: (source2) => insertSource(connection, source2),
-    createSuggestion: (proposal) => insertProposal(connection, proposal),
-    decideSuggestion: (proposal) => updateProposal(connection, proposal),
+    createReviewSource: insertSource.bind(null, connection),
+    createSuggestion: insertProposal.bind(null, connection),
+    decideSuggestion: updateProposal.bind(null, connection),
     saveSuggestionReceipt(boardId, actorId2, commandId, receipt2) {
       connection.prepare(`
           INSERT INTO board_suggestion_receipts (
@@ -97538,33 +97255,6 @@ function readBoard2(connection, boardId) {
     revision: storedVersion2(row.revision, "revision")
   };
 }
-function readPayloads(connection, boardId, objectIds2) {
-  if (objectIds2.length === 0) {
-    return [];
-  }
-  const query = connection.prepare(`
-    SELECT object_id, payload_version, body_kind, body_json
-    FROM object_payloads
-    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
-  `);
-  query.setReadBigInts(true);
-  return query.all(boardId, JSON.stringify(objectIds2)).map(decodePayloadRow);
-}
-function readPayloadByteSize(connection, boardId, objectIds2, revision2) {
-  if (revision2 !== void 0) {
-    return readVersionPayloadByteSize(connection, boardId, revision2, objectIds2);
-  }
-  if (objectIds2.length === 0) {
-    return 0n;
-  }
-  const query = connection.prepare(`
-    SELECT coalesce(sum(octet_length(body_json)), 0) AS total_bytes
-    FROM object_payloads
-    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
-  `);
-  query.setReadBigInts(true);
-  return storedVersion2(query.get(boardId, JSON.stringify(objectIds2))?.total_bytes, "total_bytes");
-}
 function readBackupAsset(connection, boardId, assetId, maximumBytes2) {
   const row = connection.prepare(`
       SELECT mime_type, CASE WHEN length(bytes) <= ? THEN bytes END AS bytes
@@ -97604,7 +97294,7 @@ function readExportAsset(connection, boardId, assetId, maximumBytes2) {
   };
 }
 function saveGeometry(connection, boardId, objects) {
-  recordObjectHistory(
+  recordHistory(
     connection,
     boardId,
     objects.map(({ objectId }) => objectId)
@@ -97638,24 +97328,24 @@ function createReader2(connection, ownerDisplayName) {
       const access2 = readBoardAccess(connection, boardId, actorId2);
       return access2 && { canEdit: access2.canEdit, isOwner: access2.isOwner };
     },
-    isTrashedOwner: (boardId, actorId2) => isTrashedBoardOwner(connection, boardId, actorId2),
-    getBoard: (boardId) => readBoard2(connection, boardId),
-    getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
-    getBackupMetadata: (boardId, actorId2) => readBackupMetadata(connection, boardId, actorId2),
-    getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
-    getBackupAsset: (boardId, assetId, maximumBytes2) => readBackupAsset(connection, boardId, assetId, maximumBytes2),
+    isTrashedOwner: isTrashedBoardOwner.bind(null, connection),
+    getBoard: readBoard2.bind(null, connection),
+    getBoardCustomColors: readBoardCustomColors.bind(null, connection),
+    getBackupMetadata: readBackupMetadata.bind(null, connection),
+    getBackupDetails: readBackupDetails.bind(null, connection),
+    getBackupAsset: readBackupAsset.bind(null, connection),
     listObjects: (boardId, limit) => limit === void 0 ? readObjects(connection, boardId, listScene, boardId) : readObjects(connection, boardId, listScene + " LIMIT ?", boardId, limit),
     getObjects: (boardId, objectIds2) => objectIds2.length === 0 ? [] : readObjects(connection, boardId, listTargets, JSON.stringify(objectIds2), boardId),
     getPayloads: (boardId, objectIds2) => readPayloads(connection, boardId, objectIds2),
-    payloadByteSize: (boardId, ids, revision2) => readPayloadByteSize(connection, boardId, ids, revision2),
-    getExportAsset: (boardId, assetId, maximumBytes2) => readExportAsset(connection, boardId, assetId, maximumBytes2),
-    getReceipt: (boardId, actorId2, commandId) => readReceipt3(connection, boardId, actorId2, commandId),
-    getEditReceipt: (boardId, actorId2, commandId) => readEditReceipt(connection, boardId, actorId2, commandId),
+    payloadByteSize: readPayloadByteSize.bind(null, connection),
+    getExportAsset: readExportAsset.bind(null, connection),
+    getReceipt: readReceipt3.bind(null, connection),
+    getEditReceipt: readEditReceipt.bind(null, connection),
     listVersions: (boardId, before, limit) => readBoardVersions(connection, boardId, before, limit, ownerDisplayName),
     getVersion: (boardId, revision2) => readBoardVersion(connection, boardId, revision2, ownerDisplayName),
-    listVersionObjects: (boardId, revision2, objectIds2) => readVersionObjects(connection, boardId, revision2, objectIds2),
+    listVersionObjects: readVersionObjects.bind(null, connection),
     hasRetiredObjectsAt: (boardId, revision2, ids) => ids.length > 0 && readRetiredVersionIds(connection, boardId, revision2, ids).size > 0,
-    getVersionPayloads: (boardId, revision2, objectIds2) => readVersionPayloads(connection, boardId, revision2, objectIds2)
+    getVersionPayloads: (boardId, revision2, objectIds2) => readPayloads(connection, boardId, objectIds2, revision2)
   };
 }
 function readRelatedConnectors(connection, boardId, ids) {
@@ -97691,15 +97381,15 @@ function createPlanningReader(connection) {
     ...reader2,
     listGroupObjects: (boardId, groupId) => readObjects(connection, boardId, listGroup, boardId, groupId),
     listChildObjects: (boardId, parentId) => readObjects(connection, boardId, listChildren, boardId, parentId),
-    hasUsedObjectId: (boardId, objectId) => hasUsedObjectId(connection, boardId, objectId),
-    listRelatedConnectors: (boardId, ids) => readRelatedConnectors(connection, boardId, ids)
+    hasUsedObjectId: hasUsedObjectId.bind(null, connection),
+    listRelatedConnectors: readRelatedConnectors.bind(null, connection)
   };
 }
 function createWriter(connection, markChange) {
   const reader2 = createPlanningReader(connection);
   return {
     ...reader2,
-    saveGeometry: (boardId, objects) => saveGeometry(connection, boardId, objects),
+    saveGeometry: saveGeometry.bind(null, connection),
     advanceBoardRevision(boardId, commit) {
       const before = commit ? readBoard2(connection, boardId) : void 0;
       const revision2 = advanceBoardRevision(connection, boardId);
@@ -97709,7 +97399,7 @@ function createWriter(connection, markChange) {
       markChange();
       return revision2;
     },
-    saveReceipt: (actorId2, stored) => saveReceipt2(connection, actorId2, stored),
+    saveReceipt: saveReceipt2.bind(null, connection),
     applyBoardChanges(board, changes, commit) {
       const outcome = applyBoardChanges(
         connection,
@@ -97723,7 +97413,7 @@ function createWriter(connection, markChange) {
       }
       return outcome;
     },
-    saveEditReceipt: (actorId2, stored) => saveEditReceipt(connection, actorId2, stored)
+    saveEditReceipt: saveEditReceipt.bind(null, connection)
   };
 }
 function writeBoardChanges(database, onChanged, work, onSvgCommitted) {
@@ -97926,16 +97616,16 @@ function saveTimer(connection, boardId, state) {
 }
 function reader(connection, membership) {
   return {
-    access: (boardId, actorId2) => readAccess(connection, membership, boardId, actorId2),
-    timer: (boardId) => readTimer(connection, boardId),
-    receipt: (actorId2, key) => readReceipt5(connection, actorId2, key)
+    access: readAccess.bind(null, connection, membership),
+    timer: readTimer.bind(null, connection),
+    receipt: readReceipt5.bind(null, connection)
   };
 }
 function writer(connection, membership) {
   return {
     ...reader(connection, membership),
-    saveTimer: (boardId, state) => saveTimer(connection, boardId, state),
-    saveReceipt: (actorId2, stored) => storeReceipt(connection, actorId2, stored)
+    saveTimer: saveTimer.bind(null, connection),
+    saveReceipt: storeReceipt.bind(null, connection)
   };
 }
 function createRoomsRepository(database, membership) {
@@ -98109,7 +97799,7 @@ function createSharingReader(connection) {
       );
       return row && readSession(row);
     },
-    getActiveGuest: (boardId, actorId2, now) => readActiveBoardGuest(connection, boardId, actorId2, now),
+    getActiveGuest: readActiveBoardGuest.bind(null, connection),
     actorSessionIsActive(actorId2, now) {
       return findRow(
         connection,
@@ -98445,6 +98135,9 @@ function stopListening(server) {
     });
   });
 }
+function restoredFolder(kind) {
+  return (connection, actor, id, original, destination) => rememberRestoredLiftDestination(connection, actor, kind, id, original, destination);
+}
 function createWhiteboardServer(options2) {
   const database = openSqliteDatabase(options2.databasePath);
   const catalogChanges = createCatalogChangeEvents(randomUUID2());
@@ -98513,18 +98206,7 @@ function createWhiteboardServer(options2) {
       fingerprint: digest
     });
     const htmlPageApplication = createHtmlPageApplication(
-      createHtmlPageRepository(
-        database,
-        (connection, actorId2, pageId, original, destination) => rememberRestoredLiftDestination(
-          connection,
-          actorId2,
-          "htmlPage",
-          pageId,
-          original,
-          destination
-        ),
-        catalogChanges.publish
-      ),
+      createHtmlPageRepository(database, restoredFolder("htmlPage"), catalogChanges.publish),
       {
         now: Date.now,
         newPageId: randomUUID2,
@@ -98533,18 +98215,7 @@ function createWhiteboardServer(options2) {
       }
     );
     const workbookApplication = createWorkbookApplication(
-      createWorkbookRepository(
-        database,
-        (connection, actorId2, workbookId2, original, destination) => rememberRestoredLiftDestination(
-          connection,
-          actorId2,
-          "workbook",
-          workbookId2,
-          original,
-          destination
-        ),
-        catalogChanges.publish
-      ),
+      createWorkbookRepository(database, restoredFolder("workbook"), catalogChanges.publish),
       {
         now: Date.now,
         newId: randomUUID2,
@@ -98554,18 +98225,7 @@ function createWhiteboardServer(options2) {
       }
     );
     const documentApplication = createDocumentApplication(
-      createDocumentRepository(
-        database,
-        (connection, actorId2, documentId, original, destination) => rememberRestoredLiftDestination(
-          connection,
-          actorId2,
-          "document",
-          documentId,
-          original,
-          destination
-        ),
-        catalogChanges.publish
-      ),
+      createDocumentRepository(database, restoredFolder("document"), catalogChanges.publish),
       {
         now: Date.now,
         newId: randomUUID2,
@@ -98587,6 +98247,7 @@ function createWhiteboardServer(options2) {
       ownerDisplayName,
       onChanged: (boardId) => rooms.publishDiscussionChange(boardId, "feedbackChanged")
     });
+    const resolveWorkspaces = (boardId, ownerId2) => rooms.agentWriteWorkspaces(boardId, ownerId2);
     const suggestions = createBoardSuggestionApplication(
       createBoardSuggestionRepository(database, catalogChanges.publish, enqueueSvg),
       {
@@ -98596,7 +98257,7 @@ function createWhiteboardServer(options2) {
         digest,
         onChanged: (boardId) => rooms.publishDiscussionChange(boardId, "suggestionsChanged"),
         boardChanges,
-        resolveAgentWorkspaces: (boardId, ownerId2) => rooms.agentWriteWorkspaces(boardId, ownerId2),
+        resolveAgentWorkspaces: resolveWorkspaces,
         readFeedbackSource(actor, boardId, feedbackThreadId) {
           try {
             const { thread } = feedback.getThread(actor, boardId, feedbackThreadId, {
@@ -98647,19 +98308,17 @@ function createWhiteboardServer(options2) {
       documentApplication,
       readWorkbookCardPreviews: createWorkbookCardPreviewReader(database),
       archiveApplication,
-      features: {
-        editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),
-        history: createBoardHistoryApplication(repository, Date.now, renderSvgPng, boardChanges),
-        feedback,
-        rooms,
-        agentBoardWrite: createBoardAgentWriteApplication(repository, {
-          now: Date.now,
-          boardChanges,
-          resolveWorkspaces: (boardId, ownerId2) => rooms.agentWriteWorkspaces(boardId, ownerId2)
-        }),
-        suggestions,
-        digest
-      },
+      editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),
+      history: createBoardHistoryApplication(repository, Date.now, renderSvgPng, boardChanges),
+      feedback,
+      rooms,
+      agentBoardWrite: createBoardAgentWriteApplication(repository, {
+        now: Date.now,
+        boardChanges,
+        resolveWorkspaces
+      }),
+      suggestions,
+      digest,
       sharing: {
         application: sharing,
         activateScope: options2.sharing?.activateScope,
@@ -98672,7 +98331,6 @@ function createWhiteboardServer(options2) {
       },
       resolveActor: options2.resolveActor,
       serviceLifecycle: options2.serviceLifecycle,
-      agentSuggestionPath: boardSuggestionSubmitPath,
       onError: options2.onError
     };
     server = createWhiteboardHttpServer(httpOptions);

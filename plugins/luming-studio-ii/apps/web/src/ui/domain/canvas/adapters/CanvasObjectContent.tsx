@@ -16,14 +16,12 @@ interface CanvasObjectContentProps extends Omit<CanvasPrimitiveFrameProps, 'show
 
 const draggableBodyKinds = new Set<CanvasObjectDraft['kind']>(['link', 'image', 'table']);
 
-function FrameDragCaption({
-  object,
+function VideoDragCaption({
   zoom,
   canEdit,
   locked,
-}: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked'>) {
+}: Pick<CanvasObjectContentProps, 'zoom' | 'canEdit' | 'locked'>) {
   const scale = 1 / zoom;
-  const name = object.kind === 'video' ? '视频' : '嵌入对象';
 
   return (
     <div
@@ -38,8 +36,8 @@ function FrameDragCaption({
         className="studio-ui-canvas-embedded-grip"
         data-canvas-drag-surface="title"
         type="button"
-        aria-label={`移动 ${name}`}
-        title={locked ? `${name}位置已锁定` : `拖动把手移动 ${name}`}
+        aria-label="移动 视频"
+        title={locked ? '视频位置已锁定' : '拖动把手移动 视频'}
         disabled={!canEdit || locked}
         style={{ inlineSize: embedCaptionHeight, blockSize: embedCaptionHeight }}
       >
@@ -78,7 +76,7 @@ export function CanvasObjectContent({
     <Frame {...frame} content={showCaption ? content : undefined} showCaption={showCaption} />
   );
 
-  const hasGrip = ownsFrame && selected && (mode === 'embedded' || object.kind === 'video');
+  const hasGrip = ownsFrame && selected && object.kind === 'video';
   const canDragBody = ownsFrame && draggableBodyKinds.has(object.kind);
 
   if (showCaption) {
@@ -100,9 +98,7 @@ export function CanvasObjectContent({
       >
         {content}
       </div>
-      {hasGrip && (
-        <FrameDragCaption object={object} zoom={zoom} canEdit={canEdit} locked={locked} />
-      )}
+      {hasGrip && <VideoDragCaption zoom={zoom} canEdit={canEdit} locked={locked} />}
     </>
   );
 }

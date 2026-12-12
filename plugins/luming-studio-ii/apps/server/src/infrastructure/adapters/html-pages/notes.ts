@@ -5,7 +5,7 @@ import type {
 } from '../../../modules/html-pages/ports/index.js';
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { rejected } from './receipts.js';
-import { findPage } from './storage.js';
+import { activePage } from './storage.js';
 
 const columns = 'note_id, page_id, revision, created, details, resolved';
 
@@ -38,11 +38,15 @@ function metadata(db: SqliteConnection, pageId: string, id: string): HtmlNote {
   return note;
 }
 
-function deletedReceipt(db: SqliteConnection, actor: string, commandId: string) {
+function noteReceipt(db: SqliteConnection, actor: string, commandId: string) {
   return db
-    .prepare(
-      'SELECT fingerprint,deleted_note_id FROM html_deleted_note_receipts WHERE actor=? AND command_id=?',
-    )
+    .prepare(`
+    SELECT fingerprint, deleted_note_id AS note_id, 1 AS retired FROM html_deleted_note_receipts
+    WHERE actor = ?1 AND command_id = ?2
+    UNION ALL
+    SELECT fingerprint, note_id, 0 FROM html_note_receipts
+    WHERE actor = ?1 AND command_id = ?2
+    ORDER BY retired DESC LIMIT 1`)
     .get(actor, commandId);
 }
 
@@ -52,7 +56,7 @@ export function noteRepository(
   return {
     getNote(actorId, pageId, noteId) {
       return database.read((db) => {
-        if (findPage(db, actorId, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId, pageId)) {
           return;
         }
 
@@ -62,7 +66,7 @@ export function noteRepository(
     },
     listNotes(actorId, pageId, offset, cursor) {
       return database.read((db) => {
-        if (findPage(db, actorId, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId, pageId)) {
           return;
         }
 
@@ -91,22 +95,16 @@ export function noteRepository(
     deleteNote(command) {
       return database.write((db) => {
         const { actorId, pageId, noteId, commandId, fingerprint } = command;
-        if (findPage(db, actorId, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId, pageId)) {
           return rejected('notFound');
         }
 
-        const prior = deletedReceipt(db, actorId, commandId);
+        const prior = noteReceipt(db, actorId, commandId);
         if (prior) {
-          return prior.fingerprint === fingerprint && prior.deleted_note_id === noteId
-            ? { noteId }
-            : rejected('commandConflict');
-        }
-        if (
-          db
-            .prepare('SELECT 1 FROM html_note_receipts WHERE actor=? AND command_id=?')
-            .get(actorId, commandId)
-        ) {
-          return rejected('commandConflict');
+          const replay =
+            prior.retired === 1 && prior.fingerprint === fingerprint && prior.note_id === noteId;
+
+          return replay ? { noteId } : rejected('commandConflict');
         }
         if (!findNote(db, pageId, noteId)) {
           return rejected('notFound');
@@ -130,24 +128,17 @@ export function noteRepository(
     writeNote(command) {
       return database.write((db) => {
         const { actorId, pageId, noteId, commandId, fingerprint } = command;
-        if (findPage(db, actorId, pageId)?.trashedAtMillis !== null) {
+        if (!activePage(db, actorId, pageId)) {
           return rejected('notFound');
         }
 
-        const retired = deletedReceipt(db, actorId, commandId);
-        if (retired) {
-          return rejected(retired.fingerprint === fingerprint ? 'notFound' : 'commandConflict');
-        }
-
-        const receipt = db
-          .prepare(
-            'SELECT fingerprint,note_id FROM html_note_receipts WHERE actor=? AND command_id=?',
-          )
-          .get(actorId, commandId);
-
+        const receipt = noteReceipt(db, actorId, commandId);
         if (receipt) {
           if (receipt.fingerprint !== fingerprint) {
             return rejected('commandConflict');
+          }
+          if (receipt.retired === 1) {
+            return rejected('notFound');
           }
 
           return {

@@ -3,7 +3,9 @@ import { Buffer } from 'node:buffer';
 import { artifactApplySchema } from './artifact-apply.js';
 import {
   artifactIdentifier,
-  artifactVersion,
+  artifactVersion as revision,
+  boardRect as rect,
+  studioId,
   modelBoardId,
   modelVersion,
 } from './artifact-tool-input.js';
@@ -13,15 +15,10 @@ const maxIds = 10;
 const maxRows = 20;
 const defaultRows = 10;
 const maxSourceChars = 16_384;
-const scopeLimit = 10_000_000;
 const boardId = artifactIdentifier;
 const identifier = artifactIdentifier;
 const identifiers = z.array(identifier).min(1).max(maxIds);
-const revision = artifactVersion;
 const versionId = z.union([revision, z.string().regex(/^revision-(0|[1-9]\d{0,19})$/u)]);
-const coordinate = z.number().min(-scopeLimit).max(scopeLimit);
-const dimension = z.number().positive().max(scopeLimit);
-const rect = z.strictObject({ x: coordinate, y: coordinate, w: dimension, h: dimension });
 const modes = [
   'summary',
   'search',
@@ -77,10 +74,7 @@ export const artifactReadSchema = z.strictObject({
   toVersionId: versionId.optional(),
   versionId: versionId.optional(),
   adjacent: z.literal(true).optional(),
-  assetId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
-    .optional(),
+  assetId: studioId.optional(),
   cursor: z
     .string()
     .max(16_384)

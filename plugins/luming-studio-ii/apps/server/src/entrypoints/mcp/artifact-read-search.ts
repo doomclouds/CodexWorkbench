@@ -1,11 +1,10 @@
 import type {
-  DocumentBlock,
   ObjectPayload,
   TableGrid,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { parseRichText } from '@codexworkbench/luming-studio-ii-whiteboard-shared/rich-text';
 import type { ObjectMetadata } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
-import { parse, type DefaultTreeAdapterMap } from 'parse5';
+import { blockText, markupText } from './artifact-context-content.js';
 import { selectContextObjects } from './artifact-context-scope.js';
 import { flattenBlocks } from './artifact-read-content.js';
 import { snapshotSummary, type ArtifactReadData, type ReadSnapshot } from './artifact-read-data.js';
@@ -24,33 +23,6 @@ const scanBatchSize = 5;
 const scanLimit = 40;
 const maximumLabel = 96;
 const maximumSnippet = 128;
-const hiddenTags = new Set([
-  'head',
-  'script',
-  'style',
-  'iframe',
-  'template',
-  'noscript',
-  'object',
-  'textarea',
-]);
-const blockTags = new Set([
-  'article',
-  'br',
-  'div',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'li',
-  'p',
-  'section',
-  'td',
-  'th',
-  'tr',
-]);
 
 function clip(text: string, max: number) {
   if (text.length <= max) {
@@ -71,65 +43,10 @@ type SearchSource = {
   readonly columnId?: string;
 };
 
-function textOf(value: DocumentBlock['content']): string {
-  const part = value?.kind;
-  if (part?.case === 'stringValue') {
-    return part.value;
-  }
-  if (part?.case === 'listValue') {
-    return part.value.values.map(textOf).join('');
-  }
-  if (part?.case === 'structValue') {
-    return textOf(part.value.fields.text ?? part.value.fields.content);
-  }
-
-  return '';
-}
-
 function visibleRichText(text: string) {
   return parseRichText(text)
     .map(({ segments }) => segments.map((segment) => segment.text).join(''))
     .join('\n');
-}
-
-function markupText(markup: string) {
-  const source = parse(markup);
-  const nodes: (DefaultTreeAdapterMap['node'] | 'break')[] = [source];
-  const text: string[] = [];
-  for (let node = nodes.pop(); node; node = nodes.pop()) {
-    if (node === 'break') {
-      text.push(' ');
-      continue;
-    }
-    if ('value' in node) {
-      text.push(node.value);
-      continue;
-    }
-    if ('tagName' in node && hiddenTags.has(node.tagName)) {
-      continue;
-    }
-    if (
-      'attrs' in node &&
-      node.attrs.some(
-        ({ name, value }) => name === 'hidden' || (name === 'aria-hidden' && value === 'true'),
-      )
-    ) {
-      continue;
-    }
-
-    if ('childNodes' in node) {
-      const block = 'tagName' in node && blockTags.has(node.tagName);
-      if (block) {
-        text.push(' ');
-        nodes.push('break');
-      }
-      for (const child of [...node.childNodes].reverse()) {
-        nodes.push(child);
-      }
-    }
-  }
-
-  return text.join('');
 }
 
 function* tableSources(grid: TableGrid | undefined): Generator<SearchSource> {
@@ -155,7 +72,7 @@ function* payloadSources(payload: ObjectPayload | undefined): Generator<SearchSo
       break;
     case 'document':
       for (const block of flattenBlocks(body.value.blocks)) {
-        yield { text: textOf(block.content), blockId: block.blockId };
+        yield { text: blockText(block.content, 'search'), blockId: block.blockId };
       }
       break;
     case 'todo':
@@ -165,7 +82,7 @@ function* payloadSources(payload: ObjectPayload | undefined): Generator<SearchSo
       yield* tableSources(body.value.grid);
       break;
     case 'svg':
-      yield { text: markupText(body.value.source) };
+      yield { text: markupText(body.value.source, 'search').text };
       break;
     case 'embed':
     case 'extension':

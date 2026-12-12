@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';
+import { documentBlockTypes } from './contracts.js';
 import type {
   DocumentActivity,
   DocumentBlock,
@@ -99,26 +100,17 @@ function useDocumentImageUpload(
   return id !== undefined && uploadImage ? upload : undefined;
 }
 
-const blockTypes = new Set([
-  'paragraph',
-  'heading',
-  'bulletListItem',
-  'numberedListItem',
-  'checkListItem',
-  'quote',
-  'codeBlock',
-  'table',
-  'image',
-  'divider',
-]);
+const blockTypes = new Set<string>(documentBlockTypes);
 
 function validBlock(block: unknown, depth: number): block is DocumentBlock {
   if (!isRecord(block) || !isRecord(block.props) || depth === documentTreeDepth) {
     return false;
   }
-
-  const metadata = typeof block.id === 'string' && typeof block.type === 'string';
-  if (!metadata || !blockTypes.has(String(block.type))) {
+  if (
+    typeof block.id !== 'string' ||
+    typeof block.type !== 'string' ||
+    !blockTypes.has(block.type)
+  ) {
     return false;
   }
 

@@ -212,6 +212,14 @@ describe('Canvas object extensions', () => {
       onViewportChange,
     });
     expect(observe).toHaveBeenCalled();
+    expectTypeOf<CanvasObjectExtension['capabilities']['content']>().toEqualTypeOf<
+      'passive' | 'native'
+    >();
+    expectTypeOf<CanvasProps>().toHaveProperty('contentTracking');
+    expectTypeOf<CanvasObjectViewProps>().not.toHaveProperty('contentTracking');
+    expectTypeOf<CanvasObjectViewProps>().not.toHaveProperty('onNavigation');
+    expect(observe.mock.lastCall?.[0]).not.toHaveProperty('contentTracking');
+    expect(observe.mock.lastCall?.[0]).not.toHaveProperty('onNavigation');
     observe.mockClear();
 
     act(() => {

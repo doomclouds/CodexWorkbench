@@ -10,7 +10,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import type { WhiteboardPost } from './contracts.js';
 
-export type ExportBoardFormat = 'png' | 'svg' | 'html' | 'json' | 'zip';
+export type ExportBoardFormat = keyof typeof formats;
 
 export type ExportBoardScope =
   | { readonly kind: 'whole' }
@@ -73,21 +73,13 @@ export type RenderBrowserVectorExport = (
   signal?: AbortSignal,
 ) => Promise<Uint8Array>;
 
-const formats = {
-  png: { mimeType: 'image/png', suffix: '.png' },
-  svg: { mimeType: 'image/svg+xml', suffix: '.svg' },
-  html: { mimeType: 'text/html', suffix: '.html' },
-  json: { mimeType: 'application/json', suffix: '.json' },
-  zip: { mimeType: 'application/zip', suffix: '.studio.zip' },
+export const formats = {
+  png: { wire: BoardExportFormat.PNG, mimeType: 'image/png', suffix: '.png' },
+  svg: { wire: BoardExportFormat.SVG, mimeType: 'image/svg+xml', suffix: '.svg' },
+  html: { wire: BoardExportFormat.HTML, mimeType: 'text/html', suffix: '.html' },
+  json: { wire: BoardExportFormat.JSON, mimeType: 'application/json', suffix: '.json' },
+  zip: { wire: BoardExportFormat.ZIP, mimeType: 'application/zip', suffix: '.studio.zip' },
 } as const;
-
-export const wireFormats = {
-  png: BoardExportFormat.PNG,
-  html: BoardExportFormat.HTML,
-  json: BoardExportFormat.JSON,
-  svg: BoardExportFormat.SVG,
-  zip: BoardExportFormat.ZIP,
-};
 
 const rejectionReasons = new Map<BoardExportRejectionReason, ExportBoardRejection>([
   [BoardExportRejectionReason.INVALID_SELECTION, 'invalidSelection'],
@@ -211,7 +203,7 @@ export function createWhiteboardExportService(
       create(exportMethod.input, {
         boardId,
         expectedRevision,
-        format: wireFormats[format],
+        format: formats[format]?.wire,
         scope: writeExportScope(scope),
       }),
     );

@@ -22,7 +22,6 @@ const packageSource = manifest.name + '/src/';
 const canvasExtensionTypes = new Set([
   'CanvasObjectExtension',
   'CanvasObjectViewProps',
-  'CanvasObjectNavigation',
   'CanvasObjectPayload',
   'CanvasObjectReceipt',
   'CanvasObjectOperation',

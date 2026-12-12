@@ -39,34 +39,9 @@ function findPortalTarget(anchor: Element | null, portalRoot: HTMLElement | null
   return dialog && !dialog.contains(portalRoot) ? dialog : portalRoot;
 }
 
-type AnchoredPopoverLayerProps = Omit<
-  AnchoredPopoverProps,
-  'portalRoot' | 'initialFocus' | 'restoreFocus'
->;
-
-function AnchoredPopoverLayer({
-  open,
-  anchor,
-  dismissAnchor,
-  children,
-  label,
-  placement,
-  align,
-  arrow,
-  persistent,
-  dismissOnFocusOutside = false,
-  onRequestClose,
-}: AnchoredPopoverLayerProps) {
-  const layer = useAnchoredLayer({
-    open,
-    anchor,
-    dismissAnchor,
-    placement,
-    align,
-    persistent,
-    dismissOnFocusOutside,
-    onRequestClose,
-  });
+function AnchoredPopoverLayer(props: AnchoredPopoverProps) {
+  const layer = useAnchoredLayer(props);
+  const { open, anchor, label, arrow, children } = props;
 
   if (!open || !anchor) {
     return null;
@@ -85,14 +60,8 @@ function AnchoredPopoverLayer({
   );
 }
 
-export function AnchoredPopover({
-  open,
-  anchor,
-  portalRoot,
-  initialFocus,
-  restoreFocus,
-  ...layerProps
-}: AnchoredPopoverProps) {
+export function AnchoredPopover(props: AnchoredPopoverProps) {
+  const { open, anchor, portalRoot, initialFocus, restoreFocus } = props;
   const focusOnOpen = useEffectEvent(() => {
     if (anchor?.isConnected) {
       initialFocus?.();
@@ -109,7 +78,7 @@ export function AnchoredPopover({
     return () => focusOnClose();
   }, [open]);
 
-  const content = <AnchoredPopoverLayer open={open} anchor={anchor} {...layerProps} />;
+  const content = <AnchoredPopoverLayer {...props} />;
   const target = findPortalTarget(anchor, portalRoot);
   return target ? createPortal(content, target) : content;
 }

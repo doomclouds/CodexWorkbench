@@ -39,53 +39,47 @@ function readIdentifier(id: string, name: string): string {
   return id;
 }
 
-function readIdentifiers(ids: readonly string[], name: string): readonly string[] {
+function readIdentifiers(ids: readonly string[], name: string) {
   const distinct = new Set(ids);
   if (distinct.size !== ids.length) {
     throw new Error('建议服务返回了重复的' + name + '。');
   }
 
-  return ids.map((id) => readIdentifier(id, name));
+  for (const id of distinct) {
+    readIdentifier(id, name);
+  }
+
+  return distinct;
 }
 
 function readSuggestion(value: WireSuggestion): BoardSuggestion {
-  const {
-    proposalId,
-    sourceId,
-    observation,
-    proposalVersion,
-    expiresAtMillis,
-    options,
-    acceptedOptionId,
-    acceptedBoardRevision,
-    activeOptionIds,
-    rejected,
-  } = value;
   const optionIds = readIdentifiers(
-    options.map(({ optionId }) => optionId),
+    value.options.map(({ optionId }) => optionId),
     '方案 ID',
   );
 
-  const active = readIdentifiers(activeOptionIds, '已应用方案 ID');
-  if (active.some((optionId) => !optionIds.includes(optionId))) {
-    throw new Error('建议服务返回的应用状态与方案不匹配。');
+  const active = readIdentifiers(value.activeOptionIds, '已应用方案 ID');
+  for (const optionId of active) {
+    if (!optionIds.has(optionId)) {
+      throw new Error('建议服务返回的应用状态与方案不匹配。');
+    }
   }
 
   return {
-    proposalId: readIdentifier(proposalId, '建议 ID'),
-    sourceId: readIdentifier(sourceId, '来源 ID'),
-    observation,
-    proposalVersion: required(proposalVersion, '建议版次'),
-    expiresAtMillis,
-    options: options.map(({ optionId, label, description }) => ({
+    proposalId: readIdentifier(value.proposalId, '建议 ID'),
+    sourceId: readIdentifier(value.sourceId, '来源 ID'),
+    observation: value.observation,
+    proposalVersion: required(value.proposalVersion, '建议版次'),
+    expiresAtMillis: value.expiresAtMillis,
+    options: value.options.map(({ optionId, label, description }) => ({
       optionId,
       label: readIdentifier(label, '方案名称'),
       description,
     })),
-    rejected,
-    acceptedOptionId,
-    acceptedBoardRevision,
-    activeOptionIds: active,
+    rejected: value.rejected,
+    acceptedOptionId: value.acceptedOptionId,
+    acceptedBoardRevision: value.acceptedBoardRevision,
+    activeOptionIds: [...active],
   };
 }
 
@@ -112,48 +106,40 @@ function readSource(
   command: ReviewSourceCommand,
 ): BoardReviewSource {
   const value = required(source, '冻结来源');
-  const {
-    sourceId,
-    boardId,
-    capturedBoardRevision,
-    targetsBoardRevision,
-    objectIds,
-    feedbackThreadId,
-  } = value;
-
-  if (boardId !== command.boardId) {
+  if (value.boardId !== command.boardId) {
     throw new Error('冻结来源与当前白板不匹配。');
   }
 
-  const ids = readIdentifiers(objectIds, '来源对象 ID');
+  const ids = readIdentifiers(value.objectIds, '来源对象 ID');
   const targets = value.targets.map(readTarget);
   const targetIds = readIdentifiers(
     targets.map(({ objectId }) => objectId),
     '目标 ID',
   );
-  const frozenIds = new Set(ids);
-  if (targetIds.length !== ids.length || targetIds.some((id) => !frozenIds.has(id))) {
+
+  if (targetIds.size !== ids.size || targets.some(({ objectId }) => !ids.has(objectId))) {
     throw new Error('冻结来源的目标超出了明确指定的对象。');
   }
 
-  if (command.origin.kind === 'selection') {
-    const selected = new Set(command.origin.objectIds);
-    if (ids.length !== selected.size || ids.some((id) => !selected.has(id))) {
+  const { origin } = command;
+  if (origin.kind === 'selection') {
+    const selected = new Set(origin.objectIds);
+    if (ids.size !== selected.size || value.objectIds.some((id) => !selected.has(id))) {
       throw new Error('冻结来源与原选区不匹配。');
     }
   }
-  if (command.origin.kind === 'feedback' && feedbackThreadId !== command.origin.threadId) {
+  if (origin.kind === 'feedback' && value.feedbackThreadId !== origin.threadId) {
     throw new Error('冻结来源与原批注不匹配。');
   }
 
   return {
-    boardId,
-    sourceId: readIdentifier(sourceId, '来源 ID'),
-    capturedBoardRevision: required(capturedBoardRevision, '冻结版次'),
-    targetsBoardRevision: required(targetsBoardRevision, '目标冻结版次'),
+    boardId: value.boardId,
+    sourceId: readIdentifier(value.sourceId, '来源 ID'),
+    capturedBoardRevision: required(value.capturedBoardRevision, '冻结版次'),
+    targetsBoardRevision: required(value.targetsBoardRevision, '目标冻结版次'),
     targets,
-    objectIds: ids,
-    feedbackThreadId,
+    objectIds: [...ids],
+    feedbackThreadId: value.feedbackThreadId,
   };
 }
 

@@ -163,13 +163,10 @@ function toManageOperation(operation: ManageBoardRequest['operation']): ManageOp
   }
 }
 
-export const boardCreateRoutePath =
-  '/' + BoardCatalogService.typeName + '/' + BoardCatalogService.method.createBoard.name;
-
 export function createCatalogRoutes(
   application: CatalogApplication,
-  changes?: CatalogChangeEvents,
-  readPreviews?: CatalogWorkbookPreviewReader,
+  changes: CatalogChangeEvents,
+  readPreviews: CatalogWorkbookPreviewReader,
 ): readonly RouteEntry[] {
   const {
     listBoards,
@@ -195,7 +192,7 @@ export function createCatalogRoutes(
       return {
         boards: result.boards.map(toBoardSummary),
         nextCursor: result.nextCursor,
-        catalogCursor: changes?.cursor,
+        catalogCursor: changes.cursor,
       };
     }),
     unaryRoute(listTrashedBoards, (actor, request) => {
@@ -232,7 +229,7 @@ export function createCatalogRoutes(
           trashedAtMillis: work.trashedAtMillis,
         })),
         nextCursor: result.nextCursor,
-        catalogCursor: changes?.cursor,
+        catalogCursor: changes.cursor,
       };
     }),
     unaryRoute(listWorkTags, (actor, { projectId, workKind, workId, pageSize, offset }) => {

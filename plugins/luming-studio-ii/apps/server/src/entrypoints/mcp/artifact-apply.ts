@@ -4,12 +4,12 @@ import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contrac
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import { readModelBytes } from './model-tool.js';
+import { agentIdentifier as identifier } from './artifact-tool-input.js';
+import { readModelBytes, reportedFailure } from './model-tool.js';
 
 const { applyAgentBoardEdit, getAgentBoardEditReceipt } = BoardAgentWriteService.method;
 const maximumRequestBytes = 256 * 1024;
 const maximumReceiptBytes = 2 * 1024 * 1024;
-const identifier = z.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
 const operation = z.union([
   z.strictObject({ geometry: z.record(z.string(), z.unknown()) }),
   z.strictObject({ content: z.record(z.string(), z.unknown()) }),
@@ -145,20 +145,7 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
           isError: !ok,
         };
       } catch (error) {
-        if (!(error instanceof BridgeError)) {
-          onError(error);
-        }
-
-        const failure =
-          error instanceof BridgeError
-            ? error
-            : new BridgeError('UNAVAILABLE', '写入结果待核对，请以相同命令 ID 重送原请求。');
-
-        return {
-          content: [],
-          structuredContent: { ok: false, error: { code: failure.code, message: failure.message } },
-          isError: true,
-        };
+        return reportedFailure(error, onError, '写入结果待核对，请以相同命令 ID 重送原请求。');
       }
     },
   );

@@ -885,6 +885,19 @@ describe('inline rich text editing', () => {
     await format(state.ref, 'link', '');
     expect(state.value()).toBe('Hello world');
   });
+  it('updates a link across styled runs without changing the same link on the next line', async () => {
+    const url = 'https://example.com/old';
+    const state = await mount('[one **two** three](' + url + ')\n[four](' + url + ')');
+    const bold = editor().querySelector('strong')?.firstChild;
+    if (!(bold instanceof Text)) {
+      throw new Error('Missing styled link text');
+    }
+
+    await select(bold, 1, bold, 1);
+    await format(state.ref, 'link', 'https://example.com/new');
+    expect(state.value()).toBe('[one **two** three](https://example.com/new)\n[four](' + url + ')');
+  });
+
   it('creates unordered and ordered lists for selected lines with Tab indentation and real digit-code shortcuts', async () => {
     const state = await mount('First\nSecond');
     const nodes = texts();

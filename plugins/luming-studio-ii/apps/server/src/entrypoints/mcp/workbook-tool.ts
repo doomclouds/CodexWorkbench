@@ -14,15 +14,16 @@ import {
 import { panelMaximumResponseBytes } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
+import {
+  action,
+  actionNames,
+  artifactIdentifier,
+  artifactVersion,
+  modelVersion,
+} from './artifact-tool-input.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import {
-  type ModelRequest,
-  dataTool,
-  parseOperation,
-  type ModelToolOptions,
-} from './model-tool.js';
+import { type ModelRequest, dataTool, operationTool, type ModelToolOptions } from './model-tool.js';
 import { bounds, workbookAddress } from './workbook-tool-address.js';
 import { batchMessage, workbookBatchEdits } from './workbook-tool-batch.js';
 import { sheetPresentation } from './workbook-tool-presentation.js';
@@ -56,35 +57,24 @@ const findFields = {
   pageSize: z.number().int().min(1).max(100).optional(),
   cursor: z.string().max(120).optional(),
 };
+const readTarget = { ...workbookIdentity, revision };
+const sheetId = rangeFields.sheetId.optional();
+const readOperations = z.discriminatedUnion('action', [
+  action('info', readTarget),
+  action('range', { ...readTarget, ...rangeFields, ...addressRead }),
+  action('find', { ...readTarget, sheetId, address: addressRead.address, ...findFields }),
+  action('note', { ...workbookIdentity, noteId: artifactIdentifier }),
+]);
 const readSchema = z.strictObject({
-  action: z.enum(['info', 'range', 'find', 'note']),
+  action: actionNames(readOperations),
   ...workbookIdentity,
   noteId: artifactIdentifier.optional(),
   revision,
   ...rangeFields,
   ...addressRead,
   ...z.object(findFields).partial().shape,
-  sheetId: rangeFields.sheetId.optional(),
+  sheetId,
 });
-const readOperations = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('info'), ...workbookIdentity, revision }),
-  z.strictObject({ action: z.literal('note'), ...workbookIdentity, noteId: artifactIdentifier }),
-  z.strictObject({
-    action: z.literal('find'),
-    ...workbookIdentity,
-    revision,
-    sheetId: artifactIdentifier.optional(),
-    address: workbookAddress.optional(),
-    ...findFields,
-  }),
-  z.strictObject({
-    action: z.literal('range'),
-    ...workbookIdentity,
-    revision,
-    ...rangeFields,
-    ...addressRead,
-  }),
-]);
 
 const title = z.string().trim().min(1).max(200);
 const sheetName = z.string().trim().min(1).max(31);
@@ -107,17 +97,18 @@ const createFields = {
 const command = { commandId: artifactIdentifier };
 const update = { ...command, ...workbookIdentity, expectedRevision: artifactVersion };
 const updateSheet = { ...update, sheetId: artifactIdentifier };
+const writeOperations = z.discriminatedUnion('action', [
+  action('create', { ...command, ...createFields }),
+  action('set_cells', { ...updateSheet, cells }),
+  action('apply_batch', { ...update, edits: workbookBatchEdits }),
+  action('add_sheet', { ...update, sheet }),
+  action('append_rows', { ...updateSheet, rows: rows.min(1) }),
+  action('append_columns', { ...updateSheet, columnNames: columnNames.min(1) }),
+  action('rename_column', { ...updateSheet, columnId: artifactIdentifier, name: title }),
+  action('rename_sheet', { ...updateSheet, name: sheetName }),
+]);
 const writeSchema = z.strictObject({
-  action: z.enum([
-    'create',
-    'set_cells',
-    'apply_batch',
-    'add_sheet',
-    'append_rows',
-    'append_columns',
-    'rename_column',
-    'rename_sheet',
-  ]),
+  action: actionNames(writeOperations),
   ...command,
   ...createFields,
   title: title.optional(),
@@ -132,25 +123,6 @@ const writeSchema = z.strictObject({
   rows: rows.optional(),
   columnNames: columnNames.optional(),
 });
-const writeOperations = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('create'), ...command, ...createFields }),
-  z.strictObject({ action: z.literal('set_cells'), ...updateSheet, cells }),
-  z.strictObject({ action: z.literal('apply_batch'), ...update, edits: workbookBatchEdits }),
-  z.strictObject({ action: z.literal('add_sheet'), ...update, sheet }),
-  z.strictObject({ action: z.literal('append_rows'), ...updateSheet, rows: rows.min(1) }),
-  z.strictObject({
-    action: z.literal('append_columns'),
-    ...updateSheet,
-    columnNames: columnNames.min(1),
-  }),
-  z.strictObject({
-    action: z.literal('rename_column'),
-    ...updateSheet,
-    columnId: artifactIdentifier,
-    name: title,
-  }),
-  z.strictObject({ action: z.literal('rename_sheet'), ...updateSheet, name: sheetName }),
-]);
 
 type ReadInput = z.infer<typeof readOperations>;
 type WriteInput = z.infer<typeof writeOperations>;
@@ -522,15 +494,12 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, (args, client) => {
-      const request = parseOperation(
-        readOperations,
-        args,
-        '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
-      );
-
-      return readWorkbook(request, client);
-    }),
+    operationTool(
+      options,
+      readOperations,
+      '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
+      readWorkbook,
+    ),
   );
   server.registerTool(
     'workbook_manage',
@@ -541,14 +510,11 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (args, client) => {
-      const request = parseOperation(
-        writeOperations,
-        args,
-        '请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。',
-      );
-
-      return writeWorkbook(request, client);
-    }),
+    operationTool(
+      options,
+      writeOperations,
+      '请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。',
+      writeWorkbook,
+    ),
   );
 }

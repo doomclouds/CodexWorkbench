@@ -1,6 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { z } from 'zod';
 import { Buffer } from 'node:buffer';
 import { registerAgentActivity } from './agent-activity.js';
 import { createAgentReceiptLookup, registerArtifactApply } from './artifact-apply.js';
@@ -15,8 +14,7 @@ import { registerFolderList } from './catalog/folder-list.js';
 import { registerFolderManage } from './catalog/folder-manage.js';
 import { registerProjectCatalog } from './catalog/project.js';
 import { registerTagManage } from './catalog/tag-manage.js';
-import { suggestionOptions } from './artifact-feedback-input.js';
-import { studioId } from './artifact-tool-input.js';
+import { suggestionSchema, type SubmitSuggestion } from './artifact-feedback-input.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactExportTool } from './artifact-export-tool.js';
 import { registerArtifactFeedbackTool } from './artifact-feedback-tool.js';
@@ -29,7 +27,7 @@ import { studioMcpIcon } from './branding.js';
 import { createAppBridge, type AppBridgeOptions } from './bridge.js';
 import type { LocalRequest } from './local-request.js';
 import { BridgeError } from './errors.js';
-import { modelTool, success, type ModelToolOptions } from './model-tool.js';
+import { modelTool, success, reportedFailure, type ModelToolOptions } from './model-tool.js';
 import { bridgeSchema, openSchema } from './schema.js';
 
 export type { AppBridgeOptions } from './bridge.js';
@@ -42,20 +40,6 @@ const appMimeType = 'text/html;profile=mcp-app';
 const appTitle = '鹿鸣 · Luming Studio II';
 const name = 'luming-studio-ii';
 const maxAgentSuggestionBytes = 128 * 1024;
-
-const suggestionSchema = z
-  .object({
-    boardId: studioId,
-    sourceId: studioId,
-    commandId: studioId,
-    observation: z.string().trim().min(1).max(2000),
-    options: suggestionOptions(studioId),
-  })
-  .strict();
-
-type SuggestionInput = z.infer<typeof suggestionSchema>;
-type SuggestionResult = { readonly ok: boolean } & Readonly<Record<string, unknown>>;
-type SubmitSuggestion = (input: SuggestionInput, signal: AbortSignal) => Promise<SuggestionResult>;
 
 type AgentDispatch = (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
 type AgentRequest = (
@@ -77,15 +61,7 @@ interface StudioMcpOptions extends AppBridgeOptions, ModelToolOptions {
 }
 
 function appError(error: unknown, report: StudioMcpOptions['onError']) {
-  const known = error instanceof BridgeError;
-  if (!known) {
-    report(error);
-  }
-  const { code, message } = known
-    ? error
-    : { code: 'UNAVAILABLE', message: '本机白板服务暂时不可用，请重新连接。' };
-
-  return { isError: true, content: [], structuredContent: { ok: false, error: { code, message } } };
+  return reportedFailure(error, report, '本机白板服务暂时不可用，请重新连接。');
 }
 
 function registerSuggestions(server: McpServer, options: StudioMcpOptions): void {
@@ -146,13 +122,14 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   );
   const agentId = usesAgentIdentity ? 'agent-' + allocateId() : undefined;
   const agentActivity =
-    dispatchAgentActivity &&
-    registerAgentActivity(server, {
-      allocateId,
-      agentId,
-      dispatch: dispatchAgentActivity,
-      reportError: onError,
-    });
+    dispatchAgentActivity && agentId !== undefined
+      ? registerAgentActivity(server, {
+          allocateId,
+          agentId,
+          dispatch: dispatchAgentActivity,
+          reportError: onError,
+        })
+      : undefined;
 
   server.registerTool(
     'studio_open',
@@ -232,12 +209,17 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   const lookupReceipt =
     agentId && dispatchAgentReceipt && createAgentReceiptLookup(agentId, dispatchAgentReceipt);
   registerArtifactRead(server, readOptions, lookupReceipt || undefined);
-  const dispatchCreateBoard =
-    agentId && dispatchAgentCreateBoard
-      ? (request: LocalRequest, signal: AbortSignal) =>
-          dispatchAgentCreateBoard(agentId, request, signal)
+  function forAgent(send: AgentRequest | undefined) {
+    return agentId && send
+      ? (request: LocalRequest, signal: AbortSignal) => send(agentId, request, signal)
       : undefined;
-  const toolOptions = { ...options, agentId, dispatchCreateBoard };
+  }
+  const toolOptions = {
+    ...options,
+    agentId,
+    dispatchCreateBoard: forAgent(dispatchAgentCreateBoard),
+    dispatchFeedback: forAgent(dispatchAgentFeedback),
+  };
   registerArtifactManageTool(server, toolOptions);
   registerArtifactFeedbackTool(server, toolOptions);
   registerArtifactShareTool(server, toolOptions);

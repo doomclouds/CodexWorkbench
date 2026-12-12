@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type Ref,
 } from 'react';
 import type {
   BoardHistoryPage,
@@ -134,224 +133,6 @@ async function retainedChanges(
   return before && after
     ? { previousRevision: earlier, changes: historyChanges(before, after) }
     : undefined;
-}
-
-function ChangeRows({
-  retained,
-  visible,
-  onMore,
-  onInspect,
-}: {
-  readonly retained: RetainedChanges;
-  readonly visible: number;
-  readonly onMore: () => void;
-  readonly onInspect: (change: HistoryChange, previousRevision: bigint) => void;
-}) {
-  const { changes, previousRevision } = retained;
-  if (!changes.length) {
-    return <p className="whiteboard-history__note">此版没有保留的对象变化。</p>;
-  }
-
-  return (
-    <>
-      {changes.slice(0, visible).map((change) => (
-        <div className="whiteboard-history__change" key={change.id}>
-          <span data-kind={changeKind(change)}>{changeKind(change)}</span>
-          <span title={changeLabel(change)}>{changeLabel(change)}</span>
-          <button
-            type="button"
-            data-history-change={change.id}
-            className="whiteboard-history__link"
-            onClick={() => onInspect(change, previousRevision)}
-          >
-            看改动
-          </button>
-        </div>
-      ))}
-      {visible < changes.length && (
-        <button type="button" className="whiteboard-history__link" onClick={onMore}>
-          显示更多改动
-        </button>
-      )}
-    </>
-  );
-}
-
-function RecordChanges({
-  state,
-  visible,
-  onMore,
-  onRetry,
-  onInspect,
-}: {
-  readonly state?: ChangesState;
-  readonly visible: number;
-  readonly onMore: () => void;
-  readonly onRetry: () => void;
-  readonly onInspect: (change: HistoryChange, previousRevision: bigint) => void;
-}) {
-  switch (state?.kind) {
-    case 'creation':
-      return <p className="whiteboard-history__note">此时段没有保留的内容变化。</p>;
-    case 'loading':
-      return <StatusText message="正在加载改动…" announcement="polite" busy />;
-    case 'error':
-      return (
-        <div className="whiteboard-history__load-error">
-          <StatusText message={state.message} tone="error" announcement="polite" />
-          <button type="button" className="whiteboard-history__link" onClick={onRetry}>
-            重试
-          </button>
-        </div>
-      );
-    case 'unavailable':
-      return <p className="whiteboard-history__note">此前版次不可用，无法查看相邻改动。</p>;
-    case 'ready':
-      return (
-        <ChangeRows retained={state} visible={visible} onMore={onMore} onInspect={onInspect} />
-      );
-    case undefined:
-      return null;
-  }
-}
-
-function HistoryPanelHeading({
-  closeRef,
-  loading,
-  busy,
-  previewing,
-  onClose,
-  onRefresh,
-  onReturnToCurrent,
-}: {
-  readonly closeRef: Ref<HTMLButtonElement>;
-  readonly loading: boolean;
-  readonly busy: boolean;
-  readonly previewing: boolean;
-  readonly onClose: () => void;
-  readonly onRefresh: () => void;
-  readonly onReturnToCurrent: () => void;
-}) {
-  return (
-    <>
-      <header className="whiteboard-history__heading">
-        <h2>版本历史</h2>
-        <button
-          type="button"
-          ref={closeRef}
-          className="whiteboard-history__icon"
-          aria-label="关闭版本历史"
-          title="关闭版本历史"
-          onClick={onClose}
-        >
-          <X size={18} />
-        </button>
-      </header>
-      <div className="whiteboard-history__tools">
-        <span>每次修改都留下记录</span>
-        <button
-          type="button"
-          className="whiteboard-history__link"
-          disabled={loading || busy}
-          onClick={onRefresh}
-        >
-          <RefreshCw size={13} className={loading ? 'whiteboard-history__spin' : undefined} />
-          刷新
-        </button>
-      </div>
-      {previewing && (
-        <div className="whiteboard-history__return">
-          <Button label="返回当前版本" onActivate={onReturnToCurrent} />
-        </div>
-      )}
-    </>
-  );
-}
-
-function VersionListStatus({
-  state,
-  empty,
-  previewError,
-  loadingRevision,
-}: {
-  readonly state: VersionListState;
-  readonly empty: boolean;
-  readonly previewError?: string;
-  readonly loadingRevision?: bigint;
-}) {
-  return (
-    <>
-      {state.kind === 'error' && state.before === undefined && (
-        <StatusText message={state.message} tone="error" announcement="polite" />
-      )}
-      {previewError && <StatusText message={previewError} tone="error" announcement="polite" />}
-      {loadingRevision !== undefined && (
-        <StatusText message={'正在打开版本 ' + loadingRevision + '…'} announcement="polite" busy />
-      )}
-      {empty && state.kind === 'loading' && (
-        <div className="whiteboard-history__empty" role="status">
-          <Loader2 size={22} className="whiteboard-history__spin" />
-          <span>正在加载历史记录…</span>
-        </div>
-      )}
-      {empty && state.kind === 'ready' && (
-        <div className="whiteboard-history__empty">
-          <Clock3 size={25} />
-          <span>还没有历史记录</span>
-        </div>
-      )}
-    </>
-  );
-}
-
-function OlderVersionsFooter({
-  state,
-  cursor,
-  busy,
-  buttonRef,
-  onLoad,
-}: {
-  readonly state: VersionListState;
-  readonly cursor?: bigint;
-  readonly busy: boolean;
-  readonly buttonRef: Ref<HTMLButtonElement>;
-  readonly onLoad: (before: bigint) => void;
-}) {
-  if (cursor === undefined) {
-    return null;
-  }
-
-  const unavailable = busy || state.kind === 'loading';
-  const loadingOlder = state.kind === 'loading' && state.before !== undefined;
-  const error = state.kind === 'error' && state.before !== undefined ? state.message : undefined;
-  const action = error ? '重试加载更早版本' : '加载更早版本';
-
-  function handleLoad() {
-    if (!unavailable && cursor !== undefined) {
-      onLoad(cursor);
-    }
-  }
-
-  return (
-    <footer className="whiteboard-history__footer">
-      {error && <StatusText message={error} tone="error" announcement="polite" />}
-      <button
-        type="button"
-        ref={buttonRef}
-        className="whiteboard-history__older"
-        aria-busy={loadingOlder || undefined}
-        aria-disabled={unavailable || undefined}
-        onClick={handleLoad}
-      >
-        {loadingOlder ? (
-          <Loader2 size={14} className="whiteboard-history__spin" aria-hidden="true" />
-        ) : (
-          <ChevronDown size={14} aria-hidden="true" />
-        )}
-        {loadingOlder ? '正在加载更早版本…' : action}
-      </button>
-    </footer>
-  );
 }
 
 export function VersionHistoryPanel({
@@ -581,6 +362,182 @@ export function VersionHistoryPanel({
   const cursor = page?.nextBeforeRevision;
   const versions = page?.versions ?? noVersions;
 
+  function renderHeading() {
+    const loading = versionList.kind === 'loading';
+    return (
+      <>
+        <header className="whiteboard-history__heading">
+          <h2>版本历史</h2>
+          <button
+            type="button"
+            ref={closeButton}
+            className="whiteboard-history__icon"
+            aria-label="关闭版本历史"
+            title="关闭版本历史"
+            onClick={handleClose}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div className="whiteboard-history__tools">
+          <span>每次修改都留下记录</span>
+          <button
+            type="button"
+            className="whiteboard-history__link"
+            disabled={loading || busy}
+            onClick={() => handleLoadPage()}
+          >
+            <RefreshCw size={13} className={loading ? 'whiteboard-history__spin' : undefined} />
+            刷新
+          </button>
+        </div>
+        {previewRevision !== undefined && (
+          <div className="whiteboard-history__return">
+            <Button label="返回当前版本" onActivate={handleReturnToCurrent} />
+          </div>
+        )}
+      </>
+    );
+  }
+
+  function renderListStatus() {
+    const empty = versions.length === 0;
+    return (
+      <>
+        {versionList.kind === 'error' && versionList.before === undefined && (
+          <StatusText message={versionList.message} tone="error" announcement="polite" />
+        )}
+        {previewError && <StatusText message={previewError} tone="error" announcement="polite" />}
+        {loadingRevision !== undefined && (
+          <StatusText
+            message={'正在打开版本 ' + loadingRevision + '…'}
+            announcement="polite"
+            busy
+          />
+        )}
+        {empty && versionList.kind === 'loading' && (
+          <div className="whiteboard-history__empty" role="status">
+            <Loader2 size={22} className="whiteboard-history__spin" />
+            <span>正在加载历史记录…</span>
+          </div>
+        )}
+        {empty && versionList.kind === 'ready' && (
+          <div className="whiteboard-history__empty">
+            <Clock3 size={25} />
+            <span>还没有历史记录</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  function renderFooter() {
+    if (cursor === undefined) {
+      return null;
+    }
+
+    const unavailable = busy || versionList.kind === 'loading';
+    const loadingOlder = versionList.kind === 'loading' && versionList.before !== undefined;
+    const error =
+      versionList.kind === 'error' && versionList.before !== undefined
+        ? versionList.message
+        : undefined;
+    const action = error ? '重试加载更早版本' : '加载更早版本';
+
+    function handleLoad() {
+      if (!unavailable) {
+        handleLoadPage(cursor);
+      }
+    }
+
+    return (
+      <footer className="whiteboard-history__footer">
+        {error && <StatusText message={error} tone="error" announcement="polite" />}
+        <button
+          type="button"
+          ref={olderButton}
+          className="whiteboard-history__older"
+          aria-busy={loadingOlder || undefined}
+          aria-disabled={unavailable || undefined}
+          onClick={handleLoad}
+        >
+          {loadingOlder ? (
+            <Loader2 size={14} className="whiteboard-history__spin" aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} aria-hidden="true" />
+          )}
+          {loadingOlder ? '正在加载更早版本…' : action}
+        </button>
+      </footer>
+    );
+  }
+
+  function renderChanges(entry: BoardHistoryVersion) {
+    const state = changes;
+    switch (state?.kind) {
+      case undefined:
+        return null;
+      case 'creation':
+        return <p className="whiteboard-history__note">此时段没有保留的内容变化。</p>;
+      case 'loading':
+        return <StatusText message="正在加载改动…" announcement="polite" busy />;
+      case 'error':
+        return (
+          <div className="whiteboard-history__load-error">
+            <StatusText message={state.message} tone="error" announcement="polite" />
+            <button
+              type="button"
+              className="whiteboard-history__link"
+              onClick={() => loadChanges(entry)}
+            >
+              重试
+            </button>
+          </div>
+        );
+      case 'unavailable':
+        return <p className="whiteboard-history__note">此前版次不可用，无法查看相邻改动。</p>;
+      case 'ready':
+        return renderChangesList(entry, state);
+    }
+  }
+
+  function renderChangesList(entry: BoardHistoryVersion, state: RetainedChanges) {
+    if (!state.changes.length) {
+      return <p className="whiteboard-history__note">此版没有保留的对象变化。</p>;
+    }
+
+    return (
+      <>
+        {state.changes.slice(0, visibleChanges).map((change) => (
+          <div className="whiteboard-history__change" key={change.id}>
+            <span data-kind={changeKind(change)}>{changeKind(change)}</span>
+            <span title={changeLabel(change)}>{changeLabel(change)}</span>
+            <button
+              type="button"
+              data-history-change={change.id}
+              className="whiteboard-history__link"
+              onClick={() => {
+                recordsScroll.current = panel.current?.scrollTop ?? 0;
+                setInspection({ entry, previousRevision: state.previousRevision, change });
+              }}
+            >
+              看改动
+            </button>
+          </div>
+        ))}
+        {visibleChanges < state.changes.length && (
+          <button
+            type="button"
+            className="whiteboard-history__link"
+            onClick={() => setVisibleChanges((count) => count + changePageSize)}
+          >
+            显示更多改动
+          </button>
+        )}
+      </>
+    );
+  }
+
   function renderRecord(entry: BoardHistoryVersion) {
     const isCurrent = entry.revision === current;
     const previewed = entry.revision === previewRevision;
@@ -595,16 +552,7 @@ export function VersionHistoryPanel({
         onToggle={() => handleToggleRecord(entry)}
         controls={
           <>
-            <RecordChanges
-              state={changes}
-              visible={visibleChanges}
-              onMore={() => setVisibleChanges((count) => count + changePageSize)}
-              onRetry={() => loadChanges(entry)}
-              onInspect={(change, previousRevision) => {
-                recordsScroll.current = panel.current?.scrollTop ?? 0;
-                setInspection({ entry, previousRevision, change });
-              }}
-            />
+            {entry.revision === expanded && renderChanges(entry)}
             <div className="whiteboard-history__version-actions">
               <small>版本 {entry.revision.toString()}</small>
               {!isCurrent && (
@@ -687,35 +635,16 @@ export function VersionHistoryPanel({
           </>
         ) : (
           <>
-            <HistoryPanelHeading
-              closeRef={closeButton}
-              loading={versionList.kind === 'loading'}
-              busy={busy}
-              previewing={previewRevision !== undefined}
-              onClose={handleClose}
-              onRefresh={() => handleLoadPage()}
-              onReturnToCurrent={handleReturnToCurrent}
-            />
+            {renderHeading()}
             {recovery}
-            <VersionListStatus
-              state={versionList}
-              empty={versions.length === 0}
-              previewError={previewError}
-              loadingRevision={loadingRevision}
-            />
+            {renderListStatus()}
             {groupHistoryByDate(versions).map(({ key, label, entries }) => (
               <section className="whiteboard-history__group" key={key} aria-label={label}>
                 <h3>{label}</h3>
                 {entries.map(renderRecord)}
               </section>
             ))}
-            <OlderVersionsFooter
-              state={versionList}
-              cursor={cursor}
-              busy={busy}
-              buttonRef={olderButton}
-              onLoad={handleLoadPage}
-            />
+            {renderFooter()}
           </>
         )}
       </section>

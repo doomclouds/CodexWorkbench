@@ -108,11 +108,10 @@ function connectNavigation(root: HTMLDivElement) {
     available = actions.filter((action) => isAvailable(action, records));
     const active = document.activeElement;
     const current = available.find((action) => action === active);
-    const previousStillAvailable = previous && available.includes(previous);
     const slot = previous ? actions.indexOf(previous) : 0;
     const next = Math.max(0, slot === -1 ? previousIndex : slot);
     const fallback = actions.slice(next).find((action) => available.includes(action));
-    stop = current ?? (previousStillAvailable ? previous : (fallback ?? available.at(-1)));
+    stop = current ?? fallback ?? available.at(-1);
 
     for (const [element, record] of records) {
       const value = element === stop ? '0' : '-1';
@@ -170,9 +169,7 @@ function connectNavigation(root: HTMLDivElement) {
   }
 
   function dispose() {
-    for (const [element, record] of records) {
-      restoreTabIndex(element, record);
-    }
+    updateRecords([], records);
   }
 
   return { sync, focus, blur, move, dispose };
@@ -228,14 +225,6 @@ export function Toolbar({ label, orientation = 'horizontal', children }: Toolbar
     };
   }, []);
 
-  function handleFocus(event: FocusEvent<HTMLDivElement>) {
-    navigation.current?.focus(event.target);
-  }
-
-  function handleBlur(event: FocusEvent<HTMLDivElement>) {
-    navigation.current?.blur(event);
-  }
-
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const modified = [event.altKey, event.ctrlKey, event.metaKey, event.shiftKey].some(Boolean);
     if (event.defaultPrevented || event.nativeEvent.isComposing || modified) {
@@ -255,8 +244,8 @@ export function Toolbar({ label, orientation = 'horizontal', children }: Toolbar
       aria-label={label}
       aria-orientation={orientation}
       tabIndex={-1}
-      onFocus={handleFocus}
-      onBlur={handleBlur}
+      onFocus={(event) => navigation.current?.focus(event.target)}
+      onBlur={(event) => navigation.current?.blur(event)}
       onKeyDown={handleKeyDown}
     >
       {children}

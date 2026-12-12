@@ -9,7 +9,7 @@ import { decodeBoardCustomColors } from './board-custom-colors.js';
 import {
   readRetiredVersionIds,
   readVersionObjects,
-  readVersionPayloads,
+  readPayloads,
 } from './board-history-storage.js';
 import { decodeReceiptObject } from './board-object-storage.js';
 import { detachRetiredObjects, isRetiredObject } from './retired-objects.js';
@@ -98,11 +98,11 @@ function readReceiptDetails(
 
   const available = hasVersion(connection, boardId, revision);
   const found = available
-    ? readVersionPayloads(
+    ? readPayloads(
         connection,
         boardId,
-        revision,
         references.map(({ objectId }) => objectId),
+        revision,
       )
     : readMatchingCurrentPayloads(connection, boardId, references);
   const byId = new Map(found.map((payload) => [payload.objectId, payload]));

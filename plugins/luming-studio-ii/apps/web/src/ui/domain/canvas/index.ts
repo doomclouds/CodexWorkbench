@@ -39,7 +39,6 @@ export type {
   CanvasObjectHitContext,
   CanvasObjectIntent,
   CanvasObjectKind,
-  CanvasObjectNavigation,
   CanvasObjectOperation,
   CanvasObjectPayload,
   CanvasObjectReceipt,

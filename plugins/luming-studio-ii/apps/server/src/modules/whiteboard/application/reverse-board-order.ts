@@ -38,28 +38,39 @@ function reverseExplicitOrder({ current, desired, expected = [], existing }: Ord
 }
 
 function reinsertRestoredObjects({ current, desired, existing }: OrderChange) {
-  const live = new Set(current);
-  const restored = new Map<string | undefined, string[]>();
-  let anchor: string | undefined;
-  for (const id of desired) {
-    if (!existing.has(id)) {
-      continue;
-    }
+  return restoreMissingLayers(
+    current.filter((id) => existing.has(id)),
+    desired.filter((id) => existing.has(id)),
+    (id) => id,
+  );
+}
 
+export function restoreMissingLayers<T>(
+  current: readonly T[],
+  desired: readonly T[],
+  key: (item: T) => string,
+): T[] {
+  const live = new Set(current.map(key));
+  const restored = new Map<string | undefined, T[]>();
+  let anchor: string | undefined;
+  for (const item of desired) {
+    const id = key(item);
     if (live.has(id)) {
       anchor = id;
       continue;
     }
 
     const related = restored.get(anchor) ?? [];
-    related.push(id);
+    related.push(item);
     restored.set(anchor, related);
   }
 
-  return [
-    ...(restored.get(undefined) ?? []),
-    ...current.filter((id) => existing.has(id)).flatMap((id) => [id, ...(restored.get(id) ?? [])]),
-  ];
+  const result = restored.get(undefined) ?? [];
+  for (const item of current) {
+    result.push(item, ...(restored.get(key(item)) ?? []));
+  }
+
+  return result;
 }
 
 export function planReverseOrder(change: OrderChange) {

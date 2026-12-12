@@ -8,18 +8,20 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BridgeError, invalidArgument, tooLarge } from './errors.js';
+import {
+  action,
+  actionNames,
+  boardBounds as bounds,
+  studioId as boardId,
+  agentIdentifier as identifier,
+} from './artifact-tool-input.js';
+import { success, failure, reportedFailure, parseOperation } from './model-tool.js';
+import { BridgeError, tooLarge } from './errors.js';
 
 const rpc = BoardRoomService.method.changeAgentActivity;
 const maximumBytes = 32 * 1024;
 const cleanupMillis = 2_000;
-const coordinateLimit = 10_000_000;
-const boardId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-const identifier = z.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
-const coordinates = z.number().min(-coordinateLimit).max(coordinateLimit);
-const length = z.number().positive().max(coordinateLimit);
 const objectIds = z.array(identifier).max(32);
-const bounds = z.strictObject({ x: coordinates, y: coordinates, width: length, height: length });
 const scope = z.union([
   z.strictObject({ objectIds: objectIds.min(1) }),
   z.strictObject({ bounds }),
@@ -33,15 +35,15 @@ const begin = {
 };
 const update = { generation: identifier, phase, activeObjectIds: objectIds };
 const operations = z.discriminatedUnion('action', [
-  z.strictObject({ ...task, action: z.literal('begin'), ...begin }),
-  z.strictObject({ ...task, action: z.literal('update'), ...update }),
-  z.strictObject({ ...task, action: z.literal('end'), generation: identifier }),
-  z.strictObject({ ...task, action: z.literal('status') }),
+  action('begin', { ...task, ...begin }),
+  action('update', { ...task, ...update }),
+  action('end', { ...task, generation: identifier }),
+  action('status', task),
 ]);
 const inputSchema = z.strictObject({
   boardId: boardId.describe('目标白板 ID'),
   taskId: identifier.describe('当前 Agent 内稳定的任务 ID'),
-  action: z.enum(['begin', 'update', 'end', 'status']),
+  action: actionNames(operations),
   scope: scope.optional().describe('begin 必填。对象 ID 与世界坐标矩形二选一'),
   label: begin.label.describe('begin 的任务名称'),
   previousGeneration: begin.previousGeneration.describe('同一任务重开时携带上一代'),
@@ -57,7 +59,7 @@ type DispatchAgentActivity = (body: Uint8Array, signal: AbortSignal) => Promise<
 
 interface ActivityOptions {
   readonly allocateId: () => string;
-  readonly agentId?: string;
+  readonly agentId: string;
   readonly dispatch: DispatchAgentActivity;
   readonly reportError: (error: unknown) => void;
 }
@@ -72,11 +74,6 @@ const wirePhases = {
   writing: AgentActivityPhase.WRITING,
   verifying: AgentActivityPhase.VERIFYING,
 } as const;
-const phases = new Map<AgentActivityPhase, string>([
-  [AgentActivityPhase.PREPARING, 'preparing'],
-  [AgentActivityPhase.WRITING, 'writing'],
-  [AgentActivityPhase.VERIFYING, 'verifying'],
-]);
 const endedReasons = new Map<AgentActivityEndReason, string>([
   [AgentActivityEndReason.COMPLETED, 'completed'],
   [AgentActivityEndReason.RELEASED, 'released'],
@@ -127,26 +124,18 @@ function toWireAction(operation: ActivityOperation): WireAction {
   }
 }
 
-function activityError(code: string, message: string) {
-  return { content: [], isError: true, structuredContent: { ok: false, error: { code, message } } };
-}
-
-function activitySuccess(data: ActivityIdentity & Readonly<Record<string, unknown>>) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
-
 function httpFailure(status: number) {
   if (status === 401 || status === 403 || status === 404) {
-    return activityError('FORBIDDEN', '当前 Agent 没有访问此白板工作区的权限。');
+    return failure('FORBIDDEN', '当前 Agent 没有访问此白板工作区的权限。');
   }
   if (status === 413) {
-    return activityError('TOO_LARGE', '工作区请求超过体积限制。');
+    return failure('TOO_LARGE', '工作区请求超过体积限制。');
   }
   if (status >= 500) {
-    return activityError('UNAVAILABLE', '白板工作区服务暂时不可用。');
+    return failure('UNAVAILABLE', '白板工作区服务暂时不可用。');
   }
 
-  return activityError('INVALID_ARGUMENT', '工作区请求无效。');
+  return failure('INVALID_ARGUMENT', '工作区请求无效。');
 }
 
 async function readActivityReply(response: Response): Promise<ActivityResult> {
@@ -175,8 +164,7 @@ async function readActivityReply(response: Response): Promise<ActivityResult> {
 }
 
 export function registerAgentActivity(server: McpServer, options: ActivityOptions) {
-  const { allocateId, dispatch, reportError } = options;
-  const agentId = options.agentId ?? 'agent-' + allocateId();
+  const { allocateId, agentId, dispatch, reportError } = options;
   const lifetime = new AbortController();
   let joined = false;
 
@@ -185,7 +173,7 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
     result: Extract<ActivityResult, { case: 'workspace' }>,
   ) {
     const { value } = result;
-    const currentPhase = phases.get(value.phase);
+    const currentPhase = phase.options.find((name) => wirePhases[name] === value.phase);
     const expiresAtUnixMs = Number(value.expiresAtUnixMs);
     const matches = value.agentId === agentId && value.taskId === identity.taskId;
     const validTime = Number.isSafeInteger(expiresAtUnixMs) && expiresAtUnixMs > 0;
@@ -195,7 +183,7 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
     }
 
     const activity = { ...identity, generation: value.generation, expiresAtUnixMs };
-    return activitySuccess({ ...activity, status: 'active', phase: currentPhase });
+    return success({ ...activity, status: 'active', phase: currentPhase });
   }
 
   function presentResult(identity: ActivityIdentity, result: ActivityResult) {
@@ -207,7 +195,7 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
       const { generation } = result.value;
       const reason = endedReasons.get(result.value.reason);
       if (reason && identifier.safeParse(generation).success) {
-        return activitySuccess({ ...identity, generation, status: 'ended', reason });
+        return success({ ...identity, generation, status: 'ended', reason });
       }
     }
     if (result.case === 'rejected') {
@@ -215,7 +203,7 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
       if (rejection) {
         const [code, message] = rejection;
 
-        return activityError(code, message);
+        return failure(code, message);
       }
     }
 
@@ -267,20 +255,15 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
     },
     async (input, { signal }) => {
       try {
-        const operation = operations.safeParse(input);
-        if (!operation.success) {
-          throw invalidArgument('请按所选动作填写工作区范围、阶段与代次。');
-        }
+        const operation = parseOperation(
+          operations,
+          input,
+          '请按所选动作填写工作区范围、阶段与代次。',
+        );
 
-        return await perform(operation.data, AbortSignal.any([signal, lifetime.signal]));
+        return await perform(operation, AbortSignal.any([signal, lifetime.signal]));
       } catch (error) {
-        if (error instanceof BridgeError) {
-          return activityError(error.code, error.message);
-        }
-
-        reportError(error);
-
-        return activityError('UNAVAILABLE', '白板工作区服务暂时不可用。');
+        return reportedFailure(error, reportError, '白板工作区服务暂时不可用。');
       }
     },
   );

@@ -1,8 +1,4 @@
-import {
-  DocumentError,
-  type DocumentChange,
-  type DocumentEntry,
-} from '../../../modules/documents/domain/index.js';
+import { DocumentError, type DocumentChange } from '../../../modules/documents/domain/index.js';
 import type {
   CreateDocument,
   ManageDocument,
@@ -15,19 +11,13 @@ import {
   folderExists,
   inheritedTrash,
   allowsEntryChange,
-  folderAfterPurge,
-  moveTarget,
+  entryDestination,
+  trashTimestamp,
   preparePlacement,
   removeWorkPurposes,
 } from '../library-placement/index.js';
 import { activeDocument, findDocument, requireDocument } from './storage.js';
 import { documentPreviewJson } from './preview.js';
-
-function requireFolder(db: SqliteConnection, actorId: string, folderId?: string) {
-  if (!folderExists(db, actorId, folderId)) {
-    throw new DocumentError('notFound', '找不到指定的作品文件夹。');
-  }
-}
 
 function saveRevision(
   db: SqliteConnection,
@@ -42,7 +32,10 @@ function saveRevision(
 
 export function createDocument(db: SqliteConnection, command: CreateDocument) {
   const { actorId, documentId, title, at, blocksJson } = command;
-  requireFolder(db, actorId, command.folderId);
+  if (!folderExists(db, actorId, command.folderId)) {
+    throw new DocumentError('notFound', '找不到指定的作品文件夹。');
+  }
+
   const { folderId } = preparePlacement(db, actorId, command, command.folderId);
   db.prepare(`INSERT INTO documents
     (document_id, owner_actor_id, title, updated_at_millis, folder_id, preview_json)
@@ -76,25 +69,18 @@ export function updateDocument(db: SqliteConnection, command: WriteDocument) {
 
 function setEntry(
   db: SqliteConnection,
-  entry: DocumentEntry,
+  { entry, trashedAtMillis }: ReturnType<typeof requireDocument>,
   change: DocumentChange,
   at: bigint,
   folderId: string | undefined,
 ) {
-  if (change.kind === 'trash') {
-    db.prepare(
-      'UPDATE documents SET trashed_at_millis=?, updated_at_millis=?, entry_version=entry_version+1 WHERE document_id=?',
-    ).run(at, at, entry.documentId);
-
-    return;
-  }
-
   db.prepare(`UPDATE documents SET title=?, pinned=?, folder_id=?, updated_at_millis=?,
-    entry_version=entry_version+1, trashed_at_millis=NULL WHERE document_id=?`).run(
+    entry_version=entry_version+1, trashed_at_millis=? WHERE document_id=?`).run(
     change.kind === 'title' ? change.title : entry.title,
     Number(change.kind === 'pinned' ? change.pinned : entry.pinned),
     folderId ?? null,
     at,
+    trashTimestamp(change.kind, trashedAtMillis, at),
     entry.documentId,
   );
 }
@@ -107,18 +93,15 @@ export function changeFolderDocument(
   at: bigint,
 ) {
   const current = findDocument(db, actorId, documentId);
-  if (!current || (change.kind !== 'move' && !allowsEntryChange(change.kind, current.trashed))) {
+  if (
+    !current ||
+    (change.kind !== 'move' && !allowsEntryChange(change.kind, current.trashedAtMillis !== null))
+  ) {
     return false;
   }
 
-  if (change.kind === 'move' && current.trashed) {
-    db.prepare(
-      'UPDATE documents SET folder_id=?, updated_at_millis=?, entry_version=entry_version+1 WHERE document_id=?',
-    ).run(change.folderId ?? null, at, documentId);
-  } else {
-    const folder = change.kind === 'move' ? change.folderId : current.entry.folderId;
-    setEntry(db, current.entry, change, at, folder);
-  }
+  const folder = change.kind === 'move' ? change.folderId : current.entry.folderId;
+  setEntry(db, current, change, at, folder);
 
   return true;
 }
@@ -146,35 +129,15 @@ export function purgeDocument(
   return true;
 }
 
-function targetFolder(
-  db: SqliteConnection,
-  actorId: string,
-  entry: DocumentEntry,
-  change: DocumentChange,
-) {
-  if (change.kind === 'restore') {
-    const folder = folderAfterPurge(db, actorId, entry.folderId);
-    requireFolder(db, actorId, folder);
-
-    return folder;
-  }
-
-  if (change.kind === 'move') {
-    requireFolder(db, actorId, change.folderId ?? change.projectId);
-
-    return moveTarget(db, actorId, entry.folderId, change.folderId, change.projectId).folderId;
-  }
-
-  return entry.folderId;
-}
-
 export function manageDocument(
   db: SqliteConnection,
   command: ManageDocument,
   rememberRestored: RememberRestoredFolder,
 ) {
   const { actorId, documentId, expectedEntryVersion, change, at } = command;
-  const { entry, trashed } = requireDocument(db, actorId, documentId);
+  const current = requireDocument(db, actorId, documentId);
+  const { entry } = current;
+  const trashed = current.trashedAtMillis !== null;
   if (entry.entryVersion !== expectedEntryVersion) {
     throw new DocumentError('versionConflict', '文档目录信息已经更新，请重新读取。');
   }
@@ -190,8 +153,13 @@ export function manageDocument(
     return;
   }
 
-  const folder = targetFolder(db, actorId, entry, change);
-  setEntry(db, entry, change, at, folder);
+  const destination = entryDestination(db, actorId, entry.folderId, change);
+  if (!destination) {
+    throw new DocumentError('notFound', '找不到指定的作品文件夹。');
+  }
+
+  const folder = destination.folderId;
+  setEntry(db, current, change, at, folder);
   if (change.kind === 'restore' && entry.folderId && folder !== entry.folderId) {
     rememberRestored(db, actorId, documentId, entry.folderId, folder);
   }

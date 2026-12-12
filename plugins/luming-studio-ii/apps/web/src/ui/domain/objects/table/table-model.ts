@@ -267,29 +267,21 @@ export function tabCell(model: TableModel, cell: CellAddress, backward: boolean)
   return { row: Math.floor(index / count), column: index % count };
 }
 
-function mergeCell(base: string, local: string, saved: string) {
-  if (base === local) {
-    return saved;
-  }
-  if (base === saved || local === saved) {
-    return local;
-  }
-
-  return undefined;
-}
-
 function rebaseRows(submitted: TableModel, local: TableModel, saved: TableModel) {
   const rows: CellRow[] = [];
   for (const [rowIndex, row] of local.rows.entries()) {
-    const merged = row.map((text, column) =>
-      mergeCell(submitted.rows[rowIndex]![column]!, text, saved.rows[rowIndex]![column]!),
-    );
+    const merged: string[] = [];
+    for (const [column, text] of row.entries()) {
+      const base = submitted.rows[rowIndex]![column]!;
+      const confirmed = saved.rows[rowIndex]![column]!;
+      if (text !== base && confirmed !== base && text !== confirmed) {
+        return undefined;
+      }
 
-    if (merged.some((text) => text === undefined)) {
-      return undefined;
+      merged.push(text === base ? confirmed : text);
     }
 
-    rows.push(merged.filter((text) => text !== undefined));
+    rows.push(merged);
   }
 
   return rows;

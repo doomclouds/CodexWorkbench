@@ -8,7 +8,8 @@ import type {
   PayloadRecord,
   Point,
 } from './model.js';
-import type { GeometryParityOperation } from './geometry-parity.js';
+import type { BoardArrange } from './geometry-arrange.js';
+import { isShapeOutline, validObjectColor, type BoardObjectStylePatch } from './geometry-style.js';
 import type { BoardCreationAttachment } from './geometry-attachments.js';
 import { canAdvanceVersion } from './movement.js';
 
@@ -22,56 +23,67 @@ export interface GeometryObjectChange {
   readonly ink?: readonly Point[];
 }
 
-interface CreateOperation {
-  readonly kind: 'create';
-  readonly object: BoardObject;
-  readonly payload?: PayloadRecord;
-  readonly attachment?: BoardCreationAttachment;
-}
-
-interface TransformOperation {
-  readonly kind: 'transform';
-  readonly transform: GeometryTransformKind;
-  readonly objects: readonly GeometryObjectChange[];
-}
-
-interface LockOperation {
-  readonly kind: 'lock';
-  readonly targets: readonly MoveTarget[];
-  readonly locked: boolean;
-}
-
-interface DeleteOperation {
-  readonly kind: 'delete';
-  readonly targets: readonly MoveTarget[];
-}
-
-interface ReorderOperation {
-  readonly kind: 'reorder';
-  readonly direction: GeometryLayerDirection;
-  readonly expectedBoardRevision: bigint;
-  readonly targets: readonly MoveTarget[];
-}
+type SelectionOperation = { readonly targets: readonly MoveTarget[] } & (
+  | { readonly kind: 'lock'; readonly locked: boolean }
+  | { readonly kind: 'delete' }
+  | {
+      readonly kind: 'reorder';
+      readonly direction: GeometryLayerDirection;
+      readonly expectedBoardRevision: bigint;
+    }
+  | { readonly kind: 'group'; readonly groupId: string }
+  | { readonly kind: 'ungroup' }
+  | { readonly kind: 'createSection'; readonly sectionId: string; readonly title?: string }
+  | { readonly kind: 'arrange'; readonly preset: BoardArrange }
+);
 
 interface DuplicateTarget {
   readonly source: MoveTarget;
   readonly newObjectId: string;
 }
 
-interface DuplicateOperation {
-  readonly kind: 'duplicate';
-  readonly targets: readonly DuplicateTarget[];
-  readonly delta: MoveDelta;
+interface PasteTarget {
+  readonly sourceObjectId: string;
+  readonly objectId: string;
+}
+
+interface StyleTarget {
+  readonly target: MoveTarget;
+  readonly expectedPayloadVersion?: bigint;
 }
 
 export type GeometryOperation =
-  | CreateOperation
-  | TransformOperation
-  | LockOperation
-  | DeleteOperation
-  | ReorderOperation
-  | DuplicateOperation
-  | GeometryParityOperation;
+  | SelectionOperation
+  | {
+      readonly kind: 'create';
+      readonly object: BoardObject;
+      readonly payload?: PayloadRecord;
+      readonly attachment?: BoardCreationAttachment;
+    }
+  | {
+      readonly kind: 'transform';
+      readonly transform: GeometryTransformKind;
+      readonly objects: readonly GeometryObjectChange[];
+    }
+  | {
+      readonly kind: 'duplicate';
+      readonly targets: readonly DuplicateTarget[];
+      readonly delta: MoveDelta;
+    }
+  | {
+      readonly kind: 'paste';
+      readonly sourceBoardId: string;
+      readonly sourceRevision: bigint;
+      readonly targets: readonly PasteTarget[];
+      readonly delta: MoveDelta;
+    }
+  | {
+      readonly kind: 'style';
+      readonly targets: readonly StyleTarget[];
+      readonly patch: BoardObjectStylePatch;
+      readonly rememberColor?: string;
+    }
+  | { readonly kind: 'removeCustomColor'; readonly color: string };
 
 const worldLimit = 10_000_000;
 const rotationLimit = 360;
@@ -80,22 +92,7 @@ const maximumPaths = 64;
 const maximumInkSamples = 20_000;
 const minimumInkWidth = 0.1;
 const maximumInkWidth = 100;
-const shapes = new Set([
-  'rounded',
-  'rect',
-  'ellipse',
-  'diamond',
-  'pill',
-  'hexagon',
-  'parallelogram',
-  'database',
-  'queue',
-  'document',
-  'cloud',
-  'person',
-]);
 const fixedOrientationKinds = new Set(['section', 'document', 'todo', 'table']);
-const colorLiteral = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 
 function inWorld(value: number): boolean {
   return Number.isFinite(value) && Math.abs(value) <= worldLimit;
@@ -123,7 +120,7 @@ function validAppearance({ appearance }: BoardObject): boolean {
   const { fill, stroke, strokeWidth } = appearance;
 
   return (
-    [fill, stroke].every((value) => value === undefined || colorLiteral.test(value)) &&
+    [fill, stroke].every(validObjectColor) &&
     (strokeWidth === undefined || (strokeWidth >= 0 && strokeWidth <= maximumInkWidth))
   );
 }
@@ -174,7 +171,7 @@ export function validNewObjectId(id: string): boolean {
 function validDetail({ kind, detail }: BoardObject): boolean {
   switch (kind) {
     case 'shape':
-      return detail?.kind === 'shape' && shapes.has(detail.outline);
+      return detail?.kind === 'shape' && isShapeOutline(detail.outline);
     case 'section':
       return detail?.kind === 'section';
     case 'ink':

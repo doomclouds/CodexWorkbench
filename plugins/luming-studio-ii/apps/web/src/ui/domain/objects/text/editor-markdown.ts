@@ -30,7 +30,6 @@ function serializeRuns(input: Run[]): string {
   const keys: (keyof Marks)[] = ['href', 'bold', 'italic', 'code'];
   const same = (a: Run, b: Run, key: keyof Marks) =>
     key === 'href' ? a.href === b.href : !!a[key] === !!b[key];
-  const shared = keys.find((key) => runs[0]![key] && runs.every((run) => same(run, runs[0]!, key)));
   const wrap = (key: keyof Marks, contents: Run[]) => {
     if (key === 'code') {
       return `\`${contents.map((run) => run.text).join('')}\``;
@@ -49,10 +48,6 @@ function serializeRuns(input: Run[]): string {
     return key === 'bold' ? `**${text}**` : `_${text}_`;
   };
 
-  if (shared) {
-    return wrap(shared, runs);
-  }
-
   let key: keyof Marks | undefined;
   let count = 0;
   for (const candidate of keys) {
@@ -64,6 +59,10 @@ function serializeRuns(input: Run[]): string {
     while (length < runs.length && same(runs[length]!, runs[0]!, candidate)) {
       length++;
     }
+    if (length === runs.length) {
+      return wrap(candidate, runs);
+    }
+
     if (length > count) {
       key = candidate;
       count = length;

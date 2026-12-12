@@ -17,10 +17,10 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { studioId as id } from './artifact-tool-input.js';
+import { studioId as id, maximumUint64 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import {
-  ModelRequest,
+  type ModelRequest,
   modelTool,
   modelToolFailure,
   success,
@@ -35,22 +35,37 @@ const version = z.union([
   z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   z.string().regex(/^(?:0|[1-9]\d{0,19})$/u),
 ]);
+const commandFields = ['commandId', 'operationId'];
+const targetFields = ['boardId', 'artifactId'];
+const versionFields = ['expectedEntryVersion', 'entryVersion'];
+const managementFields = [...commandFields, ...targetFields, ...versionFields];
+const permittedFields = {
+  create: [
+    ...commandFields,
+    'title',
+    'type',
+    'folderId',
+    'projectId',
+    'hostRef',
+    'purposeNames',
+    'tagIds',
+  ],
+  move: [...targetFields, 'folderId', 'projectId', 'hostRef'],
+  duplicate: [...commandFields, ...targetFields, 'title', 'type'],
+  rename: [...managementFields, 'title'],
+  pin: [...managementFields, 'pinned'],
+  trash: managementFields,
+  restore: managementFields,
+  purge: [...managementFields, 'artifactIds', 'expectedEntryVersions'],
+  receipt: [...commandFields, 'receiptKind'],
+  import: [...commandFields, 'archivePath', 'title'],
+  'asset-import': [...commandFields, ...targetFields, 'assetPath'],
+  'asset-list': [...targetFields, 'assetCursor', 'assetLimit'],
+  'asset-delete': [...targetFields, 'assetId'],
+};
+
 const inputSchema = z.strictObject({
-  action: z.enum([
-    'create',
-    'move',
-    'duplicate',
-    'rename',
-    'pin',
-    'trash',
-    'restore',
-    'purge',
-    'receipt',
-    'import',
-    'asset-import',
-    'asset-list',
-    'asset-delete',
-  ]),
+  action: z.enum(Object.keys(permittedFields) as (keyof typeof permittedFields)[]),
   artifactId: id.optional(),
   boardId: id.optional(),
   folderId: id.optional(),
@@ -76,7 +91,6 @@ const inputSchema = z.strictObject({
 });
 
 type Input = z.infer<typeof inputSchema>;
-type Action = Input['action'];
 type ToolFrame = Readonly<Record<string, unknown>>;
 type Outcome = CatalogCommandReceipt['outcome'];
 type ManagementOperation = ManageBoardRequest['operation'];
@@ -86,7 +100,6 @@ const maximumCatalogResponse = 128 * 1024;
 const maximumArchiveBytes = 128 * 1024 * 1024;
 const maximumAssetBytes = 20 * 1024 * 1024;
 const archiveImportRoute = '/' + BoardArchiveService.typeName + '/ImportBoardArchive';
-const maximumEntryVersion = 18_446_744_073_709_551_615n;
 const rejectionMessages = new Map<CatalogRejectionReason, readonly [string, string]>([
   [CatalogRejectionReason.INVALID_TITLE, ['INVALID_TITLE', '白板标题无效，请输入有效标题。']],
   [CatalogRejectionReason.COMMAND_ID_REUSE, ['COMMAND_ID_REUSE', '此命令 ID 已用于其他操作。']],
@@ -99,34 +112,6 @@ const rejectionMessages = new Map<CatalogRejectionReason, readonly [string, stri
   [CatalogRejectionReason.INVALID_COMMAND, ['INVALID_ARGUMENT', '管理命令无效。']],
   [CatalogRejectionReason.FOLDER_NOT_FOUND, ['NOT_FOUND', '未找到目标文件夹。']],
 ]);
-const commandFields = ['commandId', 'operationId'];
-const targetFields = ['boardId', 'artifactId'];
-const versionFields = ['expectedEntryVersion', 'entryVersion'];
-const managementFields = [...commandFields, ...targetFields, ...versionFields];
-const permittedFields: Readonly<Record<Action, readonly string[]>> = {
-  create: [
-    ...commandFields,
-    'title',
-    'type',
-    'folderId',
-    'projectId',
-    'hostRef',
-    'purposeNames',
-    'tagIds',
-  ],
-  move: [...targetFields, 'folderId', 'projectId', 'hostRef'],
-  duplicate: [...commandFields, ...targetFields, 'title', 'type'],
-  rename: [...managementFields, 'title'],
-  pin: [...managementFields, 'pinned'],
-  trash: managementFields,
-  restore: managementFields,
-  purge: [...managementFields, 'artifactIds', 'expectedEntryVersions'],
-  receipt: [...commandFields, 'receiptKind'],
-  import: [...commandFields, 'archivePath', 'title'],
-  'asset-import': [...commandFields, ...targetFields, 'assetPath'],
-  'asset-list': [...targetFields, 'assetCursor', 'assetLimit'],
-  'asset-delete': [...targetFields, 'assetId'],
-};
 
 function validateFields(input: Input) {
   const allowed = permittedFields[input.action];
@@ -156,7 +141,7 @@ function requireVersion(value: z.infer<typeof version> | undefined) {
   }
 
   const checked = BigInt(value);
-  if (checked > maximumEntryVersion) {
+  if (checked > maximumUint64) {
     throw invalidArgument('entryVersion 超出可用范围。');
   }
 
@@ -605,10 +590,7 @@ async function manageAsset(client: ModelRequest, input: Input) {
 
 async function catalogueWrite(client: ModelRequest, input: Input, commandId: string) {
   if (input.action === 'create') {
-    return new ModelRequest(
-      { dispatch: client.options.dispatchCreateBoard ?? client.options.dispatch },
-      client.signal,
-    ).rpc(
+    return client.withDispatch(client.options.dispatchCreateBoard ?? client.options.dispatch).rpc(
       routes.createBoard,
       {
         commandId,

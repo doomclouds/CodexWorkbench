@@ -1,30 +1,21 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import type {
-  FeedbackAnchor,
-  FeedbackContentTarget,
-  FeedbackPoint,
-  FeedbackTarget,
-  FeedbackThread,
-} from '../../data/feedback/index.js';
+import type { FeedbackPoint, FeedbackTarget, FeedbackThread } from '../../data/feedback/index.js';
 import type { WhiteboardFeedbackSurfaceProps } from './contracts.js';
 import { locateDraft, selectionTarget, targetAt } from './geometry.js';
 import { describeFeedbackTarget, feedbackDraftExcerpt } from './target-description.js';
 import { useFeedbackDrafts, type CreateDraft } from './thread-draft.js';
 import { useFeedbackAttachment } from './use-feedback-attachment.js';
 import { useFeedbackCommand } from './use-feedback-command.js';
-import { useFeedbackContentLocations } from './use-feedback-content-locations.js';
+import {
+  useFeedbackContentLocations,
+  type AnchorSelection,
+} from './use-feedback-content-locations.js';
 import { useFeedbackQueries } from './use-feedback-queries.js';
 import { useFeedbackShortcut } from './use-feedback-shortcut.js';
 
-interface SelectedThread {
-  readonly id: string;
+interface SelectedThread extends AnchorSelection {
   readonly placement: 'list' | 'pin';
-  readonly anchor?: FeedbackAnchor;
-  readonly draftTarget?: FeedbackTarget;
-  readonly draftPoint?: FeedbackPoint;
 }
-
-type SurfaceStateOptions = Omit<WhiteboardFeedbackSurfaceProps, 'selectedIds'>;
 
 function useFeedbackSelection(panelOpen: boolean, annotating: boolean) {
   const [selection, setSelection] = useState<SelectedThread>();
@@ -39,21 +30,17 @@ function useFeedbackSelection(panelOpen: boolean, annotating: boolean) {
     }
   }
 
-  return { selection, setSelection };
-}
-
-interface HostPointOptions {
-  readonly request: WhiteboardFeedbackSurfaceProps['pointAnnotationRequest'];
-  readonly hostPicking?: boolean;
-  readonly annotating: boolean;
-  readonly canWrite: boolean;
-  readonly onPick: (point: FeedbackPoint) => void;
+  const activeThreadId = selection?.id;
+  const selectedPin = selection?.placement === 'pin' && !panelOpen;
+  const expandedId = selection?.placement === 'list' && panelOpen ? activeThreadId : undefined;
+  return { selection, setSelection, activeThreadId, selectedPin, expandedId };
 }
 
 function useHostRequest<T extends { readonly sequence: number }>(
   request: T | undefined,
   active: boolean,
   receive: (request: T) => void,
+  timing: 'immediate' | 'microtask' = 'immediate',
 ) {
   const handled = useRef<number | undefined>(undefined);
   const pick = useEffectEvent(receive);
@@ -63,90 +50,68 @@ function useHostRequest<T extends { readonly sequence: number }>(
       return;
     }
 
-    handled.current = request.sequence;
-    pick(request);
-  }, [request, active]);
+    let current = true;
+    const dispatch = () => {
+      if (current) {
+        handled.current = request.sequence;
+        pick(request);
+      }
+    };
+
+    if (timing === 'immediate') {
+      dispatch();
+      return;
+    }
+
+    queueMicrotask(dispatch);
+    return () => {
+      current = false;
+    };
+  }, [request, active, timing]);
 }
 
-function useHostPoint({ request, hostPicking, annotating, canWrite, onPick }: HostPointOptions) {
-  useHostRequest(request, Boolean(hostPicking) && annotating && canWrite, ({ point }) =>
-    onPick(point),
-  );
-}
-
-function useSelectionRequest(
-  request: WhiteboardFeedbackSurfaceProps['selectionAnnotationRequest'],
-  canWrite: boolean,
-  viewing: boolean,
-  onPick: (target: FeedbackTarget) => void,
-) {
-  useHostRequest(request, canWrite && !viewing, ({ target }) => onPick(target));
-}
-
-export function useFeedbackSurface({
-  boardId,
-  updateKey,
-  canEdit,
-  viewing,
-  objects,
-  viewport,
-  service,
-  createCommandId,
-  panelOpen,
-  onPanelOpenChange,
-  anchor,
-  focusWorldPoint,
-  annotationActive,
-  onAnnotationActiveChange,
-  onUnresolvedChange,
-  onAttachThread,
-  annotationRequest,
-  selectionAnnotationRequest,
-  pointAnnotationRequest,
-  hostPicking,
-  focusedObjectId,
-  contentAnnotationRequest,
-  contentPoints,
-  contentLocations,
-  onContentLocationRequests,
-  focusContentObject,
-  singleKeys = true,
-}: SurfaceStateOptions) {
+export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
+  const {
+    canEdit,
+    viewing,
+    objects,
+    viewport,
+    panelOpen,
+    onPanelOpenChange,
+    anchor,
+    annotationActive,
+    onAnnotationActiveChange,
+    onUnresolvedChange,
+    annotationRequest,
+    selectionAnnotationRequest,
+    pointAnnotationRequest,
+    hostPicking,
+    focusedObjectId,
+    contentAnnotationRequest,
+    singleKeys = true,
+  } = props;
   const [localAnnotation, setLocalAnnotation] = useState(false);
   const annotating = annotationActive ?? localAnnotation;
-  const { selection, setSelection } = useFeedbackSelection(panelOpen, annotating);
+  const { selection, setSelection, activeThreadId, selectedPin, expandedId } = useFeedbackSelection(
+    panelOpen,
+    annotating,
+  );
   const [createDraft, setCreateDraft] = useState<CreateDraft>();
   const [draftOpen, setDraftOpen] = useState(false);
   const [draftTargetConflict, setDraftTargetConflict] = useState(false);
   const draftSequence = useRef(0);
   const stage = useRef<HTMLDivElement>(null);
   const triggerPin = useRef<HTMLButtonElement | undefined>(undefined);
-  const handledAnnotation = useRef<number | undefined>(undefined);
-  const handledContent = useRef<number | undefined>(undefined);
   const objectsById = useMemo(
     () => new Map(objects.map((object) => [object.id, object])),
     [objects],
   );
-  const activeThreadId = selection?.id;
   const { threadDraft, draftThreadIds, clearDraft, handleSetThreadDraft } =
     useFeedbackDrafts(activeThreadId);
-  const queries = useFeedbackQueries({
-    boardId,
-    updateKey,
-    enabled: !viewing,
-    panelOpen,
-    service,
-    threadId: activeThreadId,
-  });
+  const queries = useFeedbackQueries({ ...props, enabled: !viewing, threadId: activeThreadId });
   const draftShown = annotating && draftOpen && !panelOpen;
   const contentLocation = useFeedbackContentLocations({
-    viewing,
-    contentPoints,
-    contentLocations,
-    onContentLocationRequests,
-    focusWorldPoint,
-    focusContentObject,
-    focusedObjectId,
+    ...props,
     objects: objectsById,
     pinnedThreads: queries.pinnedThreads,
     selection,
@@ -154,18 +119,10 @@ export function useFeedbackSurface({
     draft: draftShown ? createDraft : undefined,
   });
   const canWrite = canEdit && queries.canWrite;
-  const attachment = useFeedbackAttachment({
-    boardId,
-    createCommandId,
-    onAttachThread,
-    service,
-    onChanged: queries.refresh,
-  });
+  const attachment = useFeedbackAttachment({ ...props, onChanged: queries.refresh });
 
   const command = useFeedbackCommand({
-    boardId,
-    service,
-    createCommandId,
+    ...props,
     onApplied(result, operation, attach) {
       queries.refresh();
       if (operation.kind === 'create') {
@@ -233,22 +190,23 @@ export function useFeedbackSurface({
   }
 
   function handleClosePanel() {
-    if (selection?.placement === 'list' && !blocked) {
-      contentLocation.cancel();
-      setSelection(undefined);
+    if (selection?.placement === 'list') {
+      handleCloseThread();
     }
 
     onPanelOpenChange(false);
   }
 
   function handleStartPicking() {
-    if (!canWrite || blocked) {
-      return;
+    if (canWrite && !blocked) {
+      enterPicking(composing);
     }
+  }
 
+  function enterPicking(showDraft: boolean) {
     contentLocation.cancel();
     setSelection(undefined);
-    setDraftOpen(composing);
+    setDraftOpen(showDraft);
     changeAnnotation(true);
     onPanelOpenChange(false);
   }
@@ -280,7 +238,7 @@ export function useFeedbackSurface({
 
       return true;
     }
-    if (selection?.placement === 'pin' && !panelOpen) {
+    if (selectedPin) {
       handleCloseThread();
 
       return true;
@@ -321,74 +279,36 @@ export function useFeedbackSurface({
       });
     }
 
-    contentLocation.cancel();
-    setSelection(undefined);
-    setDraftOpen(true);
-    changeAnnotation(true);
-    onPanelOpenChange(false);
+    enterPicking(true);
   }
 
-  const requestDraft = useEffectEvent(
-    ({ objectId, u, v }: NonNullable<WhiteboardFeedbackSurfaceProps['annotationRequest']>) => {
-      const target = selectionTarget(
-        objectId,
-        objectsById,
-        viewport,
-        stage.current?.getBoundingClientRect(),
-      );
+  useHostRequest(annotationRequest, canWrite, ({ objectId, u, v }) => {
+    const target = selectionTarget(
+      objectId,
+      objectsById,
+      viewport,
+      stage.current?.getBoundingClientRect(),
+    );
 
-      if (target?.kind === 'object') {
-        startDraft({ ...target, u: u ?? target.u, v: v ?? target.v });
-      }
-    },
-  );
-
-  useEffect(() => {
-    if (
-      !annotationRequest ||
-      !canWrite ||
-      handledAnnotation.current === annotationRequest.sequence
-    ) {
-      return;
+    if (target?.kind === 'object') {
+      startDraft({ ...target, u: u ?? target.u, v: v ?? target.v });
     }
-
-    handledAnnotation.current = annotationRequest.sequence;
-    requestDraft(annotationRequest);
-  }, [annotationRequest, canWrite]);
-
-  const requestContent = useEffectEvent((target: FeedbackContentTarget, excerpt?: string) =>
-    startDraft(target, excerpt),
-  );
-  useEffect(() => {
-    if (
-      !contentAnnotationRequest ||
-      !canWrite ||
-      handledContent.current === contentAnnotationRequest.sequence
-    ) {
-      return;
-    }
-
-    let current = true;
-    queueMicrotask(() => {
-      if (current) {
-        handledContent.current = contentAnnotationRequest.sequence;
-        requestContent(contentAnnotationRequest.target, contentAnnotationRequest.excerpt);
-      }
-    });
-
-    return () => {
-      current = false;
-    };
-  }, [contentAnnotationRequest, canWrite]);
-
-  useHostPoint({
-    request: pointAnnotationRequest,
-    hostPicking,
-    annotating,
-    canWrite,
-    onPick: handlePickLocation,
   });
-  useSelectionRequest(selectionAnnotationRequest, canWrite, viewing, startDraft);
+
+  useHostRequest(
+    contentAnnotationRequest,
+    canWrite,
+    ({ target, excerpt }) => startDraft(target, excerpt),
+    'microtask',
+  );
+  useHostRequest(
+    pointAnnotationRequest,
+    Boolean(hostPicking) && annotating && canWrite,
+    ({ point }) => handlePickLocation(point),
+  );
+  useHostRequest(selectionAnnotationRequest, canWrite && !viewing, ({ target }) =>
+    startDraft(target),
+  );
 
   const reportUnresolved = useEffectEvent((unresolved: boolean) =>
     onUnresolvedChange?.(unresolved),
@@ -446,8 +366,6 @@ export function useFeedbackSurface({
     }
   }
 
-  const selectedPin = selection?.placement === 'pin' && !panelOpen;
-  const expandedId = selection?.placement === 'list' && panelOpen ? activeThreadId : undefined;
   const picking = annotating && canWrite && !blocked;
 
   return {

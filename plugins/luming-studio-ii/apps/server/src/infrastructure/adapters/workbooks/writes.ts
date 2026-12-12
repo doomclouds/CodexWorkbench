@@ -20,8 +20,7 @@ import {
   inheritedTrash,
   allowsEntryChange,
   trashTimestamp,
-  folderAfterPurge,
-  moveTarget,
+  entryDestination,
   preparePlacement,
   removeWorkPurposes,
 } from '../library-placement/index.js';
@@ -46,15 +45,12 @@ function saveRevision(
   saveWorkbookCardPreview(db, workbookId, revision, sheets[0]);
 }
 
-function requireFolder(db: SqliteConnection, actorId: string, folderId?: string) {
-  if (!folderExists(db, actorId, folderId)) {
-    throw new WorkbookError('folderNotFound', '找不到指定的作品文件夹。');
-  }
-}
-
 export function createWorkbook(db: SqliteConnection, command: CreateWorkbook): WorkbookSnapshot {
   const { actorId, atMillis, title } = command;
-  requireFolder(db, actorId, command.folderId);
+  if (!folderExists(db, actorId, command.folderId)) {
+    throw new WorkbookError('folderNotFound', '找不到指定的作品文件夹。');
+  }
+
   const placement = preparePlacement(db, actorId, command, command.folderId);
   const { workbookId, sheets } = command.initialize();
   db.prepare(`INSERT INTO workbooks (workbook_id, owner_actor_id, title, updated_at_millis, folder_id)
@@ -166,28 +162,6 @@ export function purgeWorkbook(
   return true;
 }
 
-function entryFolder(
-  db: SqliteConnection,
-  actorId: string,
-  current: StoredWorkbook,
-  change: WorkbookEntryChange,
-) {
-  if (change.kind === 'restore') {
-    const folderId = folderAfterPurge(db, actorId, current.folderId);
-    if (!folderExists(db, actorId, folderId)) {
-      throw new WorkbookError('invalidLifecycle', '请先恢复工作簿所在的文件夹。');
-    }
-
-    return folderId;
-  }
-  if (change.kind === 'move') {
-    requireFolder(db, actorId, change.folderId ?? change.projectId);
-    return moveTarget(db, actorId, current.folderId, change.folderId, change.projectId).folderId;
-  }
-
-  return current.folderId;
-}
-
 function versionConflict(): WorkbookError {
   return new WorkbookError('versionConflict', '工作簿目录信息已经更新，请重新读取。');
 }
@@ -234,7 +208,16 @@ export function manageWorkbook(
     return removeWorkbook(db, current, command);
   }
 
-  const folderId = entryFolder(db, actorId, current, change);
+  const destination = entryDestination(db, actorId, current.folderId, change);
+  if (!destination) {
+    if (change.kind === 'restore') {
+      throw new WorkbookError('invalidLifecycle', '请先恢复工作簿所在的文件夹。');
+    }
+
+    throw new WorkbookError('folderNotFound', '找不到指定的作品文件夹。');
+  }
+
+  const { folderId } = destination;
   if (!setEntry(db, current, change, atMillis, folderId)) {
     throw versionConflict();
   }

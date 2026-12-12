@@ -133,34 +133,6 @@ function FolderMenu({
   );
 }
 
-function DirectoryToggle({
-  id,
-  label,
-  expanded,
-  onToggle,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-}) {
-  const Caret = expanded ? ChevronDown : ChevronRight;
-
-  return (
-    <button
-      type="button"
-      className="studio-workbench-icon-button studio-workbench-directory-toggle"
-      aria-label={label}
-      title={label}
-      aria-expanded={expanded}
-      aria-controls={expanded ? id : undefined}
-      onClick={onToggle}
-    >
-      <Caret size={15} />
-    </button>
-  );
-}
-
 function isProjectFolder(folder?: CatalogFolder) {
   return folder?.projectId !== undefined && folder.folderId === folder.projectId;
 }
@@ -186,6 +158,7 @@ function DirectoryRow({
   const selected = navigation.selectedFolderId === folderId;
   const target = drag.target !== undefined && drag.target.folderId === folderId;
   const isProject = isProjectFolder(folder);
+  const Caret = expanded ? ChevronDown : ChevronRight;
   const FolderIcon = expanded ? FolderOpen : Folder;
   const Icon = isProject ? BriefcaseBusiness : FolderIcon;
   const directoryKind = isProject ? '项目' : '文件夹';
@@ -196,17 +169,19 @@ function DirectoryRow({
     <div
       className="studio-workbench-directory-row"
       data-selected={selected || undefined}
-      onDragEnter={(event) => drag.over(event, folderId)}
-      onDragOver={(event) => drag.over(event, folderId)}
-      onDragLeave={(event) => drag.leave(event, folderId)}
-      onDrop={(event) => drag.drop(event, folderId)}
+      {...drag.destination(folderId)}
     >
-      <DirectoryToggle
-        id={childrenId}
-        label={toggleLabel}
-        expanded={expanded}
-        onToggle={() => actions.toggle(folderId)}
-      />
+      <button
+        type="button"
+        className="studio-workbench-icon-button studio-workbench-directory-toggle"
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        aria-expanded={expanded}
+        aria-controls={expanded ? childrenId : undefined}
+        onClick={() => actions.toggle(folderId)}
+      >
+        <Caret size={15} />
+      </button>
       <button
         type="button"
         className="studio-workbench-directory-open"
@@ -258,8 +233,11 @@ function FolderBranch({
   const expanded = navigation.expandedFolderIds.has(folderId);
   const contents = useLibraryPage(library, folderId, expanded);
   const childrenId = useId();
-  const items = contents.page?.items ?? [];
+  const { page } = contents;
+  const items = page?.items ?? [];
   const fallback = folder ? undefined : unlistedProject(tree.selectedProject, contents);
+  const names = expanded ? projectNames(items, fallback) : undefined;
+  const empty = page && !fallback && items.length === 0 && page.nextOffset === undefined;
 
   return (
     <div className="studio-workbench-directory-branch">
@@ -281,14 +259,30 @@ function FolderBranch({
                 projectId: fallback.projectId,
               }}
               tree={tree}
-              ambiguousNames={projectNames(items, fallback)}
+              ambiguousNames={names}
             />
           )}
-          <FolderBranchContents
-            folderId={folderId}
-            tree={tree}
+          {page?.items.map((item) => {
+            if (item.kind === 'folder') {
+              return (
+                <FolderBranch
+                  key={item.folder.folderId}
+                  folder={item.folder}
+                  tree={tree}
+                  ambiguousNames={names}
+                />
+              );
+            }
+
+            return (
+              <DirectoryWork key={catalogWorkKey(item)} work={item} onOpen={tree.onOpenWork} />
+            );
+          })}
+          {empty && <p className="studio-workbench-folder-message">此文件夹为空</p>}
+          <FolderPageStatus
             contents={contents}
-            unlistedProject={fallback}
+            onLoadMore={() => tree.library.loadMore(folderId)}
+            onRetry={() => tree.library.retry(folderId)}
           />
         </div>
       )}
@@ -308,48 +302,6 @@ function projectNames(items: readonly CatalogFolderItem[], fallback?: CatalogPro
   }
 
   return ambiguousProjectNames(locations);
-}
-
-function FolderBranchContents({
-  folderId,
-  tree,
-  contents,
-  unlistedProject,
-}: {
-  readonly folderId?: string;
-  readonly tree: FolderTreeProps;
-  readonly contents: ReturnType<typeof useLibraryPage>;
-  readonly unlistedProject?: CatalogProject;
-}) {
-  const { page } = contents;
-  const empty =
-    page && !unlistedProject && page.items.length === 0 && page.nextOffset === undefined;
-  const names = projectNames(page?.items ?? [], unlistedProject);
-
-  return (
-    <>
-      {page?.items.map((item) => {
-        if (item.kind === 'folder') {
-          return (
-            <FolderBranch
-              key={item.folder.folderId}
-              folder={item.folder}
-              tree={tree}
-              ambiguousNames={names}
-            />
-          );
-        }
-
-        return <DirectoryWork key={catalogWorkKey(item)} work={item} onOpen={tree.onOpenWork} />;
-      })}
-      {empty && <p className="studio-workbench-folder-message">此文件夹为空</p>}
-      <FolderPageStatus
-        contents={contents}
-        onLoadMore={() => tree.library.loadMore(folderId)}
-        onRetry={() => tree.library.retry(folderId)}
-      />
-    </>
-  );
 }
 
 function DirectoryWork({
@@ -430,10 +382,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
               <li
                 key={folder.folderId}
                 data-drop-target={drag.target?.folderId === folder.folderId || undefined}
-                onDragEnter={(event) => drag.over(event, folder.folderId)}
-                onDragOver={(event) => drag.over(event, folder.folderId)}
-                onDragLeave={(event) => drag.leave(event, folder.folderId)}
-                onDrop={(event) => drag.drop(event, folder.folderId)}
+                {...drag.destination(folder.folderId)}
               >
                 <button
                   type="button"

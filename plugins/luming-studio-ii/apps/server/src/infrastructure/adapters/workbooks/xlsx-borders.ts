@@ -36,14 +36,7 @@ export interface Border {
   readonly style: BorderStyle;
 }
 type Edges = Partial<Record<Side | 'diagonal', Border | null>>;
-type RowBorder = (column: number) => Edges;
-
-interface Area {
-  readonly firstRow: number;
-  readonly lastRow: number;
-  readonly firstColumn: number;
-  readonly lastColumn: number;
-}
+type Span = readonly [number, number];
 
 type ApplyBorder = (edges: EdgeSet, side: Side) => boolean;
 
@@ -61,7 +54,8 @@ const presets: Readonly<Record<string, ApplyBorder>> = {
 };
 
 interface Rule {
-  readonly area: Area;
+  readonly rows: Span;
+  readonly columns: Span;
   readonly edges: (row: number, column: number) => Edges;
 }
 
@@ -69,7 +63,7 @@ function isIndex(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-function parseSpan(value: unknown): [number, number] | undefined {
+function parseSpan(value: unknown): Span | undefined {
   if (!Array.isArray(value) || value.length !== 2) {
     return undefined;
   }
@@ -105,88 +99,51 @@ function cellRule(value: unknown): Rule | undefined {
     overrides.diagonal = border(style, color);
   }
 
-  return {
-    area: { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column },
-    edges: () => overrides,
-  };
+  return oneCell(row, column, overrides);
 }
 
-function slashRules(range: unknown, line: Border | null): Rule[] {
-  if (!Array.isArray(range)) {
-    return [];
+function oneCell(row: number, column: number, edges: Edges): Rule {
+  return { rows: [row, row], columns: [column, column], edges: () => edges };
+}
+
+function rangeRule(type: string, value: unknown, line: Border | null): Rule | undefined {
+  const selection = record(value);
+  const rows = parseSpan(selection.row);
+  const columns = parseSpan(selection.column);
+  if (type === 'border-slash') {
+    const row = isIndex(selection.row_focus) ? selection.row_focus : rows?.[0];
+    const column = isIndex(selection.column_focus) ? selection.column_focus : columns?.[0];
+    return row === undefined || column === undefined
+      ? undefined
+      : oneCell(row, column, { diagonal: line });
   }
-
-  return range.flatMap((value) => {
-    const selection = record(value);
-    const row = isIndex(selection.row_focus) ? selection.row_focus : parseSpan(selection.row)?.[0];
-    const column = isIndex(selection.column_focus)
-      ? selection.column_focus
-      : parseSpan(selection.column)?.[0];
-
-    if (row === undefined || column === undefined) {
-      return [];
-    }
-
-    return [
-      {
-        area: { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column },
-        edges: () => ({ diagonal: line }),
-      },
-    ];
-  });
-}
-
-function rangeRules(type: string, range: unknown, line: Border | null): Rule[] {
-  if (!Object.hasOwn(presets, type) || !Array.isArray(range)) {
-    return [];
+  if (!rows || !columns || !Object.hasOwn(presets, type)) {
+    return undefined;
   }
 
   const applies = presets[type]!;
-
-  return range.flatMap((item) => {
-    const { row, column } = record(item);
-    const rows = parseSpan(row);
-    const columns = parseSpan(column);
-    if (!rows || !columns) {
-      return [];
-    }
-
-    const area: Area = {
-      firstRow: rows[0],
-      lastRow: rows[1],
-      firstColumn: columns[0],
-      lastColumn: columns[1],
-    };
-
-    return [
-      {
-        area,
-        edges: (selectedRow, selectedColumn) => ({
-          ...rangeEdges(area, applies, line, selectedRow, selectedColumn),
-          ...(type === 'border-none' && { diagonal: null }),
-        }),
-      },
-    ];
-  });
-}
-
-function rangeEdges(
-  area: Area,
-  applies: ApplyBorder,
-  line: Border | null,
-  row: number,
-  column: number,
-): Edges {
-  const perimeter = {
-    left: column === area.firstColumn,
-    right: column === area.lastColumn,
-    top: row === area.firstRow,
-    bottom: row === area.lastRow,
+  return {
+    rows,
+    columns,
+    edges(row, column) {
+      const perimeter = {
+        left: column === columns[0],
+        right: column === columns[1],
+        top: row === rows[0],
+        bottom: row === rows[1],
+      };
+      const edges: Edges = {};
+      for (const side of sides) {
+        if (applies(perimeter, side)) {
+          edges[side] = line;
+        }
+      }
+      if (type === 'border-none') {
+        edges.diagonal = null;
+      }
+      return edges;
+    },
   };
-
-  return Object.fromEntries(
-    sides.filter((side) => applies(perimeter, side)).map((side) => [side, line]),
-  );
 }
 
 function parseRules(native: Record<string, unknown>): Rule[] {
@@ -201,31 +158,33 @@ function parseRules(native: Record<string, unknown>): Rule[] {
       const single = cellRule(rule.value);
       return single ? [single] : [];
     }
-    if (rule.rangeType === 'range' && typeof rule.borderType === 'string') {
+    if (
+      rule.rangeType === 'range' &&
+      typeof rule.borderType === 'string' &&
+      Array.isArray(rule.range)
+    ) {
       const type = rule.borderType;
       const line = type === 'border-none' ? null : border(rule.style, rule.color);
-      return type === 'border-slash'
-        ? slashRules(rule.range, line)
-        : rangeRules(type, rule.range, line);
+      return rule.range.flatMap((item: unknown) => rangeRule(type, item, line) ?? []);
     }
 
     return [];
   });
 }
 
-function inside(value: number, bounds: [number, number]) {
+function inside(value: number, bounds: Span) {
   return value >= bounds[0] && value <= bounds[1];
 }
 
-function within({ firstRow, lastRow, firstColumn, lastColumn }: Area, row: number, column: number) {
-  return inside(row, [firstRow, lastRow]) && inside(column, [firstColumn, lastColumn]);
+function within(rule: Rule, row: number, column: number) {
+  return inside(row, rule.rows) && inside(column, rule.columns);
 }
 
 function sharedEdge(rule: Rule, row: number, column: number, side: Side) {
   const neighbor = sharedSides[side];
   const neighborRow = row + neighbor.row;
   const neighborColumn = column + neighbor.column;
-  if (within(rule.area, neighborRow, neighborColumn)) {
+  if (within(rule, neighborRow, neighborColumn)) {
     return rule.edges(neighborRow, neighborColumn)[neighbor.opposite];
   }
 }
@@ -233,7 +192,7 @@ function sharedEdge(rule: Rule, row: number, column: number, side: Side) {
 function cellEdges(rules: readonly Rule[], row: number, column: number): Edges {
   const result: Edges = {};
   for (const rule of rules) {
-    const own = within(rule.area, row, column) ? rule.edges(row, column) : {};
+    const own = within(rule, row, column) ? rule.edges(row, column) : {};
     if ('diagonal' in own) {
       result.diagonal = own.diagonal ?? null;
     }
@@ -271,12 +230,9 @@ export function sheetBorders(native: Record<string, unknown>) {
   const rules = parseRules(native);
   const positions = diagonalPositions(rules);
   const row = (rowIndex: number) => {
-    const rowRules = rules.filter(({ area }) =>
-      inside(rowIndex, [area.firstRow - 1, area.lastRow + 1]),
-    );
-    const edges: RowBorder = (column) => cellEdges(rowRules, rowIndex, column);
+    const rowRules = rules.filter(({ rows }) => rowIndex >= rows[0] - 1 && rowIndex <= rows[1] + 1);
     return (column: number) => {
-      const cell = edges(column);
+      const cell = cellEdges(rowRules, rowIndex, column);
       return { edges: excelEdges(cell), diagonal: cell.diagonal };
     };
   };
@@ -287,7 +243,8 @@ export function sheetBorders(native: Record<string, unknown>) {
 function diagonalPositions(rules: readonly Rule[]) {
   const positions = new Map<number, Set<number>>();
   for (const rule of rules) {
-    const { firstRow, lastRow, firstColumn, lastColumn } = rule.area;
+    const [firstRow, lastRow] = rule.rows;
+    const [firstColumn, lastColumn] = rule.columns;
     const oneCell = firstRow === lastRow && firstColumn === lastColumn;
     const withinLimits = firstRow <= maxWorkbookRows && firstColumn < maxWorkbookColumns;
     if (!oneCell || !withinLimits || !rule.edges(firstRow, firstColumn).diagonal) {

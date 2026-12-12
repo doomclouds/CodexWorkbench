@@ -19,10 +19,6 @@ import { unaryRoute, type HttpActor } from './unary-route.js';
 const { applyAgentBoardEdit, getAgentBoardEditReceipt } = BoardAgentWriteService.method;
 const identifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
 const maximumReceiptDetails = 64;
-const agentBoardPath = '/' + BoardAgentWriteService.typeName + '/';
-export const agentBoardWritePath = agentBoardPath + applyAgentBoardEdit.name;
-export const agentBoardReceiptPath = agentBoardPath + getAgentBoardEditReceipt.name;
-export const agentBoardWriteRequestLimit = 256 * 1024;
 
 function readIdentity(request: ApplyAgentBoardEditRequest, ownerId: string) {
   const { boardId, commandId, agentId, taskId, generation } = request;

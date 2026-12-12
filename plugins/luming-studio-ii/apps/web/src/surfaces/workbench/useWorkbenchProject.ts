@@ -60,7 +60,7 @@ interface ProjectInfo {
   readonly error?: string;
 }
 
-export function useWorkbenchProject(
+function useWorkbenchProject(
   service: CatalogProjectService | undefined,
   directory: CatalogDirectory,
   projectId?: string,
@@ -129,21 +129,22 @@ export function useWorkbenchFilters(
   directory: CatalogDirectory,
   projectId: string | undefined,
   unassignedOnly: boolean | undefined,
-  project: ProjectInfo | undefined,
+  service: CatalogProjectService | undefined,
 ) {
+  const { info, reload } = useWorkbenchProject(service, directory, projectId);
   const [selection, setSelection] = useState<FilterSelection>({ ...noFilters, projectId });
   const active = selection.projectId === projectId ? selection : noFilters;
   const { workKind, untaggedOnly } = active;
   const availableTags = useMemo(
-    () => (project?.error ? undefined : project?.purposes.filter((tag) => !tag.retired)),
-    [project],
+    () => (info?.error ? undefined : info?.purposes.filter((tag) => !tag.retired)),
+    [info],
   );
   const tags = useMemo(
     () =>
       active.tags.map(
-        (tag) => project?.purposes.find((item) => item.purposeId === tag.purposeId) ?? tag,
+        (tag) => info?.purposes.find((item) => item.purposeId === tag.purposeId) ?? tag,
       ),
-    [active.tags, project],
+    [active.tags, info],
   );
   const match = active.tags.length > 1 ? active.match : 'all';
   const tagFilter = useMemo<CatalogTagFilter | undefined>(() => {
@@ -179,7 +180,14 @@ export function useWorkbenchFilters(
     setSelection({ ...noFilters, projectId: nextProjectId, tags: [tag], workKind });
   }
 
+  const fallback = unassignedOnly ? '未归入项目' : '全部项目';
   return {
+    project: info?.project,
+    active: Boolean(workKind || tags.length || untaggedOnly),
+    scopeName: projectId ? (info?.project?.name ?? '当前项目') : fallback,
+    error: info?.error,
+    retry: reload,
+    clearQuery: () => directory.setQuery(''),
     tags,
     availableTags,
     untaggedOnly: Boolean(untaggedOnly),

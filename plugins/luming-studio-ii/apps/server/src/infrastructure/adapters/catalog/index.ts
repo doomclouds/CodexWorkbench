@@ -10,6 +10,7 @@ import {
   decodePlacement,
   moveTarget,
   folderAfterPurge,
+  contentSources,
   inheritedTrash,
   folderProject,
   projectFoldersCte,
@@ -125,14 +126,7 @@ const ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT
   AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
     WHERE bw.actor_id=m.actor_id AND bw.kind='board' AND bw.work_id=b.board_id AND bw.inherited=1)`;
 
-const individualHtmlTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='htmlPage' AND bw.work_id=p.page_id AND bw.inherited=1)`;
-
-const individualWorkbookTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='workbook' AND bw.work_id=p.workbook_id AND bw.inherited=1)`;
-
-const individualDocumentTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
-    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='document' AND bw.work_id=p.document_id AND bw.inherited=1)`;
+type ContentKind = keyof typeof contentSources;
 
 const workKindNumbers = { board: 1, htmlPage: 2, workbook: 3, document: 4 } as const;
 const workKindNames = new Map<bigint, keyof typeof workKindNumbers>([
@@ -142,10 +136,21 @@ const workKindNames = new Map<bigint, keyof typeof workKindNumbers>([
   [4n, 'document'],
 ] as const);
 
-const htmlPageColumns = `
-  NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
-  1 AS can_manage, p.trashed_at_millis
-`;
+function contentRows(kind: ContentKind, view: 'folder' | CatalogLookup['view']) {
+  const { from, id, individualTrash } = contentSources[kind];
+  const folder = view === 'folder';
+  const preview = kind === 'document' ? 'p.preview_json' : 'NULL';
+  const enabled = !folder && kind === 'document' ? 'AND ?' : '';
+  const trash = view === 'works-trash' ? 'NOT NULL AND ' + individualTrash : 'NULL';
+
+  return `UNION ALL
+    SELECT ${workKindNumbers[kind]}, ${folder ? 'NULL, NULL,' : ''}
+      NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
+      1 AS can_manage, p.trashed_at_millis, p.head_revision,
+      ${id}, p.folder_id, '${kind}:' || ${id}, ${folder ? 'NULL,' : ''} ${preview}
+    ${from} WHERE p.owner_actor_id=$actor ${enabled} AND p.trashed_at_millis IS ${trash}
+    ${folder ? 'AND p.folder_id IS $parent' : ''}`;
+}
 
 function readUnsigned(value: unknown, fieldName: string): bigint {
   if (typeof value !== 'bigint' || value < 0n) {
@@ -380,10 +385,6 @@ function workTagCondition(tags: NonNullable<CatalogLookup['workFilters']>['tagFi
     : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
 
-function documentTrashFilter(trashed: boolean, individualTrash: string) {
-  return trashed ? 'NOT NULL AND ' + individualTrash : 'NULL';
-}
-
 function listWorks(
   connection: SqliteConnection,
   lookup: CatalogLookup,
@@ -434,18 +435,9 @@ function listWorks(
       ${catalogTables}
       ${boardPlacementJoin}
       WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
-      UNION ALL
-      SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL
-      FROM html_pages AS p
-      WHERE p.owner_actor_id = $actor AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualHtmlTrash)}
-      UNION ALL
-      SELECT 3, ${htmlPageColumns}, p.head_revision, p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id, NULL
-      FROM workbooks AS p
-      WHERE p.owner_actor_id = $actor AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualWorkbookTrash)}
-      UNION ALL
-      SELECT 4, ${htmlPageColumns}, p.head_revision, p.document_id, p.folder_id, 'document:' || p.document_id, p.preview_json
-      FROM documents AS p
-      WHERE p.owner_actor_id = $actor AND ? AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualDocumentTrash)}
+      ${contentRows('htmlPage', view)}
+      ${contentRows('workbook', view)}
+      ${contentRows('document', view)}
     )
     SELECT visible.*, places.project_id, project.name AS project_name FROM visible
     ${workProjectJoin}
@@ -467,17 +459,12 @@ function listWorks(
 
 function listWorkTags(connection: SqliteConnection, lookup: CatalogWorkTagsLookup) {
   const { actorId, workId, workKind, projectId, limit, offset } = lookup;
-  const statements = {
-    board: `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
-      WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`,
-    htmlPage: `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`,
-    workbook: `SELECT p.folder_id FROM workbooks AS p WHERE p.owner_actor_id=? AND p.workbook_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualWorkbookTrash})`,
-    document: `SELECT p.folder_id FROM documents AS p WHERE p.owner_actor_id=? AND p.document_id=?
-      AND (p.trashed_at_millis IS NULL OR ${individualDocumentTrash})`,
-  };
-  const placement = connection.prepare(statements[workKind]).get(actorId, workId);
+  const sql =
+    workKind === 'board'
+      ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+      WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`
+      : contentSources[workKind].visiblePlacement;
+  const placement = connection.prepare(sql).get(actorId, workId);
   const folderId = placement?.folder_id;
   if (
     typeof folderId !== 'string' ||
@@ -525,33 +512,6 @@ function listFolder(
     return undefined;
   }
 
-  const pages = includeHtmlPages
-    ? `
-      UNION ALL
-      SELECT 2, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL, NULL
-      FROM html_pages AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    `
-    : '';
-  const workbooks = includeWorkbooks
-    ? `
-      UNION ALL
-      SELECT 3, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id, NULL, NULL
-      FROM workbooks AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    `
-    : '';
-  const documents = includeDocuments
-    ? `
-      UNION ALL
-      SELECT 4, NULL, NULL, ${htmlPageColumns}, p.head_revision,
-        p.document_id, p.folder_id, 'document:' || p.document_id, NULL, p.preview_json
-      FROM documents AS p
-      WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL AND p.folder_id IS $parent
-    `
-    : '';
   const statement = connection.prepare(`
     WITH members AS (
       SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
@@ -572,9 +532,9 @@ function listFolder(
       ${catalogTables}
       ${boardPlacementJoin}
       WHERE m.actor_id=$actor AND ${activeBoards} AND placement.folder_id IS $parent
-      ${pages}
-      ${workbooks}
-      ${documents}
+      ${includeHtmlPages ? contentRows('htmlPage', 'folder') : ''}
+      ${includeWorkbooks ? contentRows('workbook', 'folder') : ''}
+      ${includeDocuments ? contentRows('document', 'folder') : ''}
     )
     SELECT members.*, roots.project_id AS root_id FROM members
     LEFT JOIN catalog_projects AS roots ON roots.actor_id=$actor AND roots.project_id=members.folder_id
@@ -895,6 +855,12 @@ export function createCatalogRepository(
     migrateLibraryPlacement(connection);
   });
 
+  const purgeByKind = {
+    htmlPage: purgeHtmlPage,
+    workbook: purgeWorkbook,
+    document: documents.purge,
+  };
+
   return {
     folderLifecycle: createFolderLifecycleRepository(
       database,
@@ -925,19 +891,10 @@ export function createCatalogRepository(
         workbook: changeFolderWorkbook,
         document: documents.change,
       },
-      (connection, actorId, { kind, id, entryVersion }) => {
-        if (kind === 'document') {
-          return documents.purge(connection, actorId, id, entryVersion);
-        }
-        if (kind === 'workbook') {
-          return purgeWorkbook(connection, actorId, id, entryVersion);
-        }
-        if (kind === 'htmlPage') {
-          return purgeHtmlPage(connection, actorId, id, entryVersion);
-        }
-
-        return deleteBoard(connection, id, { actorId, entryVersion });
-      },
+      (connection, actorId, { kind, id, entryVersion }) =>
+        kind === 'board'
+          ? deleteBoard(connection, id, { actorId, entryVersion })
+          : purgeByKind[kind](connection, actorId, id, entryVersion),
       {
         htmlPage: readHtmlPages,
         workbook: readTrashedFolderWorkbooks,
@@ -979,9 +936,8 @@ export function createCatalogRepository(
       const duplicated = new Set<string>();
       const result = database.write((connection) =>
         work({
-          getReceipt: (actorId, commandId) => getReceipt(connection, actorId, commandId),
-          preparePlacement: (actor, request, folderId) =>
-            preparePlacement(connection, actor, request, folderId),
+          getReceipt: getReceipt.bind(null, connection),
+          preparePlacement: preparePlacement.bind(null, connection),
           assertMove: (actor, boardId, targetFolder, projectId, hostRef) =>
             moveTarget(
               connection,
@@ -1025,8 +981,8 @@ export function createCatalogRepository(
           },
           duplicateBoard: (actorId, sourceBoardId, receipt) => {
             const rejected = saveDuplicatedBoard(connection, actorId, sourceBoardId, receipt);
-            changed ||= rejected === undefined;
             if (rejected === undefined) {
+              changed = true;
               duplicated.add(receipt.board.boardId);
             }
 
@@ -1052,8 +1008,8 @@ export function createCatalogRepository(
               ? { ...managed, parentRemoved: true }
               : managed;
           },
-          getActiveBoard: (actorId, boardId) => getActiveBoard(connection, actorId, boardId),
-          readFolder: (actorId, folderId) => readFolder(connection, actorId, folderId),
+          getActiveBoard: getActiveBoard.bind(null, connection),
+          readFolder: readFolder.bind(null, connection),
           saveFolder: (actorId, folder) => {
             saveFolder(connection, actorId, folder);
             changed = true;
@@ -1092,8 +1048,7 @@ export function createCatalogRepository(
             deleteBoard(connection, boardId);
             changed = true;
           },
-          saveManagementReceipt: (actorId, signature, receipt) =>
-            saveManagementReceipt(connection, actorId, signature, receipt),
+          saveManagementReceipt: saveManagementReceipt.bind(null, connection),
         }),
       );
 

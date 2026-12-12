@@ -25,13 +25,11 @@ import type {
   FeedbackThreadView,
 } from '../../modules/feedback/application/index.js';
 import { HttpRequestError, requireId } from './request.js';
-import { unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
+import { methodPath, unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
 
 const { listThreads, getThread, applyFeedback, getFeedbackReceipt } = FeedbackService.method;
 const agentFeedbackPaths = new Set(
-  [listThreads, getThread, applyFeedback, getFeedbackReceipt].map(
-    ({ parent, name }) => '/' + parent.typeName + '/' + name,
-  ),
+  [listThreads, getThread, applyFeedback, getFeedbackReceipt].map(methodPath),
 );
 
 export function isAgentFeedbackRequest(path: string, actor: HttpActor): boolean {

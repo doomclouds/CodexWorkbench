@@ -1,14 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
-import { artifactIdentifier } from '../artifact-tool-input.js';
+import { action, actionNames, artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError } from '../errors.js';
-import {
-  type ModelRequest,
-  dataTool,
-  parseOperation,
-  type ModelToolOptions,
-} from '../model-tool.js';
+import { type ModelRequest, operationTool, type ModelToolOptions } from '../model-tool.js';
 import { describeBatch, describeCounts, describeFolder, folderIdSchema } from './folder-list.js';
 
 const folderId = folderIdSchema;
@@ -16,46 +11,35 @@ const name = z.string().trim().min(1).max(200);
 const commandId = artifactIdentifier;
 const batchId = z.string().max(256).regex(/\S/u).describe('从回收站原样取得的批次 ID。');
 const expectedVersion = z.string().min(1);
-const inputSchema = z.strictObject({
-  action: z.enum([
-    'create',
-    'rename',
-    'delete_preview',
-    'delete',
-    'restore',
-    'purge_preview',
-    'purge',
-  ]),
-  folderId: folderId.optional(),
-  name: name.optional(),
-  parentFolderId: folderId.optional(),
-  projectId: artifactIdentifier.optional(),
-  recursive: z.boolean().optional(),
-  expectedVersion: expectedVersion.optional(),
-  commandId: commandId.optional(),
-  batchId: batchId.optional(),
-});
 const operations = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('create'),
+  action('create', {
     folderId,
     name,
     parentFolderId: folderId.optional(),
     projectId: artifactIdentifier.optional(),
   }),
-  z.strictObject({ action: z.literal('rename'), folderId, name }),
-  z.strictObject({ action: z.literal('delete_preview'), folderId }),
-  z.strictObject({
-    action: z.literal('delete'),
-    folderId,
-    recursive: z.boolean(),
-    expectedVersion,
-    commandId,
-  }),
-  z.strictObject({ action: z.literal('restore'), batchId, commandId }),
-  z.strictObject({ action: z.literal('purge_preview'), batchId }),
-  z.strictObject({ action: z.literal('purge'), batchId, expectedVersion, commandId }),
+  action('rename', { folderId, name }),
+  action('delete_preview', { folderId }),
+  action('delete', { folderId, recursive: z.boolean(), expectedVersion, commandId }),
+  action('restore', { batchId, commandId }),
+  action('purge_preview', { batchId }),
+  action('purge', { batchId, expectedVersion, commandId }),
 ]);
+const inputSchema = z.strictObject({
+  action: actionNames(operations),
+  ...z
+    .object({
+      folderId,
+      name,
+      parentFolderId: folderId,
+      projectId: artifactIdentifier,
+      recursive: z.boolean(),
+      expectedVersion,
+      commandId,
+      batchId,
+    })
+    .partial().shape,
+});
 
 const methods = BoardCatalogService.method;
 
@@ -125,7 +109,7 @@ async function recycleFolder(
   return { batch: describeBatch(batch) };
 }
 
-async function manage(client: ModelRequest, input: z.infer<typeof operations>) {
+async function manage(input: z.infer<typeof operations>, client: ModelRequest) {
   if (input.action === 'delete_preview') {
     return deletePreview(client, input.folderId);
   }
@@ -189,14 +173,11 @@ export function registerFolderManage(server: McpServer, options: ModelToolOption
       inputSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, client) => {
-      const request = parseOperation(
-        operations,
-        input,
-        '请按文件夹操作填写所需参数。移入回收站须明确 recursive，永久删除须传入预览版本和命令 ID。',
-      );
-
-      return manage(client, request);
-    }),
+    operationTool(
+      options,
+      operations,
+      '请按文件夹操作填写所需参数。移入回收站须明确 recursive，永久删除须传入预览版本和命令 ID。',
+      manage,
+    ),
   );
 }

@@ -4,7 +4,13 @@ import type {
   FeedbackContentPointSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
 import { z } from 'zod';
-import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
+import {
+  artifactIdentifier,
+  artifactVersion,
+  boardBounds,
+  modelVersion,
+  studioId,
+} from './artifact-tool-input.js';
 import { invalidArgument } from './errors.js';
 import { loadBoardScene } from './artifact-read-data.js';
 import { type ModelRequest } from './model-tool.js';
@@ -12,10 +18,10 @@ import { type ModelRequest } from './model-tool.js';
 export function suggestionOptions(optionId: z.ZodString) {
   const command = z.record(z.string(), z.json());
   const operation = z.union([
-    z.object({ geometry: command }).strict(),
-    z.object({ content: command }).strict(),
+    z.strictObject({ geometry: command }),
+    z.strictObject({ content: command }),
   ]);
-  const option = z.object({
+  const option = z.strictObject({
     optionId,
     label: z.string().trim().min(1).max(100),
     description: z.string().trim().max(1000).optional(),
@@ -24,37 +30,46 @@ export function suggestionOptions(optionId: z.ZodString) {
   return z
     .array(
       z.union([
-        option.extend({ edit: operation }).strict(),
-        option.extend({ operations: z.array(operation).min(1).max(60) }).strict(),
+        option.extend({ edit: operation }),
+        option.extend({ operations: z.array(operation).min(1).max(60) }),
       ]),
     )
     .min(2)
     .max(4);
 }
 
-const normalized = z.number().min(0).max(1);
-const coordinate = z.number().min(-10_000_000).max(10_000_000);
+export const suggestionSchema = z.strictObject({
+  boardId: studioId,
+  sourceId: studioId,
+  commandId: studioId,
+  observation: z.string().trim().min(1).max(2000),
+  options: suggestionOptions(studioId),
+});
 
-export const feedbackAnchor = z
-  .object({
-    coordinateSpace: z.enum(['board', 'element', 'document', 'todo', 'selection']).optional(),
-    objectId: artifactIdentifier.optional(),
-    elementIds: z.array(artifactIdentifier).min(1).max(100).optional(),
-    regionId: artifactIdentifier.optional(),
-    geometryVersion: artifactVersion.optional(),
-    payloadVersion: artifactVersion.optional(),
-    sourceVersion: artifactVersion.optional(),
-    expectedBoardRevision: artifactVersion.optional(),
-    x: coordinate.optional(),
-    y: coordinate.optional(),
-    width: z.number().positive().max(10_000_000).optional(),
-    height: z.number().positive().max(10_000_000).optional(),
-    u: normalized.optional(),
-    v: normalized.optional(),
-    blockIds: z.array(artifactIdentifier).min(1).max(100).optional(),
-    itemId: artifactIdentifier.optional(),
-  })
-  .strict();
+type SuggestionInput = z.infer<typeof suggestionSchema>;
+type SuggestionResult = { readonly ok: boolean } & Readonly<Record<string, unknown>>;
+export type SubmitSuggestion = (
+  input: SuggestionInput,
+  signal: AbortSignal,
+) => Promise<SuggestionResult>;
+
+const normalized = z.number().min(0).max(1);
+
+export const feedbackAnchor = z.strictObject({
+  coordinateSpace: z.enum(['board', 'element', 'document', 'todo', 'selection']).optional(),
+  objectId: artifactIdentifier.optional(),
+  elementIds: z.array(artifactIdentifier).min(1).max(100).optional(),
+  regionId: artifactIdentifier.optional(),
+  geometryVersion: artifactVersion.optional(),
+  payloadVersion: artifactVersion.optional(),
+  sourceVersion: artifactVersion.optional(),
+  expectedBoardRevision: artifactVersion.optional(),
+  ...boardBounds.partial().shape,
+  u: normalized.optional(),
+  v: normalized.optional(),
+  blockIds: z.array(artifactIdentifier).min(1).max(100).optional(),
+  itemId: artifactIdentifier.optional(),
+});
 
 type Anchor = z.infer<typeof feedbackAnchor>;
 type Target = MessageInitShape<typeof FeedbackAnchorTargetSchema>;

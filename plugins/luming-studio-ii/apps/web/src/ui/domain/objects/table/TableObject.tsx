@@ -9,12 +9,16 @@ import {
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 
 import { AnchoredPopover, type AnchoredPopoverCloseReason } from '../../../base/index.js';
-import { InlineTextEditor, InlineTextLinkEditor } from '../text/index.js';
+import {
+  InlineTextEditor,
+  InlineTextLinkEditor,
+  RichText,
+  richTextFirstLine,
+} from '../text/index.js';
 import type { InlineTextEditorHandle, InlineTextFormat } from '../text/index.js';
 import type { TableObjectProps } from './contracts.js';
 import { TableCellMenu, TableControls } from './table-controls.js';
 import type { TableMenu } from './table-controls.js';
-import { sameCell, TableGrid } from './table-grid.js';
 import { changeCell, clampCell, insertAxis, removeAxis, tabCell } from './table-model.js';
 import type { CellAddress, TableAxis } from './table-model.js';
 import { useTableColumnResize } from './useTableColumnResize.js';
@@ -34,23 +38,22 @@ const primaryButton = 0;
 const outlineBorder = 0.75;
 const controlsGap = 5;
 
-function tableScale(zoom: number) {
-  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+function sameCell(left: CellAddress | null, right: CellAddress) {
+  return left?.row === right.row && left.column === right.column;
 }
 
-function frameWidth(saved: number, draft: number, height: number | undefined, resizing: boolean) {
-  return height === undefined || resizing ? draft : saved;
+function tableControls({ canEdit, selected, locked = false, zoom = 1 }: TableObjectProps) {
+  const controls = canEdit && selected;
+  const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return { controls, canResize: controls && !locked, locked, scale };
 }
 
 function TableObjectSession(props: TableObjectProps) {
   const {
     value,
     canEdit,
-    locked = false,
-    selected,
     detail = 'full',
     frameHeight,
-    zoom = 1,
     fontSize = defaultFontSize,
     ref,
     formatRequest,
@@ -64,9 +67,7 @@ function TableObjectSession(props: TableObjectProps) {
   const openingFormat = useRef<number>(undefined);
   const [linkDraft, setLinkDraft] = useState<CellLinkDraft>();
   const [menu, setMenu] = useState<TableMenu | null>(null);
-  const controls = canEdit && selected;
-  const canResize = controls && !locked;
-  const scale = tableScale(zoom);
+  const { controls, canResize, locked, scale } = tableControls(props);
   const columns = useTableColumnResize(canResize, scale, value.version);
   const { resizing } = columns;
   const session = useTableSession(props, resizing);
@@ -77,9 +78,7 @@ function TableObjectSession(props: TableObjectProps) {
   const view = fullDetail ? 'full' : detail;
   const activeRow = active?.row;
   const activeColumn = active?.column;
-  function activeLink() {
-    return controls && linkDraft && sameCell(active, linkDraft.cell) ? linkDraft : undefined;
-  }
+  const link = controls && linkDraft && sameCell(active, linkDraft.cell) ? linkDraft : undefined;
 
   const focusSelectedCell = useEffectEvent(() => {
     if (!visibleMenu && !linkOpen.current) {
@@ -92,24 +91,17 @@ function TableObjectSession(props: TableObjectProps) {
     }
   }, [activeRow, activeColumn]);
 
-  const hideUnavailableMenu = useEffectEvent(() => {
+  const dismissUnavailableControls = useEffectEvent(() => {
     if (!canEdit) {
       setMenu(null);
       clearLink();
-    }
-  });
-  useLayoutEffect(() => {
-    hideUnavailableMenu();
-  }, [canEdit]);
-
-  const hideInactiveLink = useEffectEvent(() => {
-    if (linkDraft && !activeLink()) {
+    } else if (linkDraft && !link) {
       clearLink();
     }
   });
   useLayoutEffect(() => {
-    hideInactiveLink();
-  }, [activeRow, activeColumn, controls]);
+    dismissUnavailableControls();
+  }, [canEdit, activeRow, activeColumn, controls]);
 
   function format(format: InlineTextFormat, url?: string) {
     const applied = editor.current?.format(format, url) ?? false;
@@ -162,12 +154,7 @@ function TableObjectSession(props: TableObjectProps) {
     setLinkDraft(undefined);
   }
 
-  function handleCloseLink() {
-    clearLink();
-    focus();
-  }
-
-  function handleDismissLink(reason: AnchoredPopoverCloseReason) {
+  function handleDismissLink(reason: AnchoredPopoverCloseReason = 'escape') {
     clearLink();
     if (reason === 'escape') {
       focus();
@@ -372,6 +359,88 @@ function TableObjectSession(props: TableObjectProps) {
     session.select({ row: 0, column: 0 });
   }
 
+  function renderGrid() {
+    const { bodyPaint, headerPaint } = props;
+    const previewRowHeight =
+      frameHeight === undefined ? undefined : frameHeight / model.rows.length;
+
+    if (view === 'outline') {
+      const height =
+        frameHeight === undefined
+          ? undefined
+          : Math.min(frameHeight, Math.max(frameHeight / model.rows.length, 2 / scale));
+
+      return model.head ? (
+        <div
+          className="studio-object-table-outline-header"
+          aria-hidden="true"
+          style={{ ...headerPaint, height }}
+        />
+      ) : null;
+    }
+
+    const preview = view === 'preview';
+    const visibleRows = preview ? model.rows.slice(0, model.head ? 3 : 2) : model.rows;
+
+    function cellContent(text: string, cell: CellAddress) {
+      if (sameCell(active, cell)) {
+        return renderEditor(cell, text);
+      }
+
+      if (preview) {
+        if (fontSize * scale >= readableFontSize) {
+          return (
+            <span className="studio-object-table-preview-text">{richTextFirstLine(text)}</span>
+          );
+        }
+
+        return text.trim() ? (
+          <span className="studio-object-table-preview-bar" aria-hidden="true" />
+        ) : null;
+      }
+
+      return <RichText text={text} />;
+    }
+
+    function renderRow(row: readonly string[], rowIndex: number) {
+      const header = model.head && rowIndex === 0;
+      const Cell = header ? 'th' : 'td';
+
+      return (
+        <tr key={model.rowIds[rowIndex]} style={preview ? { height: previewRowHeight } : undefined}>
+          {row.map((text, column) => {
+            const cell = { row: rowIndex, column };
+
+            return (
+              <Cell
+                key={model.columnIds[column]}
+                data-cell={rowIndex + ':' + column}
+                scope={header ? 'col' : undefined}
+                style={header ? headerPaint : undefined}
+                onPointerDown={(event) => handleCellPress(event, cell)}
+                onDoubleClick={(event) => handleCellOpen(event, cell)}
+                onContextMenu={(event) => handleMenuOpen(event, cell)}
+              >
+                {cellContent(text, cell)}
+              </Cell>
+            );
+          })}
+        </tr>
+      );
+    }
+
+    return (
+      <table className="studio-object-table-grid" style={bodyPaint}>
+        <colgroup>
+          {model.widths.map((width, index) => (
+            <col key={model.columnIds[index]} style={{ width }} />
+          ))}
+        </colgroup>
+        <tbody>{visibleRows.map(renderRow)}</tbody>
+      </table>
+    );
+  }
+
   const actions = {
     tableId: value.id,
     model,
@@ -380,7 +449,7 @@ function TableObjectSession(props: TableObjectProps) {
     onRemove: handleRemove,
   };
   const frameStyle = {
-    width: frameWidth(value.width, model.width, frameHeight, resizing),
+    width: frameHeight === undefined || resizing ? model.width : value.width,
     height: frameHeight,
     fontSize,
     '--studio-object-table-outline-stroke': outlineBorder / scale + 'px',
@@ -414,7 +483,6 @@ function TableObjectSession(props: TableObjectProps) {
   }
 
   function renderLink() {
-    const link = activeLink();
     return (
       link && (
         <AnchoredPopover
@@ -430,7 +498,7 @@ function TableObjectSession(props: TableObjectProps) {
               label="文字链接地址"
               applyLabel="应用"
               onApply={(url) => format('link', url)}
-              onClose={handleCloseLink}
+              onClose={() => handleDismissLink()}
             />
           </div>
         </AnchoredPopover>
@@ -450,20 +518,7 @@ function TableObjectSession(props: TableObjectProps) {
     >
       <div className="studio-object-table-content">
         <div className="studio-object-table-frame" style={props.bodyPaint}>
-          <TableGrid
-            model={model}
-            active={active}
-            detail={view}
-            readable={fontSize * scale >= readableFontSize}
-            frameHeight={frameHeight}
-            zoom={scale}
-            bodyPaint={props.bodyPaint}
-            headerPaint={props.headerPaint}
-            renderEditor={renderEditor}
-            onCellPress={handleCellPress}
-            onCellOpen={handleCellOpen}
-            onCellMenu={handleMenuOpen}
-          />
+          {renderGrid()}
         </div>
         {renderColumns()}
       </div>

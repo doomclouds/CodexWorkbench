@@ -78,12 +78,8 @@ function elements(parentXml: string, pattern: RegExp) {
 }
 
 function diagonalBorder(existing: string, { style, color }: Border) {
-  const diagonal =
-    '<diagonal style="' +
-    style +
-    '"><color rgb="FF' +
-    color.slice(1).toUpperCase() +
-    '"/></diagonal>';
+  const rgb = color.slice(1).toUpperCase();
+  const diagonal = `<diagonal style="${style}"><color rgb="FF${rgb}"/></diagonal>`;
 
   return existing
     .replace(/^<border\b/u, '<border diagonalDown="1"')
@@ -122,26 +118,19 @@ function combineStyles(xml: string, { firstStyle, copies }: StylePlan) {
     return copyStyle(original, borderId);
   });
 
+  const bordersXml = [...newBorders.keys()].join('');
+  const stylesXml = additionalXfs.join('');
+
   return xml
     .replace(
       /<borders count="([0-9]+)">([\s\S]*?)<\/borders>/u,
       (_, count: string, contents: string) =>
-        '<borders count="' +
-        String(Number(count) + newBorders.size) +
-        '">' +
-        contents +
-        [...newBorders.keys()].join('') +
-        '</borders>',
+        `<borders count="${Number(count) + newBorders.size}">${contents}${bordersXml}</borders>`,
     )
     .replace(
       /<cellXfs count="([0-9]+)">([\s\S]*?)<\/cellXfs>/u,
       (_, count: string, contents: string) =>
-        '<cellXfs count="' +
-        String(Number(count) + additionalXfs.length) +
-        '">' +
-        contents +
-        additionalXfs.join('') +
-        '</cellXfs>',
+        `<cellXfs count="${Number(count) + additionalXfs.length}">${contents}${stylesXml}</cellXfs>`,
     );
 }
 

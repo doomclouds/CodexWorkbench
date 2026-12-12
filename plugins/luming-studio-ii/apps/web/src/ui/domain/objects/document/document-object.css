@@ -459,10 +459,6 @@
   position: relative;
 }
 
-.studio-document-export > button[aria-expanded='true'] {
-  background: var(--studio-ui-hover, ButtonFace);
-}
-
 .studio-document-export-options {
   position: absolute;
   z-index: 1;
@@ -489,6 +485,7 @@
   white-space: nowrap;
 }
 
+.studio-document-export > button[aria-expanded='true'],
 .studio-document-export-options button:is(:hover, :focus-visible) {
   background: var(--studio-ui-hover, ButtonFace);
 }
@@ -647,10 +644,6 @@ input.studio-document-title {
   padding: 0;
 }
 
-.studio-document-focused-heading .studio-ui-button[data-icon-only]:hover:not(:disabled) {
-  background: var(--document-focus-hover);
-}
-
 .studio-document-focused-toggle {
   display: grid;
   flex: none;
@@ -665,6 +658,7 @@ input.studio-document-title {
   cursor: pointer;
 }
 
+.studio-document-focused-heading .studio-ui-button[data-icon-only]:hover:not(:disabled),
 .studio-document-focused-toggle:hover,
 .studio-document-focused-outline button:hover {
   background: var(--document-focus-hover);

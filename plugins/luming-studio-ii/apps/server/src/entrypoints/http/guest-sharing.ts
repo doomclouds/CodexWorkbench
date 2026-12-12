@@ -16,7 +16,7 @@ import { decodeRequest, mediaType, readBody, requireId } from './request.js';
 import { protobufContentType, sendProtobuf, sendStatus } from './response.js';
 import { roomEventPath } from './room-routes.js';
 import { wireRejection, wireRoles, type SharingRoutesOptions } from './share-routes.js';
-import type { HttpActor } from './unary-route.js';
+import { methodPath as path, type HttpActor } from './unary-route.js';
 
 export interface GuestHttpOptions {
   readonly scope: SharingScope;
@@ -28,11 +28,6 @@ const cookieLifetimeSeconds = 31_536_000;
 const invitationBodyLimit = 16 * 1024;
 
 type Access = 'read' | 'edit' | 'comment';
-type Method = { readonly parent: { readonly typeName: string }; readonly name: string };
-
-function path(method: Method) {
-  return '/' + method.parent.typeName + '/' + method.name;
-}
 
 const paths = new Map<string, Access>([
   [path(WhiteboardService.method.getBoardScene), 'read'],

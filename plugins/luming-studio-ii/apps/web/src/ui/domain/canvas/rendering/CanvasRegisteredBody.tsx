@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type {
   CanvasContentAnnotationRequest,
-  CanvasObjectNavigation,
   CanvasObjectOperation,
   CanvasObjectReceipt,
   CanvasObjectViewProps,
@@ -10,21 +9,14 @@ import type {
 } from '../contracts.js';
 
 type SubmitObjectIntent = NonNullable<CanvasProps['onObjectIntent']>;
-type NavigateObject = (id: string, event: CanvasObjectNavigation) => void;
 type RetainObject = (id: string, retain: boolean) => void;
 
 interface CanvasRegisteredBodyProps extends Omit<
   CanvasObjectViewProps,
-  | 'request'
-  | 'onNavigation'
-  | 'onRetentionChange'
-  | 'onEditingChange'
-  | 'onOpenPresentation'
-  | 'onAnnotateContent'
+  'request' | 'onRetentionChange' | 'onEditingChange' | 'onOpenPresentation' | 'onAnnotateContent'
 > {
   readonly View: ComponentType<CanvasObjectViewProps>;
   readonly onObjectIntent?: SubmitObjectIntent;
-  readonly onObjectNavigation?: NavigateObject;
   readonly onObjectRetentionChange?: RetainObject;
   readonly onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   readonly onOpenPresentation?: CanvasProps['onOpenPresentation'];
@@ -40,7 +32,6 @@ interface CanvasBodyTarget {
 interface CanvasBodyAuthority {
   readonly target: CanvasBodyTarget;
   readonly submit?: SubmitObjectIntent;
-  readonly navigate?: NavigateObject;
   readonly annotate?: CanvasProps['onAnnotateContent'];
 }
 
@@ -52,7 +43,6 @@ const unavailableReceipt: CanvasObjectReceipt = Object.freeze({
 export function CanvasRegisteredBody({
   View,
   onObjectIntent,
-  onObjectNavigation,
   onObjectRetentionChange,
   onObjectEditingChange,
   onOpenPresentation,
@@ -108,7 +98,6 @@ export function CanvasRegisteredBody({
     authority.current = {
       target,
       submit: readOnly ? undefined : onObjectIntent,
-      navigate: onObjectNavigation,
       annotate: onAnnotateContent,
     };
     publishRetention();
@@ -116,7 +105,7 @@ export function CanvasRegisteredBody({
     return () => {
       authority.current = null;
     };
-  }, [target, readOnly, onObjectIntent, onObjectNavigation, onAnnotateContent, publishRetention]);
+  }, [target, readOnly, onObjectIntent, onAnnotateContent, publishRetention]);
 
   const request = useCallback(
     async (operation: CanvasObjectOperation): Promise<CanvasObjectReceipt> => {
@@ -158,15 +147,6 @@ export function CanvasRegisteredBody({
     },
     [publishRetention, target],
   );
-  const navigate = useCallback(
-    (event: CanvasObjectNavigation) => {
-      const active = authority.current;
-      if (id !== undefined && active?.target === target) {
-        active.navigate?.(id, event);
-      }
-    },
-    [id, target],
-  );
   const openPresentation = useCallback(() => {
     if (id !== undefined && authority.current?.target === target) {
       onOpenPresentation?.([id]);
@@ -186,7 +166,6 @@ export function CanvasRegisteredBody({
     <View
       {...props}
       request={request}
-      onNavigation={id !== undefined && onObjectNavigation ? navigate : undefined}
       onRetentionChange={id !== undefined && onObjectRetentionChange ? retain : undefined}
       onEditingChange={id !== undefined && onObjectEditingChange ? reportEditing : undefined}
       onOpenPresentation={onOpenPresentation && id !== undefined ? openPresentation : undefined}

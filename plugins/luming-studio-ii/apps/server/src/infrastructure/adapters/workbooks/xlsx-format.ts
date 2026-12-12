@@ -1,6 +1,6 @@
 import { cellAddress, escapeSpreadsheetText, escapeXml } from './xlsx-xml.js';
 
-type Settings = Record<string, unknown>;
+type Settings = Readonly<Record<string, unknown>>;
 
 interface Alignment {
   readonly horizontal?: 'left' | 'center' | 'right';
@@ -8,7 +8,7 @@ interface Alignment {
 }
 
 export function record(value: unknown): Settings {
-  return value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Settings) : {};
 }
 
 function coordinate(value: unknown): number {
@@ -172,12 +172,11 @@ export function dropdowns(native: Settings): string {
       continue;
     }
 
+    const showError = Number(Boolean(rule.prohibitInput));
+    const options = escapeXml(escapeSpreadsheetText(formula));
     const template =
-      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="' +
-      String(Number(Boolean(rule.prohibitInput))) +
-      '" sqref="__RANGE__"><formula1>' +
-      escapeXml(escapeSpreadsheetText(formula)) +
-      '</formula1></dataValidation>';
+      `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="${showError}" ` +
+      `sqref="__RANGE__"><formula1>${options}</formula1></dataValidation>`;
     const address = validationAddress(position);
     if (!address) {
       continue;
@@ -208,10 +207,6 @@ function validationMarkup(rules: ReadonlyMap<string, readonly string[]>) {
   }
 
   return entries.length
-    ? '<dataValidations count="' +
-        String(entries.length) +
-        '">' +
-        entries.join('') +
-        '</dataValidations>'
+    ? `<dataValidations count="${entries.length}">${entries.join('')}</dataValidations>`
     : '';
 }

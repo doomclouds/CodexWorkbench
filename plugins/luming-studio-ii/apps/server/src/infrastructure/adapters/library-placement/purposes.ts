@@ -5,6 +5,7 @@ import type {
   PurposeResult,
 } from '../../../modules/catalog/domain/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
+import { contentSources } from './restorable-folder.js';
 import { folderProject, getProject } from './projects.js';
 import {
   namedPurpose,
@@ -42,18 +43,14 @@ function requireWork(db: SqliteConnection, actor: string, request: PurposeReques
     throw new CatalogLibraryError(400, 'Supply a work kind and work ID.');
   }
 
-  const queries = {
-    board: `SELECT p.folder_id FROM catalog_board_placements p
+  const row =
+    workKind === 'board'
+      ? db
+          .prepare(`SELECT p.folder_id FROM catalog_board_placements p
       JOIN board_lifecycle l ON l.board_id=p.board_id
-      WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`,
-    workbook:
-      'SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=? AND trashed_at_millis IS NULL',
-    htmlPage:
-      'SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL',
-    document:
-      'SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=? AND trashed_at_millis IS NULL',
-  } as const;
-  const row = db.prepare(queries[workKind]).get(actor, workId);
+      WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`)
+          .get(actor, workId)
+      : db.prepare(contentSources[workKind].activePlacement).get(actor, workId);
 
   if (
     !row ||

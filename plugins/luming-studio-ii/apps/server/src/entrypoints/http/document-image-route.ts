@@ -8,8 +8,6 @@ import { asyncUnaryRoute, type RouteEntry } from './unary-route.js';
 const upload = BoardEditService.method.uploadBoardDocumentImage;
 const assetPrefix = 'document-image-';
 
-export const boardDocumentImageRoutePath = '/' + BoardEditService.typeName + '/' + upload.name;
-
 export function createDocumentImageRoute(
   application: BoardEditorApplication,
   digest: (bytes: Uint8Array) => string,

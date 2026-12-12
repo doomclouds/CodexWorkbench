@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type {
   BoardFeedbackService,
   FeedbackMessage,
@@ -49,12 +49,9 @@ export function useFeedbackQueries({
   const [localVersion, setLocalVersion] = useState(0);
   const requestVersion = (updateKey ?? '') + '/' + localVersion;
   const status: FeedbackStatus | undefined = showResolved ? undefined : 'open';
-  const baseQuery = useMemo(
-    () => ({
-      load(cursor: string | undefined, signal: AbortSignal) {
-        return service.listThreads({ boardId, pageSize, status, cursor }, signal);
-      },
-    }),
+  const baseQuery = useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      service.listThreads({ boardId, pageSize, status, cursor }, signal),
     [boardId, service, status],
   );
   const baseList = useFeedbackPages<FeedbackThread, FeedbackPage<FeedbackThread>>(
@@ -63,47 +60,36 @@ export function useFeedbackQueries({
   );
   const selectedAuthor = scope === 'all' ? authorId : undefined;
   const filtering = scope !== 'all' || Boolean(selectedAuthor);
-  const openQuery = useMemo(
-    () => ({
-      load(cursor: string | undefined, signal: AbortSignal) {
-        return service.listThreads({ boardId, cursor, pageSize: 1, status: 'open' }, signal);
-      },
-    }),
+  const openQuery = useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      service.listThreads({ boardId, cursor, pageSize: 1, status: 'open' }, signal),
     [boardId, service],
   );
   const openThreads = useFeedbackPages<FeedbackThread, FeedbackPage<FeedbackThread>>(
     enabled && showResolved ? openQuery : undefined,
     requestVersion,
   );
-  const authorQuery = useMemo(
-    () => ({
-      load(cursor: string | undefined, signal: AbortSignal) {
-        return service.listThreads(
-          {
-            boardId,
-            pageSize,
-            status: pendingAttachment ? undefined : status,
-            cursor,
-            authorId: selectedAuthor,
-            authoredByViewer: mine,
-            pendingAttachment,
-          },
-          signal,
-        );
-      },
-    }),
+  const authorQuery = useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      service.listThreads(
+        {
+          boardId,
+          pageSize,
+          status: pendingAttachment ? undefined : status,
+          cursor,
+          authorId: selectedAuthor,
+          authoredByViewer: mine,
+          pendingAttachment,
+        },
+        signal,
+      ),
     [selectedAuthor, boardId, mine, pendingAttachment, service, status],
   );
   const detailQuery = useMemo(() => {
-    if (!threadId) {
-      return undefined;
+    if (threadId) {
+      return (cursor: string | undefined, signal: AbortSignal) =>
+        service.getThread({ boardId, threadId, pageSize, cursor }, signal);
     }
-
-    return {
-      load(cursor: string | undefined, signal: AbortSignal) {
-        return service.getThread({ boardId, threadId, pageSize, cursor }, signal);
-      },
-    };
   }, [threadId, boardId, service]);
 
   const panelEnabled = enabled && panelOpen;
@@ -128,7 +114,6 @@ export function useFeedbackQueries({
     authors: authorsOf(baseList.items, authorId),
     authorId,
     setAuthorId,
-    mine,
     scope,
     setScope,
     showResolved,

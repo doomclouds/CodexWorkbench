@@ -70,19 +70,24 @@ function validReceipt(receipt: TodoObjectSnapshot | false, edit: TodoObjectEdit)
   return receipt && receipt.id === edit.objectId && receipt.revision > edit.expectedRevision;
 }
 
-export function useTodoEditor({
-  value,
-  onEdit,
-  canSave,
-  editable,
-  dragging,
-  editRequest,
-  onEditingChange,
-}: Pick<TodoObjectProps, 'value' | 'onEdit' | 'editRequest' | 'onEditingChange'> & {
-  canSave: boolean;
-  editable: boolean;
-  dragging: boolean;
-}) {
+function todoAccess(props: TodoObjectProps) {
+  const active = (props.interactive ?? true) || Boolean(props.expanded);
+  const supportsEditing = !props.readOnly && props.onEdit !== undefined;
+  const paused = props.annotationActive;
+  const canSave = supportsEditing && !paused;
+  return {
+    active,
+    canSave,
+    paused,
+    editable: active && canSave,
+    showsEditControls: active && supportsEditing,
+    annotating: Boolean(paused && (props.onAnnotateContent || props.onAnnotateItem)),
+  };
+}
+
+export function useTodoEditor(props: TodoObjectProps, dragging: boolean) {
+  const { value, onEdit, editRequest, onEditingChange } = props;
+  const access = todoAccess(props);
   const [receipt, setReceipt] = useState<TodoObjectSnapshot>();
   const [draft, setDraft] = useState<TodoDraft>();
   const [pending, setPending] = useState<PendingTodoEdit>();
@@ -93,8 +98,8 @@ export function useTodoEditor({
   const saving = useRef(false);
   const editorFocused = useRef(false);
   const current = newestSnapshot(value, receipt);
-  const canCommit = canSave && !busy && !pending;
-  const writable = editable && canCommit;
+  const canCommit = access.canSave && !busy && !pending;
+  const writable = access.active && canCommit;
   const reconciled = !busy && canReconcile(current, pending);
   if (reconciled) {
     clearEdit();
@@ -103,11 +108,11 @@ export function useTodoEditor({
     const first = current.items[0];
     const target: TodoDraftTarget = first ? { kind: 'item', id: first.id } : { kind: 'new' };
     setLastRequest(editRequest);
-    setError(undefined);
-    setDraft({ target, base: current, text: first?.text ?? '' });
+    start(target, first?.text ?? '');
   }
 
-  const isEditing = Boolean(draft || pending || dragging);
+  const editingLayout = Boolean(draft || dragging);
+  const isEditing = editingLayout || Boolean(pending);
   const notifyEditing = useEffectEvent((active: boolean) => onEditingChange?.(active));
   useEffect(() => {
     notifyEditing(isEditing);
@@ -125,7 +130,7 @@ export function useTodoEditor({
   }
 
   async function save(change: PendingTodoEdit) {
-    if (!canSave || !onEdit || saving.current) {
+    if (!access.canSave || !onEdit || saving.current) {
       return;
     }
 
@@ -291,6 +296,9 @@ export function useTodoEditor({
   const projection = draft ? current : (pending?.preview ?? current);
 
   return {
+    ...access,
+    editingLayout,
+    isEditing,
     draft,
     busy,
     pending: Boolean(pending),

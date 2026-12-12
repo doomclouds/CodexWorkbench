@@ -24,8 +24,7 @@ import { requireId } from './request.js';
 import { unaryRoute } from './unary-route.js';
 
 const method = BoardRoomService.method.changeAgentActivity;
-export const agentActivityPath = '/' + BoardRoomService.typeName + '/' + method.name;
-export const agentActivityRequestLimit = 16 * 1024;
+
 const agentIdentifier = /^agent-[\w.:-]{1,122}$/u;
 
 const phases = {

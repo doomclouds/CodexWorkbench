@@ -65,10 +65,11 @@ export function useBoardPanels(features: WhiteboardEditorFeatures) {
     suggestionTrigger.current?.focus({ preventScroll: true });
   }
 
+  const previewing = historyPreview || suggestionPreview;
   const standaloneSuggestions = features.renderSuggestions && !features.renderFeedback;
   return {
     actions: {
-      onOpenShare: features.renderExport ? toggle('export') : undefined,
+      onOpenShare: features.renderExport && !previewing ? toggle('export') : undefined,
       onOpenHistory: features.renderHistory ? toggle('history') : undefined,
       onToggleFeedback: features.renderFeedback ? toggleFeedback : undefined,
       onOpenSuggestions: standaloneSuggestions ? toggle('suggestions') : undefined,
@@ -83,7 +84,7 @@ export function useBoardPanels(features: WhiteboardEditorFeatures) {
     feedbackAnchor,
     feedbackOpen,
     suggestionAnchor: panel?.kind === 'suggestions' ? panel.anchor : null,
-    suggestionPreview,
+    previewing,
     participantsOpen,
     changeParticipantsOpen,
     closeSuggestions: () => close('suggestions'),

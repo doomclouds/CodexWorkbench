@@ -10,6 +10,7 @@ import {
   documentHeaderRows,
   documentHeadingLevel,
   documentListStart,
+  groupDocumentBlocks,
   isRecord,
   safeDocumentLink,
   tableRows,
@@ -33,7 +34,6 @@ const markTags = [
   ['underline', 'u'],
   ['strike', 's'],
 ] as const;
-const listTypes = new Set(['bulletListItem', 'numberedListItem']);
 
 function ink(value: unknown, role: 'text' | 'background') {
   if (documentColor(value)) {
@@ -178,41 +178,13 @@ function blockAttributes(
   };
 }
 
-interface ReadBlockGroup {
-  readonly type: 'bulletListItem' | 'numberedListItem' | 'block';
-  readonly blocks: DocumentBlock[];
-}
-
-function groupBlocks(blocks: readonly DocumentBlock[]) {
-  const groups: ReadBlockGroup[] = [];
-  for (const block of blocks) {
-    const previous = groups.at(-1);
-    const type =
-      block.type === 'bulletListItem' || block.type === 'numberedListItem' ? block.type : 'block';
-
-    if (listTypes.has(type) && previous?.type === type) {
-      previous.blocks.push(block);
-    } else {
-      groups.push({ type, blocks: [block] });
-    }
-  }
-
-  return groups;
-}
-
-function ReadList({
-  group,
-  options,
-}: {
-  readonly group: ReadBlockGroup;
-  readonly options: ChildViewOptions;
-}) {
-  const ordered = group.type === 'numberedListItem';
-  const first = group.blocks[0];
+function renderList(blocks: readonly DocumentBlock[], options: ChildViewOptions) {
+  const first = blocks[0];
+  const ordered = first?.type === 'numberedListItem';
   const start = ordered && first ? documentListStart(first) : undefined;
   const items = [];
   let nextNumber = start ?? 1;
-  for (const [index, block] of group.blocks.entries()) {
+  for (const [index, block] of blocks.entries()) {
     const restart = ordered && index > 0 ? documentListStart(block) : undefined;
     const number = restart ?? nextNumber;
     nextNumber = number + 1;
@@ -227,7 +199,7 @@ function ReadList({
         </div>
         {block.children?.length ? (
           <div className="studio-document-list-children">
-            <ReadBlocks blocks={block.children} options={options} />
+            {renderBlocks(block.children, options)}
           </div>
         ) : undefined}
       </li>,
@@ -235,41 +207,31 @@ function ReadList({
   }
 
   return ordered ? (
-    <ol start={start} role="list">
+    <ol key={first?.id} start={start} role="list">
       {items}
     </ol>
   ) : (
-    <ul role="list">{items}</ul>
+    <ul key={first?.id} role="list">
+      {items}
+    </ul>
   );
 }
 
-function ReadBlocks({
-  blocks,
-  options,
-}: {
-  readonly blocks: readonly DocumentBlock[];
-  readonly options: ChildViewOptions;
-}) {
-  return groupBlocks(blocks).map((group) => {
-    const block = group.blocks[0];
-    if (!block) {
-      return null;
-    }
-    if (group.type !== 'block') {
-      return <ReadList key={block.id} group={group} options={options} />;
+function renderBlocks(blocks: readonly DocumentBlock[], options: ChildViewOptions): ReactNode {
+  return groupDocumentBlocks(blocks, 'reader').map((block) => {
+    if (Array.isArray(block)) {
+      return renderList(block, options);
     }
 
     return (
       <div key={block.id} {...blockAttributes(block, options)}>
         <BlockBody block={block} resolveImage={options.resolveImage} />
-        <ReadBlocks blocks={block.children ?? []} options={options} />
+        {renderBlocks(block.children ?? [], options)}
       </div>
     );
   });
 }
 
 export const DocumentReadView = memo(({ value, ...options }: DocumentReadViewProps) => (
-  <article className="studio-document-reading">
-    <ReadBlocks blocks={value.blocks} options={options} />
-  </article>
+  <article className="studio-document-reading">{renderBlocks(value.blocks, options)}</article>
 ));

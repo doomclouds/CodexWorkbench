@@ -7,6 +7,8 @@ import {
   type BoardRoomTimer as WireRoomTimer,
   type BoardRoomViewport as WireViewport,
   type BoardTimerReceipt as WireTimerReceipt,
+  type ChangeBoardTimerResponse,
+  type GetBoardTimerReceiptResponse,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import { readObjects } from '../../whiteboard/scene-reader/index.js';
 import { readAgentWorkspaces, readOnlineAgentIds } from '../agent-workspaces.js';
@@ -52,13 +54,17 @@ function identity(value: string, field: string): string {
   return value;
 }
 
-export function readServerTime(value: bigint | undefined): number {
+function readServerTime(value: bigint | undefined): number {
   const time = Number(required(value, '服务端时间'));
   if (!Number.isSafeInteger(time)) {
     throw new Error('房间响应的服务端时间超出范围。');
   }
 
   return time;
+}
+
+function optionalTime(value: bigint | undefined) {
+  return value === undefined ? undefined : readServerTime(value);
 }
 
 function readPoint(point: BoardRoomPoint | undefined): BoardRoomPoint | undefined {
@@ -103,18 +109,12 @@ function readParticipant(participant: WireParticipant): BoardRoomParticipant {
     role: participant.role,
     sequence: required(participant.sequence, '参与者序号'),
     expiresAtMillis: readServerTime(participant.expiresAtUnixMs),
-    activityAtMillis:
-      participant.activityAtUnixMs === undefined
-        ? undefined
-        : readServerTime(participant.activityAtUnixMs),
+    activityAtMillis: optionalTime(participant.activityAtUnixMs),
     cursor: readPoint(participant.cursor),
     viewport: readViewport(participant.viewport),
     following: participant.following,
     gesture: readRoomGesture(participant.gesture),
-    gestureExpiresAtMillis:
-      participant.gestureExpiresAtUnixMs === undefined
-        ? undefined
-        : readServerTime(participant.gestureExpiresAtUnixMs),
+    gestureExpiresAtMillis: optionalTime(participant.gestureExpiresAtUnixMs),
     ...(editingObjectIds.length ? { editingObjectIds } : {}),
   };
 }
@@ -122,8 +122,7 @@ function readParticipant(participant: WireParticipant): BoardRoomParticipant {
 function readTimer(timer: WireRoomTimer | undefined): BoardRoomTimer {
   const value = required(timer, '共享计时');
   const phase = required(timerPhases.get(value.phase), '计时阶段');
-  const deadlineUnixMs =
-    value.deadlineUnixMs === undefined ? undefined : readServerTime(value.deadlineUnixMs);
+  const deadlineUnixMs = optionalTime(value.deadlineUnixMs);
 
   if (phase === 'running' && deadlineUnixMs === undefined) {
     throw new Error('房间响应缺少计时截止时间。');
@@ -158,81 +157,79 @@ export function readRoomEvent(event: WireRoomEvent | undefined, boardId: string)
     serverTimeUnixMs: readServerTime(serverTimeUnixMs),
   };
 
-  switch (payload.case) {
-    case 'snapshot': {
-      const {
-        actorId,
-        canEdit,
-        boardRevision,
-        participants,
-        timer,
-        agentWorkspaces,
-        onlineAgents,
-        canReleaseAgentActivity,
-        feedbackVersion,
-        suggestionsVersion,
-      } = payload.value;
-
+  const { case: kind, value } = payload;
+  switch (kind) {
+    case 'snapshot':
       return {
         ...header,
-        kind: 'snapshot',
-        actorId: identity(actorId, '当前身份'),
-        canEdit,
-        revision: required(boardRevision, '白板版次'),
-        participants: participants.map(readParticipant),
-        timer: readTimer(timer),
-        agentWorkspaces: readAgentWorkspaces(agentWorkspaces),
-        onlineAgentIds: readOnlineAgentIds(onlineAgents?.agentIds),
-        readingAgentIds: readOnlineAgentIds(onlineAgents?.readingAgentIds),
-        canReleaseAgentActivity,
-        feedbackVersion,
-        suggestionsVersion,
+        kind,
+        actorId: identity(value.actorId, '当前身份'),
+        canEdit: value.canEdit,
+        revision: required(value.boardRevision, '白板版次'),
+        participants: value.participants.map(readParticipant),
+        timer: readTimer(value.timer),
+        agentWorkspaces: readAgentWorkspaces(value.agentWorkspaces),
+        onlineAgentIds: readOnlineAgentIds(value.onlineAgents?.agentIds),
+        readingAgentIds: readOnlineAgentIds(value.onlineAgents?.readingAgentIds),
+        canReleaseAgentActivity: value.canReleaseAgentActivity,
+        feedbackVersion: value.feedbackVersion,
+        suggestionsVersion: value.suggestionsVersion,
       };
-    }
     case 'participants':
       return {
         ...header,
-        kind: 'participants',
-        upserts: payload.value.upserts.map(readParticipant),
-        removals: payload.value.removals.map(readKey),
+        kind,
+        upserts: value.upserts.map(readParticipant),
+        removals: value.removals.map(readKey),
       };
     case 'timer':
-      return { ...header, kind: 'timer', timer: readTimer(payload.value) };
+      return { ...header, kind, timer: readTimer(value) };
     case 'agentWorkspaces':
       return {
         ...header,
-        kind: 'agentWorkspaces',
-        workspaces: readAgentWorkspaces(payload.value.workspaces),
-        onlineAgentIds: readOnlineAgentIds(payload.value.onlineAgents?.agentIds),
-        readingAgentIds: readOnlineAgentIds(payload.value.onlineAgents?.readingAgentIds),
+        kind,
+        workspaces: readAgentWorkspaces(value.workspaces),
+        onlineAgentIds: readOnlineAgentIds(value.onlineAgents?.agentIds),
+        readingAgentIds: readOnlineAgentIds(value.onlineAgents?.readingAgentIds),
       };
     case 'contentChanged':
       return {
         ...header,
-        kind: 'contentChanged',
+        kind,
         change: {
-          revision: required(payload.value.boardRevision, '白板版次'),
-          changedObjectIds: payload.value.changedObjectIds,
-          removedObjectIds: payload.value.removedObjectIds,
-          changedObjects: readObjects(payload.value.changedObjects),
-          refreshScene: payload.value.refreshScene,
+          revision: required(value.boardRevision, '白板版次'),
+          changedObjectIds: value.changedObjectIds,
+          removedObjectIds: value.removedObjectIds,
+          changedObjects: readObjects(value.changedObjects),
+          refreshScene: value.refreshScene,
         },
       };
     case 'accessLost':
-      return { ...header, kind: 'accessLost' };
+      return { ...header, kind };
     case 'feedbackChanged':
     case 'suggestionsChanged':
       return {
         ...header,
-        kind: payload.case,
-        version: required(payload.value.version, '讨论版本'),
+        kind,
+        version: required(value.version, '讨论版本'),
       };
     case undefined:
       throw new Error('房间响应缺少事件内容。');
   }
 }
 
-export function readTimerReceipt(
+export function readTimerReply(
+  { receipt, serverTimeUnixMs }: ChangeBoardTimerResponse | GetBoardTimerReceiptResponse,
+  boardId: string,
+  commandId: string,
+) {
+  return {
+    receipt: readTimerReceipt(receipt, boardId, commandId),
+    serverTimeUnixMs: readServerTime(serverTimeUnixMs),
+  };
+}
+
+function readTimerReceipt(
   receipt: WireTimerReceipt | undefined,
   boardId: string,
   commandId: string,

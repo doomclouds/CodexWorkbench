@@ -1,5 +1,5 @@
 import { Archive, Download, X } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type {
   ExportBoard,
   ExportBoardFile,
@@ -98,56 +98,6 @@ function resultNotice(result: Exclude<ExportBoardResult, { kind: 'file' }>): Exp
 
 function supportsSelection(format: ExportBoardFormat): boolean {
   return format !== 'zip';
-}
-
-interface ExportFormatButtonProps {
-  readonly option: ExportOption;
-  readonly buttonRef?: Ref<HTMLButtonElement>;
-  readonly disabled: boolean;
-  readonly onExport: (option: ExportOption, trigger: HTMLButtonElement) => void;
-}
-
-function ExportFormatButton({ option, buttonRef, disabled, onExport }: ExportFormatButtonProps) {
-  const { format, label, description } = option;
-  const isBackup = format === 'zip';
-  const Icon = isBackup ? Archive : Download;
-  const extension = format.toUpperCase();
-
-  return (
-    <button
-      type="button"
-      ref={buttonRef}
-      className="whiteboard-export__format"
-      data-export-format={format}
-      aria-label={label}
-      disabled={disabled}
-      onClick={(event) => onExport(option, event.currentTarget)}
-    >
-      <Icon size={18} aria-hidden="true" />
-      <span>
-        {isBackup ? <strong>{label}</strong> : label}
-        {description && <small className="whiteboard-export__description">{description}</small>}
-      </span>
-      <small>{extension}</small>
-    </button>
-  );
-}
-
-function ExportProgress({
-  busy,
-  message,
-  notice,
-}: {
-  readonly busy: boolean;
-  readonly message: string;
-  readonly notice: ExportNotice | undefined;
-}) {
-  return (
-    <>
-      {busy && <StatusText message={message} announcement="polite" busy />}
-      {notice && <StatusText message={notice.message} tone={notice.tone} announcement="polite" />}
-    </>
-  );
 }
 
 function OpenExport({
@@ -284,26 +234,40 @@ function OpenExport({
   }
 
   function renderFormat(option: ExportOption) {
-    const { format } = option;
+    const { format, label, description } = option;
+    const isBackup = !supportsSelection(format);
+    const Icon = isBackup ? Archive : Download;
+    const extension = format.toUpperCase();
 
     return (
-      <ExportFormatButton
+      <button
+        type="button"
         key={format}
-        option={option}
-        buttonRef={format === 'png' ? firstFormat : undefined}
-        disabled={selectionUnavailable && supportsSelection(format)}
-        onExport={handleExport}
-      />
+        ref={format === 'png' ? firstFormat : undefined}
+        className="whiteboard-export__format"
+        data-export-format={format}
+        aria-label={label}
+        disabled={selectionUnavailable && !isBackup}
+        onClick={(event) => handleExport(option, event.currentTarget)}
+      >
+        <Icon size={18} aria-hidden="true" />
+        <span>
+          {isBackup ? <strong>{label}</strong> : label}
+          {description && <small className="whiteboard-export__description">{description}</small>}
+        </span>
+        <small>{extension}</small>
+      </button>
     );
   }
 
   const webProgress = file ? '正在打开下载…' : '正在生成导出文件…';
   const status = (
-    <ExportProgress
-      busy={busy}
-      message={hostConfirms ? '正在导出…' : webProgress}
-      notice={notice}
-    />
+    <>
+      {busy && (
+        <StatusText message={hostConfirms ? '正在导出…' : webProgress} announcement="polite" busy />
+      )}
+      {notice && <StatusText message={notice.message} tone={notice.tone} announcement="polite" />}
+    </>
   );
   const retry = notice?.retry && (
     <Button label={notice.retry.label} variant="primary" onActivate={notice.retry.onActivate} />

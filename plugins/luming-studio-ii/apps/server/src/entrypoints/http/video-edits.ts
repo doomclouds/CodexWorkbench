@@ -14,9 +14,6 @@ import { unaryRoute, type RouteEntry } from './unary-route.js';
 const attach = BoardEditService.method.attachBoardVideo;
 const emptyContent = new Uint8Array();
 
-export const boardVideoRoutePath = '/' + BoardEditService.typeName + '/' + attach.name;
-export const boardVideoRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
-
 function readOperation({
   objectId,
   displayName,

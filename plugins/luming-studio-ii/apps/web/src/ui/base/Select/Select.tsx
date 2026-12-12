@@ -31,15 +31,12 @@ export function Select({ label, value, options, disabled, onValueChange }: Selec
 
   return (
     <Field label={label}>
-      {({ id, describedBy, invalid, required }) => (
+      {({ id }) => (
         <select
           id={id}
           className="studio-ui-select"
           value={value}
           disabled={disabled}
-          required={required}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
           onChange={handleChange}
         >
           {!valueIsAvailable && <option value={value} hidden disabled />}

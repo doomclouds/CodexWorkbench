@@ -168,6 +168,21 @@ export function createBoardRoomSession({
   }
 
   function acceptSnapshot(connection: RoomConnection, stream: RoomStream, event: SnapshotEvent) {
+    let timer = event.timer;
+    if (observation === 'snapshot') {
+      if (stream.instanceId !== event.instanceId) {
+        roomClock.reset();
+      } else {
+        if (stream.sequence !== undefined && event.sequence < stream.sequence) {
+          return;
+        }
+
+        if (state.timer && state.timer.version > timer.version) {
+          timer = state.timer;
+        }
+      }
+    }
+
     const recheckScene = state.status === 'reconnecting' || state.boardRevision !== event.revision;
     stream.instanceId = event.instanceId;
     stream.sequence = event.sequence;
@@ -180,7 +195,7 @@ export function createBoardRoomSession({
       boardRevision: event.revision,
       canEdit: event.canEdit,
       participants: event.participants,
-      timer: event.timer,
+      timer,
       agentWorkspaces: event.agentWorkspaces,
       onlineAgentIds: event.onlineAgentIds,
       readingAgentIds: event.readingAgentIds,
@@ -201,27 +216,10 @@ export function createBoardRoomSession({
     presence.resume(event.canEdit);
   }
 
-  function acceptObservedSnapshot(
+  function acceptChange(
     connection: RoomConnection,
-    stream: RoomStream,
-    event: SnapshotEvent,
+    event: Exclude<BoardRoomEvent, SnapshotEvent | { kind: 'accessLost' }>,
   ) {
-    if (stream.instanceId === event.instanceId) {
-      if (stream.sequence !== undefined && event.sequence < stream.sequence) {
-        return;
-      }
-
-      const timer = state.timer;
-      const next = timer && timer.version > event.timer.version ? { ...event, timer } : event;
-      acceptSnapshot(connection, stream, next);
-      return;
-    }
-
-    roomClock.reset();
-    acceptSnapshot(connection, stream, event);
-  }
-
-  function acceptChange(connection: RoomConnection, event: Exclude<BoardRoomEvent, SnapshotEvent>) {
     roomClock.sample(event.serverTimeUnixMs);
     switch (event.kind) {
       case 'participants':
@@ -234,17 +232,12 @@ export function createBoardRoomSession({
         applyContent(connection, event.change);
         break;
       case 'feedbackChanged':
-        setState({
-          ...state,
-          feedbackUpdateKey: discussionUpdateKey(event.instanceId, event.version),
-        });
+      case 'suggestionsChanged': {
+        const field =
+          event.kind === 'feedbackChanged' ? 'feedbackUpdateKey' : 'suggestionsUpdateKey';
+        setState({ ...state, [field]: discussionUpdateKey(event.instanceId, event.version) });
         break;
-      case 'suggestionsChanged':
-        setState({
-          ...state,
-          suggestionsUpdateKey: discussionUpdateKey(event.instanceId, event.version),
-        });
-        break;
+      }
       case 'agentWorkspaces':
         setState({
           ...state,
@@ -252,9 +245,6 @@ export function createBoardRoomSession({
           onlineAgentIds: event.onlineAgentIds,
           readingAgentIds: event.readingAgentIds,
         });
-        break;
-      case 'accessLost':
-        loseAccess(connection);
         break;
     }
   }
@@ -272,11 +262,10 @@ export function createBoardRoomSession({
       loseAccess(connection);
       return;
     }
-    if (observation === 'snapshot' && event.kind === 'snapshot') {
-      acceptObservedSnapshot(connection, stream, event);
-      return;
-    }
-    if (stream.sequence === undefined && event.kind === 'snapshot') {
+    if (
+      event.kind === 'snapshot' &&
+      (observation === 'snapshot' || stream.sequence === undefined)
+    ) {
       acceptSnapshot(connection, stream, event);
       return;
     }

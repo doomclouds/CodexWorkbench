@@ -5,19 +5,9 @@ import {
   type CatalogWork,
 } from '../../data/catalog/index.js';
 import { workKindIcons } from './work.js';
+import type { useWorkbenchFilters } from './useWorkbenchProject.js';
 
-export interface WorkbenchTagOptions {
-  readonly scopeName: string;
-  readonly available?: readonly CatalogPurpose[];
-  readonly selected: readonly CatalogPurpose[];
-  readonly untaggedOnly: boolean;
-  readonly match: 'all' | 'any';
-  readonly error?: string;
-  readonly retry: () => void;
-  readonly toggleTag: (tag: CatalogPurpose) => void;
-  readonly toggleUntagged: () => void;
-  readonly setMatch: (match: 'all' | 'any') => void;
-}
+export type WorkbenchFilters = ReturnType<typeof useWorkbenchFilters>;
 
 const matchOptions = [
   { match: 'all', label: '全部匹配' },
@@ -28,8 +18,8 @@ function tagLabel(tag: CatalogPurpose) {
   return tag.retired ? tag.name + '（已停用）' : tag.name;
 }
 
-export function WorkbenchTagMenu({ options }: { readonly options: WorkbenchTagOptions }) {
-  const { available, selected, untaggedOnly, match } = options;
+export function WorkbenchTagMenu({ options }: { readonly options: WorkbenchFilters }) {
+  const { availableTags: available, tags: selected, untaggedOnly, match } = options;
 
   return (
     <div role="group" aria-label="标签">
@@ -101,36 +91,20 @@ export function WorkbenchTagMenu({ options }: { readonly options: WorkbenchTagOp
   );
 }
 
-interface WorkbenchFilterConditionsProps {
-  readonly scopeName?: string;
-  readonly query: string;
-  readonly workKind?: CatalogWork['kind'];
-  readonly tags: readonly CatalogPurpose[];
-  readonly match: 'all' | 'any';
-  readonly untaggedOnly: boolean;
-  readonly clearQuery: () => void;
-  readonly clearWorkKind: () => void;
-  readonly removeTag: (tagId: string) => void;
-  readonly clearTags: () => void;
-  readonly restoreFocus: () => void;
-}
-
 export function WorkbenchFilterConditions({
   scopeName,
   query,
-  workKind,
-  tags,
-  match,
-  untaggedOnly,
-  clearQuery,
-  clearWorkKind,
-  removeTag,
-  clearTags,
+  filters,
   restoreFocus,
-}: WorkbenchFilterConditionsProps) {
+}: {
+  readonly scopeName?: string;
+  readonly query: string;
+  readonly filters: WorkbenchFilters;
+  readonly restoreFocus: () => void;
+}) {
+  const { tags, workKind, match, untaggedOnly, removeTag, clearQuery, clearTags } = filters;
   const keyword = query.trim();
-  const hasTagCondition = tags.length > 0 || untaggedOnly;
-  if (!keyword && !workKind && !hasTagCondition) {
+  if (!keyword && !filters.active) {
     return null;
   }
 
@@ -166,7 +140,9 @@ export function WorkbenchFilterConditions({
       {scopeName && <span className="studio-workbench-filter-scope">范围：{scopeName}</span>}
       {keyword && condition('清除关键词', keyword, clearQuery)}
       {workKind &&
-        condition('移除作品形式', catalogWorkLabels[workKind], clearWorkKind, { kind: workKind })}
+        condition('移除作品形式', catalogWorkLabels[workKind], () => filters.setWorkKind(), {
+          kind: workKind,
+        })}
       {tags.map((tag) => {
         const label = tagLabel(tag);
         return condition('移除标签：' + label, label, () => removeTag(tag.purposeId), {

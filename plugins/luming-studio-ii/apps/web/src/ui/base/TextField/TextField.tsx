@@ -26,21 +26,7 @@ export interface TextFieldProps {
   ref?: Ref<TextFieldHandle>;
 }
 
-export function TextField({
-  value,
-  onValueChange,
-  label,
-  placeholder,
-  description,
-  error,
-  required,
-  readOnly,
-  disabled,
-  id,
-  name,
-  type = 'text',
-  ref,
-}: TextFieldProps) {
+export function TextField({ type = 'text', ref, onValueChange, ...field }: TextFieldProps) {
   const input = useRef<HTMLInputElement>(null);
 
   useImperativeHandle(
@@ -53,19 +39,19 @@ export function TextField({
   );
 
   return (
-    <Field id={id} label={label} description={description} error={error} required={required}>
+    <Field {...field}>
       {(binding) => (
         <input
           ref={input}
           className="studio-ui-text-field__input"
           id={binding.id}
-          name={name}
+          name={field.name}
           type={type}
-          placeholder={placeholder}
-          value={value}
+          placeholder={field.placeholder}
+          value={field.value}
           required={binding.required}
-          readOnly={readOnly}
-          disabled={disabled}
+          readOnly={field.readOnly}
+          disabled={field.disabled}
           aria-describedby={binding.describedBy}
           aria-invalid={binding.invalid}
           onChange={(event) => onValueChange(event.currentTarget.value)}

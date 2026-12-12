@@ -74,22 +74,9 @@ function readContent(content: WireContent['content']): FeedbackContentUnit {
   throw new Error('备注服务未返回有效的内容目标。');
 }
 
-function targetPoint({
-  objectId,
-  u,
-  v,
-  geometryVersion,
-}:
-  | WireContent
-  | {
-      readonly objectId: string;
-      readonly u: number;
-      readonly v: number;
-      readonly geometryVersion?: bigint;
-    }) {
-  const horizontal = u >= 0 && u <= 1;
-  const vertical = v >= 0 && v <= 1;
-  const positioned = horizontal && vertical;
+function targetPoint(value: Pick<WireContent, 'objectId' | 'u' | 'v' | 'geometryVersion'>) {
+  const { objectId, u, v, geometryVersion } = value;
+  const positioned = u >= 0 && u <= 1 && v >= 0 && v <= 1;
   if (!objectId || !positioned || geometryVersion === undefined) {
     throw new Error('备注服务未返回有效的对象目标。');
   }
@@ -183,30 +170,25 @@ function readAnchor(anchor: WireAnchor): FeedbackAnchor {
   };
 }
 
-function readAttachment(value: WireAttachment | undefined): FeedbackThread['attachment'] {
+type Attachment = NonNullable<FeedbackThread['attachment']>;
+
+const attachmentStates = new Map<FeedbackAttachmentState, Attachment['state']>([
+  [FeedbackAttachmentState.PENDING, 'pending'],
+  [FeedbackAttachmentState.CLAIMED, 'claimed'],
+  [FeedbackAttachmentState.ATTACHED, 'attached'],
+]);
+
+function readAttachment(value: WireAttachment | undefined): Attachment | undefined {
   if (!value) {
     return;
   }
 
-  const states = {
-    [FeedbackAttachmentState.PENDING]: 'pending',
-    [FeedbackAttachmentState.CLAIMED]: 'claimed',
-    [FeedbackAttachmentState.ATTACHED]: 'attached',
-  } as const;
-
-  if (
-    value.state !== FeedbackAttachmentState.PENDING &&
-    value.state !== FeedbackAttachmentState.CLAIMED &&
-    value.state !== FeedbackAttachmentState.ATTACHED
-  ) {
+  const state = attachmentStates.get(value.state);
+  if (!state) {
     throw new Error('备注服务返回了未知的附加状态。');
   }
 
-  return {
-    requestId: value.requestId,
-    state: states[value.state],
-    threadVersion: value.threadVersion,
-  };
+  return { requestId: value.requestId, state, threadVersion: value.threadVersion };
 }
 
 function readStatus(status: FeedbackThreadStatus): FeedbackStatus {

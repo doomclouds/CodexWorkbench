@@ -110,7 +110,7 @@ function renderVectorFile(
   options?: PngExportOptions,
 ): ExportBoardResult {
   const scene = renderExportSvg(snapshot, options);
-  if (scene.kind === 'rejected') {
+  if ('kind' in scene) {
     return scene;
   }
 

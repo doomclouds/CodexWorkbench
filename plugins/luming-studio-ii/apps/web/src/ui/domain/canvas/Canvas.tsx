@@ -68,7 +68,6 @@ function selectionState(
     selecting,
     actions: showActions ? props.selectionActions : undefined,
     formatRequest: allowFormat ? props.formatObjectRequest : undefined,
-    activeEmbedId: extension?.capabilities.content === 'embedded' ? id : undefined,
     activeSelectedZoomId: extension?.View || hasZoomFrame ? id : undefined,
   };
 }
@@ -223,7 +222,7 @@ function CanvasSession(props: CanvasProps) {
     fitScene: resolveSceneFit,
     props: { ...props, onObjectActivate: activateObject },
   });
-  const actions = useCanvasRenderActions(props, input.handleObjectNavigation);
+  const actions = useCanvasRenderActions(props);
   const localDraft = input.draftForFrame(frame);
   const drafts = useCanvasDrafts(props.pendingEdits, localDraft, { index, pending });
   const selection = selectionState(props, input, index, registry);
@@ -468,7 +467,6 @@ function CanvasSession(props: CanvasProps) {
             sectionCaptions={overviewTitles.sections}
             activeZoom={activeZoom}
             activeZoomIds={activeZoomIds}
-            activeEmbedId={selection.activeEmbedId}
             registry={registry}
             payloads={payloads}
             {...rasterInputs()}

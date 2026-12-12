@@ -1,13 +1,10 @@
 import { Check } from 'lucide-react';
 import { Fragment, useContext, useState } from 'react';
-import type { MouseEvent, RefObject } from 'react';
+import type { MouseEvent } from 'react';
 import type { FeedbackPoint, FeedbackThread } from '../../data/feedback/index.js';
 import { FeedbackPinCluster } from './FeedbackPinCluster.js';
-import type {
-  FeedbackCanvasObject,
-  FeedbackViewport,
-  WhiteboardFeedbackSurfaceProps,
-} from './contracts.js';
+import type { WhiteboardFeedbackSurfaceProps } from './contracts.js';
+import type { useFeedbackSurface } from './use-feedback-surface.js';
 import {
   feedbackAuthorColors,
   FeedbackAuthorColor,
@@ -18,26 +15,6 @@ import { commentPinSize, constrainCommentPin } from './feedback-layer-position.j
 import { groupFeedbackPins, type PositionedFeedbackPin } from './feedback-pin-groups.js';
 import { locateAnchor, screenPoint, worldPoint } from './geometry.js';
 
-interface FeedbackPinsProps {
-  readonly canvas: RefObject<HTMLDivElement | null>;
-  readonly threads: readonly FeedbackThread[];
-  readonly selectedThreadId?: string;
-  readonly draftPoint?: FeedbackPoint;
-  readonly selectedThreadPoint?: FeedbackPoint;
-  readonly viewerActorId?: string;
-  readonly objects: ReadonlyMap<string, FeedbackCanvasObject>;
-  readonly contentPoints?: ReadonlyMap<string, FeedbackPoint>;
-  readonly contentLocations?: WhiteboardFeedbackSurfaceProps['contentLocations'];
-  readonly focusedObjectId?: string;
-  readonly viewport: FeedbackViewport;
-  readonly viewportSize?: WhiteboardFeedbackSurfaceProps['viewportSize'];
-  readonly readingBounds?: WhiteboardFeedbackSurfaceProps['readingBounds'];
-  readonly picking: boolean;
-  readonly onThread: (thread: FeedbackThread, trigger: HTMLButtonElement) => void;
-  readonly onPick: (point: FeedbackPoint) => void;
-  readonly onCancelPicking: () => void;
-}
-
 function pinLabel(thread: FeedbackThread) {
   const author = feedbackAuthorName(thread.first);
   const status = thread.status === 'resolved' ? '（已解决）' : '';
@@ -47,7 +24,7 @@ function pinLabel(thread: FeedbackThread) {
 
 function pinIntersects(
   { left, top }: ReturnType<typeof screenPoint>,
-  size: FeedbackPinsProps['viewportSize'],
+  size: WhiteboardFeedbackSurfaceProps['viewportSize'],
 ) {
   return (
     !size ||
@@ -59,24 +36,33 @@ function pinIntersects(
 }
 
 export function FeedbackPins({
-  canvas,
-  threads,
-  selectedThreadId,
-  draftPoint,
-  selectedThreadPoint,
-  viewerActorId,
-  objects,
-  contentPoints,
-  contentLocations,
-  focusedObjectId,
-  viewport,
-  viewportSize,
-  readingBounds,
-  picking,
-  onThread,
-  onPick,
-  onCancelPicking,
-}: FeedbackPinsProps) {
+  view,
+  surface,
+}: {
+  view: WhiteboardFeedbackSurfaceProps;
+  surface: ReturnType<typeof useFeedbackSurface>;
+}) {
+  const {
+    contentPoints,
+    contentLocations,
+    focusedObjectId,
+    viewport,
+    viewportSize,
+    readingBounds,
+  } = view;
+  const {
+    stage: canvas,
+    queries: { pinnedThreads: threads },
+    activeThreadId: selectedThreadId,
+    threadPoint: selectedThreadPoint,
+    objectsById: objects,
+    handleOpenThread: onThread,
+  } = surface;
+  const draftPoint =
+    surface.draftPoint ?? (surface.selectedPin ? surface.awaitingPostedPoint : undefined);
+  const viewerActorId =
+    view.viewerActorId ?? threads.find(({ first }) => first.authoredByViewer)?.first.authorId;
+  const picking = surface.picking && !view.hostPicking;
   const [openCluster, setOpenCluster] = useState<string>();
   const colorFor = useContext(FeedbackAuthorColor);
   const layerStyle = readingBounds
@@ -139,7 +125,9 @@ export function FeedbackPins({
     }
 
     const bounds = event.currentTarget.getBoundingClientRect();
-    onPick(worldPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, viewport));
+    surface.handlePickLocation(
+      worldPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, viewport),
+    );
   }
 
   function renderPin({ thread, position }: PositionedFeedbackPin) {
@@ -211,7 +199,7 @@ export function FeedbackPins({
           onClick={handlePickPoint}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
-              onCancelPicking();
+              surface.stopPicking();
             }
           }}
         />

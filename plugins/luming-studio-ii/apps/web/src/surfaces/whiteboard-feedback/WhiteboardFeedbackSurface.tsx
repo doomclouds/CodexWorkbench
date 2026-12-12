@@ -47,21 +47,7 @@ function useFeedbackSuggestions(
 }
 
 export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
-  const {
-    viewport,
-    viewportSize,
-    readingBounds,
-    colorForAuthor,
-    viewerActorId,
-    anchor,
-    panelOpen,
-    canEdit,
-    viewing,
-    contentPoints,
-    contentLocations,
-    hostPicking,
-    focusedObjectId,
-  } = props;
+  const { viewport, readingBounds, colorForAuthor, anchor, panelOpen, canEdit, viewing } = props;
   const surface = useFeedbackSurface(props);
   const { stage, queries, command, attachment, objectsById, createDraft, activeThreadId } = surface;
   const suggestions = useFeedbackSuggestions(props, queries);
@@ -90,30 +76,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
   return (
     <FeedbackAuthorColor value={colorForAuthor}>
       <div className="whiteboard-feedback" ref={stage} tabIndex={-1}>
-        <FeedbackPins
-          canvas={stage}
-          threads={queries.pinnedThreads}
-          selectedThreadId={activeThreadId}
-          draftPoint={
-            surface.draftPoint ?? (surface.selectedPin ? surface.awaitingPostedPoint : undefined)
-          }
-          selectedThreadPoint={surface.threadPoint}
-          viewerActorId={
-            viewerActorId ??
-            queries.pinnedThreads.find(({ first }) => first.authoredByViewer)?.first.authorId
-          }
-          objects={objectsById}
-          contentPoints={contentPoints}
-          contentLocations={contentLocations}
-          viewport={viewport}
-          viewportSize={viewportSize}
-          readingBounds={readingBounds}
-          picking={surface.picking && !hostPicking}
-          focusedObjectId={focusedObjectId}
-          onThread={surface.handleOpenThread}
-          onPick={surface.handlePickLocation}
-          onCancelPicking={surface.stopPicking}
-        />
+        <FeedbackPins view={props} surface={surface} />
         {panelOpen && (
           <FeedbackPanel
             anchor={anchor}

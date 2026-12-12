@@ -44,7 +44,7 @@ export function catalogWorkKind(
 
 export function createProjectCatalogRoutes(
   application: CatalogApplication,
-  changes?: CatalogChangeEvents,
+  changes: CatalogChangeEvents,
 ): readonly RouteEntry[] {
   const { listProjects, resolveProject, syncProject, managePurpose } = BoardCatalogService.method;
 
@@ -75,7 +75,7 @@ export function createProjectCatalogRoutes(
       }
 
       const purposeAction = actions[action];
-      const priorCursor = changes?.cursor;
+      const priorCursor = changes.cursor;
       const result = application.managePurpose(actor, {
         projectId: request.projectId,
         purposeId: request.purposeId,
@@ -88,7 +88,7 @@ export function createProjectCatalogRoutes(
         workKind: workKind === CatalogWorkKind.UNSPECIFIED ? undefined : catalogWorkKind(workKind),
       });
 
-      const cursor = changes?.cursor;
+      const cursor = changes.cursor;
       return {
         ...result,
         purposes: [...result.purposes],

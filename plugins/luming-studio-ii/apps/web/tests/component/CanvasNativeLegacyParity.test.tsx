@@ -225,6 +225,16 @@ describe('Canvas legacy native content parity', () => {
     expect(wheel(todo)).toBe(true);
   });
 
+  it('keeps the move grip on a selected native video and respects edit permission', () => {
+    const selector = '[data-canvas-object="video"] button[aria-label="移动 视频"]';
+    render({ selection: ['video'] });
+    expect(element(fixture.host, selector).matches(':disabled')).toBe(false);
+    render({ selection: ['video'], canEdit: false });
+    expect(element(fixture.host, selector).matches(':disabled')).toBe(true);
+    render({ selection: ['todo'] });
+    expect(fixture.host.querySelector(selector)).toBeNull();
+  });
+
   it('releases video controls and wheel ownership below 128 by 72 screen pixels', async () => {
     render({ initialViewport: { x: 0, y: 0, zoom: 0.4 } });
     const video = fixture.host.querySelector('video');

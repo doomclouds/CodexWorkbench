@@ -62,18 +62,15 @@ function allocateId(connection: SqliteConnection): string {
 
 function createReader(connection: SqliteConnection): FeedbackReader {
   return {
-    getAccess: (boardId, actorId) => readBoardAccess(connection, boardId, actorId),
-    getBoardRevision: (boardId) => getBoardRevision(connection, boardId),
-    getObject: (boardId, objectId) => getObject(connection, boardId, objectId),
-    getContentSource: (boardId, target) => readContentSource(connection, boardId, target),
-    listThreads: (lookup) => listThreads(connection, lookup),
-    getThread: (boardId, threadId) => getThread(connection, boardId, threadId),
-    listReplies: (boardId, threadId, afterPosition, limit) =>
-      listReplies(connection, boardId, threadId, afterPosition, limit),
-    getMessage: (boardId, threadId, messageId) =>
-      getMessage(connection, boardId, threadId, messageId),
-    getReceipt: (boardId, actorId, commandId) =>
-      getReceipt(connection, boardId, actorId, commandId),
+    getAccess: readBoardAccess.bind(null, connection),
+    getBoardRevision: getBoardRevision.bind(null, connection),
+    getObject: getObject.bind(null, connection),
+    getContentSource: readContentSource.bind(null, connection),
+    listThreads: listThreads.bind(null, connection),
+    getThread: getThread.bind(null, connection),
+    listReplies: listReplies.bind(null, connection),
+    getMessage: getMessage.bind(null, connection),
+    getReceipt: getReceipt.bind(null, connection),
   };
 }
 
@@ -104,15 +101,13 @@ export function createFeedbackRepository(database: SqliteDatabase): FeedbackRepo
       database.write((connection) =>
         work({
           ...createReader(connection),
-          allocateId: () => allocateId(connection),
-          insertThread: (boardId, thread) => insertThread(connection, boardId, thread),
-          updateThread: (boardId, thread) => updateThread(connection, boardId, thread),
-          insertReply: (boardId, threadId, position, message) =>
-            insertMessage(connection, boardId, threadId, position, message),
-          updateMessage: (boardId, threadId, message) =>
-            updateMessage(connection, boardId, threadId, message),
-          deleteThread: (boardId, threadId) => deleteThread(connection, boardId, threadId),
-          saveReceipt: (actorId, stored) => saveReceipt(connection, actorId, stored),
+          allocateId: allocateId.bind(null, connection),
+          insertThread: insertThread.bind(null, connection),
+          updateThread: updateThread.bind(null, connection),
+          insertReply: insertMessage.bind(null, connection),
+          updateMessage: updateMessage.bind(null, connection),
+          deleteThread: deleteThread.bind(null, connection),
+          saveReceipt: saveReceipt.bind(null, connection),
         }),
       ),
   };

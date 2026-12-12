@@ -25,7 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CatalogWork } from '../../data/catalog/index.js';
-import { WorkbenchTagMenu, type WorkbenchTagOptions } from './WorkbenchFilters.js';
+import { WorkbenchTagMenu, type WorkbenchFilters } from './WorkbenchFilters.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchPreferences } from './preferences.js';
 import { creationOptions, workKindIcons, type WorkCreators } from './work.js';
@@ -61,11 +61,8 @@ interface WorkbenchToolbarProps {
   readonly onUnassigned?: () => void;
   readonly onGlobal?: () => void;
   readonly unassignedOnly?: boolean;
-  readonly workFormat?: {
-    readonly kind?: CatalogWork['kind'];
-    readonly onChange: (kind?: CatalogWork['kind']) => void;
-  };
-  readonly tagOptions?: WorkbenchTagOptions;
+  readonly workFormat?: Pick<WorkbenchFilters, 'workKind' | 'setWorkKind'>;
+  readonly tagOptions?: WorkbenchFilters;
   readonly onOpenTrash?: () => void;
   readonly filterButton?: Ref<HTMLButtonElement>;
 }
@@ -224,7 +221,7 @@ export function WorkbenchToolbar({
     const scopeActive =
       unassignedOnly ||
       scope !== defaultScope ||
-      Boolean(workFormat?.kind || tagOptions?.selected.length || tagOptions?.untaggedOnly);
+      Boolean(workFormat?.workKind || tagOptions?.tags.length || tagOptions?.untaggedOnly);
 
     return (
       <button
@@ -252,7 +249,7 @@ export function WorkbenchToolbar({
 
     const format = workFormat;
     function chooseFormat(kind?: CatalogWork['kind']) {
-      format.onChange(kind);
+      format.setWorkKind(kind);
       finishMenuAction();
     }
 
@@ -263,7 +260,7 @@ export function WorkbenchToolbar({
           .filter((option) => option.kind !== 'workbook' || creators.workbook)
           .filter((option) => option.kind !== 'document' || creators.document)
           .map(({ kind, label }) => {
-            const checked = format.kind === kind;
+            const checked = format.workKind === kind;
             const Icon = kind ? workKindIcons[kind] : Folder;
 
             return (
