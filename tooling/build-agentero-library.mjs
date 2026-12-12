@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { collectLicenses } from './collect-agentero-licenses.mjs';
 import { sdkProtocolDebugPlugin } from './app-sdk-debug.mjs';
 import { inlineLibraryFaviconPlugin } from './build-agentero-branding.mjs';
 import { lintTooling } from './lint-tooling.mjs';
@@ -77,5 +76,4 @@ await writeFile(
   `${validation}bundle-inputs.json`,
   `${JSON.stringify({ server: serverResult.metafile, appInputs }, null, 2)}\n`,
 );
-await collectLicenses({ version: packageInfo.version });
 console.log('Built marketplace runtime: server.mjs and app.html (no ZIP).');

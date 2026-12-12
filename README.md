@@ -65,6 +65,8 @@ node --test tooling/check-repository.test.mjs
 node tooling/check-repository.mjs
 ```
 
+文献库的许可归档由 `pnpm licenses:agentero-library` 单独执行。先运行 `pnpm build` 生成当前版本的 `bundle-inputs.json`。部分依赖的发布包缺少许可原文，归档时还需要在 `plugins/agentero-library/assets/licenses/sources/npm-supplements/` 提供[归档脚本](tooling/collect-agentero-licenses.mjs)列出的离线原文。缺少原文或校验值不符时，归档命令会报错。默认构建不读写该归档。
+
 文本检查覆盖编码、换行、JSON、Markdown 本地链接与 Skill 基础结构。仅在推送 Git 标签（tag）时，GitHub Actions 才在 Windows 和 macOS 上运行测试、类型检查和运行文件一致性检查；普通分支推送和 Pull Request 不触发。自动检查不替代真实宿主验收。
 
 ## 当前目录
