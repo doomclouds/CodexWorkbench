@@ -45,18 +45,12 @@ function Highlight({ area }: { area: Area }) {
   );
 }
 
-interface Props {
-  selection: Selection | null;
-  locate: LocateTargets;
-  onSelect: (selection: Selection) => void;
-  onClose: () => void;
-}
-
 function focusOverlay(node: HTMLDivElement | null) {
   node?.focus({ preventScroll: true });
 }
 
-export function HtmlTargetSelection({ selection, locate, onSelect, onClose }: Props) {
+export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => void) {
+  const [selection, setSelection] = useState<Selection | null>(null);
   const start = useRef<Area | null>(null);
   const request = useRef(0);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -119,7 +113,7 @@ export function HtmlTargetSelection({ selection, locate, onSelect, onClose }: Pr
         }
 
         const chosen = area.width && area.height ? area : (located.targets[0]?.rect ?? area);
-        onSelect({
+        setSelection({
           area: chosen,
           ...located,
           side: x < 0 ? 'right' : 'left',
@@ -151,7 +145,7 @@ export function HtmlTargetSelection({ selection, locate, onSelect, onClose }: Pr
     );
   }
 
-  return (
+  const overlay = (
     <div
       className="html-context-overlay"
       role="button"
@@ -216,4 +210,6 @@ export function HtmlTargetSelection({ selection, locate, onSelect, onClose }: Pr
       )}
     </div>
   );
+
+  return { selection, overlay };
 }

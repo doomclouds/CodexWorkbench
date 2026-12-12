@@ -1,6 +1,6 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import type { WorkbookValueSchema } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
-import { z } from 'zod';
+import * as z from 'zod';
 
 const formulaSchema = z.strictObject({ formula: z.string().min(2).max(8192).startsWith('=') });
 export const valueSchema = z

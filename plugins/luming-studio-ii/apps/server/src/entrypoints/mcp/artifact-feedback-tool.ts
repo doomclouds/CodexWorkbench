@@ -1,4 +1,11 @@
-import { toJson, type MessageInitShape } from '@bufbuild/protobuf';
+import {
+  fromBinary,
+  fromJson,
+  toBinary,
+  toJson,
+  type JsonObject,
+  type MessageInitShape,
+} from '@bufbuild/protobuf';
 import {
   FeedbackRejectionReason,
   FeedbackService,
@@ -8,12 +15,13 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
 import { BoardSuggestionService } from '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   feedbackAnchor,
   modelFeedbackTarget,
   suggestionOptions,
   type SubmitSuggestion,
+  type SuggestionInput,
 } from './artifact-feedback-input.js';
 import {
   artifactIdentifier,
@@ -370,6 +378,99 @@ async function withdrawSuggestion(client: ModelRequest, boardId: string, input: 
   }
 
   return success({ commandId, proposal: toJson(method.output, result) });
+}
+
+export const maximumSuggestionBytes = 128 * 1024;
+const maximumSubmissionReplyBytes = 32 * 1024;
+const submission = BoardSuggestionService.method.submitBoardSuggestion;
+
+function refusal(code: string, message: string) {
+  return { ok: false, error: { code, message } };
+}
+
+function responseFailure(status: number) {
+  if (status === 401 || status === 403) {
+    return refusal('FORBIDDEN', '建议的冻结来源或 Agent 授权已失效。');
+  }
+  if (status === 413) {
+    return refusal('TOO_LARGE', '建议内容超过单次提交限制。');
+  }
+  if (status >= 500) {
+    return refusal('UNAVAILABLE', '本机白板服务暂时无法接收建议。');
+  }
+
+  return refusal('INVALID_ARGUMENT', '建议与当前冻结来源或支持的操作不匹配。');
+}
+
+function modelOption(option: SuggestionInput['options'][number]): JsonObject {
+  const { optionId, label, description } = option;
+  const edit = 'edit' in option ? option.edit : undefined;
+  const operations = 'operations' in option ? option.operations : undefined;
+  const metadata = { optionId, label, ...(description === undefined ? {} : { description }) };
+  if (edit && operations === undefined) {
+    return { ...metadata, ...edit };
+  }
+  if (!edit && operations?.length && operations.length <= 60) {
+    return { ...metadata, operations: operations.map((item) => ({ ...item })) };
+  }
+
+  throw new TypeError('A model suggestion option requires one edit or a bounded list of edits.');
+}
+
+function toSubmitWire(input: SuggestionInput) {
+  const wire = fromJson(submission.input, {
+    boardId: input.boardId,
+    commandId: input.commandId,
+    sourceId: input.sourceId,
+    observation: input.observation,
+    options: input.options.map(modelOption),
+  });
+
+  return toBinary(submission.input, wire);
+}
+
+export function createModelSuggestionSubmitter(
+  dispatch: (body: Uint8Array, signal: AbortSignal) => Promise<Response>,
+): SubmitSuggestion {
+  return async (input, signal) => {
+    let wire: Uint8Array;
+    try {
+      wire = toSubmitWire(input);
+    } catch (error) {
+      if (!(error instanceof Error)) {
+        throw error;
+      }
+
+      return refusal('INVALID_ARGUMENT', '建议选项必须是合法的 Protobuf JSON 几何或正文操作。');
+    }
+    if (wire.byteLength > maximumSuggestionBytes) {
+      return refusal('TOO_LARGE', '建议内容超过单次提交限制。');
+    }
+
+    const response = await dispatch(wire, signal);
+    if (!response.ok) {
+      await response.body?.cancel();
+
+      return responseFailure(response.status);
+    }
+    if (Number(response.headers.get('content-length')) > maximumSubmissionReplyBytes) {
+      await response.body?.cancel();
+
+      return refusal('TOO_LARGE', '建议确认超出可返回大小。');
+    }
+
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maximumSubmissionReplyBytes) {
+      return refusal('TOO_LARGE', '建议确认超出可返回大小。');
+    }
+
+    const result = fromBinary(submission.output, bytes, { readUnknownFields: false });
+    if (!result.suggestion) {
+      return refusal('UNAVAILABLE', '白板未返回建议确认。');
+    }
+
+    return { ok: true, data: toJson(submission.output, result) };
+  };
 }
 
 async function submitSuggestion(client: FeedbackRequest, boardId: string, input: FeedbackInput) {

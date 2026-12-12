@@ -83,18 +83,20 @@ function targetIds(value: unknown, name: string): string {
   return JSON.stringify(ids);
 }
 
+function objectVersions(reference: ArchiveData, name: string) {
+  unsigned(stringValue(reference.geometryVersion, name), name);
+  if (reference.payloadVersion !== undefined) {
+    unsigned(stringValue(reference.payloadVersion, name), name);
+  }
+}
+
 function targets(value: unknown, name: string): string {
   const entries = sequence(parsed(value, name), name);
   for (const entry of entries) {
     const target = record(entry, name);
     requiredId(target.objectId, name);
     requiredId(target.kind, name);
-    stringValue(target.geometryVersion, name);
-    unsigned(target.geometryVersion, name);
-    if (target.payloadVersion !== undefined) {
-      stringValue(target.payloadVersion, name);
-      unsigned(target.payloadVersion, name);
-    }
+    objectVersions(target, name);
 
     const geometry = record(target.geometry, name);
     for (const field of ['x', 'y', 'width', 'height', 'rotation']) {
@@ -123,8 +125,7 @@ function selectionAnchor(value: unknown, name: string): string | null {
   const point = record(target.point, name);
   numberValue(point.x, 'x');
   numberValue(point.y, 'y');
-  stringValue(target.expectedBoardRevision, name);
-  unsigned(target.expectedBoardRevision, name);
+  unsigned(stringValue(target.expectedBoardRevision, name), name);
   if (target.bounds !== undefined) {
     const bounds = record(target.bounds, name);
     for (const field of ['x', 'y', 'width', 'height']) {
@@ -141,12 +142,7 @@ function selectionAnchor(value: unknown, name: string): string | null {
     const reference = record(rawReference, name);
     const object = record(rawObject, name);
     requiredId(reference.objectId, name);
-    stringValue(reference.geometryVersion, name);
-    unsigned(reference.geometryVersion, name);
-    if (reference.payloadVersion !== undefined) {
-      stringValue(reference.payloadVersion, name);
-      unsigned(reference.payloadVersion, name);
-    }
+    objectVersions(reference, name);
     requiredId(object.kind, name);
     stringValue(object.label, name);
     for (const field of ['x', 'y', 'width', 'height', 'rotation']) {
@@ -159,13 +155,7 @@ function selectionAnchor(value: unknown, name: string): string | null {
   return JSON.stringify({ target, frozenTargets: checked });
 }
 
-const threadColumns = {
-  thread_id: requiredId,
-  status: oneOf(statuses),
-  source_board_revision: unsigned,
-  frozen_x: numberValue,
-  frozen_y: numberValue,
-  object_id: nullable(requiredId),
+const objectFields = {
   object_u: nullable(numberValue),
   object_v: nullable(numberValue),
   object_geometry_version: nullable(unsigned),
@@ -176,6 +166,17 @@ const threadColumns = {
   object_width: nullable(numberValue),
   object_height: nullable(numberValue),
   object_rotation: nullable(numberValue),
+} satisfies Columns;
+const objectKeys = Object.keys(objectFields) as (keyof typeof objectFields)[];
+
+const threadColumns = {
+  thread_id: requiredId,
+  status: oneOf(statuses),
+  source_board_revision: unsigned,
+  frozen_x: numberValue,
+  frozen_y: numberValue,
+  object_id: nullable(requiredId),
+  ...objectFields,
   version,
   updated_at_millis: date,
   reply_count: tally,
@@ -295,21 +296,9 @@ function checkThreads(
 
   for (const thread of threads) {
     const count = counts.get(thread.thread_id);
-    const fields = [
-      thread.object_u,
-      thread.object_v,
-      thread.object_geometry_version,
-      thread.object_kind,
-      thread.object_label,
-      thread.object_x,
-      thread.object_y,
-      thread.object_width,
-      thread.object_height,
-      thread.object_rotation,
-    ];
     const wrongCounts = !count?.root || count.replies !== thread.reply_count;
-    const incompleteObject = fields.some(
-      (value) => (thread.object_id === null) !== (value === null),
+    const incompleteObject = objectKeys.some(
+      (key) => (thread.object_id === null) !== (thread[key] === null),
     );
     const missingObject = thread.object_id === null && anchorsById.has(thread.thread_id);
     if (wrongCounts || incompleteObject || missingObject) {
@@ -347,10 +336,7 @@ export function prepareRestoredMetadata(
     messages: messages.map((message) => ({
       ...message,
       author_name: message.author_name ?? names.get(message.author_actor_id) ?? null,
-      text:
-        typeof message.text === 'string'
-          ? rewriteAssetText(message.text, resolveSource)
-          : message.text,
+      text: rewriteAssetText(message.text, resolveSource),
     })),
     anchors,
     sources: sources.map((source) => ({

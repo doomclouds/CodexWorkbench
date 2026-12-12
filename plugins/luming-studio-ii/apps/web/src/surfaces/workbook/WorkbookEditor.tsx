@@ -30,7 +30,7 @@ import {
   type WorksheetRowLayout,
 } from './worksheet-geometry.js';
 import { parseSelection, selectionAddress } from './chart-range.js';
-import { buildDecimalEdits, type DecimalShift } from './workbook-decimal.js';
+import { shiftDecimalMask, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
 
 type Charts = Readonly<Record<string, readonly WorkbookChart[]>>;
@@ -358,6 +358,48 @@ function renameSheets(sheets: Sheet[], active: Sheet, name: string) {
   }));
 }
 
+function decimalEdits(
+  data: NonNullable<Sheet['data']>,
+  ranges: readonly Selection[],
+  shift: DecimalShift,
+) {
+  const edits = new Map<string, { row: number; column: number; format: string }>();
+  function collectRow(row: number, [start = 0, end = start]: readonly number[]) {
+    const cells = data[row];
+    if (!cells) {
+      return;
+    }
+
+    for (let column = start; column <= end && column < cells.length; column++) {
+      const cell = cells[column];
+      if (!cell) {
+        continue;
+      }
+
+      const mask = cell.ct;
+      const value = readNativeCellValue(cell);
+      const nonNumeric = mask?.t && mask.t !== 'n' && mask.t !== 'g';
+      if (typeof value !== 'number' || nonNumeric) {
+        continue;
+      }
+
+      const format = shiftDecimalMask(mask?.fa ?? 'General', value, shift);
+      if (format) {
+        edits.set(row + ':' + column, { row, column, format });
+      }
+    }
+  }
+
+  for (const range of ranges) {
+    const [start = 0, end = start] = range.row;
+    for (let row = start; row <= end && row < data.length; row++) {
+      collectRow(row, range.column);
+    }
+  }
+
+  return [...edits.values()];
+}
+
 export function WorkbookEditor({
   initial,
   initialCharts,
@@ -659,12 +701,7 @@ export function WorkbookEditor({
       return;
     }
 
-    const edits = buildDecimalEdits({
-      data: active?.data ?? [],
-      ranges: selection,
-      shift,
-      read: readNativeCellValue,
-    });
+    const edits = decimalEdits(active?.data ?? [], selection, shift);
 
     if (edits.length) {
       instance?.batchCallApis(

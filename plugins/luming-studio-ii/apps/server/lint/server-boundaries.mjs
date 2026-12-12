@@ -333,6 +333,7 @@ const mcpTestLibraries = new Set([
 const thumbnailRenderer = 'src/infrastructure/adapters/html-pages/thumbnail';
 const rendererBuiltins = new Set(['child_process', 'fs/promises', 'os', 'path', 'url', 'process']);
 const mcpRuntime = 'src/infrastructure/platform/mcp-runtime';
+const mcpMain = 'src/bootstrap/mcp-main';
 const mcpRuntimeBuiltins = new Set(['child_process', 'readline', 'process']);
 const serviceLifecycle = 'src/infrastructure/platform/service-lifecycle';
 const svgPreviewThreadOwners = new Set([
@@ -509,7 +510,22 @@ function layerOf(path) {
   return [...layers].find(([prefix]) => path?.startsWith(prefix))?.[1];
 }
 
+function allowsDependency(sourceLayer, targetLayer, typeOnly, from) {
+  if (from === mcpMain && targetLayer === 'http' && !typeOnly) {
+    return false;
+  }
+  if (portLayers.has(sourceLayer) && !typeOnly) {
+    return false;
+  }
+
+  return dependencies.get(sourceLayer)?.includes(targetLayer);
+}
+
 function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
+  if (targetPath === mcpRuntime) {
+    return from === mcpMain;
+  }
+
   const targetLayer = layerOf(targetPath);
   if (!targetLayer) {
     return false;
@@ -538,10 +554,7 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
   if (mcpIntegrationTests.has(from) && targetPath === entries.get('mcp')) {
     return true;
   }
-  if (!dependencies.get(sourceLayer)?.includes(targetLayer)) {
-    return false;
-  }
-  if (portLayers.has(sourceLayer) && !typeOnly) {
+  if (!allowsDependency(sourceLayer, targetLayer, typeOnly, from)) {
     return false;
   }
 

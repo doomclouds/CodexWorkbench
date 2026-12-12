@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
 import { AnchoredPopover, StatusText, WorkNoteComposer } from '../../ui/base/index.js';
-import { HtmlTargetSelection, type LocateTargets, type Selection } from './HtmlTargetSelection.js';
+import {
+  useHtmlTargetSelection,
+  type LocateTargets,
+  type Selection,
+} from './HtmlTargetSelection.js';
 import './html-context.css';
 
 type Viewport = { readonly width: number; readonly height: number };
@@ -74,7 +78,7 @@ export function HtmlContextRequest({
   onAttached,
   onDraftingChange,
 }: Props) {
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const { selection, overlay } = useHtmlTargetSelection(locate, onCancel);
   const [pointAnchor, setPointAnchor] = useState<HTMLSpanElement | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -123,12 +127,7 @@ export function HtmlContextRequest({
 
   return (
     <>
-      <HtmlTargetSelection
-        selection={selection}
-        locate={locate}
-        onSelect={setSelection}
-        onClose={onCancel}
-      />
+      {overlay}
       {selection && (
         <span
           ref={setPointAnchor}

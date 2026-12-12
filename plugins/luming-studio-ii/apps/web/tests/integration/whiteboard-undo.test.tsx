@@ -29,8 +29,8 @@ function makeUndoFixture() {
   const reverseCalls: ReverseBoardEditCommand[] = [];
   const receiptQueries: { boardId: string; commandId: string; signal?: AbortSignal }[] = [];
   const service: WhiteboardService = {
-    async getScene() {
-      return { boardId, title: '撤销重做回归', revision, canEdit: true, objects };
+    async getScene(requested) {
+      return { boardId: requested, title: '撤销重做回归', revision, canEdit: true, objects };
     },
     getPayloads: async () => [],
     moveObjects: unavailable,
@@ -119,6 +119,23 @@ test('replays a failed undo with the original command ID and redoes the confirme
       source: { kind: 'edit', commandId: 'undo-command-2' },
     });
     expect(app.host.querySelector(selector)).toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('leaves the previous undo log behind when switching boards without remounting the app', async () => {
+  const { app, key, reverseCalls } = makeUndoFixture();
+  try {
+    await app.open(boardId);
+    await key('a', { ctrlKey: true });
+    await key('Delete');
+    await app.open('another-board');
+    await key('z', { ctrlKey: true });
+    expect(reverseCalls).toEqual([]);
+    await app.open(boardId);
+    await key('z', { ctrlKey: true });
+    expect(reverseCalls).toEqual([]);
   } finally {
     app.dispose();
   }

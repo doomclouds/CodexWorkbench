@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
+import { Button } from '../../../base/index.js';
+import type { TodoObjectItem } from './contracts.js';
 import { maxTodoTextBytes, maxTodoTitleLength } from './todo-edit.js';
 import type { TodoEditorSession } from './useTodoEditor.js';
 
@@ -10,6 +12,47 @@ interface TodoTextEditorProps {
 
 export function plainKey(event: KeyboardEvent) {
   return !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+
+export function todoLabel(session: TodoEditorSession, title: string, item?: TodoObjectItem) {
+  const target = session.draft?.target;
+  const editing = item
+    ? target?.kind === 'item' && target.id === item.id
+    : target?.kind === 'title';
+
+  if (editing) {
+    return <TodoTextEditor label={item ? '任务文字' : '任务清单标题'} session={session} />;
+  }
+
+  const annotating = item && session.annotating;
+  const taskAction = annotating ? '备注任务：' : '编辑任务：';
+  const label = item ? taskAction : '编辑清单标题：';
+  if (session.showsEditControls) {
+    const start = () =>
+      item
+        ? session.start({ kind: 'item', id: item.id }, item.text)
+        : session.start({ kind: 'title' }, title);
+
+    return (
+      <Button
+        label={label + title}
+        icon={title}
+        iconOnly
+        variant="ghost"
+        disabled={!annotating && !session.writable}
+        onActivate={annotating ? undefined : start}
+      />
+    );
+  }
+  if (annotating) {
+    return (
+      <button type="button" className="studio-object-todo__note-target" aria-label={label + title}>
+        <span>{title}</span>
+      </button>
+    );
+  }
+
+  return item ? <span title={title}>{title}</span> : <h3 title={title}>{title}</h3>;
 }
 
 export function TodoTextEditor({ label, session }: TodoTextEditorProps) {

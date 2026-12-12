@@ -21,12 +21,10 @@ import {
   storedDecimalVersion,
   storedRecord,
   storedText,
+  storedIds,
 } from './stored-values.js';
 
-interface PayloadReference {
-  readonly objectId: string;
-  readonly payloadVersion: bigint;
-}
+type PayloadReference = Pick<PayloadRecord, 'objectId' | 'payloadVersion'>;
 
 type ReceiptDetails = Pick<BoardEditApplied, 'payloads' | 'order' | 'detailsExpired'>;
 
@@ -118,10 +116,6 @@ function readReceiptDetails(
   const missingDetails = payloads.length !== references.length || (hasOrder && order === undefined);
 
   return { payloads, order, detailsExpired: missingDetails || undefined };
-}
-
-function storedIds(raw: unknown, field: string): readonly string[] {
-  return storedArray(raw, field).map((id) => storedText(id, field));
 }
 
 function optionalCustomColors(raw: unknown) {

@@ -5,6 +5,7 @@ import type {
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import {
+  contentKinds,
   countFolderContents,
   readFolderCounts,
   optionalString,
@@ -35,13 +36,26 @@ export function differentFolderCommand(): never {
   throw new CatalogLibraryError(409, '操作标识已被另一项请求使用。');
 }
 
-export function purgedFolderCommandUsed(db: SqliteConnection, actor: string, commandId: string) {
+function purgedFolderCommandUsed(db: SqliteConnection, actor: string, commandId: string) {
   return db
     .prepare(
       `SELECT batch_id, delete_signature_hash FROM catalog_folder_purge_receipts
        WHERE actor_id=? AND (batch_id=? OR command_id=?)`,
     )
     .get(actor, commandId, commandId);
+}
+
+export function requireUnusedFolderCommand(db: SqliteConnection, actor: string, commandId: string) {
+  if (
+    purgedFolderCommandUsed(db, actor, commandId) ||
+    db
+      .prepare(
+        'SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)',
+      )
+      .get(actor, commandId, commandId)
+  ) {
+    differentFolderCommand();
+  }
 }
 
 export function replayPurgedFolderDelete(
@@ -97,35 +111,38 @@ function eligibleBoards(db: SqliteConnection, actor: string, batchId: string, tr
   });
 }
 
+type TrashReaders = Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>;
+
 function eligibleDocuments(
   db: SqliteConnection,
   actor: string,
   batchId: string,
   trashedAt: number,
   folders: readonly string[],
-  kind: Exclude<FolderWorkKind, 'board'>,
-  readDocuments: ReadTrashedFolderDocuments,
+  readers: TrashReaders,
 ) {
-  const members = db
-    .prepare(`SELECT w.work_id, o.folder_id FROM catalog_folder_batch_works w
-      LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
-      WHERE w.actor_id=? AND w.batch_id=? AND w.kind=? AND w.inherited=1`)
-    .all(actor, batchId, kind);
-
-  if (members.length === 0) {
-    return [];
-  }
-
-  const origins = new Map(
-    members.map((row) => [storedString(row.work_id), optionalString(row.folder_id)]),
-  );
   const hidden = new Set(folders);
-  return readDocuments(db, actor, [...origins.keys()], trashedAt)
-    .filter(({ id, folderId }) => {
-      const origin = origins.get(id);
-      return hidden.has(folderId) && (origin === undefined || origin === folderId);
-    })
-    .map((work) => ({ ...work, kind }));
+  const lookup = db.prepare(`SELECT w.work_id, o.folder_id FROM catalog_folder_batch_works w
+      LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
+      WHERE w.actor_id=? AND w.batch_id=? AND w.kind=? AND w.inherited=1`);
+
+  return contentKinds.flatMap((kind) => {
+    const members = lookup.all(actor, batchId, kind);
+    if (!members.length) {
+      return [];
+    }
+
+    const origins = new Map(
+      members.map((row) => [storedString(row.work_id), optionalString(row.folder_id)]),
+    );
+    const read = readers[kind];
+    return read(db, actor, [...origins.keys()], trashedAt)
+      .filter(({ id, folderId }) => {
+        const origin = origins.get(id);
+        return hidden.has(folderId) && (origin === undefined || origin === folderId);
+      })
+      .map((work) => ({ ...work, kind }));
+  });
 }
 
 export function folderPurgeImpact(
@@ -133,7 +150,7 @@ export function folderPurgeImpact(
   actor: string,
   batchId: string,
   fingerprint: (value: string) => string,
-  readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
+  readers: TrashReaders,
 ) {
   const batch = db
     .prepare('SELECT * FROM catalog_folder_batches WHERE actor_id=? AND batch_id=?')
@@ -156,9 +173,7 @@ export function folderPurgeImpact(
     batch.recursive === 1
       ? [
           ...eligibleBoards(db, actor, batchId, at),
-          ...eligibleDocuments(db, actor, batchId, at, folders, 'htmlPage', readers.htmlPage),
-          ...eligibleDocuments(db, actor, batchId, at, folders, 'workbook', readers.workbook),
-          ...eligibleDocuments(db, actor, batchId, at, folders, 'document', readers.document),
+          ...eligibleDocuments(db, actor, batchId, at, folders, readers),
         ]
       : [];
   const counts = countFolderContents(folders.filter((id) => id !== batch.folder_id).length, works);
@@ -238,7 +253,7 @@ export function purgeFolderBatch(
   command: PurgeFolderCommand,
   fingerprint: (value: string) => string,
   purgeWork: PurgeFolderWork,
-  readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
+  readers: TrashReaders,
 ) {
   const { batchId, commandId, expectedVersion } = command;
   const prior = db
@@ -251,16 +266,7 @@ export function purgeFolderBatch(
     }
     return { result: receipt(prior), changed: false };
   }
-  if (
-    purgedFolderCommandUsed(db, actor, commandId) ||
-    db
-      .prepare(
-        'SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)',
-      )
-      .get(actor, commandId, commandId)
-  ) {
-    differentFolderCommand();
-  }
+  requireUnusedFolderCommand(db, actor, commandId);
 
   const { preview, works, deleteSignature } = folderPurgeImpact(
     db,

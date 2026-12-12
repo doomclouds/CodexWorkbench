@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { invalidArgument } from './errors.js';
 
 export function action<Name extends string, Fields extends z.ZodRawShape>(

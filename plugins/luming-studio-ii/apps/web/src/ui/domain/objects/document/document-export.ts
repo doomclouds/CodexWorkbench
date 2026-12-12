@@ -15,10 +15,9 @@ import {
   documentListStart,
   flattenBlocks,
   groupDocumentBlocks,
+  inlineSerializer,
   isPrivateDocumentAssetSource,
-  isRecord,
   safeDocumentImage,
-  safeDocumentLink,
   tableRows,
   untitledDocument,
 } from './model.js';
@@ -63,29 +62,12 @@ function escapeHtml(value: unknown): string {
     .replaceAll('"', '&quot;');
 }
 
-function inlineMarkup(value: unknown): string {
-  if (typeof value === 'string') {
-    return escapeHtml(value).replaceAll('\n', '<br>');
-  }
-  if (Array.isArray(value)) {
-    return value.map(inlineMarkup).join('');
-  }
-  if (!isRecord(value)) {
-    return '';
-  }
+function htmlText(value: string) {
+  return escapeHtml(value).replaceAll('\n', '<br>');
+}
 
-  if (value.type === 'link') {
-    const href = safeDocumentLink(value.href);
-    const text = inlineMarkup(value.content);
-
-    return href ? '<a href="' + escapeHtml(href) + '" rel="noreferrer">' + text + '</a>' : text;
-  }
-  if (typeof value.text !== 'string') {
-    return inlineMarkup(value.content);
-  }
-
-  const styles = isRecord(value.styles) ? value.styles : {};
-  let text = inlineMarkup(value.text);
+function styledHtml(value: string, styles: Record<string, unknown>) {
+  let text = htmlText(value);
   for (const [property, tag] of markTags) {
     if (styles[property]) {
       text = '<' + tag + '>' + text + '</' + tag + '>';
@@ -100,6 +82,12 @@ function inlineMarkup(value: unknown): string {
 
   return css ? '<span style="' + css + '">' + text + '</span>' : text;
 }
+
+const inlineMarkup = inlineSerializer(
+  htmlText,
+  styledHtml,
+  (href, text) => '<a href="' + escapeHtml(href) + '" rel="noreferrer">' + text + '</a>',
+);
 
 function cellMarkup(cell: unknown, header: boolean) {
   const tag = header ? 'th' : 'td';

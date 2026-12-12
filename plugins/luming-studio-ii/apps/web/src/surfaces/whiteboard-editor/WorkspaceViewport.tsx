@@ -11,7 +11,7 @@ import { isTodoOverview } from '../../ui/domain/objects/todo/index.js';
 import type { projectScene } from './canvas-projection.js';
 import type { BoardViewContext, WhiteboardEditorFeatures } from './board-features.js';
 import { useBoardPresentation } from './use-board-presentation.js';
-import { createViewportFeed, useViewportFeed } from './viewport-feed.js';
+import { createWorkspaceFeed, useViewportFeed } from './viewport-feed.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
 
 type SceneObjects = NonNullable<ReturnType<typeof projectScene>>['objectsById'];
@@ -88,7 +88,7 @@ export function useWorkspaceViewport(
   const [viewport, setViewportState] = useState<CanvasViewport>(
     () => initial.viewport ?? { x: 0, y: 0, zoom: 1 },
   );
-  const [viewportFeed] = useState(() => createViewportFeed(viewport));
+  const [viewportFeed] = useState(() => createWorkspaceFeed(viewport));
   const publishedViewport = useRef(viewport);
   const setViewport = useCallback(
     (next: CanvasViewport) => {

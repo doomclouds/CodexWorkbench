@@ -190,6 +190,7 @@ function BoardWorkspace({
   const [showGrid, setShowGrid] = useState(true);
   const [singleKeys, setSingleKeys] = useState(true);
   const [penColor, setPenColor] = useState<string>(defaultInkColor);
+  const penStyle = useMemo(() => ({ stroke: penColor, width: canvasPenWidth }), [penColor]);
   const contentTracking = useBoardContentTracking();
   const [nativeSourceRequest, setNativeSourceRequest] =
     useState<CanvasProps['nativeSourceRequest']>();
@@ -588,7 +589,6 @@ function BoardWorkspace({
       <SvgPreviewDisplay.Provider value={svgPreviews.display}>
         <WorkspaceCanvas
           viewOnly={viewOnly}
-          annotating={annotationActive}
           input={{
             ...camera.canvas,
             viewId: board.boardId,
@@ -596,7 +596,7 @@ function BoardWorkspace({
             scene: viewOnly ? projected.scene : canvasScene,
             selection: canvasSelection,
             tool,
-            penStyle: { stroke: penColor, width: canvasPenWidth },
+            penStyle,
             fitOnMount: hasOpeningObjects && features.fitOnMount,
             showGrid,
             selectionActions,
@@ -727,8 +727,6 @@ function BoardWorkspace({
             data-canvas-toolbar-scope=""
             inert={previewing}
             {...clipboard.handlers}
-            onDragOver={clipboard.handleDragOver}
-            onDrop={clipboard.handleDrop}
             onKeyDown={handleHistoryKey}
             onClick={annotation.onClick}
             onPointerDownCapture={annotationRange.begin}

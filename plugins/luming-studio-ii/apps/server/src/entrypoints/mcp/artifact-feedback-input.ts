@@ -3,7 +3,7 @@ import type {
   FeedbackAnchorTargetSchema,
   FeedbackContentPointSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   artifactIdentifier,
   artifactVersion,
@@ -46,7 +46,7 @@ export const suggestionSchema = z.strictObject({
   options: suggestionOptions(studioId),
 });
 
-type SuggestionInput = z.infer<typeof suggestionSchema>;
+export type SuggestionInput = z.infer<typeof suggestionSchema>;
 type SuggestionResult = { readonly ok: boolean } & Readonly<Record<string, unknown>>;
 export type SubmitSuggestion = (
   input: SuggestionInput,

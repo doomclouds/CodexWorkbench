@@ -1,5 +1,5 @@
 import { addressBounds } from '@codexworkbench/luming-studio-ii-contracts/workbooks/address';
-import { z } from 'zod';
+import * as z from 'zod';
 import { invalidArgument } from './errors.js';
 
 export function bounds(address: string) {

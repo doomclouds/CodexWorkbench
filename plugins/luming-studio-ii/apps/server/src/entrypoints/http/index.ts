@@ -91,7 +91,6 @@ import { createVideoEditRoute } from './video-edits.js';
 
 export type { GuestHttpOptions } from './guest-sharing.js';
 export { createGuestWeb } from './guest-web.js';
-export { createModelSuggestionSubmitter } from './model-suggestion.js';
 export { decodeBoardSuggestionEdit } from './suggestion-routes.js';
 
 interface WhiteboardHttpOptions {

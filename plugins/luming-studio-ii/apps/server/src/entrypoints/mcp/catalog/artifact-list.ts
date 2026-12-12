@@ -9,7 +9,7 @@ import {
   type CatalogWorkItem,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { BridgeError, invalidArgument } from '../errors.js';
 import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
 

@@ -16,12 +16,11 @@ import {
   storedDecimalVersion,
   storedRecord,
   storedText,
+  storedIds as requiredIds,
 } from './stored-values.js';
 
 function storedIds(value: unknown, field: string): readonly string[] | undefined {
-  return value === undefined
-    ? undefined
-    : storedArray(value, field).map((id) => storedText(id, field));
+  return value === undefined ? undefined : requiredIds(value, field);
 }
 
 function storedPayload(value: unknown): PayloadRecord {
@@ -123,10 +122,4 @@ export function decodeSuggestionReview(json: unknown): BoardSuggestionReviewStat
     objectClocks: storedArray(objectClocks, 'suggestion_object_clocks').map(storedObjectClock),
     boardClock: storedClock(boardClock),
   };
-}
-
-export function encodeSuggestionReview(review: BoardSuggestionReviewState): string {
-  return JSON.stringify(review, (_key, value: unknown) =>
-    typeof value === 'bigint' ? value.toString() : value,
-  );
 }

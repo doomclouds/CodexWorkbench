@@ -2,9 +2,6 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type RefOb
 import { Loader2, Trash2 } from 'lucide-react';
 import type {
   CatalogFolderLifecycle,
-  CatalogHtmlPageActions,
-  CatalogDocumentActions,
-  CatalogWorkbookActions,
   CatalogManagementService,
   DeletedCatalogFolder,
 } from '../../data/catalog/index.js';
@@ -26,7 +23,7 @@ import {
   type RecycleBinPreferences,
   type RecycleSearchExpansion,
 } from './RecycleBinToolbar.js';
-import { toRecycleTarget, type PurgeScope } from './recycle-bin-commands.js';
+import type { PurgeScope, RecycleServices } from './recycle-bin-commands.js';
 import { useRecycleBinActions } from './useRecycleBinActions.js';
 import { useRecycleBinDirectory } from './useRecycleBinDirectory.js';
 import { RecycleFolders, describeSameNameBatch, useRecycleFolders } from './RecycleFolders.js';
@@ -35,12 +32,8 @@ import { describeRecycleWork, RecycleListHeader, worksWithMatchingDetails } from
 import { useRecycleFolderActions } from './useRecycleFolderActions.js';
 import './recycle-bin.css';
 
-export interface RecycleBinSurfaceProps {
-  readonly management?: CatalogManagementService;
+export interface RecycleBinSurfaceProps extends Partial<RecycleServices> {
   readonly folderLifecycle?: CatalogFolderLifecycle;
-  readonly htmlPages?: CatalogHtmlPageActions;
-  readonly workbooks?: CatalogWorkbookActions;
-  readonly documents?: CatalogDocumentActions;
   readonly createCommandId: () => string;
   readonly onBack: () => void;
   readonly preferences: RecycleBinPreferences;
@@ -54,7 +47,6 @@ interface LiveRecycleBinProps extends RecycleBinSurfaceProps {
   readonly management: CatalogManagementService;
 }
 
-type Directory = ReturnType<typeof useRecycleBinDirectory>;
 type Actions = ReturnType<typeof useRecycleBinActions>;
 
 interface PurgeFocusTarget {
@@ -174,108 +166,23 @@ function RecycleFeedback({ actions }: { readonly actions: Actions }) {
   );
 }
 
-function RecycleResults({
-  directory,
-  matchingDetails,
-  showEmpty,
-  actions,
-  busy,
-  layout,
-  onDelete,
-  renderThumbnail,
-}: {
-  readonly directory: Directory;
-  readonly matchingDetails: ReadonlySet<string>;
-  readonly showEmpty: boolean;
-  readonly actions: Actions;
-  readonly busy: boolean;
-  readonly layout: RecycleBinPreferences['layout'];
-  readonly onDelete: DeleteRecycleTargets;
-  readonly renderThumbnail?: RenderRecycleThumbnail;
-}) {
-  if (directory.status === 'loading' && !directory.works.length) {
-    return (
-      <div className="studio-recycle-empty" role="status">
-        <Loader2 size={26} className="studio-recycle-spin" />
-        <p>正在读取作品</p>
-      </div>
-    );
-  }
-  if (directory.status === 'failed' && !directory.works.length) {
-    return (
-      <StatePanel
-        kind="error"
-        title={directory.error ?? '无法读取回收站。'}
-        action={<Button label="重试" onActivate={directory.retry} />}
-      />
-    );
-  }
-
-  if (!directory.works.length) {
-    if (!showEmpty) {
-      return null;
-    }
-
-    return (
-      <div className="studio-recycle-empty">
-        <Trash2 size={32} />
-        <h3>{directory.query ? '没有找到匹配的作品' : '回收站为空'}</h3>
-        <p>{directory.query ? '试试其他名称。' : '移入回收站的作品可以在这里恢复。'}</p>
-      </div>
-    );
-  }
-
-  const loading = directory.status === 'loading';
-  const failed = directory.status === 'failed';
-  const retryLabel = directory.nextCursor ? '重试加载更多' : '重试';
-
-  return (
-    <div aria-busy={loading}>
-      <RecycleBinCards
-        works={directory.works}
-        matchingDetails={matchingDetails}
-        selected={actions.selected}
-        layout={layout}
-        busy={busy}
-        onSelect={actions.toggleSelection}
-        onRestore={actions.restore}
-        onDelete={onDelete}
-        renderThumbnail={renderThumbnail}
-      />
-      {(failed || directory.nextCursor) && (
-        <div className="studio-recycle-pagination">
-          {failed && <p role="alert">{directory.error || '无法读取回收站。'}</p>}
-          <Button
-            label={failed ? retryLabel : '加载更多'}
-            disabled={busy || loading}
-            onActivate={failed ? directory.retry : directory.loadMore}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LiveRecycleBin({
-  management,
-  folderLifecycle,
-  htmlPages,
-  workbooks,
-  documents,
-  createCommandId,
-  onBack,
-  preferences,
-  renderThumbnail,
-  initialQuery,
-  onQueryChange,
-  searchExpansion,
-}: LiveRecycleBinProps) {
-  const services = { management, htmlPages, workbooks, documents };
-  const directory = useRecycleBinDirectory(services, initialQuery);
+function LiveRecycleBin(props: LiveRecycleBinProps) {
+  const {
+    folderLifecycle,
+    createCommandId,
+    onBack,
+    preferences,
+    renderThumbnail,
+    initialQuery,
+    onQueryChange,
+    searchExpansion,
+  } = props;
+  const directory = useRecycleBinDirectory(props, initialQuery);
+  const { targets } = directory;
   const folderDirectory = useRecycleFolders(directory.query, folderLifecycle);
   const actions = useRecycleBinActions({
-    works: directory.works,
-    services,
+    targets,
+    services: props,
     createCommandId,
     refresh: directory.refresh,
   });
@@ -292,11 +199,8 @@ function LiveRecycleBin({
     !folderLifecycle || (folderList.kind === 'ready' && folderDirectory.matches.length === 0);
   const busy = Boolean(actions.activity || folderActions.activity || folderActions.confirmation);
   const compactList =
-    preferences.layout === 'list' &&
-    (folderDirectory.matches.length > 0 || directory.works.length > 0);
+    preferences.layout === 'list' && (folderDirectory.matches.length > 0 || targets.length > 0);
   const replacingResults = directory.status === 'loading' && directory.nextCursor === undefined;
-  const targets = useMemo(() => directory.works.map(toRecycleTarget), [directory.works]);
-  const visible = targets.filter(({ canManage }) => canManage);
   const matchingDetails = useMemo(() => worksWithMatchingDetails(targets), [targets]);
   const backButton = useRef<HTMLButtonElement>(null);
   const emptyButton = useRef<HTMLButtonElement>(null);
@@ -341,11 +245,6 @@ function LiveRecycleBin({
     folderActions.previewPurge(batch);
   }
 
-  function handleConfirmSelected(trigger: HTMLButtonElement) {
-    const selection = visible.filter(({ key }) => actions.selected.has(key));
-    handleConfirmDeletion(selection, trigger);
-  }
-
   function handlePrepareEmpty(trigger: HTMLButtonElement) {
     confirmationTrigger.current = trigger;
     actions.prepareEmpty();
@@ -360,6 +259,68 @@ function LiveRecycleBin({
     }
 
     deferredPurgeFocus.current = { trigger, fallback };
+  }
+
+  function renderResults() {
+    if (directory.status === 'loading' && !targets.length) {
+      return (
+        <div className="studio-recycle-empty" role="status">
+          <Loader2 size={26} className="studio-recycle-spin" />
+          <p>正在读取作品</p>
+        </div>
+      );
+    }
+    if (directory.status === 'failed' && !targets.length) {
+      return (
+        <StatePanel
+          kind="error"
+          title={directory.error ?? '无法读取回收站。'}
+          action={<Button label="重试" onActivate={directory.retry} />}
+        />
+      );
+    }
+
+    if (!targets.length) {
+      if (!showEmpty) {
+        return null;
+      }
+
+      return (
+        <div className="studio-recycle-empty">
+          <Trash2 size={32} />
+          <h3>{directory.query ? '没有找到匹配的作品' : '回收站为空'}</h3>
+          <p>{directory.query ? '试试其他名称。' : '移入回收站的作品可以在这里恢复。'}</p>
+        </div>
+      );
+    }
+
+    const loading = directory.status === 'loading';
+    const failed = directory.status === 'failed';
+    const retryLabel = directory.nextCursor ? '重试加载更多' : '重试';
+
+    return (
+      <div aria-busy={loading}>
+        <RecycleBinCards
+          targets={targets}
+          matchingDetails={matchingDetails}
+          actions={actions}
+          layout={preferences.layout}
+          busy={busy}
+          onDelete={handleConfirmDeletion}
+          renderThumbnail={renderThumbnail}
+        />
+        {(failed || directory.nextCursor) && (
+          <div className="studio-recycle-pagination">
+            {failed && <p role="alert">{directory.error || '无法读取回收站。'}</p>}
+            <Button
+              label={failed ? retryLabel : '加载更多'}
+              disabled={busy || loading}
+              onActivate={failed ? directory.retry : directory.loadMore}
+            />
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -378,14 +339,11 @@ function LiveRecycleBin({
         onEmpty={handlePrepareEmpty}
       />
       <section aria-label="回收站作品">
-        {(visible.length > 0 || actions.selected.size > 0) && (
+        {(actions.visible.length > 0 || actions.selected.size > 0) && (
           <RecycleSelection
-            visible={visible}
-            selected={actions.selected}
+            actions={actions}
             busy={busy || replacingResults}
-            onSelect={actions.toggleSelection}
-            onClear={actions.clearSelection}
-            onDelete={handleConfirmSelected}
+            onDelete={handleConfirmDeletion}
           />
         )}
         <RecycleFeedback actions={actions} />
@@ -399,16 +357,7 @@ function LiveRecycleBin({
               onPurge={handleConfirmFolderPurge}
             />
           )}
-          <RecycleResults
-            showEmpty={showEmpty}
-            directory={directory}
-            matchingDetails={matchingDetails}
-            actions={actions}
-            busy={busy}
-            layout={preferences.layout}
-            onDelete={handleConfirmDeletion}
-            renderThumbnail={renderThumbnail}
-          />
+          {renderResults()}
         </div>
         {folderActions.confirmation && (
           <RecycleFolderPurge

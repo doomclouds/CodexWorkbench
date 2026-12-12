@@ -11,16 +11,15 @@ import type {
 } from '../../../modules/whiteboard/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import { readBoardAccess } from '../authorization/index.js';
-import {
-  decodeSuggestionReview,
-  encodeSuggestionReview,
-} from './board-suggestion-review-storage.js';
+import { decodeSuggestionReview } from './board-suggestion-review-storage.js';
+import { decodeGeometry } from './board-object-storage.js';
 import {
   decodeJson,
   storedArray,
   storedBool,
   storedDecimalVersion,
-  storedNumber,
+  encodeVersions,
+  storedIds,
   storedRecord,
   storedSqliteBool,
   storedText,
@@ -118,7 +117,7 @@ function decodeReviewTarget(value: unknown): BoardReviewTarget {
     value,
     'review_target',
   );
-  const { x, y, width, height, rotation } = storedRecord(geometry, 'review_target_geometry');
+  const shape = storedRecord(geometry, 'review_target_geometry');
 
   return {
     objectId: storedText(objectId, 'object_id'),
@@ -128,13 +127,7 @@ function decodeReviewTarget(value: unknown): BoardReviewTarget {
       payloadVersion === undefined
         ? undefined
         : storedDecimalVersion(payloadVersion, 'payload_version'),
-    geometry: {
-      x: storedNumber(x, 'x'),
-      y: storedNumber(y, 'y'),
-      width: storedNumber(width, 'width'),
-      height: storedNumber(height, 'height'),
-      rotation: storedNumber(rotation, 'rotation'),
-    },
+    geometry: decodeGeometry(shape),
   };
 }
 
@@ -160,10 +153,11 @@ function readSource(
     sourceId,
     ownerActorId: storedText(row.owner_actor_id, 'owner_actor_id'),
     capturedBoardRevision: storedVersion(row.board_revision, 'board_revision'),
-    objectIds: storedArray(
+    objectIds: storedIds(
       decodeJson(row.object_ids_json, 'object_ids_json'),
       'object_ids_json',
-    ).map((id) => storedText(id, 'object_id')),
+      'object_id',
+    ),
     feedbackThreadId: optionalText(row.feedback_thread_id, 'feedback_thread_id'),
     targets:
       row.targets_json === null
@@ -184,7 +178,7 @@ function metadataFromRow(row: SqliteRow) {
   const activeOptionIds =
     row.active_ids_json === null
       ? fallbackActiveIds
-      : readStoredIds(decodeJson(row.active_ids_json, 'active_ids_json'), 'active_option_ids');
+      : storedIds(decodeJson(row.active_ids_json, 'active_ids_json'), 'active_option_ids');
 
   return {
     proposalId: storedText(row.proposal_id, 'proposal_id'),
@@ -227,10 +221,6 @@ function decodeAdditionalEdit(value: unknown): BoardSuggestionEdit {
   };
 }
 
-function readStoredIds(value: unknown, field: string): readonly string[] {
-  return storedArray(value, field).map((id) => storedText(id, field));
-}
-
 function decodePlanMeta(value: unknown) {
   if (value === null) {
     return undefined;
@@ -244,7 +234,7 @@ function decodePlanMeta(value: unknown) {
 
   return {
     footprint: {
-      objectIds: readStoredIds(scope.objectIds, 'option_object_ids'),
+      objectIds: storedIds(scope.objectIds, 'option_object_ids'),
       editsOrder: storedBool(scope.editsOrder, 'option_edits_order'),
     },
     additionalEdits: storedArray(additionalEdits, 'suggestion_additional_edits').map(
@@ -406,9 +396,7 @@ function insertSource(connection: SqliteConnection, source: BoardReviewSource): 
     throw new Error('A new board review source requires a frozen target revision.');
   }
 
-  const targets = JSON.stringify(source.targets, (_key, value: unknown) =>
-    typeof value === 'bigint' ? value.toString() : value,
-  );
+  const targets = encodeVersions(source.targets);
   connection
     .prepare(`
       INSERT INTO board_review_target_snapshots (
@@ -511,7 +499,7 @@ function updateProposal(connection: SqliteConnection, proposal: StoredBoardSugge
       .run(
         proposal.boardId,
         proposal.proposalId,
-        encodeSuggestionReview(proposal.reviewState),
+        encodeVersions(proposal.reviewState),
         JSON.stringify(ids),
       );
   }

@@ -1,27 +1,5 @@
 export type DecimalShift = -1 | 1;
 
-interface DecimalMask {
-  readonly fa?: string | undefined;
-  readonly t?: string | undefined;
-}
-
-interface DecimalCell {
-  readonly ct?: DecimalMask | undefined;
-}
-
-type DecimalRow<Cell extends DecimalCell> = readonly (Cell | null)[];
-
-interface DecimalRange {
-  readonly row: readonly number[];
-  readonly column: readonly number[];
-}
-
-interface DecimalEdit {
-  readonly row: number;
-  readonly column: number;
-  readonly format: string;
-}
-
 const literal = /"[^"]*"|\\[\s\S]|[_*][\s\S]|\[[^\]]*\]/gu;
 const separators = /"[^"]*"|\\[\s\S]|[_*][\s\S]|\[[^\]]*\]|;/gu;
 const numericPart = /[#0?](?:[#0?,]*[#0?])?(?:\.([#0?]*))?|\.([#0?]+)/u;
@@ -99,64 +77,4 @@ export function shiftDecimalMask(format: string, value: number, shift: DecimalSh
     .join(';');
 
   return updated === format ? undefined : updated;
-}
-
-function formatFor<Cell extends DecimalCell>(
-  cell: Cell,
-  shift: DecimalShift,
-  read: (cell: Cell) => unknown,
-) {
-  const mask = cell.ct;
-  const value = read(cell);
-  const textOrOtherType = mask?.t && mask.t !== 'n' && mask.t !== 'g';
-  if (typeof value !== 'number' || textOrOtherType) {
-    return;
-  }
-
-  return shiftDecimalMask(mask?.fa ?? 'General', value, shift);
-}
-
-interface DecimalInput<Cell extends DecimalCell> {
-  readonly data: readonly DecimalRow<Cell>[];
-  readonly ranges: readonly DecimalRange[];
-  readonly shift: DecimalShift;
-  readonly read: (cell: Cell) => unknown;
-}
-
-export function buildDecimalEdits<Cell extends DecimalCell>({
-  data,
-  ranges,
-  shift,
-  read,
-}: DecimalInput<Cell>): DecimalEdit[] {
-  const updates = new Map<string, DecimalEdit>();
-  for (const range of ranges) {
-    const [firstRow = 0, lastRow = firstRow] = range.row;
-    for (let row = firstRow; row <= lastRow && row < data.length; row += 1) {
-      const current = data[row];
-      if (current) {
-        collectRowEdits(current, row, range.column, shift, read, updates);
-      }
-    }
-  }
-
-  return [...updates.values()];
-}
-
-function collectRowEdits<Cell extends DecimalCell>(
-  current: DecimalRow<Cell>,
-  row: number,
-  range: readonly number[],
-  shift: DecimalShift,
-  read: (cell: Cell) => unknown,
-  updates: Map<string, DecimalEdit>,
-) {
-  const [firstColumn = 0, lastColumn = firstColumn] = range;
-  for (let column = firstColumn; column <= lastColumn && column < current.length; column += 1) {
-    const cell = current[column];
-    const format = cell ? formatFor(cell, shift, read) : undefined;
-    if (format) {
-      updates.set(row + ':' + column, { row, column, format });
-    }
-  }
 }

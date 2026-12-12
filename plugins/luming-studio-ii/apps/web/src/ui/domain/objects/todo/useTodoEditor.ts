@@ -62,14 +62,6 @@ function insertedItem(text: string): TodoObjectChange {
   return { op: 'insert', item: { id: 'task-' + key, text, checked: false } };
 }
 
-function editOf(base: TodoObjectSnapshot, changes: readonly TodoObjectChange[]): TodoObjectEdit {
-  return { objectId: base.id, expectedRevision: base.revision, changes };
-}
-
-function validReceipt(receipt: TodoObjectSnapshot | false, edit: TodoObjectEdit) {
-  return receipt && receipt.id === edit.objectId && receipt.revision > edit.expectedRevision;
-}
-
 function todoAccess(props: TodoObjectProps) {
   const active = (props.interactive ?? true) || Boolean(props.expanded);
   const supportsEditing = !props.readOnly && props.onEdit !== undefined;
@@ -141,7 +133,12 @@ export function useTodoEditor(props: TodoObjectProps, dragging: boolean) {
     setConflicted(false);
     try {
       const result = await onEdit(change.edit);
-      if (!result || !validReceipt(result, change.edit)) {
+      const accepted =
+        result &&
+        result.id === change.edit.objectId &&
+        result.revision > change.edit.expectedRevision;
+
+      if (!accepted) {
         throw new Error(saveError);
       }
 
@@ -176,7 +173,7 @@ export function useTodoEditor(props: TodoObjectProps, dragging: boolean) {
     base: TodoObjectSnapshot,
     keepAdding = false,
   ) {
-    const edit = editOf(base, changes);
+    const edit = { objectId: base.id, expectedRevision: base.revision, changes };
     try {
       const preview = applyTodoObjectEdit(base, edit);
       if (preview) {

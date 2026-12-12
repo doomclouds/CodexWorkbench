@@ -7,8 +7,6 @@ import type {
   BoardHistoryService,
   ExportBoard,
   RequestBoardDownload,
-  WhiteboardEditService,
-  WhiteboardService,
 } from '../../data/whiteboard/index.js';
 import { BoardSharingSurface } from '../../surfaces/board-sharing/index.js';
 import { BoardSuggestionsSurface } from '../../surfaces/board-suggestions/index.js';
@@ -39,29 +37,39 @@ interface BoardReviewReference extends AttachedReviewSource {
   }[];
 }
 
-interface DocumentAsset {
-  readonly mimeType: string;
-  readonly content: Uint8Array;
-}
+type DocumentAssetReader = NonNullable<WhiteboardEditorFeatures['readDocumentAsset']>;
+type BoardInput = Pick<
+  WhiteboardEditorSurfaceProps,
+  'service' | 'createCommandId' | 'onBack' | 'renameBoard'
+>;
+type EditorOptions = Pick<
+  WhiteboardEditorFeatures,
+  | 'downloadObjectFile'
+  | 'prepareSvgPreview'
+  | 'clipboard'
+  | 'localDrafts'
+  | 'editService'
+  | 'theme'
+  | 'lanSharing'
+  | 'consumeShareEntry'
+  | 'editAccess'
+  | 'commentAccess'
+  | 'onRoomAccessLost'
+  | 'onViewContext'
+  | 'fitOnMount'
+  | 'initialBoardView'
+>;
 
-export interface WhiteboardPageProps {
+export interface WhiteboardPageProps extends BoardInput, EditorOptions {
   readonly boardId?: string;
-  readonly service: WhiteboardService;
-  readonly createCommandId: () => string;
-  readonly onBack?: () => void;
   readonly exportBoard?: ExportBoard;
   readonly downloadExport?: RequestBoardDownload;
-  readonly downloadObjectFile?: WhiteboardEditorFeatures['downloadObjectFile'];
-  readonly prepareSvgPreview?: WhiteboardEditorFeatures['prepareSvgPreview'];
-  readonly clipboard?: WhiteboardEditorFeatures['clipboard'];
-  readonly localDrafts?: WhiteboardEditorFeatures['localDrafts'];
   readonly readDocumentAsset?: (
     boardId: string,
     source: string,
     signal?: AbortSignal,
-  ) => Promise<DocumentAsset | undefined>;
+  ) => ReturnType<DocumentAssetReader>;
   readonly readDocumentImageFile?: (file: File) => Promise<Uint8Array>;
-  readonly editService?: WhiteboardEditService;
   readonly historyService?: BoardHistoryService;
   readonly feedbackService?: BoardFeedbackService;
   readonly suggestions?: SuggestionService;
@@ -71,38 +79,9 @@ export interface WhiteboardPageProps {
   ) => Promise<void>;
   readonly sharingService?: BoardSharingService;
   readonly copyShareLink?: (url: string) => Promise<void>;
-  readonly theme?: WhiteboardEditorFeatures['theme'];
-  readonly lanSharing?: boolean;
-  readonly consumeShareEntry?: () => boolean;
-  readonly editAccess?: boolean;
-  readonly commentAccess?: boolean;
   readonly room?: BoardRoomSession;
-  readonly onRoomAccessLost?: () => void;
-  readonly onViewContext?: WhiteboardEditorFeatures['onViewContext'];
-  readonly fitOnMount?: boolean;
-  readonly initialBoardView?: WhiteboardEditorFeatures['initialBoardView'];
   readonly prepareImage?: ComponentProps<typeof WhiteboardMediaSurface>['prepareImage'];
   readonly prepareVideo?: ComponentProps<typeof WhiteboardMediaSurface>['prepareVideo'];
-  readonly renameBoard?: WhiteboardEditorSurfaceProps['renameBoard'];
-}
-
-function roomFeatures({
-  room,
-  createCommandId,
-  onRoomAccessLost,
-  onViewContext,
-}: WhiteboardPageProps): Pick<
-  WhiteboardEditorFeatures,
-  'renderPresence' | 'renderSharedTimer' | 'onRoomAccessLost' | 'onViewContext'
-> {
-  return {
-    renderPresence: room ? (frame) => <RoomPresenceSurface {...frame} session={room} /> : undefined,
-    renderSharedTimer: room
-      ? () => <SharedTimerSurface session={room} createCommandId={createCommandId} />
-      : undefined,
-    onRoomAccessLost,
-    onViewContext,
-  };
 }
 
 function activeShareMembers(room: BoardRoomSession) {
@@ -145,12 +124,22 @@ function shareAndExport({
   lanSharing,
   room,
 }: WhiteboardPageProps): WhiteboardEditorFeatures['renderExport'] {
-  if (!sharingService || !copyShareLink) {
-    return exportBoard && downloadExport
+  const inline = Boolean(sharingService && copyShareLink);
+  const renderExport: WhiteboardEditorFeatures['renderExport'] =
+    exportBoard && downloadExport
       ? (frame) => (
-          <WhiteboardExportSurface {...frame} exportBoard={exportBoard} download={downloadExport} />
+          <WhiteboardExportSurface
+            {...frame}
+            inline={inline}
+            canBackup={inline}
+            exportBoard={exportBoard}
+            download={downloadExport}
+          />
         )
       : undefined;
+
+  if (!sharingService || !copyShareLink) {
+    return renderExport;
   }
 
   const subscribeMemberPresence = room
@@ -159,7 +148,7 @@ function shareAndExport({
 
   return (frame) => (
     <BoardSharingSurface
-      anchor={frame.anchor}
+      {...frame}
       boardId={frame.context.boardId}
       title={frame.context.title}
       service={sharingService}
@@ -167,31 +156,15 @@ function shareAndExport({
       copyLink={copyShareLink}
       onLanSharingChange={lanSharing === undefined ? frame.onLanSharingChange : undefined}
       subscribeMemberPresence={subscribeMemberPresence}
-      onRequestClose={frame.onRequestClose}
-      restoreFocus={frame.restoreFocus}
-      exportContent={
-        exportBoard && downloadExport ? (
-          <WhiteboardExportSurface
-            {...frame}
-            inline
-            canBackup
-            exportBoard={exportBoard}
-            download={downloadExport}
-          />
-        ) : undefined
-      }
+      exportContent={renderExport?.(frame)}
     />
   );
 }
 
 function documentImages(
-  props: WhiteboardPageProps,
+  props: WhiteboardPageProps & { boardId: string },
 ): Pick<WhiteboardEditorFeatures, 'readDocumentAsset' | 'uploadDocumentImage'> {
   const { boardId, readDocumentAsset, readDocumentImageFile, editService, createCommandId } = props;
-  if (!boardId) {
-    return {};
-  }
-
   return {
     readDocumentAsset:
       readDocumentAsset && ((source, signal) => readDocumentAsset(boardId, source, signal)),
@@ -212,26 +185,29 @@ function documentImages(
   };
 }
 
-function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeatures {
+function whiteboardFeatures(
+  props: WhiteboardPageProps & { boardId: string },
+): WhiteboardEditorFeatures {
   const {
     createCommandId,
+    room,
     downloadExport,
-    downloadObjectFile,
-    clipboard,
-    localDrafts,
     editService,
     historyService,
     feedbackService,
     prepareImage,
     prepareVideo,
-    editAccess,
-    commentAccess,
     suggestions,
     onAttachReviewSource,
   } = props;
 
   return {
-    ...roomFeatures(props),
+    renderPresence: room ? (frame) => <RoomPresenceSurface {...frame} session={room} /> : undefined,
+    renderSharedTimer: room
+      ? () => <SharedTimerSurface session={room} createCommandId={createCommandId} />
+      : undefined,
+    onRoomAccessLost: props.onRoomAccessLost,
+    onViewContext: props.onViewContext,
     fitOnMount: props.fitOnMount,
     prepareSvgPreview: props.prepareSvgPreview,
     initialBoardView: props.initialBoardView,
@@ -239,11 +215,11 @@ function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeature
     ...documentImages(props),
     Viewing: WhiteboardViewingSurface,
     editService,
-    downloadObjectFile,
-    clipboard,
-    localDrafts,
-    editAccess,
-    commentAccess,
+    downloadObjectFile: props.downloadObjectFile,
+    clipboard: props.clipboard,
+    localDrafts: props.localDrafts,
+    editAccess: props.editAccess,
+    commentAccess: props.commentAccess,
     lanSharing: props.lanSharing,
     consumeShareEntry: props.consumeShareEntry,
     renderExport: shareAndExport(props),
@@ -321,16 +297,10 @@ function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeature
     renderSuggestions: suggestions
       ? (frame) => (
           <BoardSuggestionsSurface
-            anchor={frame.anchor}
-            inline={frame.inline}
-            boardId={frame.boardId}
-            updateKey={frame.updateKey}
+            {...frame}
             service={suggestions}
             createCommandId={createCommandId}
             onRequestClose={frame.onClose}
-            restoreFocus={frame.restoreFocus}
-            onApplied={frame.onApplied}
-            onPreviewChange={frame.onPreviewChange}
             renderPreview={({ proposalId, optionId, changes }) =>
               frame.renderPreview(proposalId + ':' + optionId, changes)
             }
@@ -368,7 +338,7 @@ export function WhiteboardPage(props: WhiteboardPageProps) {
       createCommandId={createCommandId}
       onBack={onBack}
       renameBoard={renameBoard}
-      features={whiteboardFeatures(props)}
+      features={whiteboardFeatures({ ...props, boardId })}
     />
   );
 }

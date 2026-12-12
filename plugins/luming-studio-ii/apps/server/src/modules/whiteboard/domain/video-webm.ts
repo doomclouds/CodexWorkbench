@@ -1,8 +1,6 @@
-interface Element {
-  readonly id: number;
-  readonly data: number;
-  readonly end: number;
-}
+import { videoElements, type VideoElement } from './video-elements.js';
+
+type Element = VideoElement<number>;
 
 const ebmlHeader = 0x1a45dfa3;
 const docType = 0x4282;
@@ -12,7 +10,7 @@ const trackEntry = 0xae;
 const trackType = 0x83;
 const cluster = 0x1f43b675;
 const videoTrackType = 1;
-const maximumElements = 65_536;
+const { elements, child } = videoElements(readElement);
 const decoder = new TextDecoder();
 
 function vint(bytes: Uint8Array, offset: number, maximumWidth: number, isSize: boolean) {
@@ -56,27 +54,6 @@ function readElement(bytes: Uint8Array, offset: number, bound: number): Element 
   }
 
   return { id: id.value, data: size.end, end };
-}
-
-function* elements(bytes: Uint8Array, start: number, end: number) {
-  let offset = start;
-  for (let count = 0; count < maximumElements && offset < end; count += 1) {
-    const element = readElement(bytes, offset, end);
-    if (!element) {
-      return;
-    }
-
-    yield element;
-    offset = element.end;
-  }
-}
-
-function child(bytes: Uint8Array, parent: Element, id: number): Element | undefined {
-  for (const element of elements(bytes, parent.data, parent.end)) {
-    if (element.id === id) {
-      return element;
-    }
-  }
 }
 
 function hasVideoTrack(bytes: Uint8Array, mediaTracks: Element): boolean {

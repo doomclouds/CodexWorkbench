@@ -2,17 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { createWorkbenchPreferencesService } from '../data/catalog/index.js';
 import { createBoardServices, createLibraryServices } from './services.js';
 import { createSuggestionService, type SuggestionService } from '../data/suggestions/index.js';
-import {
-  createBoardHistoryService,
-  createWhiteboardEditService,
-  createWhiteboardService,
-} from '../data/whiteboard/index.js';
 import type {
   BoardEditReceipt,
   WhiteboardDocumentContent,
   WhiteboardPayloadResult,
 } from '../data/whiteboard/index.js';
-import { createBoardDraftStorage, renderBrowserVectorExport } from '../platform/browser/index.js';
+import { createBoardDraftStorage } from '../platform/browser/index.js';
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
 import { StudioApp, withMcpPayloadAssets } from './index.js';
 import type { StudioAppProps } from './index.js';
@@ -22,9 +17,13 @@ type Bridge = Awaited<ReturnType<typeof connectMcpApp>>;
 
 function services(bridge: Bridge) {
   const { assets, postProtobuf } = bridge;
-  const scene = createWhiteboardService(postProtobuf);
-  const edits = createWhiteboardEditService(postProtobuf);
-  const history = createBoardHistoryService(postProtobuf, undefined, renderBrowserVectorExport);
+  const hosted = createBoardServices(
+    postProtobuf,
+    { waitForEvents: observeMcpRoomEvents },
+    createMcpCommandId,
+    { observation: 'snapshot' },
+  );
+  const { service: scene, editService: edits, historyService: history } = hosted;
   const normalizeDocument = (value: WhiteboardDocumentContent) => restoreMcpDocument(value, assets);
 
   function resolvePayloads(payloads: readonly WhiteboardPayloadResult[], signal?: AbortSignal) {
@@ -91,10 +90,7 @@ function services(bridge: Bridge) {
       );
     },
     restoreVersion: withReceipt(history.restoreVersion.bind(history)),
-    async getRestoreReceipt(boardId, commandId, signal) {
-      const receipt = await history.getRestoreReceipt(boardId, commandId, signal);
-      return receipt && resolveReceipt(receipt, signal);
-    },
+    getRestoreReceipt: editService.getReceipt.bind(editService),
   };
 
   const review = createSuggestionService(postProtobuf, editService);
@@ -119,7 +115,7 @@ function services(bridge: Bridge) {
     normalizeDocument,
   };
 
-  return { service, editService, historyService, suggestions, localDrafts };
+  return { ...hosted, service, editService, historyService, suggestions, localDrafts };
 }
 
 async function mount(bridge: Bridge) {
@@ -128,13 +124,10 @@ async function mount(bridge: Bridge) {
     return;
   }
 
-  const events = { waitForEvents: observeMcpRoomEvents };
-
   root.render(
     <StudioApp
       {...services(bridge)}
       {...createLibraryServices(postProtobuf, bridge.postArchive, bridge.assets.readBoardAsset)}
-      {...createBoardServices(postProtobuf, events, createMcpCommandId, 'snapshot')}
       downloadExport={bridge.downloadFile}
       readDocumentAsset={(boardId, source, signal) =>
         bridge.assets.readImage(boardId, source, signal)

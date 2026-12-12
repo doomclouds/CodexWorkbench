@@ -4,7 +4,7 @@ import {
   panelMaximumResponseBytes,
   panelProtocolVersion,
 } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
-import { z } from 'zod';
+import * as z from 'zod';
 import { studioId as id } from './artifact-tool-input.js';
 
 const base64Chunk = z.string().max(Math.ceil(panelChunkBytes / 3) * 4);

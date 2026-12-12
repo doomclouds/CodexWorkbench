@@ -7,7 +7,7 @@ import {
 import type { BoardChanges, BoardEditAsset, BoardEditRejected } from './board-edits.js';
 import { readGifSize } from './gif-image.js';
 import { geometryInWorld } from './geometry-edits.js';
-import type { Geometry } from './model.js';
+import type { Geometry, JsonObject } from './model.js';
 import { encodeSafeSvgImage, type SafeSvgImage } from './svg-image.js';
 
 export interface ImageOperation {
@@ -17,7 +17,7 @@ export interface ImageOperation {
   readonly content: Uint8Array;
 }
 
-interface ImageChanges extends BoardChanges {
+export interface MediaChanges extends BoardChanges {
   readonly assets: readonly [BoardEditAsset];
 }
 
@@ -191,7 +191,11 @@ function inspectCanvasImage(content: Uint8Array) {
   return size && validDimensions(size) ? { mimeType: 'image/gif', size } : undefined;
 }
 
-function validImagePlacement(boardId: string, assetId: string, operation: ImageOperation): boolean {
+export function validMediaPlacement(
+  boardId: string,
+  assetId: string,
+  operation: ImageOperation,
+): boolean {
   const { objectId, displayName, geometry } = operation;
   const idsFitPath = [boardId, objectId, assetId].every((id) => pathSegment.test(id));
   const validName = displayName.length <= maximumDisplayName && !unsafeName.test(displayName);
@@ -200,7 +204,7 @@ function validImagePlacement(boardId: string, assetId: string, operation: ImageO
   return idsFitPath && validName && positiveSize && geometryInWorld(geometry);
 }
 
-export function archiveImageSource(boardId: string, assetId: string): string {
+export function archiveMediaSource(boardId: string, assetId: string): string {
   return archiveAssetPath + boardId + '/' + assetId;
 }
 
@@ -226,7 +230,7 @@ export function planDocumentImageAsset(
   assetId: string,
   content: Uint8Array,
   vector?: SafeSvgImage,
-): ImageChanges | BoardEditRejected {
+): MediaChanges | BoardEditRejected {
   if (!pathSegment.test(boardId) || !pathSegment.test(assetId)) {
     return { kind: 'rejected', reason: 'invalidEdit' };
   }
@@ -243,10 +247,10 @@ export function planImageChanges(
   boardId: string,
   operation: ImageOperation,
   vector?: SafeSvgImage,
-): ImageChanges | BoardEditRejected {
-  const { objectId, displayName, geometry, content } = operation;
+): MediaChanges | BoardEditRejected {
+  const { objectId, content } = operation;
   const assetId = assetIdPrefix + objectId;
-  if (!validImagePlacement(boardId, assetId, operation)) {
+  if (!validMediaPlacement(boardId, assetId, operation)) {
     return { kind: 'rejected', reason: 'invalidEdit' };
   }
 
@@ -255,30 +259,27 @@ export function planImageChanges(
     return image;
   }
 
+  const asset = { assetId, mimeType: image.mimeType, bytes: image.bytes };
+  return mediaChanges(boardId, operation, asset, image.size);
+}
+
+export function mediaChanges(
+  boardId: string,
+  { objectId, displayName, geometry }: ImageOperation,
+  asset: BoardEditAsset,
+  size?: ImageDimensions,
+): MediaChanges {
+  const kind = size ? 'image' : 'video';
+  const label = displayName.trim() || (size ? '图片' : '视频');
+  const src = archiveMediaSource(boardId, asset.assetId);
+  const data: JsonObject = size ? { src, naturalSize: { ...size } } : { src };
+
   return {
     kind: 'changes',
     objects: [
-      {
-        objectId,
-        kind: 'image',
-        label: displayName.trim() || '图片',
-        geometry,
-        geometryVersion: 0n,
-        payloadVersion: 0n,
-        locked: false,
-      },
+      { objectId, kind, label, geometry, geometryVersion: 0n, payloadVersion: 0n, locked: false },
     ],
-    payloads: [
-      {
-        objectId,
-        bodyKind: 'image',
-        payloadVersion: 0n,
-        data: {
-          src: archiveImageSource(boardId, assetId),
-          naturalSize: { ...image.size },
-        },
-      },
-    ],
-    assets: [{ assetId, mimeType: image.mimeType, bytes: image.bytes }],
+    payloads: [{ objectId, bodyKind: kind, payloadVersion: 0n, data }],
+    assets: [asset],
   };
 }

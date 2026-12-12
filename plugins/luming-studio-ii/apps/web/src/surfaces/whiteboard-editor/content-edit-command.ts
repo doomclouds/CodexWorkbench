@@ -8,20 +8,18 @@ import type {
   WhiteboardTodoSource,
 } from '../../data/whiteboard/index.js';
 import type { CanvasObjectIntent, CanvasObjectKind } from '../../ui/domain/canvas/index.js';
-import { readNativeContentEdit } from './content-edit-native.js';
-import { isJson, list, maxContentTreeDepth, record } from './content-edit-value.js';
+import { nativeReaders } from './content-edit-native.js';
+import {
+  contentVersion,
+  isJson,
+  list,
+  maxContentTreeDepth,
+  optionalText,
+  record,
+} from './content-edit-value.js';
 
 const textKinds = new Set<CanvasObjectKind>(['text', 'note', 'shape', 'section', 'connector']);
-const writableKinds = new Set<CanvasObjectKind>([
-  'document',
-  'todo',
-  ...textKinds,
-  'table',
-  'svg',
-  'sticker',
-  'image',
-  'link',
-]);
+const writableKinds = new Set<string>(['document', 'todo', ...textKinds, ...nativeReaders.keys()]);
 
 function jsonRecord(value: unknown): value is Record<string, WhiteboardJson> {
   return record(value) && Object.values(value).every((item) => isJson(item));
@@ -81,19 +79,13 @@ function documentContent(value: unknown): WhiteboardDocumentContent | undefined 
   return blocks && { title: value.title, document: { schemaVersion, blocks } };
 }
 
-function optionalText(value: unknown): value is string | undefined {
-  return value === undefined || typeof value === 'string';
-}
-
 function isTodoSource(value: unknown): value is WhiteboardTodoSource {
   if (!record(value) || typeof value.elementId !== 'string') {
     return false;
   }
 
   const { artifactId, blockId, itemId, version } = value;
-  const validVersion =
-    version === undefined ||
-    (typeof version === 'number' && Number.isSafeInteger(version) && version >= 0);
+  const validVersion = version === undefined || contentVersion(version);
 
   return validVersion && [artifactId, blockId, itemId].every(optionalText);
 }
@@ -160,8 +152,8 @@ function todoEdits(intent: CanvasObjectIntent): readonly WhiteboardTodoChange[] 
   return list(changes) && changes.length > 0 && changes.every(isTodoChange) ? changes : undefined;
 }
 
-export function isWritableContentKind(kind: CanvasObjectKind): boolean {
-  return writableKinds.has(kind);
+export function isWritableContentKind(kind: unknown): kind is CanvasObjectKind {
+  return typeof kind === 'string' && writableKinds.has(kind);
 }
 
 export function readContentEdit(
@@ -187,5 +179,5 @@ export function readContentEdit(
     };
   }
 
-  return readNativeContentEdit(intent);
+  return nativeReaders.get(kind)?.(intent);
 }

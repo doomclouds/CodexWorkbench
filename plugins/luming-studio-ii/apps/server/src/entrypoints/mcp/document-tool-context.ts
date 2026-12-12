@@ -7,7 +7,7 @@ import {
   type DocumentBlock,
   type DocumentContent,
 } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
-import { z } from 'zod';
+import * as z from 'zod';
 import { studioId, decimalRevision } from './artifact-tool-input.js';
 import { readDocumentSnapshot } from './document-tool.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';

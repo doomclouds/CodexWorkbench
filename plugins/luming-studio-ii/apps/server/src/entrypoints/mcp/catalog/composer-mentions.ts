@@ -3,7 +3,7 @@ import { DocumentService } from '@codexworkbench/luming-studio-ii-contracts/docu
 import { WorkbookService } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
 import { BridgeError, invalidArgument } from '../errors.js';
 import { ModelRequest, modelTool, type ModelToolOptions } from '../model-tool.js';

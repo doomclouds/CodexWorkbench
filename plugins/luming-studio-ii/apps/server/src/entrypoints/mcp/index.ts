@@ -17,7 +17,7 @@ import { registerTagManage } from './catalog/tag-manage.js';
 import { suggestionSchema, type SubmitSuggestion } from './artifact-feedback-input.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactExportTool } from './artifact-export-tool.js';
-import { registerArtifactFeedbackTool } from './artifact-feedback-tool.js';
+import { maximumSuggestionBytes, registerArtifactFeedbackTool } from './artifact-feedback-tool.js';
 import { registerArtifactManageTool } from './artifact-manage-tool.js';
 import { registerArtifactShareTool } from './artifact-share-tool.js';
 import { registerDocumentTools } from './document-tool.js';
@@ -32,6 +32,7 @@ import { bridgeSchema, openSchema } from './schema.js';
 
 export type { AppBridgeOptions } from './bridge.js';
 export { BridgeError } from './errors.js';
+export { createModelSuggestionSubmitter } from './artifact-feedback-tool.js';
 export type { LocalRequest } from './local-request.js';
 export type { TransferFile } from './transfers.js';
 
@@ -39,7 +40,6 @@ const appUri = 'ui://luming-studio-ii/app';
 const appMimeType = 'text/html;profile=mcp-app';
 const appTitle = '鹿鸣 · Luming Studio II';
 const name = 'luming-studio-ii';
-const maxAgentSuggestionBytes = 128 * 1024;
 
 type AgentDispatch = (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
 type AgentRequest = (
@@ -82,7 +82,7 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
     modelTool(
       options,
       async (input, { signal }) => {
-        if (Buffer.byteLength(JSON.stringify(input), 'utf8') > maxAgentSuggestionBytes) {
+        if (Buffer.byteLength(JSON.stringify(input), 'utf8') > maximumSuggestionBytes) {
           throw new BridgeError('TOO_LARGE', '建议内容超过单次提交限制。');
         }
 

@@ -12,17 +12,15 @@ import type {
 import { readSafeSvgImage, validateSvgSource } from '../domain/index.js';
 import type { WhiteboardReader, WhiteboardRepository } from '../ports/index.js';
 import { publishBoardContentChange, type BoardChangePublication } from './board-content-changes.js';
-import { payloadResult, requireAccess, currentBoard } from './board-read.js';
-import { byObjectId } from './object-index.js';
-import { executeBoardExport } from './export-board.js';
-import { renderExportPng, type SvgPngRenderer } from './export-png.js';
-import { executeMove } from './move-objects.js';
+import { payloadResults, requireAccess, currentBoard } from './board-read.js';
 import {
-  createSvgPreviewReader,
-  type SvgPreviewCache,
-  type SvgPreviewPage,
-  type SvgPreviewTarget,
-} from './svg-previews.js';
+  captureSnapshot,
+  renderSnapshot,
+  renderExportPng,
+  type SvgPngRenderer,
+} from './export-board.js';
+import { executeMove } from './move-objects.js';
+import { createSvgPreviewReader, type SvgPreviewCache } from './svg-previews.js';
 
 export { createBoardBackup } from './export-backup.js';
 export { prepareBoardAsset, readArchivedSvgImage } from './prepare-board-image.js';
@@ -102,31 +100,7 @@ export function readWhiteboardSvgImage(source: string) {
   return readSafeSvgImage(new TextEncoder().encode(source));
 }
 
-export interface WhiteboardApplication {
-  getBoardScene(actor: Actor, boardId: string, allowTrashedOwner?: boolean): BoardScene;
-  getObjectPayloads(
-    actor: Actor,
-    boardId: string,
-    objectIds: readonly string[],
-    allowTrashedOwner?: boolean,
-  ): readonly PayloadResult[];
-  getObjectPayloadPage(
-    actor: Actor,
-    boardId: string,
-    objectIds: readonly string[],
-    maximumBytes: number,
-    allowTrashedOwner?: boolean,
-  ): { results: readonly PayloadResult[]; deferredObjectIds: readonly string[] };
-  getSvgPreviews?(
-    actor: Actor,
-    boardId: string,
-    targets: readonly SvgPreviewTarget[],
-  ): Promise<SvgPreviewPage>;
-  moveObjects(actor: Actor, command: MoveCommand): CommandReceipt;
-  getCommandReceipt(actor: Actor, boardId: string, commandId: string): CommandReceipt | undefined;
-  exportBoard(actor: Actor, command: ExportBoardCommand): ExportBoardResult;
-  exportBoardFile(actor: Actor, command: ExportBoardFileCommand): Promise<ExportBoardResult>;
-}
+export type WhiteboardApplication = ReturnType<typeof createWhiteboardApplication>;
 
 interface WhiteboardApplicationOptions {
   readonly boardChanges?: BoardChangePublication;
@@ -151,10 +125,7 @@ function readPayloadResults(
     return [];
   }
 
-  const payloads = reader.getPayloads(boardId, [...new Set(objectIds)]);
-  const byId = byObjectId(payloads);
-
-  return objectIds.map((id) => payloadResult(id, byId.get(id)));
+  return payloadResults(objectIds, reader.getPayloads(boardId, [...new Set(objectIds)]));
 }
 
 function payloadPageSize(
@@ -191,14 +162,23 @@ export function createWhiteboardApplication(
   repository: WhiteboardRepository,
   now?: () => number,
   { boardChanges, renderPng, exportArchive, svgPreviewCache }: WhiteboardApplicationOptions = {},
-): WhiteboardApplication {
+) {
   function exportBoard(actor: Actor, command: ExportRenderCommand) {
-    return executeBoardExport(repository, actor, command);
+    const snapshot = repository.read((reader) => {
+      requireAccess(reader, actor, command.boardId);
+      return captureSnapshot(
+        { kind: 'live', reader },
+        command,
+        currentBoard(reader, command.boardId),
+      );
+    });
+
+    return renderSnapshot(repository, actor, command, snapshot);
   }
 
   return {
     ...(svgPreviewCache && { getSvgPreviews: createSvgPreviewReader(repository, svgPreviewCache) }),
-    getBoardScene(actor, boardId, allowTrashedOwner = false) {
+    getBoardScene(actor: Actor, boardId: string, allowTrashedOwner = false): BoardScene {
       return repository.read((reader) => {
         const access = requireAccess(reader, actor, boardId, allowTrashedOwner);
         const board = currentBoard(reader, boardId);
@@ -211,13 +191,24 @@ export function createWhiteboardApplication(
         };
       });
     },
-    getObjectPayloads(actor, boardId, objectIds, allowTrashedOwner = false) {
+    getObjectPayloads(
+      actor: Actor,
+      boardId: string,
+      objectIds: readonly string[],
+      allowTrashedOwner = false,
+    ) {
       return repository.read((reader) => {
         requireAccess(reader, actor, boardId, allowTrashedOwner);
         return readPayloadResults(reader, boardId, objectIds);
       });
     },
-    getObjectPayloadPage(actor, boardId, objectIds, maximumBytes, allowTrashedOwner = false) {
+    getObjectPayloadPage(
+      actor: Actor,
+      boardId: string,
+      objectIds: readonly string[],
+      maximumBytes: number,
+      allowTrashedOwner = false,
+    ): { results: readonly PayloadResult[]; deferredObjectIds: readonly string[] } {
       return repository.read((reader) => {
         requireAccess(reader, actor, boardId, allowTrashedOwner);
         const size = payloadPageSize(reader, boardId, objectIds, maximumBytes);
@@ -228,34 +219,40 @@ export function createWhiteboardApplication(
         };
       });
     },
-    moveObjects(actor, command) {
+    moveObjects(actor: Actor, command: MoveCommand) {
       const receipt = repository.write((writer) => executeMove(writer, actor, command, now));
 
       return publishBoardContentChange(receipt, boardChanges);
     },
-    getCommandReceipt(actor, boardId, commandId) {
+    getCommandReceipt(
+      actor: Actor,
+      boardId: string,
+      commandId: string,
+    ): CommandReceipt | undefined {
       return repository.read((reader) => {
         requireAccess(reader, actor, boardId);
 
         return reader.getReceipt(boardId, actor.id, commandId)?.receipt;
       });
     },
-    exportBoard,
-    async exportBoardFile(actor, command) {
+    exportBoard: (actor: Actor, command: ExportBoardCommand) => exportBoard(actor, command),
+    async exportBoardFile(
+      actor: Actor,
+      command: ExportBoardFileCommand,
+    ): Promise<ExportBoardResult> {
       const { format } = command;
       if (format === 'zip') {
         return exportArchive?.(actor, command) ?? { kind: 'rejected', reason: 'unsupported' };
       }
 
+      const source = exportBoard(actor, { ...command, format });
       if (format === 'png') {
-        const source = exportBoard(actor, { ...command, format });
-
         return renderExportPng(source, renderPng, () => {
           repository.read((reader) => requireAccess(reader, actor, command.boardId));
         });
       }
 
-      return exportBoard(actor, { ...command, format });
+      return source;
     },
   };
 }

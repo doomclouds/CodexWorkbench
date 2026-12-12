@@ -29,7 +29,6 @@ interface Entry {
 }
 
 interface UndoHistory {
-  readonly boardId: string;
   readonly undo: readonly Entry[];
   readonly redo: readonly Entry[];
   readonly lastEditRevision: bigint;
@@ -66,8 +65,8 @@ const reversalRejections = {
   unknown: '这次编辑无法撤销或重做。',
 } satisfies Readonly<Record<BoardEditRejection, string>>;
 
-function emptyHistory(boardId: string): UndoHistory {
-  return { boardId, undo: [], redo: [], lastEditRevision: -1n, seen: [] };
+function emptyHistory(): UndoHistory {
+  return { undo: [], redo: [], lastEditRevision: -1n, seen: [] };
 }
 
 function receiptKey(source: Source) {
@@ -149,45 +148,24 @@ export function useBoardUndo({
   onApplied,
   onConflict,
 }: BoardUndoOptions) {
-  const [history, setHistory] = useState(() => emptyHistory(boardId));
-  const [status, setStatus] = useState<{ boardId: string; value: UndoState }>({
-    boardId,
-    value: idle,
-  });
+  const [history, setHistory] = useState(emptyHistory);
+  const [state, updateState] = useState<UndoState>(idle);
   const ledger = useRef(history);
   const pending = useRef<Attempt | undefined>(undefined);
   const running = useRef(false);
 
-  useLayoutEffect(() => {
-    if (ledger.current.boardId !== boardId) {
-      ledger.current = emptyHistory(boardId);
-    }
-
-    return () => {
+  useLayoutEffect(
+    () => () => {
       pending.current?.controller.abort();
       pending.current = undefined;
       running.current = false;
-    };
-  }, [boardId]);
-
-  if (history.boardId !== boardId) {
-    setHistory(emptyHistory(boardId));
-  }
-  if (status.boardId !== boardId) {
-    setStatus({ boardId, value: idle });
-  }
+    },
+    [],
+  );
 
   function update(next: UndoHistory) {
     ledger.current = next;
     setHistory(next);
-  }
-
-  function currentHistory() {
-    return ledger.current.boardId === boardId ? ledger.current : emptyHistory(boardId);
-  }
-
-  function updateState(value: UndoState) {
-    setStatus({ boardId, value });
   }
 
   function record(source: Source, receipt: { boardId: string; revision: bigint }) {
@@ -195,7 +173,7 @@ export function useBoardUndo({
       return;
     }
 
-    const current = currentHistory();
+    const current = ledger.current;
     const key = receiptKey(source);
     if (current.seen.includes(key)) {
       return;
@@ -226,10 +204,6 @@ export function useBoardUndo({
   }
 
   function complete(attempt: Attempt, receipt: BoardEditReceipt | undefined) {
-    if (pending.current !== attempt) {
-      return;
-    }
-
     const { command } = attempt;
     const matches = receipt?.commandId === command.commandId && receipt.boardId === command.boardId;
     if (!matches || !receipt) {
@@ -240,7 +214,7 @@ export function useBoardUndo({
     pending.current = undefined;
     switch (receipt.kind) {
       case 'applied':
-        update(changeStacks(currentHistory(), attempt, receipt));
+        update(changeStacks(ledger.current, attempt, receipt));
         updateState({ kind: 'saved' });
         try {
           onApplied(receipt);
@@ -295,7 +269,7 @@ export function useBoardUndo({
       return;
     }
 
-    const entry = currentHistory()[direction].at(-1);
+    const entry = ledger.current[direction].at(-1);
     if (!entry || entry.revision > revision) {
       return;
     }
@@ -310,25 +284,17 @@ export function useBoardUndo({
     }
   }
 
-  function retry() {
+  function resume(checkOnly: boolean) {
     if (enabled && pending.current) {
-      run(pending.current, false);
+      run(pending.current, checkOnly);
     }
   }
 
-  function checkReceipt() {
-    if (enabled && pending.current) {
-      run(pending.current, true);
-    }
-  }
-
-  const state = status.boardId === boardId ? status.value : idle;
   const hasPendingEdit =
     state.kind === 'saving' || state.kind === 'checking' || state.kind === 'unknown';
   const available = enabled && !hasPendingEdit && Boolean(service?.reverseEdit);
-  const current = history.boardId === boardId ? history : emptyHistory(boardId);
-  const undo = current.undo.at(-1);
-  const redo = current.redo.at(-1);
+  const undo = history.undo.at(-1);
+  const redo = history.redo.at(-1);
 
   return {
     recordEdit,
@@ -339,8 +305,8 @@ export function useBoardUndo({
     redo: () => change('redo'),
     state,
     hasPendingEdit,
-    retry,
-    checkReceipt,
+    retry: () => resume(false),
+    checkReceipt: () => resume(true),
     canRetry: enabled && Boolean(service?.reverseEdit),
   };
 }

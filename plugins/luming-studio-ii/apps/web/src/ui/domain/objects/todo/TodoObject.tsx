@@ -4,7 +4,7 @@ import { Button, Progress, StatusText } from '../../../base/index.js';
 import type { TodoObjectAppearance, TodoObjectItem, TodoObjectProps } from './contracts.js';
 import { TodoControlIcon } from './TodoControlIcon.js';
 import { TodoRows } from './TodoRows.js';
-import { TodoTextEditor } from './TodoTextEditor.js';
+import { todoLabel } from './TodoTextEditor.js';
 import { defaultTodoTitle, taskLabel } from './todo-edit.js';
 import { useTodoEditor } from './useTodoEditor.js';
 import type { TodoEditorSession } from './useTodoEditor.js';
@@ -192,26 +192,6 @@ export function TodoContentUnavailable(
   );
 }
 
-function titleContent(title: string, session: TodoEditorSession) {
-  if (session.draft?.target.kind === 'title') {
-    return <TodoTextEditor label="任务清单标题" session={session} />;
-  }
-  if (session.showsEditControls) {
-    return (
-      <Button
-        label={'编辑清单标题：' + title}
-        icon={title}
-        iconOnly
-        variant="ghost"
-        disabled={!session.writable}
-        onActivate={() => session.start({ kind: 'title' }, title)}
-      />
-    );
-  }
-
-  return <h3 title={title}>{title}</h3>;
-}
-
 function saveError(session: TodoEditorSession) {
   if (session.busy || !session.error) {
     return null;
@@ -299,7 +279,7 @@ function TodoSession(props: TodoObjectProps) {
           showMove={props.movable && !expanded}
           locked={props.locked || session.isEditing || annotationActive}
         />
-        <div className="studio-object-todo__title">{titleContent(title, session)}</div>
+        <div className="studio-object-todo__title">{todoLabel(session, title)}</div>
         <span className="studio-object-todo__count" aria-live="polite">
           {complete}/{items.length} 完成
         </span>

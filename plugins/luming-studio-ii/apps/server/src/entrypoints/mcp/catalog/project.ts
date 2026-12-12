@@ -6,7 +6,7 @@ import {
   type CatalogPurpose,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
 import { dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
 

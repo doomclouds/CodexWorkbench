@@ -6,6 +6,7 @@ import {
   createFolderLibrary,
   useLibraryPage,
   workbenchLibraryName,
+  type FolderLibrary,
   type FolderLibraryPage,
 } from './folder-library.js';
 
@@ -66,49 +67,16 @@ export function FolderPath({
   );
 }
 
-function FolderLinks({
-  folders,
-  blocked,
-  onOpen,
-}: {
-  readonly folders: readonly CatalogFolder[];
-  readonly blocked: boolean;
-  readonly onOpen: OpenFolder;
-}) {
-  if (folders.length === 0) {
-    return null;
-  }
-
-  return (
-    <ul className="studio-workbench-folder-links" aria-label="子文件夹">
-      {folders.map((folder) => (
-        <li key={folder.folderId}>
-          <button
-            type="button"
-            className="studio-workbench-folder-open"
-            aria-label={'打开文件夹：' + folder.name}
-            disabled={blocked}
-            onClick={() => onOpen(folder.folderId)}
-          >
-            <Folder size={18} />
-            <span title={folder.name}>{folder.name}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function FolderPageStatus({
   contents,
   blocked,
-  onLoadMore,
-  onRetry,
+  library,
+  folderId,
 }: {
   readonly contents: FolderLibraryPage;
   readonly blocked?: boolean;
-  readonly onLoadMore: () => void;
-  readonly onRetry: () => void;
+  readonly library: FolderLibrary;
+  readonly folderId?: string;
 }) {
   const { loading, error, page, loadingMore } = contents;
   const hasMore = page?.nextOffset !== undefined;
@@ -125,7 +93,7 @@ export function FolderPageStatus({
       <div className="studio-workbench-error" role="alert">
         <AlertCircle size={16} />
         <span>{error}</span>
-        <button type="button" disabled={blocked} onClick={onRetry}>
+        <button type="button" disabled={blocked} onClick={() => library.retry(folderId)}>
           重试
         </button>
       </div>
@@ -141,7 +109,7 @@ export function FolderPageStatus({
         label="加载更多"
         icon={loadingMore ? <Loader2 size={16} className="studio-workbench-spin" /> : undefined}
         disabled={loading || loadingMore || blocked}
-        onActivate={onLoadMore}
+        onActivate={() => library.loadMore(folderId)}
       />
     </div>
   );
@@ -328,6 +296,31 @@ export function MoveWorkDialog({
     }
   }
 
+  function renderFolderLinks() {
+    if (folders.length === 0) {
+      return null;
+    }
+
+    return (
+      <ul className="studio-workbench-folder-links" aria-label="子文件夹">
+        {folders.map((folder) => (
+          <li key={folder.folderId}>
+            <button
+              type="button"
+              className="studio-workbench-folder-open"
+              aria-label={'打开文件夹：' + folder.name}
+              disabled={busy}
+              onClick={() => handleOpenFolder(folder.folderId)}
+            >
+              <Folder size={18} />
+              <span title={folder.name}>{folder.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   function handleOpenFolder(destination?: string) {
     if (!busy) {
       setFolderId(destination);
@@ -355,13 +348,13 @@ export function MoveWorkDialog({
           focusOnChange
         />
         <div className="studio-workbench-folder-destinations">
-          <FolderLinks folders={folders} blocked={busy} onOpen={handleOpenFolder} />
+          {renderFolderLinks()}
           {empty && <p className="studio-workbench-folder-message">没有子文件夹</p>}
           <FolderPageStatus
             contents={contents}
             blocked={busy}
-            onLoadMore={() => library.loadMore(folderId)}
-            onRetry={() => library.retry(folderId)}
+            library={library}
+            folderId={folderId}
           />
         </div>
         <div className="studio-workbench-rename-actions">

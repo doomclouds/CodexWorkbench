@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import type { FocusEvent } from 'react';
-import { builtInFrame } from './adapters/index.js';
+import { builtInFrame, createCanvasObjectRegistry } from './adapters/index.js';
 import { useActiveObjectZoom } from './canvas-camera.js';
 import { useCanvasDrafts } from './canvas-drafts.js';
 import { canvasNativeId } from './canvas-events.js';
@@ -17,7 +17,6 @@ import { useCanvasFrame, useCanvasSize } from './canvas-frame.js';
 import { useCanvasGesturePreview } from './canvas-gesture-preview.js';
 import { useCanvasInput } from './canvas-input.js';
 import { selectionControls, useCanvasModel } from './canvas-model.js';
-import { createCanvasObjectRegistry } from './canvas-registry.js';
 import { useCanvasRenderActions } from './canvas-render-actions.js';
 import { canvasCaptionLayout } from './canvas-section-captions.js';
 import type {

@@ -1007,11 +1007,14 @@ test('moves a newer document draft to the confirmed base and keeps it across rem
     replaceTitle(input, newer);
     expect(storage.list(scope)).toHaveLength(2);
 
-    await act(async () => release?.());
-    expect(storage.list(scope).map(({ data }) => JSON.parse(data))).toMatchObject([
-      { expectedVersion: Number(initialVersion + 1n), value: { title: newer } },
-    ]);
-    await app.open(boardId, 'reopened-after-first-acknowledgement');
+    await act(async () => {
+      release?.();
+      await expect
+        .poll(() => storage.list(scope).map(({ data }) => JSON.parse(data)))
+        .toMatchObject([{ expectedVersion: Number(initialVersion + 1n), value: { title: newer } }]);
+      await app.open(boardId, 'reopened-after-first-acknowledgement');
+    });
+    expect(mock.commands).toHaveLength(1);
     await app.click('本机草稿');
     await app.click('文档草稿 · ' + initialDocument.id);
     expect(app.host.textContent).toContain(newer);

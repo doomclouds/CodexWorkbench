@@ -10,7 +10,7 @@ import {
   type UpdateBoardSharingRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   artifactVersion,
   studioId as id,

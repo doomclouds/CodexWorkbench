@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { Buffer } from 'node:buffer';
 import { artifactApplySchema } from './artifact-apply.js';
 import {

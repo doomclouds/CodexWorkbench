@@ -8,6 +8,7 @@ import type {
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import {
   historyAgentName,
+  hasTable,
   readBackupActors,
   retainBackupAgent,
   retainBackupGuest,
@@ -310,13 +311,7 @@ function readCreationVersion(
   connection: SqliteConnection,
   boardId: string,
 ): BoardVersionSummary | undefined {
-  const schema = connection
-    .prepare(`
-    SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'catalog_create_receipts'
-  `)
-    .get();
-
-  if (!schema) {
+  if (!hasTable(connection, 'catalog_create_receipts')) {
     return undefined;
   }
 
@@ -473,6 +468,10 @@ function historyScene(objectIds?: readonly string[]) {
   `;
 }
 
+function selectionParameters(objectIds?: readonly string[]) {
+  return objectIds === undefined ? [] : [JSON.stringify(objectIds)];
+}
+
 export function readRetiredVersionIds(
   connection: SqliteConnection,
   boardId: string,
@@ -482,10 +481,7 @@ export function readRetiredVersionIds(
   const query = connection.prepare(
     `${historyScene(objectIds)} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds}`,
   );
-  const rows =
-    objectIds === undefined
-      ? query.all(boardId, revision)
-      : query.all(boardId, revision, JSON.stringify(objectIds));
+  const rows = query.all(boardId, revision, ...selectionParameters(objectIds));
 
   return new Set(rows.map(({ object_id }) => String(object_id)));
 }
@@ -507,10 +503,7 @@ export function readVersionObjects(
     ORDER BY geometry.layer_index, geometry.object_id
   `);
   query.setReadBigInts(true);
-  const rows =
-    objectIds === undefined
-      ? query.all(boardId, revision)
-      : query.all(boardId, revision, JSON.stringify(objectIds));
+  const rows = query.all(boardId, revision, ...selectionParameters(objectIds));
 
   return detachRetiredObjects(rows.map(decodeSceneObject), () =>
     readRetiredVersionIds(connection, boardId, revision),

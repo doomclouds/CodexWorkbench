@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Share } from 'lucide-react';
 import { readNativeWorkbook } from '../../data/workbooks/editor.js';
 import type { Workbook, WorkbookService } from '../../data/workbooks/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
-import { Button, Dialog, StatePanel, WorkHeader, WorkHeaderNotice } from '../../ui/base/index.js';
+import {
+  Button,
+  Dialog,
+  StatePanel,
+  WorkExport,
+  WorkHeader,
+  WorkHeaderNotice,
+} from '../../ui/base/index.js';
 import { WorkbookEditor } from './WorkbookEditor.js';
 import { WorkbookHistory } from './WorkbookHistory.js';
 import { useWorkbookContext } from './WorkbookContext.js';
 import type { WorkbookContextDraft } from './workbook-context.js';
-import { WorkbookShare } from './WorkbookShare.js';
 import { useWorkbookSave, type SaveError } from './use-workbook-save.js';
 import { useWorkbookTitle } from './use-workbook-title.js';
 import './workbook.css';
@@ -109,22 +115,45 @@ function WorkbookSession({
     );
   }
 
-  async function handleDownload(format: 'xlsx' | 'html', signal: AbortSignal) {
-    if (!download) {
-      throw new Error('当前窗口无法下载文件。');
-    }
-    if (dirty) {
-      throw new Error('请完成编辑并等待保存后再导出。');
+  function renderShare(download: RequestWorkDownload) {
+    async function handleDownload(format: 'xlsx' | 'html', signal: AbortSignal) {
+      if (dirty) {
+        throw new Error('请完成编辑并等待保存后再导出。');
+      }
+
+      const file = await service.export(
+        { workbookId: saved.workbookId, revision: saved.revision, format },
+        signal,
+      );
+
+      return downloadWork(download, file, signal);
     }
 
-    const file = await service.export(
-      { workbookId: saved.workbookId, revision: saved.revision, format },
-      signal,
+    const { revision, title, sheets } = saved;
+    const exportVersion = (historical ? '历史版 r' : '保存版 r') + String(revision);
+
+    return (
+      <WorkExport
+        title={historical ? title + ' · r' + String(revision) : title}
+        formats={[
+          {
+            format: 'Excel 工作簿 (.xlsx)',
+            description:
+              exportVersion + ' · 全部 ' + String(sheets.length) + ' 张工作表，包含筛选隐藏的行。',
+            downloadLabel: '下载工作簿',
+            onDownload: (signal) => handleDownload('xlsx', signal),
+          },
+          {
+            format: '离线工作簿 (.html)',
+            description: exportVersion + ' · 在浏览器中离线查看全部工作表和基本格式。',
+            downloadLabel: '下载离线 HTML',
+            onDownload: (signal) => handleDownload('html', signal),
+          },
+        ]}
+        icon={<Share size={16} aria-hidden="true" />}
+      />
     );
-
-    return downloadWork(download, file, signal);
   }
-
   return (
     <main className="workbook-surface">
       <WorkHeader
@@ -151,11 +180,7 @@ function WorkbookSession({
                 }
               }}
             />
-            <WorkbookShare
-              workbook={saved}
-              historical={historical}
-              onDownload={download ? handleDownload : undefined}
-            />
+            {download && renderShare(download)}
             {context.tools}
           </>
         }
@@ -182,12 +207,7 @@ function WorkbookSession({
         createId={createCommandId}
         onChange={historical ? () => undefined : queueSheets}
         onDraftChange={historical ? () => undefined : setDraft}
-        contextSelection={context.editor}
-        contextTarget={context.target}
-        contextAnchor={context.setCellAnchor}
-        selectingContext={context.selecting}
-        onContextSelected={context.select}
-        onDismissContext={context.dismiss}
+        {...context.editor}
       />
       {context.overlay}
       <Dialog

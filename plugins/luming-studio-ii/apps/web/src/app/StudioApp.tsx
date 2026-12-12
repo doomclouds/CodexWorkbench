@@ -35,9 +35,9 @@ import { WhiteboardApp, type CreateRoomSession } from './WhiteboardApp.js';
 import { useArchiveImport } from './workflows/archive-import/useArchiveImport.js';
 import { useBoardCreation } from './workflows/board-creation/useBoardCreation.js';
 
-type StudioLayout = 'list' | 'grid';
-type StudioTheme = 'light' | 'dark';
 type WorkbenchProps = ComponentProps<typeof WorkbenchPage>;
+type StudioLayout = WorkbenchProps['preferences']['layout'];
+type StudioTheme = WorkbenchProps['preferences']['resolvedTheme'];
 type FolderNavigation = WorkbenchProps['folderNavigation'];
 type BoardPageProps = ComponentProps<typeof WhiteboardPage>;
 type GuestShell = NonNullable<ComponentProps<typeof AppShell>['guest']>;
@@ -82,10 +82,7 @@ interface StudioPreferences {
   readonly subscribeTheme?: (listener: (theme: StudioTheme) => void) => () => void;
 }
 
-interface DocumentRasterImage {
-  readonly mimeType: 'image/png' | 'image/jpeg';
-  readonly base64: string;
-}
+type ReadImage = NonNullable<ComponentProps<typeof DocumentPage>['readImage']>;
 
 type AttachContext = (id: string, title: string, text: string) => Promise<void>;
 
@@ -95,10 +92,7 @@ export interface StudioAppProps extends BoardServices {
   readonly htmlPages?: HtmlPageService;
   readonly workbooks?: WorkbookService;
   readonly documents?: DocumentService;
-  readonly readDocumentRasterImage?: (
-    file: File,
-    maximumBytes: number,
-  ) => Promise<DocumentRasterImage>;
+  readonly readDocumentRasterImage?: (file: File, maximumBytes: number) => ReturnType<ReadImage>;
   readonly attachDocumentContext?: AttachContext;
   readonly attachHtmlDraft?: AttachContext;
   readonly attachWorkbookContext?: AttachContext;
@@ -206,7 +200,7 @@ function GuestWhiteboard({
   const readyToEdit = !props.localDrafts || !room || draftActor !== undefined;
 
   return (
-    <WhiteboardApp
+    <WhiteboardPage
       {...props}
       boardId={boardId}
       room={room}
@@ -300,19 +294,17 @@ export function StudioApp(props: StudioAppProps) {
       createHtmlThumbnailRenderer(htmlPages.getThumbnail.bind(htmlPages)),
     [htmlPages],
   );
-  const importFlow = useArchiveImport({
-    service: archiveImport,
+  const openCreatedBoard = {
     createCommandId,
     readRouteGeneration: () => routeGeneration.current,
     onOpenBoard: handleOpenBoard,
-  });
+  };
+  const importFlow = useArchiveImport({ ...openCreatedBoard, service: archiveImport });
   const [creationNotice, setCreationNotice] = useState<ComponentProps<typeof AppShell>['notice']>();
   const dismissCreationNotice = useCallback(() => setCreationNotice(undefined), []);
   const creation = useBoardCreation({
+    ...openCreatedBoard,
     service: catalog,
-    createCommandId,
-    onOpenBoard: handleOpenBoard,
-    readRouteGeneration: () => routeGeneration.current,
     onLateConfirmation(action) {
       directory.reload();
       if (action === 'create') {
@@ -323,40 +315,34 @@ export function StudioApp(props: StudioAppProps) {
 
   const handleHistoryNavigation = useEffectEvent(() => {
     const next = navigation.read();
-    const leavingWork =
-      location.kind === 'whiteboard' ||
-      location.kind === 'html-page' ||
-      location.kind === 'workbook' ||
-      location.kind === 'document';
+    const leavingWork = location.kind !== 'workbench' && location.kind !== 'recycle-bin';
 
     if (leavingWork && next.kind === 'workbench') {
       directory.setPinnedOnly(false);
     }
 
-    shareEntry.current = undefined;
-    routeGeneration.current += 1;
-    setRoute({ location: next, guestEntry: guest?.readEntry() });
+    changeRoute(next);
   });
 
   useEffect(() => navigation.subscribe(() => handleHistoryNavigation()), [navigation]);
 
   useEffect(() => subscribeTheme?.(setTheme), [subscribeTheme]);
 
-  function navigate(target: StudioLocation, openSharingBoard?: string) {
-    navigation.write(target);
+  function changeRoute(location: StudioLocation, openSharingBoard?: string) {
     shareEntry.current = openSharingBoard;
     routeGeneration.current += 1;
-    setRoute({ location: target, guestEntry: guest?.readEntry() });
+    setRoute({ location, guestEntry: guest?.readEntry() });
+  }
+
+  function navigate(target: StudioLocation, openSharingBoard?: string) {
+    navigation.write(target);
+    changeRoute(target, openSharingBoard);
   }
 
   function navigateGuest(boardId?: string) {
     guest?.replaceEntry(boardId);
     routeGeneration.current += 1;
     setRoute({ location: navigation.read(), guestEntry: guest?.readEntry() });
-  }
-
-  function exitGuest() {
-    navigateGuest();
   }
 
   function handleOpenBoard(boardId: string) {
@@ -442,29 +428,20 @@ export function StudioApp(props: StudioAppProps) {
   const prepareWorkbookContext: ComponentProps<typeof WorkbookPage>['onAttachContext'] =
     attachWorkbookContext &&
     ((draft) => {
-      const {
-        workbookId,
-        workbookTitle,
-        sheetId,
-        sheetName,
-        addresses,
-        preview,
-        previewTruncated,
-        text,
-      } = draft;
+      const { workbookId, sheetId, sheetName, addresses } = draft;
       const revision = String(draft.revision);
       const content = [
         '鹿鸣工作簿选区',
         JSON.stringify({
           workbookId,
-          title: workbookTitle,
+          title: draft.workbookTitle,
           sheetId,
           sheetName,
           revision,
           addresses,
-          preview,
-          previewTruncated,
-          text,
+          preview: draft.preview,
+          previewTruncated: draft.previewTruncated,
+          text: draft.text,
           read: { action: 'range', workbookId, sheetId, revision, address: addresses[0] },
         }),
         '如需精读，按 addresses 逐段调用 workbook_read。修改前核对最新保存版本和目标单元格。',
@@ -505,22 +482,14 @@ export function StudioApp(props: StudioAppProps) {
     return true;
   }
 
-  function openWorkbench() {
-    navigate({ kind: 'workbench' });
-  }
-
   function handleReturnFromBoard() {
     directory.setPinnedOnly(false);
-    openWorkbench();
-  }
-
-  function openRecycleBin() {
-    navigate({ kind: 'recycle-bin' });
+    navigate({ kind: 'workbench' });
   }
 
   function handleReturnFromRecycleBin() {
     directory.setPinnedOnly(false, true);
-    openWorkbench();
+    navigate({ kind: 'workbench' });
   }
 
   function changeLayout(next: StudioLayout) {
@@ -577,6 +546,8 @@ export function StudioApp(props: StudioAppProps) {
         />
       );
     }
+
+    const work = { createCommandId, onBack: handleReturnFromBoard, download: downloadExport };
     if (location.kind === 'document' && documents) {
       return (
         <DocumentPage
@@ -584,9 +555,7 @@ export function StudioApp(props: StudioAppProps) {
           documentId={location.documentId}
           service={documents}
           theme={theme.resolvedTheme}
-          createCommandId={createCommandId}
-          onBack={handleReturnFromBoard}
-          download={downloadExport}
+          {...work}
           onAttachContext={prepareDocumentContext}
           readSource={readDocumentSource}
           readImage={
@@ -602,9 +571,7 @@ export function StudioApp(props: StudioAppProps) {
           key={location.workbookId}
           workbookId={location.workbookId}
           service={workbooks}
-          createCommandId={createCommandId}
-          onBack={handleReturnFromBoard}
-          download={downloadExport}
+          {...work}
           onAttachContext={prepareWorkbookContext}
         />
       );
@@ -615,13 +582,11 @@ export function StudioApp(props: StudioAppProps) {
           key={location.pageId}
           pageId={location.pageId}
           service={htmlPages}
-          download={downloadExport}
           watchChanges={watchHtmlPageChanges}
-          createCommandId={createCommandId}
+          {...work}
           draftMode={attachHtmlDraft ? 'attach' : 'copy'}
           onDraft={attachHtmlDraft || copyShareLink ? prepareHtmlDraft : undefined}
           onAttachContext={prepareHtmlContext}
-          onBack={handleReturnFromBoard}
         />
       );
     }
@@ -672,7 +637,7 @@ export function StudioApp(props: StudioAppProps) {
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}
         creation={creation}
-        onOpenTrash={catalogManagement ? openRecycleBin : undefined}
+        onOpenTrash={catalogManagement ? () => navigate({ kind: 'recycle-bin' }) : undefined}
         archiveImport={importFlow.workbench}
         preferences={{ ...pagePreferences, onPinnedOnlyChange: preferences.rememberPinnedOnly }}
         folderNavigation={folderNavigation}
@@ -706,7 +671,7 @@ export function StudioApp(props: StudioAppProps) {
           service: guest.sharingService,
           isAccessDenied: guest.isAccessDenied,
           onJoin: navigateGuest,
-          onExit: exitGuest,
+          onExit: () => navigateGuest(),
           renderBoard: renderGuestBoard,
         }
       : undefined;

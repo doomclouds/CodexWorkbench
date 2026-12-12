@@ -317,21 +317,21 @@ export function createWorkbookApplication(
     };
   }
 
+  function get(actor: WorkbookActor, workbookId: string, revision?: bigint) {
+    return repository.get(owner(actor), identifier(workbookId), optionalVersion(revision));
+  }
+
   return {
+    get,
     create(actor: WorkbookActor, input: CreateInput) {
       const title = workbookText(input.title, 200);
       const folderId = optionalIdentifier(input.folderId);
       const projectId = optionalIdentifier(input.projectId);
       const tagIds = [...new Set(input.tagIds.map(identifier))].sort();
+      const fields = ['create', title, folderId, projectId, tagIds, input.sheets];
+
       return repository.create({
-        ...context(actor, input.commandId, [
-          'create',
-          title,
-          folderId,
-          projectId,
-          tagIds,
-          input.sheets,
-        ]),
+        ...context(actor, input.commandId, fields),
         title,
         folderId,
         projectId,
@@ -341,9 +341,6 @@ export function createWorkbookApplication(
           sheets: recalculateWorkbook(createSheets(input.sheets, services.newId)),
         }),
       });
-    },
-    get(actor: WorkbookActor, workbookId: string, revision?: bigint) {
-      return repository.get(owner(actor), identifier(workbookId), optionalVersion(revision));
     },
     listRevisions(
       actor: WorkbookActor,
@@ -384,11 +381,7 @@ export function createWorkbookApplication(
       return { noteId };
     },
     readRange(actor: WorkbookActor, input: ReadRange) {
-      const workbook = repository.get(
-        owner(actor),
-        identifier(input.workbookId),
-        optionalVersion(input.revision),
-      );
+      const workbook = get(actor, input.workbookId, input.revision);
 
       return readRange(workbook, { ...input, sheetId: identifier(input.sheetId) });
     },
@@ -407,13 +400,10 @@ export function createWorkbookApplication(
     update(actor: WorkbookActor, input: UpdateInput) {
       const workbookId = identifier(input.workbookId);
       const expectedRevision = version(input.expectedRevision);
+      const fields = ['update', workbookId, expectedRevision.toString(), input.change];
+
       return repository.update({
-        ...context(actor, input.commandId, [
-          'update',
-          workbookId,
-          expectedRevision.toString(),
-          input.change,
-        ]),
+        ...context(actor, input.commandId, fields),
         workbookId,
         expectedRevision,
         update: (sheets) => recalculateWorkbook(updateSheets(sheets, input.change, services.newId)),
@@ -423,13 +413,10 @@ export function createWorkbookApplication(
       const workbookId = identifier(input.workbookId);
       const expectedEntryVersion = version(input.expectedEntryVersion);
       const change = normalizedChange(input.change);
+      const fields = ['manage', workbookId, expectedEntryVersion.toString(), change];
+
       return repository.manage({
-        ...context(actor, input.commandId, [
-          'manage',
-          workbookId,
-          expectedEntryVersion.toString(),
-          change,
-        ]),
+        ...context(actor, input.commandId, fields),
         workbookId,
         expectedEntryVersion,
         change,

@@ -23,7 +23,7 @@ import {
   useDocumentContext,
   type DocumentContextDraft,
 } from './DocumentContext.js';
-import { DocumentInsert, type InsertType, type ReadDocumentImage } from './DocumentInsert.js';
+import { DocumentInsert, type ReadDocumentImage } from './DocumentInsert.js';
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentOutline } from './DocumentOutline.js';
 import { useDocumentDraft } from './use-document-draft.js';
@@ -96,61 +96,6 @@ function DocumentHistory({ saved, service, historical, dirty, onSelect }: Histor
   );
 }
 
-function DocumentShare({
-  saved,
-  service,
-  dirty,
-  download,
-  onOpen,
-}: {
-  readonly saved: DocumentSnapshot;
-  readonly service: DocumentService;
-  readonly dirty: boolean;
-  readonly download: RequestWorkDownload;
-  readonly onOpen: () => void;
-}) {
-  async function handleDownload(format: 'docx' | 'markdown' | 'html', signal: AbortSignal) {
-    if (dirty) {
-      throw new Error('请等待保存完成后再导出。');
-    }
-
-    const file = await service.export(
-      { documentId: saved.documentId, revision: saved.revision, format },
-      signal,
-    );
-
-    return downloadWork(download, file, signal);
-  }
-
-  return (
-    <WorkExport
-      title={saved.title}
-      icon={<Share size={16} aria-hidden="true" />}
-      onOpen={onOpen}
-      formats={[
-        {
-          format: 'Word 文档 (.docx)',
-          description: '在 Word 中打开并继续编辑。',
-          downloadLabel: '下载 Word',
-          onDownload: (signal) => handleDownload('docx', signal),
-        },
-        {
-          format: 'Markdown (.md)',
-          description: '用于阅读正文、复制内容和引用。',
-          downloadLabel: '下载 Markdown',
-          onDownload: (signal) => handleDownload('markdown', signal),
-        },
-        {
-          format: '离线 HTML (.html)',
-          description: '在浏览器中离线阅读。',
-          downloadLabel: '下载离线 HTML',
-          onDownload: (signal) => handleDownload('html', signal),
-        },
-      ]}
-    />
-  );
-}
-
 function documentBlock(paper: HTMLElement | null, id: string) {
   return Array.from(paper?.querySelectorAll<HTMLElement>('[data-document-block-id]') ?? []).find(
     (node) => node.dataset.documentBlockId === id,
@@ -163,20 +108,6 @@ function relatedTo(block: DocumentBlock, removed: string): DocumentBlock {
   }
 
   return block;
-}
-
-function newBlockId(kind: InsertType, createId: () => string) {
-  const id = createId();
-
-  return kind === 'task' ? 'T-' + id.slice(0, 12) : id;
-}
-
-function savedStatus(busy: boolean, dirty: boolean) {
-  if (busy) {
-    return '保存中…';
-  }
-
-  return dirty ? '有未保存修改' : '已保存';
 }
 
 function selectedBlocks(
@@ -210,28 +141,12 @@ const formatCommands = [
   { command: 'italic', label: '斜体', Icon: Italic },
 ] as const;
 
-function DocumentFormatTools({
-  commands,
-}: {
-  readonly commands: DocumentFormatCommands | undefined;
-}) {
-  return (
-    <div className="document-format-tools">
-      {formatCommands.map(({ command, label, Icon }) => (
-        <button
-          key={command}
-          type="button"
-          title={label}
-          aria-label={label}
-          disabled={!commands}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => commands?.[command]()}
-        >
-          <Icon size={17} aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
+function savedStatus(busy: boolean, dirty: boolean) {
+  if (busy) {
+    return '保存中…';
+  }
+
+  return dirty ? '有未保存修改' : '已保存';
 }
 
 function DocumentSession({
@@ -362,6 +277,70 @@ function DocumentSession({
     }
   }
 
+  function renderShare(download: RequestWorkDownload) {
+    async function handleDownload(format: 'docx' | 'markdown' | 'html', signal: AbortSignal) {
+      if (dirty) {
+        throw new Error('请等待保存完成后再导出。');
+      }
+
+      const file = await service.export(
+        { documentId: saved.documentId, revision: saved.revision, format },
+        signal,
+      );
+
+      return downloadWork(download, file, signal);
+    }
+
+    return (
+      <WorkExport
+        title={saved.title}
+        icon={<Share size={16} aria-hidden="true" />}
+        onOpen={context.close}
+        formats={[
+          {
+            format: 'Word 文档 (.docx)',
+            description: '在 Word 中打开并继续编辑。',
+            downloadLabel: '下载 Word',
+            onDownload: (signal) => handleDownload('docx', signal),
+          },
+          {
+            format: 'Markdown (.md)',
+            description: '用于阅读正文、复制内容和引用。',
+            downloadLabel: '下载 Markdown',
+            onDownload: (signal) => handleDownload('markdown', signal),
+          },
+          {
+            format: '离线 HTML (.html)',
+            description: '在浏览器中离线阅读。',
+            downloadLabel: '下载离线 HTML',
+            onDownload: (signal) => handleDownload('html', signal),
+          },
+        ]}
+      />
+    );
+  }
+
+  function renderFormatTools() {
+    const commands = editable ? formatting : undefined;
+    return (
+      <div className="document-format-tools">
+        {formatCommands.map(({ command, label, Icon }) => (
+          <button
+            key={command}
+            type="button"
+            title={label}
+            aria-label={label}
+            disabled={!commands}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => commands?.[command]()}
+          >
+            <Icon size={17} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <main
       className="document-surface"
@@ -394,15 +373,7 @@ function DocumentSession({
               dirty={dirty}
               onSelect={handleRevisionSelect}
             />
-            {download && (
-              <DocumentShare
-                saved={saved}
-                service={service}
-                dirty={dirty}
-                download={download}
-                onOpen={context.close}
-              />
-            )}
+            {download && renderShare(download)}
             {context.tools}
           </>
         }
@@ -414,11 +385,11 @@ function DocumentSession({
         </WorkHeaderNotice>
       ) : (
         <div className="document-toolbar" role="toolbar" aria-label="文档编辑">
-          <DocumentFormatTools commands={editable ? formatting : undefined} />
+          {renderFormatTools()}
           <span className="document-toolbar__separator" />
           <DocumentInsert
             disabled={!editable}
-            createId={(kind) => newBlockId(kind, createCommandId)}
+            createId={createCommandId}
             readImage={readImage}
             onInsert={handleBlockInsert}
           />
@@ -445,7 +416,7 @@ function DocumentSession({
             aria-label="文档正文"
             onMouseUp={handleAttachmentRange}
             onKeyUp={(event) => {
-              if (event.key === 'Enter' && context.picking) {
+              if (event.key === 'Enter') {
                 handleAttachmentRange();
               }
             }}

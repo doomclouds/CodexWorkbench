@@ -16,7 +16,7 @@ import {
   type BoardAssetReference,
 } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { studioId as id, maximumUint64 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import {

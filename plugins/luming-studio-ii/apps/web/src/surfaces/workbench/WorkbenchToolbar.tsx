@@ -145,16 +145,21 @@ export function WorkbenchToolbar({
     closeMenu();
   }
 
-  function switchMenu(event: MouseEvent<HTMLButtonElement>, kind: ToolbarMenu) {
-    const anchor = event.currentTarget;
-    setMenu((current) => (current?.kind === kind ? undefined : { kind, anchor }));
-  }
-
-  function openMenuFromKeyboard(event: KeyboardEvent<HTMLButtonElement>, kind: ToolbarMenu) {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setMenu({ kind, anchor: event.currentTarget, keepTriggerFocus: kind === 'filter' });
-    }
+  function menuTrigger(kind: ToolbarMenu) {
+    return {
+      'aria-haspopup': 'menu' as const,
+      'aria-expanded': menu?.kind === kind,
+      onClick(event: MouseEvent<HTMLButtonElement>) {
+        const anchor = event.currentTarget;
+        setMenu((current) => (current?.kind === kind ? undefined : { kind, anchor }));
+      },
+      onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          setMenu({ kind, anchor: event.currentTarget, keepTriggerFocus: kind === 'filter' });
+        }
+      },
+    };
   }
 
   function handleOpenSearch() {
@@ -230,11 +235,8 @@ export function WorkbenchToolbar({
         className="studio-workbench-icon-button"
         aria-label="筛选作品"
         title="筛选作品"
-        aria-haspopup="menu"
-        aria-expanded={menu?.kind === 'filter'}
+        {...menuTrigger('filter')}
         data-active={scopeActive || undefined}
-        onClick={(event) => switchMenu(event, 'filter')}
-        onKeyDown={(event) => openMenuFromKeyboard(event, 'filter')}
       >
         <SlidersHorizontal size={18} />
         {scopeActive && <span className="studio-workbench-filter-dot" />}
@@ -419,11 +421,8 @@ export function WorkbenchToolbar({
         className="studio-workbench-icon-button"
         aria-label="新建作品"
         title="新建作品"
-        aria-haspopup="menu"
-        aria-expanded={menu?.kind === 'create'}
+        {...menuTrigger('create')}
         disabled={createBlocked}
-        onClick={(event) => switchMenu(event, 'create')}
-        onKeyDown={(event) => openMenuFromKeyboard(event, 'create')}
       >
         {createBusy ? <Loader2 className="studio-workbench-spin" size={19} /> : <Plus size={21} />}
       </button>

@@ -1,11 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { WhiteboardDocumentContent, WhiteboardService } from '../../data/whiteboard/index.js';
-import type {
-  CanvasObjectIntent,
-  CanvasObjectKind,
-  CanvasObjectReceipt,
-} from '../../ui/domain/canvas/index.js';
-import { readContentEdit } from './content-edit-command.js';
+import type { CanvasObjectIntent, CanvasObjectReceipt } from '../../ui/domain/canvas/index.js';
+import { isWritableContentKind, readContentEdit } from './content-edit-command.js';
+import { contentVersion, record } from './content-edit-value.js';
 
 export interface LocalBoardDraftEntry {
   readonly id: string;
@@ -74,28 +71,6 @@ export interface BoardDraftAccess extends LocalDraftAccess {
 const maxDraftCharacters = 2 * 1024 * 1024;
 const maxMemoryDrafts = 16;
 const draftIdPattern = /^[A-Za-z0-9_-]{1,128}$/u;
-const knownKinds = new Set<string>([
-  'text',
-  'note',
-  'shape',
-  'section',
-  'connector',
-  'document',
-  'todo',
-  'table',
-  'svg',
-  'sticker',
-  'image',
-  'link',
-]);
-
-function draftKind(value: unknown): value is CanvasObjectKind {
-  return typeof value === 'string' && knownKinds.has(value);
-}
-
-function draftVersion(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
 
 function unpackEntry(entry: LocalBoardDraftEntry): LocalBoardDraft | undefined {
   if (!draftIdPattern.test(entry.id) || entry.data.length > maxDraftCharacters) {
@@ -113,14 +88,13 @@ function unpackEntry(entry: LocalBoardDraftEntry): LocalBoardDraft | undefined {
     throw error;
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!record(parsed)) {
     return undefined;
   }
 
-  const raw = parsed as Record<string, unknown>;
-  const { objectId, kind, expectedVersion, name, value, commandId } = raw;
+  const { objectId, kind, expectedVersion, name, value, commandId } = parsed;
   const identityValid = typeof objectId === 'string' && Boolean(objectId.trim());
-  if (!identityValid || !draftKind(kind) || !draftVersion(expectedVersion)) {
+  if (!identityValid || !isWritableContentKind(kind) || !contentVersion(expectedVersion)) {
     return undefined;
   }
 

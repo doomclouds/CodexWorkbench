@@ -12,7 +12,7 @@ import type {
 import type { DocumentCommit } from '../../ui/domain/objects/document/index.js';
 import { projectEditablePayload } from './canvas-projection.js';
 import { isWritableContentKind, readContentEdit } from './content-edit-command.js';
-import { record } from './content-edit-value.js';
+import { contentVersion, record } from './content-edit-value.js';
 import {
   useLocalBoardDrafts,
   type BoardDraftAccess,
@@ -358,8 +358,7 @@ export function useContentEdits({
 
     const { objectId, expectedVersion } = intent;
     const edit = readContentEdit(intent);
-    const validVersion = Number.isSafeInteger(expectedVersion) && expectedVersion >= 0;
-    if (!objectId || !edit || !validVersion) {
+    if (!objectId || !edit || !contentVersion(expectedVersion)) {
       return rejection('正文更改或版本无效。');
     }
 

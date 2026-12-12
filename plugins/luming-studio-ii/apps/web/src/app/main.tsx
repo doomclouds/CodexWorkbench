@@ -2,11 +2,6 @@ import { createRoot } from 'react-dom/client';
 import { createBoardRoomStream } from '../data/rooms/index.js';
 import { createSuggestionService } from '../data/suggestions/index.js';
 import {
-  createBoardHistoryService,
-  createWhiteboardEditService,
-  createWhiteboardService,
-} from '../data/whiteboard/index.js';
-import {
   createBoardDraftStorage,
   createCommandId,
   createRoomStreamTransport,
@@ -23,7 +18,6 @@ import {
   rememberLayout,
   rememberPinnedOnly,
   rememberTheme,
-  renderBrowserVectorExport,
   replaceStudioGuestLocation,
   resolveArchiveAssetUrl,
   subscribeStudioLocation,
@@ -41,16 +35,9 @@ if (!container) {
 function browserBoard(role: 'owner' | 'guest') {
   const post = role === 'guest' ? postGuestProtobuf : postProtobuf;
   const stream = createBoardRoomStream(createRoomStreamTransport(role));
-  return {
-    ...createBoardServices(post, stream, createCommandId),
-    service: createWhiteboardService(post, resolveArchiveAssetUrl),
-    editService: createWhiteboardEditService(post, resolveArchiveAssetUrl),
-    historyService: createBoardHistoryService(
-      post,
-      resolveArchiveAssetUrl,
-      renderBrowserVectorExport,
-    ),
-  };
+  return createBoardServices(post, stream, createCommandId, {
+    resolveAsset: resolveArchiveAssetUrl,
+  });
 }
 
 const owner = browserBoard('owner');

@@ -7,7 +7,7 @@ import {
   type ChangeAgentActivityResponse,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   action,
   actionNames,

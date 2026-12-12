@@ -15,7 +15,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Buffer } from 'node:buffer';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   artifactIdentifier,
   artifactVersion,

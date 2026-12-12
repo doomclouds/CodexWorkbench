@@ -3,7 +3,7 @@ import type {
   Geometry,
   ObjectMetadata,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
-import { z } from 'zod';
+import * as z from 'zod';
 import { studioId as id, maximumUint64 } from './artifact-tool-input.js';
 import { workbookAddress } from './workbook-tool-address.js';
 import { contextRepresentations } from './artifact-context-content.js';

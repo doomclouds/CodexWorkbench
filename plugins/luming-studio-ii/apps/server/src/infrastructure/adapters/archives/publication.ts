@@ -100,30 +100,6 @@ export function preparePublication(
   return { ...scene, assetIds, metadata };
 }
 
-function writeBoard(
-  connection: SqliteConnection,
-  command: ArchiveImportCommand,
-  title: string,
-  { revision, pinned, createdAtMillis, updatedAtMillis }: ArchivePublication,
-): void {
-  const { actorId, boardId } = command;
-  registerBoard(connection, {
-    boardId,
-    ownerId: actorId,
-    title,
-    revision,
-    updatedAtMillis: updatedAtMillis ?? command.updatedAtMillis,
-    pinned,
-    entryVersion: 0n,
-  });
-
-  if (createdAtMillis !== undefined) {
-    connection
-      .prepare('INSERT INTO board_archive_metadata (board_id, created_at_millis) VALUES (?, ?)')
-      .run(boardId, createdAtMillis);
-  }
-}
-
 function writeScene(
   connection: SqliteConnection,
   boardId: string,
@@ -159,46 +135,30 @@ export function publicMimeType(value: string): string {
   return webMediaTypes.has(lower) ? lower : 'application/octet-stream';
 }
 
-function writeAssets(
-  connection: SqliteConnection,
-  boardId: string,
-  archive: StagedCurrentArchive,
-  assetIds: ArchivePublication['assetIds'],
-): void {
-  const insert = connection.prepare(`
-    INSERT INTO board_archive_assets (board_id, asset_id, mime_type, bytes) VALUES (?, ?, ?, ?)
-  `);
-
-  for (const [assetId, entry] of archive.assets) {
-    if (assetIds.has(assetId)) {
-      insert.run(boardId, assetId, publicMimeType(entry.mimeType), readStagedArchiveEntry(entry));
-    }
-  }
-}
-
-function retainSource(
-  connection: SqliteConnection,
-  boardId: string,
-  archive: StagedCurrentArchive,
-): void {
-  const insert = connection.prepare(`
-    INSERT INTO board_archive_source_chunks (board_id, chunk_index, bytes) VALUES (?, ?, ?)
-  `);
-  let chunkIndex = 0;
-  for (const bytes of readStagedArchiveChunks(archive)) {
-    insert.run(boardId, chunkIndex, bytes);
-    chunkIndex += 1;
-  }
-}
-
 export function writePublication(
   connection: SqliteConnection,
   command: ArchiveImportCommand,
   archive: StagedCurrentArchive,
   publication: ArchivePublication,
 ): void {
-  const { boardId } = command;
-  writeBoard(connection, command, archive.title, publication);
+  const { title } = archive;
+  const { revision, pinned, createdAtMillis, updatedAtMillis, assetIds } = publication;
+  const { actorId, boardId } = command;
+  registerBoard(connection, {
+    boardId,
+    ownerId: actorId,
+    title,
+    revision,
+    updatedAtMillis: updatedAtMillis ?? command.updatedAtMillis,
+    pinned,
+    entryVersion: 0n,
+  });
+
+  if (createdAtMillis !== undefined) {
+    connection
+      .prepare('INSERT INTO board_archive_metadata (board_id, created_at_millis) VALUES (?, ?)')
+      .run(boardId, createdAtMillis);
+  }
   if (archive.customColors?.length) {
     connection
       .prepare('INSERT INTO board_custom_colors (board_id, colors_json) VALUES (?, ?)')
@@ -206,14 +166,34 @@ export function writePublication(
   }
 
   writeScene(connection, boardId, publication.objects);
-  writeAssets(connection, boardId, archive, publication.assetIds);
+  const insertAsset = connection.prepare(`
+    INSERT INTO board_archive_assets (board_id, asset_id, mime_type, bytes) VALUES (?, ?, ?, ?)
+  `);
+
+  for (const [assetId, entry] of archive.assets) {
+    if (assetIds.has(assetId)) {
+      insertAsset.run(
+        boardId,
+        assetId,
+        publicMimeType(entry.mimeType),
+        readStagedArchiveEntry(entry),
+      );
+    }
+  }
   if (publication.history.length) {
     writeArchiveHistory(connection, boardId, publication.history);
   }
   if (publication.metadata) {
     writeRestoredMetadata(connection, boardId, publication.metadata);
   }
-  retainSource(connection, boardId, archive);
+  const insertChunk = connection.prepare(`
+    INSERT INTO board_archive_source_chunks (board_id, chunk_index, bytes) VALUES (?, ?, ?)
+  `);
+  let chunkIndex = 0;
+  for (const bytes of readStagedArchiveChunks(archive)) {
+    insertChunk.run(boardId, chunkIndex, bytes);
+    chunkIndex += 1;
+  }
 }
 
 export function readPublishedAsset(

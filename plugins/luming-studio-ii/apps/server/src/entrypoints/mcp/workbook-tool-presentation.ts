@@ -7,7 +7,7 @@ import type {
   WorkbookChart,
   WorkbookSheetSummary,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
-import { z } from 'zod';
+import * as z from 'zod';
 import { tooLarge } from './errors.js';
 import { workbookChartTypeName } from './workbook-tool-batch.js';
 

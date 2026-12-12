@@ -9,6 +9,7 @@ import {
   readWorkbookAddress,
   workbookColumnName,
   type WorkbookCell,
+  type WorkbookSheet,
   type WorkbookService,
 } from '../data/workbooks/index.js';
 
@@ -46,19 +47,19 @@ function selectedAddress(address: string) {
 
 function cellText(cell: WorkbookCell | undefined) {
   const value = cell && typeof cell === 'object' ? cell.value : cell;
-  return value === undefined || value === null ? '' : String(value);
+  return String(value ?? '');
 }
 
 async function readSavedWorkbookRows(
   service: NonNullable<SourceReaders['workbooks']>,
   source: WorkbookReference,
   bounds: WorkbookAddress,
-  limits: { readonly rows: number; readonly columns: number },
+  sheet: WorkbookSheet,
   signal: AbortSignal,
 ) {
   const rowOffset = Math.max(bounds.startRow, 1) - 1;
-  const rowLimit = Math.min(bounds.endRow, limits.rows) - rowOffset;
-  const columnLimit = Math.min(bounds.endColumn + 1, limits.columns) - bounds.startColumn;
+  const rowLimit = Math.min(bounds.endRow, sheet.rowCount) - rowOffset;
+  const columnLimit = Math.min(bounds.endColumn + 1, sheet.columns.length) - bounds.startColumn;
   if (rowLimit <= 0 || columnLimit <= 0) {
     return [];
   }
@@ -107,16 +108,7 @@ async function readWorkbook(
   }
 
   const bounds = selectedAddress(address);
-  const savedRows = await readSavedWorkbookRows(
-    service,
-    source,
-    bounds,
-    {
-      rows: sheet.rowCount,
-      columns: sheet.columns.length,
-    },
-    signal,
-  );
+  const savedRows = await readSavedWorkbookRows(service, source, bounds, sheet, signal);
   const columnCount = bounds.endColumn - bounds.startColumn + 1;
   const rowCount = bounds.endRow - bounds.startRow + 1;
   const startDataRow = Math.max(bounds.startRow, 1);

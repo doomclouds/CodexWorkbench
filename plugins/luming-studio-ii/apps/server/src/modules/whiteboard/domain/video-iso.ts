@@ -1,12 +1,10 @@
-interface Box {
-  readonly name: string;
-  readonly data: number;
-  readonly end: number;
-}
+import { videoElements, type VideoElement } from './video-elements.js';
+
+type Box = VideoElement<string>;
 
 const basicHeaderSize = 8;
 const extendedHeaderSize = 16;
-const maximumBoxes = 65_536;
+const { elements: boxes, child } = videoElements(readBox);
 const compatibleBrands = new Set([
   'isom',
   'iso2',
@@ -46,28 +44,7 @@ function readBox(view: DataView, offset: number, bound: number): Box | undefined
     return undefined;
   }
 
-  return { name: tag(view, offset + 4), data: offset + header, end };
-}
-
-function* boxes(view: DataView, start: number, end: number) {
-  let offset = start;
-  for (let count = 0; count < maximumBoxes && offset < end; count += 1) {
-    const box = readBox(view, offset, end);
-    if (!box) {
-      return;
-    }
-
-    yield box;
-    offset = box.end;
-  }
-}
-
-function child(view: DataView, parent: Box, name: string): Box | undefined {
-  for (const box of boxes(view, parent.data, parent.end)) {
-    if (box.name === name) {
-      return box;
-    }
-  }
+  return { id: tag(view, offset + 4), data: offset + header, end };
 }
 
 function videoTrack(view: DataView, track: Box): boolean {
@@ -84,7 +61,7 @@ function videoTrack(view: DataView, track: Box): boolean {
 
 function hasVideoTrack(view: DataView, metadata: Box): boolean {
   for (const box of boxes(view, metadata.data, metadata.end)) {
-    if (box.name === 'trak' && videoTrack(view, box)) {
+    if (box.id === 'trak' && videoTrack(view, box)) {
       return true;
     }
   }
@@ -119,11 +96,11 @@ export function inspectIsoVideo(view: DataView) {
   let consumed = 0;
   for (const box of boxes(view, 0, view.byteLength)) {
     consumed = box.end;
-    if (box.name === 'ftyp') {
+    if (box.id === 'ftyp') {
       brand = box;
-    } else if (box.name === 'moov') {
+    } else if (box.id === 'moov') {
       video = hasVideoTrack(view, box);
-    } else if (box.name === 'mdat') {
+    } else if (box.id === 'mdat') {
       samples ||= box.data < box.end;
     }
   }

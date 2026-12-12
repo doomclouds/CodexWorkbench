@@ -3,13 +3,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { createModelSuggestionSubmitter } from '../entrypoints/http/index.js';
-import { BridgeError, connectStudioMcpServer } from '../entrypoints/mcp/index.js';
 import {
-  createMcpFileAccess,
-  createMcpSpool,
-  loadMcpRuntime,
-} from '../infrastructure/platform/index.js';
+  BridgeError,
+  connectStudioMcpServer,
+  createModelSuggestionSubmitter,
+} from '../entrypoints/mcp/index.js';
+import { createMcpFileAccess, createMcpSpool } from '../infrastructure/platform/index.js';
+import { loadMcpRuntime } from '../infrastructure/platform/mcp-runtime.js';
 import { MAX_ARCHIVE_IMPORT_BYTES } from '../modules/archives/application/index.js';
 
 const dataRootVariable = 'LUMING_STUDIO_II_DATA_ROOT';

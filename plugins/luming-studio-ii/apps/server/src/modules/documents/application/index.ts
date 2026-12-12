@@ -184,13 +184,10 @@ export function createDocumentApplication(
       const expectedRevision = requireVersion(currentRevision);
       const blocksJson = normalizeContent(input);
 
+      const fields = ['update', documentId, expectedRevision.toString(), blocksJson];
+
       return repository.update({
-        ...command(actorId, commandId, [
-          'update',
-          documentId,
-          expectedRevision.toString(),
-          blocksJson,
-        ]),
+        ...command(actorId, commandId, fields),
         documentId: requireId(documentId),
         expectedRevision,
         blocksJson,
@@ -206,13 +203,10 @@ export function createDocumentApplication(
       const expectedEntryVersion = requireVersion(entryVersion);
       const change = normalizeChange(operation);
 
+      const fields = ['manage', documentId, expectedEntryVersion.toString(), change];
+
       return repository.manage({
-        ...command(actorId, commandId, [
-          'manage',
-          documentId,
-          expectedEntryVersion.toString(),
-          change,
-        ]),
+        ...command(actorId, commandId, fields),
         documentId: requireId(documentId),
         expectedEntryVersion,
         change,

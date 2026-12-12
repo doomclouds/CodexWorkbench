@@ -3,7 +3,6 @@ import {
   type Actor,
   type BoardEditDecision,
   type BoardEditIdentity,
-  type BoardEditReceipt,
   type BoardHeader,
   type BoardScene,
   type BoardVersionSummary,
@@ -11,20 +10,17 @@ import {
   type ExportBoardFileCommand,
   type ExportBoardResult,
   type ExportRenderCommand,
-  type PayloadResult,
 } from '../domain/index.js';
-import type {
-  BoardEditReader,
-  BoardEditRepository,
-  WhiteboardReader,
-  WhiteboardRepository,
-} from '../ports/index.js';
+import type { BoardEditReader, BoardEditRepository } from '../ports/index.js';
 import type { BoardChangePublication } from './board-content-changes.js';
-import { byObjectId } from './object-index.js';
-import { payloadResult, requireAccess, currentBoard } from './board-read.js';
+import { payloadResults, requireAccess, currentBoard } from './board-read.js';
 import { planBoardRestore } from './board-restore.js';
-import { executeBoardExport } from './export-board.js';
-import { renderExportPng, type SvgPngRenderer } from './export-png.js';
+import {
+  captureSnapshot,
+  renderSnapshot,
+  renderExportPng,
+  type SvgPngRenderer,
+} from './export-board.js';
 import { runBoardEdit } from './run-board-edit.js';
 
 export interface BoardHistoryPage {
@@ -43,31 +39,10 @@ export type BoardVersionExportResult =
   | Exclude<ExportBoardResult, { kind: 'stale' }>
   | { readonly kind: 'unavailable' };
 
-export interface BoardHistoryApplication {
-  listVersions(actor: Actor, boardId: string, before?: bigint, limit?: number): BoardHistoryPage;
-  getVersionScene(actor: Actor, boardId: string, revision: bigint): BoardScene | undefined;
-  getVersionPayloads(
-    actor: Actor,
-    boardId: string,
-    revision: bigint,
-    objectIds: readonly string[],
-  ): readonly PayloadResult[] | undefined;
-  restoreVersion(
-    actor: Actor,
-    command: RestoreBoardVersionCommand,
-    signature: string,
-  ): BoardEditReceipt;
-  exportVersion(actor: Actor, command: ExportBoardCommand): BoardVersionExportResult;
-  exportVersionFile(
-    actor: Actor,
-    command: ExportBoardFileCommand,
-  ): Promise<BoardVersionExportResult>;
-}
+export type BoardHistoryApplication = ReturnType<typeof createBoardHistoryApplication>;
 
 const defaultPageSize = 20;
 const maxPageSize = 50;
-
-class UnavailableBoardVersion extends Error {}
 
 function baseline({ title, revision }: BoardHeader): BoardVersionSummary {
   return { title, revision, kind: 'baseline', changedObjectCount: 0 };
@@ -105,50 +80,6 @@ function versionPage(
   };
 }
 
-function readonlySnapshotReader(reader: BoardEditReader, revision: bigint): WhiteboardReader {
-  return {
-    getAccess: (boardId, actorId) => reader.getAccess(boardId, actorId),
-    getBoardCustomColors: () => [],
-    getBoard(boardId) {
-      const version = readVersion(reader, currentBoard(reader, boardId), revision);
-      if (!version) {
-        throw new UnavailableBoardVersion('The saved board version is no longer available');
-      }
-
-      return { boardId, title: version.title, revision };
-    },
-    listObjects: (boardId, limit) => reader.listVersionObjects(boardId, revision).slice(0, limit),
-    getObjects: (boardId, ids) => reader.listVersionObjects(boardId, revision, ids),
-    getPayloads: (boardId, ids) => reader.getVersionPayloads(boardId, revision, ids),
-    getExportAsset: (boardId, assetId, maximumBytes) =>
-      reader.getExportAsset?.(boardId, assetId, maximumBytes),
-    getReceipt: (boardId, actorId, commandId) => reader.getReceipt(boardId, actorId, commandId),
-  };
-}
-
-function exportSavedVersion(
-  repository: BoardEditRepository,
-  actor: Actor,
-  command: ExportRenderCommand,
-): BoardVersionExportResult {
-  const snapshot: Pick<WhiteboardRepository, 'read'> = {
-    read: (work) =>
-      repository.read((reader) => work(readonlySnapshotReader(reader, command.expectedRevision))),
-  };
-
-  try {
-    const result = executeBoardExport(snapshot, actor, command);
-
-    return result.kind === 'stale' ? { kind: 'unavailable' } : result;
-  } catch (error) {
-    if (error instanceof UnavailableBoardVersion) {
-      return { kind: 'unavailable' };
-    }
-
-    throw error;
-  }
-}
-
 function restorePlan(
   reader: BoardEditReader,
   board: BoardHeader,
@@ -169,9 +100,39 @@ export function createBoardHistoryApplication(
   now: () => number,
   renderPng?: SvgPngRenderer,
   boardChanges?: BoardChangePublication,
-): BoardHistoryApplication {
+) {
+  function readSaved<T>(
+    actor: Actor,
+    boardId: string,
+    revision: bigint,
+    read: (reader: BoardEditReader, board: BoardHeader) => T,
+  ) {
+    return repository.read((reader) => {
+      requireAccess(reader, actor, boardId);
+      const version = readVersion(reader, currentBoard(reader, boardId), revision);
+
+      return version && read(reader, { boardId, title: version.title, revision });
+    });
+  }
+
+  function exportSavedVersion(
+    actor: Actor,
+    command: ExportRenderCommand,
+  ): BoardVersionExportResult {
+    const snapshot = readSaved(actor, command.boardId, command.expectedRevision, (reader, board) =>
+      captureSnapshot({ kind: 'saved', reader }, command, board),
+    );
+
+    if (!snapshot) {
+      return { kind: 'unavailable' };
+    }
+
+    const result = renderSnapshot(repository, actor, command, snapshot);
+    return result.kind === 'stale' ? { kind: 'unavailable' } : result;
+  }
+
   return {
-    listVersions(actor, boardId, before, limit = defaultPageSize) {
+    listVersions(actor: Actor, boardId: string, before?: bigint, limit = defaultPageSize) {
       return repository.read((reader) => {
         requireAccess(reader, actor, boardId);
         const pageSize = Math.max(1, Math.min(maxPageSize, limit || defaultPageSize));
@@ -179,37 +140,31 @@ export function createBoardHistoryApplication(
         return versionPage(reader, currentBoard(reader, boardId), before, pageSize);
       });
     },
-    getVersionScene(actor, boardId, revision) {
-      return repository.read((reader) => {
-        requireAccess(reader, actor, boardId);
-        const version = readVersion(reader, currentBoard(reader, boardId), revision);
-        if (!version) {
-          return undefined;
-        }
-
-        return {
-          board: { boardId, title: version.title, revision },
-          access: { canEdit: false },
-          objects: reader.listVersionObjects(boardId, revision),
-        };
-      });
+    getVersionScene(actor: Actor, boardId: string, revision: bigint): BoardScene | undefined {
+      return readSaved(actor, boardId, revision, (reader, board) => ({
+        board,
+        access: { canEdit: false },
+        objects: reader.listVersionObjects(boardId, revision),
+      }));
     },
-    getVersionPayloads(actor, boardId, revision, objectIds) {
-      return repository.read((reader) => {
-        requireAccess(reader, actor, boardId);
-        if (!readVersion(reader, currentBoard(reader, boardId), revision)) {
-          return undefined;
-        }
-
-        const rows = reader.getVersionPayloads(boardId, revision, [...new Set(objectIds)]);
-        const byId = byObjectId(rows);
-
-        return objectIds.map((id) => payloadResult(id, byId.get(id)));
-      });
+    getVersionPayloads(
+      actor: Actor,
+      boardId: string,
+      revision: bigint,
+      objectIds: readonly string[],
+    ) {
+      return readSaved(actor, boardId, revision, (reader) =>
+        payloadResults(
+          objectIds,
+          reader.getVersionPayloads(boardId, revision, [...new Set(objectIds)]),
+        ),
+      );
     },
-    restoreVersion(actor, command, signature) {
+    restoreVersion(actor: Actor, command: RestoreBoardVersionCommand, signature: string) {
       const { boardId, commandId, revision } = command;
       const commit = {
+        boardId,
+        commandId,
         signature,
         kind: 'restore',
         savedAtMillis: now(),
@@ -219,22 +174,24 @@ export function createBoardHistoryApplication(
       return runBoardEdit(
         repository,
         actor,
-        { boardId, commandId },
         commit,
         (writer, board) => restorePlan(writer, board, command),
         boardChanges,
       );
     },
-    exportVersion(actor, command) {
-      return exportSavedVersion(repository, actor, command);
+    exportVersion(actor: Actor, command: ExportBoardCommand) {
+      return exportSavedVersion(actor, command);
     },
-    async exportVersionFile(actor, command) {
+    async exportVersionFile(
+      actor: Actor,
+      command: ExportBoardFileCommand,
+    ): Promise<BoardVersionExportResult> {
       const { format } = command;
       if (format === 'zip') {
         return { kind: 'rejected', reason: 'unsupported' };
       }
 
-      const source = exportSavedVersion(repository, actor, { ...command, format });
+      const source = exportSavedVersion(actor, { ...command, format });
       if (format !== 'png' || source.kind === 'unavailable') {
         return source;
       }

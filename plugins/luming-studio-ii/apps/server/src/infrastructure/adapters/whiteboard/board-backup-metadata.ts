@@ -14,7 +14,7 @@ function millis(value: unknown): number {
   return value;
 }
 
-function hasTable(connection: SqliteConnection, table: string): boolean {
+export function hasTable(connection: SqliteConnection, table: string): boolean {
   return (
     connection
       .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?")

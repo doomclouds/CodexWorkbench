@@ -5,8 +5,18 @@ import type {
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import { readFolder, readFolderPath } from './folder-storage.js';
+import { contentSources } from '../library-placement/index.js';
 
-const workKinds = ['board', 'htmlPage', 'workbook', 'document'] as const;
+export const contentKinds = ['htmlPage', 'workbook', 'document'] as const;
+export const workKinds = ['board', ...contentKinds] as const;
+const treeContent = contentKinds
+  .map((kind) => {
+    const { id, from } = contentSources[kind];
+    return `UNION ALL SELECT '${kind}', ${id}, p.folder_id, 1
+    ${from} JOIN tree USING(folder_id)
+    WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL`;
+  })
+  .join('\n');
 
 export type FolderWorkKind = (typeof workKinds)[number];
 
@@ -98,18 +108,7 @@ export function folderImpact(
     FROM catalog_board_placements p JOIN tree USING(folder_id)
     LEFT JOIN board_lifecycle l ON l.board_id=p.board_id
     WHERE p.actor_id=$actor AND l.trashed_at_millis IS NULL
-    UNION ALL
-    SELECT 'htmlPage',p.page_id,p.folder_id,1
-    FROM html_pages p JOIN tree USING(folder_id)
-    WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL
-    UNION ALL
-    SELECT 'workbook',w.workbook_id,w.folder_id,1
-    FROM workbooks w JOIN tree USING(folder_id)
-    WHERE w.owner_actor_id=$actor AND w.trashed_at_millis IS NULL
-    UNION ALL
-    SELECT 'document',d.document_id,d.folder_id,1
-    FROM documents d JOIN tree USING(folder_id)
-    WHERE d.owner_actor_id=$actor AND d.trashed_at_millis IS NULL
+    ${treeContent}
     ORDER BY kind,work_id`,
     )
     .all(args);

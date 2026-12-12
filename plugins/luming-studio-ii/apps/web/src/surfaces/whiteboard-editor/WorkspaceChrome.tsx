@@ -16,10 +16,19 @@ import type { WorkspaceViewportFeed } from './viewport-feed.js';
 
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 
+type WorkspaceHandlers = Pick<
+  CanvasProps,
+  | 'onToolChange'
+  | 'onContextMenu'
+  | 'onOpenNativeSource'
+  | 'onOpenPresentation'
+  | 'onClosePresentation'
+  | 'onObjectIntent'
+>;
+
 interface WorkspaceCanvasProps {
   readonly viewOnly: boolean;
-  readonly annotating: boolean;
-  readonly input: CanvasProps;
+  readonly input: CanvasProps & Required<WorkspaceHandlers>;
 }
 
 function ignoreSelection() {
@@ -27,93 +36,54 @@ function ignoreSelection() {
 }
 
 const MemoCanvas = memo(Canvas);
-const idleNudge = { kind: 'idle' } as const;
 
-type CanvasEventCallbacks = Pick<
-  CanvasProps,
-  | 'onSelectionChange'
-  | 'onToolChange'
-  | 'onContextMenu'
-  | 'onEditIntent'
-  | 'onObjectIntent'
-  | 'onAnnotateContent'
-  | 'onOpenNativeSource'
-  | 'onOpenPresentation'
-  | 'onClosePresentation'
-  | 'onViewportPreview'
-  | 'onWorldPointerChange'
-  | 'onGesturePreviewChange'
->;
-
-function useCanvasCallbacks(input: CanvasProps) {
+export function WorkspaceCanvas({ viewOnly, input }: WorkspaceCanvasProps) {
+  const { annotationActive: annotating } = input;
   const current = useRef(input);
   useLayoutEffect(() => {
     current.current = input;
   }, [input]);
 
-  const callbacks = useMemo<Required<CanvasEventCallbacks>>(
-    () => ({
-      onSelectionChange: (ids) => current.current.onSelectionChange(ids),
-      onToolChange: (tool) => current.current.onToolChange?.(tool),
-      onContextMenu: (anchor, ids) => current.current.onContextMenu?.(anchor, ids),
-      onEditIntent: (intent) => current.current.onEditIntent(intent),
-      onObjectIntent: (intent) =>
-        current.current.onObjectIntent?.(intent) ?? { ok: false, message: '当前对象不可编辑。' },
-      onAnnotateContent: (id, request) => current.current.onAnnotateContent?.(id, request),
-      onOpenNativeSource: (source) => current.current.onOpenNativeSource?.(source),
-      onOpenPresentation: (ids) => current.current.onOpenPresentation?.(ids),
-      onClosePresentation: () => current.current.onClosePresentation?.(),
-      onViewportPreview: (viewport) => current.current.onViewportPreview?.(viewport),
-      onWorldPointerChange: (point) => current.current.onWorldPointerChange?.(point),
-      onGesturePreviewChange: (preview) => current.current.onGesturePreviewChange?.(preview),
-    }),
+  const callbacks = useMemo(
+    () =>
+      ({
+        onSelectionChange: (ids) => current.current.onSelectionChange(ids),
+        onToolChange: (tool) => current.current.onToolChange(tool),
+        onContextMenu: (anchor, ids) => current.current.onContextMenu(anchor, ids),
+        onEditIntent: (intent) => current.current.onEditIntent(intent),
+        onObjectIntent: (intent) => current.current.onObjectIntent(intent),
+        onAnnotateContent: (id, request) => current.current.onAnnotateContent?.(id, request),
+        onOpenNativeSource: (source) => current.current.onOpenNativeSource(source),
+        onOpenPresentation: (ids) => current.current.onOpenPresentation(ids),
+        onClosePresentation: () => current.current.onClosePresentation(),
+        onViewportPreview: (viewport) => current.current.onViewportPreview?.(viewport),
+        onWorldPointerChange: (point) => current.current.onWorldPointerChange?.(point),
+        onGesturePreviewChange: (preview) => current.current.onGesturePreviewChange?.(preview),
+      }) satisfies Partial<CanvasProps>,
     [],
   );
 
-  return {
-    onSelectionChange: callbacks.onSelectionChange,
-    onEditIntent: callbacks.onEditIntent,
-    onToolChange: input.onToolChange && callbacks.onToolChange,
-    onContextMenu: input.onContextMenu && callbacks.onContextMenu,
-    onObjectIntent: input.onObjectIntent && callbacks.onObjectIntent,
-    onAnnotateContent: input.onAnnotateContent && callbacks.onAnnotateContent,
-    onOpenNativeSource: input.onOpenNativeSource && callbacks.onOpenNativeSource,
-    onOpenPresentation: input.onOpenPresentation && callbacks.onOpenPresentation,
-    onClosePresentation: input.onClosePresentation && callbacks.onClosePresentation,
-    onViewportPreview: input.onViewportPreview && callbacks.onViewportPreview,
-    onWorldPointerChange: input.onWorldPointerChange && callbacks.onWorldPointerChange,
-    onGesturePreviewChange: input.onGesturePreviewChange && callbacks.onGesturePreviewChange,
-  };
-}
-
-export function WorkspaceCanvas({ viewOnly, annotating, input }: WorkspaceCanvasProps) {
-  const callbacks = useCanvasCallbacks(input);
-  const hasPenStyle = input.penStyle !== undefined;
-  const stroke = input.penStyle?.stroke;
-  const width = input.penStyle?.width;
-  const penStyle = useMemo(
-    () => (hasPenStyle ? { stroke, width } : undefined),
-    [hasPenStyle, stroke, width],
-  );
   const selectionActions =
     input.selection.length === 0 || annotating ? undefined : input.selectionActions;
-  const contextMenu = viewOnly || annotating ? undefined : input.onContextMenu;
+  const blocked = viewOnly || annotating;
 
   return (
     <MemoCanvas
       {...input}
       {...callbacks}
-      penStyle={penStyle}
-      nudgeSave={input.nudgeSave?.kind === 'idle' ? idleNudge : input.nudgeSave}
       selection={viewOnly ? [] : input.selection}
       tool={viewOnly ? 'select' : input.tool}
       pendingEdits={viewOnly ? undefined : input.pendingEdits}
-      onSelectionChange={viewOnly || annotating ? ignoreSelection : callbacks.onSelectionChange}
+      onSelectionChange={blocked ? ignoreSelection : callbacks.onSelectionChange}
       canEdit={input.canEdit && !annotating}
-      canDraw={input.canDraw && !viewOnly && !annotating}
+      canDraw={input.canDraw && !blocked}
       hasContentEditPermission={input.canEdit}
       selectionActions={selectionActions}
-      onContextMenu={contextMenu && callbacks.onContextMenu}
+      onContextMenu={blocked ? undefined : callbacks.onContextMenu}
+      onAnnotateContent={input.onAnnotateContent && callbacks.onAnnotateContent}
+      onViewportPreview={input.onViewportPreview && callbacks.onViewportPreview}
+      onWorldPointerChange={input.onWorldPointerChange && callbacks.onWorldPointerChange}
+      onGesturePreviewChange={input.onGesturePreviewChange && callbacks.onGesturePreviewChange}
     />
   );
 }

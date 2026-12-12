@@ -174,6 +174,35 @@ export function safeDocumentLink(value: unknown) {
   }
 }
 
+export function inlineSerializer(
+  plain: (text: string) => string,
+  styled: (text: string, styles: Record<string, unknown>) => string,
+  link: (url: string, body: string) => string,
+) {
+  return function serialize(value: unknown): string {
+    if (typeof value === 'string') {
+      return plain(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(serialize).join('');
+    }
+    if (!isRecord(value)) {
+      return '';
+    }
+
+    if (value.type === 'link') {
+      const href = safeDocumentLink(value.href);
+      const body = serialize(value.content);
+
+      return href ? link(href, body) : body;
+    }
+
+    return typeof value.text === 'string'
+      ? styled(value.text, isRecord(value.styles) ? value.styles : {})
+      : serialize(value.content);
+  };
+}
+
 export function safeDocumentImage(value: unknown) {
   if (typeof value !== 'string') {
     return undefined;

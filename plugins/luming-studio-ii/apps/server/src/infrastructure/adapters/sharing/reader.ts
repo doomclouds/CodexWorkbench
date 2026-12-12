@@ -9,22 +9,6 @@ import type {
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import { readActiveBoardGuest, readBoardAccess } from '../authorization/index.js';
 
-type SqlValue = string | number | bigint;
-
-function findRows(connection: SqliteConnection, sql: string, ...args: readonly SqlValue[]) {
-  const query = connection.prepare(sql);
-  query.setReadBigInts(true);
-
-  return query.all(...args);
-}
-
-function findRow(connection: SqliteConnection, sql: string, ...args: readonly SqlValue[]) {
-  const query = connection.prepare(sql);
-  query.setReadBigInts(true);
-
-  return query.get(...args);
-}
-
 function readText(value: unknown, field: string): string {
   if (typeof value !== 'string') {
     throw new Error('Invalid stored sharing text for ' + field + '.');
@@ -106,35 +90,42 @@ function readSession(row: SqliteRow): BrowserSession {
   return { actorId: readText(row.actor_id, 'actor_id'), expiresAt };
 }
 
-const inviteColumns = 'role, seed, enabled, version';
-const memberColumns =
-  'actor_id, name, name_key, role, invitation_version, removed, last_seen_at_millis';
+const invitations =
+  'SELECT role, seed, enabled, version FROM board_sharing_invites WHERE board_id = ?';
+const members = `SELECT actor_id, name, name_key, role, invitation_version, removed, last_seen_at_millis
+ FROM board_sharing_members WHERE board_id = ?`;
 
 export function createSharingReader(connection: SqliteConnection): SharingReader {
+  function query(sql: string) {
+    const statement = connection.prepare(sql);
+    statement.setReadBigInts(true);
+    return statement;
+  }
+
+  function findMember(boardId: string, column: 'actor_id' | 'name_key', value: string) {
+    const row = query(members + ' AND ' + column + ' = ?').get(boardId, value);
+    return row && readMember(row);
+  }
+
   return {
     activeSharingScopes() {
-      return findRows(
-        connection,
-        `
+      return query(`
         SELECT DISTINCT s.scope
         FROM board_sharing AS s
         JOIN board_lifecycle AS l ON l.board_id = s.board_id
         JOIN board_members AS m ON m.board_id = s.board_id AND m.actor_id = l.owner_actor_id
         WHERE s.enabled = 1 AND l.trashed_at_millis IS NULL
         ORDER BY s.scope
-      `,
-      ).map(({ scope }) => readScope(scope));
+      `)
+        .all()
+        .map(({ scope }) => readScope(scope));
     },
     getBoard(boardId) {
-      const row = findRow(
-        connection,
-        `
+      const row = query(`
         SELECT b.title FROM boards AS b
         LEFT JOIN board_lifecycle AS l ON l.board_id = b.board_id
         WHERE b.board_id = ? AND l.trashed_at_millis IS NULL
-      `,
-        boardId,
-      );
+      `).get(boardId);
 
       return row && { boardId, title: readText(row.title, 'title') };
     },
@@ -142,95 +133,47 @@ export function createSharingReader(connection: SqliteConnection): SharingReader
       return readBoardAccess(connection, boardId, actorId)?.isOwner === true;
     },
     getSettings(boardId) {
-      const row = findRow(
-        connection,
-        'SELECT enabled, scope, version FROM board_sharing WHERE board_id = ?',
+      const row = query('SELECT enabled, scope, version FROM board_sharing WHERE board_id = ?').get(
         boardId,
       );
 
       return row && readSettings(row);
     },
     listInvitations(boardId) {
-      return findRows(
-        connection,
-        'SELECT ' + inviteColumns + ' FROM board_sharing_invites WHERE board_id = ?',
-        boardId,
-      ).map(readInvitation);
+      return query(invitations).all(boardId).map(readInvitation);
     },
     listMembers(boardId) {
-      return findRows(
-        connection,
-        'SELECT ' +
-          memberColumns +
-          ' FROM board_sharing_members WHERE board_id = ? ORDER BY name_key, actor_id',
-        boardId,
-      ).map(readMember);
+      return query(members + ' ORDER BY name_key, actor_id')
+        .all(boardId)
+        .map(readMember);
     },
-    getMember(boardId, actorId) {
-      const row = findRow(
-        connection,
-        'SELECT ' +
-          memberColumns +
-          ' FROM board_sharing_members WHERE board_id = ? AND actor_id = ?',
-        boardId,
-        actorId,
-      );
-
-      return row && readMember(row);
-    },
+    getMember: (boardId, actorId) => findMember(boardId, 'actor_id', actorId),
     getInvitation(boardId, role) {
-      const row = findRow(
-        connection,
-        'SELECT ' + inviteColumns + ' FROM board_sharing_invites WHERE board_id = ? AND role = ?',
-        boardId,
-        role,
-      );
+      const row = query(invitations + ' AND role = ?').get(boardId, role);
 
       return row && readInvitation(row);
     },
-    findMemberByName(boardId, nameKey) {
-      const row = findRow(
-        connection,
-        'SELECT ' +
-          memberColumns +
-          ' FROM board_sharing_members WHERE board_id = ? AND name_key = ?',
-        boardId,
-        nameKey,
-      );
-
-      return row && readMember(row);
-    },
+    findMemberByName: (boardId, nameKey) => findMember(boardId, 'name_key', nameKey),
     getBrowserSession(tokenHash) {
-      const row = findRow(
-        connection,
+      const row = query(
         'SELECT actor_id, expires_at_millis FROM sharing_browser_sessions WHERE token_hash = ?',
-        tokenHash,
-      );
+      ).get(tokenHash);
 
       return row && readSession(row);
     },
     getActiveGuest: readActiveBoardGuest.bind(null, connection),
     actorSessionIsActive(actorId, now) {
       return (
-        findRow(
-          connection,
+        query(
           'SELECT 1 FROM sharing_browser_sessions WHERE actor_id = ? AND expires_at_millis > ?',
-          actorId,
-          now,
-        ) !== undefined
+        ).get(actorId, now) !== undefined
       );
     },
     getReceipt(boardId, actorId, commandId) {
-      const row = findRow(
-        connection,
-        `
+      const row = query(`
         SELECT signature, version FROM board_sharing_receipts
         WHERE board_id = ? AND actor_id = ? AND command_id = ?
-      `,
-        boardId,
-        actorId,
-        commandId,
-      );
+      `).get(boardId, actorId, commandId);
 
       if (row) {
         return {

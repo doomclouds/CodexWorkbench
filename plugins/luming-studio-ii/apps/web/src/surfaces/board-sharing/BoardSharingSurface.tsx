@@ -20,119 +20,10 @@ export interface BoardSharingSurfaceProps extends SharingControls {
   readonly restoreFocus: () => void;
 }
 
-type Sharing = ReturnType<typeof useBoardSharing>;
-
-function ConfirmSharing({
-  current,
-  sharing,
-  close,
-  restoreFocus,
-}: {
-  current: SharingConfirmation;
-  sharing: Sharing;
-  close: () => void;
-  restoreFocus: () => void;
-}) {
-  const cancelButton = useRef<ButtonHandle>(null);
-
-  async function handleConfirm() {
-    const success = sharing.pending
-      ? await sharing.retry()
-      : await sharing.update(current.operation);
-
-    if (success) {
-      close();
-    }
-  }
-
-  function restoreTrigger() {
-    if (current.trigger.isConnected) {
-      current.trigger.focus();
-    } else {
-      restoreFocus();
-    }
-  }
-
-  return (
-    <Dialog
-      open
-      title={current.title}
-      description={current.description}
-      closeLabel="关闭"
-      initialFocus={() => cancelButton.current?.focus()}
-      restoreFocus={restoreTrigger}
-      dismissPolicy={{ backdrop: false, escape: !sharing.busy }}
-      onRequestClose={() => {
-        if (!sharing.busy) {
-          close();
-        }
-      }}
-    >
-      {sharing.notice && (
-        <p className="board-sharing__notice" role="alert">
-          {sharing.notice}
-        </p>
-      )}
-      <div className="board-sharing__confirmation">
-        <Button ref={cancelButton} label="取消" disabled={sharing.busy} onActivate={close} />
-        <Button
-          label={sharing.pending ? '重试原操作' : current.label}
-          variant="primary"
-          tone={
-            current.operation.kind === 'forgetMember' || current.operation.kind === 'removeMember'
-              ? 'danger'
-              : undefined
-          }
-          disabled={sharing.busy}
-          onActivate={() => {
-            handleConfirm().catch(sharing.reportFailure);
-          }}
-        />
-      </div>
-    </Dialog>
-  );
-}
-
-function ManualLink({
-  url,
-  description,
-  close,
-  restoreFocus,
-}: {
-  url: string;
-  description: string;
-  close: () => void;
-  restoreFocus: () => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  function focusLink() {
-    input.current?.focus();
-    input.current?.select();
-  }
-
-  return (
-    <Dialog
-      open
-      title="复制链接"
-      description={description}
-      closeLabel="关闭"
-      initialFocus={focusLink}
-      restoreFocus={restoreFocus}
-      onRequestClose={close}
-    >
-      <input
-        className="board-sharing__manual-link"
-        ref={input}
-        aria-label="邀请链接"
-        value={url}
-        readOnly
-      />
-    </Dialog>
-  );
-}
-
 export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
   const { anchor, title, exportContent, onRequestClose, restoreFocus } = props;
+  const cancelButton = useRef<ButtonHandle>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState('share');
   const [confirmation, setConfirmation] = useState<SharingConfirmation>();
   const closeButton = useRef<ButtonHandle>(null);
@@ -224,6 +115,93 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
     }
   }
 
+  function restoreTrigger(trigger: HTMLButtonElement) {
+    if (trigger.isConnected) {
+      trigger.focus();
+    } else {
+      closeButton.current?.focus();
+    }
+  }
+
+  function renderConfirmation(current: SharingConfirmation) {
+    const close = () => setConfirmation(undefined);
+    async function handleConfirm() {
+      const success = sharing.pending
+        ? await sharing.retry()
+        : await sharing.update(current.operation);
+
+      if (success) {
+        close();
+      }
+    }
+
+    return (
+      <Dialog
+        open
+        title={current.title}
+        description={current.description}
+        closeLabel="关闭"
+        initialFocus={() => cancelButton.current?.focus()}
+        restoreFocus={() => restoreTrigger(current.trigger)}
+        dismissPolicy={{ backdrop: false, escape: !sharing.busy }}
+        onRequestClose={() => {
+          if (!sharing.busy) {
+            close();
+          }
+        }}
+      >
+        {sharing.notice && (
+          <p className="board-sharing__notice" role="alert">
+            {sharing.notice}
+          </p>
+        )}
+        <div className="board-sharing__confirmation">
+          <Button ref={cancelButton} label="取消" disabled={sharing.busy} onActivate={close} />
+          <Button
+            label={sharing.pending ? '重试原操作' : current.label}
+            variant="primary"
+            tone={
+              current.operation.kind === 'forgetMember' || current.operation.kind === 'removeMember'
+                ? 'danger'
+                : undefined
+            }
+            disabled={sharing.busy}
+            onActivate={() => {
+              handleConfirm().catch(sharing.reportFailure);
+            }}
+          />
+        </div>
+      </Dialog>
+    );
+  }
+
+  function renderManualLink({ url, description, trigger }: NonNullable<typeof sharing.manualLink>) {
+    function focusLink() {
+      input.current?.focus();
+      input.current?.select();
+    }
+
+    return (
+      <Dialog
+        open
+        title="复制链接"
+        description={description}
+        closeLabel="关闭"
+        initialFocus={focusLink}
+        restoreFocus={() => restoreTrigger(trigger)}
+        onRequestClose={sharing.dismissManualLink}
+      >
+        <input
+          className="board-sharing__manual-link"
+          ref={input}
+          aria-label="邀请链接"
+          value={url}
+          readOnly
+        />
+      </Dialog>
+    );
+  }
+
   const shareBody = renderShareBody();
   return (
     <AnchoredPopover
@@ -260,29 +238,8 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
         ) : (
           shareBody
         )}
-        {confirmation ? (
-          <ConfirmSharing
-            current={confirmation}
-            sharing={sharing}
-            close={() => setConfirmation(undefined)}
-            restoreFocus={() => closeButton.current?.focus()}
-          />
-        ) : null}
-        {sharing.manualLink && (
-          <ManualLink
-            url={sharing.manualLink.url}
-            description={sharing.manualLink.description}
-            close={sharing.dismissManualLink}
-            restoreFocus={() => {
-              const trigger = sharing.manualLink?.trigger;
-              if (trigger?.isConnected) {
-                trigger.focus();
-              } else {
-                closeButton.current?.focus();
-              }
-            }}
-          />
-        )}
+        {confirmation && renderConfirmation(confirmation)}
+        {sharing.manualLink && renderManualLink(sharing.manualLink)}
       </section>
     </AnchoredPopover>
   );

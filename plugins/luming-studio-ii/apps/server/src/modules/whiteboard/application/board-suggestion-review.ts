@@ -369,14 +369,14 @@ function prepareCandidate(
   working.stage(decision);
   const carriesLogicalClocks = state.objectClocks.length > 0 || reversed.length > 0;
   const logical = reversed.length ? working.changes() : decision;
+  const before = byObjectId(inverse.objects ?? []);
   const selectedGeometry = new Set(
-    decision.objects
-      ?.filter((object) => {
-        const before = inverse.objects?.find(({ objectId }) => objectId === object.objectId);
-
-        return object.geometryVersion !== before?.geometryVersion;
-      })
-      .map(({ objectId }) => objectId),
+    objectIds(
+      (decision.objects ?? []).filter(
+        ({ objectId, geometryVersion }) =>
+          geometryVersion !== before.get(objectId)?.geometryVersion,
+      ),
+    ),
   );
   const selectedPayloads = new Set(footprint.payloadIds);
 
@@ -410,30 +410,28 @@ function restoredClocks(
   draft: SuggestionReviewDraft,
 ): readonly BoardSuggestionObjectClocks[] {
   const clocks = byObjectId(draft.previous.objectClocks);
-  const objects = byObjectId(reader.getObjects(boardId, objectIds(draft.restoredObjects)));
-
-  for (const { objectId, geometryVersion } of draft.restoredObjects) {
-    const live = objects.get(objectId)?.geometryVersion;
+  function restore(
+    field: 'geometry' | 'payload',
+    objectId: string,
+    logical: bigint,
+    live: bigint | undefined,
+  ) {
     if (live !== undefined) {
       clocks.set(objectId, {
         ...clocks.get(objectId),
         objectId,
-        geometry: chooseClock(live, geometryVersion),
+        [field]: chooseClock(live, logical),
       });
     }
   }
 
+  const objects = byObjectId(reader.getObjects(boardId, objectIds(draft.restoredObjects)));
+  for (const { objectId, geometryVersion } of draft.restoredObjects) {
+    restore('geometry', objectId, geometryVersion, objects.get(objectId)?.geometryVersion);
+  }
   const payloads = byObjectId(reader.getPayloads(boardId, objectIds(draft.restoredPayloads)));
-
   for (const { objectId, payloadVersion } of draft.restoredPayloads) {
-    const live = payloads.get(objectId)?.payloadVersion;
-    if (live !== undefined) {
-      clocks.set(objectId, {
-        ...clocks.get(objectId),
-        objectId,
-        payload: chooseClock(live, payloadVersion),
-      });
-    }
+    restore('payload', objectId, payloadVersion, payloads.get(objectId)?.payloadVersion);
   }
 
   return [...clocks.values()].filter(({ geometry, payload }) => !!geometry || !!payload);

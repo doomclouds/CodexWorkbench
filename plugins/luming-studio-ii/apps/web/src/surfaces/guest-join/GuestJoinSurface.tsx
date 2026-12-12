@@ -1,21 +1,21 @@
 import { Loader2, ShieldAlert, WifiOff } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
-import type { BoardSharingService } from '../../data/sharing/index.js';
+import type {
+  BoardSharingService,
+  BoardInvitation,
+  GuestJoinResult,
+  SharingGuestSession,
+} from '../../data/sharing/index.js';
 import { Button, StatusText } from '../../ui/base/index.js';
 import './guest-access.css';
 
 type GuestJoinService = Pick<BoardSharingService, 'inspectBoardInvitation' | 'joinBoardInvitation'>;
-type JoinResult = Awaited<ReturnType<GuestJoinService['joinBoardInvitation']>>;
-type GuestSession = Extract<JoinResult, { kind: 'joined' }>['session'];
-type InspectionResult = Awaited<ReturnType<GuestJoinService['inspectBoardInvitation']>>;
-type InvitationDetails = Extract<InspectionResult, { kind: 'available' }>['invitation'];
-
 export interface GuestJoinSurfaceProps {
   readonly boardId: string;
   readonly invitationToken: string;
   readonly service: GuestJoinService;
-  readonly onJoined: (session: GuestSession) => void;
+  readonly onJoined: (session: SharingGuestSession) => void;
   readonly onCancel?: () => void;
 }
 
@@ -27,8 +27,8 @@ interface GuestAccessLostProps {
 
 type InvitationView =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'available'; readonly invitation: InvitationDetails }
-  | { readonly kind: 'denied'; readonly message: string }
+  | { readonly kind: 'available'; readonly invitation: BoardInvitation }
+  | { readonly kind: 'denied' }
   | { readonly kind: 'failed'; readonly message: string };
 
 const roleActions = { editor: '编辑', commenter: '评论', viewer: '查看' };
@@ -65,27 +65,26 @@ export function GuestAccessLostSurface({
   onExit,
   activeSession = false,
 }: GuestAccessLostProps) {
-  if (activeSession) {
-    return <GuestSessionDenied message={message} onExit={onExit} />;
-  }
-
-  return (
-    <GuestCard title="无权访问" denied>
-      <p role="alert">
-        {message ?? '这块白板没有分享给你。'}
-        {getNewInvitation}
-      </p>
-      {onExit && <Button label="退出此白板" variant="primary" onActivate={onExit} />}
-    </GuestCard>
-  );
-}
-
-function GuestSessionDenied({ message, onExit }: Pick<GuestAccessLostProps, 'message' | 'onExit'>) {
   const panel = useRef<HTMLElement>(null);
   const titleId = useId();
   useLayoutEffect(() => {
-    panel.current?.focus({ preventScroll: true });
-  }, []);
+    if (activeSession) {
+      panel.current?.focus({ preventScroll: true });
+    }
+  }, [activeSession]);
+
+  const exit = onExit && <Button label="退出此白板" variant="primary" onActivate={onExit} />;
+  if (!activeSession) {
+    return (
+      <GuestCard title="无权访问" denied>
+        <p role="alert">
+          {message ?? '这块白板没有分享给你。'}
+          {getNewInvitation}
+        </p>
+        {exit}
+      </GuestCard>
+    );
+  }
 
   return (
     <main
@@ -100,7 +99,7 @@ function GuestSessionDenied({ message, onExit }: Pick<GuestAccessLostProps, 'mes
         <h1 id={titleId}>无法访问此白板</h1>
         <p>{message ?? '当前访问权限已失效。'} 请联系房主。</p>
         <p className="guest-session-denied__draft">本页尚未提交的草稿未发送。</p>
-        {onExit && <Button label="退出此白板" variant="primary" onActivate={onExit} />}
+        {exit}
       </section>
     </main>
   );
@@ -148,7 +147,7 @@ export function GuestSessionPendingSurface({
 }
 
 interface GuestNameFormProps {
-  readonly invitation: InvitationDetails;
+  readonly invitation: BoardInvitation;
   readonly busy: boolean;
   readonly error?: string;
   readonly onJoin: (name: string) => void;
@@ -248,9 +247,7 @@ function GuestInvite({
           return;
         }
 
-        setView(
-          result.kind === 'available' ? result : { kind: 'denied', message: unavailableInvitation },
-        );
+        setView(result.kind === 'available' ? result : { kind: 'denied' });
       })
       .catch((failure: unknown) => {
         if (!signal.aborted) {
@@ -264,7 +261,7 @@ function GuestInvite({
     };
   }, [boardId, invitationToken, service, retry]);
 
-  function settleJoin(result: JoinResult) {
+  function settleJoin(result: GuestJoinResult) {
     if (result.kind === 'joined') {
       onJoined(result.session);
 
@@ -274,7 +271,7 @@ function GuestInvite({
     if (message) {
       setError(message);
     } else {
-      setView({ kind: 'denied', message: unavailableInvitation });
+      setView({ kind: 'denied' });
     }
   }
 
@@ -329,7 +326,12 @@ function GuestInvite({
     );
   }
   if (view.kind === 'denied') {
-    return <GuestAccessLostSurface message={view.message} onExit={onCancel ? cancel : undefined} />;
+    return (
+      <GuestAccessLostSurface
+        message={unavailableInvitation}
+        onExit={onCancel ? cancel : undefined}
+      />
+    );
   }
   if (view.kind === 'failed') {
     return (

@@ -1,15 +1,11 @@
 import type {
   AcceptBoardSuggestion,
-  BoardEditIdentity,
   BoardEditReceipt,
   BoardHeader,
-  BoardObject,
   BoardReviewActor,
   BoardReviewSource,
-  BoardReviewTarget,
   BoardSuggestion,
   BoardSuggestionChoice,
-  BoardSuggestionCommandReceipt,
   BoardSuggestionList,
   BoardSuggestionPreview,
   CreateBoardReviewSource,
@@ -127,32 +123,6 @@ function sourceTargets(ids: readonly string[]): readonly string[] {
   return unique;
 }
 
-function commandReplay(
-  writer: BoardSuggestionWriter,
-  actor: BoardReviewActor,
-  request: BoardEditIdentity & { readonly signature: string },
-  kind: BoardSuggestionCommandReceipt['kind'],
-): string | undefined {
-  const { boardId, commandId, signature } = request;
-  const stored = writer.getSuggestionReceipt(boardId, actor.id, commandId);
-  if (stored && (stored.kind !== kind || stored.signature !== signature)) {
-    throw new BoardSuggestionError(409, '同一命令不能提交不同的审阅操作。');
-  }
-
-  return stored?.targetId;
-}
-
-function preserveReceipt(
-  writer: BoardSuggestionWriter,
-  actor: BoardReviewActor,
-  request: BoardEditIdentity & { readonly signature: string },
-  kind: BoardSuggestionCommandReceipt['kind'],
-  targetId: string,
-): void {
-  const { boardId, commandId, signature } = request;
-  writer.saveSuggestionReceipt(boardId, actor.id, commandId, { kind, signature, targetId });
-}
-
 function attachedFeedback(
   repository: BoardSuggestionRepository,
   actor: BoardReviewActor,
@@ -182,16 +152,6 @@ function attachedFeedback(
   return frozen;
 }
 
-function reviewTarget({
-  objectId,
-  kind,
-  geometryVersion,
-  payloadVersion,
-  geometry,
-}: BoardObject): BoardReviewTarget {
-  return { objectId, kind, geometryVersion, payloadVersion, geometry };
-}
-
 function captureSource(
   writer: BoardSuggestionWriter,
   board: BoardHeader,
@@ -216,7 +176,16 @@ function captureSource(
     objectIds = sourceTargets(origin.objectIds);
   }
 
-  const targets = writer.getObjects(board.boardId, objectIds).map(reviewTarget);
+  const targets = writer
+    .getObjects(board.boardId, objectIds)
+    .map(({ objectId, kind, geometryVersion, payloadVersion, geometry }) => ({
+      objectId,
+      kind,
+      geometryVersion,
+      payloadVersion,
+      geometry,
+    }));
+
   if (origin.kind === 'selection' && targets.length !== objectIds.length) {
     throw new BoardSuggestionError(409, '白板上已有对象变化，请重新框选。');
   }
@@ -233,22 +202,12 @@ function captureSource(
   };
 }
 
-function recordedSource(writer: BoardSuggestionWriter, boardId: string, id: string) {
-  const source = writer.getReviewSource(boardId, id);
-  if (!source) {
-    throw new Error('A saved whiteboard source receipt lost its target.');
+function recorded<T>(value: T | undefined, kind: 'source' | 'suggestion') {
+  if (!value) {
+    throw new Error(`A saved whiteboard ${kind} receipt lost its target.`);
   }
 
-  return source;
-}
-
-function recordedSuggestion(writer: BoardSuggestionWriter, boardId: string, id: string) {
-  const proposal = writer.getSuggestion(boardId, id);
-  if (!proposal) {
-    throw new Error('A saved whiteboard suggestion receipt lost its target.');
-  }
-
-  return proposal;
+  return value;
 }
 
 function rejectPending(
@@ -307,8 +266,9 @@ function acceptPending(
   const edit = runBoardEditInTransaction(
     writer,
     agent ? { id: agent.agentId } : actor,
-    { boardId, commandId },
     {
+      boardId,
+      commandId,
       signature,
       savedAtMillis: timeMillis,
       kind: option?.edit.kind ?? 'geometry',
@@ -444,65 +404,85 @@ export function createBoardSuggestionApplication(
     };
   }
 
-  function changeProposal(
+  function writeReview(
     actor: BoardReviewActor,
-    ...[kind, request]: ['submit', SubmitBoardSuggestion] | ['reject', RejectBoardSuggestion]
+    kind: 'source',
+    request: CreateBoardReviewSource,
+  ): BoardReviewSource;
+  function writeReview(
+    actor: BoardReviewActor,
+    ...command: ['submit', SubmitBoardSuggestion] | ['reject', RejectBoardSuggestion]
+  ): BoardSuggestion;
+  function writeReview(
+    actor: BoardReviewActor,
+    ...[kind, request]:
+      | ['source', CreateBoardReviewSource]
+      | ['submit', SubmitBoardSuggestion]
+      | ['reject', RejectBoardSuggestion]
   ) {
+    const { boardId, commandId, signature } = request;
+    const frozen =
+      kind === 'source'
+        ? attachedFeedback(repository, actor, request, readFeedbackSource)
+        : undefined;
     let changed = false;
     const result = repository.write((writer) => {
-      const board = requireOwner(
-        writer,
-        actor,
-        request.boardId,
-        kind === 'submit' ? 'agent' : 'human',
-      );
-      const replay = commandReplay(writer, actor, request, kind);
-      if (replay) {
-        const proposal = recordedSuggestion(writer, board.boardId, replay);
+      const board = requireOwner(writer, actor, boardId, kind === 'submit' ? 'agent' : 'human');
+      const prior = writer.getSuggestionReceipt(boardId, actor.id, commandId);
+      if (prior && (prior.kind !== kind || prior.signature !== signature)) {
+        throw new BoardSuggestionError(409, '同一命令不能提交不同的审阅操作。');
+      }
+
+      if (prior?.targetId) {
+        if (kind === 'source') {
+          return recorded(writer.getReviewSource(board.boardId, prior.targetId), 'source');
+        }
+
+        const proposal = recorded(
+          writer.getSuggestion(board.boardId, prior.targetId),
+          'suggestion',
+        );
+
         return kind === 'submit' ? firstSubmission(proposal) : publicSuggestion(proposal);
       }
 
-      let proposal: StoredBoardSuggestion;
-      if (kind === 'submit') {
-        proposal = submitProposal(writer, board, actor, request);
-        writer.createSuggestion(proposal);
-      } else {
-        proposal = rejectPending(writer, request, BigInt(now()));
-        writer.decideSuggestion(proposal);
+      function remember(targetId: string) {
+        writer.saveSuggestionReceipt(boardId, actor.id, commandId, { kind, signature, targetId });
       }
 
-      preserveReceipt(writer, actor, request, kind, proposal.proposalId);
+      if (kind === 'source') {
+        const source = captureSource(writer, board, actor, request, newId(), frozen);
+        writer.createReviewSource(source);
+        remember(source.sourceId);
+        return source;
+      }
+
+      const proposal =
+        kind === 'submit'
+          ? submitProposal(writer, board, actor, request)
+          : rejectPending(writer, request, BigInt(now()));
+
+      if (kind === 'submit') {
+        writer.createSuggestion(proposal);
+      } else {
+        writer.decideSuggestion(proposal);
+      }
+      remember(proposal.proposalId);
       changed = true;
       return publicSuggestion(proposal);
     });
 
     if (changed) {
-      notifySuggestionChange(request.boardId);
+      notifySuggestionChange(boardId);
     }
 
     return result;
   }
 
   return {
-    createSource(actor, request) {
-      const frozen = attachedFeedback(repository, actor, request, readFeedbackSource);
-
-      return repository.write((writer) => {
-        const board = requireOwner(writer, actor, request.boardId, 'human');
-        const replay = commandReplay(writer, actor, request, 'source');
-        if (replay) {
-          return recordedSource(writer, board.boardId, replay);
-        }
-
-        const source = captureSource(writer, board, actor, request, newId(), frozen);
-        writer.createReviewSource(source);
-        preserveReceipt(writer, actor, request, 'source', source.sourceId);
-
-        return source;
-      });
-    },
-    submit: (actor, request) => changeProposal(actor, 'submit', request),
-    reject: (actor, request) => changeProposal(actor, 'reject', request),
+    createSource: (actor, request) => writeReview(actor, 'source', request),
+    submit: (actor, request) => writeReview(actor, 'submit', request),
+    reject: (actor, request) => writeReview(actor, 'reject', request),
     list(actor, { boardId, limit, beforeProposalId }) {
       return repository.read((reader) => {
         requireOwner(reader, actor, boardId, 'human');

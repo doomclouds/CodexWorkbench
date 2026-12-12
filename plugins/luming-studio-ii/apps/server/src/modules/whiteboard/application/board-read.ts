@@ -6,6 +6,7 @@ import {
   type PayloadRecord,
   type PayloadResult,
 } from '../domain/index.js';
+import { byObjectId } from './object-index.js';
 import type { WhiteboardReader } from '../ports/index.js';
 
 export class WhiteboardAccessError extends Error {
@@ -41,7 +42,7 @@ export function requireAccess(
   throw new WhiteboardAccessError();
 }
 
-export function payloadResult(objectId: string, payload: PayloadRecord | undefined): PayloadResult {
+function payloadResult(objectId: string, payload: PayloadRecord | undefined): PayloadResult {
   if (!payload) {
     return { kind: 'unavailable', objectId, reason: 'notFound' };
   }
@@ -50,4 +51,13 @@ export function payloadResult(objectId: string, payload: PayloadRecord | undefin
   }
 
   return { kind: 'payload', payload };
+}
+
+export function payloadResults(
+  ids: readonly string[],
+  rows: readonly PayloadRecord[],
+): readonly PayloadResult[] {
+  const byId = byObjectId(rows);
+
+  return ids.map((id) => payloadResult(id, byId.get(id)));
 }

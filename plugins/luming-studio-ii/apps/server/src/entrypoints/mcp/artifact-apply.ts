@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { create, fromBinary, fromJson, toBinary, toJson, type JsonValue } from '@bufbuild/protobuf';
 import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import { agentIdentifier as identifier } from './artifact-tool-input.js';
 import { readModelBytes, reportedFailure } from './model-tool.js';

@@ -216,6 +216,7 @@ test("[EDIT-DOC-01] 从欢迎区放置文档并写回标题和正文", async ({ 
   await studio.restart();
   await page.goto(board.url);
   await expect(documentTitle(page)).toHaveText("发布文档");
+  await expect(documentTitle(page)).toHaveCSS("color", "rgb(44, 38, 34)");
   await expect(reader(page, studio, "发布文档")).toContainText("发布流程正文已写回。");
   await expect(reader(page, studio, "发布文档")).not.toContainText("临时输入");
   await observe(testInfo, "document-create-and-persist", {

@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type {
-  WhiteboardMoveCommand,
-  WhiteboardMoveReceipt,
-  createWhiteboardSession,
-} from '../../data/whiteboard/index.js';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { WhiteboardMoveCommand, WhiteboardMoveReceipt } from '../../data/whiteboard/index.js';
 import type {
   CanvasMoveIntent,
   CanvasNudgeScope,
   CanvasProps,
 } from '../../ui/domain/canvas/index.js';
 
-type WhiteboardSession = ReturnType<typeof createWhiteboardSession>;
-type MoveArguments = Parameters<WhiteboardSession['submitMove']>;
-type PrepareMoveReceipt = NonNullable<MoveArguments[1]>;
+import type { WhiteboardSession } from './session/use-whiteboard-session.js';
+import { createWorkspaceFeed } from './viewport-feed.js';
 
 interface PendingMove {
   readonly edits: readonly CanvasMoveIntent[];
@@ -34,6 +29,7 @@ const rejectionMessages = new Map([
 ]);
 const noReceipt = '服务端暂无这条移动的回执。';
 const emptyEdits: readonly CanvasMoveIntent[] = [];
+const idleNudge = { kind: 'idle' } as const;
 
 function requestError(error: unknown): string {
   if (error instanceof Error) {
@@ -67,149 +63,83 @@ function reportReceipt(receipt: WhiteboardMoveReceipt, edit?: CanvasMoveIntent):
   }
 }
 
-async function queryReceipt(
-  session: WhiteboardSession,
-  commandId: string,
-  prepare: PrepareMoveReceipt,
-  submitError?: string,
-): Promise<string | undefined> {
-  try {
-    const receipt = await session.readReceipt(commandId, prepare);
-    if (receipt) {
-      return undefined;
-    }
-
-    return submitError ? submitError + ' ' + noReceipt : noReceipt;
-  } catch (error) {
-    const detail = '查询回执失败。' + requestError(error);
-
-    return submitError ? submitError + ' ' + detail : detail;
-  }
-}
-
-async function submitMove(
-  session: WhiteboardSession,
-  command: WhiteboardMoveCommand,
-  prepare: PrepareMoveReceipt,
-  isActive: () => boolean,
-): Promise<string | undefined> {
-  try {
-    await session.submitMove(command, prepare);
-    return undefined;
-  } catch (error) {
-    const detail = requestError(error);
-    if (isActive()) {
-      return queryReceipt(session, command.commandId, prepare, detail);
-    }
-
-    return detail;
-  }
-}
-
-function createMoveFeedback() {
-  let state: MoveState = { kind: 'idle' };
-  const listeners = new Set<() => void>();
-
-  function notify() {
-    for (const listener of listeners) {
-      listener();
-    }
-  }
-
-  function stage(next: MoveState) {
-    state = next;
-
-    return notify;
-  }
-
-  return {
-    read: () => state,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    stage,
-    update(next: MoveState) {
-      stage(next)();
-    },
-  };
-}
-
 export function useMoveSession(
   session: WhiteboardSession,
   boardId: string,
   canEdit: boolean,
   createCommandId: () => string,
-  onReceipt?: (receipt: WhiteboardMoveReceipt) => void,
+  onReceipt: (receipt: WhiteboardMoveReceipt) => void,
 ) {
-  const [feedback] = useState(createMoveFeedback);
+  const [feedback] = useState(() => createWorkspaceFeed<MoveState>({ kind: 'idle' }));
   const state = useSyncExternalStore(feedback.subscribe, feedback.read, feedback.read);
-  const pending = useRef<PendingMove | undefined>(undefined);
-  const running = useRef(false);
-
   useEffect(
     () => () => {
-      pending.current = undefined;
-      running.current = false;
+      feedback.stage({ kind: 'idle' });
     },
-    [],
+    [feedback],
   );
 
-  function completeUnknown(move: PendingMove, detail: string) {
-    if (pending.current !== move) {
-      return;
-    }
-
-    running.current = false;
-    feedback.update({ kind: 'unknown', move, detail });
+  function pending(move: PendingMove) {
+    const current = feedback.read();
+    return 'move' in current && current.move === move;
   }
 
   function prepareReceipt(move: PendingMove, receipt: WhiteboardMoveReceipt) {
-    if (pending.current !== move) {
+    if (!pending(move)) {
       return;
     }
 
-    running.current = false;
-    pending.current = undefined;
     const publish = feedback.stage(reportReceipt(receipt, move.edits[0]));
 
     return () => {
       publish();
-      onReceipt?.(receipt);
+      onReceipt(receipt);
       if (receipt.kind === 'conflict') {
         session.reload();
       }
     };
   }
 
-  function run(move: PendingMove, kind: 'saving' | 'checking') {
-    if (running.current || pending.current !== move) {
-      return;
+  async function request(move: PendingMove, kind: 'saving' | 'checking') {
+    const prepare = (receipt: WhiteboardMoveReceipt) => prepareReceipt(move, receipt);
+    let message = '';
+    if (kind === 'saving') {
+      try {
+        await session.submitMove(move.command, prepare);
+        return;
+      } catch (error) {
+        if (!pending(move)) {
+          return;
+        }
+
+        message = requestError(error);
+      }
     }
 
-    running.current = true;
+    const prefix = message ? message + ' ' : '';
+    try {
+      const receipt = await session.readReceipt(move.command.commandId, prepare);
+      return receipt ? undefined : prefix + noReceipt;
+    } catch (error) {
+      return prefix + '查询回执失败。' + requestError(error);
+    }
+  }
+
+  function run(move: PendingMove, kind: 'saving' | 'checking') {
+    function unknown(detail: string | undefined) {
+      if (detail !== undefined && pending(move)) {
+        feedback.update({ kind: 'unknown', move, detail });
+      }
+    }
+
     feedback.update({ kind, move });
-    const prepare = (receipt: WhiteboardMoveReceipt) => prepareReceipt(move, receipt);
-
-    const request =
-      kind === 'saving'
-        ? submitMove(session, move.command, prepare, () => pending.current === move)
-        : queryReceipt(session, move.command.commandId, prepare);
-
-    request
-      .then((detail) => {
-        if (detail !== undefined) {
-          completeUnknown(move, detail);
-        }
-      })
-      .catch((error: unknown) => completeUnknown(move, requestError(error)));
+    request(move, kind)
+      .then(unknown)
+      .catch((error: unknown) => unknown(requestError(error)));
   }
 
   function handleEdit(intent: CanvasMoveIntent) {
-    if (!canEdit || pending.current) {
+    if (!canEdit || 'move' in feedback.read()) {
       return;
     }
 
@@ -230,27 +160,27 @@ export function useMoveSession(
       command: { boardId, commandId, delta: intent.delta, targets },
     };
 
-    pending.current = move;
     run(move, 'saving');
   }
 
-  function retryMove() {
-    if (canEdit && pending.current) {
-      run(pending.current, 'saving');
-    }
-  }
-
-  function checkReceipt() {
-    if (pending.current) {
-      run(pending.current, 'checking');
+  function resume(kind: 'saving' | 'checking') {
+    const current = feedback.read();
+    if (current.kind === 'unknown' && (kind === 'checking' || canEdit)) {
+      run(current.move, kind);
     }
   }
 
   const pendingEdits = 'move' in state ? state.move.edits : emptyEdits;
 
-  const nudgeSave = nudgeSaveFor(state);
-
-  return { state, pendingEdits, handleEdit, retryMove, checkReceipt, canRetry: canEdit, nudgeSave };
+  return {
+    state,
+    pendingEdits,
+    handleEdit,
+    canRetry: canEdit,
+    retryMove: () => resume('saving'),
+    checkReceipt: () => resume('checking'),
+    nudgeSave: nudgeSaveFor(state),
+  };
 }
 
 function nudgeSaveFor(state: MoveState): CanvasProps['nudgeSave'] {
@@ -259,5 +189,5 @@ function nudgeSaveFor(state: MoveState): CanvasProps['nudgeSave'] {
   }
 
   const scope = state.kind === 'saving' ? nudgeScope(state.move.edits[0]) : undefined;
-  return scope ? { kind: 'saving', ...scope } : { kind: 'idle' };
+  return scope ? { kind: 'saving', ...scope } : idleNudge;
 }

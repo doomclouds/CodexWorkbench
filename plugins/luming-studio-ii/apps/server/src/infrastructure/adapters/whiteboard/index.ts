@@ -76,29 +76,15 @@ const listTargets = `
   ${sceneOrder}
 `;
 
-interface ImportedPayload {
-  readonly version: bigint;
-  readonly kind: string;
-  readonly json: string;
-}
-
-interface ImportedObject {
-  readonly objectId: string;
-  readonly kind: string;
-  readonly label: string;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly rotation: number;
-  readonly geometryVersion: bigint;
-  readonly locked: boolean;
-  readonly parentId?: string;
-  readonly groupId?: string;
-  readonly appearanceJson?: string;
-  readonly detailJson?: string;
-  readonly payload?: ImportedPayload;
-}
+type ImportedObject = Pick<
+  BoardObject,
+  'objectId' | 'kind' | 'label' | 'geometryVersion' | 'locked' | 'parentId' | 'groupId'
+> &
+  BoardObject['geometry'] & {
+    readonly appearanceJson?: string;
+    readonly detailJson?: string;
+    readonly payload?: { readonly version: bigint; readonly kind: string; readonly json: string };
+  };
 
 export function validateImportedObject(
   object: ImportedObject,
@@ -335,10 +321,8 @@ function readRelatedConnectors(
 function createPlanningReader(
   connection: SqliteConnection,
 ): BoardEditReader & BoardEditPlanningReader {
-  const reader = createReader(connection);
-
   return {
-    ...reader,
+    ...createReader(connection),
     listGroupObjects: (boardId, groupId) =>
       readObjects(connection, boardId, listGroup, boardId, groupId),
     listChildObjects: (boardId, parentId) =>

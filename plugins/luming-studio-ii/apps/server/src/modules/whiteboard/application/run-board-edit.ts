@@ -8,16 +8,15 @@ import {
   type BoardHeader,
   type BoardVersionKind,
 } from '../domain/index.js';
-import type { BoardEditRepository, BoardEditWriter } from '../ports/index.js';
+import type { BoardEditReader, BoardEditRepository, BoardEditWriter } from '../ports/index.js';
 import { publishBoardContentChange, type BoardChangePublication } from './board-content-changes.js';
 
-interface BoardEditRequest {
+interface BoardEditRequest extends BoardEditIdentity {
   readonly signature: string;
   readonly kind: BoardVersionKind;
   readonly savedAtMillis: number;
   readonly sourceRevision?: bigint;
   readonly ownerActorId?: string;
-  readonly requireOwner?: boolean;
 }
 
 export interface BoardCommand<Operation> extends BoardEditIdentity {
@@ -25,7 +24,7 @@ export interface BoardCommand<Operation> extends BoardEditIdentity {
   readonly signature: string;
 }
 
-export type PlanBoardEdit = (writer: BoardEditWriter, board: BoardHeader) => BoardEditDecision;
+type PlanBoardEdit = (writer: BoardEditWriter, board: BoardHeader) => BoardEditDecision;
 
 function rejected(identity: BoardEditIdentity, reason: BoardEditRejection): BoardEditReceipt {
   return { ...identity, outcome: { kind: 'rejected', reason } };
@@ -34,13 +33,12 @@ function rejected(identity: BoardEditIdentity, reason: BoardEditRejection): Boar
 export function runBoardEdit(
   repository: BoardEditRepository,
   actor: Actor,
-  identity: BoardEditIdentity,
   request: BoardEditRequest,
   plan: PlanBoardEdit,
   boardChanges?: BoardChangePublication,
 ): BoardEditReceipt {
   const receipt = repository.write((writer) =>
-    runBoardEditInTransaction(writer, actor, identity, request, plan),
+    runBoardEditInTransaction(writer, actor, request, plan),
   );
 
   return publishBoardContentChange(receipt, boardChanges);
@@ -49,25 +47,19 @@ export function runBoardEdit(
 export function runBoardEditInTransaction(
   writer: BoardEditWriter,
   actor: Actor,
-  identity: BoardEditIdentity,
   request: BoardEditRequest,
   plan: PlanBoardEdit,
 ): BoardEditReceipt {
-  const { boardId, commandId } = identity;
-  const { ownerActorId } = request;
-  const access = writer.getAccess(boardId, ownerActorId ?? actor.id);
-  const requiresOwner = request.requireOwner || ownerActorId !== undefined;
-  const canEdit = access?.canEdit && (!requiresOwner || access.isOwner);
-  const board = canEdit ? writer.getBoard(boardId) : undefined;
+  const { boardId, commandId, ownerActorId, signature } = request;
+  const identity = { boardId, commandId };
+  const board = canEdit(writer, actor, boardId, ownerActorId) && writer.getBoard(boardId);
   if (!board) {
     return rejected(identity, 'forbidden');
   }
 
-  const stored = writer.getEditReceipt(boardId, actor.id, commandId);
-  if (stored) {
-    return stored.signature === request.signature
-      ? stored.receipt
-      : rejected(identity, 'commandIdReuse');
+  const prior = priorEdit(writer, actor, identity, request);
+  if (prior) {
+    return prior;
   }
 
   const decision = plan(writer, board);
@@ -78,7 +70,7 @@ export function runBoardEditInTransaction(
     return rejected(identity, 'invalidEdit');
   }
 
-  const { signature, kind, savedAtMillis, sourceRevision } = request;
+  const { kind, savedAtMillis, sourceRevision } = request;
   const applied = writer.applyBoardChanges(board, decision, {
     kind,
     savedAtMillis,
@@ -94,40 +86,34 @@ export function runBoardEditInTransaction(
   return receipt;
 }
 
+function canEdit(reader: BoardEditReader, actor: Actor, boardId: string, ownerActorId?: string) {
+  const access = reader.getAccess(boardId, ownerActorId ?? actor.id);
+  return access?.canEdit && (ownerActorId === undefined || access.isOwner);
+}
+
+function priorEdit(
+  reader: BoardEditReader,
+  actor: Actor,
+  identity: BoardEditIdentity,
+  expected?: Pick<BoardEditRequest, 'signature'>,
+) {
+  const stored = reader.getEditReceipt(identity.boardId, actor.id, identity.commandId);
+  if (stored && expected && stored.signature !== expected.signature) {
+    return rejected(identity, 'commandIdReuse');
+  }
+
+  return stored?.receipt;
+}
+
 export function readBoardEditReceipt(
   repository: BoardEditRepository,
   actor: Actor,
   identity: BoardEditIdentity,
+  expected?: Pick<BoardEditRequest, 'signature' | 'ownerActorId'>,
 ): BoardEditReceipt | undefined {
-  const { boardId, commandId } = identity;
-
   return repository.read((reader) =>
-    reader.getAccess(boardId, actor.id)?.canEdit
-      ? reader.getEditReceipt(boardId, actor.id, commandId)?.receipt
+    canEdit(reader, actor, identity.boardId, expected?.ownerActorId)
+      ? priorEdit(reader, actor, identity, expected)
       : rejected(identity, 'forbidden'),
   );
-}
-
-export function checkBoardEditBeforePreparation(
-  repository: BoardEditRepository,
-  actor: Actor,
-  identity: BoardEditIdentity,
-  signature: string,
-  ownerActorId?: string,
-): BoardEditReceipt | undefined {
-  const { boardId, commandId } = identity;
-
-  return repository.read((reader) => {
-    const access = reader.getAccess(boardId, ownerActorId ?? actor.id);
-    if (!access?.canEdit || (ownerActorId !== undefined && !access.isOwner)) {
-      return rejected(identity, 'forbidden');
-    }
-
-    const stored = reader.getEditReceipt(boardId, actor.id, commandId);
-    if (stored) {
-      return stored.signature === signature ? stored.receipt : rejected(identity, 'commandIdReuse');
-    }
-
-    return undefined;
-  });
 }

@@ -53,13 +53,8 @@ async function buildRuntime() {
   assert.equal(dirname(webPath), runtimePath);
   assert.equal(basename(webPath), 'web');
 
-  await bundle({
+  const nodeOptions = {
     absWorkingDir: serverRoot,
-    entryPoints: {
-      server: 'src/bootstrap/mcp-main.ts',
-      backend: 'src/bootstrap/main.ts',
-      'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts',
-    },
     outdir: runtimePath,
     outExtension: { '.js': '.mjs' },
     bundle: true,
@@ -69,6 +64,19 @@ async function buildRuntime() {
     banner: {
       js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
     },
+  };
+  await bundle({
+    ...nodeOptions,
+    entryPoints: {
+      server: 'src/bootstrap/mcp-main.ts',
+      backend: 'src/bootstrap/main.ts',
+    },
+    splitting: true,
+    chunkNames: 'shared',
+  });
+  await bundle({
+    ...nodeOptions,
+    entryPoints: { 'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts' },
   });
   await copyFile(
     requireServer.resolve('@resvg/resvg-wasm/index_bg.wasm'),

@@ -156,12 +156,6 @@ function vendorControlsOpen(container: HTMLElement) {
   return Array.from(menus).some((menu) => menu.getClientRects().length > 0);
 }
 
-function blockTarget(target: EventTarget | null) {
-  if (target instanceof Element && !target.closest(nativeControl)) {
-    return target.closest<HTMLElement>('[data-document-read-block]')?.dataset.documentReadBlock;
-  }
-}
-
 export function DocumentObject(props: DocumentObjectProps) {
   const {
     interactive = true,
@@ -287,21 +281,30 @@ export function DocumentObject(props: DocumentObjectProps) {
     handleRead();
   }
 
-  function handleDoubleClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.defaultPrevented || editing || readOnly) {
-      return;
-    }
-    if (annotationActive || !plainDocumentInput(event)) {
-      return;
+  function requestReaderEdit(event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
+    if (editing || writesPaused || !plainDocumentInput(event)) {
+      return false;
     }
 
     const target = event.target;
     if (target instanceof Element && target.closest(nativeControl)) {
-      return;
+      return false;
     }
 
+    if (event.type === 'keydown') {
+      event.preventDefault();
+    }
     event.stopPropagation();
-    openEditor(blockTarget(target));
+    const block =
+      target instanceof Element && target.closest<HTMLElement>('[data-document-read-block]');
+    openEditor(block ? block.dataset.documentReadBlock : undefined);
+    return true;
+  }
+
+  function handleDoubleClick(event: MouseEvent<HTMLDivElement>) {
+    if (!event.defaultPrevented) {
+      requestReaderEdit(event);
+    }
   }
 
   function handleKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
@@ -372,20 +375,7 @@ export function DocumentObject(props: DocumentObjectProps) {
     const target = event.target;
     const readingArea = paperNode.current?.parentElement;
     const inReader = target instanceof Element && readingArea?.contains(target);
-    if (!enterEditor || !plainDocumentInput(event) || !inReader) {
-      return false;
-    }
-
-    const blockedEditor = readOnly || editing || annotationActive;
-    if (blockedEditor || target.closest(nativeControl)) {
-      return false;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    openEditor(blockTarget(target));
-
-    return true;
+    return Boolean(enterEditor && inReader && requestReaderEdit(event));
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {

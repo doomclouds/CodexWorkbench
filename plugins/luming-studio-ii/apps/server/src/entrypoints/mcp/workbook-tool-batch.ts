@@ -11,7 +11,7 @@ import {
   type WorkbookApplyBatchSchema,
   type WorkbookBatchEditSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
-import { z } from 'zod';
+import * as z from 'zod';
 import { artifactIdentifier } from './artifact-tool-input.js';
 import { bounds, workbookAddress, workbookSingleCell } from './workbook-tool-address.js';
 import { inputRow, workbookInputRows } from './workbook-tool-values.js';

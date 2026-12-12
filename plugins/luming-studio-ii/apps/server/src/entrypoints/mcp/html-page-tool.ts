@@ -6,7 +6,7 @@ import {
   type ManageHtmlPageRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { readPageForScope, sourcePage } from './artifact-read-page.js';
 import {
   action,

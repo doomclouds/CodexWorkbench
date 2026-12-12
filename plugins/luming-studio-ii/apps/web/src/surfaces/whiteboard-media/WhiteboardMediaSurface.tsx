@@ -11,67 +11,43 @@ import './whiteboard-media.css';
 const imageTypes = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
 const videoTypes = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov';
 
-interface ImageEntryProps {
-  readonly video?: boolean;
-  readonly disabled: boolean;
-  readonly onChoose?: () => void;
-}
-
-function ImageEntry({ video, disabled, onChoose }: ImageEntryProps) {
-  return (
-    <button
-      type="button"
-      className="whiteboard-media__entry"
-      disabled={disabled}
-      onClick={onChoose}
-    >
-      <ImagePlus size={17} aria-hidden="true" />
-      {video ? '上传图片或视频' : '上传图片'}
-    </button>
-  );
-}
-
-interface MediaNoticeProps {
-  readonly media: ReturnType<typeof useBoardMedia>;
-}
-
-function MediaNotice({ media }: MediaNoticeProps) {
+function mediaNotice(media: ReturnType<typeof useBoardMedia>) {
   const { state, dismiss, recoverSave, reposition, stopWaiting } = media;
   switch (state.kind) {
     case 'reading':
       return (
-        <div className="whiteboard-media__notice">
+        <>
           <StatusText message="正在读取媒体。" announcement="polite" busy />
           <Button label="取消读取" onActivate={dismiss} />
-        </div>
+        </>
       );
     case 'saving':
       return (
-        <div className="whiteboard-media__notice">
+        <>
           <StatusText
             message={'mediaType' in state.image ? '正在保存视频。' : '正在保存图片。'}
             announcement="polite"
             busy
           />
           <Button label="停止等待" onActivate={stopWaiting} />
-        </div>
+        </>
       );
     case 'uncertain':
       return (
-        <div className="whiteboard-media__notice">
+        <>
           <StatusText message={state.message} tone="warning" announcement="polite" />
           <Button label="核对保存结果" onActivate={() => recoverSave('check')} />
           <Button label="重试" onActivate={() => recoverSave('retry')} />
-        </div>
+        </>
       );
     case 'rejected':
     case 'readFailed':
       return (
-        <div className="whiteboard-media__notice">
+        <>
           <StatusText message={state.message} tone="error" announcement="assertive" />
           {state.kind === 'rejected' && <Button label="重新放置" onActivate={reposition} />}
           <Button label="关闭" onActivate={dismiss} />
-        </div>
+        </>
       );
     case 'idle':
     case 'placing':
@@ -109,24 +85,30 @@ function BoardMediaSession(props: WhiteboardMediaSurfaceProps) {
   if (paused) {
     return null;
   }
+
+  const tools = renderTools((onChoose) => (
+    <button
+      type="button"
+      className="whiteboard-media__entry"
+      disabled={!canEdit || !canChoose}
+      onClick={() => {
+        input.current?.click();
+        onChoose();
+      }}
+    >
+      <ImagePlus size={17} aria-hidden="true" />
+      {video ? '上传图片或视频' : '上传图片'}
+    </button>
+  ));
+
   if (!canEdit) {
-    return renderTools(() => <ImageEntry disabled video={video} />);
+    return tools;
   }
 
+  const notice = mediaNotice(media);
   return (
     <>
-      <div inert={placing}>
-        {renderTools((onChoose) => (
-          <ImageEntry
-            video={video}
-            disabled={!canChoose}
-            onChoose={() => {
-              input.current?.click();
-              onChoose();
-            }}
-          />
-        ))}
-      </div>
+      <div inert={placing}>{tools}</div>
       <input
         ref={input}
         hidden
@@ -151,7 +133,7 @@ function BoardMediaSession(props: WhiteboardMediaSurfaceProps) {
           center={previewAtGeometry(state.command.geometry, viewport)}
         />
       )}
-      <MediaNotice media={media} />
+      {notice && <div className="whiteboard-media__notice">{notice}</div>}
     </>
   );
 }

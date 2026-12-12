@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { catalogWorkKey, type CatalogWorkItem } from '../../data/catalog/index.js';
-import { readRecycleWorks, recycleFormats, type RecycleServices } from './recycle-bin-commands.js';
+import {
+  readRecycleWorks,
+  recycleFormats,
+  toRecycleTarget,
+  type RecycleServices,
+} from './recycle-bin-commands.js';
 
 interface DirectorySnapshot {
   readonly works: readonly CatalogWorkItem[];
@@ -116,5 +121,20 @@ export function useRecycleBinDirectory(services: RecycleServices, initialQuery =
     setRequest({ ...request, delay: undefined });
   }
 
-  return { ...snapshot, query: request.query, changeQuery, refresh, loadMore, retry };
+  const targets = useMemo(
+    () => snapshot.works.map((item) => ({ ...toRecycleTarget(item), item })),
+    [snapshot.works],
+  );
+
+  return {
+    targets,
+    status: snapshot.status,
+    error: snapshot.error,
+    nextCursor: snapshot.nextCursor,
+    query: request.query,
+    changeQuery,
+    refresh,
+    loadMore,
+    retry,
+  };
 }

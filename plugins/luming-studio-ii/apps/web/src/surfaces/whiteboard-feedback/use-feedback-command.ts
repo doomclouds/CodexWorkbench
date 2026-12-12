@@ -77,83 +77,63 @@ export function useFeedbackCommand({
     onApplied(result, submission.command.operation, submission.attach);
   }
 
-  async function checkReceipt(
-    submission: FeedbackSubmission,
-    controller: AbortController,
-    message: string,
-  ) {
-    const { signal } = controller;
-    const { boardId, commandId } = submission.command;
-    try {
-      const result = await service.getReceipt(boardId, commandId, signal);
-      signal.throwIfAborted();
-      accept(result, submission, message);
-    } catch (error) {
-      if (!signal.aborted) {
-        setProgress({ kind: 'unknown', message: errorText(error) });
-      }
-    }
-  }
-
-  async function send(submission: FeedbackSubmission, controller: AbortController) {
-    const { signal } = controller;
-    try {
-      const result = await service.apply(submission.command, signal);
-      signal.throwIfAborted();
-      accept(result, submission, '');
-    } catch (error) {
-      if (!signal.aborted) {
-        await checkReceipt(submission, controller, errorText(error));
-      }
-    }
-  }
-
-  function run(submission: FeedbackSubmission, mode: 'send' | 'lookup') {
-    if (active.current) {
+  function run(mode: 'send' | 'lookup') {
+    const submission = request.current;
+    if (active.current || !submission) {
       return;
     }
 
     const controller = new AbortController();
+    const { signal } = controller;
     active.current = controller;
     setProgress({ kind: 'saving' });
-    const pending =
-      mode === 'send'
-        ? send(submission, controller)
-        : checkReceipt(submission, controller, '暂无此操作的保存回执。');
 
+    function unknown(error: unknown) {
+      if (!signal.aborted) {
+        setProgress({ kind: 'unknown', message: errorText(error) });
+      }
+    }
+
+    const checkReceipt = async (message: string) => {
+      const { boardId, commandId } = submission.command;
+      try {
+        const result = await service.getReceipt(boardId, commandId, signal);
+        signal.throwIfAborted();
+        accept(result, submission, message);
+      } catch (error) {
+        unknown(error);
+      }
+    };
+
+    const send = async () => {
+      try {
+        const result = await service.apply(submission.command, signal);
+        signal.throwIfAborted();
+        accept(result, submission, '');
+      } catch (error) {
+        if (!signal.aborted) {
+          await checkReceipt(errorText(error));
+        }
+      }
+    };
+
+    const pending = mode === 'send' ? send() : checkReceipt('暂无此操作的保存回执。');
     pending
       .finally(() => {
         if (active.current === controller) {
           active.current = undefined;
         }
       })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setProgress({ kind: 'unknown', message: errorText(error) });
-        }
-      });
+      .catch(unknown);
   }
 
   function submit(operation: FeedbackOperation, attach = false) {
     if (!request.current) {
       const command = { boardId, commandId: createCommandId(), operation };
-      const submission = { command, attach };
-      request.current = submission;
-      run(submission, 'send');
+      request.current = { command, attach };
+      run('send');
     }
   }
 
-  function retry() {
-    if (request.current) {
-      run(request.current, 'send');
-    }
-  }
-
-  function check() {
-    if (request.current) {
-      run(request.current, 'lookup');
-    }
-  }
-
-  return { progress, submit, retry, check };
+  return { progress, submit, retry: () => run('send'), check: () => run('lookup') };
 }

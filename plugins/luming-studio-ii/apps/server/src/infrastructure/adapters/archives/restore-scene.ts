@@ -26,23 +26,7 @@ type VersionKind = ArchiveHistorySnapshot['kind'];
 
 const maxInteger = 9_223_372_036_854_775_807n;
 const decimal = /^(?:0|[1-9][0-9]{0,18})$/u;
-const nativeKinds = new Set([
-  'shape',
-  'text',
-  'image',
-  'video',
-  'svg',
-  'document',
-  'table',
-  'link',
-  'note',
-  'sticker',
-  'todo',
-  'section',
-  'ink',
-  'connector',
-]);
-const payloadKinds = new Set([
+const commonKinds = [
   'text',
   'image',
   'video',
@@ -53,8 +37,9 @@ const payloadKinds = new Set([
   'svg',
   'ink',
   'sticker',
-  'extension',
-]);
+];
+const nativeKinds = new Set([...commonKinds, 'shape', 'note', 'section', 'connector']);
+const payloadKinds = new Set([...commonKinds, 'extension']);
 const objectIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
 
 export type ValidateNativeObject = (object: ArchiveHistoryObject) => void;
@@ -77,12 +62,10 @@ function optionalVersion(value: unknown, name: string): bigint | undefined {
   return value === undefined ? undefined : unsigned(value, name);
 }
 
-function archivedDate(value: unknown, name: string): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  return unsignedInteger(Date.parse(stringValue(value, name)), name);
+function archivedDate(value: unknown, name: string) {
+  return value === undefined
+    ? undefined
+    : unsignedInteger(Date.parse(stringValue(value, name)), name);
 }
 
 function versionKind(value: unknown): VersionKind {

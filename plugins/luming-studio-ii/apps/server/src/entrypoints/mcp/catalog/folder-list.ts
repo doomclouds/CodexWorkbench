@@ -6,7 +6,7 @@ import {
   type DeletedCatalogFolder,
   type FolderContentCounts,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
-import { z } from 'zod';
+import * as z from 'zod';
 import { artifactIdentifier, studioId } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
 import { dataTool, type ModelToolOptions } from '../model-tool.js';

@@ -5,9 +5,9 @@ import {
   documentHeaderRows,
   documentHeadingLevel,
   documentListStart,
+  inlineSerializer,
   inlineText,
   isPrivateDocumentAssetSource,
-  isRecord,
   safeDocumentLink,
   tableRows,
   untitledDocument,
@@ -63,28 +63,9 @@ function styledText(text: string, styles: Record<string, unknown>) {
   return (parts[1] ?? '') + result + (parts[3] ?? '');
 }
 
-function inlineMarkdown(value: unknown): string {
-  if (typeof value === 'string') {
-    return markdownText(value);
-  }
-  if (Array.isArray(value)) {
-    return value.map(inlineMarkdown).join('');
-  }
-  if (!isRecord(value)) {
-    return '';
-  }
-
-  if (value.type === 'link') {
-    const href = safeDocumentLink(value.href);
-    const text = inlineMarkdown(value.content);
-
-    return href && text ? '[' + text + '](' + linkDestination(href) + ')' : text;
-  }
-
-  return typeof value.text === 'string'
-    ? styledText(value.text, isRecord(value.styles) ? value.styles : {})
-    : inlineMarkdown(value.content);
-}
+const inlineMarkdown = inlineSerializer(markdownText, styledText, (href, text) =>
+  text ? '[' + text + '](' + linkDestination(href) + ')' : '',
+);
 
 function tableMarkdown(block: DocumentBlock, htmlTable: HtmlTable) {
   const rows = tableRows(block.content);

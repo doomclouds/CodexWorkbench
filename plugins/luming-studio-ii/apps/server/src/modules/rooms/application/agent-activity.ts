@@ -375,22 +375,10 @@ export function createAgentActivity(options: AgentActivityOptions) {
     return { kind: 'active', workspace: changed } as const;
   }
 
-  function close(
-    board: BoardWorkspaces,
-    record: LiveWorkspace,
-    key: string,
-    reason: AgentActivityEndReason,
-    now: number,
-  ) {
-    const terminal = retire(record, reason, now);
-    board.set(key, terminal);
-
-    return resultOf(terminal);
-  }
-
-  function change(
+  function transition(
     principal: AgentActivityPrincipal,
     operation: AgentActivityOperation,
+    reason: 'completed' | 'released',
   ): AgentActivityResult {
     const { taskId } = operation;
     if (!validPrincipal(principal) || !validAgentActivityId(taskId)) {
@@ -398,7 +386,7 @@ export function createAgentActivity(options: AgentActivityOptions) {
     }
 
     const now = options.now();
-    if (isDisconnected(principal, now)) {
+    if (reason === 'completed' && isDisconnected(principal, now)) {
       return rejected('workspaceReleased');
     }
     if (operation.kind === 'begin') {
@@ -414,42 +402,21 @@ export function createAgentActivity(options: AgentActivityOptions) {
     if (operation.kind === 'status') {
       return resultOf(record);
     }
-
-    const generation = record.kind === 'active' ? record.workspace.generation : record.generation;
-    if (generation !== operation.generation) {
+    if (record.kind === 'ended') {
+      return operation.kind === 'end' && operation.generation === record.generation
+        ? resultOf(record)
+        : rejected('generationChanged');
+    }
+    if (record.workspace.generation !== operation.generation) {
       return rejected('generationChanged');
     }
-    if (record.kind === 'ended') {
-      return operation.kind === 'end' ? resultOf(record) : rejected('generationChanged');
-    }
-    if (operation.kind === 'end') {
-      return close(board, record, key, 'completed', now);
+    if (operation.kind !== 'end') {
+      return update(principal, board, record, operation, now);
     }
 
-    return update(principal, board, record, operation, now);
-  }
-
-  function release(request: ReleaseAgentActivity): AgentActivityResult {
-    const { boardId, taskId, generation } = request;
-    if (!validPrincipal(request) || !validAgentActivityId(taskId)) {
-      return rejected('invalid');
-    }
-
-    const board = boards.get(boardId);
-    const key = taskKey(request, taskId);
-    const now = options.now();
-    const record = board && currentRecord(board, key, now);
-    if (!board || !record) {
-      return rejected('notFound');
-    }
-    if (record.kind === 'ended') {
-      return record.generation === generation ? resultOf(record) : rejected('generationChanged');
-    }
-    if (record.workspace.generation !== generation) {
-      return rejected('generationChanged');
-    }
-
-    return close(board, record, key, 'released', now);
+    const terminal = retire(record, reason, now);
+    board.set(key, terminal);
+    return resultOf(terminal);
   }
 
   function withdraw({
@@ -556,8 +523,14 @@ export function createAgentActivity(options: AgentActivityOptions) {
   }
 
   return {
-    change,
-    release,
+    change: (principal: AgentActivityPrincipal, operation: AgentActivityOperation) =>
+      transition(principal, operation, 'completed'),
+    release: (request: ReleaseAgentActivity) =>
+      transition(
+        request,
+        { kind: 'end', taskId: request.taskId, generation: request.generation },
+        'released',
+      ),
     snapshot: (boardId: string, ownerId?: string) =>
       liveWorkspaces(boards.get(boardId), options.now(), ownerId),
     visibleSnapshot: (boardId: string) => visibleWorkspaces(boards.get(boardId), options.now()),

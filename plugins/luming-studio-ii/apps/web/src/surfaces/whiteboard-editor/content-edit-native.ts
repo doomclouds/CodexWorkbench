@@ -3,7 +3,7 @@ import type {
   WhiteboardTableContent,
 } from '../../data/whiteboard/index.js';
 import type { CanvasObjectIntent, CanvasObjectKind } from '../../ui/domain/canvas/index.js';
-import { list, record } from './content-edit-value.js';
+import { list, optionalText, record } from './content-edit-value.js';
 
 type TableCell = WhiteboardTableContent['rows'][number][number];
 
@@ -15,10 +15,6 @@ function finite(value: unknown): value is number {
 
 function optionalFlag(value: unknown): value is boolean | undefined {
   return value === undefined || typeof value === 'boolean';
-}
-
-function optionalText(value: unknown): value is string | undefined {
-  return value === undefined || typeof value === 'string';
 }
 
 function stringList(value: unknown): value is readonly string[] {
@@ -145,7 +141,7 @@ function readCropEdit(intent: CanvasObjectIntent): EditObjectContentOperation | 
   return { kind: 'crop', value: { crop: { zoom, x, y }, naturalSize } };
 }
 
-const nativeReaders = new Map<
+export const nativeReaders = new Map<
   CanvasObjectKind,
   (intent: CanvasObjectIntent) => EditObjectContentOperation | undefined
 >([
@@ -155,9 +151,3 @@ const nativeReaders = new Map<
   ['sticker', readStickerEdit],
   ['image', readCropEdit],
 ]);
-
-export function readNativeContentEdit(
-  intent: CanvasObjectIntent,
-): EditObjectContentOperation | undefined {
-  return nativeReaders.get(intent.kind)?.(intent);
-}

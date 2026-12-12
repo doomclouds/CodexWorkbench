@@ -122,7 +122,7 @@ function decodeDetail(value: unknown): GeometryDetail {
   }
 }
 
-function decodeGeometry(value: Record<string, unknown>) {
+export function decodeGeometry(value: Record<string, unknown>) {
   const { x, y, width, height, rotation } = value;
 
   return {

@@ -17,7 +17,7 @@ import {
 import type { BoardChangePublication } from './board-content-changes.js';
 import { createSuggestionOverlay } from './board-suggestion-overlay.js';
 import { planSuggestion, scopedOperationTargets } from './board-suggestion-plans.js';
-import { checkBoardEditBeforePreparation, runBoardEdit } from './run-board-edit.js';
+import { readBoardEditReceipt, runBoardEdit } from './run-board-edit.js';
 
 interface AgentBoardWriteCommand extends BoardEditIdentity, AgentWorkspaceIdentity {
   readonly signature: string;
@@ -87,12 +87,11 @@ export function createBoardAgentWriteApplication(
 ): BoardAgentWriteApplication {
   return {
     getReceipt(ownerId, { boardId, commandId, agentId, signature }) {
-      return checkBoardEditBeforePreparation(
+      return readBoardEditReceipt(
         repository,
         { id: agentId },
         { boardId, commandId },
-        signature,
-        ownerId,
+        { signature, ownerActorId: ownerId },
       );
     },
     apply(ownerActorId, command) {
@@ -104,8 +103,7 @@ export function createBoardAgentWriteApplication(
       return runBoardEdit(
         repository,
         { id: agentId },
-        { boardId, commandId },
-        { kind, signature, savedAtMillis: now(), ownerActorId },
+        { boardId, commandId, kind, signature, savedAtMillis: now(), ownerActorId },
         (reader, board) =>
           planWrites(reader, board, command, resolveWorkspaces(boardId, ownerActorId)),
         boardChanges,

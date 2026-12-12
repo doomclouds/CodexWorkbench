@@ -70,6 +70,16 @@ export function storedArray(value: unknown, field: string): readonly unknown[] {
   return value;
 }
 
+export function storedIds(value: unknown, field: string, idField = field) {
+  return storedArray(value, field).map((id) => storedText(id, idField));
+}
+
+export function encodeVersions(value: unknown) {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === 'bigint' ? item.toString() : item,
+  );
+}
+
 export function decodeJson(text: unknown, field: string): unknown {
   return JSON.parse(storedText(text, field), (_key, value: unknown) =>
     typeof value === 'number' ? storedNumber(value, field) : value,

@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import type { CatalogThumbnailRequest, CatalogWorkItem } from '../../data/catalog/index.js';
 import { Checkbox, DocumentCover } from '../../ui/base/index.js';
 import type { RecycleTarget } from './recycle-bin-commands.js';
-import { toRecycleTarget } from './recycle-bin-commands.js';
+import type { useRecycleBinActions } from './useRecycleBinActions.js';
+import type { useRecycleBinDirectory } from './useRecycleBinDirectory.js';
 import type { RecycleBinPreferences } from './RecycleBinToolbar.js';
 import {
   describeRecycleWork,
@@ -20,46 +21,25 @@ export type DeleteRecycleTargets = (
 ) => void;
 export type RenderRecycleThumbnail = (request: CatalogThumbnailRequest) => ReactNode;
 
-interface RecycleSelectionProps {
-  readonly visible: readonly RecycleTarget[];
-  readonly selected: ReadonlySet<string>;
-  readonly busy: boolean;
-  readonly onSelect: (targets: readonly RecycleTarget[], checked: boolean) => void;
-  readonly onClear: () => void;
-  readonly onDelete: (trigger: HTMLButtonElement) => void;
-}
+type Actions = ReturnType<typeof useRecycleBinActions>;
 
 interface RecycleCardsProps {
-  readonly works: readonly CatalogWorkItem[];
+  readonly targets: ReturnType<typeof useRecycleBinDirectory>['targets'];
   readonly matchingDetails: ReadonlySet<string>;
-  readonly selected: ReadonlySet<string>;
+  readonly actions: Actions;
   readonly layout: RecycleBinPreferences['layout'];
   readonly busy: boolean;
-  readonly onSelect: RecycleSelectionProps['onSelect'];
-  readonly onRestore: (target: RecycleTarget) => void;
   readonly onDelete: DeleteRecycleTargets;
   readonly renderThumbnail?: RenderRecycleThumbnail;
 }
 
-interface RecycleCardProps extends Omit<
-  RecycleCardsProps,
-  'works' | 'matchingDetails' | 'selected'
-> {
-  readonly item: CatalogWorkItem;
-  readonly target: RecycleTarget;
-  readonly showId: boolean;
-  readonly checked: boolean;
-}
-
 export function RecycleSelection({
-  visible,
-  selected,
+  actions,
   busy,
-  onSelect,
-  onClear,
   onDelete,
-}: RecycleSelectionProps) {
-  const visibleSelected = visible.filter(({ key }) => selected.has(key)).length;
+}: Pick<RecycleCardsProps, 'actions' | 'busy' | 'onDelete'>) {
+  const { visible, selected, selectedTargets, toggleSelection, clearSelection } = actions;
+  const visibleSelected = selectedTargets.length;
   const allVisible = visible.length > 0 && visibleSelected === visible.length;
 
   return (
@@ -69,7 +49,7 @@ export function RecycleSelection({
         checked={allVisible}
         indeterminate={visibleSelected > 0 && !allVisible}
         disabled={busy || visible.length === 0}
-        onCheckedChange={(checked) => onSelect(visible, checked)}
+        onCheckedChange={(checked) => toggleSelection(visible, checked)}
       />
       <span>{selected.size} 项已选</span>
       <button
@@ -79,7 +59,7 @@ export function RecycleSelection({
         aria-label="永久删除所选作品"
         title="永久删除所选作品"
         disabled={busy || selected.size === 0}
-        onClick={(event) => onDelete(event.currentTarget)}
+        onClick={(event) => onDelete(selectedTargets, event.currentTarget)}
       >
         <Trash2 size={17} />
       </button>
@@ -90,7 +70,7 @@ export function RecycleSelection({
           aria-label="清除选择"
           title="清除选择"
           disabled={busy}
-          onClick={onClear}
+          onClick={clearSelection}
         >
           <X size={15} />
         </button>
@@ -104,7 +84,10 @@ const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, docume
 function RecyclePreview({
   item,
   renderThumbnail,
-}: Pick<RecycleCardProps, 'item' | 'renderThumbnail'>) {
+}: {
+  item: CatalogWorkItem;
+  renderThumbnail?: RenderRecycleThumbnail;
+}) {
   if (item.kind === 'document') {
     return (
       <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
@@ -132,119 +115,108 @@ function RecyclePreview({
   );
 }
 
-function RecycleCard({
-  item,
-  target,
-  showId,
-  checked,
+export function RecycleBinCards({
+  targets,
+  matchingDetails,
+  actions,
   layout,
   busy,
-  onSelect,
-  onRestore,
   onDelete,
   renderThumbnail,
-}: RecycleCardProps) {
-  const { title, projectName, canManage } = target;
-  const prefix = item.kind === 'htmlPage' ? '打开 ' : '打开';
-  const openLabel = prefix + catalogWorkLabels[item.kind] + '：';
-  const Icon = workIcons[item.kind];
-  const date = recycleDate(target.trashedAtMillis);
-  const when = date && recycleWorkTime(date);
-  const locationSummary = projectName ? '所属项目：' + projectName + ' · 原路径未记录' : undefined;
-  const description = describeRecycleWork(target, showId);
-
-  return (
-    <article
-      className={
-        layout === 'list' ? 'studio-recycle-card studio-recycle-list-row' : 'studio-recycle-card'
-      }
-      data-selected={checked || undefined}
-      data-work-kind={item.kind}
-    >
-      <label className="studio-recycle-row-select">
-        <input
-          type="checkbox"
-          aria-label={'选择作品：' + title}
-          aria-description={description}
-          checked={checked}
-          disabled={busy || !canManage}
-          onChange={(event) => onSelect([target], event.currentTarget.checked)}
-        />
-      </label>
-      <button
-        type="button"
-        className="studio-recycle-card-open"
-        aria-label={openLabel + title}
-        disabled
-      >
-        {layout === 'grid' && (
-          <div className="studio-recycle-preview" aria-hidden="true">
-            <RecyclePreview item={item} renderThumbnail={canManage ? renderThumbnail : undefined} />
-          </div>
-        )}
-        <div className="studio-recycle-card-details">
-          <span className="studio-recycle-card-icon" aria-hidden="true">
-            <Icon size={19} />
-          </span>
-          <div className="studio-recycle-card-copy">
-            <h3 title={title}>{title}</h3>
-            <p className="studio-recycle-card-context">
-              {layout === 'grid' && item.kind !== 'board' && (
-                <span>{catalogWorkLabels[item.kind]}</span>
-              )}
-              {projectName && <span title={projectName}>{projectName}</span>}
-              {date && (
-                <span>
-                  移入时间 <time dateTime={date.toISOString()}>{when}</time>
-                </span>
-              )}
-            </p>
-            {showId && <p className="studio-recycle-card-identity">作品 ID：{target.id}</p>}
-          </div>
-        </div>
-      </button>
-      {layout === 'list' && (
-        <>
-          <span className="studio-recycle-list-location" title={locationSummary}>
-            {projectName ? projectName + ' / …' : <span aria-label="原位置未记录">—</span>}
-          </span>
-          <RecycleRowTime date={date} label={when} />
-        </>
-      )}
-      <RecycleRowActions
-        name={title}
-        restoreLabel={'恢复作品：' + title}
-        purgeLabel={'永久删除作品：' + title}
-        description={description}
-        disabled={busy || !canManage}
-        onRestore={() => onRestore(target)}
-        onPurge={(trigger) => onDelete([target], trigger)}
-      />
-    </article>
-  );
-}
-
-export function RecycleBinCards({
-  works,
-  matchingDetails,
-  selected,
-  ...cardProps
 }: RecycleCardsProps) {
-  return (
-    <div className="studio-recycle-cards" data-layout={cardProps.layout}>
-      {works.map((item) => {
-        const target = toRecycleTarget(item);
-        return (
-          <RecycleCard
-            key={target.key}
-            item={item}
-            target={target}
-            showId={matchingDetails.has(target.key)}
-            checked={selected.has(target.key)}
-            {...cardProps}
+  function renderCard(target: RecycleCardsProps['targets'][number]) {
+    const { item } = target;
+    const showId = matchingDetails.has(target.key);
+    const checked = actions.selected.has(target.key);
+    const { title, projectName, canManage } = target;
+    const prefix = item.kind === 'htmlPage' ? '打开 ' : '打开';
+    const openLabel = prefix + catalogWorkLabels[item.kind] + '：';
+    const Icon = workIcons[item.kind];
+    const date = recycleDate(target.trashedAtMillis);
+    const when = date && recycleWorkTime(date);
+    const locationSummary = projectName
+      ? '所属项目：' + projectName + ' · 原路径未记录'
+      : undefined;
+    const description = describeRecycleWork(target, showId);
+
+    return (
+      <article
+        key={target.key}
+        className={
+          layout === 'list' ? 'studio-recycle-card studio-recycle-list-row' : 'studio-recycle-card'
+        }
+        data-selected={checked || undefined}
+        data-work-kind={item.kind}
+      >
+        <label className="studio-recycle-row-select">
+          <input
+            type="checkbox"
+            aria-label={'选择作品：' + title}
+            aria-description={description}
+            checked={checked}
+            disabled={busy || !canManage}
+            onChange={(event) => actions.toggleSelection([target], event.currentTarget.checked)}
           />
-        );
-      })}
+        </label>
+        <button
+          type="button"
+          className="studio-recycle-card-open"
+          aria-label={openLabel + title}
+          disabled
+        >
+          {layout === 'grid' && (
+            <div className="studio-recycle-preview" aria-hidden="true">
+              <RecyclePreview
+                item={item}
+                renderThumbnail={canManage ? renderThumbnail : undefined}
+              />
+            </div>
+          )}
+          <div className="studio-recycle-card-details">
+            <span className="studio-recycle-card-icon" aria-hidden="true">
+              <Icon size={19} />
+            </span>
+            <div className="studio-recycle-card-copy">
+              <h3 title={title}>{title}</h3>
+              <p className="studio-recycle-card-context">
+                {layout === 'grid' && item.kind !== 'board' && (
+                  <span>{catalogWorkLabels[item.kind]}</span>
+                )}
+                {projectName && <span title={projectName}>{projectName}</span>}
+                {date && (
+                  <span>
+                    移入时间 <time dateTime={date.toISOString()}>{when}</time>
+                  </span>
+                )}
+              </p>
+              {showId && <p className="studio-recycle-card-identity">作品 ID：{target.id}</p>}
+            </div>
+          </div>
+        </button>
+        {layout === 'list' && (
+          <>
+            <span className="studio-recycle-list-location" title={locationSummary}>
+              {projectName ? projectName + ' / …' : <span aria-label="原位置未记录">—</span>}
+            </span>
+            <RecycleRowTime date={date} label={when} />
+          </>
+        )}
+        <RecycleRowActions
+          name={title}
+          restoreLabel={'恢复作品：' + title}
+          purgeLabel={'永久删除作品：' + title}
+          description={description}
+          disabled={busy || !canManage}
+          onRestore={() => actions.restore(target)}
+          onPurge={(trigger) => onDelete([target], trigger)}
+        />
+      </article>
+    );
+  }
+
+  return (
+    <div className="studio-recycle-cards" data-layout={layout}>
+      {targets.map(renderCard)}
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
 import {
   differentFolderCommand,
   folderPurgeImpact,
-  purgedFolderCommandUsed,
+  requireUnusedFolderCommand,
   purgeFolderBatch,
   removeBatchMembers,
   replayPurgedFolderDelete,
@@ -317,16 +317,7 @@ export function createFolderLifecycleRepository(
           throw new CatalogLibraryError(409, '该文件夹已恢复。');
         }
 
-        if (
-          purgedFolderCommandUsed(db, actor, command.commandId) ||
-          db
-            .prepare(
-              'SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)',
-            )
-            .get(actor, command.commandId, command.commandId)
-        ) {
-          differentFolderCommand();
-        }
+        requireUnusedFolderCommand(db, actor, command.commandId);
         const parent = folderAfterPurge(db, actor, batch.parentFolderId);
         if (parent && !readFolder(db, actor, parent)) {
           throw new CatalogLibraryError(409, '请先恢复原父文件夹。');

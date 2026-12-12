@@ -19,16 +19,6 @@ type Decision =
 
 type ReviewAction = 'submit' | 'check' | 'retry';
 
-interface ReviewAttempt {
-  readonly controller: AbortController;
-  readonly decision: Decision;
-  readonly action: ReviewAction;
-}
-
-type ReviewResult =
-  | { readonly kind: 'accept'; readonly receipt?: SuggestionReviewReceipt }
-  | { readonly kind: 'reject' };
-
 interface DecisionOptions extends Pick<
   BoardSuggestionsSurfaceProps,
   'boardId' | 'service' | 'createCommandId' | 'onApplied'
@@ -83,18 +73,16 @@ async function runAcceptance(
 
 async function review(
   service: SuggestionService,
-  { controller: { signal }, decision, action }: ReviewAttempt,
-): Promise<ReviewResult> {
+  decision: Decision,
+  action: ReviewAction,
+  signal: AbortSignal,
+) {
   if (decision.kind === 'reject') {
     await service.rejectSuggestion(decision.command, signal);
-
-    return { kind: 'reject' };
+    return;
   }
 
-  return {
-    kind: 'accept',
-    receipt: await runAcceptance(service, decision.command, action, signal),
-  };
+  return await runAcceptance(service, decision.command, action, signal);
 }
 
 export function useSuggestionDecision({
@@ -104,88 +92,72 @@ export function useSuggestionDecision({
   onApplied,
   refresh,
 }: DecisionOptions) {
-  const active = useRef<ReviewAttempt>(undefined);
+  const active = useRef<AbortController>(undefined);
   const [recovery, setRecovery] = useState<Decision>();
-  const [action, setAction] = useState<ReviewAction>();
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<SuggestionNotice>();
 
-  useEffect(() => () => active.current?.controller.abort(), []);
+  useEffect(() => () => active.current?.abort(), []);
 
-  function finish(attempt: ReviewAttempt): boolean {
-    if (active.current !== attempt || attempt.controller.signal.aborted) {
+  function finish(attempt: AbortController) {
+    if (active.current !== attempt || attempt.signal.aborted) {
       return false;
     }
 
     active.current = undefined;
-    setAction(undefined);
+    setBusy(false);
 
     return true;
   }
 
-  function acceptResult(receipt: SuggestionReviewReceipt, wasActive: boolean) {
-    setRecovery(undefined);
-    if (receipt.kind === 'applied') {
-      setNotice({
-        tone: 'success',
-        message: wasActive ? '已撤回方案并保存白板。' : '已应用方案并保存白板。',
-      });
-      onApplied(receipt);
-      refresh();
+  function handleResult(decision: Decision, receipt: SuggestionReviewReceipt | undefined) {
+    if (decision.kind === 'reject') {
+      setRecovery(undefined);
+      setNotice({ tone: 'success', message: '已清除建议，保留已应用内容。' });
+    } else if (!receipt) {
+      setNotice({ tone: 'error', message: '尚未查到原命令回执。' });
       return;
+    } else {
+      setRecovery(undefined);
+      if (receipt.kind === 'applied') {
+        setNotice({
+          tone: 'success',
+          message: decision.wasActive ? '已撤回方案并保存白板。' : '已应用方案并保存白板。',
+        });
+        onApplied(receipt);
+      } else {
+        setNotice({
+          tone: 'error',
+          message: receipt.kind === 'conflict' ? reviewConflict : rejectionMessage(receipt.reason),
+        });
+      }
     }
 
-    setNotice({
-      tone: 'error',
-      message: receipt.kind === 'conflict' ? reviewConflict : rejectionMessage(receipt.reason),
-    });
     refresh();
   }
 
-  function handleResult(attempt: ReviewAttempt, result: ReviewResult) {
-    if (!finish(attempt)) {
-      return;
-    }
-
-    const { decision } = attempt;
-    if (result.kind === 'reject') {
-      setRecovery(undefined);
-      setNotice({ tone: 'success', message: '已清除建议，保留已应用内容。' });
-      refresh();
-      return;
-    }
-    if (!result.receipt) {
-      setNotice({ tone: 'error', message: '尚未查到原命令回执。' });
-      return;
-    }
-
-    acceptResult(result.receipt, decision.kind === 'accept' && decision.wasActive);
-  }
-
-  function handleFailure(attempt: ReviewAttempt, error: unknown) {
-    if (attempt.controller.signal.aborted) {
-      return;
-    }
-
-    const unknown = finish(attempt);
-    setNotice({
-      tone: 'error',
-      message: requestFailure(error, unknown ? '审阅结果待确认。' : '审阅已确认，界面未能更新。'),
-    });
-  }
-
-  function start(decision: Decision, nextAction: ReviewAction) {
+  function start(decision: Decision, action: ReviewAction) {
     if (active.current) {
       return;
     }
 
-    const attempt = { controller: new AbortController(), decision, action: nextAction };
+    const attempt = new AbortController();
     active.current = attempt;
     setRecovery(decision);
-    setAction(nextAction);
+    setBusy(true);
     setNotice(undefined);
-    review(service, attempt)
-      .then((result) => handleResult(attempt, result))
-      .catch((error: unknown) => handleFailure(attempt, error));
+    review(service, decision, action, attempt.signal)
+      .then((receipt) => {
+        if (finish(attempt)) {
+          handleResult(decision, receipt);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!attempt.signal.aborted) {
+          const message = finish(attempt) ? '审阅结果待确认。' : '审阅已确认，界面未能更新。';
+          setNotice({ tone: 'error', message: requestFailure(error, message) });
+        }
+      });
   }
 
   function handleDecide(proposal: BoardSuggestion, optionId?: string) {
@@ -226,5 +198,5 @@ export function useSuggestionDecision({
     }
   }
 
-  return { action, recovery, notice, handleDecide, handleCheck, handleRetry };
+  return { busy, recovery, notice, handleDecide, handleCheck, handleRetry };
 }

@@ -245,6 +245,56 @@ test('merges a move receipt into scene order without replacing unchanged geometr
   }
 });
 
+test('keeps the last payload visible while a move receipt advances only its payload version', async () => {
+  const original = documentObject('正文', 0n, 0n);
+  const updated = { ...original, payloadVersion: 1n };
+  let version = 0n;
+  const session = createWhiteboardSession(
+    {
+      async getScene() {
+        return boardScene(0n, original);
+      },
+      async getPayloads(_boardId, ids) {
+        return documentPayloads(ids).map(({ kind, payload }) => ({
+          kind,
+          payload: { ...payload, version },
+        }));
+      },
+      async getReceipt(_boardId, commandId) {
+        version = 1n;
+        return { kind: 'applied', boardId, commandId, revision: 1n, objects: [updated] };
+      },
+    },
+    boardId,
+  );
+  const close = session.open();
+  try {
+    await nextSnapshot(session);
+    session.observeVisible([objectId]);
+    await nextSnapshot(session);
+    const seen: (readonly [bigint | undefined, boolean])[] = [];
+    const unsubscribe = session.subscribe(() => {
+      const snapshot = session.getSnapshot();
+      if (snapshot.kind === 'ready') {
+        seen.push([
+          snapshot.payloads.get(objectId)?.version,
+          session.isPayloadReadPending(objectId, 1n),
+        ]);
+      }
+    });
+    await session.readReceipt('move-with-new-payload');
+    await expect
+      .poll(() => seen)
+      .toEqual([
+        [0n, true],
+        [1n, false],
+      ]);
+    unsubscribe();
+  } finally {
+    close();
+  }
+});
+
 test.each(['submit', 'lookup'] as const)(
   'stages a matching move status before publishing its scene through %s',
   async (route) => {

@@ -322,61 +322,6 @@ function TagPills({
   );
 }
 
-function WorkCardOpen({
-  work,
-  layout,
-  onOpen,
-  projectLabel,
-  renderThumbnail,
-  renderHtmlThumbnail,
-  drag,
-  title,
-  details,
-  previewAttempt,
-}: Pick<
-  WorkCardProps,
-  'work' | 'layout' | 'onOpen' | 'projectLabel' | 'renderThumbnail' | 'renderHtmlThumbnail' | 'drag'
-> & {
-  readonly title: string;
-  readonly details?: string;
-  readonly previewAttempt: number;
-}) {
-  const prefix = work.kind === 'htmlPage' ? '打开 ' : '打开';
-  const label = prefix + catalogWorkLabels[work.kind] + '：' + title;
-  const Icon = workKindIcons[work.kind];
-
-  return (
-    <button
-      type="button"
-      className="studio-workbench-card-open"
-      aria-label={label}
-      aria-description={projectLabel}
-      draggable={drag !== undefined}
-      onDragStart={drag?.onStart}
-      onDragEnd={drag?.onEnd}
-      onClick={onOpen}
-    >
-      {layout === 'grid' && (
-        <WorkPreview
-          key={previewAttempt}
-          work={work}
-          renderThumbnail={renderThumbnail}
-          renderHtmlThumbnail={renderHtmlThumbnail}
-        />
-      )}
-      <div className="studio-workbench-card-details">
-        <span className="studio-workbench-card-icon">
-          <Icon size={19} />
-        </span>
-        <div className="studio-workbench-card-copy">
-          <h3 title={title}>{title}</h3>
-          {details && <p>{details}</p>}
-        </div>
-      </div>
-    </button>
-  );
-}
-
 export function WorkCard(props: WorkCardProps) {
   const { work, layout, projectLabel, drag, renderHtmlThumbnail, renderEditTags, onTagClick } =
     props;
@@ -390,6 +335,36 @@ export function WorkCard(props: WorkCardProps) {
     .filter(Boolean)
     .join(' · ');
 
+  function renderOpen() {
+    const prefix = work.kind === 'htmlPage' ? '打开 ' : '打开';
+    const label = prefix + catalogWorkLabels[work.kind] + '：' + title;
+    const Icon = workKindIcons[work.kind];
+
+    return (
+      <button
+        type="button"
+        className="studio-workbench-card-open"
+        aria-label={label}
+        aria-description={projectLabel}
+        draggable={drag !== undefined}
+        onDragStart={drag?.onStart}
+        onDragEnd={drag?.onEnd}
+        onClick={props.onOpen}
+      >
+        {layout === 'grid' && <WorkPreview key={attempt} {...props} />}
+        <div className="studio-workbench-card-details">
+          <span className="studio-workbench-card-icon">
+            <Icon size={19} />
+          </span>
+          <div className="studio-workbench-card-copy">
+            <h3 title={title}>{title}</h3>
+            {!hasTags && details && <p>{details}</p>}
+          </div>
+        </div>
+      </button>
+    );
+  }
+
   return (
     <article
       className="studio-workbench-card"
@@ -399,12 +374,7 @@ export function WorkCard(props: WorkCardProps) {
       data-has-tags={hasTags || undefined}
       data-tag-editor-open={Boolean(tagAnchor) || undefined}
     >
-      <WorkCardOpen
-        {...props}
-        title={title}
-        details={hasTags ? undefined : details}
-        previewAttempt={attempt}
-      />
+      {renderOpen()}
       {hasTags && (
         <div className="studio-workbench-card-tag-footer">
           <TagPills tags={tags} onTagClick={onTagClick} />

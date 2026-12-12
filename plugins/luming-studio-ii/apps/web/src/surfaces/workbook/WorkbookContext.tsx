@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, MessageSquare, X } from 'lucide-react';
 import type {
   Workbook,
@@ -27,35 +27,21 @@ interface ContextPickerOptions {
   readonly onAttach: AttachContext | undefined;
 }
 
-interface ComposerProps {
-  readonly draft: Draft;
-  readonly anchor: Element;
-  readonly toolbar: Element | null;
-  readonly nearCell: boolean;
-  readonly canAttach: boolean;
-  readonly busy: boolean;
-  readonly problem: string;
-  readonly onChange: (text: string) => void;
-  readonly onDismiss: () => void;
-  readonly onCancel: () => void;
-  readonly onSubmit: () => void;
-  readonly restoreFocus: () => void;
-}
-
-function ContextComposer({
-  draft,
+function ContextPopover({
   anchor,
   toolbar,
   nearCell,
-  canAttach,
-  busy,
-  problem,
-  onChange,
   onDismiss,
-  onCancel,
-  onSubmit,
   restoreFocus,
-}: ComposerProps) {
+  children,
+}: {
+  readonly anchor: Element;
+  readonly toolbar: Element | null;
+  readonly nearCell: boolean;
+  readonly onDismiss: () => void;
+  readonly restoreFocus: () => void;
+  readonly children: ReactNode;
+}) {
   const panel = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -71,7 +57,7 @@ function ContextComposer({
   }, [anchor]);
 
   function handleDismiss(reason: AnchoredPopoverCloseReason) {
-    if (!busy && reason === 'escape') {
+    if (reason === 'escape') {
       onDismiss();
     }
   }
@@ -104,33 +90,7 @@ function ContextComposer({
       onRequestClose={handleDismiss}
     >
       <div ref={panel} className="workbook-context-popover work-note-composer-popover">
-        <WorkNoteComposer
-          formless
-          target={{
-            label: draft.label,
-            excerpt: draft.excerpt,
-            closeIcon: <X size={15} />,
-            closeLabel: '关闭上下文',
-            onClose: onDismiss,
-          }}
-          notice={
-            <>
-              {!canAttach && <p role="status">请在 Codex 中打开这个工作簿，再附加所选上下文。</p>}
-              {problem && <p role="alert">{problem}</p>}
-            </>
-          }
-          submitIcon={<ArrowUp size={20} />}
-          maximumLength={4000}
-          label="修改指令"
-          placeholder="输入修改要求"
-          submitLabel="附加到 Codex 对话"
-          value={draft.text}
-          onChange={onChange}
-          onSubmit={onSubmit}
-          onCancel={onCancel}
-          disabled={busy}
-          submitDisabled={!canAttach}
-        />
+        {children}
       </div>
     </AnchoredPopover>
   );
@@ -165,11 +125,12 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
       return;
     }
 
+    if (!draft?.text.trim()) {
+      handleCancel();
+      return;
+    }
     setSelecting(false);
     setProblem('');
-    if (!draft?.text.trim()) {
-      setDraft(undefined);
-    }
   }
 
   function handleToggle() {
@@ -246,37 +207,67 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
     />
   );
   const anchor = cellAnchor ?? toolbar;
-  const overlay =
-    selecting &&
-    (draft && anchor ? (
-      <ContextComposer
-        draft={draft}
+  function renderOverlay() {
+    if (!selecting) {
+      return null;
+    }
+    if (!draft || !anchor) {
+      return (
+        <p className="workbook-context-hint" role="status">
+          点击或拖动选择单元格，可用 Ctrl 或 ⌘ 追加选区。
+        </p>
+      );
+    }
+
+    return (
+      <ContextPopover
         anchor={anchor}
         toolbar={toolbar}
         nearCell={Boolean(cellAnchor)}
-        canAttach={Boolean(onAttach)}
-        problem={problem}
-        busy={busy}
-        onChange={handleChange}
         onDismiss={handleDismiss}
-        onCancel={handleCancel}
-        onSubmit={handleSubmit}
         restoreFocus={() => editor.current?.focus()}
-      />
-    ) : (
-      <p className="workbook-context-hint" role="status">
-        点击或拖动选择单元格，可用 Ctrl 或 ⌘ 追加选区。
-      </p>
-    ));
+      >
+        <WorkNoteComposer
+          formless
+          target={{
+            label: draft.label,
+            excerpt: draft.excerpt,
+            closeIcon: <X size={15} />,
+            closeLabel: '关闭上下文',
+            onClose: handleDismiss,
+          }}
+          notice={
+            <>
+              {!onAttach && <p role="status">请在 Codex 中打开这个工作簿，再附加所选上下文。</p>}
+              {problem && <p role="alert">{problem}</p>}
+            </>
+          }
+          submitIcon={<ArrowUp size={20} />}
+          maximumLength={4000}
+          label="修改指令"
+          placeholder="输入修改要求"
+          submitLabel="附加到 Codex 对话"
+          value={draft.text}
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+          onCancel={handleCancel}
+          disabled={busy}
+          submitDisabled={!onAttach}
+        />
+      </ContextPopover>
+    );
+  }
 
   return {
     tools,
-    overlay,
-    editor,
-    selecting,
-    target: selecting ? draft?.selection : undefined,
-    setCellAnchor,
-    select: dirty ? undefined : handleSelect,
-    dismiss: handleDismiss,
+    overlay: renderOverlay(),
+    editor: {
+      contextSelection: editor,
+      selectingContext: selecting,
+      contextTarget: selecting ? draft?.selection : undefined,
+      contextAnchor: setCellAnchor,
+      onContextSelected: dirty ? undefined : handleSelect,
+      onDismissContext: handleDismiss,
+    },
   };
 }

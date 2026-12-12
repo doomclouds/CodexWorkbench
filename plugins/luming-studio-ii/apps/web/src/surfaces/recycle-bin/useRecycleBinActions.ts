@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CatalogWorkItem } from '../../data/catalog/index.js';
 import {
   collectPurgeScope,
   describePurgeRejection,
@@ -7,7 +6,6 @@ import {
   manageRecycledDocument,
   purgeRecycleTargets,
   recoverRecycleReceipt,
-  toRecycleTarget,
   type PurgeFailure,
   type PurgeScope,
   type RecycleServices,
@@ -22,41 +20,32 @@ interface RecycleNotice {
 }
 
 interface RecycleActionsOptions {
-  readonly works: readonly CatalogWorkItem[];
+  readonly targets: readonly RecycleTarget[];
   readonly services: RecycleServices;
   readonly createCommandId: () => string;
   readonly refresh: (removedIds?: readonly string[]) => void;
 }
 
-function selectionWithin(
-  works: readonly CatalogWorkItem[],
-  selected: ReadonlySet<string>,
-): ReadonlySet<string> {
-  const visible = works
-    .map(toRecycleTarget)
-    .filter(({ canManage, key }) => canManage && selected.has(key));
-
-  return new Set(visible.map(({ key }) => key));
-}
-
 export function useRecycleBinActions({
-  works,
+  targets,
   services,
   createCommandId,
   refresh,
 }: RecycleActionsOptions) {
   const { management, htmlPages, workbooks, documents } = services;
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [previousWorks, setPreviousWorks] = useState(works);
+  const [previousTargets, setPreviousTargets] = useState(targets);
   const [confirmation, setConfirmation] = useState<PurgeScope>();
   const [failures, setFailures] = useState<readonly PurgeFailure[]>([]);
   const [notice, setNotice] = useState<RecycleNotice>();
   const [activity, setActivity] = useState<RecycleActivity>();
   const pending = useRef<AbortController>(undefined);
 
-  if (works !== previousWorks) {
-    setPreviousWorks(works);
-    setSelected(selectionWithin(works, selected));
+  const visible = targets.filter(({ canManage }) => canManage);
+  const selectedTargets = visible.filter(({ key }) => selected.has(key));
+  if (targets !== previousTargets) {
+    setPreviousTargets(targets);
+    setSelected(new Set(selectedTargets.map(({ key }) => key)));
   }
 
   useEffect(
@@ -211,6 +200,8 @@ export function useRecycleBinActions({
   }
 
   return {
+    visible,
+    selectedTargets,
     selected,
     failures,
     notice,

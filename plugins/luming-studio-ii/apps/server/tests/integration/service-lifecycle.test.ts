@@ -5,7 +5,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { createTestServiceLifecycle, openUnmanagedGuestWeb } from '../support/service-lifecycle.js';
+import {
+  createTestServiceLifecycle,
+  openUnmanagedGuestWeb,
+  readManagedBuild,
+} from '../support/service-lifecycle.js';
 
 const instanceId = 'fa64f410-5a82-4bd2-b992-96be2f8d526c';
 const owner = 'Bearer fixture-owner';
@@ -149,6 +153,42 @@ test('blocks handoff for a connected guest and gives recent guest activity time 
     expect((await server.request('/guest-edit')).status).toBe(503);
   } finally {
     await server.close();
+  }
+});
+
+test('includes the shared server module in both build identities and keeps it private', async () => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'studio-managed-build-'));
+  try {
+    await mkdir(join(directory, 'web'));
+    for (const name of [
+      'server.mjs',
+      'backend.mjs',
+      'svg-preview-worker.mjs',
+      'app.html',
+      'resvg.wasm',
+      'web/index.html',
+    ]) {
+      await writeFile(join(directory, name), name);
+    }
+
+    const shared = join(directory, 'shared.mjs');
+    await writeFile(shared, 'export const value = 1;');
+    const original = await readManagedBuild(directory);
+    await writeFile(join(directory, 'unrelated.mjs'), 'unused');
+    const backend = await readManagedBuild(directory, true);
+    expect(backend.build).toBe(original.build);
+    assert.ok(backend.guestAssets);
+    expect(await backend.guestAssets('/shared.mjs')).toBeUndefined();
+
+    await writeFile(shared, 'export const value = 2;');
+    const updated = await readManagedBuild(directory);
+    expect(updated.build).not.toBe(original.build);
+    expect((await readManagedBuild(directory, true)).build).toBe(updated.build);
+
+    await rm(shared);
+    await expect(readManagedBuild(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

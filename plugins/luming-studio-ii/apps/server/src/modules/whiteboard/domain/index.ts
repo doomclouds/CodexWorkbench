@@ -105,7 +105,8 @@ export { validateSvgSource } from './svg-content.js';
 export { editImageCrop, editStickerContent } from './object-content-edits-media.js';
 export { editLinkContent } from './link-content.js';
 export {
-  archiveImageSource,
+  archiveMediaSource,
+  type MediaChanges,
   maximumBoardImageBytes,
   planDocumentImageAsset,
   planImageChanges,

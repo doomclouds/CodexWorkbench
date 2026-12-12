@@ -6,19 +6,14 @@ import {
   normalizeHtmlPageTitle,
   type ProjectPlacement,
   type HtmlPageChange,
-  type HtmlPageEntry,
   type HtmlPageRejection,
   type HtmlPageSnapshot,
 } from '../domain/index.js';
 import type {
+  HtmlPageRejected,
   HtmlNoteDetails,
   HtmlNoteCursor,
-  HtmlNotePage,
-  HtmlNote,
-  NoteCommand,
   HtmlPageRepository,
-  HtmlPageRevisionPage,
-  HtmlPageWrite,
   HtmlPageWriteResult,
 } from '../ports/index.js';
 
@@ -68,34 +63,7 @@ type CreateNote = HtmlNoteDetails & {
   pageId: string;
   revision?: bigint;
 };
-export interface HtmlPageApplication {
-  thumbnail(actor: HtmlPageActor, pageId: string, revision?: bigint): Promise<Uint8Array>;
-  createNote(actor: HtmlPageActor, request: CreateNote): HtmlNote;
-  deleteNote(
-    actor: HtmlPageActor,
-    pageId: string,
-    noteId: string,
-    commandId: string,
-  ): { noteId: string };
-  resolveNote(actor: HtmlPageActor, pageId: string, noteId: string, commandId: string): HtmlNote;
-  getNote(actor: HtmlPageActor, pageId: string, noteId: string): { note: HtmlNote };
-  listNotes(
-    actor: HtmlPageActor,
-    pageId: string,
-    offset: number,
-    cursor?: HtmlNoteCursor,
-  ): HtmlNotePage;
-  create(actor: HtmlPageActor, request: CreatePageRequest): HtmlPageSnapshot;
-  get(actor: HtmlPageActor, pageId: string, revision?: bigint): HtmlPageSnapshot;
-  save(actor: HtmlPageActor, request: SavePageRequest): HtmlPageSnapshot;
-  manage(actor: HtmlPageActor, request: ManagePageRequest): HtmlPageEntry;
-  listRevisions(
-    actor: HtmlPageActor,
-    pageId: string,
-    beforeRevision: bigint | undefined,
-    pageSize: number,
-  ): HtmlPageRevisionPage;
-}
+export type HtmlPageApplication = ReturnType<typeof createHtmlPageApplication>;
 
 type HtmlPageErrorReason = HtmlPageRejection | 'forbidden' | 'invalid' | 'sourceTooLarge';
 
@@ -202,7 +170,7 @@ function savedSnapshot(result: HtmlPageWriteResult): HtmlPageSnapshot {
 export function createHtmlPageApplication(
   repository: HtmlPageRepository,
   services: HtmlPageServices,
-): HtmlPageApplication {
+) {
   function writeContext(actorId: string, commandId: string, input: readonly unknown[]) {
     return {
       actorId,
@@ -212,8 +180,7 @@ export function createHtmlPageApplication(
     };
   }
 
-  function writeNote(command: NoteCommand) {
-    const result = repository.writeNote(command);
+  function noteResult<T extends { noteId: string }>(result: T | HtmlPageRejected) {
     if ('kind' in result) {
       throw new HtmlPageError(result.reason);
     }
@@ -221,16 +188,24 @@ export function createHtmlPageApplication(
     return result;
   }
 
+  function get(actor: HtmlPageActor, pageId: string, atRevision?: bigint) {
+    return required(
+      repository.get(ownerId(actor), identifier(pageId), optionalRevision(atRevision)),
+      'notFound',
+    );
+  }
+
   return {
-    thumbnail(actor, pageId, requested) {
-      const page = this.get(actor, pageId, requested);
+    get,
+    thumbnail(actor: HtmlPageActor, pageId: string, requested?: bigint) {
+      const page = get(actor, pageId, requested);
       if (page.starter) {
         return Promise.resolve(new Uint8Array());
       }
 
       return services.renderThumbnail(pageId, page.revision, page.source);
     },
-    createNote(actor, request) {
+    createNote(actor: HtmlPageActor, request: CreateNote) {
       const actorId = ownerId(actor);
       const pageId = identifier(request.pageId);
       const version = revision(request.revision);
@@ -266,48 +241,48 @@ export function createHtmlPageApplication(
         throw new HtmlPageError('invalid');
       }
 
-      return writeNote({
-        ...writeContext(actorId, request.commandId, [
-          'create-note',
+      return noteResult(
+        repository.writeNote({
+          ...writeContext(actorId, request.commandId, [
+            'create-note',
+            pageId,
+            version.toString(),
+            details,
+          ]),
+          kind: 'create',
           pageId,
-          version.toString(),
+          noteId: identifier(services.newPageId()),
+          revision: version,
           details,
-        ]),
-        kind: 'create',
-        pageId,
-        noteId: identifier(services.newPageId()),
-        revision: version,
-        details,
-      });
+        }),
+      );
     },
-    deleteNote(actor, pageId, noteId, commandId) {
-      const result = repository.deleteNote({
-        ...writeContext(ownerId(actor), commandId, ['delete-note', pageId, noteId]),
-        pageId: identifier(pageId),
-        noteId: identifier(noteId),
-      });
-
-      if ('kind' in result) {
-        throw new HtmlPageError(result.reason);
-      }
-
-      return result;
+    deleteNote(actor: HtmlPageActor, pageId: string, noteId: string, commandId: string) {
+      return noteResult(
+        repository.deleteNote({
+          ...writeContext(ownerId(actor), commandId, ['delete-note', pageId, noteId]),
+          pageId: identifier(pageId),
+          noteId: identifier(noteId),
+        }),
+      );
     },
-    resolveNote(actor, pageId, noteId, commandId) {
-      return writeNote({
-        ...writeContext(ownerId(actor), commandId, ['resolve-note', pageId, noteId]),
-        kind: 'resolve',
-        pageId: identifier(pageId),
-        noteId: identifier(noteId),
-      });
+    resolveNote(actor: HtmlPageActor, pageId: string, noteId: string, commandId: string) {
+      return noteResult(
+        repository.writeNote({
+          ...writeContext(ownerId(actor), commandId, ['resolve-note', pageId, noteId]),
+          kind: 'resolve',
+          pageId: identifier(pageId),
+          noteId: identifier(noteId),
+        }),
+      );
     },
-    getNote(actor, pageId, noteId) {
+    getNote(actor: HtmlPageActor, pageId: string, noteId: string) {
       return required(
         repository.getNote(ownerId(actor), identifier(pageId), identifier(noteId)),
         'notFound',
       );
     },
-    listNotes(actor, pageId, offset, cursor) {
+    listNotes(actor: HtmlPageActor, pageId: string, offset: number, cursor?: HtmlNoteCursor) {
       const actorId = ownerId(actor);
       if (cursor) {
         const first = cursor.createdAtMillis === 0n && cursor.noteId === '';
@@ -321,96 +296,84 @@ export function createHtmlPageApplication(
         'notFound',
       );
     },
-    create(actor, request) {
+    create(actor: HtmlPageActor, request: CreatePageRequest): HtmlPageSnapshot {
       const actorId = ownerId(actor);
       const pageTitle = title(request.title);
       const pageSource = source(request.source);
       const folderId = optionalIdentifier(request.folderId);
       const tagIds = [...new Set(request.tagIds ?? [])].sort();
-      const explicitProject = request.projectId || request.hostRef;
-      const command: HtmlPageWrite = {
-        ...writeContext(actorId, request.commandId, [
-          'create',
-          pageTitle,
-          folderId,
-          pageSource,
-          ...(request.starter ? [true] : []),
-          ...(explicitProject || request.purposeNames?.length || tagIds.length
-            ? [
-                [
-                  request.projectId,
-                  request.hostRef?.hostId,
-                  request.hostRef?.projectId,
-                  [...new Set(request.purposeNames ?? [])].sort(),
-                  ...(tagIds.length ? [tagIds] : []),
-                ],
-              ]
-            : []),
-        ]),
+      const { projectId, hostRef, purposeNames, starter } = request;
+      const fields: unknown[] = ['create', pageTitle, folderId, pageSource];
+      if (starter) {
+        fields.push(true);
+      }
+      const tags = purposeNames?.length || tagIds.length;
+      if (projectId || hostRef || tags) {
+        fields.push([
+          projectId,
+          hostRef?.hostId,
+          hostRef?.projectId,
+          [...new Set(purposeNames ?? [])].sort(),
+          ...(tagIds.length ? [tagIds] : []),
+        ]);
+      }
+
+      const result = repository.write({
+        ...writeContext(actorId, request.commandId, fields),
         kind: 'create',
-        projectId: request.projectId,
-        hostRef: request.hostRef,
-        purposeNames: request.purposeNames,
+        projectId,
+        hostRef,
+        purposeNames,
         tagIds,
-        starter: request.starter,
+        starter,
         createPageId: () => identifier(services.newPageId()),
         title: pageTitle,
         folderId,
         source: pageSource,
-      };
+      });
 
-      return { ...savedSnapshot(repository.write(command)), starter: request.starter };
+      return { ...savedSnapshot(result), starter };
     },
-    get(actor, pageId, atRevision) {
-      const result = repository.get(
-        ownerId(actor),
-        identifier(pageId),
-        optionalRevision(atRevision),
-      );
-
-      return required(result, 'notFound');
-    },
-    save(actor, request) {
+    save(actor: HtmlPageActor, request: SavePageRequest) {
       const actorId = ownerId(actor);
       const pageId = identifier(request.pageId);
       const expectedRevision = revision(request.expectedRevision);
       const pageSource = source(request.source);
-      const command: HtmlPageWrite = {
-        ...writeContext(actorId, request.commandId, [
-          'save',
-          pageId,
-          expectedRevision.toString(),
-          pageSource,
-        ]),
-        kind: 'save',
-        pageId,
-        expectedRevision,
-        source: pageSource,
-      };
+      const fields = ['save', pageId, expectedRevision.toString(), pageSource];
 
-      return savedSnapshot(repository.write(command));
+      return savedSnapshot(
+        repository.write({
+          ...writeContext(actorId, request.commandId, fields),
+          kind: 'save',
+          pageId,
+          expectedRevision,
+          source: pageSource,
+        }),
+      );
     },
-    manage(actor, request) {
+    manage(actor: HtmlPageActor, request: ManagePageRequest) {
       const actorId = ownerId(actor);
       const pageId = identifier(request.pageId);
       const expectedEntryVersion = revision(request.expectedEntryVersion);
       const change = normalizeChange(request.change);
-      const command: HtmlPageWrite = {
-        ...writeContext(actorId, request.commandId, [
-          'manage',
-          pageId,
-          expectedEntryVersion.toString(),
-          change,
-        ]),
-        kind: 'manage',
-        pageId,
-        expectedEntryVersion,
-        change,
-      };
+      const fields = ['manage', pageId, expectedEntryVersion.toString(), change];
 
-      return accepted(repository.write(command)).entry;
+      return accepted(
+        repository.write({
+          ...writeContext(actorId, request.commandId, fields),
+          kind: 'manage',
+          pageId,
+          expectedEntryVersion,
+          change,
+        }),
+      ).entry;
     },
-    listRevisions(actor, pageId, beforeRevision, pageSize) {
+    listRevisions(
+      actor: HtmlPageActor,
+      pageId: string,
+      beforeRevision: bigint | undefined,
+      pageSize: number,
+    ) {
       const result = repository.listRevisions(
         ownerId(actor),
         identifier(pageId),

@@ -137,6 +137,7 @@ const fixtureFiles = [
   whiteboardAdapter + 'board-edit-storage.ts',
   whiteboardAdapter + 'board-custom-colors.ts',
   'src/infrastructure/platform/index.ts',
+  'src/infrastructure/platform/mcp-runtime.ts',
   'src/infrastructure/platform/png-renderer/index.ts',
   'tests/fixtures/board.ts',
   'tests/support/server.ts',
@@ -178,6 +179,29 @@ async function inspect(filePath, code) {
 
   return result.messages.map(({ ruleId, messageId }) => ({ ruleId, messageId }));
 }
+
+test('keeps the HTTP route graph out of the MCP bootstrap', async () => {
+  const entry = 'src/bootstrap/mcp-main.ts';
+  const http = "import { createModelSuggestionSubmitter } from '../entrypoints/http/index.js';";
+  const mcp = "import { createModelSuggestionSubmitter } from '../entrypoints/mcp/index.js';";
+  deepEqual(await inspect(entry, mcp), []);
+  deepEqual(await inspect(entry, http), [{ ruleId: boundaryRule, messageId: 'dependency' }]);
+});
+
+test('keeps the MCP launcher and its process lock out of the platform barrel', async () => {
+  const launcher = "import { loadMcpRuntime } from '../infrastructure/platform/mcp-runtime.js';";
+  const denied = [{ ruleId: boundaryRule, messageId: 'dependency' }];
+  deepEqual(await inspect('src/bootstrap/main.ts', launcher), denied);
+  deepEqual(await inspect('src/bootstrap/svg-preview-worker.ts', launcher), denied);
+  deepEqual(
+    await inspect(
+      'src/infrastructure/platform/index.ts',
+      "export { loadMcpRuntime } from './mcp-runtime.js';",
+    ),
+    denied,
+  );
+  deepEqual(await inspect('src/bootstrap/mcp-main.ts', launcher), []);
+});
 
 test('keeps the panel operation contract in the MCP entrypoint', async () => {
   const panel = `import { panelOperation } from '${panelProtocol}';`;

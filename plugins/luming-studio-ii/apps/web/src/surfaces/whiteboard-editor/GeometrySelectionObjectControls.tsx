@@ -12,14 +12,7 @@ import {
   Square,
   Type,
 } from 'lucide-react';
-import {
-  Fragment,
-  useState,
-  type ChangeEvent,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { Fragment, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react';
 
 import type { WhiteboardArrangePreset, WhiteboardStylePatch } from '../../data/whiteboard/index.js';
 import {
@@ -56,7 +49,7 @@ interface FormatSelection {
 
 interface TextControlsProps extends FormatSelection {
   readonly textStyleById: SelectionObjectControlsProps['textStyleById'];
-  readonly inlineControls?: ReactNode;
+  readonly onFormatObject: SelectionObjectControlsProps['onFormatObject'];
 }
 
 const textKinds = new Set<CanvasObjectKind>(['shape', 'text', 'note', 'section', 'connector']);
@@ -226,9 +219,44 @@ function TextControls({
   disabled,
   onStyle,
   inks,
-  inlineControls,
+  selected,
+  onFormatObject,
 }: TextControlsProps) {
   const styles = selection.map(({ id }) => textStyleById.get(id));
+  const table = selected?.kind === 'table';
+  const options = selected ? cellOptions : emphasisOptions;
+  const buttons = options.map(({ action, label, title, Icon }) => {
+    const emphasis = !table && (action === 'bold' || action === 'italic');
+    const active = emphasis ? styles.every((style) => style?.[action] === true) : undefined;
+    function handleApply() {
+      if (emphasis) {
+        onStyle({ [action]: !active });
+      } else if (selected) {
+        onFormatObject(selected.id, action);
+      }
+    }
+
+    return (
+      <button
+        key={action}
+        type="button"
+        className="whiteboard-editor__selection-icon geometry-format-trigger"
+        aria-label={label}
+        title={title}
+        aria-pressed={active}
+        disabled={disabled}
+        onPointerDown={emphasis ? undefined : handlePreserveEditorSelection}
+        onClick={handleApply}
+      >
+        <Icon size={17} />
+      </button>
+    );
+  });
+
+  if (table) {
+    return buttons;
+  }
+
   const fontSize = sharedValue(styles.map((style) => style?.fontSize ?? defaultFontSize));
   const alignment = sharedValue(styles.map((style) => style?.textAlign ?? 'left'));
   const color = sharedValue(styles.map((style) => style?.textColor));
@@ -254,25 +282,7 @@ function TextControls({
         ))}
         {hasCustomSize && <option value={fontSize}>{fontSize}px</option>}
       </select>
-      {emphasisOptions.map(({ action, label, title, Icon: Emphasis }) => {
-        const active = styles.every((style) => style?.[action] === true);
-
-        return (
-          <button
-            key={action}
-            type="button"
-            className="whiteboard-editor__selection-icon geometry-format-trigger"
-            aria-label={label}
-            title={title}
-            aria-pressed={active}
-            disabled={disabled}
-            onClick={() => onStyle({ [action]: !active })}
-          >
-            <Emphasis size={17} />
-          </button>
-        );
-      })}
-      {inlineControls}
+      {buttons}
       <FormatPopover label="文字对齐" icon={<Icon size={17} />} disabled={disabled}>
         {(close) => (
           <div className="geometry-format-row">
@@ -314,41 +324,6 @@ function handlePreserveEditorSelection(event: PointerEvent<HTMLButtonElement>) {
   if (event.button === 0) {
     event.preventDefault();
   }
-}
-
-function InlineFormatButtons({
-  selected,
-  disabled,
-  onFormatObject,
-}: Pick<SelectionObjectControlsProps, 'disabled' | 'onFormatObject'> & {
-  readonly selected?: CanvasObject;
-}) {
-  if (!selected) {
-    return null;
-  }
-
-  const { id, kind } = selected;
-  const supportsInline = textKinds.has(kind);
-  if (kind !== 'table' && !supportsInline) {
-    return null;
-  }
-
-  const options = kind === 'table' ? cellOptions : inlineOptions;
-
-  return options.map(({ action, label, title, Icon }) => (
-    <button
-      key={action}
-      type="button"
-      className="whiteboard-editor__selection-icon geometry-format-trigger"
-      aria-label={label}
-      title={title}
-      disabled={disabled}
-      onPointerDown={handlePreserveEditorSelection}
-      onClick={() => onFormatObject(id, action)}
-    >
-      <Icon size={17} />
-    </button>
-  ));
 }
 
 function strokeOf(object: CanvasObject): string {
@@ -665,13 +640,8 @@ export function GeometrySelectionObjectControls(props: SelectionObjectControlsPr
   const supportsText = selection.every(({ kind }) => textKinds.has(kind));
   const supportsBorder = selection.every(({ kind }) => borderKinds.has(kind));
   const supportsFill = selection.every(({ kind }) => fillKinds.has(kind));
-  const inlineControls = (
-    <InlineFormatButtons selected={selected} disabled={disabled} onFormatObject={onFormatObject} />
-  );
-  const textControls = supportsText ? (
-    <TextControls {...format} textStyleById={textStyleById} inlineControls={inlineControls} />
-  ) : (
-    inlineControls
+  const textControls = (supportsText || selected?.kind === 'table') && (
+    <TextControls {...format} textStyleById={textStyleById} onFormatObject={onFormatObject} />
   );
 
   return (

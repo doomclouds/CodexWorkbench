@@ -8,7 +8,12 @@ import { createBoardFeedbackService } from '../data/feedback/index.js';
 import { createHtmlPageService } from '../data/html-pages/index.js';
 import { createBoardRoomService, createBoardRoomSession } from '../data/rooms/index.js';
 import { createBoardSharingService } from '../data/sharing/index.js';
-import { createWhiteboardExportService } from '../data/whiteboard/index.js';
+import {
+  createWhiteboardService,
+  createBoardHistoryService,
+  createWhiteboardEditService,
+  createWhiteboardExportService,
+} from '../data/whiteboard/index.js';
 import { createWorkbookService } from '../data/workbooks/index.js';
 import {
   boardRoomClock,
@@ -53,10 +58,14 @@ export function createBoardServices(
   post: Post,
   events: Parameters<typeof createBoardRoomService>[1],
   createCommandId: () => string,
-  observation?: 'snapshot',
+  options: { observation?: 'snapshot'; resolveAsset?: (source: string) => string } = {},
 ) {
-  const service = createBoardRoomService(post, events);
+  const { observation, resolveAsset } = options;
+  const room = createBoardRoomService(post, events);
   return {
+    service: createWhiteboardService(post, resolveAsset),
+    editService: createWhiteboardEditService(post, resolveAsset),
+    historyService: createBoardHistoryService(post, resolveAsset, renderBrowserVectorExport),
     feedbackService: createBoardFeedbackService(post),
     sharingService: createBoardSharingService(post),
     exportBoard: createWhiteboardExportService(post, renderBrowserVectorExport),
@@ -64,7 +73,7 @@ export function createBoardServices(
       createBoardRoomSession({
         boardId,
         viewId: createCommandId(),
-        service,
+        service: room,
         clock: boardRoomClock,
         visibility: observeBoardRoomVisibility,
         observation,

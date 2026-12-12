@@ -12,18 +12,20 @@ type WorkbenchPageProps = ComponentProps<(typeof studioPages)['workbench']>;
 type CreationState = WorkbenchPageProps['creation']['state'];
 type CreationAction = Exclude<CreationState, { kind: 'idle' }>['action'];
 
-type CreationIntent =
-  | { readonly action: 'create'; readonly folderId?: string }
-  | { readonly action: 'duplicate'; readonly sourceBoardId: string };
-
-type CreationCommand =
-  | { readonly action: 'create'; readonly request: CatalogCreateRequest }
-  | { readonly action: 'duplicate'; readonly request: CatalogDuplicateRequest };
+type CreationRequest = CatalogCreateRequest | CatalogDuplicateRequest;
+type CreationInput =
+  | Pick<CatalogCreateRequest, 'title' | 'folderId'>
+  | Pick<CatalogDuplicateRequest, 'sourceBoardId'>;
 
 interface CreationAttempt {
-  readonly command: CreationCommand;
+  readonly request: CreationRequest;
   readonly controller: AbortController;
   readonly routeGeneration: number;
+  running: boolean;
+}
+
+function actionOf(request: CreationInput): CreationAction {
+  return 'sourceBoardId' in request ? 'duplicate' : 'create';
 }
 
 type AttemptResult = { readonly receipt: CatalogReceipt } | { readonly detail: string };
@@ -37,10 +39,6 @@ interface BoardCreationOptions {
 }
 
 const defaultBoardTitle = '未命名白板';
-const missingReceipt = {
-  create: '服务端暂无这条创建命令的回执。',
-  duplicate: '服务端暂无这条复制命令的回执。',
-};
 const actionLabel = { create: '创建', duplicate: '复制' };
 const rejectionMessages: Record<
   Exclude<CatalogRejectionReason, 'commandIdReuse' | 'unknown'>,
@@ -75,27 +73,25 @@ async function lookup(
   attempt: CreationAttempt,
   sendError?: string,
 ): Promise<AttemptResult> {
-  const { action, request } = attempt.command;
+  const { request } = attempt;
+  let detail: string;
   try {
     const receipt = await service.getReceipt(request.commandId, attempt.controller.signal);
     if (receipt) {
       return { receipt };
     }
 
-    const detail = missingReceipt[action];
-
-    return { detail: sendError ? sendError + ' ' + detail : detail };
+    detail = '服务端暂无这条' + actionLabel[actionOf(request)] + '命令的回执。';
   } catch (error) {
-    const detail = '查询回执失败。' + errorMessage(error);
-
-    return { detail: sendError ? sendError + ' ' + detail : detail };
+    detail = '查询回执失败。' + errorMessage(error);
   }
+
+  return { detail: sendError ? sendError + ' ' + detail : detail };
 }
 
-function send(service: BoardCatalogService, { command, controller }: CreationAttempt) {
-  const { action, request } = command;
+function send(service: BoardCatalogService, { request, controller }: CreationAttempt) {
   const { signal } = controller;
-  if (action === 'create') {
+  if (!('sourceBoardId' in request)) {
     return service.createBoard(request, signal);
   }
   if (service.duplicateBoard) {
@@ -121,27 +117,20 @@ async function submit(
   }
 }
 
-function pendingCommand(intent: CreationIntent, commandId: string): CreationCommand {
-  return intent.action === 'create'
-    ? {
-        action: 'create',
-        request: { commandId, title: defaultBoardTitle, folderId: intent.folderId },
-      }
-    : { action: 'duplicate', request: { commandId, sourceBoardId: intent.sourceBoardId } };
-}
-
-function checkReceipt(receipt: CatalogReceipt, command: CreationCommand) {
-  if (receipt.commandId !== command.request.commandId) {
-    return actionLabel[command.action] + '回执与当前命令不匹配。';
+function checkReceipt(receipt: CatalogReceipt, request: CreationRequest) {
+  if (receipt.commandId !== request.commandId) {
+    return actionLabel[actionOf(request)] + '回执与当前命令不匹配。';
   }
   if (receipt.kind !== 'created') {
     return;
   }
-  if (command.action === 'create' && receipt.folderId !== command.request.folderId) {
+
+  if ('sourceBoardId' in request) {
+    if (receipt.board.boardId === request.sourceBoardId) {
+      return '复制回执未返回新的作品。';
+    }
+  } else if (receipt.folderId !== request.folderId) {
     return '创建回执与请求的目录不匹配。';
-  }
-  if (command.action === 'duplicate' && receipt.board.boardId === command.request.sourceBoardId) {
-    return '复制回执未返回新的作品。';
   }
 }
 
@@ -154,13 +143,11 @@ export function useBoardCreation({
 }: BoardCreationOptions) {
   const [state, setState] = useState<CreationState>({ kind: 'idle' });
   const pending = useRef<CreationAttempt | undefined>(undefined);
-  const running = useRef(false);
 
   useEffect(
     () => () => {
       pending.current?.controller.abort();
       pending.current = undefined;
-      running.current = false;
     },
     [service],
   );
@@ -170,14 +157,14 @@ export function useBoardCreation({
       return;
     }
 
-    const { action } = attempt.command;
-    running.current = false;
+    const action = actionOf(attempt.request);
+    attempt.running = false;
     if ('detail' in result) {
       setState({ kind: 'unknown', action, detail: result.detail });
       return;
     }
 
-    const mismatch = checkReceipt(result.receipt, attempt.command);
+    const mismatch = checkReceipt(result.receipt, attempt.request);
     if (mismatch) {
       setState({ kind: 'unknown', action, detail: mismatch });
       return;
@@ -202,20 +189,21 @@ export function useBoardCreation({
     }
   }
 
-  function run(attempt: CreationAttempt, kind: 'creating' | 'checking') {
-    if (running.current) {
+  function run(kind: 'creating' | 'checking') {
+    const attempt = pending.current;
+    if (!attempt || attempt.running) {
       return;
     }
 
-    running.current = true;
-    setState({ kind, action: attempt.command.action });
+    attempt.running = true;
+    setState({ kind, action: actionOf(attempt.request) });
     const request = kind === 'creating' ? submit(service, attempt) : lookup(service, attempt);
     request
       .then((result) => complete(attempt, result))
       .catch((error: unknown) => complete(attempt, { detail: errorMessage(error) }));
   }
 
-  function begin(intent: CreationIntent) {
+  function begin(input: CreationInput) {
     if (pending.current) {
       return;
     }
@@ -224,44 +212,31 @@ export function useBoardCreation({
     try {
       commandId = createCommandId();
     } catch (error) {
-      setState({ kind: 'rejected', action: intent.action, detail: errorMessage(error) });
+      setState({ kind: 'rejected', action: actionOf(input), detail: errorMessage(error) });
       return;
     }
 
-    const attempt = {
-      command: pendingCommand(intent, commandId),
+    pending.current = {
+      request: { commandId, ...input },
       controller: new AbortController(),
       routeGeneration: readRouteGeneration(),
+      running: false,
     };
-    pending.current = attempt;
-    run(attempt, 'creating');
-  }
-
-  function create(folderId?: string) {
-    begin({ action: 'create', folderId });
-  }
-
-  function duplicate(sourceBoardId: string) {
-    if (service.duplicateBoard) {
-      begin({ action: 'duplicate', sourceBoardId });
-    }
-  }
-
-  function retry() {
-    if (pending.current) {
-      run(pending.current, 'creating');
-    }
-  }
-
-  function query() {
-    if (pending.current) {
-      run(pending.current, 'checking');
-    }
+    run('creating');
   }
 
   const busy = state.kind === 'creating' || state.kind === 'checking';
-  const blocked = busy || state.kind === 'unknown';
-  const createBusy = busy && state.action === 'create';
-
-  return { state, createBusy, blocked, create, duplicate, retry, query };
+  return {
+    state,
+    createBusy: busy && state.action === 'create',
+    blocked: busy || state.kind === 'unknown',
+    create: (folderId?: string) => begin({ title: defaultBoardTitle, folderId }),
+    duplicate(sourceBoardId: string) {
+      if (service.duplicateBoard) {
+        begin({ sourceBoardId });
+      }
+    },
+    retry: () => run('creating'),
+    query: () => run('checking'),
+  };
 }

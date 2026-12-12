@@ -15,14 +15,7 @@ import type {
   WhiteboardService,
 } from './contracts.js';
 import type { BoardEditReceipt } from './edits-types.js';
-import {
-  mergePayloadCache,
-  missingPayloads,
-  prunePayloadCache,
-  visiblePayloads,
-  type PayloadCache,
-  type PayloadRequest,
-} from './payload-cache.js';
+import { createPayloadCache, type PayloadRequest } from './payload-cache.js';
 
 export interface WhiteboardReadyState {
   readonly kind: 'ready';
@@ -84,10 +77,12 @@ export function createWhiteboardSession(
 ): WhiteboardSession {
   const listeners = new Set<() => void>();
   let snapshot: WhiteboardSnapshot = { kind: 'loading' };
-  let objects = new Map<string, WhiteboardObject>();
+  let objects: readonly WhiteboardObject[] = [];
   const positions = new Map<string, number>();
-  let cache: PayloadCache = new Map();
-  let visible: readonly string[] = [];
+  const cache = createPayloadCache((id) => {
+    const position = positions.get(id);
+    return position === undefined ? undefined : objects[position];
+  });
   let controller: AbortController | undefined;
   let readingPayloads: AbortSignal | undefined;
   let sceneRequest = 0;
@@ -121,12 +116,7 @@ export function createWhiteboardSession(
 
   function nextPayloadRequests() {
     const bounded = snapshot.kind === 'ready' && snapshot.scene.boundedPayloadRead;
-    return missingPayloads(
-      visible,
-      objects,
-      cache,
-      bounded && service.getPayloadPage ? maxBoundedPageIds : undefined,
-    );
+    return cache.missing(bounded && service.getPayloadPage ? maxBoundedPageIds : undefined);
   }
 
   async function fetchPayloads(ids: readonly string[], signal: AbortSignal) {
@@ -146,7 +136,7 @@ export function createWhiteboardSession(
       clearTimeout(publicationTimer);
       publicationTimer = undefined;
       if (unpublished && !signal.aborted && snapshot.kind === 'ready') {
-        publish({ ...snapshot, payloads: visiblePayloads(cache, objects) });
+        publish({ ...snapshot, payloads: cache.project() });
         publishedFirstBatch = true;
       }
       unpublished = 0;
@@ -164,7 +154,7 @@ export function createWhiteboardSession(
           return;
         }
 
-        cache = mergePayloadCache(cache, visible, objects, requests.slice(0, processed), results);
+        cache.merge(requests.slice(0, processed), results);
         unpublished += 1;
         if (!publishedFirstBatch || unpublished === maxUnpublishedPayloadBatches) {
           flushPayloads();
@@ -203,28 +193,14 @@ export function createWhiteboardSession(
   }
 
   function acceptScene(scene: WhiteboardScene, payloads?: readonly WhiteboardPayloadResult[]) {
-    objects = new Map();
+    objects = scene.objects;
     positions.clear();
-    for (const [position, object] of scene.objects.entries()) {
-      objects.set(object.id, object);
+    for (const [position, object] of objects.entries()) {
       positions.set(object.id, position);
     }
 
-    cache = prunePayloadCache(cache, objects);
-    if (payloads?.length) {
-      const requests = payloads.flatMap((result) => {
-        if (result.kind !== 'loaded') {
-          return [];
-        }
-
-        const { id, version } = result.payload;
-        const object = objects.get(id);
-
-        return object?.payloadVersion === version ? [{ id, objectKind: object.kind, version }] : [];
-      });
-      cache = mergePayloadCache(cache, visible, objects, requests, payloads);
-    }
-    publish({ kind: 'ready', scene, payloads: visiblePayloads(cache, objects) });
+    cache.reconcile(payloads);
+    publish({ kind: 'ready', scene, payloads: cache.project() });
     requestVisible();
   }
 
@@ -399,31 +375,14 @@ export function createWhiteboardSession(
       return;
     }
 
-    const scene = mergeConfirmedScene(snapshot.scene, receipt, positions);
-    if (scene !== snapshot.scene) {
-      acceptMovedObjects(scene, receipt);
-    }
-  }
-
-  function acceptMovedObjects(scene: WhiteboardScene, receipt: WhiteboardMoveReceipt) {
-    if (receipt.kind !== 'applied' || snapshot.kind !== 'ready') {
+    const merged = mergeConfirmedScene(snapshot.scene, receipt, positions);
+    if (!merged) {
       return;
     }
 
-    let payloadChanged = false;
-    for (const { id } of receipt.objects) {
-      const position = positions.get(id);
-      const current = position === undefined ? undefined : scene.objects[position];
-      if (!current) {
-        continue;
-      }
-
-      const previous = objects.get(id);
-      objects.set(id, current);
-      payloadChanged ||= previous?.payloadVersion !== current.payloadVersion;
-    }
-
-    const payloads = payloadChanged ? visiblePayloads(cache, objects) : snapshot.payloads;
+    const { scene, payloadChanged } = merged;
+    objects = scene.objects;
+    const payloads = payloadChanged ? cache.project() : snapshot.payloads;
     const retryPayloads = snapshot.payloadError !== undefined;
     publish({ kind: 'ready', scene, payloads });
     if (payloadChanged || retryPayloads) {
@@ -516,19 +475,15 @@ export function createWhiteboardSession(
     acceptRoomContent,
     acceptConflict,
     observeVisible(ids) {
-      visible = [...new Set(ids)];
+      cache.observe(ids);
       requestVisible();
     },
     isPayloadReadPending(id, version) {
-      const object = objects.get(id);
-      const refreshing = snapshot.kind === 'ready' && snapshot.payloadError === undefined;
-      if (!refreshing || object?.payloadVersion !== version) {
-        return false;
-      }
-
-      const cached = cache.get(id);
-
-      return cached?.objectKind !== object.kind || cached.version < version;
+      return (
+        snapshot.kind === 'ready' &&
+        snapshot.payloadError === undefined &&
+        cache.pending(id)?.version === version
+      );
     },
     retryPayloads() {
       if (snapshot.kind === 'ready') {

@@ -4,7 +4,7 @@ import type { DragEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } fr
 import { Button, ScrollRegion } from '../../../base/index.js';
 import type { TodoObjectItem, TodoObjectProps, TodoPoint } from './contracts.js';
 import { TodoControlIcon } from './TodoControlIcon.js';
-import { plainKey, TodoTextEditor } from './TodoTextEditor.js';
+import { plainKey, todoLabel, TodoTextEditor } from './TodoTextEditor.js';
 import { maxTodoItems, taskLabel } from './todo-edit.js';
 import { useTodoAdornments } from './useTodoAdornments.js';
 import type { TodoEditorSession } from './useTodoEditor.js';
@@ -79,42 +79,6 @@ function sourceBadge(item: TodoObjectItem, props: TodoRowsProps) {
       {content}
     </span>
   );
-}
-
-function taskText(item: TodoObjectItem, props: TodoRowsProps) {
-  const { session } = props;
-  const { showsEditControls, annotating } = session;
-  const title = taskLabel(item);
-  if (session.draft?.target.kind === 'item' && session.draft.target.id === item.id) {
-    return <TodoTextEditor label="任务文字" session={session} />;
-  }
-  if (showsEditControls) {
-    return (
-      <Button
-        label={(annotating ? '备注任务：' : '编辑任务：') + title}
-        icon={title}
-        iconOnly
-        variant="ghost"
-        disabled={!annotating && !session.writable}
-        onActivate={
-          annotating ? undefined : () => session.start({ kind: 'item', id: item.id }, item.text)
-        }
-      />
-    );
-  }
-  if (annotating) {
-    return (
-      <button
-        type="button"
-        className="studio-object-todo__note-target"
-        aria-label={'备注任务：' + title}
-      >
-        <span>{title}</span>
-      </button>
-    );
-  }
-
-  return <span title={title}>{title}</span>;
 }
 
 function rowAdornments(
@@ -334,7 +298,7 @@ export function TodoRows(props: TodoRowsProps) {
           </span>
         )}
         <div className="studio-object-todo__task" data-completed={checked}>
-          {taskText(item, props)}
+          {todoLabel(session, label, item)}
         </div>
         {sourceBadge(item, props)}
         {showsEditControls && (

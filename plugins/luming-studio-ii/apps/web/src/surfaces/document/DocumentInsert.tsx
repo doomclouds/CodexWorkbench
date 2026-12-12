@@ -31,7 +31,7 @@ const labels = {
   task: '实施任务',
 };
 
-export type InsertType = keyof typeof labels;
+type InsertType = keyof typeof labels;
 
 function makeBlock(kind: Exclude<InsertType, InsertDetails>, id: string): DocumentBlock {
   switch (kind) {
@@ -46,7 +46,7 @@ function makeBlock(kind: Exclude<InsertType, InsertDetails>, id: string): Docume
     case 'table':
       return { kind, id, headers: ['', ''], rows: [['', '']] };
     case 'task':
-      return { kind, id, title: '', markdown: '' };
+      return { kind, id: 'T-' + id.slice(0, 12), title: '', markdown: '' };
   }
 }
 
@@ -101,50 +101,6 @@ const referenceInputs = {
   ],
 } as const;
 
-function ReferenceFields({
-  sourceKind,
-  onKind,
-}: {
-  readonly sourceKind: DocumentSource['kind'];
-  readonly onKind: (kind: DocumentSource['kind']) => void;
-}) {
-  return (
-    <>
-      <label>
-        显示名称
-        <input name="label" required />
-      </label>
-      <label>
-        来源类型
-        <select
-          value={sourceKind}
-          onChange={(event) => onKind(event.currentTarget.value as DocumentSource['kind'])}
-        >
-          <option value="workbook">工作簿选区</option>
-          <option value="whiteboard">白板分区</option>
-          <option value="html">HTML 原型</option>
-        </select>
-      </label>
-      <label>
-        保存版次
-        <input name="revision" inputMode="numeric" pattern="[0-9]+" required />
-      </label>
-      {referenceInputs[sourceKind].map(([name, label, placeholder]) => (
-        <label key={name}>
-          {label}
-          <input name={name} placeholder={placeholder} required />
-        </label>
-      ))}
-      {sourceKind === 'html' && (
-        <label>
-          复现步骤
-          <textarea name="reproduction" />
-        </label>
-      )}
-    </>
-  );
-}
-
 async function makeDetailedBlock(
   kind: InsertDetails,
   id: string,
@@ -175,6 +131,44 @@ function InsertDetailsDialog({ kind, id, readImage, onSubmit, onClose }: DialogP
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const form = useRef<HTMLFormElement>(null);
+
+  function renderReferenceFields() {
+    return (
+      <>
+        <label>
+          显示名称
+          <input name="label" required />
+        </label>
+        <label>
+          来源类型
+          <select
+            value={sourceKind}
+            onChange={(event) => setSourceKind(event.currentTarget.value as DocumentSource['kind'])}
+          >
+            <option value="workbook">工作簿选区</option>
+            <option value="whiteboard">白板分区</option>
+            <option value="html">HTML 原型</option>
+          </select>
+        </label>
+        <label>
+          保存版次
+          <input name="revision" inputMode="numeric" pattern="[0-9]+" required />
+        </label>
+        {referenceInputs[sourceKind].map(([name, label, placeholder]) => (
+          <label key={name}>
+            {label}
+            <input name={name} placeholder={placeholder} required />
+          </label>
+        ))}
+        {sourceKind === 'html' && (
+          <label>
+            复现步骤
+            <textarea name="reproduction" />
+          </label>
+        )}
+      </>
+    );
+  }
 
   async function insert() {
     if (!form.current || busy || !form.current.reportValidity()) {
@@ -219,7 +213,7 @@ function InsertDetailsDialog({ kind, id, readImage, onSubmit, onClose }: DialogP
         onSubmit={(event) => void handleSubmit(event)}
       >
         {kind === 'reference' ? (
-          <ReferenceFields sourceKind={sourceKind} onKind={setSourceKind} />
+          renderReferenceFields()
         ) : (
           <>
             <label>
@@ -253,7 +247,7 @@ export function DocumentInsert({
   onInsert,
 }: {
   readonly disabled: boolean;
-  readonly createId: (kind: InsertType) => string;
+  readonly createId: () => string;
   readonly readImage: ReadDocumentImage | undefined;
   readonly onInsert: (block: DocumentBlock) => void;
 }) {
@@ -261,7 +255,7 @@ export function DocumentInsert({
   const [details, setDetails] = useState<{ readonly kind: InsertDetails; readonly id: string }>();
 
   function insertType(next: InsertType) {
-    const id = createId(next);
+    const id = createId();
     if (next === 'figure' || next === 'image' || next === 'reference') {
       setDetails({ kind: next, id });
     } else {
@@ -313,8 +307,7 @@ export function DocumentInsert({
       </div>
       {details && (
         <InsertDetailsDialog
-          kind={details.kind}
-          id={details.id}
+          {...details}
           readImage={readImage}
           onSubmit={handleDetailedInsert}
           onClose={() => setDetails(undefined)}

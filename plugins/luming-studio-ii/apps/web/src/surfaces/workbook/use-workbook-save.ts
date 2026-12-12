@@ -59,21 +59,19 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
   const snapshot = useRef(source);
   const latest = useRef<Replace | undefined>(undefined);
   const pending = useRef<Pending | undefined>(undefined);
-  const writing = useRef(false);
   const blocked = useRef(false);
   const fingerprint = useRef('');
-  const abort = useRef<AbortController | undefined>(undefined);
+  const active = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => active.current?.abort(), []);
 
   async function flush() {
-    if (writing.current || blocked.current) {
+    if (active.current || blocked.current) {
       return;
     }
 
-    writing.current = true;
     const controller = new AbortController();
-    abort.current = controller;
+    active.current = controller;
     setSaving(true);
     setError(undefined);
     try {
@@ -85,7 +83,7 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
         setError(failure);
       }
     } finally {
-      writing.current = false;
+      active.current = undefined;
       if (!controller.signal.aborted) {
         setSaving(false);
       }

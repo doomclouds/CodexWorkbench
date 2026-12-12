@@ -3,7 +3,7 @@ import type {
   CanvasObjectCapabilities,
   CanvasObjectExtension,
   CanvasObjectKind,
-  CanvasPlacement,
+  CanvasObjectRegistry,
 } from '../contracts.js';
 import {
   CanvasConnectorFrame,
@@ -32,34 +32,11 @@ const connectorCapabilities: CanvasObjectCapabilities = Object.freeze({
   resize: false,
 });
 
-function placementDefinition(placement: CanvasPlacement, capabilities: CanvasObjectCapabilities) {
-  return { kind: placement.kind, placement, capabilities };
-}
-
+const nativeKinds = ['native', 'document', 'todo', 'table', 'image', 'video', 'link'] as const;
 const builtInDefinitions: readonly CanvasBuiltInExtension[] = [
-  {
-    kind: 'shape',
-    placement: {
-      kind: 'shape',
-      shape: 'rounded',
-      label: '',
-      width: 208,
-      height: 112,
-      fill: '#EFEFEF',
-      stroke: 'transparent',
-    },
-    capabilities: passiveBox,
-    Frame: CanvasShapeFrame,
-    portClick: 'connect',
-  },
+  { kind: 'shape', capabilities: passiveBox, Frame: CanvasShapeFrame, portClick: 'connect' },
   {
     kind: 'section',
-    placement: {
-      kind: 'section',
-      label: '分区',
-      width: 600,
-      height: 360,
-    },
     capabilities: detachedBox,
     Frame: CanvasSectionFrame,
     blocksPlacement: false,
@@ -79,42 +56,40 @@ const builtInDefinitions: readonly CanvasBuiltInExtension[] = [
     usesZoom: true,
     blocksPlacement: false,
   },
-  placementDefinition(
-    { kind: 'text', label: '', width: 300, height: 70, fill: 'transparent' },
-    passiveBox,
-  ),
-  {
-    ...placementDefinition(
-      { kind: 'note', label: '', width: 208, height: 184, fill: '#FCE9C2' },
-      passiveBox,
-    ),
-    portClick: 'place',
-  },
-  {
-    ...placementDefinition({ kind: 'sticker', label: '贴纸', width: 120, height: 100 }, passiveBox),
-    blocksPlacement: false,
-  },
-  placementDefinition({ kind: 'native', label: '内容', width: 280, height: 180 }, nativeBox),
-  placementDefinition({ kind: 'document', label: '文档', width: 280, height: 220 }, nativeBox),
-  placementDefinition({ kind: 'todo', label: '待办', width: 278, height: 180 }, nativeBox),
-  placementDefinition({ kind: 'table', label: '表格', width: 288, height: 212 }, nativeBox),
-  placementDefinition({ kind: 'image', label: '图片', width: 250, height: 180 }, nativeBox),
-  placementDefinition({ kind: 'video', label: '视频', width: 250, height: 180 }, nativeBox),
-  placementDefinition({ kind: 'link', label: '链接', width: 240, height: 100 }, nativeBox),
+  { kind: 'text', capabilities: passiveBox },
+  { kind: 'note', capabilities: passiveBox, portClick: 'place' },
+  { kind: 'sticker', capabilities: passiveBox, blocksPlacement: false },
+  ...nativeKinds.map((kind) => ({ kind, capabilities: nativeBox })),
 ];
 
-const defaults = Object.freeze(
-  builtInDefinitions.map((definition) =>
-    Object.freeze({
-      ...definition,
-      placement: definition.placement && Object.freeze(definition.placement),
-    }),
-  ),
+const defaultsByKind = new Map(
+  builtInDefinitions.map((definition) => [definition.kind, Object.freeze(definition)]),
 );
-const defaultsByKind = new Map(defaults.map((definition) => [definition.kind, definition]));
-
-export const builtInObjectExtensions: readonly CanvasObjectExtension[] = defaults;
 
 export function builtInFrame(kind: CanvasObjectKind) {
   return defaultsByKind.get(kind);
+}
+
+export function createCanvasObjectRegistry(
+  extensions: readonly CanvasObjectExtension[] | undefined,
+): CanvasObjectRegistry {
+  const customized = new Map<CanvasObjectKind, CanvasObjectExtension>();
+  for (const extension of extensions ?? []) {
+    const { kind, placement, capabilities } = extension;
+    if (customized.has(kind)) {
+      throw new Error('Canvas object extension is registered twice: ' + kind);
+    }
+    if (placement && placement.kind !== kind) {
+      throw new Error(
+        'Canvas object placement kind differs from the registered extension: ' + kind,
+      );
+    }
+
+    customized.set(
+      kind,
+      Object.freeze({ ...extension, capabilities: Object.freeze({ ...capabilities }) }),
+    );
+  }
+
+  return { get: (kind) => customized.get(kind) ?? builtInFrame(kind) };
 }

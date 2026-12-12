@@ -1,2 +1,2 @@
 export { CanvasObjectContent } from './CanvasObjectContent.js';
-export { builtInFrame, builtInObjectExtensions } from './built-in-extensions.js';
+export { builtInFrame, createCanvasObjectRegistry } from './built-in-extensions.js';

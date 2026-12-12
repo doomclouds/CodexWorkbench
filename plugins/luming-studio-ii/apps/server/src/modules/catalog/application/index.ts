@@ -1,12 +1,4 @@
-import type {
-  CatalogHostRef,
-  ProjectPlacement,
-  WorkPlacement,
-  CatalogPurpose,
-  ProjectPageRequest,
-  ProjectLookup,
-  PurposeRequest,
-} from '../domain/index.js';
+import type { ProjectPlacement, WorkPlacement, CatalogPurpose } from '../domain/index.js';
 
 import type {
   DeleteFolderCommand,
@@ -19,22 +11,15 @@ import { CatalogLibraryError, catalogTimestamp, normalizeBoardTitle } from '../d
 import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
-  CatalogFolder,
   CatalogOrder,
   CatalogPosition,
   CatalogReceipt,
   CatalogScope,
-  CatalogThumbnailRequest,
   CatalogTrashedBoard,
   ProjectScope,
   CatalogWorkItem,
 } from '../domain/index.js';
-import type {
-  CatalogLookup,
-  CatalogRepository,
-  CatalogWorkTagsLookup,
-  WorkbenchPreferences,
-} from '../ports/index.js';
+import type { CatalogLookup, CatalogRepository, CatalogWorkTagsLookup } from '../ports/index.js';
 import { createCatalogThumbnailReader } from './catalog-thumbnail.js';
 import {
   CatalogQueryError,
@@ -44,16 +29,7 @@ import {
   writeDeletedFoldersCursor,
 } from './cursor.js';
 import { duplicateBoard, type DuplicateBoardCommand } from './duplicate-board.js';
-import {
-  createFolder,
-  hasFolder,
-  listFolder,
-  moveBoardToFolder,
-  renameFolder,
-  type CatalogFolderListRequest,
-  type CreateCatalogFolderRequest,
-  type MoveCatalogBoardRequest,
-} from './folders.js';
+import { createFolder, hasFolder, listFolder, moveBoardToFolder, renameFolder } from './folders.js';
 import {
   manageBoard,
   purgeBoards,
@@ -393,7 +369,11 @@ function createBoard(
 }
 
 export function createCatalogApplication(repository: CatalogRepository, services: CatalogServices) {
-  const readThumbnail = createCatalogThumbnailReader(repository);
+  function forActor<Args extends unknown[], Result>(
+    operation: (actorId: string, ...args: Args) => Result,
+  ) {
+    return (actor: CatalogActor, ...args: Args) => operation(actor.id, ...args);
+  }
 
   return {
     previewFolderDelete: (actor: CatalogActor, request: { readonly folderId: string }) =>
@@ -433,14 +413,10 @@ export function createCatalogApplication(repository: CatalogRepository, services
           nextPosition && writeDeletedFoldersCursor(actor.id, scopeProjectId, nextPosition),
       };
     },
-    listProjects: (actor: CatalogActor, request: ProjectPageRequest) =>
-      repository.listProjects(actor.id, request),
-    resolveProject: (actor: CatalogActor, request: ProjectLookup) =>
-      repository.resolveProject(actor.id, request),
-    syncProject: (actor: CatalogActor, hostRef: CatalogHostRef) =>
-      repository.syncProject(actor.id, hostRef),
-    managePurpose: (actor: CatalogActor, request: PurposeRequest) =>
-      repository.managePurpose(actor.id, request),
+    listProjects: forActor(repository.listProjects.bind(repository)),
+    resolveProject: forActor(repository.resolveProject.bind(repository)),
+    syncProject: forActor(repository.syncProject.bind(repository)),
+    managePurpose: forActor(repository.managePurpose.bind(repository)),
     listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage<CatalogBoardSummary> {
       const lookup = catalogLookup(actor, request);
       const { items, nextCursor } = catalogPage(
@@ -489,16 +465,11 @@ export function createCatalogApplication(repository: CatalogRepository, services
         }
       );
     },
-    listFolder: (actor: CatalogActor, request: CatalogFolderListRequest) =>
-      listFolder(repository, actor.id, request),
-    createFolder: (actor: CatalogActor, request: CreateCatalogFolderRequest) =>
-      createFolder(repository, actor.id, request),
-    renameFolder: (actor: CatalogActor, request: CatalogFolder) =>
-      renameFolder(repository, actor.id, request),
-    moveBoardToFolder: (actor: CatalogActor, request: MoveCatalogBoardRequest) =>
-      moveBoardToFolder(repository, actor.id, request),
-    getBoardThumbnail: (actor: CatalogActor, request: CatalogThumbnailRequest) =>
-      readThumbnail(actor.id, request),
+    listFolder: forActor(listFolder.bind(null, repository)),
+    createFolder: forActor(createFolder.bind(null, repository)),
+    renameFolder: forActor(renameFolder.bind(null, repository)),
+    moveBoardToFolder: forActor(moveBoardToFolder.bind(null, repository)),
+    getBoardThumbnail: forActor(createCatalogThumbnailReader(repository)),
     createBoard: (actor: CatalogActor, command: CreateBoardCommand) =>
       createBoard(repository, services, actor, command),
     duplicateBoard: (actor: CatalogActor, command: DuplicateBoardCommand) =>
@@ -509,10 +480,8 @@ export function createCatalogApplication(repository: CatalogRepository, services
       manageBoard(repository, actor.id, command, services.now),
     purgeBoards: (actor: CatalogActor, command: PurgeBoardsCommand): CatalogReceipt =>
       purgeBoards(repository, actor.id, command),
-    getReceipt: (actor: CatalogActor, commandId: string) =>
-      repository.getReceipt(actor.id, commandId),
-    readPreferences: (actor: CatalogActor) => repository.readPreferences(actor.id),
-    updatePreferences: (actor: CatalogActor, changes: WorkbenchPreferences) =>
-      repository.updatePreferences(actor.id, changes),
+    getReceipt: forActor(repository.getReceipt.bind(repository)),
+    readPreferences: forActor(repository.readPreferences.bind(repository)),
+    updatePreferences: forActor(repository.updatePreferences.bind(repository)),
   };
 }

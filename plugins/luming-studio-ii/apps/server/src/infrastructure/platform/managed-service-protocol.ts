@@ -82,6 +82,7 @@ export async function readServiceBuild(directory: string, retainWeb = false) {
     'backend.mjs',
     'resvg.wasm',
     'server.mjs',
+    'shared.mjs',
     'svg-preview-worker.mjs',
     ...web
       .filter((entry) => entry.isFile())

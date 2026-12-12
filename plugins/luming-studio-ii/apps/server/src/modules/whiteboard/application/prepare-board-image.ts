@@ -5,6 +5,12 @@ import {
   maximumBoardImageBytes,
   planDocumentImageAsset,
   readSafeSvgImage,
+  planImageChanges,
+  planVideoChanges,
+  type MediaChanges,
+  type BoardEditRejected,
+  type ImageOperation,
+  type VideoOperation,
   type Actor,
   type BoardEditDecision,
   type BoardEditReceipt,
@@ -12,20 +18,41 @@ import {
   type SafeSvgImage,
 } from '../domain/index.js';
 import type { BoardEditRepository, BoardEditWriter } from '../ports/index.js';
-import {
-  checkBoardEditBeforePreparation,
-  runBoardEdit,
-  type BoardCommand,
-} from './run-board-edit.js';
+import { readBoardEditReceipt, runBoardEdit, type BoardCommand } from './run-board-edit.js';
 
 export type ValidateUploadedSvg = (svg: string) => Promise<boolean>;
 
-type ImageEditPlan<Operation> = (
+export interface DocumentImageOperation {
+  readonly objectId: string;
+  readonly assetId: string;
+  readonly content: Uint8Array;
+}
+
+function reserveAttachment(
   writer: BoardEditWriter,
-  board: BoardHeader,
-  operation: Operation,
-  vector?: SafeSvgImage,
-) => BoardEditDecision;
+  boardId: string,
+  objectId: string,
+  plan: MediaChanges | BoardEditRejected,
+): BoardEditDecision {
+  if (plan.kind === 'rejected') {
+    return plan;
+  }
+
+  const used = writer.hasUsedObjectId(boardId, objectId);
+  const asset = writer.getExportAsset?.(boardId, plan.assets[0].assetId, 0);
+
+  return used || asset ? { kind: 'rejected', reason: 'invalidEdit' } : plan;
+}
+
+export function planVideoEdit(
+  writer: BoardEditWriter,
+  { boardId }: BoardHeader,
+  operation: VideoOperation,
+) {
+  const plan = planVideoChanges(boardId, operation);
+
+  return reserveAttachment(writer, boardId, operation.objectId, plan);
+}
 
 export function readArchivedSvgImage(content: Uint8Array): Uint8Array | undefined {
   if (content.byteLength > maximumBoardImageBytes) {
@@ -68,21 +95,45 @@ export async function prepareBoardAsset(
   return mimeType ? { mimeType, bytes: content } : undefined;
 }
 
+function planDocumentImage(
+  writer: BoardEditWriter,
+  boardId: string,
+  { objectId, assetId, content }: DocumentImageOperation,
+  vector?: SafeSvgImage,
+): BoardEditDecision {
+  const [document] = writer.getObjects(boardId, [objectId]);
+  if (!document) {
+    return { kind: 'rejected', reason: 'objectNotFound' };
+  }
+  if (document.kind !== 'document') {
+    return { kind: 'rejected', reason: 'unsupportedKind' };
+  }
+  if (writer.getExportAsset?.(boardId, assetId, 0)) {
+    return { kind: 'rejected', reason: 'invalidEdit' };
+  }
+
+  return planDocumentImageAsset(boardId, assetId, content, vector);
+}
+
 export function createImageEdit(
   repository: BoardEditRepository,
   now: () => number,
   validateUploadedSvg?: ValidateUploadedSvg,
 ) {
-  return async function editImage<Operation extends { readonly content: Uint8Array }>(
+  async function editImage<T extends { readonly content: Uint8Array }>(
     actor: Actor,
-    command: BoardCommand<Operation>,
-    plan: ImageEditPlan<Operation>,
+    { operation, signature, boardId, commandId }: BoardCommand<T>,
+    plan: (
+      writer: BoardEditWriter,
+      boardId: string,
+      operation: T,
+      vector?: SafeSvgImage,
+    ) => BoardEditDecision,
   ): Promise<BoardEditReceipt> {
-    const { operation, signature, boardId, commandId } = command;
     const identity = { boardId, commandId };
     let vector: SafeSvgImage | undefined;
     if (looksLikeSvgImage(operation.content)) {
-      const prior = checkBoardEditBeforePreparation(repository, actor, identity, signature);
+      const prior = readBoardEditReceipt(repository, actor, identity, { signature });
       if (prior) {
         return prior;
       }
@@ -99,9 +150,22 @@ export function createImageEdit(
     return runBoardEdit(
       repository,
       actor,
-      identity,
-      { kind: 'image', signature, savedAtMillis: now() },
-      (writer, board) => plan(writer, board, operation, vector),
+      { ...identity, kind: 'image', signature, savedAtMillis: now() },
+      (writer, board) => plan(writer, board.boardId, operation, vector),
     );
+  }
+
+  return {
+    board: (actor: Actor, command: BoardCommand<ImageOperation>) =>
+      editImage(actor, command, (writer, boardId, operation, vector) =>
+        reserveAttachment(
+          writer,
+          boardId,
+          operation.objectId,
+          planImageChanges(boardId, operation, vector),
+        ),
+      ),
+    document: (actor: Actor, command: BoardCommand<DocumentImageOperation>) =>
+      editImage(actor, command, planDocumentImage),
   };
 }

@@ -13,7 +13,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { panelMaximumResponseBytes } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   action,
   actionNames,

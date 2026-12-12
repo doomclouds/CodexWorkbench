@@ -30,11 +30,12 @@ export function mergeConfirmedScene(
   scene: WhiteboardScene,
   receipt: WhiteboardMoveReceipt,
   positions: ReadonlyMap<string, number>,
-): WhiteboardScene {
+) {
   if (receipt.kind !== 'applied' || receipt.revision < scene.revision) {
-    return scene;
+    return;
   }
 
+  let payloadChanged = false;
   let objects: WhiteboardObject[] | undefined;
   for (const update of receipt.objects) {
     const position = positions.get(update.id);
@@ -47,8 +48,12 @@ export function mergeConfirmedScene(
     if (current !== previous) {
       objects ??= scene.objects.slice();
       objects[position] = current;
+      payloadChanged ||= previous.payloadVersion !== current.payloadVersion;
     }
   }
 
-  return { ...scene, revision: receipt.revision, objects: objects ?? scene.objects };
+  return {
+    scene: { ...scene, revision: receipt.revision, objects: objects ?? scene.objects },
+    payloadChanged,
+  };
 }

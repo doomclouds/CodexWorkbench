@@ -13,8 +13,7 @@ import './board-suggestions.css';
 type Decision = ReturnType<typeof useSuggestionDecision>;
 
 function ReviewRecovery({ decision }: { readonly decision: Decision }) {
-  const { action, recovery, handleCheck, handleRetry, notice } = decision;
-  const busy = action !== undefined;
+  const { busy, recovery, handleCheck, handleRetry, notice } = decision;
 
   return (
     <div className="board-suggestion-review">

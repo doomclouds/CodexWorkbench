@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
-import { z } from 'zod';
+import * as z from 'zod';
 import { action, actionNames, artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError } from '../errors.js';
 import { type ModelRequest, operationTool, type ModelToolOptions } from '../model-tool.js';

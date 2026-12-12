@@ -3,7 +3,7 @@ import {
   CatalogPurposeAction,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
+import * as z from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
 import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
