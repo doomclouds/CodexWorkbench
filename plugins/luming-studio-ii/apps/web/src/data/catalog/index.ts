@@ -5,7 +5,6 @@ export type {
   CatalogProject,
   CatalogPurposeInput,
   CatalogPurpose,
-  CatalogTag,
   CatalogTagFilter,
   CatalogCreateRequest,
   CatalogDuplicateRequest,

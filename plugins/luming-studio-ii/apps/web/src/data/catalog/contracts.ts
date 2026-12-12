@@ -13,8 +13,6 @@ export interface CatalogPurpose {
   readonly affectedWorks?: number;
 }
 
-export type CatalogTag = CatalogPurpose;
-
 export interface CatalogProject {
   readonly projectId: string;
   readonly name: string;
@@ -66,32 +64,27 @@ export interface CatalogProjectService {
   }>;
 }
 
-interface CatalogWorkLocation {
+interface CatalogListing {
+  readonly title: string;
+  readonly updatedAtMillis?: bigint;
+  readonly pinned: boolean;
+  readonly entryVersion: bigint;
   readonly folderId?: string;
   readonly projectId?: string;
   readonly projectName?: string;
   readonly purposes?: readonly CatalogPurpose[];
 }
 
-export interface CatalogBoardSummary extends CatalogWorkLocation {
+export interface CatalogBoardSummary extends CatalogListing {
   readonly boardId: string;
-  readonly title: string;
-  readonly updatedAtMillis?: bigint;
-  readonly pinned: boolean;
-  readonly entryVersion: bigint;
   readonly canManage?: boolean;
   readonly previewRevision?: bigint;
 }
 
-export interface CatalogHtmlPageSummary extends CatalogWorkLocation {
+export interface CatalogHtmlPageSummary extends CatalogListing {
   readonly headRevision?: bigint;
   readonly pageId: string;
-  readonly title: string;
-  readonly updatedAtMillis?: bigint;
-  readonly pinned: boolean;
-  readonly entryVersion: bigint;
   readonly canManage: boolean;
-  readonly folderId?: string;
 }
 
 interface CatalogWorkbookPreviewRow {

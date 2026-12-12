@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { FocusEvent } from 'react';
 import { builtInFrame } from './adapters/index.js';
-import { useActiveObjectZoom, useCanvasCamera } from './canvas-camera.js';
+import { useActiveObjectZoom } from './canvas-camera.js';
 import { useCanvasDrafts } from './canvas-drafts.js';
 import { canvasNativeId } from './canvas-events.js';
 import { useCanvasFrame, useCanvasSize } from './canvas-frame.js';
@@ -25,9 +25,7 @@ import type {
   CanvasObjectActivation,
   CanvasObjectRegistry,
   CanvasProps,
-  CanvasViewport,
   CanvasViewportRequest,
-  CanvasViewportSize,
 } from './contracts.js';
 import { CanvasOverlays } from './overlays/index.js';
 import { CanvasObjects } from './rendering/index.js';
@@ -43,7 +41,6 @@ import {
   MAX_ZOOM,
   mergeRects,
   normalizeViewport,
-  rectContainsRect,
   rectsOverlapArea,
   zoomViewport,
 } from './viewport/index.js';
@@ -52,35 +49,28 @@ import './Canvas.css';
 const fitPadding = 72;
 const presentationPadding = 48;
 
-function selectionState(props: CanvasProps, input: ReturnType<typeof useCanvasInput>) {
+function selectionState(
+  props: CanvasProps,
+  input: ReturnType<typeof useCanvasInput>,
+  index: SceneIndex,
+  registry: CanvasObjectRegistry,
+) {
   const selecting = input.toolKind === 'select';
-  const selectionReady = selecting && !input.temporaryPan;
-  const showActions = selectionReady && !input.pointerActive && !props.presentation;
+  const active = selecting && !input.pointerActive;
+  const showActions = active && !input.temporaryPan && !props.presentation;
   const allowFormat = props.canEdit && showActions && !props.annotationActive;
+  const id = active && props.selection.length === 1 ? props.selection[0] : undefined;
+  const kind = id ? index.get(id)?.kind : undefined;
+  const extension = kind && registry.get(kind);
+  const hasZoomFrame = kind && builtInFrame(kind)?.usesZoom;
 
   return {
     selecting,
-    selectionReady,
     actions: showActions ? props.selectionActions : undefined,
     formatRequest: allowFormat ? props.formatObjectRequest : undefined,
+    activeEmbedId: extension?.capabilities.content === 'embedded' ? id : undefined,
+    activeSelectedZoomId: extension?.View || hasZoomFrame ? id : undefined,
   };
-}
-
-function activeSelectionViews(
-  index: SceneIndex,
-  registry: CanvasObjectRegistry,
-  selection: readonly string[],
-  input: ReturnType<typeof useCanvasInput>,
-) {
-  const active = input.toolKind === 'select' && !input.pointerActive;
-  const id = active && selection.length === 1 ? selection[0] : undefined;
-  const kind = id ? index.get(id)?.kind : undefined;
-  const extension = kind && registry.get(kind);
-  const activeEmbedId = extension?.capabilities.content === 'embedded' ? id : undefined;
-  const hasZoomFrame = kind && builtInFrame(kind)?.usesZoom;
-  const activeSelectedZoomId = extension?.View || hasZoomFrame ? id : undefined;
-
-  return { activeEmbedId, activeSelectedZoomId };
 }
 
 function awaitsOpeningFit(
@@ -103,7 +93,6 @@ function CanvasSession(props: CanvasProps) {
     canEdit,
     initialViewport,
     fitOnMount,
-    onViewportChange,
     onViewportSizeChange,
     onVisibleObjectsChange,
     presentation,
@@ -139,63 +128,9 @@ function CanvasSession(props: CanvasProps) {
     () => createCanvasObjectRegistry(props.objectExtensions),
     [props.objectExtensions],
   );
-  const animateZoom = useMemo(() => {
-    const { objects } = props.scene;
-
-    return (
-      objects.length >= 64 && objects.every(({ kind }) => kind === 'document' || kind === 'todo')
-    );
-  }, [props.scene]);
-  const finishZoom = useRef<((viewport: CanvasViewport) => void) | undefined>(undefined);
-  const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
-    finishZoom.current?.(viewport);
-  }, []);
-  const { grid, world, present } = useCanvasCamera(
-    animateZoom,
-    notifyZoomSettled,
-    props.immediateStaticZoom,
-    Boolean(props.onZoomActivity),
-  );
   const keepStaticWindow = canKeepStaticWindow(props);
-  const holdViewport = useCallback(
-    (previous: CanvasViewport, next: CanvasViewport) => {
-      const plainViewport =
-        !presentation && !props.annotationActive && props.selection.length === 0;
-      const canRetainWindow =
-        (animateZoom || keepStaticWindow) && plainViewport && !props.editObjectRequest;
-      const detailJump = next.zoom / previous.zoom >= 2;
-      if (!canRetainWindow || detailJump || next.zoom <= previous.zoom) {
-        return false;
-      }
-
-      return rectContainsRect(getViewportBounds(previous, size), getViewportBounds(next, size));
-    },
-    [
-      animateZoom,
-      keepStaticWindow,
-      presentation,
-      props.annotationActive,
-      props.editObjectRequest,
-      props.selection.length,
-      size,
-    ],
-  );
-  const retainedViewportObserver = useRef<(viewport: CanvasViewport) => void>(undefined);
-  const observeRetainedViewport = useCallback((viewport: CanvasViewport) => {
-    retainedViewportObserver.current?.(viewport);
-  }, []);
-  const controller = useCanvasFrame(root, initialViewport, present, {
-    onViewportChange,
-    onViewportPreview: props.onViewportPreview,
-    onRetainedViewport: observeRetainedViewport,
-    onZoomActivity: props.onZoomActivity,
-    shouldHoldViewport: holdViewport,
-    immediateStaticZoom: props.immediateStaticZoom,
-  });
-  const { publishSettledViewport } = controller;
-  useLayoutEffect(() => {
-    finishZoom.current = publishSettledViewport;
-  }, [publishSettledViewport]);
+  const controller = useCanvasFrame(root, props, size, keepStaticWindow);
+  const { grid, world, present, retainedViewportRef } = controller;
   const focusedId = presentation?.focusObjectId;
   const { frame, viewportRequestId, read, update } = controller;
   const [openingFrame] = useState(() => frame);
@@ -220,7 +155,7 @@ function CanvasSession(props: CanvasProps) {
   useLayoutEffect(() => {
     const report = props.onVisibleViewportChange;
     if (!keepStaticWindow || !report) {
-      retainedViewportObserver.current = undefined;
+      retainedViewportRef.current = undefined;
       return;
     }
 
@@ -229,14 +164,21 @@ function CanvasSession(props: CanvasProps) {
 
       return entry ? [{ id, bounds: entry.bounds }] : [];
     });
-    retainedViewportObserver.current = (viewport) => {
+    retainedViewportRef.current = (viewport) => {
       const region = getViewportBounds(viewport, size);
       const ids = candidates
         .filter(({ bounds }) => rectsOverlapArea(bounds, region))
         .map(({ id }) => id);
       report(ids, viewport, size, false);
     };
-  }, [index, keepStaticWindow, props.onVisibleViewportChange, size, visibleInMode]);
+  }, [
+    index,
+    keepStaticWindow,
+    props.onVisibleViewportChange,
+    retainedViewportRef,
+    size,
+    visibleInMode,
+  ]);
 
   function fittedViewport(ids: readonly string[], maxZoom?: number, viewportSize = size) {
     const bounds = ids.flatMap((id) => {
@@ -259,14 +201,14 @@ function CanvasSession(props: CanvasProps) {
 
   function resolveSceneFit(scope: CanvasFitScope) {
     if (presentation) {
-      const ids = presentationIds ?? props.scene.objects.map(({ id }) => id);
+      const ids = presentationIds ?? index.objectIds;
 
       return fittedViewport([...ids], MAX_ZOOM, root.current?.getBoundingClientRect());
     }
 
     const selectedIds =
       scope === 'board' ? [] : expandSelectionIds(index, props.selection, pending);
-    const ids = selectedIds.length > 0 ? selectedIds : props.scene.objects.map(({ id }) => id);
+    const ids = selectedIds.length > 0 ? selectedIds : index.objectIds;
 
     return fittedViewport(ids, scope === 'selection' ? MAX_ZOOM : undefined);
   }
@@ -284,40 +226,23 @@ function CanvasSession(props: CanvasProps) {
   const actions = useCanvasRenderActions(props, input.handleObjectNavigation);
   const localDraft = input.draftForFrame(frame);
   const drafts = useCanvasDrafts(props.pendingEdits, localDraft, { index, pending });
-  const {
-    selecting,
-    selectionReady,
-    actions: selectionActions,
-    formatRequest,
-  } = selectionState(props, input);
+  const selection = selectionState(props, input, index, registry);
+  const { activeSelectedZoomId } = selection;
   const controls = selectionControls(
-    selectionReady ? selected : [],
+    selection.selecting && !input.temporaryPan ? selected : [],
     index,
     pending,
     registry,
     canEdit,
     props.pendingResizeObjectId,
   );
-  const { activeEmbedId, activeSelectedZoomId } = activeSelectionViews(
-    index,
-    registry,
-    props.selection,
-    input,
-  );
   const previousVisible = useRef<readonly string[] | undefined>(undefined);
   const openingFitApplied = useRef(false);
   const observeVisible = useEffectEvent((ids: readonly string[]) => onVisibleObjectsChange?.(ids));
-  const observeVisibleViewport = useEffectEvent(
-    (
-      ids: readonly string[],
-      viewport: CanvasViewport,
-      measurement: CanvasViewportSize,
-      pending: boolean,
-    ) => props.onVisibleViewportChange?.(ids, viewport, measurement, pending),
-  );
-  const observeViewportSize = useEffectEvent((value: CanvasViewportSize) =>
-    onViewportSizeChange?.(value),
-  );
+  const observeVisibleViewport = useEffectEvent<
+    NonNullable<CanvasProps['onVisibleViewportChange']>
+  >((...args) => props.onVisibleViewportChange?.(...args));
+  const observeViewportSize = useEffectEvent((value: typeof size) => onViewportSizeChange?.(value));
 
   function requestedViewport(request: CanvasViewportRequest) {
     if ('viewport' in request) {
@@ -435,10 +360,7 @@ function CanvasSession(props: CanvasProps) {
       return;
     }
 
-    openingFitApplied.current = fitObjects(
-      props.scene.objects.map(({ id }) => id),
-      'frame',
-    );
+    openingFitApplied.current = fitObjects(index.objectIds, 'frame');
   });
   useLayoutEffect(() => {
     fitOpeningScene();
@@ -546,7 +468,7 @@ function CanvasSession(props: CanvasProps) {
             sectionCaptions={overviewTitles.sections}
             activeZoom={activeZoom}
             activeZoomIds={activeZoomIds}
-            activeEmbedId={activeEmbedId}
+            activeEmbedId={selection.activeEmbedId}
             registry={registry}
             payloads={payloads}
             {...rasterInputs()}
@@ -559,7 +481,7 @@ function CanvasSession(props: CanvasProps) {
             canEdit={canEdit}
             canEditExpandedObject={props.canEditExpandedObject}
             editRequest={editRequest}
-            formatObjectRequest={formatRequest}
+            formatObjectRequest={selection.formatRequest}
             downloadFile={props.downloadFile}
             {...actions}
             nativeSourceLabel={props.nativeSourceLabel}
@@ -575,8 +497,8 @@ function CanvasSession(props: CanvasProps) {
       <CanvasOverlays
         viewport={frame.viewport}
         viewportSize={size}
-        selectionActions={selectionActions}
-        selected={selecting ? selected : []}
+        selectionActions={selection.actions}
+        selected={selection.selecting ? selected : []}
         marquee={frame.marquee}
         guides={canEdit ? frame.guides : undefined}
         ports={canEdit ? frame.ports : undefined}

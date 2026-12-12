@@ -17,7 +17,7 @@ export function HtmlPagePreview({ source }: { readonly source: string }) {
   );
 }
 
-interface PreviewArea {
+export interface PreviewArea {
   readonly x: number;
   readonly y: number;
   readonly width: number;

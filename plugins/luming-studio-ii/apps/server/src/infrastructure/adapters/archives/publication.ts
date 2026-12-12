@@ -11,6 +11,9 @@ import type { SqliteConnection } from '../../platform/index.js';
 import { isTrashedBoardOwner, readBoardAccess } from '../authorization/index.js';
 import { registerBoard } from '../board-registration/index.js';
 import {
+  objectColumns,
+  objectSlots,
+  objectValues,
   writeArchiveHistory,
   type ArchiveHistoryObject,
   type ArchiveHistorySnapshot,
@@ -128,9 +131,8 @@ function writeScene(
 ): void {
   const insertObject = connection.prepare(`
     INSERT INTO board_objects (
-      board_id, object_id, kind, label, layer_index, x, y, width, height, rotation,
-      geometry_version, locked, parent_id, group_id, appearance_json, detail_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      board_id, object_id, ${objectColumns}
+    ) VALUES (?, ?, ${objectSlots})
   `);
   const insertPayload = connection.prepare(`
     INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json)
@@ -138,24 +140,7 @@ function writeScene(
   `);
 
   for (const object of objects) {
-    insertObject.run(
-      boardId,
-      object.objectId,
-      object.kind,
-      object.label,
-      object.layerIndex,
-      object.x,
-      object.y,
-      object.width,
-      object.height,
-      object.rotation,
-      object.geometryVersion,
-      Number(object.locked),
-      object.parentId ?? null,
-      object.groupId ?? null,
-      object.appearanceJson ?? null,
-      object.detailJson ?? null,
-    );
+    insertObject.run(boardId, object.objectId, ...objectValues(object));
 
     if (object.payload) {
       insertPayload.run(

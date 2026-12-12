@@ -5,7 +5,7 @@ import type {
   WorkbookScalar,
   WorkbookSheetSnapshot,
 } from '../../data/workbooks/index.js';
-import { chartCellAddress, chartRangeAddress } from './chart-range.js';
+import { selectionAddress } from './chart-range.js';
 
 export interface WorkbookContextDraft extends WorkbookSelectionTarget {
   readonly workbookId: string;
@@ -28,14 +28,6 @@ const previewCellCharacters = 80;
 const previewCellBytes = 192;
 const graphemes = new Intl.Segmenter();
 const utf8 = new TextEncoder();
-
-export function contextRangeAddress(range: WorkbookSelectionRange) {
-  if (range.startRow === range.endRow && range.startColumn === range.endColumn) {
-    return chartCellAddress({ row: range.startRow, column: range.startColumn });
-  }
-
-  return chartRangeAddress(range);
-}
 
 function contextCell(sheet: WorkbookSheetSnapshot, row: number, column: number): WorkbookScalar {
   if (row === 0) {
@@ -98,7 +90,7 @@ function encodePreview(sheet: WorkbookSheetSnapshot, ranges: readonly WorkbookSe
   for (const range of ranges.slice(0, previewRangeLimit)) {
     const samples = readPreviewRows(sheet, range);
     previewTruncated ||= samples.truncated;
-    const prefix = contextRangeAddress(range);
+    const prefix = selectionAddress(range);
     const firstRow = samples.rows[0];
     const firstLine = firstRow ? prefix + '\n' + JSON.stringify(firstRow) : prefix;
     const firstBytes = utf8.encode(firstLine).byteLength + 2;
@@ -153,7 +145,7 @@ export function selectWorkbookContext(
     return;
   }
 
-  const addresses = target.ranges.map(contextRangeAddress);
+  const addresses = target.ranges.map(selectionAddress);
   const { preview, previewTruncated, excerpt } = encodePreview(sheet, target.ranges);
   return {
     selection: {

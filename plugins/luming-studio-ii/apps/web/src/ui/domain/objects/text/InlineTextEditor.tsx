@@ -81,14 +81,6 @@ function currentFormat(doc: DocumentText, selection: SelectionOffsets, caret: No
   };
 }
 
-function editorSelection(
-  editor: HTMLElement,
-  doc: DocumentText,
-  saved: SelectionOffsets | undefined,
-) {
-  return selectionOffsets(editor, doc) ?? saved ?? { start: 0, end: doc.length };
-}
-
 function insertPlainText(editor: HTMLElement, text: string, singleLine: boolean) {
   const document = editor.ownerDocument;
   const selection = document.getSelection();
@@ -164,36 +156,50 @@ export function InlineTextEditor({
     onChange(markdown);
   }
 
-  function handleSelectionChange() {
+  function currentSelection(useSaved = false) {
     const editor = root.current;
     if (!editor) {
       return;
     }
 
     const doc = readDocument(editor);
-    const selection = selectionOffsets(editor, doc);
-    if (!selection) {
+    const selected = selectionOffsets(editor, doc);
+    const selection =
+      selected ??
+      (useSaved ? (savedSelection.current ?? { start: 0, end: doc.length }) : undefined);
+
+    return selection && { editor, doc, selection };
+  }
+
+  function handleSelectionChange() {
+    const active = currentSelection();
+    if (!active) {
       return;
     }
+
+    const { editor, doc, selection } = active;
 
     savedSelection.current = selection;
     savedCaret.current = editor.ownerDocument.getSelection()?.anchorNode ?? null;
     onFormatStateChange?.(currentFormat(doc, selection, savedCaret.current));
   }
 
-  function mutate(change: (doc: DocumentText, selection: SelectionOffsets) => void) {
-    const editor = root.current;
-    if (!editor || disabled) {
-      return false;
-    }
-
-    const doc = readDocument(editor);
-    const selection = editorSelection(editor, doc, savedSelection.current);
-    change(doc, selection);
-    renderDocument(editor, doc.lines);
+  function applySnapshot(editor: HTMLDivElement, { lines, selection }: EditSnapshot) {
+    renderDocument(editor, lines);
     editor.focus({ preventScroll: true });
     restoreSelection(editor, selection);
     savedSelection.current = selection;
+  }
+
+  function mutate(change: (doc: DocumentText, selection: SelectionOffsets) => void) {
+    const active = !disabled && currentSelection(true);
+    if (!active) {
+      return false;
+    }
+
+    const { editor, doc, selection } = active;
+    change(doc, selection);
+    applySnapshot(editor, { lines: doc.lines, selection });
     publish();
     handleSelectionChange();
 
@@ -201,13 +207,12 @@ export function InlineTextEditor({
   }
 
   function requestLink() {
-    const editor = root.current;
-    if (!editor) {
+    const active = currentSelection(true);
+    if (!active) {
       return false;
     }
 
-    const doc = readDocument(editor);
-    const selection = editorSelection(editor, doc, savedSelection.current);
+    const { editor, doc, selection } = active;
     const link = selectedLink(doc, selection, savedCaret.current);
     if (link) {
       restoreSelection(editor, link.selection);
@@ -295,10 +300,7 @@ export function InlineTextEditor({
     focusOnMount();
 
     const doc = editor.ownerDocument;
-    function selectionChanged() {
-      observeSelection();
-    }
-
+    const selectionChanged = () => observeSelection();
     doc.addEventListener('selectionchange', selectionChanged);
 
     return () => doc.removeEventListener('selectionchange', selectionChanged);
@@ -351,10 +353,7 @@ export function InlineTextEditor({
       return;
     }
 
-    renderDocument(editor, snapshot.lines);
-    editor.focus({ preventScroll: true });
-    restoreSelection(editor, snapshot.selection);
-    savedSelection.current = snapshot.selection;
+    applySnapshot(editor, snapshot);
     lastValue.current = serialize(snapshot.lines, singleLine);
     onChange(lastValue.current);
     handleSelectionChange();
@@ -425,16 +424,12 @@ export function InlineTextEditor({
   }
 
   function handleListKey(event: KeyboardEvent<HTMLDivElement>, command: boolean) {
-    const editor = root.current;
-    if (!editor) {
+    const active = currentSelection();
+    if (!active) {
       return;
     }
 
-    const doc = readDocument(editor);
-    const selection = selectionOffsets(editor, doc);
-    if (!selection) {
-      return;
-    }
+    const { doc, selection } = active;
 
     const index = selectionLineIndex(doc, selection);
     const line = doc.lines[index];

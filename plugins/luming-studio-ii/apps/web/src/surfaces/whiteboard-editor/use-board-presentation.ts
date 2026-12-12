@@ -8,8 +8,7 @@ interface WatchingBoard {
 
 interface PresentationOptions {
   readonly objects: ReadonlyMap<string, { readonly kind: string }>;
-  readonly viewport: CanvasViewport;
-  readonly readViewport?: () => CanvasViewport;
+  readonly readViewport: () => CanvasViewport;
   readonly initialFocus?: { readonly id: string; readonly returnViewport?: CanvasViewport };
   readonly onRestore: (viewport: CanvasViewport) => void;
   readonly onFit: () => void;
@@ -33,7 +32,6 @@ function presentationScope(
 
 export function useBoardPresentation({
   objects,
-  viewport,
   readViewport,
   initialFocus,
   onRestore,
@@ -42,12 +40,12 @@ export function useBoardPresentation({
   findViewingTrigger,
 }: PresentationOptions) {
   const [watching, setWatching] = useState<WatchingBoard | undefined>(() =>
-    initialFocus && objects.has(initialFocus.id)
+    initialFocus
       ? {
           scope: presentationScope(
             objects,
             [initialFocus.id],
-            initialFocus.returnViewport ?? viewport,
+            initialFocus.returnViewport ?? readViewport(),
           ),
         }
       : undefined,
@@ -71,7 +69,7 @@ export function useBoardPresentation({
       return;
     }
 
-    const scope = presentationScope(objects, objectIds, readViewport?.() ?? viewport);
+    const scope = presentationScope(objects, objectIds, readViewport());
     setWatching({ scope, trigger });
     if (!scope.focusObjectId) {
       onFit();

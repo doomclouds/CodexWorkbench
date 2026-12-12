@@ -24,7 +24,7 @@ import {
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { loadBoardScene } from './artifact-read-data.js';
-import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import { type ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
 const coordinate = z.number().min(-10_000_000).max(10_000_000);
 const extent = z.number().positive().max(10_000_000);
@@ -96,8 +96,8 @@ function browserResult(boardId: string, input: ExportInput, plan?: ExportBoardBr
   });
 }
 
-async function getRevision(options: ModelToolOptions, boardId: string, signal: AbortSignal) {
-  const { scene } = await loadBoardScene(options, boardId, signal);
+async function getRevision(client: ModelRequest, boardId: string) {
+  const { scene } = await loadBoardScene(client, boardId);
 
   if (scene?.boardRevision === undefined || scene.boardId !== boardId) {
     throw new BridgeError('UNAVAILABLE', '无法确认该白板已保存的版本。');
@@ -107,33 +107,28 @@ async function getRevision(options: ModelToolOptions, boardId: string, signal: A
 }
 
 async function requestExport(
-  options: ModelToolOptions,
+  client: ModelRequest,
   input: ExportInput,
   boardId: string,
   scope: Scope,
   revision: bigint,
-  signal: AbortSignal,
 ): Promise<ExportResult> {
   const format = formats[input.format].wire;
   const { rect, scale } = input;
   const rectangle = rect && { x: rect.x, y: rect.y, width: rect.w, height: rect.h };
   const request = { boardId, scope, format, rectangle, scale };
   if (input.atRevision !== undefined) {
-    const result = await callModelRpc(
-      options,
+    const result = await client.rpc(
       BoardHistoryService.method.exportBoardVersion,
       { ...request, revision },
-      signal,
       panelMaximumResponseBytes,
     );
 
     return result.result;
   }
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     WhiteboardService.method.exportBoard,
     { ...request, expectedRevision: revision },
-    signal,
     panelMaximumResponseBytes,
   );
 
@@ -180,11 +175,7 @@ function pngMetadata(content: Uint8Array) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-async function deliver(
-  options: ModelToolOptions,
-  { boardId, input, revision, file }: ExportDelivery,
-  signal: AbortSignal,
-) {
+async function deliver(client: ModelRequest, { boardId, input, revision, file }: ExportDelivery) {
   const { filename, mimeType, content } = file;
   const format = formats[input.format];
   const validFilename = filename.endsWith(format.suffix) && !invalidFilename.test(filename);
@@ -192,12 +183,12 @@ async function deliver(
   if (file.revision !== revision || !validFilename || !validContent) {
     throw new BridgeError('UNAVAILABLE', '导出回执的文件或版次不匹配。');
   }
-  if (!options.writeExportFile) {
+  if (!client.options.writeExportFile) {
     throw new BridgeError('UNAVAILABLE', '当前宿主无法写出下载文件，请从 Studio 白板导出。');
   }
 
   const dimensions = input.format === 'png' && pngMetadata(content);
-  const downloadPath = await options.writeExportFile(filename, content, signal);
+  const downloadPath = await client.options.writeExportFile(filename, content, client.signal);
   const selected = input.ids || input.regionId || input.rect;
   const inline =
     input.format === 'png' &&
@@ -227,7 +218,7 @@ async function deliver(
   };
 }
 
-async function exportArtifact(options: ModelToolOptions, input: ExportInput, signal: AbortSignal) {
+async function exportArtifact(client: ModelRequest, input: ExportInput) {
   const boardId = modelBoardId(input);
   if (input.viewId) {
     return browserResult(boardId, input);
@@ -240,11 +231,11 @@ async function exportArtifact(options: ModelToolOptions, input: ExportInput, sig
 
   const revision =
     modelVersion(input.atRevision ?? input.expectedRevision) ??
-    (await getRevision(options, boardId, signal));
-  const result = await requestExport(options, input, boardId, scope, revision, signal);
+    (await getRevision(client, boardId));
+  const result = await requestExport(client, input, boardId, scope, revision);
   switch (result.case) {
     case 'file':
-      return deliver(options, { boardId, input, revision, file: result.value }, signal);
+      return deliver(client, { boardId, input, revision, file: result.value });
     case 'browserPng':
       return browserResult(boardId, input, result.value);
     case 'stale':
@@ -279,6 +270,6 @@ export function registerArtifactExportTool(server: McpServer, options: ModelTool
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, (input, signal) => exportArtifact(options, input, signal)),
+    modelTool(options, (input, client) => exportArtifact(client, input)),
   );
 }

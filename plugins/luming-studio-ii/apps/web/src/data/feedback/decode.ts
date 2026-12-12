@@ -221,64 +221,39 @@ function readStatus(status: FeedbackThreadStatus): FeedbackStatus {
 }
 
 export function readFeedbackMessage(value: WireMessage): FeedbackMessage {
-  const {
-    messageId,
-    authorActorId,
-    authorName,
-    authoredByViewer,
-    text,
-    createdAtMillis,
-    updatedAtMillis,
-    version,
-    canEdit,
-  } = value;
-
-  if (!messageId || !authorActorId) {
+  if (!value.messageId || !value.authorActorId) {
     throw new Error('备注服务缺少消息或作者标识。');
   }
 
   return {
-    id: messageId,
-    authorId: authorActorId,
-    authorName,
-    authoredByViewer,
-    text,
-    createdAt: dateMillis(createdAtMillis),
-    updatedAt: dateMillis(updatedAtMillis),
-    version,
-    canEdit,
+    id: value.messageId,
+    authorId: value.authorActorId,
+    authorName: value.authorName,
+    authoredByViewer: value.authoredByViewer,
+    text: value.text,
+    createdAt: dateMillis(value.createdAtMillis),
+    updatedAt: dateMillis(value.updatedAtMillis),
+    version: value.version,
+    canEdit: value.canEdit,
   };
 }
 
 export function readFeedbackThread(value: WireThread): FeedbackThread {
-  const {
-    threadId,
-    status,
-    anchor,
-    first,
-    version,
-    updatedAtMillis,
-    replyCount,
-    canResolve,
-    canDelete,
-    attachment,
-  } = value;
-
-  if (!threadId || !anchor || !first) {
+  if (!value.threadId || !value.anchor || !value.first) {
     throw new Error('备注服务未返回完整的讨论。');
   }
 
   return {
-    id: threadId,
-    status: readStatus(status),
-    anchor: readAnchor(anchor),
-    first: readFeedbackMessage(first),
-    version,
-    updatedAt: dateMillis(updatedAtMillis),
-    replyCount,
-    canResolve,
-    canDelete,
-    attachment: readAttachment(attachment),
+    id: value.threadId,
+    status: readStatus(value.status),
+    anchor: readAnchor(value.anchor),
+    first: readFeedbackMessage(value.first),
+    version: value.version,
+    updatedAt: dateMillis(value.updatedAtMillis),
+    replyCount: value.replyCount,
+    canResolve: value.canResolve,
+    canDelete: value.canDelete,
+    attachment: readAttachment(value.attachment),
   };
 }
 

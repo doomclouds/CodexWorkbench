@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
-  extractZip,
+  extractZipAfterManifest,
   stageCurrentArchive,
   writeBoardArchive,
 } from '../../../src/infrastructure/platform/archives/index.js';
@@ -71,7 +71,15 @@ test('writes a v4 state with retained history, shared rich text, geometry deltas
     expect(staged.title).toBe('Backup history');
     const exportDirectory = join(staged.archivePath, '..', 'inspect');
     await mkdir(exportDirectory);
-    const files = await extractZip(staged.archivePath, exportDirectory, () => maximumBytes);
+    const { files } = await extractZipAfterManifest(
+      staged.archivePath,
+      exportDirectory,
+      () => maximumBytes,
+      {
+        name: 'manifest.json',
+        read: ({ path }) => readFile(path, 'utf8'),
+      },
+    );
     const state = files.get(statePath);
     assert.ok(state);
     const lines = (await readFile(state.path, 'utf8')).trimEnd().split('\n');

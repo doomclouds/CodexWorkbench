@@ -22,22 +22,13 @@ import {
   readChartSeries,
   type ReadChartCell,
 } from './chart-range.js';
-import {
-  useWorkbookChartMotion,
-  type ChartPoint,
-  type WorkbookChartViewport,
-} from './workbook-chart-motion.js';
+import { useWorkbookChartMotion } from './workbook-chart-motion.js';
+import type { WorksheetGeometry, WorksheetPoint } from './worksheet-geometry.js';
 import './workbook-charts.css';
 
 const ChartPlot = lazy(() => import('./WorkbookChartPlot.js'));
 
 type UpdateCharts = (charts: readonly WorkbookChart[]) => void;
-type ChartPosition = WorkbookChart['position'];
-type ChartPositionResolver = (point: ChartPoint) => ChartPosition | undefined;
-interface ChartAnchor extends ChartPoint {
-  readonly visible?: boolean;
-}
-type ChartAnchorResolver = (position: ChartPosition) => ChartAnchor | undefined;
 
 const chartTypes = [
   { id: 'column', label: '柱状图' },
@@ -310,17 +301,15 @@ function WorkbookChartCard({
   onChange,
   onDelete,
   anchor,
-  viewport,
-  getPositionAt,
+  geometry,
   disabled,
 }: {
   readonly chart: WorkbookChart;
   readonly readCell: ReadChartCell;
   readonly onChange: (chart: WorkbookChart) => void;
   readonly onDelete: () => void;
-  readonly anchor: ChartPoint;
-  readonly viewport: WorkbookChartViewport;
-  readonly getPositionAt: ChartPositionResolver;
+  readonly anchor: WorksheetPoint;
+  readonly geometry: WorksheetGeometry;
   readonly disabled?: boolean | undefined;
 }) {
   const [editing, setEditing] = useState(false);
@@ -328,9 +317,8 @@ function WorkbookChartCard({
   const data = useMemo(() => readChartSeries(chart.source, readCell), [chart.source, readCell]);
   const motion = useWorkbookChartMotion({
     anchor,
-    viewport,
+    geometry,
     position: chart.position,
-    getPositionAt,
     disabled,
     onMove: (position) => onChange({ ...chart, position }),
   });
@@ -403,9 +391,7 @@ interface WorkbookChartLayerProps {
   readonly charts: readonly WorkbookChart[];
   readonly onChange: UpdateCharts;
   readonly readCell: ReadChartCell;
-  readonly viewport?: WorkbookChartViewport | undefined;
-  readonly getCellPosition?: ChartAnchorResolver | undefined;
-  readonly getPositionAt?: ChartPositionResolver | undefined;
+  readonly geometry: WorksheetGeometry | undefined;
   readonly disabled?: boolean | undefined;
 }
 
@@ -413,17 +399,14 @@ export function WorkbookChartLayer({
   charts,
   onChange,
   readCell,
-  viewport,
-  getCellPosition,
-  getPositionAt,
+  geometry,
   disabled,
 }: WorkbookChartLayerProps) {
-  const geometryAvailable = viewport && getCellPosition && getPositionAt;
-  if (!charts.length || !geometryAvailable) {
+  if (!charts.length || !geometry) {
     return null;
   }
 
-  const { left, top, width, height, scale = 1 } = viewport;
+  const { left, top, width, height, scale } = geometry.viewport;
   const style: CSSProperties & Record<'--workbook-chart-scale', number> = {
     left,
     top,
@@ -434,27 +417,26 @@ export function WorkbookChartLayer({
 
   return (
     <div className="workbook-chart-layer" style={style}>
-      {charts.flatMap((chart) => {
-        const anchor = getCellPosition(chart.position);
-        if (!anchor || anchor.visible === false) {
-          return [];
+      {charts.map((chart) => {
+        const anchor = geometry.getCellPosition(chart.position);
+        if (!anchor) {
+          return null;
         }
 
-        return [
+        return (
           <WorkbookChartCard
             key={chart.id}
             chart={chart}
             readCell={readCell}
             anchor={anchor}
-            viewport={viewport}
-            getPositionAt={getPositionAt}
+            geometry={geometry}
             disabled={disabled}
             onChange={(update) =>
               onChange(charts.map((item) => (item.id === chart.id ? update : item)))
             }
             onDelete={() => onChange(charts.filter((item) => item.id !== chart.id))}
-          />,
-        ];
+          />
+        );
       })}
     </div>
   );

@@ -11,7 +11,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { BridgeError, invalidArgument } from '../errors.js';
-import { callModelRpc, dataTool, type ModelToolOptions } from '../model-tool.js';
+import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
 
 import { artifactIdentifier } from '../artifact-tool-input.js';
 import { describePurpose, describeTag, workKindSchema, workKinds } from './project.js';
@@ -128,11 +128,10 @@ function describeWork({ item, trashedAtMillis }: CatalogWorkItem) {
 }
 
 async function fetchArtifacts(
-  options: ModelToolOptions,
+  client: ModelRequest,
   input: ArtifactListInput,
   pageSize: number,
   purposeLimit: number,
-  signal: AbortSignal,
 ) {
   const request = {
     query: input.query ?? '',
@@ -148,8 +147,7 @@ async function fetchArtifacts(
   const { tagFilter } = input;
   const includeExtraKinds = input.includeHtmlPages || input.includeDocuments;
   if (includeExtraKinds || scoped || input.kinds) {
-    const { items, nextCursor } = await callModelRpc(
-      options,
+    const { items, nextCursor } = await client.rpc(
       listWorks,
       {
         ...request,
@@ -168,20 +166,13 @@ async function fetchArtifacts(
             : tagFilter,
         kinds: catalogKinds(input, Boolean(scoped)),
       },
-      signal,
       maxResponseBytes,
     );
 
     return { artifacts: items.map(describeWork), nextCursor };
   }
   if (input.trashed) {
-    const { boards, nextCursor } = await callModelRpc(
-      options,
-      listTrashedBoards,
-      request,
-      signal,
-      maxResponseBytes,
-    );
+    const { boards, nextCursor } = await client.rpc(listTrashedBoards, request, maxResponseBytes);
 
     return {
       artifacts: boards.map(({ board, trashedAtMillis }) =>
@@ -191,13 +182,7 @@ async function fetchArtifacts(
     };
   }
 
-  const { boards, nextCursor } = await callModelRpc(
-    options,
-    listBoards,
-    request,
-    signal,
-    maxResponseBytes,
-  );
+  const { boards, nextCursor } = await client.rpc(listBoards, request, maxResponseBytes);
 
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
 }
@@ -220,30 +205,22 @@ function catalogKinds(
   ];
 }
 
-async function fetchFittingPage(
-  options: ModelToolOptions,
-  input: ArtifactListInput,
-  signal: AbortSignal,
-) {
+async function fetchFittingPage(client: ModelRequest, input: ArtifactListInput) {
   for (let size = input.pageSize ?? input.limit ?? defaultPageSize; ; size = Math.ceil(size / 2)) {
     try {
-      return await fetchArtifacts(options, input, size, maxPurposesPerWork, signal);
+      return await fetchArtifacts(client, input, size, maxPurposesPerWork);
     } catch (error) {
       if (!(error instanceof BridgeError) || error.code !== 'TOO_LARGE') {
         throw error;
       }
       if (size === 1) {
-        return fetchArtifacts(options, input, 1, previewPurposesPerWork, signal);
+        return fetchArtifacts(client, input, 1, previewPurposesPerWork);
       }
     }
   }
 }
 
-export async function listArtifacts(
-  options: ModelToolOptions,
-  input: ArtifactListInput,
-  signal: AbortSignal,
-) {
+export async function listArtifacts(client: ModelRequest, input: ArtifactListInput) {
   const { cursor, offset, pageSize, limit } = input;
   if (input.purposeIds && !input.projectId) {
     throw invalidArgument('按用途筛选时请指定用途所属的项目。');
@@ -264,7 +241,7 @@ export async function listArtifacts(
     throw invalidArgument('pageSize 与 limit 同时提供时必须相等。');
   }
 
-  const result = await fetchFittingPage(options, input, signal);
+  const result = await fetchFittingPage(client, input);
   if (cursor !== undefined) {
     return result;
   }
@@ -298,12 +275,10 @@ export function registerArtifactTagList(server: McpServer, options: ModelToolOpt
     },
     dataTool(
       options,
-      async ({ projectId, workKind, workId, pageSize = defaultPageSize, offset }, signal) => {
-        const { tags, nextOffset } = await callModelRpc(
-          options,
+      async ({ projectId, workKind, workId, pageSize = defaultPageSize, offset }, client) => {
+        const { tags, nextOffset } = await client.rpc(
           BoardCatalogService.method.listWorkTags,
           { projectId, workKind: workKinds[workKind], workId, pageSize, offset },
-          signal,
           maxResponseBytes,
         );
 

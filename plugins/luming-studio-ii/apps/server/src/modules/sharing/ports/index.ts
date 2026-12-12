@@ -11,13 +11,11 @@ import type {
 } from '../domain/index.js';
 
 export type {
-  BoardIdentity,
   BrowserSession,
   GuestRole,
   Invitation,
   ShareSettings,
   SharingMember,
-  SharingReceipt,
 } from '../domain/index.js';
 
 export interface StoredSharingReceipt {

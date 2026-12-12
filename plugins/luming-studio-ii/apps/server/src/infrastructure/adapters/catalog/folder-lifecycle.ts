@@ -2,8 +2,14 @@ import { CatalogLibraryError } from '../../../modules/catalog/domain/index.js';
 import type {
   DeletedCatalogFolder,
   FolderLifecycleRepository,
+  FolderDeleteResult,
 } from '../../../modules/catalog/ports/index.js';
-import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
+import {
+  commitChange,
+  type SqliteConnection,
+  type SqliteDatabase,
+  type SqliteRow,
+} from '../../platform/index.js';
 import {
   folderImpact,
   readFolderCounts,
@@ -219,27 +225,21 @@ export function createFolderLifecycleRepository(
       database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
     purgeFolder(actor, command) {
       validateCommand(command.commandId);
-      const { result, changed } = database.write((db) =>
+      return commitChange(database, onChanged, (db) =>
         purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readers),
       );
-
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
     },
     deleteFolder(actor, command, now) {
       validateCommand(command.commandId);
       const { recursive } = command;
       const signature = JSON.stringify([command.folderId, recursive, command.expectedVersion]);
-      let changed = false;
-      const result = database.write((db) => {
+      return commitChange<FolderDeleteResult>(database, onChanged, (db) => {
         const prior = batchById(db, actor, command.commandId);
         if (prior) {
           if (prior.signature !== signature) {
             differentFolderCommand();
           }
-          return readBatch(prior);
+          return { result: readBatch(prior), changed: false };
         }
 
         const purged = replayPurgedFolderDelete(
@@ -250,7 +250,7 @@ export function createFolderLifecycleRepository(
         );
 
         if (purged) {
-          return purged;
+          return { result: purged, changed: false };
         }
 
         if (
@@ -321,19 +321,12 @@ export function createFolderLifecycleRepository(
             moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, changeDocument);
           }
         }
-        changed = true;
-        return batch;
+        return { result: batch, changed: true };
       });
-
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
     },
     restoreFolder(actor, command, now) {
       validateCommand(command.commandId);
-      let changed = false;
-      const folder = database.write((db) => {
+      return commitChange(database, onChanged, (db) => {
         const row = batchById(db, actor, command.batchId);
         if (!row) {
           throw new CatalogLibraryError(404, '找不到这次文件夹删除记录。');
@@ -341,7 +334,7 @@ export function createFolderLifecycleRepository(
 
         const batch = readBatch(row);
         if (row.restore_command === command.commandId) {
-          return batch.folder;
+          return { result: batch.folder, changed: false };
         }
         if (row.restore_command !== null) {
           throw new CatalogLibraryError(409, '该文件夹已恢复。');
@@ -429,14 +422,9 @@ export function createFolderLifecycleRepository(
         db.prepare(
           'UPDATE catalog_folder_batches SET restore_command=? WHERE actor_id=? AND batch_id=?',
         ).run(command.commandId, actor, batch.batchId);
-        changed = true;
-        return batch.folder;
-      });
 
-      if (changed) {
-        onChanged?.();
-      }
-      return folder;
+        return { result: batch.folder, changed: true };
+      });
     },
     listDeletedFolders(actor, { projectId, pageSize, offset = 0 }, position) {
       return database.read((db) => {

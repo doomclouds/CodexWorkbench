@@ -1,5 +1,5 @@
 import {
-  canAdvanceVersion,
+  connectorAttachmentIds,
   type BoardChanges,
   type BoardEditDecision,
   type BoardEditRejected,
@@ -9,6 +9,7 @@ import {
   type PayloadRecord,
 } from '../domain/index.js';
 import type { BoardEditReader } from '../ports/index.js';
+import { nextObjectClock, samePayloadContent, sameReversalValue } from './reverse-board-fields.js';
 import { byObjectId, objectIds } from './object-index.js';
 
 type ObjectsById = ReadonlyMap<string, BoardObject>;
@@ -46,17 +47,13 @@ const maxRestoreObjects = 20000;
 const maxRestoreSelection = 500;
 const maxRestorePayloadBytes = 32n * 1024n * 1024n;
 
-function same(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
 function sameGeometry(left: BoardObject, right: BoardObject): boolean {
   return (
     left.kind === right.kind &&
     left.parentId === right.parentId &&
     left.groupId === right.groupId &&
-    same(left.geometry, right.geometry) &&
-    same(left.detail, right.detail)
+    sameReversalValue(left.geometry, right.geometry) &&
+    sameReversalValue(left.detail, right.detail)
   );
 }
 
@@ -137,13 +134,7 @@ function planScope(
 }
 
 function attachedIds(object: BoardObject): readonly string[] {
-  if (object.detail?.kind !== 'connector') {
-    return [];
-  }
-
-  return [object.detail.start, object.detail.end].flatMap(({ attachment }) =>
-    attachment ? [attachment.objectId] : [],
-  );
+  return object.detail?.kind === 'connector' ? connectorAttachmentIds(object.detail) : [];
 }
 
 function validParentChain(
@@ -228,7 +219,9 @@ function movedLockedAttachment(
   current: ObjectsById,
   next: ObjectsById,
 ): boolean {
-  return attachedIds(object).some((id) => !same(current.get(id)?.geometry, next.get(id)?.geometry));
+  return attachedIds(object).some(
+    (id) => !sameReversalValue(current.get(id)?.geometry, next.get(id)?.geometry),
+  );
 }
 
 function changesLockedLayout(
@@ -337,29 +330,16 @@ function lockedLayerMoved(
   return false;
 }
 
-function samePayload(left: PayloadRecord | undefined, right: PayloadRecord | undefined): boolean {
-  return left?.bodyKind === right?.bodyKind && same(left?.data, right?.data);
-}
-
 function changesLockedPayload(
   object: BoardObject,
   current: PayloadRecord | undefined,
   saved: PayloadRecord | undefined,
 ): boolean {
   if (object.kind === 'ink') {
-    return !samePayload(current, saved);
+    return !samePayloadContent(current, saved);
   }
 
-  return object.kind === 'image' && !same(current?.data.crop, saved?.data.crop);
-}
-
-function advanceVersion(revision: bigint, ...versions: readonly (bigint | undefined)[]) {
-  const latest = versions.reduce<bigint>(
-    (maximum, version) => (version !== undefined && version > maximum ? version : maximum),
-    revision,
-  );
-
-  return canAdvanceVersion(latest) ? latest + 1n : undefined;
+  return object.kind === 'image' && !sameReversalValue(current?.data.crop, saved?.data.crop);
 }
 
 function planRestoredPayload(
@@ -378,7 +358,7 @@ function planRestoredPayload(
   if (source.payloadVersion !== undefined && !saved) {
     return { kind: 'rejected', reason: 'versionUnavailable' };
   }
-  if (samePayload(current, saved)) {
+  if (samePayloadContent(current, saved)) {
     return { changed: false, version: previousVersion };
   }
 
@@ -390,7 +370,7 @@ function planRestoredPayload(
     return { changed: true };
   }
 
-  const version = advanceVersion(context.revision, previousVersion, saved.payloadVersion);
+  const version = nextObjectClock(context.revision, previousVersion, saved.payloadVersion);
 
   return version === undefined
     ? { kind: 'rejected', reason: 'invalidEdit' }
@@ -412,9 +392,9 @@ function restoredObject(
   const geometryChanged =
     !before ||
     !sameGeometry(before, source) ||
-    !same([before.locked, before.appearance], [source.locked, source.appearance]);
+    !sameReversalValue([before.locked, before.appearance], [source.locked, source.appearance]);
   const geometryVersion = geometryChanged
-    ? advanceVersion(context.revision, before?.geometryVersion, source.geometryVersion)
+    ? nextObjectClock(context.revision, before?.geometryVersion, source.geometryVersion)
     : before?.geometryVersion;
 
   if (geometryVersion === undefined) {
@@ -456,7 +436,7 @@ function collectRestoredChanges(
     kind: 'changes',
     ...delta,
     removedObjectIds,
-    order: same(previous, order) ? undefined : order,
+    order: sameReversalValue(previous, order) ? undefined : order,
   };
 }
 

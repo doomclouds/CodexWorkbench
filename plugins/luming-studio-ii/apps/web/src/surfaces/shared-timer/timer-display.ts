@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import type { BoardRoomSession, BoardRoomTimer } from '../../data/rooms/index.js';
 
 export type Digits = readonly [string, string];
@@ -49,22 +49,24 @@ export function adjustedIdleSeconds(seconds: number, direction: number) {
 }
 
 export function useTimerClock(session: BoardRoomSession, deadline: number | undefined) {
-  const [now, setNow] = useState(() => session.now());
+  const [, refresh] = useReducer((frame: number) => frame + 1, 0);
   useEffect(() => {
-    let stop: (() => void) | undefined;
+    if (deadline === undefined) {
+      return;
+    }
+
+    const finish = deadline + endGraceMs;
 
     function tick() {
-      const sampled = session.now();
-      setNow(sampled);
-      if (deadline !== undefined && sampled < deadline + endGraceMs) {
+      refresh();
+      if (session.now() < finish) {
         stop = session.schedule(tickMs, tick);
       }
     }
 
-    stop = session.schedule(0, tick);
-
-    return () => stop?.();
+    let stop = session.schedule(tickMs, tick);
+    return () => stop();
   }, [session, deadline]);
 
-  return now;
+  return session.now();
 }

@@ -187,50 +187,6 @@ function TimerDigits({
   );
 }
 
-function TimerEntry({ entry }: { readonly entry: ReturnType<typeof useTimerEntry> }) {
-  return (
-    <>
-      <TimerDigits digits={entry.digits} decorative />
-      <div className="whiteboard-board-timer__duration" role="group" aria-label="计时时长">
-        <DurationInput {...entry.input} />
-      </div>
-    </>
-  );
-}
-
-function TimerAdjusters({
-  canIncrease,
-  canDecrease,
-  onAdjust,
-}: {
-  readonly canIncrease: boolean;
-  readonly canDecrease: boolean;
-  readonly onAdjust: (direction: number) => void;
-}) {
-  return (
-    <div className="whiteboard-board-timer__adjust">
-      <button
-        type="button"
-        aria-label="增加一分钟"
-        title="增加一分钟"
-        disabled={!canIncrease}
-        onClick={() => onAdjust(1)}
-      >
-        <Plus size={19} />
-      </button>
-      <button
-        type="button"
-        aria-label="减少一分钟"
-        title="减少一分钟"
-        disabled={!canDecrease}
-        onClick={() => onAdjust(-1)}
-      >
-        <Minus size={19} />
-      </button>
-    </div>
-  );
-}
-
 export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -256,15 +212,6 @@ export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
   function close() {
     entry.discard();
     setOpen(false);
-  }
-
-  function handleToggle() {
-    if (open) {
-      close();
-      return;
-    }
-
-    setOpen(true);
   }
 
   function handleDismiss(reason: AnchoredPopoverCloseReason) {
@@ -310,38 +257,33 @@ export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
     setTimer({ kind: 'running', durationMs, deadline: stamp + pending });
   }
 
-  function handleAdjust(direction: number) {
-    entry.discard();
-    const stamp = Date.now();
+  function adjustment(stamp: number, direction: number) {
     const latest = phaseOf(timer, stamp);
     if (latest === 'running') {
-      const pending = remainingMs(timer, stamp) + direction * minute * milliseconds;
-      if (pending >= milliseconds && pending <= maxSeconds * milliseconds) {
-        update(stamp);
-        setTimer({ kind: 'running', durationMs: timer.durationMs, deadline: stamp + pending });
+      const remaining = remainingMs(timer, stamp) + direction * minute * milliseconds;
+      if (remaining >= milliseconds && remaining <= maxSeconds * milliseconds) {
+        return { kind: latest, deadline: stamp + remaining, durationMs: timer.durationMs };
       }
-      return;
     }
-    if (latest !== 'idle') {
-      return;
-    }
-
-    const value = adjustedIdleSeconds(seconds, direction);
-    if (value >= minute && value <= maxSeconds) {
-      setDuration(value);
+    if (latest === 'idle') {
+      const value = adjustedIdleSeconds(seconds, direction);
+      if (value >= minute && value <= maxSeconds) {
+        return { kind: latest, durationMs: value * milliseconds };
+      }
     }
   }
 
-  function canAdjust(direction: number) {
-    if (running) {
-      const pending = remainingMs(timer, now) + direction * minute * milliseconds;
+  function handleAdjust(direction: number) {
+    entry.discard();
+    const stamp = Date.now();
+    const next = adjustment(stamp, direction);
+    if (next) {
+      if (next.kind === 'running') {
+        update(stamp);
+      }
 
-      return pending >= milliseconds && pending <= maxSeconds * milliseconds;
+      setTimer(next);
     }
-
-    const value = adjustedIdleSeconds(seconds, direction);
-
-    return phase === 'idle' && value >= minute && value <= maxSeconds;
   }
 
   return (
@@ -354,7 +296,7 @@ export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         title={phase === 'idle' ? '计时器' : `计时器 ${digits.join(':')}`}
-        onClick={handleToggle}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <Timer size={19} />
       </button>
@@ -384,7 +326,16 @@ export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
             )}
             <div className="whiteboard-board-timer__face">
               {canEdit && !running && phase !== 'ended' ? (
-                <TimerEntry entry={entry} />
+                <>
+                  <TimerDigits digits={entry.digits} decorative />
+                  <div
+                    className="whiteboard-board-timer__duration"
+                    role="group"
+                    aria-label="计时时长"
+                  >
+                    <DurationInput {...entry.input} />
+                  </div>
+                </>
               ) : (
                 <output className="whiteboard-board-timer__display" aria-label="剩余时间">
                   <TimerDigits digits={digits} ended={phase === 'ended'} />
@@ -404,11 +355,26 @@ export function BoardTimer({ canEdit }: { readonly canEdit: boolean }) {
                     <RotateCcw size={21} />
                   </button>
                 ) : (
-                  <TimerAdjusters
-                    canIncrease={canAdjust(1)}
-                    canDecrease={canAdjust(-1)}
-                    onAdjust={handleAdjust}
-                  />
+                  <div className="whiteboard-board-timer__adjust">
+                    <button
+                      type="button"
+                      aria-label="增加一分钟"
+                      title="增加一分钟"
+                      disabled={!adjustment(now, 1)}
+                      onClick={() => handleAdjust(1)}
+                    >
+                      <Plus size={19} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="减少一分钟"
+                      title="减少一分钟"
+                      disabled={!adjustment(now, -1)}
+                      onClick={() => handleAdjust(-1)}
+                    >
+                      <Minus size={19} />
+                    </button>
+                  </div>
                 )}
               </div>
             )}

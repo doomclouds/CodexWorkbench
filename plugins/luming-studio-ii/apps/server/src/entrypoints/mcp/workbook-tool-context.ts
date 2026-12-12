@@ -8,7 +8,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { modelVersion } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, type ModelToolOptions } from './model-tool.js';
+import { type ModelRequest } from './model-tool.js';
 import { bounds } from './workbook-tool-address.js';
 
 export interface WorkbookContextInput {
@@ -96,27 +96,21 @@ async function sheetRecords(
   workbook: Workbook,
   sheet: WorkbookSheet,
   rect: AddressBounds,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
   const columns = sheet.columns.slice(rect.startColumn, rect.endColumn + 1);
   const records = rect.startRow === 0 ? [columns.map(({ name }) => csvField(name)).join(',')] : [];
   const firstDataRow = Math.max(1, rect.startRow);
   if (rect.endRow >= firstDataRow) {
-    const data = await callModelRpc(
-      options,
-      WorkbookService.method.readWorkbookRange,
-      {
-        workbookId: workbook.workbookId,
-        sheetId: sheet.sheetId,
-        revision: workbook.revision,
-        rowOffset: firstDataRow - 1,
-        rowLimit: rect.endRow - firstDataRow + 1,
-        columnOffset: rect.startColumn,
-        columnLimit: columns.length,
-      },
-      signal,
-    );
+    const data = await client.rpc(WorkbookService.method.readWorkbookRange, {
+      workbookId: workbook.workbookId,
+      sheetId: sheet.sheetId,
+      revision: workbook.revision,
+      rowOffset: firstDataRow - 1,
+      rowLimit: rect.endRow - firstDataRow + 1,
+      columnOffset: rect.startColumn,
+      columnLimit: columns.length,
+    });
 
     const matchedSheet = data.revision === workbook.revision && data.sheetId === sheet.sheetId;
     const matchedRange =
@@ -172,8 +166,7 @@ async function previewSheet(
   workbook: Workbook,
   sheet: WorkbookSheet,
   requested: AddressBounds | undefined,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
   const extent = sheetExtent(sheet, requested);
   if (extent.endRow < extent.startRow || extent.endColumn < extent.startColumn) {
@@ -183,7 +176,7 @@ async function previewSheet(
 
   const rect = capPreview(extent);
   try {
-    const rows = await sheetRecords(workbook, sheet, rect, options, signal);
+    const rows = await sheetRecords(workbook, sheet, rect, client);
     appendPreview(context, index, rect, extent, rows);
   } catch (error) {
     if (!(error instanceof BridgeError) || error.code !== 'TOO_LARGE') {
@@ -207,8 +200,7 @@ function addSummaries(context: WorkbookContext, sheets: readonly WorkbookSheet[]
 
 export async function readWorkbookContext(
   input: WorkbookContextInput,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ): Promise<WorkbookContext> {
   const { workbookId, revision, sheetId, address } = input;
   if (address !== undefined && sheetId === undefined) {
@@ -216,11 +208,9 @@ export async function readWorkbookContext(
   }
 
   const requested = address === undefined ? undefined : bounds(address);
-  const { workbook } = await callModelRpc(
-    options,
+  const { workbook } = await client.rpc(
     WorkbookService.method.getWorkbook,
     { workbookId, revision: modelVersion(revision) },
-    signal,
     maxWorkbookMetadata,
   );
 
@@ -251,7 +241,7 @@ export async function readWorkbookContext(
   for (const [index, sheet] of sheets
     .slice(0, Math.min(context.sheets.length, maxPreviewSheets))
     .entries()) {
-    await previewSheet(context, index, workbook, sheet, requested, options, signal);
+    await previewSheet(context, index, workbook, sheet, requested, client);
   }
 
   if (context.sheets.length < sheets.length || context.sheets.some((sheet) => sheet.truncated)) {

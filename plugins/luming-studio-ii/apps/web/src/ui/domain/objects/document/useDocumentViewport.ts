@@ -12,7 +12,7 @@ import { DocumentCanvasReadingPaper } from './document-presentation.js';
 import { blockText, flattenBlocks } from './model.js';
 
 const emptyPosition: ScrollRegionPosition = { left: 0, top: 0 };
-const nativeControl = '[contenteditable],input,textarea,select,button,a[href]';
+export const nativeControl = '[contenteditable],input,textarea,select,button,a[href]';
 
 function blockAt(root: HTMLElement, id: string) {
   const candidates = root.querySelectorAll<HTMLElement>('[data-document-read-block],[data-id]');
@@ -115,6 +115,7 @@ export function useDocumentViewport(
   openingEditor = false,
 ) {
   const body = useRef<HTMLDivElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
   const publishPaper = useContext(DocumentCanvasReadingPaper);
   const publishReadingPaper = focused ? publishPaper : undefined;
   const attachPaper = useCallback(
@@ -141,8 +142,9 @@ export function useDocumentViewport(
   const currentHeadingId =
     headings.find((heading) => heading.id === headingId)?.id ?? headings[0]?.id;
   const matches = useMemo(() => blockSearch(blocks, find), [blocks, find]);
-  const selected = matches.at(index % Math.max(1, matches.length));
-  const currentId = selected?.id;
+  const matchIndex = index % Math.max(1, matches.length);
+  const currentId = matches[matchIndex]?.id;
+  const matchingIds = useMemo(() => new Set(matches.map((block) => block.id)), [matches]);
   const expanded = mode !== 'inline';
   const selectedSource = nativeBlockRequest?.id;
   const sourceSequence = nativeBlockRequest?.sequence;
@@ -299,7 +301,9 @@ export function useDocumentViewport(
     find,
     matches,
     currentId,
-    matchIndex: index % Math.max(1, matches.length),
+    matchIndex,
+    matchingIds,
+    searchField,
     headings,
     currentHeadingId,
     handleScroll,

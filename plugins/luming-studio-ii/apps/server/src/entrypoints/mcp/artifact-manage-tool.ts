@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { studioId as id } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import {
-  callModelRpc,
+  ModelRequest,
   modelTool,
   modelToolFailure,
   success,
@@ -325,12 +325,10 @@ function reply(value: CatalogCommandReceipt | undefined, commandId: string) {
   }
 }
 
-async function readReceipt(options: ModelToolOptions, commandId: string, signal: AbortSignal) {
-  const { result } = await callModelRpc(
-    options,
+async function readReceipt(client: ModelRequest, commandId: string) {
+  const { result } = await client.rpc(
     routes.getCatalogCommandReceipt,
     { commandId },
-    signal,
     maximumCatalogResponse,
   );
 
@@ -397,16 +395,10 @@ function archiveReply(value: ArchiveImportReceipt | undefined, commandId: string
   }
 }
 
-async function readArchiveReceipt(
-  options: ModelToolOptions,
-  commandId: string,
-  signal: AbortSignal,
-) {
-  const { result } = await callModelRpc(
-    options,
+async function readArchiveReceipt(client: ModelRequest, commandId: string) {
+  const { result } = await client.rpc(
     BoardArchiveService.method.getArchiveImportReceipt,
     { commandId },
-    signal,
     maximumCatalogResponse,
   );
 
@@ -455,13 +447,8 @@ function writeFailure(
   return result;
 }
 
-async function importArchive(
-  options: ModelToolOptions,
-  input: Input,
-  commandId: string,
-  signal: AbortSignal,
-) {
-  if (!options.readArchiveFile) {
+async function importArchive(client: ModelRequest, input: Input, commandId: string) {
+  if (!client.options.readArchiveFile) {
     return failure('UNSUPPORTED', '当前模型入口没有本机备份读取权限。可通过工作台导入备份。');
   }
   if (!input.archivePath?.trim()) {
@@ -471,7 +458,7 @@ async function importArchive(
     throw invalidArgument('导入保留备份标题。可在导入后重命名。');
   }
 
-  const body = await options.readArchiveFile(input.archivePath, signal);
+  const body = await client.options.readArchiveFile(input.archivePath, client.signal);
   if (body.byteLength === 0) {
     throw invalidArgument('备份文件为空。');
   }
@@ -479,9 +466,9 @@ async function importArchive(
     throw tooLarge('白板备份超过 128 MiB。');
   }
 
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   try {
-    const response = await options.dispatch(
+    const response = await client.options.dispatch(
       {
         route: archiveImportRoute,
         method: 'POST',
@@ -489,13 +476,13 @@ async function importArchive(
         commandId,
         body,
       },
-      signal,
+      client.signal,
     );
     const { receipt } = await decodeArchiveReply(response);
 
     return archiveReply(receipt, commandId);
   } catch (error) {
-    return writeFailure(error, options, commandId, 'archive');
+    return writeFailure(error, client.options, commandId, 'archive');
   }
 }
 
@@ -517,13 +504,8 @@ function assetReference({ assetId, src, mediaType, byteLength }: BoardAssetRefer
   return { assetId, src, mediaType, byteLength };
 }
 
-async function importAsset(
-  options: ModelToolOptions,
-  input: Input,
-  boardId: string,
-  signal: AbortSignal,
-) {
-  if (!options.readAssetFile) {
+async function importAsset(client: ModelRequest, input: Input, boardId: string) {
+  if (!client.options.readAssetFile) {
     return failure('UNSUPPORTED', '当前模型入口没有本机媒体文件读取能力。可在白板中附加媒体。');
   }
   if (!input.assetPath?.trim()) {
@@ -531,7 +513,7 @@ async function importAsset(
   }
 
   const commandId = requireAlias(input.commandId, input.operationId, '稳定命令 ID');
-  const content = await options.readAssetFile(input.assetPath, signal);
+  const content = await client.options.readAssetFile(input.assetPath, client.signal);
   if (!content.byteLength) {
     throw invalidArgument('媒体文件为空。');
   }
@@ -540,11 +522,9 @@ async function importAsset(
   }
 
   try {
-    const { result } = await callModelRpc(
-      options,
+    const { result } = await client.rpc(
       BoardArchiveService.method.importBoardAsset,
       { boardId, commandId, content },
-      signal,
       maximumCatalogResponse,
     );
 
@@ -565,7 +545,7 @@ async function importAsset(
       commandId,
     });
   } catch (error) {
-    return writeFailure(error, options, commandId, 'asset');
+    return writeFailure(error, client.options, commandId, 'asset');
   }
 }
 
@@ -576,18 +556,11 @@ function assetDeleteUnknown(boardId: string, assetId: string) {
   });
 }
 
-async function deleteAsset(
-  options: ModelToolOptions,
-  boardId: string,
-  assetId: string,
-  signal: AbortSignal,
-) {
+async function deleteAsset(client: ModelRequest, boardId: string, assetId: string) {
   try {
-    const { result } = await callModelRpc(
-      options,
+    const { result } = await client.rpc(
       BoardArchiveService.method.deleteBoardAsset,
       { boardId, assetId },
-      signal,
       maximumCatalogResponse,
     );
 
@@ -600,7 +573,7 @@ async function deleteAsset(
 
     return assetDeleteUnknown(boardId, assetId);
   } catch (error) {
-    const result = modelToolFailure(error, options.onError);
+    const result = modelToolFailure(error, client.options.onError);
 
     return result.structuredContent.error.code === 'UNAVAILABLE'
       ? assetDeleteUnknown(boardId, assetId)
@@ -608,18 +581,16 @@ async function deleteAsset(
   }
 }
 
-async function manageAsset(options: ModelToolOptions, input: Input, signal: AbortSignal) {
+async function manageAsset(client: ModelRequest, input: Input) {
   const boardId = requireAlias(input.boardId, input.artifactId, '目标白板 ID');
   if (input.action === 'asset-import') {
-    return importAsset(options, input, boardId, signal);
+    return importAsset(client, input, boardId);
   }
 
   if (input.action === 'asset-list') {
-    const { assets, nextCursor } = await callModelRpc(
-      options,
+    const { assets, nextCursor } = await client.rpc(
       BoardArchiveService.method.listBoardAssets,
       { boardId, cursor: input.assetCursor, limit: input.assetLimit },
-      signal,
       maximumCatalogResponse,
     );
 
@@ -629,18 +600,15 @@ async function manageAsset(options: ModelToolOptions, input: Input, signal: Abor
     throw invalidArgument('请提供资产列表中的 assetId。');
   }
 
-  return deleteAsset(options, boardId, input.assetId, signal);
+  return deleteAsset(client, boardId, input.assetId);
 }
 
-async function catalogueWrite(
-  options: ModelToolOptions,
-  input: Input,
-  commandId: string,
-  signal: AbortSignal,
-) {
+async function catalogueWrite(client: ModelRequest, input: Input, commandId: string) {
   if (input.action === 'create') {
-    return callModelRpc(
-      { dispatch: options.dispatchCreateBoard ?? options.dispatch },
+    return new ModelRequest(
+      { dispatch: client.options.dispatchCreateBoard ?? client.options.dispatch },
+      client.signal,
+    ).rpc(
       routes.createBoard,
       {
         commandId,
@@ -651,16 +619,13 @@ async function catalogueWrite(
         purposeNames: input.purposeNames,
         tagIds: input.tagIds,
       },
-      signal,
       maximumCatalogResponse,
     );
   }
   if (input.action === 'purge') {
-    return callModelRpc(
-      options,
+    return client.rpc(
       routes.purgeBoards,
       { commandId, targets: purgeTargets(input) },
-      signal,
       maximumCatalogResponse,
     );
   }
@@ -671,11 +636,9 @@ async function catalogueWrite(
       throw invalidArgument('副本由目录生成标题。复制后可用返回的 entryVersion 重命名。');
     }
 
-    return callModelRpc(
-      options,
+    return client.rpc(
       routes.duplicateBoard,
       { commandId, sourceBoardId: boardId },
-      signal,
       maximumCatalogResponse,
     );
   }
@@ -686,10 +649,10 @@ async function catalogueWrite(
     operation: operation(input),
   };
 
-  return callModelRpc(options, routes.manageBoard, request, signal, maximumCatalogResponse);
+  return client.rpc(routes.manageBoard, request, maximumCatalogResponse);
 }
 
-async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortSignal) {
+async function moveBoard(client: ModelRequest, input: Input) {
   const boardId = requireAlias(input.boardId, input.artifactId, '目标白板 ID');
   const { folderId, projectId, hostRef } = input;
   if (projectId && hostRef) {
@@ -697,11 +660,9 @@ async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortS
   }
 
   try {
-    const moved = await callModelRpc(
-      options,
+    const moved = await client.rpc(
       routes.moveBoardToFolder,
       { boardId, folderId, projectId, hostRef },
-      signal,
       maximumCatalogResponse,
     );
 
@@ -723,7 +684,7 @@ async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortS
     }
 
     if (!(error instanceof BridgeError)) {
-      options.onError(error);
+      client.options.onError(error);
     }
 
     return failure('COMMIT_RESULT_UNKNOWN', '未确认白板移动结果，请先用 folder_list 核对归属。', {
@@ -732,35 +693,35 @@ async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortS
   }
 }
 
-async function manageArtifact(options: ModelToolOptions, input: Input, signal: AbortSignal) {
+async function manageArtifact(client: ModelRequest, input: Input) {
   validateFields(input);
   if (
     input.action === 'asset-import' ||
     input.action === 'asset-delete' ||
     input.action === 'asset-list'
   ) {
-    return manageAsset(options, input, signal);
+    return manageAsset(client, input);
   }
   if (input.action === 'move') {
-    return moveBoard(options, input, signal);
+    return moveBoard(client, input);
   }
 
   const commandId = requireAlias(input.commandId, input.operationId, '稳定命令 ID');
   if (input.action === 'receipt') {
     return input.receiptKind === 'archive'
-      ? readArchiveReceipt(options, commandId, signal)
-      : readReceipt(options, commandId, signal);
+      ? readArchiveReceipt(client, commandId)
+      : readReceipt(client, commandId);
   }
   if (input.action === 'import') {
-    return importArchive(options, input, commandId, signal);
+    return importArchive(client, input, commandId);
   }
 
   try {
-    const { receipt } = await catalogueWrite(options, input, commandId, signal);
+    const { receipt } = await catalogueWrite(client, input, commandId);
 
     return reply(receipt, commandId);
   } catch (error) {
-    return writeFailure(error, options, commandId, 'catalog');
+    return writeFailure(error, client.options, commandId, 'catalog');
   }
 }
 
@@ -780,6 +741,6 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
       },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, (input, signal) => manageArtifact(options, input, signal)),
+    modelTool(options, (input, client) => manageArtifact(client, input)),
   );
 }

@@ -140,13 +140,8 @@ function sheetTable(sheet: WorkbookSheet, append: Append) {
   const grid =
     visible.length > 1 ? ';--blank-grid:' + blankGrid(visible.map((column) => column.width)) : '';
   append(
-    '<div class="grid"><table style="--table-width:' +
-      width +
-      'px;width:var(--table-width)' +
-      grid +
-      '"><colgroup>' +
-      colgroup +
-      '</colgroup><thead>',
+    `<div class="grid"><table style="--table-width:${width}px;width:var(--table-width)${grid}">` +
+      `<colgroup>${colgroup}</colgroup><thead>`,
   );
   row(
     0,
@@ -187,18 +182,9 @@ export function exportWorkbookHtml(snapshot: WorkbookSnapshot): Uint8Array {
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
-      '<title>' +
-      title +
-      '</title><style>' +
-      stylesheet +
-      activeTabStyles +
-      '</style></head><body><header><h1>' +
-      title +
-      '</h1><p>保存版本 r' +
-      snapshot.revision +
-      '</p></header><nav aria-label="工作表">' +
-      tabs.join('') +
-      '</nav><main>',
+      `<title>${title}</title><style>${stylesheet}${activeTabStyles}</style></head>` +
+      `<body><header><h1>${title}</h1><p>保存版本 r${snapshot.revision}</p></header>` +
+      `<nav aria-label="工作表">${tabs.join('')}</nav><main>`,
   );
 
   for (const [index, sheet] of snapshot.sheets.entries()) {

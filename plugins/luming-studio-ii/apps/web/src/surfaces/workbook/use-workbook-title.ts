@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ManageWorkbookInput, Workbook, WorkbookService } from '../../data/workbooks/index.js';
 import type { WorkHeaderProps } from '../../ui/base/index.js';
-import { isWorkbookConflict } from './use-workbook-save.js';
+import { isWorkbookConflict, type SaveError } from './use-workbook-save.js';
 
 interface TitleDraft {
   readonly value: string;
@@ -18,19 +18,11 @@ interface TitleOptions {
 export function useWorkbookTitle({ workbook, service, createId, onSaved }: TitleOptions) {
   const [draft, setDraft] = useState<TitleDraft>();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<{
-    readonly message: string;
-    readonly conflict: boolean;
-  }>();
+  const [failure, setFailure] = useState<SaveError>();
   const active = useRef<AbortController | null>(null);
   const command = useRef<ManageWorkbookInput | null>(null);
 
-  useEffect(
-    () => () => {
-      active.current?.abort();
-    },
-    [],
-  );
+  useEffect(() => () => active.current?.abort(), []);
 
   function discard() {
     setDraft(undefined);

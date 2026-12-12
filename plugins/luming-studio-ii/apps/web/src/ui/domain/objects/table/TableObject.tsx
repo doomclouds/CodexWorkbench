@@ -8,21 +8,26 @@ import {
 } from 'react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 
-import type { AnchoredPopoverCloseReason } from '../../../base/index.js';
-import { InlineTextEditor } from '../text/index.js';
+import { AnchoredPopover, type AnchoredPopoverCloseReason } from '../../../base/index.js';
+import { InlineTextEditor, InlineTextLinkEditor } from '../text/index.js';
 import type { InlineTextEditorHandle, InlineTextFormat } from '../text/index.js';
 import type { TableObjectProps } from './contracts.js';
-import { TableColumns } from './table-columns.js';
 import { TableCellMenu, TableControls } from './table-controls.js';
 import type { TableMenu } from './table-controls.js';
 import { sameCell, TableGrid } from './table-grid.js';
-import { activeCellLink, TableLinkPopover, type CellLinkDraft } from './table-link.js';
 import { changeCell, clampCell, insertAxis, removeAxis, tabCell } from './table-model.js';
 import type { CellAddress, TableAxis } from './table-model.js';
 import { useTableColumnResize } from './useTableColumnResize.js';
 import { useTableSession } from './useTableSession.js';
 import './TableObject.css';
 
+interface CellLinkDraft {
+  readonly cell: CellAddress;
+  readonly anchor: HTMLTableCellElement;
+  readonly url: string;
+}
+
+const handleWidth = 8;
 const defaultFontSize = 17;
 const readableFontSize = 8;
 const primaryButton = 0;
@@ -72,7 +77,9 @@ function TableObjectSession(props: TableObjectProps) {
   const view = fullDetail ? 'full' : detail;
   const activeRow = active?.row;
   const activeColumn = active?.column;
-  const activeLink = activeCellLink(controls, active, linkDraft);
+  function activeLink() {
+    return controls && linkDraft && sameCell(active, linkDraft.cell) ? linkDraft : undefined;
+  }
 
   const focusSelectedCell = useEffectEvent(() => {
     if (!visibleMenu && !linkOpen.current) {
@@ -88,8 +95,7 @@ function TableObjectSession(props: TableObjectProps) {
   const hideUnavailableMenu = useEffectEvent(() => {
     if (!canEdit) {
       setMenu(null);
-      setLinkDraft(undefined);
-      linkOpen.current = false;
+      clearLink();
     }
   });
   useLayoutEffect(() => {
@@ -97,7 +103,7 @@ function TableObjectSession(props: TableObjectProps) {
   }, [canEdit]);
 
   const hideInactiveLink = useEffectEvent(() => {
-    if (linkDraft && !activeLink) {
+    if (linkDraft && !activeLink()) {
       clearLink();
     }
   });
@@ -108,8 +114,7 @@ function TableObjectSession(props: TableObjectProps) {
   function format(format: InlineTextFormat, url?: string) {
     const applied = editor.current?.format(format, url) ?? false;
     if (applied && format === 'link' && url !== undefined) {
-      linkOpen.current = false;
-      setLinkDraft(undefined);
+      clearLink();
     }
 
     return applied;
@@ -163,10 +168,9 @@ function TableObjectSession(props: TableObjectProps) {
   }
 
   function handleDismissLink(reason: AnchoredPopoverCloseReason) {
+    clearLink();
     if (reason === 'escape') {
-      handleCloseLink();
-    } else {
-      clearLink();
+      focus();
     }
   }
 
@@ -209,8 +213,7 @@ function TableObjectSession(props: TableObjectProps) {
       return;
     }
 
-    const position = axis === 'row' ? cell.row : cell.column;
-    const next = removeAxis(source, axis, position, locked);
+    const next = removeAxis(source, axis, cell[axis], locked);
     setMenu(null);
     session.commit(clampCell(cell, next), next);
   }
@@ -360,10 +363,6 @@ function TableObjectSession(props: TableObjectProps) {
     );
   }
 
-  function closeMenu() {
-    setMenu(null);
-  }
-
   function handleOverviewOpen(event: MouseEvent<HTMLDivElement>) {
     if (view === 'full' || event.button !== primaryButton) {
       return;
@@ -373,6 +372,13 @@ function TableObjectSession(props: TableObjectProps) {
     session.select({ row: 0, column: 0 });
   }
 
+  const actions = {
+    tableId: value.id,
+    model,
+    saving: session.saving,
+    onInsert: handleInsert,
+    onRemove: handleRemove,
+  };
   const frameStyle = {
     width: frameWidth(value.width, model.width, frameHeight, resizing),
     height: frameHeight,
@@ -381,15 +387,56 @@ function TableObjectSession(props: TableObjectProps) {
     '--studio-object-table-control-scale': 1 / scale,
     '--studio-object-table-control-gap': controlsGap / scale + 'px',
   };
-  const columnHandles = canResize && (detail === 'full' || resizing) && (
-    <TableColumns
-      model={model}
-      zoom={scale}
-      onStart={handleStartColumn}
-      onMove={columns.handleMove}
-      onEnd={handleFinishColumn}
-    />
-  );
+  function renderColumns() {
+    if (!canResize || (detail !== 'full' && !resizing)) {
+      return null;
+    }
+
+    let edge = 0;
+    return model.widths.map((width, column) => {
+      edge += width;
+      return (
+        <div
+          key={model.columnIds[column]}
+          role="separator"
+          aria-label={'调整第' + (column + 1) + '列宽度'}
+          aria-orientation="vertical"
+          className="studio-object-table-column-handle"
+          style={{ left: edge, width: handleWidth / scale }}
+          onPointerDown={(event) => handleStartColumn(event, column)}
+          onPointerMove={columns.handleMove}
+          onPointerUp={(event) => handleFinishColumn(event, false)}
+          onPointerCancel={(event) => handleFinishColumn(event, true)}
+          onLostPointerCapture={(event) => handleFinishColumn(event, true)}
+        />
+      );
+    });
+  }
+
+  function renderLink() {
+    const link = activeLink();
+    return (
+      link && (
+        <AnchoredPopover
+          open
+          anchor={link.anchor}
+          portalRoot={link.anchor.closest<HTMLElement>('.whiteboard-editor')}
+          label="文字链接"
+          onRequestClose={handleDismissLink}
+        >
+          <div className="studio-object-table-link" data-canvas-native="" data-canvas-controls="">
+            <InlineTextLinkEditor
+              initialUrl={link.url}
+              label="文字链接地址"
+              applyLabel="应用"
+              onApply={(url) => format('link', url)}
+              onClose={handleCloseLink}
+            />
+          </div>
+        </AnchoredPopover>
+      )
+    );
+  }
 
   return (
     <div
@@ -418,37 +465,24 @@ function TableObjectSession(props: TableObjectProps) {
             onCellMenu={handleMenuOpen}
           />
         </div>
-        {columnHandles}
+        {renderColumns()}
       </div>
       {controls && (
         <TableControls
-          tableId={value.id}
-          model={model}
+          {...actions}
           active={active}
-          saving={session.saving}
           error={session.error}
-          onInsert={handleInsert}
-          onRemove={handleRemove}
           onToggleHead={handleToggleHead}
           onRetry={() => session.commit(null)}
           onDiscard={session.discard}
         />
       )}
-      <TableLinkPopover
-        link={activeLink}
-        onApply={(url) => format('link', url)}
-        onClose={handleCloseLink}
-        onDismiss={handleDismissLink}
-      />
+      {renderLink()}
       {visibleMenu && (
         <TableCellMenu
-          tableId={value.id}
+          {...actions}
           menu={visibleMenu}
-          model={model}
-          saving={session.saving}
-          onInsert={handleInsert}
-          onRemove={handleRemove}
-          onClose={closeMenu}
+          onClose={() => setMenu(null)}
           onReturnFocus={focus}
         />
       )}

@@ -1,4 +1,6 @@
 import type {
+  BoardCommandIdentity,
+  WhiteboardAppearance,
   WhiteboardConnection,
   WhiteboardConnectorHead,
   WhiteboardGeometry,
@@ -116,12 +118,7 @@ export interface WhiteboardStyleTarget {
   readonly expectedPayloadVersion?: bigint;
 }
 
-export interface WhiteboardStylePatch {
-  readonly fill?: string;
-  readonly stroke?: string;
-  readonly strokeWidth?: number;
-  readonly dashed?: boolean;
-  readonly hollow?: boolean;
+export interface WhiteboardStylePatch extends Partial<WhiteboardAppearance> {
   readonly textColor?: string;
   readonly fontFamily?: string;
   readonly fontSize?: number;
@@ -220,12 +217,7 @@ export type EditBoardGeometryOperation =
       readonly delta: WhiteboardPoint;
     };
 
-interface BoardEditIdentity {
-  readonly boardId: string;
-  readonly commandId: string;
-}
-
-export interface EditBoardGeometryCommand extends BoardEditIdentity {
+export interface EditBoardGeometryCommand extends BoardCommandIdentity {
   readonly operation: EditBoardGeometryOperation;
 }
 
@@ -277,13 +269,13 @@ export type EditObjectContentOperation =
   | { readonly kind: 'link'; readonly value: WhiteboardLinkContent }
   | { readonly kind: 'crop'; readonly value: WhiteboardImageCropEdit };
 
-export interface EditObjectContentCommand extends BoardEditIdentity {
+export interface EditObjectContentCommand extends BoardCommandIdentity {
   readonly objectId: string;
   readonly expectedPayloadVersion: bigint;
   readonly edit: EditObjectContentOperation;
 }
 
-export interface AttachBoardImageCommand extends BoardEditIdentity {
+export interface AttachBoardImageCommand extends BoardCommandIdentity {
   readonly objectId: string;
   readonly displayName: string;
   readonly geometry: WhiteboardGeometry;
@@ -296,7 +288,7 @@ export interface AttachBoardVideoCommand extends AttachBoardImageCommand {
   readonly mediaType: BoardVideoType;
 }
 
-export interface UploadBoardDocumentImageCommand extends BoardEditIdentity {
+export interface UploadBoardDocumentImageCommand extends BoardCommandIdentity {
   readonly objectId: string;
   readonly content: Uint8Array;
 }
@@ -319,7 +311,7 @@ export type BoardEditRejection =
   | 'invalidVideo'
   | 'unknown';
 
-interface BoardEditApplied extends BoardEditIdentity {
+interface BoardEditApplied extends BoardCommandIdentity {
   readonly kind: 'applied';
   readonly revision: bigint;
   readonly customColors?: readonly string[];
@@ -330,21 +322,21 @@ interface BoardEditApplied extends BoardEditIdentity {
   readonly detailsExpired?: boolean;
 }
 
-interface BoardEditConflict extends BoardEditIdentity {
+interface BoardEditConflict extends BoardCommandIdentity {
   readonly kind: 'conflict';
   readonly revision?: bigint;
   readonly objects: readonly WhiteboardObject[];
   readonly payloads: readonly WhiteboardPayloadResult[];
 }
 
-interface BoardEditRejected extends BoardEditIdentity {
+interface BoardEditRejected extends BoardCommandIdentity {
   readonly kind: 'rejected';
   readonly reason: BoardEditRejection;
 }
 
 export type BoardEditReceipt = BoardEditApplied | BoardEditConflict | BoardEditRejected;
 
-export interface ReverseBoardEditCommand extends BoardEditIdentity {
+export interface ReverseBoardEditCommand extends BoardCommandIdentity {
   readonly source: { readonly kind: 'edit' | 'move'; readonly commandId: string };
 }
 

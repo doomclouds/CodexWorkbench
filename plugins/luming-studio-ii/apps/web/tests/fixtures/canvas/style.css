@@ -56,6 +56,38 @@ body {
   flex-wrap: wrap;
 }
 
+.canvas-fixture-actions button[aria-pressed] {
+  min-block-size: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--fixture-border);
+  border-radius: 0.375rem;
+  background: ButtonFace;
+  color: ButtonText;
+  font: inherit;
+  cursor: pointer;
+}
+
+.canvas-fixture-actions button[aria-pressed]:not(:disabled, :focus-visible):hover {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+
+.canvas-fixture-actions button[aria-pressed]:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.canvas-fixture-actions button[aria-pressed='true'] {
+  border-color: var(--fixture-accent);
+  background: var(--fixture-accent);
+  color: HighlightText;
+}
+
+.canvas-fixture-actions button[aria-pressed]:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .canvas-fixture-placement {
   display: flex;
   flex-wrap: wrap;

@@ -210,6 +210,31 @@ test('preserves both Agent avatars and colors in the header and roster while idl
   expect(headerColors()).toEqual([]);
 });
 
+test('expires Agent activity without waiting for another room update or redrawing for an expired record', () => {
+  const room = mockRoom();
+  const surface = mount(room);
+  const render = vi.fn<RoomPresenceSurfaceProps['render']>(({ participants }) => participants);
+  surface.render({ render });
+  const task = {
+    agentId: 'assistant',
+    taskId: 'scope',
+    generation: 'v1',
+    label: '核对流程',
+    phase: 'verifying',
+    areas: [],
+    expiresAtUnixMs: 100,
+  } as const;
+  room.update({ agentWorkspaces: [task] });
+  expect(fixture.host.querySelector('.room-agent-avatar')).not.toBeNull();
+  room.advance(100);
+  expect(fixture.host.querySelector('.room-agent-avatar')).not.toBeNull();
+  room.advance(500);
+  expect(fixture.host.querySelector('.room-agent-avatar')).toBeNull();
+  render.mockClear();
+  room.update({ agentWorkspaces: [] });
+  expect(render).not.toHaveBeenCalled();
+});
+
 test('publishes its own viewport, renders remote cursors and fits a larger remote view', () => {
   const room = mockRoom();
   const surface = mount(room);

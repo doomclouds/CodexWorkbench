@@ -20,7 +20,6 @@ export type {
   FeedbackOutcome,
   FeedbackPoint,
   FeedbackReceipt,
-  FeedbackRejected,
   FeedbackSelectionTarget,
   FeedbackRejectionReason,
   FeedbackStoredReceipt,

@@ -1,16 +1,18 @@
 import type { ResolvedConnection } from '../connectors/geometry.js';
-import { resolveConnection } from '../connectors/geometry.js';
+import { resolveConnection, translateConnection } from '../connectors/geometry.js';
 import type {
   CanvasEditIntent,
   CanvasGeometry,
+  CanvasGesturePreview,
   CanvasObject,
   CanvasObjectChange,
   CanvasObjectExtension,
   CanvasObjectKind,
   CanvasObjectRegistry,
+  CanvasPoint,
   CanvasRect,
 } from '../contracts.js';
-import { inkBounds } from '../ink/geometry.js';
+import { inkBounds, scaleInk } from '../ink/geometry.js';
 import { getObjectBounds, rectContainsRect, rectsIntersect } from '../viewport/index.js';
 
 interface SceneEntry {
@@ -314,9 +316,41 @@ export function isObjectLocked(index: SceneIndex, id: string): boolean {
   return false;
 }
 
+export function editableTarget(
+  index: SceneIndex,
+  pending: ReadonlyMap<string, CanvasObjectChange> | undefined,
+  id: string,
+  change?: CanvasObjectChange,
+) {
+  const object = index.get(id);
+  const stale = change && object?.version !== change.expectedVersion;
+  if (!object || pending?.has(id) || stale) {
+    return;
+  }
+
+  return isObjectLocked(index, id) ? undefined : object;
+}
+
 function applicableChange(index: SceneIndex, id: string, change?: CanvasObjectChange) {
-  if (!change || index.get(id)?.version !== change.expectedVersion || isObjectLocked(index, id)) {
-    return undefined;
+  return change && editableTarget(index, undefined, id, change) ? change : undefined;
+}
+
+export function changeGeometry(
+  change: CanvasObjectChange,
+  intent: { kind: CanvasGesturePreview['kind']; delta?: CanvasPoint },
+  index: SceneIndex,
+): CanvasObjectChange {
+  const object = index.get(change.id);
+  if (object?.kind === 'connector' && intent.kind === 'move') {
+    let delta = intent.delta;
+    if (!delta) {
+      const base = index.getEntry(change.id)?.projected.geometry ?? object.geometry;
+      delta = { x: change.geometry.x - base.x, y: change.geometry.y - base.y };
+    }
+    return { ...change, connection: translateConnection(object.connection, delta) };
+  }
+  if (object?.kind === 'ink' && intent.kind === 'resize') {
+    return { ...change, ink: scaleInk(object.ink, object.geometry, change.geometry) };
   }
 
   return change;

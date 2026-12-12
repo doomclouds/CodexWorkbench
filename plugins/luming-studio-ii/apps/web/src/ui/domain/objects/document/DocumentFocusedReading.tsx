@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Button } from '../../../base/index.js';
-import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
 import { documentIcons, DocumentOutlineSelect, DocumentReaderTools } from './DocumentToolbar.js';
 import { DocumentViewportHeading } from './document-presentation.js';
@@ -13,7 +12,6 @@ interface DocumentReadingLayoutProps {
   readonly onBack?: () => void;
   readonly closingDisabled: boolean;
   readonly viewport: ReturnType<typeof useDocumentViewport>;
-  readonly searchField: Ref<SearchFieldHandle>;
   readonly expanded: boolean;
   readonly interactive: boolean;
   readonly headingStyle?: CSSProperties;
@@ -34,7 +32,6 @@ function DocumentFocusedReading({
   onBack,
   closingDisabled,
   viewport,
-  searchField,
   heading,
   renderActions,
   comparison,
@@ -99,7 +96,7 @@ function DocumentFocusedReading({
           {heading}
         </div>
         <div className="studio-document-focused-find">
-          <DocumentReaderTools viewport={viewport} searchField={searchField} showOutline={false} />
+          <DocumentReaderTools viewport={viewport} showOutline={false} />
         </div>
         {renderActions(outline)}
       </header>
@@ -143,7 +140,6 @@ export function DocumentReadingLayout(props: DocumentReadingLayoutProps) {
 
   const {
     viewport,
-    searchField,
     expanded,
     interactive,
     headingStyle,
@@ -163,7 +159,7 @@ export function DocumentReadingLayout(props: DocumentReadingLayoutProps) {
       >
         {heading}
         {renderActions()}
-        {expanded && <DocumentReaderTools viewport={viewport} searchField={searchField} />}
+        {expanded && <DocumentReaderTools viewport={viewport} />}
       </DocumentViewportHeading>
       <div className="studio-document-body" inert={!interactive && !expanded}>
         {children}

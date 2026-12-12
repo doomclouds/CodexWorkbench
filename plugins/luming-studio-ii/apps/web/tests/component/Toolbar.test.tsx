@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { Button, Group, Select, TextField, Toolbar } from '../../src/ui/base/index.js';
+import { Button, Select, TextField, Toolbar } from '../../src/ui/base/index.js';
 import type { ToolbarProps } from '../../src/ui/base/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
@@ -305,13 +305,13 @@ describe('Toolbar', () => {
     expect(document.activeElement).toBe(action('下一项'));
   });
 
-  it('roves through a Group and leaves a nested Toolbar in charge of its own actions', () => {
+  it('roves through a group and leaves a nested Toolbar in charge of its own actions', () => {
     fixture.render(
       <Toolbar label="作品操作">
         <Button label="复制" onActivate={noop} />
-        <Group label="附加操作">
+        <div role="group" aria-label="附加操作">
           <Button label="重命名" onActivate={noop} />
-        </Group>
+        </div>
         <Toolbar label="缩放">
           <Button label="缩小" onActivate={noop} />
           <Button label="放大" onActivate={noop} />

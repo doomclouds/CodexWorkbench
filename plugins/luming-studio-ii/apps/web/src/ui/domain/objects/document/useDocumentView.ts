@@ -1,5 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useState } from 'react';
-import type { DocumentActivity } from './contracts.js';
+import type { DocumentActivity, DocumentObjectProps } from './contracts.js';
 import { useDocumentEditor } from './useDocumentEditor.js';
 
 interface DocumentView {
@@ -7,38 +7,36 @@ interface DocumentView {
   readonly focusBlockId?: string;
 }
 
-interface DocumentViewOptions {
-  readonly focused: boolean;
-  readonly readOnly: boolean;
-  readonly annotationActive?: boolean;
-  readonly composing: boolean;
-  readonly editRequest?: number;
-  readonly onOpen?: () => void;
-}
-
 function documentMode(
   mode: DocumentView['mode'],
-  { focused, readOnly, composing }: DocumentViewOptions,
+  { focusedReading, readOnly }: DocumentObjectProps,
+  composing: boolean,
 ): DocumentView['mode'] {
   const blockedEditor = mode === 'edit' && readOnly && !composing;
-  const focusedReader = focused && mode === 'inline';
+  const focusedReader = focusedReading && mode === 'inline';
 
   return focusedReader || blockedEditor ? 'read' : mode;
 }
 
-export function useDocumentView(options: DocumentViewOptions) {
-  const { focused, readOnly, annotationActive, editRequest, onOpen } = options;
+export function useDocumentView(props: DocumentObjectProps, composing: boolean) {
+  const {
+    focusedReading: focused = false,
+    readOnly,
+    annotationActive,
+    editRequest,
+    onOpenPresentation,
+  } = props;
   const [view, setView] = useState<DocumentView>({ mode: 'inline' });
   const [wasFocused, setWasFocused] = useState(focused);
   const [consumedEditRequest, setConsumedEditRequest] = useState<number>();
-  const mode = documentMode(view.mode, options);
+  const mode = documentMode(view.mode, props, composing);
   const loadingRequest = mode === 'edit' && !annotationActive ? view : undefined;
   const module = useDocumentEditor(loadingRequest);
   const editor = mode === 'edit' ? module.editor : undefined;
   const displayMode = mode === 'edit' && !editor ? 'read' : mode;
-  const hosted = Boolean(onOpen);
+  const hosted = Boolean(onOpenPresentation);
   const seekBoardFocus = hosted && mode !== 'inline' && !focused;
-  const requestBoardFocus = useEffectEvent(() => onOpen?.());
+  const requestBoardFocus = useEffectEvent(() => onOpenPresentation?.());
 
   if (wasFocused !== focused) {
     setWasFocused(focused);

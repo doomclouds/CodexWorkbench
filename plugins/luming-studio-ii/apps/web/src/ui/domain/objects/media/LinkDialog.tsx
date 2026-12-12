@@ -2,6 +2,7 @@ import { useRef, useState, type SubmitEvent } from 'react';
 import { Button, Dialog, StatusText, TextField } from '../../../base/index.js';
 import type { TextFieldHandle } from '../../../base/index.js';
 import { safeHttpLink } from './LinkObject.js';
+import { useDialogSave } from './useDialogSave.js';
 
 export interface LinkDraft {
   readonly title: string;
@@ -26,48 +27,15 @@ export function LinkDialog({
   onRestoreFocus,
 }: LinkDialogProps) {
   const [draft, setDraft] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, error, handleClose, submit } = useDialogSave(onClose, failure);
   const address = useRef<TextFieldHandle>(null);
-  const saving = useRef(false);
   const href = safeHttpLink(draft.href);
-
-  function showFailure(cause: unknown) {
-    setError(cause instanceof Error && cause.message ? cause.message : failure);
-  }
-
-  async function submit() {
-    if (saving.current || !href || readOnly) {
-      return;
-    }
-
-    saving.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const saved = await onSave({ title: draft.title.trim() || new URL(href).hostname, href });
-      if (saved === false) {
-        setError(failure);
-      } else {
-        onClose();
-      }
-    } catch (cause) {
-      showFailure(cause);
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
-  }
-
-  function handleClose() {
-    if (!saving.current) {
-      onClose();
-    }
-  }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    submit().catch(showFailure);
+    if (href && !readOnly) {
+      submit(() => onSave({ title: draft.title.trim() || new URL(href).hostname, href }));
+    }
   }
 
   return (

@@ -8,7 +8,7 @@ import { crc32, createInflateRaw } from 'node:zlib';
 
 export const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
-export const MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
+const MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
 export const MAX_ARCHIVE_ENTRIES = 5_000;
 
 const CENTRAL_END_LENGTH = 22;
@@ -52,7 +52,7 @@ export interface ExtractedZipEntry {
   readonly size: number;
 }
 
-export type ZipEntryLimit = (name: string) => number | undefined;
+type ZipEntryLimit = (name: string) => number | undefined;
 
 interface ZipManifestReader<T> {
   readonly name: string;
@@ -371,23 +371,6 @@ async function extractEntries(
   }
 
   return files;
-}
-
-export async function extractZip(
-  archive: string,
-  directory: string,
-  limitForName: ZipEntryLimit,
-): Promise<ReadonlyMap<string, ExtractedZipEntry>> {
-  try {
-    const entries = await readEntries(archive, limitForName);
-    return await extractEntries(archive, directory, entries);
-  } catch (error) {
-    if (error instanceof ZipExtractionError) {
-      throw error;
-    }
-
-    throw invalidZip(undefined, { cause: error });
-  }
 }
 
 export async function extractZipAfterManifest<T>(

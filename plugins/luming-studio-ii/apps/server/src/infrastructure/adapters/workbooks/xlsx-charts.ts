@@ -26,12 +26,6 @@ interface ChartSeries {
   readonly valuesReference: string;
 }
 
-interface WorkbookChartFile {
-  readonly chart: WorkbookChart;
-  readonly sheet: WorkbookSheet;
-  readonly file: string;
-}
-
 function scalar(cell: WorkbookCell | undefined): Scalar {
   return cell && typeof cell === 'object' ? cell.value : (cell ?? null);
 }
@@ -83,163 +77,111 @@ function getChartSeries({ source, type }: WorkbookChart, sheet: WorkbookSheet): 
   return result;
 }
 
-function stringPoints(labels: readonly string[]) {
-  return (
-    '<c:ptCount val="' +
-    String(labels.length) +
-    '"/>' +
-    labels
-      .map(
-        (label, index) =>
-          '<c:pt idx="' + String(index) + '"><c:v>' + spreadsheetString(label) + '</c:v></c:pt>',
-      )
-      .join('')
-  );
+function points<T>(values: readonly T[], format: (value: T) => string | undefined) {
+  const items = values.map((value, index) => {
+    const text = format(value);
+    return text === undefined ? '' : `<c:pt idx="${index}"><c:v>${text}</c:v></c:pt>`;
+  });
+
+  return `<c:ptCount val="${values.length}"/>${items.join('')}`;
 }
 
-function stringReference(reference: string, labels: readonly string[]) {
-  return (
-    '<c:strRef><c:f>' +
-    reference +
-    '</c:f><c:strCache>' +
-    stringPoints(labels) +
-    '</c:strCache></c:strRef>'
-  );
+function stringReference(reference: string | undefined, labels: readonly string[]) {
+  const cache = points(labels, spreadsheetString);
+  if (!reference) {
+    return `<c:strLit>${cache}</c:strLit>`;
+  }
+
+  return `<c:strRef><c:f>${reference}</c:f><c:strCache>${cache}</c:strCache></c:strRef>`;
 }
 
 function numberReference(reference: string, values: readonly Scalar[]) {
-  const cached = values
-    .map((value, index) => {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        return '<c:pt idx="' + String(index) + '"><c:v>' + String(value) + '</c:v></c:pt>';
-      }
-
-      return '';
-    })
-    .join('');
-
   return (
-    '<c:numRef><c:f>' +
-    reference +
-    '</c:f><c:numCache><c:formatCode>General</c:formatCode>' +
-    '<c:ptCount val="' +
-    String(values.length) +
-    '"/>' +
-    cached +
+    `<c:numRef><c:f>${reference}</c:f><c:numCache>` +
+    '<c:formatCode>General</c:formatCode>' +
+    points(values, (value) =>
+      typeof value === 'number' && Number.isFinite(value) ? String(value) : undefined,
+    ) +
     '</c:numCache></c:numRef>'
   );
 }
 
 function chartFill(color: string) {
-  return '<a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill>';
+  return `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`;
 }
 
 function seriesStyle(type: ChartType, index: number, segments: number) {
-  const color = seriesColors[index % seriesColors.length]!;
-  if (type === 'line') {
-    return (
-      '<c:spPr><a:ln w="25400">' +
-      chartFill(color) +
-      '</a:ln></c:spPr>' +
-      '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' +
-      chartFill(color) +
-      '</c:spPr></c:marker>'
-    );
-  }
   if (type === 'pie') {
-    return Array.from(
-      { length: Math.min(segments, seriesColors.length) },
-      (_, point) =>
-        '<c:dPt><c:idx val="' +
-        String(point) +
-        '"/><c:spPr>' +
-        chartFill(seriesColors[point]!) +
-        '</c:spPr></c:dPt>',
-    ).join('');
+    return seriesColors
+      .slice(0, segments)
+      .map(
+        (color, point) =>
+          `<c:dPt><c:idx val="${point}"/><c:spPr>${chartFill(color)}</c:spPr></c:dPt>`,
+      )
+      .join('');
   }
 
-  return '<c:spPr>' + chartFill(color) + '</c:spPr>';
+  const fill = chartFill(seriesColors[index % seriesColors.length]!);
+  const shape = `<c:spPr>${fill}</c:spPr>`;
+  if (type === 'line') {
+    return (
+      `<c:spPr><a:ln w="25400">${fill}</a:ln></c:spPr>` +
+      `<c:marker><c:symbol val="circle"/><c:size val="5"/>${shape}</c:marker>`
+    );
+  }
+
+  return shape;
 }
 
 function seriesXml(series: ChartSeries, type: ChartType, index: number) {
-  const labels = series.categoryReference
-    ? stringReference(series.categoryReference, series.categories)
-    : '<c:strLit>' + stringPoints(series.categories) + '</c:strLit>';
+  const title = stringReference(series.titleReference, [series.title]);
+  const labels = stringReference(series.categoryReference, series.categories);
   const values = numberReference(series.valuesReference, series.values);
 
   return (
-    '<c:ser><c:idx val="' +
-    String(index) +
-    '"/><c:order val="' +
-    String(index) +
-    '"/><c:tx>' +
-    stringReference(series.titleReference, [series.title]) +
-    '</c:tx>' +
+    `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx>${title}</c:tx>` +
     seriesStyle(type, index, series.values.length) +
-    '<c:cat>' +
-    labels +
-    '</c:cat><c:val>' +
-    values +
-    '</c:val></c:ser>'
+    `<c:cat>${labels}</c:cat><c:val>${values}</c:val></c:ser>`
   );
 }
 
-function axisPrefix(id: string, side: string) {
+function axis(id: string, position: string, crossId: string, grid = '') {
   return (
-    '<c:axId val="' +
-    id +
-    '"/><c:scaling><c:orientation val="minMax"/></c:scaling>' +
-    '<c:delete val="0"/><c:axPos val="' +
-    side +
-    '"/>'
+    `<c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+    `<c:delete val="0"/><c:axPos val="${position}"/>${grid}` +
+    `<c:tickLblPos val="nextTo"/><c:crossAx val="${crossId}"/><c:crosses val="autoZero"/>`
   );
 }
 
 function axesXml(type: ChartType) {
   const horizontal = type === 'bar';
+  const grid = '<c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/>';
   return (
     '<c:catAx>' +
-    axisPrefix(categoryAxis, horizontal ? 'l' : 'b') +
-    '<c:tickLblPos val="nextTo"/><c:crossAx val="' +
-    valueAxis +
-    '"/><c:crosses val="autoZero"/>' +
+    axis(categoryAxis, horizontal ? 'l' : 'b', valueAxis) +
     '<c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>' +
     '<c:valAx>' +
-    axisPrefix(valueAxis, horizontal ? 'b' : 'l') +
-    '<c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/>' +
-    '<c:tickLblPos val="nextTo"/><c:crossAx val="' +
-    categoryAxis +
-    '"/><c:crosses val="autoZero"/>' +
+    axis(valueAxis, horizontal ? 'b' : 'l', categoryAxis, grid) +
     '<c:crossBetween val="between"/></c:valAx>'
   );
 }
 
 function chartPlot(type: ChartType, content: string) {
-  const ids = '<c:axId val="' + categoryAxis + '"/><c:axId val="' + valueAxis + '"/>';
   if (type === 'pie') {
-    return '<c:pieChart><c:varyColors val="1"/>' + content + '</c:pieChart>';
-  }
-  if (type === 'line') {
-    return (
-      '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>' +
-      content +
-      '<c:marker val="1"/>' +
-      ids +
-      '</c:lineChart>' +
-      axesXml(type)
-    );
+    return `<c:pieChart><c:varyColors val="1"/>${content}</c:pieChart>`;
   }
 
+  const line = type === 'line';
+  const chart = line ? 'lineChart' : 'barChart';
   const direction = type === 'column' ? 'col' : 'bar';
+  const grouping = line
+    ? '<c:grouping val="standard"/>'
+    : `<c:barDir val="${direction}"/><c:grouping val="clustered"/>`;
+  const style = line ? '<c:marker val="1"/>' : '<c:gapWidth val="90"/>';
+
   return (
-    '<c:barChart><c:barDir val="' +
-    direction +
-    '"/><c:grouping val="clustered"/>' +
-    '<c:varyColors val="0"/>' +
-    content +
-    '<c:gapWidth val="90"/>' +
-    ids +
-    '</c:barChart>' +
+    `<c:${chart}>${grouping}<c:varyColors val="0"/>${content}${style}` +
+    `<c:axId val="${categoryAxis}"/><c:axId val="${valueAxis}"/></c:${chart}>` +
     axesXml(type)
   );
 }
@@ -262,13 +204,8 @@ function chartXml(chart: WorkbookChart, sheet: WorkbookSheet) {
 
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<c:chartSpace xmlns:c="' +
-    chartNamespace +
-    '" xmlns:a="' +
-    drawNamespace +
-    '" xmlns:r="' +
-    relationships +
-    '"><c:lang val="zh-CN"/><c:chart>' +
+    `<c:chartSpace xmlns:c="${chartNamespace}" xmlns:a="${drawNamespace}" xmlns:r="${relationships}">` +
+    '<c:lang val="zh-CN"/><c:chart>' +
     chartTitle(chart.title) +
     '<c:plotArea><c:layout/>' +
     chartPlot(chart.type, content) +
@@ -279,45 +216,32 @@ function chartXml(chart: WorkbookChart, sheet: WorkbookSheet) {
   );
 }
 
+const chartNamespaces = `xmlns:c="${chartNamespace}" xmlns:r="${relationships}"`;
+
 function chartAnchor({ title, position }: WorkbookChart, index: number) {
-  const id = String(index + 1);
+  const id = index + 1;
   const columnOffset = Math.round((position.offsetX ?? 0) * emuPerPixel);
   const rowOffset = Math.round((position.offsetY ?? 0) * emuPerPixel);
   return (
-    '<xdr:oneCellAnchor><xdr:from><xdr:col>' +
-    String(position.column) +
-    '</xdr:col><xdr:colOff>' +
-    String(columnOffset) +
-    '</xdr:colOff><xdr:row>' +
-    String(position.row) +
-    '</xdr:row><xdr:rowOff>' +
-    String(rowOffset) +
-    '</xdr:rowOff></xdr:from><xdr:ext cx="3429000" cy="2333625"/>' +
-    '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' +
-    id +
-    '" name="' +
-    spreadsheetString(title) +
-    '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>' +
+    '<xdr:oneCellAnchor><xdr:from>' +
+    `<xdr:col>${position.column}</xdr:col><xdr:colOff>${columnOffset}</xdr:colOff>` +
+    `<xdr:row>${position.row}</xdr:row><xdr:rowOff>${rowOffset}</xdr:rowOff>` +
+    '</xdr:from><xdr:ext cx="3429000" cy="2333625"/>' +
+    '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>' +
+    `<xdr:cNvPr id="${id}" name="${spreadsheetString(title)}"/>` +
+    '<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>' +
     '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>' +
-    '<a:graphicData uri="' +
-    chartNamespace +
-    '"><c:chart xmlns:c="' +
-    chartNamespace +
-    '" xmlns:r="' +
-    relationships +
-    '" r:id="rId' +
-    id +
-    '"/></a:graphicData></a:graphic>' +
-    '</xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>'
+    `<a:graphicData uri="${chartNamespace}"><c:chart ${chartNamespaces} r:id="rId${id}"/>` +
+    '</a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>'
   );
 }
 
 export function nativeCharts(sheets: readonly WorkbookSheet[]) {
   const bySheet = sheets.map((sheet, sheetIndex) =>
-    (sheet.charts ?? []).map((chart, index): WorkbookChartFile => ({
+    (sheet.charts ?? []).map((chart, index) => ({
       chart,
       sheet,
-      file: 'chart' + String(sheetIndex + 1) + '_' + String(index + 1) + '.xml',
+      file: `chart${sheetIndex + 1}_${index + 1}.xml`,
     })),
   );
   const all = bySheet.flat();
@@ -337,13 +261,7 @@ export function nativeCharts(sheets: readonly WorkbookSheet[]) {
       return (bySheet[sheetIndex] ?? [])
         .map(
           ({ file }, index) =>
-            '<Relationship Id="rId' +
-            String(index + 1) +
-            '" Type="' +
-            relationships +
-            '/chart" Target="../charts/' +
-            file +
-            '"/>',
+            `<Relationship Id="rId${index + 1}" Type="${relationships}/chart" Target="../charts/${file}"/>`,
         )
         .join('');
     },

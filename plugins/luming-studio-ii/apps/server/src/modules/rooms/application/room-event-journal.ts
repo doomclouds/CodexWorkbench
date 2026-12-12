@@ -1,9 +1,6 @@
 import type { RoomEvent } from '../domain/index.js';
 
-export interface RoomEventCursor {
-  readonly roomInstanceId: string;
-  readonly sequence: bigint;
-}
+export type RoomEventCursor = Pick<RoomEvent, 'roomInstanceId' | 'sequence'>;
 
 const maxReplayEvents = 32;
 const maxReplayContentBytes = 256 * 1024;

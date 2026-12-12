@@ -7,17 +7,6 @@ import {
 } from '../../data/documents/index.js';
 import { Button, Dialog } from '../../ui/base/index.js';
 
-export type InsertType =
-  | 'heading-1'
-  | 'heading-2'
-  | 'heading-3'
-  | 'text'
-  | 'table'
-  | 'figure'
-  | 'image'
-  | 'reference'
-  | 'task';
-
 type ImageRead = Pick<Extract<DocumentBlock, { readonly kind: 'image' }>, 'base64' | 'mimeType'>;
 export type ReadDocumentImage = (file: File) => Promise<ImageRead>;
 type InsertDetails = 'figure' | 'image' | 'reference';
@@ -30,7 +19,7 @@ interface DialogProps {
   readonly onClose: () => void;
 }
 
-const labels: Record<InsertType, string> = {
+const labels = {
   text: '正文',
   'heading-1': '一级标题',
   'heading-2': '二级标题',
@@ -41,6 +30,8 @@ const labels: Record<InsertType, string> = {
   reference: '来源引用',
   task: '实施任务',
 };
+
+export type InsertType = keyof typeof labels;
 
 function makeBlock(kind: Exclude<InsertType, InsertDetails>, id: string): DocumentBlock {
   switch (kind) {
@@ -94,6 +85,22 @@ function referenceSource(data: FormData, kind: DocumentSource['kind']): Document
   }
 }
 
+const referenceInputs = {
+  workbook: [
+    ['workbookId', '工作簿 ID'],
+    ['sheetId', '工作表 ID'],
+    ['address', '单元格范围', 'A1:C4'],
+  ],
+  whiteboard: [
+    ['boardId', '白板 ID'],
+    ['regionId', '分区 ID'],
+  ],
+  html: [
+    ['pageId', '页面 ID'],
+    ['selector', '元素选择器'],
+  ],
+} as const;
+
 function ReferenceFields({
   sourceKind,
   onKind,
@@ -122,49 +129,17 @@ function ReferenceFields({
         保存版次
         <input name="revision" inputMode="numeric" pattern="[0-9]+" required />
       </label>
-      {sourceKind === 'workbook' && (
-        <>
-          <label>
-            工作簿 ID
-            <input name="workbookId" required />
-          </label>
-          <label>
-            工作表 ID
-            <input name="sheetId" required />
-          </label>
-          <label>
-            单元格范围
-            <input name="address" placeholder="A1:C4" required />
-          </label>
-        </>
-      )}
-      {sourceKind === 'whiteboard' && (
-        <>
-          <label>
-            白板 ID
-            <input name="boardId" required />
-          </label>
-          <label>
-            分区 ID
-            <input name="regionId" required />
-          </label>
-        </>
-      )}
+      {referenceInputs[sourceKind].map(([name, label, placeholder]) => (
+        <label key={name}>
+          {label}
+          <input name={name} placeholder={placeholder} required />
+        </label>
+      ))}
       {sourceKind === 'html' && (
-        <>
-          <label>
-            页面 ID
-            <input name="pageId" required />
-          </label>
-          <label>
-            元素选择器
-            <input name="selector" required />
-          </label>
-          <label>
-            复现步骤
-            <textarea name="reproduction" />
-          </label>
-        </>
+        <label>
+          复现步骤
+          <textarea name="reproduction" />
+        </label>
       )}
     </>
   );

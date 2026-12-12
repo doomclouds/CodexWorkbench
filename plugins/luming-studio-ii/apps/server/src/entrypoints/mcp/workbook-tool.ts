@@ -17,7 +17,12 @@ import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  dataTool,
+  parseOperation,
+  type ModelToolOptions,
+} from './model-tool.js';
 import { bounds, workbookAddress } from './workbook-tool-address.js';
 import { batchMessage, workbookBatchEdits } from './workbook-tool-batch.js';
 import { sheetPresentation } from './workbook-tool-presentation.js';
@@ -212,10 +217,9 @@ const findScopes = {
 type RangeInput = Extract<ReadInput, { action: 'range' }>;
 type FindInput = Extract<ReadInput, { action: 'find' }>;
 
-async function findWorkbook(input: FindInput, options: ModelToolOptions, signal: AbortSignal) {
+async function findWorkbook(input: FindInput, client: ModelRequest) {
   const { address, revision, matchIn, ...query } = input;
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     WorkbookService.method.findWorkbookCells,
     {
       ...query,
@@ -223,7 +227,6 @@ async function findWorkbook(input: FindInput, options: ModelToolOptions, signal:
       range: address === undefined ? undefined : bounds(address),
       matchIn: findScopes[matchIn ?? 'value'],
     },
-    signal,
     findResponseBytes,
   );
 
@@ -241,21 +244,14 @@ async function findWorkbook(input: FindInput, options: ModelToolOptions, signal:
   };
 }
 
-async function readAddress(
-  input: RangeInput,
-  address: string,
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+async function readAddress(input: RangeInput, address: string, client: ModelRequest) {
   checkAddressInput(input);
   const rect = bounds(address);
   const { workbookId, sheetId, revision, includePresentation } = input;
   const { getWorkbook, readWorkbookRange } = WorkbookService.method;
-  const { workbook } = await callModelRpc(
-    options,
+  const { workbook } = await client.rpc(
     getWorkbook,
     { workbookId, revision: modelVersion(revision), includePresentation },
-    signal,
     workbookPresentationBytes,
   );
   const sheet = workbook?.sheets.find((item) => item.sheetId === sheetId);
@@ -269,8 +265,7 @@ async function readAddress(
   const rowLimit = rowEnd - rowOffset;
   const data =
     rowLimit > 0 && columns.length > 0
-      ? await callModelRpc(
-          options,
+      ? await client.rpc(
           readWorkbookRange,
           {
             workbookId,
@@ -281,7 +276,6 @@ async function readAddress(
             columnOffset: rect.startColumn,
             columnLimit: columns.length,
           },
-          signal,
           rangeResponseBytes,
         )
       : undefined;
@@ -323,15 +317,9 @@ function checkAddressInput(input: RangeInput) {
 
 async function readWorkbookNote(
   { workbookId, noteId }: Extract<ReadInput, { action: 'note' }>,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
-  const { note } = await callModelRpc(
-    options,
-    WorkbookService.method.getWorkbookNote,
-    { workbookId, noteId },
-    signal,
-  );
+  const { note } = await client.rpc(WorkbookService.method.getWorkbookNote, { workbookId, noteId });
 
   if (!note) {
     throw new BridgeError('UNAVAILABLE', '本机目录未返回工作簿备注。');
@@ -349,35 +337,32 @@ async function readWorkbookNote(
   };
 }
 
-async function readWorkbook(input: ReadInput, options: ModelToolOptions, signal: AbortSignal) {
+async function readWorkbook(input: ReadInput, client: ModelRequest) {
   if (input.action === 'note') {
-    return readWorkbookNote(input, options, signal);
+    return readWorkbookNote(input, client);
   }
 
   const { getWorkbook, readWorkbookRange } = WorkbookService.method;
   const { workbookId, revision } = input;
   if (input.action === 'info') {
-    const { workbook } = await callModelRpc(
-      options,
-      getWorkbook,
-      { workbookId, revision: modelVersion(revision) },
-      signal,
-    );
+    const { workbook } = await client.rpc(getWorkbook, {
+      workbookId,
+      revision: modelVersion(revision),
+    });
 
     return { workbook: describeWorkbook(workbook) };
   }
   if (input.action === 'find') {
-    return findWorkbook(input, options, signal);
+    return findWorkbook(input, client);
   }
   if (input.address !== undefined) {
-    return readAddress(input, input.address, options, signal);
+    return readAddress(input, input.address, client);
   }
   if (input.includePresentation) {
     throw invalidArgument('读取样式、验证和图表时必须提供 A1 地址。');
   }
 
-  const data = await callModelRpc(
-    options,
+  const data = await client.rpc(
     readWorkbookRange,
     {
       workbookId,
@@ -388,7 +373,6 @@ async function readWorkbook(input: ReadInput, options: ModelToolOptions, signal:
       columnOffset: input.columnOffset ?? 0,
       columnLimit: input.columnLimit ?? 16,
     },
-    signal,
     rangeResponseBytes,
   );
   const { sheetId, rowOffset, columnOffset, totalRows, columns, rows, nextRowOffset } = data;
@@ -444,32 +428,29 @@ function updateOperation(
   }
 }
 
-async function writeWorkbook(input: WriteInput, options: ModelToolOptions, signal: AbortSignal) {
+async function writeWorkbook(input: WriteInput, client: ModelRequest) {
   const { createWorkbook, updateWorkbook } = WorkbookService.method;
   if (input.action === 'create') {
     const { commandId, title, projectId, folderId, tagIds, sheets } = input;
-    const { workbook } = await callModelRpc(
-      options,
-      createWorkbook,
-      { commandId, title, projectId, folderId, tagIds, sheets: sheets?.map(inputSheet) },
-      signal,
-    );
+    const { workbook } = await client.rpc(createWorkbook, {
+      commandId,
+      title,
+      projectId,
+      folderId,
+      tagIds,
+      sheets: sheets?.map(inputSheet),
+    });
 
     return { workbook: describeWorkbook(workbook) };
   }
 
   const { commandId, workbookId, expectedRevision } = input;
-  const { workbook } = await callModelRpc(
-    options,
-    updateWorkbook,
-    {
-      commandId,
-      workbookId,
-      expectedRevision: modelVersion(expectedRevision),
-      operation: updateOperation(input),
-    },
-    signal,
-  );
+  const { workbook } = await client.rpc(updateWorkbook, {
+    commandId,
+    workbookId,
+    expectedRevision: modelVersion(expectedRevision),
+    operation: updateOperation(input),
+  });
 
   return { workbook: describeWorkbook(workbook) };
 }
@@ -488,21 +469,19 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    dataTool(options, async ({ workbookId, revision, format = 'xlsx' }, signal) => {
+    dataTool(options, async ({ workbookId, revision, format = 'xlsx' }, client) => {
       if (!options.writeExportFile) {
         throw new BridgeError('UNAVAILABLE', '当前宿主无法写出下载文件，请从工作簿分享菜单下载。');
       }
 
       const savedRevision = modelVersion(revision);
-      const file = await callModelRpc(
-        options,
+      const file = await client.rpc(
         WorkbookService.method.exportWorkbook,
         {
           workbookId,
           revision: savedRevision,
           format: format === 'html' ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX,
         },
-        signal,
         panelMaximumResponseBytes,
       );
 
@@ -510,7 +489,12 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
         throw new BridgeError('UNAVAILABLE', '导出服务没有返回所选格式的工作簿文件。');
       }
 
-      const downloadPath = await options.writeExportFile(file.fileName, file.content, signal);
+      const downloadPath = await options.writeExportFile(
+        file.fileName,
+        file.content,
+        client.signal,
+      );
+
       return {
         kind: 'file',
         workbookId,
@@ -538,14 +522,14 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, (args, signal) => {
+    dataTool(options, (args, client) => {
       const request = parseOperation(
         readOperations,
         args,
         '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
       );
 
-      return readWorkbook(request, options, signal);
+      return readWorkbook(request, client);
     }),
   );
   server.registerTool(
@@ -557,14 +541,14 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (args, signal) => {
+    dataTool(options, (args, client) => {
       const request = parseOperation(
         writeOperations,
         args,
         '请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。',
       );
 
-      return writeWorkbook(request, options, signal);
+      return writeWorkbook(request, client);
     }),
   );
 }

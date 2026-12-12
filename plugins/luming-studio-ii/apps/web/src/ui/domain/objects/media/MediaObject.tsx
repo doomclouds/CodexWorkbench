@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from 'react';
+import { useRef, useState } from 'react';
 import { Button, StatusText } from '../../../base/index.js';
 import type { ButtonHandle } from '../../../base/index.js';
 import type {
@@ -53,36 +53,6 @@ function useCropEditor(allowed: boolean, request: number | undefined) {
   return { isOpen: editor.open, open, close };
 }
 
-interface ImageActionsProps {
-  readonly href?: string;
-  readonly showLink: boolean;
-  readonly showCrop: boolean;
-  readonly cropButton: Ref<ButtonHandle>;
-  readonly onCrop?: () => void;
-}
-
-function ImageActions({ href, showLink, showCrop, cropButton, onCrop }: ImageActionsProps) {
-  const link = safeHttpLink(href);
-
-  return (
-    <div className="luming-media-object__actions">
-      {link && showLink && (
-        <a
-          className="luming-image-link"
-          aria-label="打开图片链接"
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-canvas-native=""
-        >
-          <ExternalLinkIcon size={16} />
-        </a>
-      )}
-      {onCrop && showCrop && <Button ref={cropButton} label="裁剪图片" onActivate={onCrop} />}
-    </div>
-  );
-}
-
 function ImageObject({
   src,
   label,
@@ -112,36 +82,46 @@ function ImageObject({
     return <MediaPlaceholder status={failed ? mediaLoadError : status} />;
   }
 
-  const frame = { width, height };
-  const natural = decodedSize ?? naturalSize;
+  const image = { src, label, frame: { width, height }, naturalSize: decodedSize ?? naturalSize };
+  const link = safeHttpLink(href);
   const openCrop = canCrop ? editor.open : undefined;
+
+  function renderActions() {
+    return (
+      <div className="luming-media-object__actions">
+        {link && interactive && showLinkControl && (
+          <a
+            className="luming-image-link"
+            aria-label="打开图片链接"
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-canvas-native=""
+          >
+            <ExternalLinkIcon size={16} />
+          </a>
+        )}
+        {openCrop && showCropControl && (
+          <Button ref={cropButton} label="裁剪图片" onActivate={openCrop} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="luming-media-object" data-media-loading={decodedSize ? undefined : ''}>
       <ImagePreview
-        src={src}
-        label={label}
-        frame={frame}
-        naturalSize={natural}
+        {...image}
         crop={crop}
         onNaturalSize={setDecodedSize}
         onError={() => setFailed(true)}
         onRequestCrop={openCrop}
       />
-      <ImageActions
-        href={href}
-        showLink={interactive && showLinkControl}
-        showCrop={showCropControl}
-        cropButton={cropButton}
-        onCrop={openCrop}
-      />
+      {renderActions()}
       {editor.isOpen && canCrop && (
         <ImageCropDialog
-          src={src}
-          label={label}
-          frame={frame}
+          {...image}
           initialCrop={crop}
-          naturalSize={natural}
           onActivityChange={onCropActivityChange}
           onClose={editor.close}
           onRestoreFocus={() => cropButton.current?.focus()}

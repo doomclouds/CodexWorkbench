@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import type { ObjectPayload } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import type { ExportBoardFile } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
-import { readModelBytes, type ModelToolOptions } from './model-tool.js';
+import { type ModelRequest, readModelBytes } from './model-tool.js';
 
 const maximumImageBytes = 640 * 1024;
 const maxPreviewPixels = 16_000_000;
@@ -63,10 +63,9 @@ function storedImage(payload: ObjectPayload) {
 }
 
 export async function readContextImage(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
   payload: ObjectPayload,
-  signal: AbortSignal,
 ) {
   const stored = storedImage(payload);
   const match = stored?.source && assetPath.exec(stored.source);
@@ -75,14 +74,14 @@ export async function readContextImage(
   }
 
   const route = '/studio-archive-assets/' + boardId + '/' + match[2];
-  const response = await options.dispatch({ route, method: 'GET' }, signal);
+  const response = await client.options.dispatch({ route, method: 'GET' }, client.signal);
   if (!response.ok) {
     await response.body?.cancel();
     return { kind: 'unavailable' as const, reason: 'assetUnavailable' };
   }
 
   const content = Buffer.from(await readModelBytes(response, maximumImageBytes));
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   const mimeType = imageType(content);
   const declared = response.headers.get('content-type')?.split(';', 1)[0]?.trim();
   if (!mimeType || mimeType !== declared) {

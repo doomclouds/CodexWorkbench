@@ -5,7 +5,6 @@ import type {
   createWhiteboardSession,
 } from '../../data/whiteboard/index.js';
 import type {
-  CanvasEditIntent,
   CanvasMoveIntent,
   CanvasNudgeScope,
   CanvasProps,
@@ -25,7 +24,7 @@ type MoveState =
   | { readonly kind: 'saved'; readonly revision: bigint; readonly scope?: CanvasNudgeScope }
   | { readonly kind: 'saving' | 'checking'; readonly move: PendingMove }
   | { readonly kind: 'unknown'; readonly move: PendingMove; readonly detail: string }
-  | { readonly kind: 'conflict' | 'rejected' | 'unsupported'; readonly detail: string };
+  | { readonly kind: 'conflict' | 'rejected'; readonly detail: string };
 
 const rejectionMessages = new Map([
   ['forbidden', '当前没有编辑权限。'],
@@ -209,13 +208,8 @@ export function useMoveSession(
       .catch((error: unknown) => completeUnknown(move, requestError(error)));
   }
 
-  function handleEdit(intent: CanvasEditIntent) {
+  function handleEdit(intent: CanvasMoveIntent) {
     if (!canEdit || pending.current) {
-      return;
-    }
-
-    if (intent.kind !== 'move') {
-      feedback.update({ kind: 'unsupported', detail: '当前只支持保存对象位置。' });
       return;
     }
 

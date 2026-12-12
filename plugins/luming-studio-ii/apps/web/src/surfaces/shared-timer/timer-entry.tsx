@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DurationInput, type DurationInputProps } from '../../ui/base/index.js';
+import type { DurationInputProps } from '../../ui/base/index.js';
 import { maxSeconds, minute, timerDigits, type Digits } from './timer-display.js';
 
 function durationFrom(digits: Digits) {
@@ -75,22 +75,5 @@ export function TimerDigits({
       <span>:</span>
       {digits[1]}
     </span>
-  );
-}
-
-export function TimerEntry({
-  entry,
-  readOnly,
-}: {
-  readonly entry: ReturnType<typeof useTimerEntry>;
-  readonly readOnly: boolean;
-}) {
-  return (
-    <>
-      <TimerDigits digits={entry.digits} decorative />
-      <div className="whiteboard-shared-timer__duration" role="group" aria-label="计时时长">
-        <DurationInput {...entry.input} readOnly={readOnly} collapseSelection />
-      </div>
-    </>
   );
 }

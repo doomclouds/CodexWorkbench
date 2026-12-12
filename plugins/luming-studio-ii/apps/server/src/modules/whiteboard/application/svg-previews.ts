@@ -1,6 +1,7 @@
 import type { Actor, BoardObject } from '../domain/index.js';
 import type { WhiteboardRepository } from '../ports/index.js';
-import { requireBoardContentAccess } from './board-read.js';
+import { byObjectId, objectIds } from './object-index.js';
+import { requireAccess } from './board-read.js';
 
 export const svgPreviewEdges = [256, 640, 1024] as const;
 
@@ -49,13 +50,8 @@ export function createSvgPreviewReader(
 ): SvgPreviewReader {
   function allowedObjects(actor: Actor, boardId: string, targets: readonly SvgPreviewTarget[]) {
     return repository.read((reader) => {
-      requireBoardContentAccess(reader, actor, boardId, false);
-      const objects = reader.getObjects(
-        boardId,
-        targets.map(({ objectId }) => objectId),
-      );
-
-      return new Map(objects.map((object) => [object.objectId, object]));
+      requireAccess(reader, actor, boardId);
+      return byObjectId(reader.getObjects(boardId, objectIds(targets)));
     });
   }
 

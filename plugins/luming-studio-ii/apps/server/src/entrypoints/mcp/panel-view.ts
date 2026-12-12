@@ -1,6 +1,6 @@
 import { McpPanelViewService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, type ModelToolOptions } from './model-tool.js';
+import { ModelRequest, type ModelToolOptions } from './model-tool.js';
 import type { BridgeInput } from './schema.js';
 
 const { updatePanelView, readPanelView } = McpPanelViewService.method;
@@ -38,18 +38,13 @@ export function createPanelViewBridge(options: DispatchOptions) {
       }
 
       bindings.set(lease.id, { viewId, sequence, expiresAtMillis: lease.expiresAtMillis });
-      await callModelRpc(
-        options,
-        updatePanelView,
-        {
-          sessionId: lease.id,
-          sessionExpiresAtMillis: BigInt(lease.expiresAtMillis),
-          viewId,
-          sequence: BigInt(sequence),
-          update: state ? { case: 'state', value: state } : { case: 'clear', value: true },
-        },
-        signal,
-      );
+      await new ModelRequest(options, signal).rpc(updatePanelView, {
+        sessionId: lease.id,
+        sessionExpiresAtMillis: BigInt(lease.expiresAtMillis),
+        viewId,
+        sequence: BigInt(sequence),
+        update: state ? { case: 'state', value: state } : { case: 'clear', value: true },
+      });
     },
     async close(sessionId: string) {
       const binding = bindings.get(sessionId);
@@ -58,8 +53,7 @@ export function createPanelViewBridge(options: DispatchOptions) {
       }
 
       bindings.delete(sessionId);
-      await callModelRpc(
-        options,
+      await new ModelRequest(options, AbortSignal.timeout(clearTimeoutMillis)).rpc(
         updatePanelView,
         {
           sessionId,
@@ -68,23 +62,15 @@ export function createPanelViewBridge(options: DispatchOptions) {
           sessionExpiresAtMillis: BigInt(binding.expiresAtMillis),
           update: { case: 'clear', value: true },
         },
-        AbortSignal.timeout(clearTimeoutMillis),
       );
     },
   };
 }
 
-export async function readActivePanelView(
-  options: DispatchOptions,
-  boardId: string,
-  viewId: string,
-  signal: AbortSignal,
-) {
-  const { state, updatedAtMillis } = await callModelRpc(
-    options,
+export async function readActivePanelView(client: ModelRequest, boardId: string, viewId: string) {
+  const { state, updatedAtMillis } = await client.rpc(
     readPanelView,
     { boardId, viewId },
-    signal,
     16 * 1024,
   );
 

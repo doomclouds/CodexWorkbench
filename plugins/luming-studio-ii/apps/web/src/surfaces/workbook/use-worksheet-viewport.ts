@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState, type RefObject, type UIEvent } from 'react';
+import { useEffect, useState, type RefObject, type UIEvent } from 'react';
 import {
-  measureWorksheetAxes,
+  type WorksheetAxes,
   worksheetChartGeometry,
   type WorksheetPoint,
-  type WorksheetRowLayout,
-  type WorksheetSheet,
   type WorksheetViewport,
 } from './worksheet-geometry.js';
 
@@ -81,7 +79,11 @@ function equalViewport(previous: WorksheetViewport | undefined, current: Workshe
   );
 }
 
-function useWorksheetViewport(engine: RefObject<HTMLDivElement | null>, sheetId: string) {
+export function useWorksheetViewport(
+  engine: RefObject<HTMLDivElement | null>,
+  sheetId: string,
+  axes: WorksheetAxes | undefined,
+) {
   const [bounds, setBounds] = useState<WorksheetViewport>();
   const [scroll, setScroll] = useState<WorksheetPoint>({ x: 0, y: 0 });
 
@@ -145,29 +147,8 @@ function useWorksheetViewport(engine: RefObject<HTMLDivElement | null>, sheetId:
     }
   }
 
-  return { bounds, scroll, handleScroll };
-}
-
-export function useWorksheetCharts(
-  engine: RefObject<HTMLDivElement | null>,
-  sheetId: string,
-  sheet: WorksheetSheet | undefined,
-  rowLayout?: WorksheetRowLayout,
-) {
-  const { bounds, scroll, handleScroll } = useWorksheetViewport(engine, sheetId);
-  const axes = useMemo(
-    () =>
-      sheet && measureWorksheetAxes(sheet, rowLayout?.sheetId === sheetId ? rowLayout : undefined),
-    [sheet, sheetId, rowLayout],
-  );
-  const geometry = bounds && axes ? worksheetChartGeometry(axes, bounds, scroll) : undefined;
   return {
-    viewport: geometry?.viewport,
-    minimumPosition: geometry?.minimumPosition,
-    getCellPosition: geometry?.getCellPosition,
-    getContextBounds: geometry?.getContextBounds,
-    getContextCell: geometry?.getContextCell,
-    getPositionAt: geometry?.getPositionAt,
+    geometry: bounds && axes ? worksheetChartGeometry(axes, bounds, scroll) : undefined,
     handleScroll,
   };
 }

@@ -6,28 +6,10 @@ import { describeSelectionLocks } from './organization-selection.js';
 
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
 
-function selectedObjectsFor(projected: SceneProjection, ids: readonly string[]) {
-  return ids.flatMap((id) => {
-    const object = projected.objectsById.get(id);
-
-    return object ? [object] : [];
-  });
-}
-
-function selectedSection(objects: ReturnType<typeof selectedObjectsFor>) {
-  const [first] = objects;
-  return objects.length === 1 && first?.kind === 'section' ? first : undefined;
-}
-
-interface WorkspaceSelectionOptions {
-  readonly initialSelectedIds: readonly string[];
-  readonly projection: SceneProjection;
-}
-
-export function useWorkspaceSelection({
-  initialSelectedIds,
-  projection,
-}: WorkspaceSelectionOptions) {
+export function useWorkspaceSelection(
+  initialSelectedIds: readonly string[],
+  projection: SceneProjection,
+) {
   const [selected, setSelected] = useState(initialSelectedIds);
   const [menuAnchor, setMenuAnchor] = useState<ActionMenuAnchor | null>(null);
   const [objectEdit, setObjectEdit] = useState<CanvasProps['editObjectRequest']>();
@@ -36,11 +18,11 @@ export function useWorkspaceSelection({
   const nextFormatRequest = useRef(0);
   const selectionEpoch = useRef(0);
   const selectionBeforePlacement = useRef<readonly string[]>([]);
-  const selection = useMemo(
-    () => selected.filter((id) => projection.objectsById.has(id)),
+  const selectedObjects = useMemo(
+    () => selected.flatMap((id) => projection.objectsById.get(id) ?? []),
     [selected, projection.objectsById],
   );
-  const selectedObjects = selectedObjectsFor(projection, selection);
+  const selection = useMemo(() => selectedObjects.map(({ id }) => id), [selectedObjects]);
   const selectionLocks = describeSelectionLocks(selectedObjects, projection.objectsById);
 
   function readSelectionEpoch() {
@@ -89,7 +71,8 @@ export function useWorkspaceSelection({
     setObjectEdit({ id });
   }
 
-  const section = selectedSection(selectedObjects);
+  const [first] = selectedObjects;
+  const section = selectedObjects.length === 1 && first?.kind === 'section' ? first : undefined;
   const onRenameSection = section && (() => editObject(section.id));
 
   function selectAll() {

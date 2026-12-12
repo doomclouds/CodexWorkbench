@@ -52,19 +52,13 @@ export interface PresenceInput {
   readonly editingObjectIds?: readonly string[];
 }
 
-export interface Participant {
+export interface Participant extends Omit<PresenceInput, 'viewId'> {
   readonly key: ParticipantKey;
   readonly displayName: string;
   readonly role: RoomRole;
-  readonly sequence: bigint;
   readonly expiresAtUnixMs: number;
   readonly activityAtUnixMs?: number;
-  readonly cursor?: RoomPoint;
-  readonly viewport?: RoomViewport;
-  readonly following: boolean;
-  readonly gesture?: GesturePreview;
   readonly gestureExpiresAtUnixMs?: number;
-  readonly editingObjectIds?: readonly string[];
 }
 
 export interface ParticipantChanges {
@@ -81,11 +75,8 @@ export interface RoomTimerState {
 
 export type RoomTimerPhase = 'idle' | 'running' | 'paused' | 'ended';
 
-export interface RoomTimer {
-  readonly version: bigint;
+export interface RoomTimer extends Omit<RoomTimerState, 'pausedRemainingMs'> {
   readonly phase: RoomTimerPhase;
-  readonly durationMs: number;
-  readonly deadlineUnixMs?: number;
   readonly remainingMs: number;
 }
 

@@ -228,14 +228,6 @@
   font-size: 13px;
 }
 
-.whiteboard-editor__sticker-search-icon {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 9px;
-  inset-inline-start: 9px;
-  pointer-events: none;
-}
-
 .whiteboard-editor__sticker-options .luming-sticker-palette__grid {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;

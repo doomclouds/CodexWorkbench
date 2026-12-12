@@ -6,7 +6,7 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
 import { BridgeError, invalidArgument } from '../errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
+import { ModelRequest, modelTool, type ModelToolOptions } from '../model-tool.js';
 import { listArtifacts } from './artifact-list.js';
 
 const searchTool = 'studio_mentions';
@@ -42,26 +42,21 @@ async function referenceExists(
   kind: MentionKind,
   id: string,
   revision: bigint,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
   if (kind === 'document') {
-    const { document } = await callModelRpc(
-      options,
-      DocumentService.method.readDocument,
-      { documentId: id, revision },
-      signal,
-    );
+    const { document } = await client.rpc(DocumentService.method.readDocument, {
+      documentId: id,
+      revision,
+    });
 
     return document?.revision === revision;
   }
 
-  const { workbook } = await callModelRpc(
-    options,
-    WorkbookService.method.getWorkbook,
-    { workbookId: id, revision },
-    signal,
-  );
+  const { workbook } = await client.rpc(WorkbookService.method.getWorkbook, {
+    workbookId: id,
+    revision,
+  });
 
   return workbook?.revision === revision;
 }
@@ -69,12 +64,11 @@ async function referenceExists(
 async function readReference(
   uri: URL,
   variables: Record<string, string | string[]>,
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
   const { kind, id, revision } = readReferenceIdentity(variables);
   try {
-    if (!(await referenceExists(kind, id, revision, options, signal))) {
+    if (!(await referenceExists(kind, id, revision, client))) {
       throw new McpError(resourceNotFound, '找不到所引用的作品或保存版次。');
     }
   } catch (error) {
@@ -121,16 +115,14 @@ function readReferenceIdentity(variables: Record<string, string | string[]>) {
   throw new McpError(ErrorCode.InvalidParams, '作品引用缺少保存版次。');
 }
 
-async function findProject(project: string, options: ModelToolOptions, signal: AbortSignal) {
+async function findProject(project: string, client: ModelRequest) {
   const matches = new Set<string>();
   let offset: number | undefined;
   do {
-    const page = await callModelRpc(
-      options,
-      BoardCatalogService.method.listProjects,
-      { pageSize: 100, offset },
-      signal,
-    );
+    const page = await client.rpc(BoardCatalogService.method.listProjects, {
+      pageSize: 100,
+      offset,
+    });
 
     for (const item of page.projects) {
       if (item.projectId === project) {
@@ -164,22 +156,21 @@ function scopeQuery(query: string) {
   };
 }
 
-async function folderPath(item: WorkSummary, options: ModelToolOptions, signal: AbortSignal) {
+async function folderPath(item: WorkSummary, client: ModelRequest) {
   if (!item.folderId || item.folderId === item.projectId) {
     return [];
   }
 
-  const { path } = await callModelRpc(
-    options,
-    BoardCatalogService.method.listFolder,
-    { folderId: item.folderId, projectId: item.projectId, pageSize: 1 },
-    signal,
-  );
+  const { path } = await client.rpc(BoardCatalogService.method.listFolder, {
+    folderId: item.folderId,
+    projectId: item.projectId,
+    pageSize: 1,
+  });
 
   return path.filter((folder) => folder.folderId !== item.projectId).map((folder) => folder.name);
 }
 
-async function mentionCandidate(item: WorkSummary, options: ModelToolOptions, signal: AbortSignal) {
+async function mentionCandidate(item: WorkSummary, client: ModelRequest) {
   const checked = referenceSchema.safeParse({ ...item, kind: item.type });
   if (!checked.success) {
     return undefined;
@@ -188,7 +179,7 @@ async function mentionCandidate(item: WorkSummary, options: ModelToolOptions, si
   const { kind, id, revision } = checked.data;
   const location = [
     item.projectName ?? item.projectId ?? '未归属',
-    ...(await folderPath(item, options, signal)),
+    ...(await folderPath(item, client)),
   ];
   const kindLabel = kind === 'document' ? '文档' : '工作簿';
   return {
@@ -218,22 +209,21 @@ function distinguishTitles(candidates: MentionCandidate[]) {
   });
 }
 
-async function searchMentions(query: string, options: ModelToolOptions, signal: AbortSignal) {
+async function searchMentions(query: string, client: ModelRequest) {
   const target = scopeQuery(query);
-  const projectId = target.project ? await findProject(target.project, options, signal) : undefined;
+  const projectId = target.project ? await findProject(target.project, client) : undefined;
   if (target.project && !projectId) {
     return [];
   }
 
-  const { artifacts } = await listArtifacts(
-    options,
-    { query: target.title, projectId, kinds: ['document', 'workbook'], pageSize: 10 },
-    signal,
-  );
+  const { artifacts } = await listArtifacts(client, {
+    query: target.title,
+    projectId,
+    kinds: ['document', 'workbook'],
+    pageSize: 10,
+  });
   const candidates = await Promise.all(
-    artifacts
-      .filter((item) => item !== undefined)
-      .map((item) => mentionCandidate(item, options, signal)),
+    artifacts.filter((item) => item !== undefined).map((item) => mentionCandidate(item, client)),
   );
 
   return distinguishTitles(candidates.filter((candidate) => candidate !== undefined));
@@ -249,22 +239,17 @@ export function registerComposerMentions(server: McpServer, options: ModelToolOp
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['app'] } },
     },
-    async ({ query }, { signal }) => {
-      try {
-        return {
-          content: [],
-          structuredContent: { items: await searchMentions(query, options, signal) },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    modelTool(options, async ({ query }, client) => ({
+      content: [],
+      structuredContent: { items: await searchMentions(query, client) },
+    })),
   );
 
   server.registerResource(
     'studio_work_reference',
     new ResourceTemplate(workUri + '{kind}/{id}/{revision}', { list: undefined }),
     { mimeType: resourceType, description: '文档或工作簿的保存版本，以及按需读取的方法。' },
-    (uri, variables, { signal }) => readReference(uri, variables, options, signal),
+    (uri, variables, { signal }) =>
+      readReference(uri, variables, new ModelRequest(options, signal)),
   );
 }

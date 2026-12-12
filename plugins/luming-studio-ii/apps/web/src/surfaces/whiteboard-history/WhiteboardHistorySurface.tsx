@@ -20,33 +20,16 @@ interface HistoricalPreview {
   readonly fallback: HTMLElement;
 }
 
-function BoardHistorySession({
-  anchor,
-  boardId,
-  service,
-  canEdit,
-  revision,
-  createCommandId,
-  onRestored,
-  onClose,
-  onPreviewChange,
-  download,
-  renderPreview,
-}: WhiteboardHistorySurfaceProps) {
+function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
+  const { anchor, boardId, revision, service, canEdit, onRestored, onClose, onPreviewChange } =
+    history;
   const [preview, setPreview] = useState<HistoricalPreview>();
   const [previewPanelAnchor, setPreviewPanelAnchor] = useState<HTMLElement | null>(null);
   const [previewActionHost, setPreviewActionHost] = useState<HTMLDivElement | null>(null);
   const returningPreview = useRef<HistoricalPreview>(undefined);
   const restoreTrigger = useRef<() => void>(undefined);
   const notifyPreview = useEffectEvent((active: boolean) => onPreviewChange?.(active));
-  const restore = useVersionRestore({
-    boardId,
-    revision,
-    canEdit,
-    service,
-    createCommandId,
-    onRestored: handleRestored,
-  });
+  const restore = useVersionRestore({ ...history, onRestored: handleRestored });
   const stopHiddenRestore = useEffectEvent(restore.handleCancelRestore);
 
   useLayoutEffect(() => {
@@ -116,7 +99,7 @@ function BoardHistorySession({
     }
   }
 
-  const confirmation = canEdit ? restore.confirmation : undefined;
+  const { confirmation } = restore;
   const busy = restore.pending !== undefined;
 
   return (
@@ -124,16 +107,11 @@ function BoardHistorySession({
       {preview && (
         <VersionPreview
           key={preview.scene.revision.toString()}
-          boardId={boardId}
-          canEdit={canEdit}
+          history={history}
           scene={preview.scene}
-          service={service}
-          download={download}
-          renderPreview={renderPreview}
           lifetime={preview.controller.signal}
           restore={restore}
           actionHost={previewActionHost}
-          historyOpen={Boolean(anchor)}
           onPanelAnchor={setPreviewPanelAnchor}
           onExit={handleExit}
           onRequestRestore={handleRequestRestore}

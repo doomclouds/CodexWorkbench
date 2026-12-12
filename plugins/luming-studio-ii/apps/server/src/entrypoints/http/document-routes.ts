@@ -10,8 +10,8 @@ import {
   type DocumentFormat,
 } from '../../modules/documents/application/index.js';
 import { HttpRequestError } from './request.js';
-import { readEntryChange } from './work-entry.js';
-import { asyncUnaryRoute, unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
+import { readEntryChange, workRoutes } from './work-entry.js';
+import { asyncUnaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
 
 const methods = DocumentService.method;
 export const documentCreatePath =
@@ -20,22 +20,9 @@ export const documentUpdatePath =
   '/' + DocumentService.typeName + '/' + methods.updateDocument.name;
 export const documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
 
-const errorStatus = {
-  invalid: 400,
-  notFound: 404,
-  versionConflict: 409,
-  commandConflict: 409,
-  invalidLifecycle: 409,
-  tooLarge: 413,
-} as const;
-
-function handleError(error: unknown): never {
-  if (isDocumentError(error)) {
-    throw new HttpRequestError(errorStatus[error.code], error.message, { cause: error });
-  }
-
-  throw error;
-}
+const { route, fail } = workRoutes((error) =>
+  isDocumentError(error) ? [error.code, error.message] : undefined,
+);
 
 function documentOwner(actor: HttpActor): string {
   if (actor.guestScope !== undefined) {
@@ -43,14 +30,6 @@ function documentOwner(actor: HttpActor): string {
   }
 
   return actor.id;
-}
-
-function reply<T>(work: () => T): T {
-  try {
-    return work();
-  } catch (error) {
-    return handleError(error);
-  }
 }
 
 const formats = new Map<DocumentExportFormat, DocumentFormat>([
@@ -72,31 +51,27 @@ function encodeSnapshot(snapshot: Snapshot) {
 
 export function createDocumentRoutes(application: DocumentApplication): RouteEntry[] {
   return [
-    unaryRoute(methods.createDocument, (actor, input) => ({
-      document: encodeSnapshot(reply(() => application.create(documentOwner(actor), input))),
+    route(methods.createDocument, (actor, input) => ({
+      document: encodeSnapshot(application.create(documentOwner(actor), input)),
     })),
-    unaryRoute(methods.readDocument, (actor, { documentId, revision }) => ({
-      document: encodeSnapshot(
-        reply(() => application.get(documentOwner(actor), documentId, revision)),
-      ),
+    route(methods.readDocument, (actor, { documentId, revision }) => ({
+      document: encodeSnapshot(application.get(documentOwner(actor), documentId, revision)),
     })),
-    unaryRoute(
+    route(
       methods.updateDocument,
       (actor, { documentId, commandId, expectedRevision, blocksJson }) => ({
         document: encodeSnapshot(
-          reply(() =>
-            application.update(
-              documentOwner(actor),
-              documentId,
-              commandId,
-              expectedRevision,
-              blocksJson,
-            ),
+          application.update(
+            documentOwner(actor),
+            documentId,
+            commandId,
+            expectedRevision,
+            blocksJson,
           ),
         ),
       }),
     ),
-    unaryRoute(
+    route(
       methods.manageDocument,
       (actor, { documentId, commandId, expectedEntryVersion, operation }) => {
         const change = readEntryChange(
@@ -104,22 +79,23 @@ export function createDocumentRoutes(application: DocumentApplication): RouteEnt
           DocumentLifecycleAction,
           '请选择有效的文档操作。',
         );
-        const entry = reply(() =>
-          application.manage(
-            documentOwner(actor),
-            documentId,
-            commandId,
-            expectedEntryVersion,
-            change,
-          ),
+        const entry = application.manage(
+          documentOwner(actor),
+          documentId,
+          commandId,
+          expectedEntryVersion,
+          change,
         );
 
         return { entry: entry && encodeEntry(entry) };
       },
     ),
-    unaryRoute(methods.listDocumentRevisions, (actor, { documentId, beforeRevision, pageSize }) => {
-      const page = reply(() =>
-        application.listRevisions(documentOwner(actor), documentId, beforeRevision, pageSize),
+    route(methods.listDocumentRevisions, (actor, { documentId, beforeRevision, pageSize }) => {
+      const page = application.listRevisions(
+        documentOwner(actor),
+        documentId,
+        beforeRevision,
+        pageSize,
       );
 
       return { ...page, revisions: [...page.revisions] };
@@ -133,7 +109,7 @@ export function createDocumentRoutes(application: DocumentApplication): RouteEnt
       try {
         return await application.export(documentOwner(actor), documentId, revision, exportFormat);
       } catch (error) {
-        return handleError(error);
+        return fail(error);
       }
     }),
   ];

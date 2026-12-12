@@ -2,6 +2,7 @@ import {
   isSupportedPayload,
   type Actor,
   type BoardAccess,
+  type BoardHeader,
   type PayloadRecord,
   type PayloadResult,
 } from '../domain/index.js';
@@ -14,24 +15,20 @@ export class WhiteboardAccessError extends Error {
   }
 }
 
+export function currentBoard(reader: WhiteboardReader, boardId: string): BoardHeader {
+  const board = reader.getBoard(boardId);
+  if (!board) {
+    throw new WhiteboardAccessError();
+  }
+
+  return board;
+}
+
 export function requireAccess(
   reader: WhiteboardReader,
   actor: Actor,
   boardId: string,
-): BoardAccess {
-  const access = reader.getAccess(boardId, actor.id);
-  if (!access) {
-    throw new WhiteboardAccessError();
-  }
-
-  return access;
-}
-
-export function requireBoardContentAccess(
-  reader: WhiteboardReader,
-  actor: Actor,
-  boardId: string,
-  allowTrashedOwner: boolean,
+  allowTrashedOwner = false,
 ): BoardAccess {
   const access = reader.getAccess(boardId, actor.id);
   if (access) {

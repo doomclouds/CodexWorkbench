@@ -1,7 +1,6 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { Button, Select, StatusText, Toolbar } from '../../../base/index.js';
-import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentActivity, DocumentExportFormat, DocumentObjectProps } from './contracts.js';
 import { blockText, documentText, documentTitleLimit, untitledDocument } from './model.js';
 import type { useDocumentDraft } from './useDocumentDraft.js';
@@ -392,7 +391,6 @@ export function DocumentToolbar(props: EditorToolbarProps) {
 
 interface DocumentReaderToolsProps {
   readonly viewport: ReturnType<typeof useDocumentViewport>;
-  readonly searchField: Ref<SearchFieldHandle>;
   readonly showOutline?: boolean;
 }
 
@@ -431,26 +429,12 @@ function DocumentSearchIcon() {
   );
 }
 
-export function DocumentReaderTools({
-  viewport,
-  searchField,
-  showOutline = true,
-}: DocumentReaderToolsProps) {
-  const { headings, find, matches, matchIndex, handleFind, advance, reveal } = viewport;
-  const input = useRef<HTMLInputElement>(null);
-  const current = matches[Math.min(matchIndex, matches.length - 1)];
+export function DocumentReaderTools({ viewport, showOutline = true }: DocumentReaderToolsProps) {
+  const { headings, find, matches, matchIndex, handleFind, advance, reveal, searchField } =
+    viewport;
+  const current = matches[matchIndex];
   const count = matches.length;
   const position = current ? String(matchIndex + 1) + ' / ' : '';
-
-  useImperativeHandle(
-    searchField,
-    () => ({
-      focus() {
-        input.current?.focus();
-      },
-    }),
-    [],
-  );
 
   function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -463,7 +447,7 @@ export function DocumentReaderTools({
     <div className="studio-document-reader-tools">
       <DocumentSearchIcon />
       <input
-        ref={input}
+        ref={searchField}
         type="search"
         aria-label="文档内查找"
         placeholder="查找文档…"

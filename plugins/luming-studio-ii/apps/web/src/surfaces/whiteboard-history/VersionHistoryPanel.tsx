@@ -12,10 +12,10 @@ import type {
   BoardHistoryPage,
   BoardHistoryService,
   BoardHistoryVersion,
-  ExportBoardScope,
   WhiteboardScene,
 } from '../../data/whiteboard/index.js';
 import { AnchoredPopover, Button, StatusText } from '../../ui/base/index.js';
+import type { RequestHistoryRestore } from './contracts.js';
 import { HistoryDifferencePage } from './HistoryDifferencePage.js';
 import { HistoryRecord } from './HistoryRecord.js';
 import {
@@ -40,11 +40,7 @@ interface VersionHistoryPanelProps {
   readonly onClose: () => void;
   readonly onPreview: (scene: WhiteboardScene, trigger: HTMLButtonElement) => void;
   readonly onReturnToCurrent: () => void;
-  readonly onRequestRestore: (
-    revision: bigint,
-    scope: ExportBoardScope,
-    restoreFocus: () => void,
-  ) => void;
+  readonly onRequestRestore: RequestHistoryRestore;
 }
 
 interface RetainedChanges {

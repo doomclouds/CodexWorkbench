@@ -79,17 +79,8 @@ function figureMarkup(anchor: string, caption: string, mimeType: string, data: s
   const text = escapeHtml(caption);
 
   return (
-    '<figure id="' +
-    anchor +
-    '"><img src="data:' +
-    mimeType +
-    ';base64,' +
-    data +
-    '" alt="' +
-    text +
-    '"><figcaption>' +
-    text +
-    '</figcaption></figure>'
+    `<figure id="${anchor}"><img src="data:${mimeType};base64,${data}" alt="${text}">` +
+    `<figcaption>${text}</figcaption></figure>`
   );
 }
 
@@ -101,20 +92,16 @@ function tableMarkup(table: Extract<DocumentBlock, { kind: 'table' }>, anchor: s
   });
 
   return (
-    '<div class="document-table"><table id="' +
-    anchor +
-    '"><thead><tr>' +
-    headers.join('') +
-    '</tr></thead><tbody>' +
-    rows.join('') +
-    '</tbody></table></div>'
+    `<div class="document-table"><table id="${anchor}">` +
+    `<thead><tr>${headers.join('')}</tr></thead>` +
+    `<tbody>${rows.join('')}</tbody></table></div>`
   );
 }
 
 function articleBlock(block: DocumentBlock, anchor: string) {
   if (block.kind === 'heading') {
     const level = block.level + 1;
-    return '<h' + level + ' id="' + anchor + '">' + escapeHtml(block.text) + '</h' + level + '>';
+    return `<h${level} id="${anchor}">${escapeHtml(block.text)}</h${level}>`;
   }
   if (block.kind === 'figure') {
     const data = Buffer.from(documentFigure(block).markup).toString('base64');
@@ -128,35 +115,22 @@ function articleBlock(block: DocumentBlock, anchor: string) {
   }
 
   const styleClass = block.kind === 'task' ? ' class="document-task"' : '';
-  return (
-    '<section id="' +
-    anchor +
-    '"' +
-    styleClass +
-    '>' +
-    renderExportMarkdown(documentMarkdown([block])) +
-    '</section>'
-  );
+  const content = renderExportMarkdown(documentMarkdown([block]));
+  return `<section id="${anchor}"${styleClass}>${content}</section>`;
 }
 
 export function exportDocumentHtml(title: string, blocks: readonly DocumentBlock[]) {
-  const anchors = blocks.map((_, index) => 'section-' + (index + 1));
-  const navigation = blocks.flatMap((block, index) => {
-    if (block.kind !== 'heading') {
-      return [];
+  const navigation: string[] = [];
+  const sections = blocks.map((block, index) => {
+    const anchor = 'section-' + (index + 1);
+    if (block.kind === 'heading') {
+      navigation.push(
+        `<a href="#${anchor}" data-level="${block.level}">${escapeHtml(block.text)}</a>`,
+      );
     }
 
-    return (
-      '<a href="#' +
-      anchors[index] +
-      '" data-level="' +
-      block.level +
-      '">' +
-      escapeHtml(block.text) +
-      '</a>'
-    );
+    return articleBlock(block, anchor);
   });
-  const body = blocks.map((block, index) => articleBlock(block, anchors[index]!)).join('');
   const name = escapeHtml(title);
   const toc = navigation.length ? '<nav aria-label="目录">' + navigation.join('') + '</nav>' : '';
 
@@ -164,15 +138,10 @@ export function exportDocumentHtml(title: string, blocks: readonly DocumentBlock
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
-    '<title>' +
-    name +
-    '</title><style>' +
-    style +
-    '</style></head><body><main><header><h1>' +
-    name +
-    '</h1></header>' +
+    `<title>${name}</title><style>${style}</style></head>` +
+    `<body><main><header><h1>${name}</h1></header>` +
     toc +
-    body +
+    sections.join('') +
     '</main></body></html>'
   );
 }

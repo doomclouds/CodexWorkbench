@@ -39,17 +39,6 @@ export interface ReleaseAgentActivity extends AgentActivityPrincipal {
   readonly generation: string;
 }
 
-export interface AgentActivity {
-  change(principal: AgentActivityPrincipal, operation: AgentActivityOperation): AgentActivityResult;
-  release(request: ReleaseAgentActivity): AgentActivityResult;
-  snapshot(boardId: string, ownerId?: string): readonly AgentWorkspace[];
-  visibleSnapshot(boardId: string): readonly AgentWorkspace[];
-  onlineAgentIds(boardId: string): readonly string[];
-  readingAgentIds(boardId: string): readonly string[];
-  setReadPresence(principal: AgentActivityPrincipal, activityId: string, reading: boolean): void;
-  withdraw(principal: Pick<AgentActivityPrincipal, 'ownerId' | 'agentId'>): readonly string[];
-}
-
 interface LiveWorkspace {
   readonly kind: 'active';
   readonly ownerId: string;
@@ -259,23 +248,11 @@ function focusedAreas(areas: AgentWorkspace['areas'], focused: ReadonlySet<strin
   return next.filter(({ active }) => active).length === focused.size ? next : undefined;
 }
 
-export function createAgentActivity(options: AgentActivityOptions): AgentActivity {
+export function createAgentActivity(options: AgentActivityOptions) {
   const boards = new Map<string, BoardWorkspaces>();
   const disconnected = new Map<string, number>();
   const reads = new Map<string, ReadPresence>();
   let stored = 0;
-
-  function boardFor(boardId: string): BoardWorkspaces {
-    const known = boards.get(boardId);
-    if (known) {
-      return known;
-    }
-
-    const board: BoardWorkspaces = new Map();
-    boards.set(boardId, board);
-
-    return board;
-  }
 
   function resolve(
     principal: AgentActivityPrincipal,
@@ -326,7 +303,8 @@ export function createAgentActivity(options: AgentActivityOptions): AgentActivit
       return rejected('overlap');
     }
 
-    const board = boardFor(principal.boardId);
+    const board = boards.get(principal.boardId) ?? new Map<string, Workspace>();
+    boards.set(principal.boardId, board);
 
     const workspace: AgentWorkspace = {
       agentId: principal.agentId,
@@ -474,7 +452,10 @@ export function createAgentActivity(options: AgentActivityOptions): AgentActivit
     return close(board, record, key, 'released', now);
   }
 
-  function withdraw({ ownerId, agentId }: Pick<AgentActivityPrincipal, 'ownerId' | 'agentId'>) {
+  function withdraw({
+    ownerId,
+    agentId,
+  }: Pick<AgentActivityPrincipal, 'ownerId' | 'agentId'>): readonly string[] {
     const now = options.now();
     rememberDisconnect(ownerId, agentId, now);
     const affected = new Set<string>();
@@ -548,7 +529,7 @@ export function createAgentActivity(options: AgentActivityOptions): AgentActivit
     return ids;
   }
 
-  function roster(boardId: string) {
+  function roster(boardId: string): readonly string[] {
     const now = options.now();
     const present = readAgentIds(boardId, now);
     for (const agentId of onlineAgentIds(boards.get(boardId), now)) {
@@ -577,10 +558,12 @@ export function createAgentActivity(options: AgentActivityOptions): AgentActivit
   return {
     change,
     release,
-    snapshot: (boardId, ownerId) => liveWorkspaces(boards.get(boardId), options.now(), ownerId),
-    visibleSnapshot: (boardId) => visibleWorkspaces(boards.get(boardId), options.now()),
+    snapshot: (boardId: string, ownerId?: string) =>
+      liveWorkspaces(boards.get(boardId), options.now(), ownerId),
+    visibleSnapshot: (boardId: string) => visibleWorkspaces(boards.get(boardId), options.now()),
     onlineAgentIds: roster,
-    readingAgentIds: (boardId) => [...readAgentIds(boardId, options.now(), true)].sort(),
+    readingAgentIds: (boardId: string): readonly string[] =>
+      [...readAgentIds(boardId, options.now(), true)].sort(),
     setReadPresence,
     withdraw,
   };

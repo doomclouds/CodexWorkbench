@@ -20,7 +20,8 @@ import type {
   WhiteboardRepository,
 } from '../ports/index.js';
 import type { BoardChangePublication } from './board-content-changes.js';
-import { payloadResult, requireAccess, WhiteboardAccessError } from './board-read.js';
+import { byObjectId } from './object-index.js';
+import { payloadResult, requireAccess, currentBoard } from './board-read.js';
 import { planBoardRestore } from './board-restore.js';
 import { executeBoardExport } from './export-board.js';
 import { renderExportPng, type SvgPngRenderer } from './export-png.js';
@@ -67,15 +68,6 @@ const defaultPageSize = 20;
 const maxPageSize = 50;
 
 class UnavailableBoardVersion extends Error {}
-
-function currentBoard(reader: WhiteboardReader, boardId: string): BoardHeader {
-  const board = reader.getBoard(boardId);
-  if (!board) {
-    throw new WhiteboardAccessError();
-  }
-
-  return board;
-}
 
 function baseline({ title, revision }: BoardHeader): BoardVersionSummary {
   return { title, revision, kind: 'baseline', changedObjectCount: 0 };
@@ -139,16 +131,13 @@ function exportSavedVersion(
   actor: Actor,
   command: ExportRenderCommand,
 ): BoardVersionExportResult {
-  const snapshot: WhiteboardRepository = {
+  const snapshot: Pick<WhiteboardRepository, 'read'> = {
     read: (work) =>
       repository.read((reader) => work(readonlySnapshotReader(reader, command.expectedRevision))),
-    write: (work) => repository.write(work),
   };
 
   try {
-    const result = executeBoardExport(snapshot, actor, command, requireAccess, (reader) =>
-      currentBoard(reader, command.boardId),
-    );
+    const result = executeBoardExport(snapshot, actor, command);
 
     return result.kind === 'stale' ? { kind: 'unavailable' } : result;
   } catch (error) {
@@ -213,7 +202,7 @@ export function createBoardHistoryApplication(
         }
 
         const rows = reader.getVersionPayloads(boardId, revision, [...new Set(objectIds)]);
-        const byId = new Map(rows.map((row) => [row.objectId, row]));
+        const byId = byObjectId(rows);
 
         return objectIds.map((id) => payloadResult(id, byId.get(id)));
       });
@@ -244,12 +233,9 @@ export function createBoardHistoryApplication(
       if (format === 'zip') {
         return { kind: 'rejected', reason: 'unsupported' };
       }
-      if (format !== 'png') {
-        return exportSavedVersion(repository, actor, { ...command, format });
-      }
 
       const source = exportSavedVersion(repository, actor, { ...command, format });
-      if (source.kind === 'unavailable') {
+      if (format !== 'png' || source.kind === 'unavailable') {
         return source;
       }
 

@@ -91,7 +91,6 @@ export const artifactReadSchema = z.strictObject({
 
 type ReadInput = z.infer<typeof artifactReadSchema>;
 export type ReadMode = (typeof modes)[number];
-export type ReadRect = NonNullable<ReadInput['rect']>;
 export type ReadArguments = ReadInput & {
   readonly boardId: string;
   readonly mode: ReadMode;

@@ -20,16 +20,18 @@ export interface WorkbookRow {
   readonly values: readonly WorkbookCell[];
 }
 
+export interface WorkbookRange {
+  readonly startRow: number;
+  readonly endRow: number;
+  readonly startColumn: number;
+  readonly endColumn: number;
+}
+
 export interface WorkbookChart {
   readonly id: string;
   readonly title: string;
   readonly type: 'column' | 'bar' | 'line' | 'pie';
-  readonly source: {
-    readonly startRow: number;
-    readonly endRow: number;
-    readonly startColumn: number;
-    readonly endColumn: number;
-  };
+  readonly source: WorkbookRange;
   readonly position: {
     readonly row: number;
     readonly column: number;

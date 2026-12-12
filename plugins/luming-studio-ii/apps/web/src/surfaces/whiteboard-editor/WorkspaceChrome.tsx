@@ -183,7 +183,6 @@ function boardStatus({
     case 'conflict':
     case 'rejected':
     case 'unknown':
-    case 'unsupported':
       return 'save-issue';
   }
 }

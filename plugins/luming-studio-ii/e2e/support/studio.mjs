@@ -84,6 +84,7 @@ export {
   openWorkbookDropdown,
   openWorkbookDropdownByKey,
   pasteWorkbookMatrix,
+  pressFormulaOnRefocus,
   prepareWorkbookContextClipboard,
   readChartPickerOverlap,
   readWorkbookControlPaint,

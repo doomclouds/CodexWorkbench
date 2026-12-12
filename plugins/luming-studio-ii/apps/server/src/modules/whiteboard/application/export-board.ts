@@ -10,9 +10,10 @@ import {
   type ExportBoardResult,
 } from '../domain/index.js';
 import type { WhiteboardReader, WhiteboardRepository } from '../ports/index.js';
+import { currentBoard, requireAccess } from './board-read.js';
+import { byObjectId, objectIds } from './object-index.js';
 import { captureExportAssets } from './export-assets.js';
 
-type AccessCheck = (reader: WhiteboardReader, actor: Actor, boardId: string) => void;
 type CapturedExport = BoardExportSnapshot | BoardExportRejection | BoardExportStale;
 
 const maxExportObjects = 10000;
@@ -32,7 +33,7 @@ function captureSnapshot(
     return { kind: 'rejected', reason: 'tooLarge' };
   }
 
-  const geometry = new Map(objects.map((object) => [object.objectId, object]));
+  const geometry = byObjectId(objects);
   const selected = command.rectangle
     ? selectExportRectangle(objects, geometry, command.rectangle)
     : selectExportObjects(objects, geometry, command.scope);
@@ -44,9 +45,9 @@ function captureSnapshot(
     return { kind: 'rejected', reason: 'tooLarge' };
   }
 
-  const ids = selected.map(({ objectId }) => objectId);
+  const ids = objectIds(selected);
   const rows = reader.getPayloads(command.boardId, ids);
-  const payloadById = new Map(rows.map((row) => [row.objectId, row]));
+  const payloadById = byObjectId(rows);
   const payloads = ids.flatMap((id) => payloadById.get(id) ?? []);
   const assets = captureExportAssets(reader, command.boardId, payloads, command.format);
   if ('kind' in assets) {
@@ -57,16 +58,14 @@ function captureSnapshot(
 }
 
 export function executeBoardExport(
-  repository: WhiteboardRepository,
+  repository: Pick<WhiteboardRepository, 'read'>,
   actor: Actor,
   command: ExportRenderCommand,
-  requireAccess: AccessCheck,
-  readBoard: (reader: WhiteboardReader) => BoardExportSnapshot['board'],
 ): ExportBoardResult {
   const snapshot = repository.read((reader) => {
     requireAccess(reader, actor, command.boardId);
 
-    return captureSnapshot(reader, command, readBoard(reader));
+    return captureSnapshot(reader, command, currentBoard(reader, command.boardId));
   });
 
   if ('kind' in snapshot) {

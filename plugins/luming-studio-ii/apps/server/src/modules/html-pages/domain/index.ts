@@ -1,14 +1,9 @@
-import type { WorkPlacement } from '../../catalog/domain/index.js';
+import type { CatalogContentEntry, CatalogEntryChange } from '../../catalog/domain/index.js';
 
 export type { ProjectPlacement } from '../../catalog/domain/index.js';
 
-export interface HtmlPageEntry extends WorkPlacement {
+export interface HtmlPageEntry extends CatalogContentEntry {
   readonly pageId: string;
-  readonly title: string;
-  readonly pinned: boolean;
-  readonly updatedAtMillis: bigint;
-  readonly entryVersion: bigint;
-  readonly folderId?: string;
 }
 
 export interface HtmlPageSnapshot {
@@ -23,11 +18,7 @@ export interface HtmlPageRevision {
   readonly updatedAtMillis: bigint;
 }
 
-export type HtmlPageChange =
-  | { readonly kind: 'title'; readonly title: string }
-  | { readonly kind: 'pinned'; readonly pinned: boolean }
-  | { readonly kind: 'move'; readonly folderId?: string; readonly projectId?: string }
-  | { readonly kind: 'trash' | 'restore' | 'purge' };
+export type HtmlPageChange = CatalogEntryChange;
 
 export type HtmlPageRejection =
   | 'notFound'

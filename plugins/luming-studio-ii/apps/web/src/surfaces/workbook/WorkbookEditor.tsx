@@ -20,14 +20,16 @@ import { readNativeCellValue, renameFormulaSheetReferences } from '../../data/wo
 import type { WorkbookChart, WorkbookSelectionTarget } from '../../data/workbooks/index.js';
 import { Button, Dialog, Tabs, TextField } from '../../ui/base/index.js';
 import { WorkbookChartLayer, WorkbookChartToolbar } from './WorkbookCharts.js';
-import { useWorksheetCharts } from './use-worksheet-viewport.js';
+import { useWorksheetViewport } from './use-worksheet-viewport.js';
 import {
+  measureAxis,
   worksheetGrid,
+  type WorksheetAxes,
+  type WorksheetGeometry,
   type WorksheetPoint,
   type WorksheetRowLayout,
-  type WorksheetViewport,
 } from './worksheet-geometry.js';
-import { contextRangeAddress } from './workbook-context.js';
+import { parseSelection, selectionAddress } from './chart-range.js';
 import { buildDecimalEdits, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
 
@@ -50,9 +52,9 @@ interface EditorProps {
   readonly contextSelection?: Ref<WorkbookContextHandle>;
   readonly contextTarget?: WorkbookSelectionTarget | undefined;
   readonly contextAnchor?: Ref<HTMLSpanElement>;
-  readonly selectingContext?: boolean;
+  readonly selectingContext: boolean;
   readonly onContextSelected?: ((target: WorkbookSelectionTarget) => void) | undefined;
-  readonly onDismissContext?: (() => void) | undefined;
+  readonly onDismissContext: () => void;
 }
 
 const toolbarItems = [
@@ -96,55 +98,6 @@ const headingMenu = ['copy', 'paste', '|', 'clear', 'set-row-height', 'set-colum
 const filters = ['filter-by-value', 'filter-by-color'];
 const contextMenuKey = 'studio-attach-context';
 const sheetNameLimit = 31;
-
-function columnNumber(letters: string) {
-  return (
-    Array.from(letters).reduce((column, letter) => column * 26 + letter.charCodeAt(0) - 64, 0) - 1
-  );
-}
-
-function columnName(column: number): string {
-  const ordinal = Math.floor(column / 26) - 1;
-  const suffix = String.fromCharCode(65 + (column % 26));
-  return ordinal < 0 ? suffix : columnName(ordinal) + suffix;
-}
-
-function address(row: number, column: number) {
-  return columnName(column) + String(row + 1);
-}
-
-function parseCoordinate(coordinate: string) {
-  const match = /^\$?([A-Z]+)\$?([1-9]\d*)$/u.exec(coordinate);
-  if (match) {
-    return { row: Number(match[2]) - 1, column: columnNumber(match[1] ?? '') };
-  }
-}
-
-function parseSelection(value: string): Area | undefined {
-  const [start, end, invalid] = value.trim().toUpperCase().split(':');
-  const first = parseCoordinate(start ?? '');
-  const last = parseCoordinate(end ?? start ?? '');
-  if (!first || !last || invalid !== undefined) {
-    return;
-  }
-
-  return {
-    startRow: Math.min(first.row, last.row),
-    endRow: Math.max(first.row, last.row),
-    startColumn: Math.min(first.column, last.column),
-    endColumn: Math.max(first.column, last.column),
-  };
-}
-
-function labelForRange(range: Area | undefined) {
-  if (!range) {
-    return 'A1';
-  }
-
-  const first = address(range.startRow, range.startColumn);
-  const last = address(range.endRow, range.endColumn);
-  return first === last ? first : first + ':' + last;
-}
 
 function selectionArea(selection: Selection): Area | undefined {
   const r = selection.row[0];
@@ -207,30 +160,21 @@ function contextRangeForCell(sheet: Sheet | undefined, { row, column }: Workshee
   };
 }
 
-type ContextLocation = {
-  readonly address: string;
-  readonly bounds: WorksheetViewport;
-};
-
-function labelContextRanges(
-  ranges: readonly Area[],
-  locate: ((range: Area) => WorksheetViewport | undefined) | undefined,
-): ContextLocation[] {
-  return ranges.flatMap((range) => {
-    const bounds = locate?.(range);
-    return bounds ? [{ address: contextRangeAddress(range), bounds }] : [];
-  });
-}
-
 function ContextTargets({
-  locations,
+  ranges,
+  geometry,
   locked,
   anchor,
 }: {
-  readonly locations: readonly ContextLocation[];
+  readonly ranges: readonly Area[];
+  readonly geometry: WorksheetGeometry | undefined;
   readonly locked: boolean;
   readonly anchor?: Ref<HTMLSpanElement> | undefined;
 }) {
+  const locations = ranges.flatMap((range) => {
+    const bounds = geometry?.getContextBounds(range);
+    return bounds ? [{ address: selectionAddress(range), bounds }] : [];
+  });
   const reference = locations.at(-1);
   const point = reference?.bounds;
   return (
@@ -261,15 +205,13 @@ function ContextTargets({
 }
 
 function useContextHover(enabled: boolean) {
-  const [point, setPoint] = useState<WorksheetPoint>();
-  const [keyboard, setKeyboard] = useState(false);
+  const [point, setPoint] = useState<WorksheetPoint | 'keyboard'>();
 
   function move(event: PointerEvent<HTMLDivElement>) {
     if (!enabled) {
       return;
     }
 
-    setKeyboard(false);
     if (event.target instanceof Element && event.target.closest('.fortune-cell-area')) {
       const { left, top } = event.currentTarget.getBoundingClientRect();
       setPoint({ x: event.clientX - left, y: event.clientY - top });
@@ -278,41 +220,15 @@ function useContextHover(enabled: boolean) {
     }
   }
 
-  function showKeyboardSelection() {
-    setPoint(undefined);
-    setKeyboard(true);
-  }
-
-  return { point, keyboard, move, clear: () => setPoint(undefined), showKeyboardSelection };
+  return {
+    point,
+    move,
+    clear: () => setPoint((old) => (old === 'keyboard' ? old : undefined)),
+    showKeyboardSelection: () => setPoint('keyboard'),
+  };
 }
 
-function contextRanges(
-  target: WorkbookSelectionTarget | undefined,
-  sheetId: string,
-  preview: Area | undefined,
-) {
-  if (target) {
-    return target.sheetId === sheetId ? target.ranges : [];
-  }
-
-  return preview ? [preview] : [];
-}
-
-function contextPreview(
-  sheet: Sheet | undefined,
-  locate: ((point: WorksheetPoint) => WorksheetCell | undefined) | undefined,
-  hover: ReturnType<typeof useContextHover>,
-  selection: Area | undefined,
-) {
-  if (hover.keyboard) {
-    return selection;
-  }
-
-  const cell = hover.point && locate?.(hover.point);
-  return cell ? contextRangeForCell(sheet, cell) : undefined;
-}
-
-function editorInput(target: EventTarget) {
+function editorInput(target: EventTarget): target is HTMLElement {
   return (
     target instanceof HTMLElement &&
     target.matches(
@@ -332,8 +248,47 @@ function handleCellWheel(event: WheelEvent<HTMLDivElement>) {
   }
 }
 
-function resolveCell(sheet: Sheet | undefined, row: number, column: number) {
-  return readNativeCellValue(sheet?.data?.[row]?.[column]);
+function frozenCount(frozen: Sheet['frozen'], axis: 'row' | 'column') {
+  if (!frozen) {
+    return 0;
+  }
+
+  const type = frozen.type.toLowerCase();
+  if (!type.endsWith(axis) && !type.endsWith('both')) {
+    return 0;
+  }
+
+  const lastFrozen = axis === 'row' ? frozen.range?.row_focus : frozen.range?.column_focus;
+  return (lastFrozen ?? 0) + 1;
+}
+
+function measureWorksheetAxes(sheet: Sheet, rowLayout?: WorksheetRowLayout): WorksheetAxes {
+  const { config, data } = sheet;
+  const scale = sheet.zoomRatio || 1;
+  return {
+    columns: measureAxis(
+      {
+        count: data?.[0]?.length || sheet.column || worksheetGrid.columns,
+        length: sheet.defaultColWidth || worksheetGrid.columnWidth,
+        frozenCount: frozenCount(sheet.frozen, 'column'),
+        sizes: config?.columnlen,
+        hidden: config?.colhidden,
+      },
+      scale,
+    ),
+    rows: measureAxis(
+      {
+        count: data?.length || sheet.row || worksheetGrid.rows,
+        length: sheet.defaultRowHeight || worksheetGrid.rowHeight,
+        frozenCount: frozenCount(sheet.frozen, 'row'),
+        sizes: config?.rowlen,
+        hidden: config?.rowhidden,
+      },
+      scale,
+      scale === rowLayout?.zoom ? rowLayout.edges : undefined,
+    ),
+    scale,
+  };
 }
 
 function useContextCellGesture(
@@ -414,7 +369,7 @@ export function WorkbookEditor({
   contextSelection,
   contextTarget,
   contextAnchor,
-  selectingContext = false,
+  selectingContext,
   onContextSelected,
   onDismissContext,
 }: EditorProps) {
@@ -437,28 +392,33 @@ export function WorkbookEditor({
   const active = sheets.find((sheet) => sheet.id === selectedId);
   const activeCharts = charts[selectedId] ?? [];
   const readChartCell = useCallback(
-    (row: number, column: number) => resolveCell(active, row, column),
+    (row: number, column: number) => readNativeCellValue(active?.data?.[row]?.[column]),
     [active],
   );
-  const {
-    viewport,
-    minimumPosition,
-    getCellPosition,
-    getPositionAt,
-    getContextBounds,
-    getContextCell,
-    handleScroll,
-  } = useWorksheetCharts(engine, selectedId, active, rowLayout);
+  const axes = useMemo(
+    () =>
+      active &&
+      measureWorksheetAxes(active, rowLayout?.sheetId === selectedId ? rowLayout : undefined),
+    [active, selectedId, rowLayout],
+  );
+  const { geometry, handleScroll } = useWorksheetViewport(engine, selectedId, axes);
   const locked = contextTarget?.sheetId === selectedId;
   const hover = useContextHover(selectingContext && !locked);
-  const preview = contextPreview(active, getContextCell, hover, selection);
-  const contextLocations = labelContextRanges(
-    contextRanges(contextTarget, selectedId, preview),
-    getContextBounds,
-  );
   const [deferredSheet, setDeferredSheet] = useState<string>();
 
   useImperativeHandle(contextSelection, () => ({ focus: focusWorksheet }));
+
+  function contextRanges() {
+    if (contextTarget) {
+      return locked ? contextTarget.ranges : [];
+    }
+    if (hover.point === 'keyboard') {
+      return selection ? [selection] : [];
+    }
+
+    const cell = hover.point && geometry?.getContextCell(hover.point);
+    return cell ? [contextRangeForCell(active, cell)] : [];
+  }
 
   function pickSelectedContext() {
     const target = contextTargetFromSelection(selectedId, workbook.current?.getSelection() ?? []);
@@ -572,8 +532,13 @@ export function WorkbookEditor({
 
     event.preventDefault();
     const range = parseSelection(event.currentTarget.value);
-    const gridRows = Math.max(active?.row ?? 0, active?.data?.length ?? 0, 40);
-    const gridColumns = Math.max(active?.column ?? 0, active?.data?.[0]?.length ?? 0, 20);
+    const gridRows = Math.max(active?.row ?? 0, active?.data?.length ?? 0, worksheetGrid.rows);
+    const gridColumns = Math.max(
+      active?.column ?? 0,
+      active?.data?.[0]?.length ?? 0,
+      worksheetGrid.columns,
+    );
+
     if (!range || range.endRow >= gridRows || range.endColumn >= gridColumns) {
       setProblem('请输入当前工作表内的单元格地址，例如 E8 或 A1:E8。');
       return;
@@ -610,8 +575,6 @@ export function WorkbookEditor({
           workbook.current?.scroll({ targetRow: range.startRow, targetColumn: range.startColumn });
         }
       }
-
-      focusWorksheet();
     });
     setSelection(range);
     setAddressDraft(undefined);
@@ -713,6 +676,30 @@ export function WorkbookEditor({
     }
   }
 
+  const customToolbarItems = [
+    {
+      key: 'studio-renminbi',
+      tooltip: '人民币金额',
+      icon: <JapaneseYen size={15} aria-hidden="true" />,
+      children: '人民币',
+      onClick: handleCurrencyFormat,
+    },
+    {
+      key: 'studio-decimal-decrease',
+      tooltip: '减少小数位数',
+      iconName: 'number-decrease',
+      children: <span className="sr-only">减少小数位数</span>,
+      onClick: () => handleDecimalShift(-1),
+    },
+    {
+      key: 'studio-decimal-increase',
+      tooltip: '增加小数位数',
+      iconName: 'number-increase',
+      children: <span className="sr-only">增加小数位数</span>,
+      onClick: () => handleDecimalShift(1),
+    },
+  ];
+
   function handleFormatKey(event: KeyboardEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof HTMLElement) || !['Enter', ' '].includes(event.key)) {
@@ -720,16 +707,11 @@ export function WorkbookEditor({
     }
 
     const command = target.closest<HTMLElement>('[data-tips]')?.dataset.tips;
-    const commands = new Map<string, () => void>([
-      ['人民币金额', handleCurrencyFormat],
-      ['减少小数位数', () => handleDecimalShift(-1)],
-      ['增加小数位数', () => handleDecimalShift(1)],
-    ]);
-    const handler = commands.get(command ?? '');
-    if (handler) {
+    const item = customToolbarItems.find(({ tooltip }) => tooltip === command);
+    if (item) {
       event.preventDefault();
       event.stopPropagation();
-      handler();
+      item.onClick();
     }
   }
 
@@ -741,7 +723,9 @@ export function WorkbookEditor({
     const endingEdit = event.key === 'Escape' && !event.nativeEvent.isComposing;
     if (endingEdit && editorInput(event.target)) {
       setDraft(false);
-      if (event.target instanceof HTMLElement && event.target.matches('.luckysheet-cell-input')) {
+      if (event.target.matches('.fortune-fx-input')) {
+        focusWorksheet();
+      } else if (event.target.matches('.luckysheet-cell-input')) {
         requestAnimationFrame(focusWorksheet);
       }
     }
@@ -769,24 +753,20 @@ export function WorkbookEditor({
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      onDismissContext?.();
+      onDismissContext();
       return true;
     }
-    if (
-      event.key === 'Enter' &&
-      event.target instanceof HTMLElement &&
-      event.target.matches('.fortune-sheet-overlay')
-    ) {
+    if (!(event.target instanceof HTMLElement) || !event.target.matches('.fortune-sheet-overlay')) {
+      return false;
+    }
+
+    if (event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
       pickSelectedContext();
       return true;
     }
-    if (
-      event.key.startsWith('Arrow') &&
-      event.target instanceof HTMLElement &&
-      event.target.matches('.fortune-sheet-overlay')
-    ) {
+    if (event.key.startsWith('Arrow')) {
       hover.showKeyboardSelection();
     }
     return false;
@@ -824,29 +804,7 @@ export function WorkbookEditor({
           defaultFontSize={11}
           allowEdit={!disabled && !selectingContext}
           toolbarItems={toolbarItems}
-          customToolbarItems={[
-            {
-              key: 'studio-renminbi',
-              tooltip: '人民币金额',
-              icon: <JapaneseYen size={15} aria-hidden="true" />,
-              children: '人民币',
-              onClick: handleCurrencyFormat,
-            },
-            {
-              key: 'studio-decimal-decrease',
-              tooltip: '减少小数位数',
-              iconName: 'number-decrease',
-              children: <span className="sr-only">减少小数位数</span>,
-              onClick: () => handleDecimalShift(-1),
-            },
-            {
-              key: 'studio-decimal-increase',
-              tooltip: '增加小数位数',
-              iconName: 'number-increase',
-              children: <span className="sr-only">增加小数位数</span>,
-              onClick: () => handleDecimalShift(1),
-            },
-          ]}
+          customToolbarItems={customToolbarItems}
           headerContextMenu={headingMenu}
           {...contextMenu(onContextSelected, cellDraft)}
           filterContextMenu={filters}
@@ -858,7 +816,7 @@ export function WorkbookEditor({
           <input
             ref={addressField}
             aria-label="名称框"
-            value={addressDraft ?? labelForRange(selection)}
+            value={addressDraft ?? (selection ? selectionAddress(selection) : 'A1')}
             onChange={handleAddressEdit}
             onKeyDown={handleAddressKey}
             onFocus={(event) => setAddressDraft(event.currentTarget.value)}
@@ -882,21 +840,20 @@ export function WorkbookEditor({
           charts={activeCharts}
           disabled={disabled || cellDraft}
           createId={createId}
-          minimumPosition={minimumPosition}
+          minimumPosition={geometry?.minimumPosition}
           onChange={handleChartChange}
         />
       </div>
       <ContextTargets
-        locations={selectingContext ? contextLocations : []}
+        ranges={selectingContext ? contextRanges() : []}
+        geometry={geometry}
         locked={locked}
         anchor={contextAnchor}
       />
       <WorkbookChartLayer
         charts={activeCharts}
         disabled={disabled}
-        viewport={viewport}
-        getCellPosition={getCellPosition}
-        getPositionAt={getPositionAt}
+        geometry={geometry}
         onChange={handleChartChange}
         readCell={readChartCell}
       />

@@ -154,19 +154,19 @@ var require_error = __commonJS({
     exports.ERROR_REF = ERROR_REF;
     var ERROR_VALUE = "VALUE";
     exports.ERROR_VALUE = ERROR_VALUE;
-    var errors = (_errors = {}, _defineProperty(_errors, ERROR, "#ERROR!"), _defineProperty(_errors, ERROR_DIV_ZERO, "#DIV/0!"), _defineProperty(_errors, ERROR_NAME, "#NAME?"), _defineProperty(_errors, ERROR_NOT_AVAILABLE, "#N/A"), _defineProperty(_errors, ERROR_NULL, "#NULL!"), _defineProperty(_errors, ERROR_NUM, "#NUM!"), _defineProperty(_errors, ERROR_REF, "#REF!"), _defineProperty(_errors, ERROR_VALUE, "#VALUE!"), _errors);
+    var errors2 = (_errors = {}, _defineProperty(_errors, ERROR, "#ERROR!"), _defineProperty(_errors, ERROR_DIV_ZERO, "#DIV/0!"), _defineProperty(_errors, ERROR_NAME, "#NAME?"), _defineProperty(_errors, ERROR_NOT_AVAILABLE, "#N/A"), _defineProperty(_errors, ERROR_NULL, "#NULL!"), _defineProperty(_errors, ERROR_NUM, "#NUM!"), _defineProperty(_errors, ERROR_REF, "#REF!"), _defineProperty(_errors, ERROR_VALUE, "#VALUE!"), _errors);
     function error62(type) {
       var result;
       type = (type + "").replace(/#|!|\?/g, "");
-      if (errors[type]) {
-        result = errors[type];
+      if (errors2[type]) {
+        result = errors2[type];
       }
       return result ? result : null;
     }
     function isValidStrict(type) {
       var valid = false;
-      for (var i in errors) {
-        if (Object.prototype.hasOwnProperty.call(errors, i) && errors[i] === type) {
+      for (var i in errors2) {
+        if (Object.prototype.hasOwnProperty.call(errors2, i) && errors2[i] === type) {
           valid = true;
           break;
         }
@@ -12573,8 +12573,8 @@ var require_grammar_parser = __commonJS({
           this.offset++;
           this.match += ch;
           this.matched += ch;
-          var lines2 = ch.match(/(?:\r\n?|\n).*/g);
-          if (lines2) {
+          var lines = ch.match(/(?:\r\n?|\n).*/g);
+          if (lines) {
             this.yylineno++;
             this.yylloc.last_line++;
           } else {
@@ -12589,22 +12589,22 @@ var require_grammar_parser = __commonJS({
         // unshifts one char (or a string) into the input
         unput: function unput(ch) {
           var len = ch.length;
-          var lines2 = ch.split(/(?:\r\n?|\n)/g);
+          var lines = ch.split(/(?:\r\n?|\n)/g);
           this._input = ch + this._input;
           this.yytext = this.yytext.substr(0, this.yytext.length - len);
           this.offset -= len;
           var oldLines = this.match.split(/(?:\r\n?|\n)/g);
           this.match = this.match.substr(0, this.match.length - 1);
           this.matched = this.matched.substr(0, this.matched.length - 1);
-          if (lines2.length - 1) {
-            this.yylineno -= lines2.length - 1;
+          if (lines.length - 1) {
+            this.yylineno -= lines.length - 1;
           }
           var r = this.yylloc.range;
           this.yylloc = {
             first_line: this.yylloc.first_line,
             last_line: this.yylineno + 1,
             first_column: this.yylloc.first_column,
-            last_column: lines2 ? (lines2.length === oldLines.length ? this.yylloc.first_column : 0) + oldLines[oldLines.length - lines2.length].length - lines2[0].length : this.yylloc.first_column - len
+            last_column: lines ? (lines.length === oldLines.length ? this.yylloc.first_column : 0) + oldLines[oldLines.length - lines.length].length - lines[0].length : this.yylloc.first_column - len
           };
           if (this.options.ranges) {
             this.yylloc.range = [r[0], r[0] + this.yyleng - len];
@@ -12655,7 +12655,7 @@ var require_grammar_parser = __commonJS({
         },
         // test the lexed token: return FALSE when not a match, otherwise return token
         test_match: function test_match(match, indexed_rule) {
-          var token, lines2, backup;
+          var token, lines, backup;
           if (this.options.backtrack_lexer) {
             backup = {
               yylineno: this.yylineno,
@@ -12681,15 +12681,15 @@ var require_grammar_parser = __commonJS({
               backup.yylloc.range = this.yylloc.range.slice(0);
             }
           }
-          lines2 = match[0].match(/(?:\r\n?|\n).*/g);
-          if (lines2) {
-            this.yylineno += lines2.length;
+          lines = match[0].match(/(?:\r\n?|\n).*/g);
+          if (lines) {
+            this.yylineno += lines.length;
           }
           this.yylloc = {
             first_line: this.yylloc.last_line,
             last_line: this.yylineno + 1,
             first_column: this.yylloc.last_column,
-            last_column: lines2 ? lines2[lines2.length - 1].length - lines2[lines2.length - 1].match(/\r?\n?/)[0].length : this.yylloc.last_column + match[0].length
+            last_column: lines ? lines[lines.length - 1].length - lines[lines.length - 1].match(/\r?\n?/)[0].length : this.yylloc.last_column + match[0].length
           };
           this.yytext += match[0];
           this.match += match[0];
@@ -15575,9 +15575,9 @@ var require_keyword = __commonJS({
         const passSchema = !("compile" in def && !$data || def.schema === false);
         gen.assign(valid, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
-      function reportErrs(errors) {
+      function reportErrs(errors2) {
         var _a4;
-        gen.if((0, codegen_1.not)((_a4 = def.valid) !== null && _a4 !== void 0 ? _a4 : valid), errors);
+        gen.if((0, codegen_1.not)((_a4 = def.valid) !== null && _a4 !== void 0 ? _a4 : valid), errors2);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -16504,9 +16504,9 @@ var require_validation_error = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
-      constructor(errors) {
+      constructor(errors2) {
         super("validation failed");
-        this.errors = errors;
+        this.errors = errors2;
         this.ajv = this.validation = true;
       }
     };
@@ -16568,9 +16568,9 @@ var require_compile = __commonJS({
       if (_sch)
         return _sch;
       const rootId = (0, resolve_1.getFullPath)(this.opts.uriResolver, sch.root.baseId);
-      const { es5, lines: lines2 } = this.opts.code;
+      const { es5, lines } = this.opts.code;
       const { ownProperties } = this.opts;
-      const gen = new codegen_1.CodeGen(this.scope, { es5, lines: lines2, ownProperties });
+      const gen = new codegen_1.CodeGen(this.scope, { es5, lines, ownProperties });
       let _ValidationError;
       if (sch.$async) {
         _ValidationError = gen.scopeValue("Error", {
@@ -18077,8 +18077,8 @@ var require_core = __commonJS({
         this._loading = {};
         this._cache = /* @__PURE__ */ new Map();
         opts = this.opts = { ...opts, ...requiredOptions(opts) };
-        const { es5, lines: lines2 } = this.opts.code;
-        this.scope = new codegen_2.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines: lines2 });
+        const { es5, lines } = this.opts.code;
+        this.scope = new codegen_2.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines });
         this.logger = getLogger(opts.logger);
         const formatOpt = opts.validateFormats;
         opts.validateFormats = false;
@@ -18349,10 +18349,10 @@ var require_core = __commonJS({
         this.formats[name3] = format2;
         return this;
       }
-      errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
-        if (!errors || errors.length === 0)
+      errorsText(errors2 = this.errors, { separator = ", ", dataVar = "data" } = {}) {
+        if (!errors2 || errors2.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+        return errors2.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -19696,13 +19696,13 @@ var require_additionalProperties = __commonJS({
             }
           }
         }
-        function applyAdditionalSchema(key, valid, errors) {
+        function applyAdditionalSchema(key, valid, errors2) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
             dataPropType: util_1.Type.Str
           };
-          if (errors === false) {
+          if (errors2 === false) {
             Object.assign(subschema, {
               compositeRule: true,
               createErrors: false,
@@ -29203,6 +29203,20 @@ var rejection = {
 
 // src/entrypoints/http/request.ts
 var MAX_REQUEST_BYTES = 1024 * 1024;
+var HttpRequestError = class extends Error {
+  constructor(status2, message, options) {
+    super(message, options);
+    this.status = status2;
+  }
+  status;
+};
+function decodeRequest(schema, body) {
+  try {
+    return fromBinary(schema, body, { readUnknownFields: false });
+  } catch (error62) {
+    throw new HttpRequestError(400, "Malformed Protobuf request", { cause: error62 });
+  }
+}
 
 // src/entrypoints/http/geometry-edits.ts
 var arrangePresets = /* @__PURE__ */ new Map([
@@ -29245,6 +29259,20 @@ var bendAxes = /* @__PURE__ */ new Map([
   [BendAxis.HORIZONTAL, "horizontal"],
   [BendAxis.VERTICAL, "vertical"]
 ]);
+
+// src/entrypoints/http/unary-route.ts
+function unaryRoute(method5, handle) {
+  const path3 = `/${method5.parent.typeName}/${method5.name}`;
+  return [
+    path3,
+    (actor, body) => {
+      const request = decodeRequest(method5.input, body);
+      actor.authorize?.(request);
+      const response = handle(actor, request);
+      return toBinary(method5.output, create(method5.output, response));
+    }
+  ];
+}
 
 // src/entrypoints/http/agent-board-write.ts
 var { applyAgentBoardEdit, getAgentBoardEditReceipt } = BoardAgentWriteService.method;
@@ -29968,16 +29996,63 @@ function documentMarkdown(blocks, options = {}) {
   return blocks.map((block) => blockMarkdown(block, options)).filter((markdown) => markdown.length > 0).join("\n\n");
 }
 
+// src/modules/documents/domain/index.ts
+var DocumentError = class extends Error {
+  constructor(code, message, options) {
+    super(message, options);
+    this.code = code;
+  }
+  code;
+};
+
 // src/modules/documents/application/index.ts
+function isDocumentError(error62) {
+  return error62 instanceof DocumentError;
+}
 var maxDocumentBytes = 2 * 1024 * 1024;
 var maxInt64 = (1n << 63n) - 1n;
 var invalidCharacters = new RegExp("\\p{Cc}", "u");
+
+// src/entrypoints/http/work-entry.ts
+var status = {
+  forbidden: 403,
+  invalid: 400,
+  notFound: 404,
+  folderNotFound: 404,
+  versionConflict: 409,
+  commandConflict: 409,
+  invalidLifecycle: 409,
+  tooLarge: 413,
+  sourceTooLarge: 413
+};
+function workRoutes(describe3) {
+  function fail4(error62) {
+    const failure3 = describe3(error62);
+    if (!failure3) {
+      throw error62;
+    }
+    const [reason, message] = failure3;
+    throw new HttpRequestError(status[reason], message, { cause: error62 });
+  }
+  function run2(operation4) {
+    try {
+      return operation4();
+    } catch (error62) {
+      return fail4(error62);
+    }
+  }
+  const route4 = (method5, handle) => unaryRoute(method5, (actor, input2) => run2(() => handle(actor, input2)));
+  return { route: route4, run: run2, fail: fail4 };
+}
 
 // src/entrypoints/http/document-routes.ts
 var methods = DocumentService.method;
 var documentCreatePath = "/" + DocumentService.typeName + "/" + methods.createDocument.name;
 var documentUpdatePath = "/" + DocumentService.typeName + "/" + methods.updateDocument.name;
 var documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
+var { route, fail } = workRoutes(
+  (error62) => isDocumentError(error62) ? [error62.code, error62.message] : void 0
+);
 var formats = /* @__PURE__ */ new Map([
   [DocumentExportFormat.DOCX, "docx"],
   [DocumentExportFormat.MARKDOWN, "markdown"],
@@ -30022,6 +30097,15 @@ var listFields = [
 var numberFields = ["defaultRowHeight", "defaultColWidth", "zoomRatio"];
 var fieldNames = /* @__PURE__ */ new Set([...structuredFields, ...listFields, ...numberFields, "showGridLines"]);
 
+// src/modules/workbooks/domain/error.ts
+var WorkbookError = class extends Error {
+  constructor(reason, message) {
+    super(message ?? reason);
+    this.reason = reason;
+  }
+  reason;
+};
+
 // src/modules/workbooks/domain/batch.ts
 var maximumRow = maxWorkbookRows + 1;
 
@@ -30042,6 +30126,9 @@ var workbookFindDefaultRange = {
 var maximumSnapshotBytes = 8 * 1024 * 1024;
 
 // src/modules/workbooks/application/index.ts
+function isWorkbookError(error62) {
+  return error62 instanceof WorkbookError;
+}
 var maximumRangeBytes = 1024 * 1024;
 
 // src/entrypoints/http/workbook-routes.ts
@@ -30049,6 +30136,9 @@ var methods2 = WorkbookService.method;
 var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods2.createWorkbook.name;
 var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods2.updateWorkbook.name;
 var workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
+var { route: route2, fail: fail2 } = workRoutes(
+  (error62) => isWorkbookError(error62) ? [error62.reason, error62.message] : void 0
+);
 var chartCodes = {
   column: WorkbookChartType.COLUMN,
   bar: WorkbookChartType.BAR,
@@ -30073,6 +30163,30 @@ var maxHtmlPageSourceBytes = 900 * 1024;
 var maxHtmlPageVersion = (1n << 63n) - 1n;
 var controlCharacters = new RegExp("\\p{Cc}", "u");
 var sourceEncoder = new TextEncoder();
+
+// src/modules/html-pages/application/index.ts
+var HtmlPageError = class extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+  reason;
+};
+
+// src/entrypoints/http/html-page-routes.ts
+var errors = {
+  forbidden: "Only the local owner can open HTML pages.",
+  invalid: "Invalid HTML page request.",
+  sourceTooLarge: "The HTML page source exceeds the size limit.",
+  notFound: "The HTML page or revision was not found.",
+  folderNotFound: "The catalog folder was not found.",
+  versionConflict: "The HTML page version changed.",
+  commandConflict: "The command identifier is already used for another HTML page operation.",
+  invalidLifecycle: "The HTML page is not in the required lifecycle state."
+};
+var { route: route3, run } = workRoutes(
+  (error62) => error62 instanceof HtmlPageError ? [error62.reason, errors[error62.reason]] : void 0
+);
 
 // src/entrypoints/http/mcp-panel-view.ts
 var leaseLifetime = 30 * 6e4;
@@ -30130,14 +30244,14 @@ var submission = BoardSuggestionService.method.submitBoardSuggestion;
 function refusal(code, message) {
   return { ok: false, error: { code, message } };
 }
-function responseFailure(status) {
-  if (status === 401 || status === 403) {
+function responseFailure(status2) {
+  if (status2 === 401 || status2 === 403) {
     return refusal("FORBIDDEN", "\u5EFA\u8BAE\u7684\u51BB\u7ED3\u6765\u6E90\u6216 Agent \u6388\u6743\u5DF2\u5931\u6548\u3002");
   }
-  if (status === 413) {
+  if (status2 === 413) {
     return refusal("TOO_LARGE", "\u5EFA\u8BAE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u63D0\u4EA4\u9650\u5236\u3002");
   }
-  if (status >= 500) {
+  if (status2 >= 500) {
     return refusal("UNAVAILABLE", "\u672C\u673A\u767D\u677F\u670D\u52A1\u6682\u65F6\u65E0\u6CD5\u63A5\u6536\u5EFA\u8BAE\u3002");
   }
   return refusal("INVALID_ARGUMENT", "\u5EFA\u8BAE\u4E0E\u5F53\u524D\u51BB\u7ED3\u6765\u6E90\u6216\u652F\u6301\u7684\u64CD\u4F5C\u4E0D\u5339\u914D\u3002");
@@ -30642,18 +30756,18 @@ var ParseStatus = class _ParseStatus {
     if (this.value !== "aborted")
       this.value = "aborted";
   }
-  static mergeArray(status, results) {
+  static mergeArray(status2, results) {
     const arrayValue = [];
     for (const s of results) {
       if (s.status === "aborted")
         return INVALID;
       if (s.status === "dirty")
-        status.dirty();
+        status2.dirty();
       arrayValue.push(s.value);
     }
-    return { status: status.value, value: arrayValue };
+    return { status: status2.value, value: arrayValue };
   }
-  static async mergeObjectAsync(status, pairs) {
+  static async mergeObjectAsync(status2, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
       const key = await pair.key;
@@ -30663,9 +30777,9 @@ var ParseStatus = class _ParseStatus {
         value
       });
     }
-    return _ParseStatus.mergeObjectSync(status, syncPairs);
+    return _ParseStatus.mergeObjectSync(status2, syncPairs);
   }
-  static mergeObjectSync(status, pairs) {
+  static mergeObjectSync(status2, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
       const { key, value } = pair;
@@ -30674,14 +30788,14 @@ var ParseStatus = class _ParseStatus {
       if (value.status === "aborted")
         return INVALID;
       if (key.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (value.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
         finalObject[key.value] = value.value;
       }
     }
-    return { status: status.value, value: finalObject };
+    return { status: status2.value, value: finalObject };
   }
 };
 var INVALID = Object.freeze({
@@ -31141,7 +31255,7 @@ var ZodString = class _ZodString2 extends ZodType {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -31155,7 +31269,7 @@ var ZodString = class _ZodString2 extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input2.data.length > check2.value) {
@@ -31168,7 +31282,7 @@ var ZodString = class _ZodString2 extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "length") {
         const tooBig = input2.data.length > check2.value;
@@ -31194,7 +31308,7 @@ var ZodString = class _ZodString2 extends ZodType {
               message: check2.message
             });
           }
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "email") {
         if (!emailRegex.test(input2.data)) {
@@ -31204,7 +31318,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "emoji") {
         if (!emojiRegex) {
@@ -31217,7 +31331,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "uuid") {
         if (!uuidRegex.test(input2.data)) {
@@ -31227,7 +31341,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "nanoid") {
         if (!nanoidRegex.test(input2.data)) {
@@ -31237,7 +31351,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid") {
         if (!cuidRegex.test(input2.data)) {
@@ -31247,7 +31361,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid2") {
         if (!cuid2Regex.test(input2.data)) {
@@ -31257,7 +31371,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ulid") {
         if (!ulidRegex.test(input2.data)) {
@@ -31267,7 +31381,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "url") {
         try {
@@ -31279,7 +31393,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "regex") {
         check2.regex.lastIndex = 0;
@@ -31291,7 +31405,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "trim") {
         input2.data = input2.data.trim();
@@ -31303,7 +31417,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { includes: check2.value, position: check2.position },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "toLowerCase") {
         input2.data = input2.data.toLowerCase();
@@ -31317,7 +31431,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { startsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "endsWith") {
         if (!input2.data.endsWith(check2.value)) {
@@ -31327,7 +31441,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { endsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "datetime") {
         const regex = datetimeRegex(check2);
@@ -31338,7 +31452,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "datetime",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "date") {
         const regex = dateRegex;
@@ -31349,7 +31463,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "date",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "time") {
         const regex = timeRegex(check2);
@@ -31360,7 +31474,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "time",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "duration") {
         if (!durationRegex.test(input2.data)) {
@@ -31370,7 +31484,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ip") {
         if (!isValidIP(input2.data, check2.version)) {
@@ -31380,7 +31494,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "jwt") {
         if (!isValidJWT(input2.data, check2.alg)) {
@@ -31390,7 +31504,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cidr") {
         if (!isValidCidr(input2.data, check2.version)) {
@@ -31400,7 +31514,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64") {
         if (!base64Regex.test(input2.data)) {
@@ -31410,7 +31524,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64url") {
         if (!base64urlRegex.test(input2.data)) {
@@ -31420,13 +31534,13 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   _regex(regex, validation2, message) {
     return this.refinement((data) => regex.test(data), {
@@ -31702,7 +31816,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
       return INVALID;
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "int") {
         if (!util.isInteger(input2.data)) {
@@ -31713,7 +31827,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             received: "float",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input2.data < check2.value : input2.data <= check2.value;
@@ -31727,7 +31841,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input2.data > check2.value : input2.data >= check2.value;
@@ -31741,7 +31855,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (floatSafeRemainder(input2.data, check2.value) !== 0) {
@@ -31751,7 +31865,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "finite") {
         if (!Number.isFinite(input2.data)) {
@@ -31760,13 +31874,13 @@ var ZodNumber = class _ZodNumber extends ZodType {
             code: ZodIssueCode.not_finite,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   gte(value, message) {
     return this.setLimit("min", value, true, errorUtil.toString(message));
@@ -31931,7 +32045,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
       return this._getInvalidInput(input2);
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input2.data < check2.value : input2.data <= check2.value;
@@ -31944,7 +32058,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input2.data > check2.value : input2.data >= check2.value;
@@ -31957,7 +32071,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (input2.data % check2.value !== BigInt(0)) {
@@ -31967,13 +32081,13 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   _getInvalidInput(input2) {
     const ctx = this._getOrReturnCtx(input2);
@@ -32131,7 +32245,7 @@ var ZodDate = class _ZodDate extends ZodType {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -32145,7 +32259,7 @@ var ZodDate = class _ZodDate extends ZodType {
             minimum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input2.data.getTime() > check2.value) {
@@ -32158,14 +32272,14 @@ var ZodDate = class _ZodDate extends ZodType {
             maximum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
     return {
-      status: status.value,
+      status: status2.value,
       value: new Date(input2.data.getTime())
     };
   }
@@ -32351,7 +32465,7 @@ ZodVoid.create = (params) => {
 };
 var ZodArray = class _ZodArray extends ZodType {
   _parse(input2) {
-    const { ctx, status } = this._processInputParams(input2);
+    const { ctx, status: status2 } = this._processInputParams(input2);
     const def = this._def;
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
@@ -32374,7 +32488,7 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: true,
           message: def.exactLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.minLength !== null) {
@@ -32387,7 +32501,7 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: false,
           message: def.minLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxLength !== null) {
@@ -32400,20 +32514,20 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: false,
           message: def.maxLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (ctx.common.async) {
       return Promise.all([...ctx.data].map((item, i) => {
         return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
       })).then((result2) => {
-        return ParseStatus.mergeArray(status, result2);
+        return ParseStatus.mergeArray(status2, result2);
       });
     }
     const result = [...ctx.data].map((item, i) => {
       return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
     });
-    return ParseStatus.mergeArray(status, result);
+    return ParseStatus.mergeArray(status2, result);
   }
   get element() {
     return this._def.type;
@@ -32502,7 +32616,7 @@ var ZodObject = class _ZodObject extends ZodType {
       });
       return INVALID;
     }
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
@@ -32537,7 +32651,7 @@ var ZodObject = class _ZodObject extends ZodType {
             code: ZodIssueCode.unrecognized_keys,
             keys: extraKeys
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (unknownKeys === "strip") {
       } else {
@@ -32571,10 +32685,10 @@ var ZodObject = class _ZodObject extends ZodType {
         }
         return syncPairs;
       }).then((syncPairs) => {
-        return ParseStatus.mergeObjectSync(status, syncPairs);
+        return ParseStatus.mergeObjectSync(status2, syncPairs);
       });
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get shape() {
@@ -33056,7 +33170,7 @@ function mergeValues(a, b) {
 }
 var ZodIntersection = class extends ZodType {
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const handleParsed = (parsedLeft, parsedRight) => {
       if (isAborted(parsedLeft) || isAborted(parsedRight)) {
         return INVALID;
@@ -33069,9 +33183,9 @@ var ZodIntersection = class extends ZodType {
         return INVALID;
       }
       if (isDirty(parsedLeft) || isDirty(parsedRight)) {
-        status.dirty();
+        status2.dirty();
       }
-      return { status: status.value, value: merged.data };
+      return { status: status2.value, value: merged.data };
     };
     if (ctx.common.async) {
       return Promise.all([
@@ -33109,7 +33223,7 @@ ZodIntersection.create = (left, right, params) => {
 };
 var ZodTuple = class _ZodTuple extends ZodType {
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -33137,7 +33251,7 @@ var ZodTuple = class _ZodTuple extends ZodType {
         exact: false,
         type: "array"
       });
-      status.dirty();
+      status2.dirty();
     }
     const items2 = [...ctx.data].map((item, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
@@ -33147,10 +33261,10 @@ var ZodTuple = class _ZodTuple extends ZodType {
     }).filter((x) => !!x);
     if (ctx.common.async) {
       return Promise.all(items2).then((results) => {
-        return ParseStatus.mergeArray(status, results);
+        return ParseStatus.mergeArray(status2, results);
       });
     } else {
-      return ParseStatus.mergeArray(status, items2);
+      return ParseStatus.mergeArray(status2, items2);
     }
   }
   get items() {
@@ -33182,7 +33296,7 @@ var ZodRecord = class _ZodRecord extends ZodType {
     return this._def.valueType;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -33202,9 +33316,9 @@ var ZodRecord = class _ZodRecord extends ZodType {
       });
     }
     if (ctx.common.async) {
-      return ParseStatus.mergeObjectAsync(status, pairs);
+      return ParseStatus.mergeObjectAsync(status2, pairs);
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get element() {
@@ -33235,7 +33349,7 @@ var ZodMap = class extends ZodType {
     return this._def.valueType;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.map) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -33262,11 +33376,11 @@ var ZodMap = class extends ZodType {
             return INVALID;
           }
           if (key.status === "dirty" || value.status === "dirty") {
-            status.dirty();
+            status2.dirty();
           }
           finalMap.set(key.value, value.value);
         }
-        return { status: status.value, value: finalMap };
+        return { status: status2.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
@@ -33277,11 +33391,11 @@ var ZodMap = class extends ZodType {
           return INVALID;
         }
         if (key.status === "dirty" || value.status === "dirty") {
-          status.dirty();
+          status2.dirty();
         }
         finalMap.set(key.value, value.value);
       }
-      return { status: status.value, value: finalMap };
+      return { status: status2.value, value: finalMap };
     }
   }
 };
@@ -33295,7 +33409,7 @@ ZodMap.create = (keyType, valueType, params) => {
 };
 var ZodSet = class _ZodSet extends ZodType {
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.set) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -33315,7 +33429,7 @@ var ZodSet = class _ZodSet extends ZodType {
           exact: false,
           message: def.minSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxSize !== null) {
@@ -33328,7 +33442,7 @@ var ZodSet = class _ZodSet extends ZodType {
           exact: false,
           message: def.maxSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     const valueType = this._def.valueType;
@@ -33338,10 +33452,10 @@ var ZodSet = class _ZodSet extends ZodType {
         if (element.status === "aborted")
           return INVALID;
         if (element.status === "dirty")
-          status.dirty();
+          status2.dirty();
         parsedSet.add(element.value);
       }
-      return { status: status.value, value: parsedSet };
+      return { status: status2.value, value: parsedSet };
     }
     const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
     if (ctx.common.async) {
@@ -33672,15 +33786,15 @@ var ZodEffects = class extends ZodType {
     return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const effect = this._def.effect || null;
     const checkCtx = {
       addIssue: (arg) => {
         addIssueToContext(ctx, arg);
         if (arg.fatal) {
-          status.abort();
+          status2.abort();
         } else {
-          status.dirty();
+          status2.dirty();
         }
       },
       get path() {
@@ -33692,7 +33806,7 @@ var ZodEffects = class extends ZodType {
       const processed = effect.transform(ctx.data, checkCtx);
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
-          if (status.value === "aborted")
+          if (status2.value === "aborted")
             return INVALID;
           const result = await this._def.schema._parseAsync({
             data: processed2,
@@ -33703,12 +33817,12 @@ var ZodEffects = class extends ZodType {
             return INVALID;
           if (result.status === "dirty")
             return DIRTY(result.value);
-          if (status.value === "dirty")
+          if (status2.value === "dirty")
             return DIRTY(result.value);
           return result;
         });
       } else {
-        if (status.value === "aborted")
+        if (status2.value === "aborted")
           return INVALID;
         const result = this._def.schema._parseSync({
           data: processed,
@@ -33719,7 +33833,7 @@ var ZodEffects = class extends ZodType {
           return INVALID;
         if (result.status === "dirty")
           return DIRTY(result.value);
-        if (status.value === "dirty")
+        if (status2.value === "dirty")
           return DIRTY(result.value);
         return result;
       }
@@ -33744,17 +33858,17 @@ var ZodEffects = class extends ZodType {
         if (inner.status === "aborted")
           return INVALID;
         if (inner.status === "dirty")
-          status.dirty();
+          status2.dirty();
         executeRefinement(inner.value);
-        return { status: status.value, value: inner.value };
+        return { status: status2.value, value: inner.value };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
           if (inner.status === "aborted")
             return INVALID;
           if (inner.status === "dirty")
-            status.dirty();
+            status2.dirty();
           return executeRefinement(inner.value).then(() => {
-            return { status: status.value, value: inner.value };
+            return { status: status2.value, value: inner.value };
           });
         });
       }
@@ -33772,13 +33886,13 @@ var ZodEffects = class extends ZodType {
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
-        return { status: status.value, value: result };
+        return { status: status2.value, value: result };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
             return INVALID;
           return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
-            status: status.value,
+            status: status2.value,
             value: result
           }));
         });
@@ -33956,7 +34070,7 @@ var ZodBranded = class extends ZodType {
 };
 var ZodPipeline = class _ZodPipeline extends ZodType {
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.common.async) {
       const handleAsync = async () => {
         const inResult = await this._def.in._parseAsync({
@@ -33967,7 +34081,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
         if (inResult.status === "aborted")
           return INVALID;
         if (inResult.status === "dirty") {
-          status.dirty();
+          status2.dirty();
           return DIRTY(inResult.value);
         } else {
           return this._def.out._parseAsync({
@@ -33987,7 +34101,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
       if (inResult.status === "aborted")
         return INVALID;
       if (inResult.status === "dirty") {
-        status.dirty();
+        status2.dirty();
         return {
           status: "dirty",
           value: inResult.value
@@ -35585,14 +35699,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error62) {
-  const lines2 = [];
+  const lines = [];
   const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue3 of issues) {
-    lines2.push(`\u2716 ${issue3.message}`);
+    lines.push(`\u2716 ${issue3.message}`);
     if (issue3.path?.length)
-      lines2.push(`  \u2192 at ${toDotPath(issue3.path)}`);
+      lines.push(`  \u2192 at ${toDotPath(issue3.path)}`);
   }
-  return lines2.join("\n");
+  return lines.join("\n");
 }
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/parse.js
@@ -36427,9 +36541,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines2 = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines2.map((x) => x.length - x.trimStart().length));
-    const dedented = lines2.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
+    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -50889,7 +51003,7 @@ function visit(schema, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -50915,21 +51029,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run(oldShape[k]);
+          const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run(def.catchall);
+          newCatchall = run2(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def.element);
+        const mapped = run2(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -50937,14 +51051,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item of oldItems) {
-          const mapped = run(item);
+          const mapped = run2(item);
           if (mapped !== item)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run(def.rest);
+          newRest = run2(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -50952,12 +51066,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
+        const newKey = run2(def.keyType);
+        const newVal = run2(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def.valueType);
+        const newVal = run2(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -50965,7 +51079,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -50973,8 +51087,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
+        const newLeft = run2(def.left);
+        const newRight = run2(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -50986,23 +51100,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def.innerType);
+        const newInner = run2(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
+        const newIn = run2(def.in);
+        const newOut = run2(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
+        const newInput = run2(def.input);
+        const newOutput = run2(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -51033,7 +51147,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run(schema);
+  return run2(schema);
 }
 
 // ../../../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_ce399f1e4e31d6809a54d35f78d374fe/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
@@ -55583,8 +55697,8 @@ var UrlElicitationRequiredError = class extends McpError {
 };
 
 // ../../../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_ce399f1e4e31d6809a54d35f78d374fe/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
-function isTerminal(status) {
-  return status === "completed" || status === "failed" || status === "cancelled";
+function isTerminal(status2) {
+  return status2 === "completed" || status2 === "failed" || status2 === "cancelled";
 }
 
 // ../../../../node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@4.6.7/node_modules/zod-to-json-schema/dist/esm/Options.js
@@ -57826,8 +57940,8 @@ var Protocol = class {
         }
         return task2;
       },
-      storeTaskResult: async (taskId, status, result) => {
-        await taskStore.storeTaskResult(taskId, status, result, sessionId2);
+      storeTaskResult: async (taskId, status2, result) => {
+        await taskStore.storeTaskResult(taskId, status2, result, sessionId2);
         const task2 = await taskStore.getTask(taskId, sessionId2);
         if (task2) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -57843,15 +57957,15 @@ var Protocol = class {
       getTaskResult: (taskId) => {
         return taskStore.getTaskResult(taskId, sessionId2);
       },
-      updateTaskStatus: async (taskId, status, statusMessage) => {
+      updateTaskStatus: async (taskId, status2, statusMessage) => {
         const task2 = await taskStore.getTask(taskId, sessionId2);
         if (!task2) {
           throw new McpError(ErrorCode.InvalidParams, `Task "${taskId}" not found - it may have been cleaned up`);
         }
         if (isTerminal(task2.status)) {
-          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task2.status}" to "${status}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
+          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task2.status}" to "${status2}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
         }
-        await taskStore.updateTaskStatus(taskId, status, statusMessage, sessionId2);
+        await taskStore.updateTaskStatus(taskId, status2, statusMessage, sessionId2);
         const updatedTask = await taskStore.getTask(taskId, sessionId2);
         if (updatedTask) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -59983,14 +60097,14 @@ function activityError(code, message) {
 function activitySuccess(data) {
   return { content: [], structuredContent: { ok: true, data } };
 }
-function httpFailure(status) {
-  if (status === 401 || status === 403 || status === 404) {
+function httpFailure(status2) {
+  if (status2 === 401 || status2 === 403 || status2 === 404) {
     return activityError("FORBIDDEN", "\u5F53\u524D Agent \u6CA1\u6709\u8BBF\u95EE\u6B64\u767D\u677F\u5DE5\u4F5C\u533A\u7684\u6743\u9650\u3002");
   }
-  if (status === 413) {
+  if (status2 === 413) {
     return activityError("TOO_LARGE", "\u5DE5\u4F5C\u533A\u8BF7\u6C42\u8D85\u8FC7\u4F53\u79EF\u9650\u5236\u3002");
   }
-  if (status >= 500) {
+  if (status2 >= 500) {
     return activityError("UNAVAILABLE", "\u767D\u677F\u5DE5\u4F5C\u533A\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\u3002");
   }
   return activityError("INVALID_ARGUMENT", "\u5DE5\u4F5C\u533A\u8BF7\u6C42\u65E0\u6548\u3002");
@@ -60168,7 +60282,7 @@ var archiveMediaType = "application/zip";
 
 // src/entrypoints/mcp/model-tool.ts
 var modelResponseBytes = 4 * 1024 * 1024;
-async function withAgentRead(options, boardId3, operation4, signal) {
+async function withAgentRead({ options, signal }, boardId3, operation4) {
   signal.throwIfAborted();
   const finish = boardId3 ? options.observeRead?.(boardId3) : void 0;
   try {
@@ -60177,8 +60291,8 @@ async function withAgentRead(options, boardId3, operation4, signal) {
     finish?.();
   }
 }
-function responseError(status) {
-  switch (status) {
+function responseError(status2) {
+  switch (status2) {
     case 400:
     case 415:
     case 422:
@@ -60224,21 +60338,30 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
   }
   return Buffer2.concat(chunks, size2);
 }
-async function callModelRpc(options, method5, input2, signal, maxBytes) {
-  signal.throwIfAborted();
-  const response = await options.dispatch(
-    {
-      route: "/" + method5.parent.typeName + "/" + method5.name,
-      method: "POST",
-      mediaType: protobufMediaType,
-      body: toBinary(method5.input, create(method5.input, input2))
-    },
-    signal
-  );
-  const bytes = await readModelBytes(response, maxBytes);
-  signal.throwIfAborted();
-  return fromBinary(method5.output, bytes, { readUnknownFields: false });
-}
+var ModelRequest = class {
+  constructor(options, signal) {
+    this.options = options;
+    this.signal = signal;
+  }
+  options;
+  signal;
+  async rpc(method5, input2, maxBytes) {
+    const { options, signal } = this;
+    signal.throwIfAborted();
+    const response = await options.dispatch(
+      {
+        route: "/" + method5.parent.typeName + "/" + method5.name,
+        method: "POST",
+        mediaType: protobufMediaType,
+        body: toBinary(method5.input, create(method5.input, input2))
+      },
+      signal
+    );
+    const bytes = await readModelBytes(response, maxBytes);
+    signal.throwIfAborted();
+    return fromBinary(method5.output, bytes, { readUnknownFields: false });
+  }
+};
 function modelToolFailure(error62, report) {
   const known = error62 instanceof BridgeError || error62 instanceof ArtifactReadFailure;
   if (!known) {
@@ -60254,17 +60377,17 @@ function modelToolFailure(error62, report) {
 function success2(data) {
   return { content: [], structuredContent: { ok: true, data } };
 }
-function modelTool(options, run, failure3 = modelToolFailure) {
+function modelTool(options, run2, failure3 = modelToolFailure) {
   return async (input2, { signal }) => {
     try {
-      return await run(input2, signal);
+      return await run2(input2, new ModelRequest(options, signal));
     } catch (error62) {
       return failure3(error62, options.onError);
     }
   };
 }
-function dataTool(options, run) {
-  return modelTool(options, async (input2, signal) => success2(await run(input2, signal)));
+function dataTool(options, run2) {
+  return modelTool(options, async (input2, client) => success2(await run2(input2, client)));
 }
 function parseOperation(schema, input2, message) {
   const result = schema.safeParse(input2);
@@ -60317,8 +60440,8 @@ function requireSectionCreationDetail({ operations: operations5 }) {
     }
   }
 }
-function checkStatus(status) {
-  switch (status) {
+function checkStatus(status2) {
+  switch (status2) {
     case 200:
       return;
     case 400:
@@ -61028,9 +61151,9 @@ var EntityDecoderBase = class {
   decodeMode = DecodingMode.Strict;
   /** Replacement rules for numeric character references. */
   replaceNumericCodePoint = replaceCodePoint;
-  constructor(emitCodePoint, errors) {
+  constructor(emitCodePoint, errors2) {
     this.emitCodePoint = emitCodePoint;
-    this.errors = errors;
+    this.errors = errors2;
   }
   /**
    * Switches between the numeric decimal and hexadecimal states.
@@ -62356,15 +62479,15 @@ var Tokenizer = class {
       return;
     }
     const slice = this.preprocessor.html.slice(this.runStart, this.runEnd);
-    const run = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
+    const run2 = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
     const token = this.currentToken;
     this.runStart = this.runEnd;
     if (token === null) {
-      this.currentCharacterToken.chars += run;
+      this.currentCharacterToken.chars += run2;
     } else if (token.type === TokenType.COMMENT) {
-      token.data += run;
+      token.data += run2;
     } else {
-      this.currentAttr.value += run;
+      this.currentAttr.value += run2;
     }
   }
   /** Extend the pending run by the current input code point, read as `cp`, or flush it and start a new one. */
@@ -69468,20 +69591,20 @@ function storedImage(payload) {
     return { source: payload.body.value.poster, origin: "savedVideoPoster" };
   }
 }
-async function readContextImage(options, boardId3, payload, signal) {
+async function readContextImage(client, boardId3, payload) {
   const stored = storedImage(payload);
   const match = stored?.source && assetPath.exec(stored.source);
   if (!stored || !match || match[1] !== boardId3) {
     return { kind: "unavailable", reason: "noLocalImage" };
   }
-  const route = "/studio-archive-assets/" + boardId3 + "/" + match[2];
-  const response = await options.dispatch({ route, method: "GET" }, signal);
+  const route4 = "/studio-archive-assets/" + boardId3 + "/" + match[2];
+  const response = await client.options.dispatch({ route: route4, method: "GET" }, client.signal);
   if (!response.ok) {
     await response.body?.cancel();
     return { kind: "unavailable", reason: "assetUnavailable" };
   }
   const content = Buffer4.from(await readModelBytes(response, maximumImageBytes));
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   const mimeType = imageType(content);
   const declared = response.headers.get("content-type")?.split(";", 1)[0]?.trim();
   if (!mimeType || mimeType !== declared) {
@@ -69627,30 +69750,23 @@ function registerProjectCatalog(server2, options) {
       inputSchema: inputSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    dataTool(options, async (input2, signal) => {
+    dataTool(options, async (input2, client) => {
       const request = parseOperation(
         operations2,
         input2,
         "\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002"
       );
       if (request.action === "list") {
-        const { projects, nextOffset } = await callModelRpc(
-          options,
-          BoardCatalogService.method.listProjects,
-          {
-            includeArchived: request.includeArchived,
-            pageSize: request.pageSize ?? 10,
-            offset: request.offset
-          },
-          signal
-        );
+        const { projects, nextOffset } = await client.rpc(BoardCatalogService.method.listProjects, {
+          includeArchived: request.includeArchived,
+          pageSize: request.pageSize ?? 10,
+          offset: request.offset
+        });
         return { projects: projects.map(describeProject), nextOffset };
       }
-      const { project: project2, purposes, hostMetadataChanged } = await callModelRpc(
-        options,
+      const { project: project2, purposes, hostMetadataChanged } = await client.rpc(
         BoardCatalogService.method.resolveProject,
-        { projectId: request.projectId, hostRef: request.hostRef },
-        signal
+        { projectId: request.projectId, hostRef: request.hostRef }
       );
       const binding = project2?.archived ? "archived" : "bound";
       return {
@@ -69669,13 +69785,8 @@ function registerProjectCatalog(server2, options) {
       inputSchema: external_exports.strictObject({ hostRef: hostReference }),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
     },
-    dataTool(options, async ({ hostRef }, signal) => {
-      const { project: project2 } = await callModelRpc(
-        options,
-        BoardCatalogService.method.syncProject,
-        { hostRef },
-        signal
-      );
+    dataTool(options, async ({ hostRef }, client) => {
+      const { project: project2 } = await client.rpc(BoardCatalogService.method.syncProject, { hostRef });
       return { project: project2 && describeProject(project2) };
     })
   );
@@ -69765,14 +69876,12 @@ function parseSavedContent(json2) {
     throw new BridgeError("UNAVAILABLE", "\u65E0\u6CD5\u89E3\u6790\u4FDD\u5B58\u7684\u6587\u6863\u6B63\u6587\u3002", { cause: error62 });
   }
 }
-async function readDocumentSnapshot(input2, options, signal) {
+async function readDocumentSnapshot(input2, client) {
   const revision4 = modelVersion(input2.revision);
-  const { document } = await callModelRpc(
-    options,
-    methods3.readDocument,
-    { documentId: input2.documentId, revision: revision4 },
-    signal
-  );
+  const { document } = await client.rpc(methods3.readDocument, {
+    documentId: input2.documentId,
+    revision: revision4
+  });
   if (!document) {
     throw new BridgeError("NOT_FOUND", "\u627E\u4E0D\u5230\u6307\u5B9A\u6587\u6863\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
   }
@@ -69794,18 +69903,13 @@ function getBlocks(content, blockIds) {
     throw error62;
   }
 }
-async function readDocument(input2, options, signal) {
+async function readDocument(input2, client) {
   if (input2.action === "versions") {
-    const { revisions, nextBeforeRevision } = await callModelRpc(
-      options,
-      methods3.listDocumentRevisions,
-      {
-        documentId: input2.documentId,
-        beforeRevision: modelVersion(input2.beforeRevision),
-        pageSize: input2.pageSize ?? 10
-      },
-      signal
-    );
+    const { revisions, nextBeforeRevision } = await client.rpc(methods3.listDocumentRevisions, {
+      documentId: input2.documentId,
+      beforeRevision: modelVersion(input2.beforeRevision),
+      pageSize: input2.pageSize ?? 10
+    });
     return {
       documentId: input2.documentId,
       revisions: revisions.map(({ revision: revision4, updatedAtMillis }) => ({
@@ -69815,7 +69919,7 @@ async function readDocument(input2, options, signal) {
       nextBeforeRevision: nextBeforeRevision?.toString()
     };
   }
-  const { metadata: entry, content } = await readDocumentSnapshot(input2, options, signal);
+  const { metadata: entry, content } = await readDocumentSnapshot(input2, client);
   if (input2.action === "blocks") {
     return { ...entry, blocks: getBlocks(content, input2.blockIds) };
   }
@@ -69838,35 +69942,32 @@ function inputContent(blocks) {
     throw new BridgeError("INVALID_ARGUMENT", "\u6587\u6863\u6B63\u6587\u65E0\u6548\u3002" + detail, { cause: error62 });
   }
 }
-async function writeDocument(input2, options, signal) {
+async function writeDocument(input2, client) {
   if (input2.action === "create") {
     const { commandId: commandId3, title: title4, folderId: folderId2, projectId, hostRef } = input2;
     const content2 = inputContent(input2.blocks ?? []);
-    const { document: document2 } = await callModelRpc(
-      options,
-      methods3.createDocument,
-      { commandId: commandId3, title: title4, folderId: folderId2, projectId, hostRef, blocksJson: JSON.stringify(content2) },
-      signal
-    );
+    const { document: document2 } = await client.rpc(methods3.createDocument, {
+      commandId: commandId3,
+      title: title4,
+      folderId: folderId2,
+      projectId,
+      hostRef,
+      blocksJson: JSON.stringify(content2)
+    });
     return metadata(document2);
   }
   const { documentId, commandId: commandId2, expectedRevision } = input2;
-  const content = input2.action === "replace_blocks" ? await replaceBlocks(documentId, expectedRevision, input2.blocks, options, signal) : inputContent(input2.blocks);
-  const { document } = await callModelRpc(
-    options,
-    methods3.updateDocument,
-    {
-      documentId,
-      commandId: commandId2,
-      expectedRevision: modelVersion(expectedRevision),
-      blocksJson: JSON.stringify(content)
-    },
-    signal
-  );
+  const content = input2.action === "replace_blocks" ? await replaceBlocks(documentId, expectedRevision, input2.blocks, client) : inputContent(input2.blocks);
+  const { document } = await client.rpc(methods3.updateDocument, {
+    documentId,
+    commandId: commandId2,
+    expectedRevision: modelVersion(expectedRevision),
+    blocksJson: JSON.stringify(content)
+  });
   return metadata(document);
 }
-async function replaceBlocks(documentId, revision4, replacement, options, signal) {
-  const { content } = await readDocumentSnapshot({ documentId, revision: revision4 }, options, signal);
+async function replaceBlocks(documentId, revision4, replacement, client) {
+  const { content } = await readDocumentSnapshot({ documentId, revision: revision4 }, client);
   const entries = new Map(replacement.map((block) => [block.id, block]));
   if (entries.size !== replacement.length) {
     throw invalidArgument("\u540C\u4E00\u6B63\u6587\u5757 ID \u53EA\u53EF\u66FF\u6362\u4E00\u6B21\u3002");
@@ -69883,13 +69984,13 @@ function registerDocumentTools(server2, options) {
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    dataTool(options, async (input2, signal) => {
+    dataTool(options, async (input2, client) => {
       const request = parseOperation(
         readOperations,
         input2,
         "\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002"
       );
-      const data = await readDocument(request, options, signal);
+      const data = await readDocument(request, client);
       const structuredContent = { ok: true, data };
       if (request.action !== "svg" && encoder6.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes) {
         throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
@@ -69905,13 +70006,13 @@ function registerDocumentTools(server2, options) {
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    dataTool(options, (input2, signal) => {
+    dataTool(options, (input2, client) => {
       const request = parseOperation(
         writeOperations,
         input2,
         "\u8BF7\u6309\u6587\u6863\u5199\u5165\u65B9\u5F0F\u63D0\u4F9B\u53C2\u6570\uFF1B\u4FDD\u5B58\u9700\u8981\u6B63\u6587\u5757\u548C\u9884\u671F\u4FDD\u5B58\u7248\u6B21\u3002"
       );
-      return writeDocument(request, options, signal);
+      return writeDocument(request, client);
     })
   );
 }
@@ -69958,25 +70059,20 @@ function capPreview(rect3) {
     endColumn: Math.min(rect3.endColumn, rect3.startColumn + maxPreviewColumns - 1)
   };
 }
-async function sheetRecords(workbook, sheet3, rect3, options, signal) {
+async function sheetRecords(workbook, sheet3, rect3, client) {
   const columns = sheet3.columns.slice(rect3.startColumn, rect3.endColumn + 1);
   const records = rect3.startRow === 0 ? [columns.map(({ name: name3 }) => csvField(name3)).join(",")] : [];
   const firstDataRow = Math.max(1, rect3.startRow);
   if (rect3.endRow >= firstDataRow) {
-    const data = await callModelRpc(
-      options,
-      WorkbookService.method.readWorkbookRange,
-      {
-        workbookId: workbook.workbookId,
-        sheetId: sheet3.sheetId,
-        revision: workbook.revision,
-        rowOffset: firstDataRow - 1,
-        rowLimit: rect3.endRow - firstDataRow + 1,
-        columnOffset: rect3.startColumn,
-        columnLimit: columns.length
-      },
-      signal
-    );
+    const data = await client.rpc(WorkbookService.method.readWorkbookRange, {
+      workbookId: workbook.workbookId,
+      sheetId: sheet3.sheetId,
+      revision: workbook.revision,
+      rowOffset: firstDataRow - 1,
+      rowLimit: rect3.endRow - firstDataRow + 1,
+      columnOffset: rect3.startColumn,
+      columnLimit: columns.length
+    });
     const matchedSheet = data.revision === workbook.revision && data.sheetId === sheet3.sheetId;
     const matchedRange = data.rowOffset === firstDataRow - 1 && data.columnOffset === rect3.startColumn;
     if (!matchedSheet || !matchedRange) {
@@ -70011,7 +70107,7 @@ function appendPreview(context, index, rect3, extent2, records) {
   }
   context.sheets[index] = accepted;
 }
-async function previewSheet(context, index, workbook, sheet3, requested, options, signal) {
+async function previewSheet(context, index, workbook, sheet3, requested, client) {
   const extent2 = sheetExtent(sheet3, requested);
   if (extent2.endRow < extent2.startRow || extent2.endColumn < extent2.startColumn) {
     context.sheets[index] = { ...context.sheets[index], empty: true };
@@ -70019,7 +70115,7 @@ async function previewSheet(context, index, workbook, sheet3, requested, options
   }
   const rect3 = capPreview(extent2);
   try {
-    const rows = await sheetRecords(workbook, sheet3, rect3, options, signal);
+    const rows = await sheetRecords(workbook, sheet3, rect3, client);
     appendPreview(context, index, rect3, extent2, rows);
   } catch (error62) {
     if (!(error62 instanceof BridgeError) || error62.code !== "TOO_LARGE") {
@@ -70038,17 +70134,15 @@ function addSummaries(context, sheets2) {
     }
   }
 }
-async function readWorkbookContext(input2, options, signal) {
+async function readWorkbookContext(input2, client) {
   const { workbookId, revision: revision4, sheetId, address } = input2;
   if (address !== void 0 && sheetId === void 0) {
     throw invalidArgument("\u4F7F\u7528 A1 \u5730\u5740\u65F6\u8BF7\u540C\u65F6\u6307\u5B9A sheetId\u3002");
   }
   const requested = address === void 0 ? void 0 : bounds2(address);
-  const { workbook } = await callModelRpc(
-    options,
+  const { workbook } = await client.rpc(
     WorkbookService.method.getWorkbook,
     { workbookId, revision: modelVersion(revision4) },
-    signal,
     maxWorkbookMetadata
   );
   if (!workbook) {
@@ -70070,7 +70164,7 @@ async function readWorkbookContext(input2, options, signal) {
   };
   addSummaries(context, sheets2);
   for (const [index, sheet3] of sheets2.slice(0, Math.min(context.sheets.length, maxPreviewSheets)).entries()) {
-    await previewSheet(context, index, workbook, sheet3, requested, options, signal);
+    await previewSheet(context, index, workbook, sheet3, requested, client);
   }
   if (context.sheets.length < sheets2.length || context.sheets.some((sheet3) => sheet3.truncated)) {
     return context;
@@ -70161,22 +70255,18 @@ function outlineMarkdown(title4, blocks) {
 }
 function fencedCsv(csv) {
   const fence = "~".repeat(
-    Math.max(2, ...[...csv.matchAll(/~+/gu)].map(([run]) => run.length)) + 1
+    Math.max(2, ...[...csv.matchAll(/~+/gu)].map(([run2]) => run2.length)) + 1
   );
   return fence + "csv\n" + csv + "\n" + fence;
 }
-async function workbookExcerpt(block, options, signal) {
+async function workbookExcerpt(block, client) {
   if (block.source.kind !== "workbook") {
     return "";
   }
   const { workbookId, sheetId, address, revision: revision4 } = block.source;
   const heading = "**" + escapeMarkdown(block.label) + "** \xB7 " + address + " \xB7 r" + revision4;
   try {
-    const context = await readWorkbookContext(
-      { workbookId, sheetId, address, revision: revision4 },
-      options,
-      signal
-    );
+    const context = await readWorkbookContext({ workbookId, sheetId, address, revision: revision4 }, client);
     if (context.revision !== revision4 || context.workbookId !== workbookId) {
       throw new BridgeError("CONFLICT", "\u5DE5\u4F5C\u7C3F\u4FDD\u5B58\u7248\u6B21\u6216 ID \u4E0E\u6587\u6863\u5F15\u7528\u4E0D\u5339\u914D\u3002");
     }
@@ -70185,7 +70275,7 @@ async function workbookExcerpt(block, options, signal) {
     const limit = context.truncated ? "\n\n\u6B64\u6458\u5F55\u8D85\u51FA\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u7248\u6B21\u7F29\u5C0F\u8303\u56F4\u3002" : "";
     return heading + "\n\n" + csv + limit;
   } catch (error62) {
-    signal.throwIfAborted();
+    client.signal.throwIfAborted();
     if (error62 instanceof BridgeError) {
       return heading + "\n\n\u65E0\u6CD5\u8BFB\u53D6\u5DE5\u4F5C\u7C3F\u5F15\u7528\uFF08" + error62.code + "\uFF09\u3002";
     }
@@ -70197,14 +70287,14 @@ function requireMarkdownBudget(markdown) {
     throw tooLarge("\u6587\u6863\u9009\u533A\u548C\u5F15\u7528\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u6240\u9009\u8303\u56F4\u3002");
   }
 }
-async function selectedMarkdown(blocks, options, signal) {
+async function selectedMarkdown(blocks, client) {
   let markdown = documentMarkdown(blocks);
   requireMarkdownBudget(markdown);
   for (const block of blocks) {
     if (block.kind !== "reference") {
       continue;
     }
-    const excerpt = await workbookExcerpt(block, options, signal);
+    const excerpt = await workbookExcerpt(block, client);
     if (excerpt) {
       markdown += "\n\n" + excerpt;
       requireMarkdownBudget(markdown);
@@ -70223,15 +70313,11 @@ function hasDocumentSelection(input2) {
     input2.endOffset
   ].some((part) => part !== void 0);
 }
-async function readDocumentContext(input2, options, signal) {
+async function readDocumentContext(input2, client) {
   const { documentId, revision: revision4 } = input2;
-  const { metadata: metadata2, content } = await readDocumentSnapshot(
-    { documentId, revision: revision4 },
-    options,
-    signal
-  );
+  const { metadata: metadata2, content } = await readDocumentSnapshot({ documentId, revision: revision4 }, client);
   const blocks = contextBlocks(content, input2);
-  const markdown = blocks ? await selectedMarkdown(blocks, options, signal) : outlineMarkdown(metadata2.title, content.blocks);
+  const markdown = blocks ? await selectedMarkdown(blocks, client) : outlineMarkdown(metadata2.title, content.blocks);
   requireMarkdownBudget(markdown);
   return {
     content: [{ type: "text", text: markdown }],
@@ -70658,21 +70744,19 @@ var { getBoardScene } = WhiteboardService.method;
 var { getThread: getThread2 } = FeedbackService.method;
 var { listBoardAssets } = BoardArchiveService.method;
 var { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
-function loadBoardScene(options, boardId3, signal, revision4, limit) {
-  return revision4 === void 0 ? callModelRpc(options, getBoardScene, { boardId: boardId3 }, signal, limit) : callModelRpc(options, getBoardVersionScene, { boardId: boardId3, revision: revision4 }, signal, limit);
+function loadBoardScene(client, boardId3, revision4, limit) {
+  return revision4 === void 0 ? client.rpc(getBoardScene, { boardId: boardId3 }, limit) : client.rpc(getBoardVersionScene, { boardId: boardId3, revision: revision4 }, limit);
 }
 var ArtifactReadData = class {
-  constructor(options, boardId3, signal) {
-    this.options = options;
+  constructor(client, boardId3) {
+    this.client = client;
     this.boardId = boardId3;
-    this.signal = signal;
   }
-  options;
+  client;
   boardId;
-  signal;
   async scene(revision4) {
-    const { boardId: boardId3, options, signal } = this;
-    const { scene } = await loadBoardScene(options, boardId3, signal, revision4, sceneBytes);
+    const { boardId: boardId3, client } = this;
+    const { scene } = await loadBoardScene(client, boardId3, revision4, sceneBytes);
     if (!scene) {
       throw new ArtifactReadFailure(
         revision4 === void 0 ? "NOT_FOUND" : "VERSION_NOT_FOUND",
@@ -70693,13 +70777,11 @@ var ArtifactReadData = class {
     if (!requested.length) {
       return /* @__PURE__ */ new Map();
     }
-    const { boardId: boardId3, options, signal } = this;
+    const { boardId: boardId3, client } = this;
     const { revision: revision4 } = snapshot;
-    const result = await callModelRpc(
-      options,
+    const result = await client.rpc(
       getBoardVersionPayloads,
       { boardId: boardId3, revision: revision4, objectIds: requested },
-      signal,
       payloadBytes
     );
     if (result.boardId !== boardId3 || result.revision !== revision4) {
@@ -70724,12 +70806,10 @@ var ArtifactReadData = class {
     return payloads;
   }
   async frozen(id3) {
-    const { boardId: boardId3, options, signal } = this;
-    const { thread } = await callModelRpc(
-      options,
+    const { boardId: boardId3, client } = this;
+    const { thread } = await client.rpc(
       getThread2,
       { boardId: boardId3, threadId: id3, pageSize: 1 },
-      signal,
       replyBytes
     );
     if (!thread?.anchor || thread.threadId !== id3) {
@@ -70738,12 +70818,10 @@ var ArtifactReadData = class {
     return { id: id3, anchor: thread.anchor };
   }
   async versions(beforeRevision, limit) {
-    const { boardId: boardId3, options, signal } = this;
-    const page = await callModelRpc(
-      options,
+    const { boardId: boardId3, client } = this;
+    const page = await client.rpc(
       listBoardVersions,
       { boardId: boardId3, beforeRevision, limit },
-      signal,
       replyBytes
     );
     if (page.currentRevision === void 0) {
@@ -70752,12 +70830,10 @@ var ArtifactReadData = class {
     return page;
   }
   async assets(cursor2, limit) {
-    const { boardId: boardId3, options, signal } = this;
-    const { assets, nextCursor } = await callModelRpc(
-      options,
+    const { boardId: boardId3, client } = this;
+    const { assets, nextCursor } = await client.rpc(
       listBoardAssets,
       { boardId: boardId3, cursor: cursor2, limit },
-      signal,
       replyBytes
     );
     return {
@@ -70903,7 +70979,7 @@ function contentFocus(anchor2) {
       return void 0;
   }
 }
-async function locate(options, input2, signal) {
+async function locate(client, input2) {
   const { sourceRef: sourceRef2 } = input2;
   const boardId3 = input2.boardId ?? sourceRef2?.boardId;
   if (!boardId3) {
@@ -70919,12 +70995,11 @@ async function locate(options, input2, signal) {
   if (sourceRef2.boardId !== boardId3 || input2.scope || input2.revision !== void 0) {
     throw invalidArgument("\u5907\u6CE8\u6765\u6E90\u4F7F\u7528\u81EA\u8EAB\u7684\u767D\u677F\u3001\u76EE\u6807\u548C\u7248\u6B21\u3002");
   }
-  const { thread } = await callModelRpc(
-    options,
-    FeedbackService.method.getThread,
-    { boardId: boardId3, threadId: sourceRef2.feedbackThreadId, pageSize: 1 },
-    signal
-  );
+  const { thread } = await client.rpc(FeedbackService.method.getThread, {
+    boardId: boardId3,
+    threadId: sourceRef2.feedbackThreadId,
+    pageSize: 1
+  });
   if (!thread?.anchor || thread.threadId !== sourceRef2.feedbackThreadId) {
     throw new BridgeError("NOT_FOUND", "\u5F53\u524D\u65E0\u6CD5\u53D6\u5F97\u8FD9\u6761\u5907\u6CE8\u7684\u51BB\u7ED3\u6765\u6E90\u3002");
   }
@@ -70940,8 +71015,8 @@ async function locate(options, input2, signal) {
     excerpt: anchor2.frozenExcerpt?.slice(0, 2400)
   };
 }
-async function readScene(options, boardId3, revision4, signal) {
-  const { scene } = await loadBoardScene(options, boardId3, signal, revision4, sceneBytes);
+async function readScene(client, boardId3, revision4) {
+  const { scene } = await loadBoardScene(client, boardId3, revision4, sceneBytes);
   if (!scene || scene.boardRevision === void 0 || scene.boardId !== boardId3) {
     throw new BridgeError("NOT_FOUND", "\u8FD9\u5757\u767D\u677F\u6216\u6307\u5B9A\u7684\u4FDD\u5B58\u7248\u6B21\u5DF2\u4E0D\u53EF\u8BFB\u53D6\u3002");
   }
@@ -70950,7 +71025,7 @@ async function readScene(options, boardId3, revision4, signal) {
   }
   return { scene, revision: scene.boardRevision };
 }
-async function readPayloads(options, location, page, signal) {
+async function readPayloads(client, location, page) {
   const versions = new Map(
     page.filter(({ payloadVersion }) => payloadVersion !== void 0).map(({ objectId, payloadVersion }) => [objectId, payloadVersion])
   );
@@ -70961,12 +71036,7 @@ async function readPayloads(options, location, page, signal) {
   }
   const objectIds3 = [...versions.keys()];
   const revision4 = location.revision;
-  const reply2 = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds3 }, signal) : await callModelRpc(
-    options,
-    historyMethods.getBoardVersionPayloads,
-    { boardId: boardId3, objectIds: objectIds3, revision: revision4 },
-    signal
-  );
+  const reply2 = revision4 === void 0 ? await client.rpc(sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds3 }) : await client.rpc(historyMethods.getBoardVersionPayloads, { boardId: boardId3, objectIds: objectIds3, revision: revision4 });
   if (reply2.boardId !== boardId3 || "revision" in reply2 && reply2.revision !== revision4) {
     throw new BridgeError("CONFLICT", "\u6B63\u6587\u8FD4\u56DE\u7684\u767D\u677F\u6216\u4FDD\u5B58\u7248\u6B21\u4E0E\u8BF7\u6C42\u4E0D\u4E00\u81F4\u3002");
   }
@@ -70998,7 +71068,7 @@ function previewScope(location, objects) {
   };
   return { case: "selection", value: selection };
 }
-async function preview(options, location, revision4, objects, signal) {
+async function preview(client, location, revision4, objects) {
   if (location.focus) {
     return {
       missing: {
@@ -71020,17 +71090,13 @@ async function preview(options, location, revision4, objects, signal) {
   const boardId3 = location.boardId;
   const format2 = BoardExportFormat.PNG;
   const scope3 = previewScope(location, objects);
-  const reply2 = location.revision === void 0 ? await callModelRpc(
-    options,
+  const reply2 = location.revision === void 0 ? await client.rpc(
     sceneMethods.exportBoard,
     { boardId: boardId3, expectedRevision: revision4, scope: scope3, format: format2 },
-    signal,
     maxPreviewBytes
-  ) : await callModelRpc(
-    options,
+  ) : await client.rpc(
     historyMethods.exportBoardVersion,
     { boardId: boardId3, revision: revision4, scope: scope3, format: format2 },
-    signal,
     maxPreviewBytes
   );
   const { result } = reply2;
@@ -71099,7 +71165,7 @@ function representObjects(page, payloads, requested, location) {
   }
   return { content, provided, missing, objects };
 }
-async function contextImage(options, boardId3, payloads, signal) {
+async function contextImage(client, boardId3, payloads) {
   const candidate = [...payloads].find(
     ([, payload2]) => payload2.body.case === "image" || payload2.body.case === "video"
   );
@@ -71107,7 +71173,7 @@ async function contextImage(options, boardId3, payloads, signal) {
     return { missing: { representation: "image", reason: "notStoredForScope" } };
   }
   const [objectId, payload] = candidate;
-  const image = await readContextImage(options, boardId3, payload, signal);
+  const image = await readContextImage(client, boardId3, payload);
   if (image.kind === "image") {
     return { representation: "image", image: image.block, origin: image.origin, objectId };
   }
@@ -71120,7 +71186,7 @@ async function contextImage(options, boardId3, payloads, signal) {
     }
   };
 }
-async function addVisual(options, location, revision4, objects, payloads, signal, requested) {
+async function addVisual(client, location, revision4, objects, payloads, requested) {
   const content = [];
   const provided = [];
   const missing = [];
@@ -71137,14 +71203,14 @@ async function addVisual(options, location, revision4, objects, payloads, signal
   }
   if (requested.includes("preview")) {
     try {
-      add(await preview(options, location, revision4, objects, signal));
+      add(await preview(client, location, revision4, objects));
     } catch (error62) {
       missing.push(contentError(error62, "preview"));
     }
   }
   if (requested.includes("image")) {
     try {
-      add(await contextImage(options, location.boardId, payloads, signal));
+      add(await contextImage(client, location.boardId, payloads));
     } catch (error62) {
       missing.push(contentError(error62, "image"));
     }
@@ -71174,11 +71240,11 @@ function readPage2(input2, location) {
   }
   return { requested, key, revision: revision4, offset: cursor2?.offset ?? 0, pageSize: input2.pageSize ?? 8 };
 }
-async function artifactContext(options, input2, signal) {
-  const location = await locate(options, input2, signal);
+async function artifactContext(client, input2) {
+  const location = await locate(client, input2);
   const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize4 } = readPage2(input2, location);
   const source2 = { ...location, revision: pinned };
-  const snapshot = await retainedScene(options, source2, signal);
+  const snapshot = await retainedScene(client, source2);
   if (!snapshot) {
     return archivedContext(source2, requested);
   }
@@ -71192,7 +71258,7 @@ async function artifactContext(options, input2, signal) {
   const payloadRequests = requested.filter((name3) => name3 !== "overview" && name3 !== "preview");
   if (payloadRequests.length) {
     try {
-      const result = await readPayloads(options, source2, page, signal);
+      const result = await readPayloads(client, source2, page);
       payloads = result.payloads;
       missingPayloadIds = result.missing;
     } catch (error62) {
@@ -71200,16 +71266,8 @@ async function artifactContext(options, input2, signal) {
     }
   }
   const rendered = representObjects(page, payloads, requested, source2);
-  const visual = await addVisual(
-    options,
-    source2,
-    revision4,
-    selected.objects,
-    payloads,
-    signal,
-    requested
-  );
-  signal.throwIfAborted();
+  const visual = await addVisual(client, source2, revision4, selected.objects, payloads, requested);
+  client.signal.throwIfAborted();
   const structured = requested.includes("structure");
   const overview = requested.includes("overview");
   const labels = structured ? new Map(scene.objects.map((object3) => [object3.objectId, titleFor(object3)])) : /* @__PURE__ */ new Map();
@@ -71251,9 +71309,9 @@ async function artifactContext(options, input2, signal) {
     structuredContent: { ok: true, data }
   };
 }
-async function retainedScene(options, location, signal) {
+async function retainedScene(client, location) {
   try {
-    return await readScene(options, location.boardId, location.revision, signal);
+    return await readScene(client, location.boardId, location.revision);
   } catch (error62) {
     if (location.sourceRef && error62 instanceof BridgeError && error62.code === "NOT_FOUND") {
       return void 0;
@@ -71293,14 +71351,14 @@ function registerArtifactContext(server2, options) {
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, async (input2, signal) => {
+    modelTool(options, async (input2, client) => {
       if (input2.documentId !== void 0) {
         const request = parseOperation(
           documentContextSchema,
           input2,
           "\u6587\u6863\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 documentId\u3001revision \u548C\u6587\u6863\u9009\u533A\u53C2\u6570\u3002"
         );
-        return readDocumentContext(request, options, signal);
+        return readDocumentContext(request, client);
       }
       if (hasDocumentSelection(input2)) {
         throw invalidArgument("\u8BFB\u53D6\u6B63\u6587\u5757\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u65F6\u8BF7\u63D0\u4F9B documentId\u3002");
@@ -71314,13 +71372,13 @@ function registerArtifactContext(server2, options) {
         if (request.address && !request.sheetId) {
           throw invalidArgument("\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u5730\u5740\u65F6\u8BF7\u63D0\u4F9B\u5BF9\u5E94\u7684 sheetId\u3002");
         }
-        return success2(await readWorkbookContext(request, options, signal));
+        return success2(await readWorkbookContext(request, client));
       }
       if (input2.sheetId || input2.address) {
         throw invalidArgument("\u8BFB\u53D6\u5DE5\u4F5C\u8868\u6216\u5355\u5143\u683C\u8303\u56F4\u65F6\u8BF7\u63D0\u4F9B workbookId\u3002");
       }
       const boardId3 = input2.sourceRef?.boardId ?? input2.boardId;
-      return withAgentRead(options, boardId3, () => artifactContext(options, input2, signal), signal);
+      return withAgentRead(client, boardId3, () => artifactContext(client, input2));
     })
   );
 }
@@ -71419,7 +71477,7 @@ function describeWork({ item, trashedAtMillis }) {
       throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
   }
 }
-async function fetchArtifacts(options, input2, pageSize4, purposeLimit, signal) {
+async function fetchArtifacts(client, input2, pageSize4, purposeLimit) {
   const request = {
     query: input2.query ?? "",
     pinnedOnly: input2.pinned ?? false,
@@ -71434,8 +71492,7 @@ async function fetchArtifacts(options, input2, pageSize4, purposeLimit, signal) 
   const { tagFilter } = input2;
   const includeExtraKinds = input2.includeHtmlPages || input2.includeDocuments;
   if (includeExtraKinds || scoped || input2.kinds) {
-    const { items: items2, nextCursor: nextCursor2 } = await callModelRpc(
-      options,
+    const { items: items2, nextCursor: nextCursor2 } = await client.rpc(
       listWorks,
       {
         ...request,
@@ -71451,19 +71508,12 @@ async function fetchArtifacts(options, input2, pageSize4, purposeLimit, signal) 
         } : tagFilter,
         kinds: catalogKinds(input2, Boolean(scoped))
       },
-      signal,
       maxResponseBytes2
     );
     return { artifacts: items2.map(describeWork), nextCursor: nextCursor2 };
   }
   if (input2.trashed) {
-    const { boards: boards2, nextCursor: nextCursor2 } = await callModelRpc(
-      options,
-      listTrashedBoards,
-      request,
-      signal,
-      maxResponseBytes2
-    );
+    const { boards: boards2, nextCursor: nextCursor2 } = await client.rpc(listTrashedBoards, request, maxResponseBytes2);
     return {
       artifacts: boards2.map(
         ({ board, trashedAtMillis }) => describeArtifact(board, trashedAtMillis)
@@ -71471,13 +71521,7 @@ async function fetchArtifacts(options, input2, pageSize4, purposeLimit, signal) 
       nextCursor: nextCursor2
     };
   }
-  const { boards, nextCursor } = await callModelRpc(
-    options,
-    listBoards,
-    request,
-    signal,
-    maxResponseBytes2
-  );
+  const { boards, nextCursor } = await client.rpc(listBoards, request, maxResponseBytes2);
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
 }
 function catalogKinds({ kinds, includeHtmlPages, includeDocuments }, scoped) {
@@ -71493,21 +71537,21 @@ function catalogKinds({ kinds, includeHtmlPages, includeDocuments }, scoped) {
     ...includeDocuments ? [workKinds.document] : []
   ];
 }
-async function fetchFittingPage(options, input2, signal) {
+async function fetchFittingPage(client, input2) {
   for (let size2 = input2.pageSize ?? input2.limit ?? defaultPageSize; ; size2 = Math.ceil(size2 / 2)) {
     try {
-      return await fetchArtifacts(options, input2, size2, maxPurposesPerWork, signal);
+      return await fetchArtifacts(client, input2, size2, maxPurposesPerWork);
     } catch (error62) {
       if (!(error62 instanceof BridgeError) || error62.code !== "TOO_LARGE") {
         throw error62;
       }
       if (size2 === 1) {
-        return fetchArtifacts(options, input2, 1, previewPurposesPerWork, signal);
+        return fetchArtifacts(client, input2, 1, previewPurposesPerWork);
       }
     }
   }
 }
-async function listArtifacts(options, input2, signal) {
+async function listArtifacts(client, input2) {
   const { cursor: cursor2, offset: offset2, pageSize: pageSize4, limit } = input2;
   if (input2.purposeIds && !input2.projectId) {
     throw invalidArgument("\u6309\u7528\u9014\u7B5B\u9009\u65F6\u8BF7\u6307\u5B9A\u7528\u9014\u6240\u5C5E\u7684\u9879\u76EE\u3002");
@@ -71527,7 +71571,7 @@ async function listArtifacts(options, input2, signal) {
   if (pageSize4 !== void 0 && limit !== void 0 && pageSize4 !== limit) {
     throw invalidArgument("pageSize \u4E0E limit \u540C\u65F6\u63D0\u4F9B\u65F6\u5FC5\u987B\u76F8\u7B49\u3002");
   }
-  const result = await fetchFittingPage(options, input2, signal);
+  const result = await fetchFittingPage(client, input2);
   if (cursor2 !== void 0) {
     return result;
   }
@@ -71556,12 +71600,10 @@ function registerArtifactTagList(server2, options) {
     },
     dataTool(
       options,
-      async ({ projectId, workKind, workId, pageSize: pageSize4 = defaultPageSize, offset: offset2 }, signal) => {
-        const { tags, nextOffset } = await callModelRpc(
-          options,
+      async ({ projectId, workKind, workId, pageSize: pageSize4 = defaultPageSize, offset: offset2 }, client) => {
+        const { tags, nextOffset } = await client.rpc(
           BoardCatalogService.method.listWorkTags,
           { projectId, workKind: workKinds[workKind], workId, pageSize: pageSize4, offset: offset2 },
-          signal,
           maxResponseBytes2
         );
         return { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset };
@@ -71591,28 +71633,24 @@ function readInstructions(kind, id3, revision4) {
   }
   return `Studio II \u5DE5\u4F5C\u7C3F\u3002\u7528 workbook_read(${JSON.stringify({ action: "info", ...identity })}) \u786E\u8BA4\u5DE5\u4F5C\u8868 ID\uFF0C\u518D\u7528 artifact_context \u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3001\u7248\u6B21\u3001\u5DE5\u4F5C\u8868\u53CA A1 \u8303\u56F4\u8BFB\u53D6\u7528\u6237\u8981\u6C42\u7684\u6570\u636E\u3002`;
 }
-async function referenceExists(kind, id3, revision4, options, signal) {
+async function referenceExists(kind, id3, revision4, client) {
   if (kind === "document") {
-    const { document } = await callModelRpc(
-      options,
-      DocumentService.method.readDocument,
-      { documentId: id3, revision: revision4 },
-      signal
-    );
+    const { document } = await client.rpc(DocumentService.method.readDocument, {
+      documentId: id3,
+      revision: revision4
+    });
     return document?.revision === revision4;
   }
-  const { workbook } = await callModelRpc(
-    options,
-    WorkbookService.method.getWorkbook,
-    { workbookId: id3, revision: revision4 },
-    signal
-  );
+  const { workbook } = await client.rpc(WorkbookService.method.getWorkbook, {
+    workbookId: id3,
+    revision: revision4
+  });
   return workbook?.revision === revision4;
 }
-async function readReference(uri, variables, options, signal) {
+async function readReference(uri, variables, client) {
   const { kind, id: id3, revision: revision4 } = readReferenceIdentity(variables);
   try {
-    if (!await referenceExists(kind, id3, revision4, options, signal)) {
+    if (!await referenceExists(kind, id3, revision4, client)) {
       throw new McpError(resourceNotFound, "\u627E\u4E0D\u5230\u6240\u5F15\u7528\u7684\u4F5C\u54C1\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
     }
   } catch (error62) {
@@ -71652,16 +71690,14 @@ function readReferenceIdentity(variables) {
   }
   throw new McpError(ErrorCode.InvalidParams, "\u4F5C\u54C1\u5F15\u7528\u7F3A\u5C11\u4FDD\u5B58\u7248\u6B21\u3002");
 }
-async function findProject(project2, options, signal) {
+async function findProject(project2, client) {
   const matches2 = /* @__PURE__ */ new Set();
   let offset2;
   do {
-    const page = await callModelRpc(
-      options,
-      BoardCatalogService.method.listProjects,
-      { pageSize: 100, offset: offset2 },
-      signal
-    );
+    const page = await client.rpc(BoardCatalogService.method.listProjects, {
+      pageSize: 100,
+      offset: offset2
+    });
     for (const item of page.projects) {
       if (item.projectId === project2) {
         return item.projectId;
@@ -71688,19 +71724,18 @@ function scopeQuery(query) {
     title: query.slice(split + separator.length).trim()
   };
 }
-async function folderPath(item, options, signal) {
+async function folderPath(item, client) {
   if (!item.folderId || item.folderId === item.projectId) {
     return [];
   }
-  const { path: path3 } = await callModelRpc(
-    options,
-    BoardCatalogService.method.listFolder,
-    { folderId: item.folderId, projectId: item.projectId, pageSize: 1 },
-    signal
-  );
+  const { path: path3 } = await client.rpc(BoardCatalogService.method.listFolder, {
+    folderId: item.folderId,
+    projectId: item.projectId,
+    pageSize: 1
+  });
   return path3.filter((folder) => folder.folderId !== item.projectId).map((folder) => folder.name);
 }
-async function mentionCandidate(item, options, signal) {
+async function mentionCandidate(item, client) {
   const checked = referenceSchema.safeParse({ ...item, kind: item.type });
   if (!checked.success) {
     return void 0;
@@ -71708,7 +71743,7 @@ async function mentionCandidate(item, options, signal) {
   const { kind, id: id3, revision: revision4 } = checked.data;
   const location = [
     item.projectName ?? item.projectId ?? "\u672A\u5F52\u5C5E",
-    ...await folderPath(item, options, signal)
+    ...await folderPath(item, client)
   ];
   const kindLabel = kind === "document" ? "\u6587\u6863" : "\u5DE5\u4F5C\u7C3F";
   return {
@@ -71732,19 +71767,20 @@ function distinguishTitles(candidates) {
     return { ...candidate, name: `${candidate.name} \xB7 ${id3}` };
   });
 }
-async function searchMentions(query, options, signal) {
+async function searchMentions(query, client) {
   const target3 = scopeQuery(query);
-  const projectId = target3.project ? await findProject(target3.project, options, signal) : void 0;
+  const projectId = target3.project ? await findProject(target3.project, client) : void 0;
   if (target3.project && !projectId) {
     return [];
   }
-  const { artifacts } = await listArtifacts(
-    options,
-    { query: target3.title, projectId, kinds: ["document", "workbook"], pageSize: 10 },
-    signal
-  );
+  const { artifacts } = await listArtifacts(client, {
+    query: target3.title,
+    projectId,
+    kinds: ["document", "workbook"],
+    pageSize: 10
+  });
   const candidates = await Promise.all(
-    artifacts.filter((item) => item !== void 0).map((item) => mentionCandidate(item, options, signal))
+    artifacts.filter((item) => item !== void 0).map((item) => mentionCandidate(item, client))
   );
   return distinguishTitles(candidates.filter((candidate) => candidate !== void 0));
 }
@@ -71758,22 +71794,16 @@ function registerComposerMentions(server2, options) {
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["app"] } }
     },
-    async ({ query }, { signal }) => {
-      try {
-        return {
-          content: [],
-          structuredContent: { items: await searchMentions(query, options, signal) }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    modelTool(options, async ({ query }, client) => ({
+      content: [],
+      structuredContent: { items: await searchMentions(query, client) }
+    }))
   );
   server2.registerResource(
     "studio_work_reference",
     new ResourceTemplate(workUri + "{kind}/{id}/{revision}", { list: void 0 }),
     { mimeType: resourceType, description: "\u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u7684\u4FDD\u5B58\u7248\u672C\uFF0C\u4EE5\u53CA\u6309\u9700\u8BFB\u53D6\u7684\u65B9\u6CD5\u3002" },
-    (uri, variables, { signal }) => readReference(uri, variables, options, signal)
+    (uri, variables, { signal }) => readReference(uri, variables, new ModelRequest(options, signal))
   );
 }
 
@@ -71862,7 +71892,7 @@ function registerFolderList(server2, options) {
         includeDocuments,
         projectId,
         trashed
-      }, signal) => {
+      }, client) => {
         if (trashed) {
           const filters = [includeHtmlPages, includeWorkbooks, includeDocuments];
           if (folderId2 || filters.some((value) => value !== void 0)) {
@@ -71871,19 +71901,16 @@ function registerFolderList(server2, options) {
           if (cursor2 !== void 0 && offset2 !== void 0) {
             throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
           }
-          const { batches, nextOffset: nextOffset2, nextCursor } = await callModelRpc(
-            options,
+          const { batches, nextOffset: nextOffset2, nextCursor } = await client.rpc(
             BoardCatalogService.method.listDeletedFolders,
-            { projectId, pageSize: pageSize4, offset: offset2, cursor: cursor2 },
-            signal
+            { projectId, pageSize: pageSize4, offset: offset2, cursor: cursor2 }
           );
           return { batches: batches.map(describeBatch), nextOffset: nextOffset2, nextCursor };
         }
         if (cursor2 !== void 0) {
           throw invalidArgument("cursor \u7528\u4E8E\u8BFB\u53D6\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u3002\u666E\u901A\u6587\u4EF6\u5939\u5217\u8868\u4F7F\u7528 offset\u3002");
         }
-        const { path: path3, items: items2, nextOffset } = await callModelRpc(
-          options,
+        const { path: path3, items: items2, nextOffset } = await client.rpc(
           BoardCatalogService.method.listFolder,
           {
             folderId: folderId2,
@@ -71893,8 +71920,7 @@ function registerFolderList(server2, options) {
             includeHtmlPages: includeHtmlPages ?? Boolean(projectId),
             includeWorkbooks: includeWorkbooks ?? Boolean(projectId),
             includeDocuments: includeDocuments ?? Boolean(projectId)
-          },
-          signal
+          }
         );
         return { path: path3.map(describeFolder), items: items2.map(describeItem), nextOffset };
       }
@@ -71949,13 +71975,8 @@ var operations3 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ action: external_exports.literal("purge"), batchId, expectedVersion, commandId })
 ]);
 var methods4 = BoardCatalogService.method;
-async function deletePreview(options, folderId2, signal) {
-  const { preview: preview2 } = await callModelRpc(
-    options,
-    methods4.previewFolderDelete,
-    { folderId: folderId2 },
-    signal
-  );
+async function deletePreview(client, folderId2) {
+  const { preview: preview2 } = await client.rpc(methods4.previewFolderDelete, { folderId: folderId2 });
   const direct = preview2?.direct;
   const recursive2 = preview2?.recursive;
   const completeCounts = direct && recursive2;
@@ -71973,8 +71994,8 @@ async function deletePreview(options, folderId2, signal) {
     }
   };
 }
-async function purgePreview(options, batchId2, signal) {
-  const { preview: preview2 } = await callModelRpc(options, methods4.previewFolderPurge, { batchId: batchId2 }, signal);
+async function purgePreview(client, batchId2) {
+  const { preview: preview2 } = await client.rpc(methods4.previewFolderPurge, { batchId: batchId2 });
   if (preview2?.batchId !== batchId2 || !preview2.counts || !preview2.version) {
     throw new BridgeError("UNAVAILABLE", "\u7F3A\u5C11\u8BE5\u6587\u4EF6\u5939\u7684\u6C38\u4E45\u5220\u9664\u8303\u56F4\u3002");
   }
@@ -71986,18 +72007,13 @@ async function purgePreview(options, batchId2, signal) {
     }
   };
 }
-async function recycleFolder(options, input2, signal) {
-  const { batch, purgedBatchId } = await callModelRpc(
-    options,
-    methods4.deleteFolder,
-    {
-      folderId: input2.folderId,
-      recursive: input2.recursive,
-      expectedVersion: input2.expectedVersion,
-      commandId: input2.commandId
-    },
-    signal
-  );
+async function recycleFolder(client, input2) {
+  const { batch, purgedBatchId } = await client.rpc(methods4.deleteFolder, {
+    folderId: input2.folderId,
+    recursive: input2.recursive,
+    expectedVersion: input2.expectedVersion,
+    commandId: input2.commandId
+  });
   if (purgedBatchId !== void 0) {
     if (batch !== void 0 || purgedBatchId !== input2.commandId) {
       throw new BridgeError("UNAVAILABLE", "\u56DE\u6536\u7EC8\u6001\u4E0E\u539F\u547D\u4EE4\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u56DE\u6536\u8BB0\u5F55\u3002");
@@ -72009,60 +72025,43 @@ async function recycleFolder(options, input2, signal) {
   }
   return { batch: describeBatch(batch) };
 }
-async function manage(options, input2, signal) {
+async function manage(client, input2) {
   if (input2.action === "delete_preview") {
-    return deletePreview(options, input2.folderId, signal);
+    return deletePreview(client, input2.folderId);
   }
   if (input2.action === "delete") {
-    return recycleFolder(options, input2, signal);
+    return recycleFolder(client, input2);
   }
   if (input2.action === "restore") {
-    const { folder: folder2 } = await callModelRpc(
-      options,
-      methods4.restoreFolder,
-      { batchId: input2.batchId, commandId: input2.commandId },
-      signal
-    );
+    const { folder: folder2 } = await client.rpc(methods4.restoreFolder, {
+      batchId: input2.batchId,
+      commandId: input2.commandId
+    });
     if (!folder2?.folderId) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6062\u590D\u7ED3\u679C\uFF0C\u8BF7\u4F7F\u7528\u76F8\u540C\u547D\u4EE4 ID \u91CD\u8BD5\u3002");
     }
     return { folder: describeFolder(folder2) };
   }
   if (input2.action === "purge_preview") {
-    return purgePreview(options, input2.batchId, signal);
+    return purgePreview(client, input2.batchId);
   }
   if (input2.action === "purge") {
-    const { receipt } = await callModelRpc(
-      options,
-      methods4.purgeFolder,
-      {
-        batchId: input2.batchId,
-        expectedVersion: input2.expectedVersion,
-        commandId: input2.commandId
-      },
-      signal
-    );
+    const { receipt } = await client.rpc(methods4.purgeFolder, {
+      batchId: input2.batchId,
+      expectedVersion: input2.expectedVersion,
+      commandId: input2.commandId
+    });
     if (receipt?.batchId !== input2.batchId || !receipt.counts) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6C38\u4E45\u5220\u9664\u7ED3\u679C\uFF0C\u8BF7\u4F7F\u7528\u76F8\u540C\u547D\u4EE4 ID \u91CD\u8BD5\u3002");
     }
     return { receipt: { batchId: receipt.batchId, counts: describeCounts(receipt.counts) } };
   }
-  const { folder } = input2.action === "create" ? await callModelRpc(
-    options,
-    methods4.createFolder,
-    {
-      folderId: input2.folderId,
-      parentFolderId: input2.parentFolderId,
-      projectId: input2.projectId,
-      name: input2.name
-    },
-    signal
-  ) : await callModelRpc(
-    options,
-    methods4.renameFolder,
-    { folderId: input2.folderId, name: input2.name },
-    signal
-  );
+  const { folder } = input2.action === "create" ? await client.rpc(methods4.createFolder, {
+    folderId: input2.folderId,
+    parentFolderId: input2.parentFolderId,
+    projectId: input2.projectId,
+    name: input2.name
+  }) : await client.rpc(methods4.renameFolder, { folderId: input2.folderId, name: input2.name });
   if (folder?.folderId !== input2.folderId) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6587\u4EF6\u5939\u5199\u5165\u7ED3\u679C\uFF0C\u8BF7\u7528 folder_list \u6838\u5BF9\u3002");
   }
@@ -72077,13 +72076,13 @@ function registerFolderManage(server2, options) {
       inputSchema: inputSchema3,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
-    dataTool(options, (input2, signal) => {
+    dataTool(options, (input2, client) => {
       const request = parseOperation(
         operations3,
         input2,
         "\u8BF7\u6309\u6587\u4EF6\u5939\u64CD\u4F5C\u586B\u5199\u6240\u9700\u53C2\u6570\u3002\u79FB\u5165\u56DE\u6536\u7AD9\u987B\u660E\u786E recursive\uFF0C\u6C38\u4E45\u5220\u9664\u987B\u4F20\u5165\u9884\u89C8\u7248\u672C\u548C\u547D\u4EE4 ID\u3002"
       );
-      return manage(options, request, signal);
+      return manage(client, request);
     })
   );
 }
@@ -72159,18 +72158,13 @@ var tagOperations = external_exports.discriminatedUnion("action", [
   }).refine(({ name: name3, color: color3 }) => name3 !== void 0 || color3 !== void 0),
   ...associations(tag)
 ]);
-function manage2(options, { action, workKind, expectedVersion: expectedVersion2, ...fields3 }, signal) {
-  return callModelRpc(
-    options,
-    BoardCatalogService.method.managePurpose,
-    {
-      ...fields3,
-      action: actions2[action],
-      workKind: workKind && workKinds[workKind],
-      expectedVersion: modelVersion(expectedVersion2)
-    },
-    signal
-  );
+function manage2(client, { action, workKind, expectedVersion: expectedVersion2, ...fields3 }) {
+  return client.rpc(BoardCatalogService.method.managePurpose, {
+    ...fields3,
+    action: actions2[action],
+    workKind: workKind && workKinds[workKind],
+    expectedVersion: modelVersion(expectedVersion2)
+  });
 }
 function registerTagManage(server2, options) {
   server2.registerTool(
@@ -72181,11 +72175,11 @@ function registerTagManage(server2, options) {
       inputSchema: purposeSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
-    dataTool(options, async (input2, signal) => {
+    dataTool(options, async (input2, client) => {
       if (!purposeOperations.safeParse(input2).success) {
         throw invalidArgument("\u8BF7\u6309\u7528\u9014\u64CD\u4F5C\u586B\u5199\u4F5C\u54C1\u3001\u7528\u9014\u548C\u7248\u672C\u53C2\u6570\uFF0C\u5199\u5165\u65F6\u987B\u63D0\u4F9B commandId\u3002");
       }
-      const { purposes, purpose: updated, affectedWorks } = await manage2(options, input2, signal);
+      const { purposes, purpose: updated, affectedWorks } = await manage2(client, input2);
       return {
         projectId: input2.projectId,
         purposes: purposes.map(describePurpose),
@@ -72202,16 +72196,15 @@ function registerTagManage(server2, options) {
       inputSchema: tagSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
-    dataTool(options, async (input2, signal) => {
+    dataTool(options, async (input2, client) => {
       if (!tagOperations.safeParse(input2).success) {
         throw invalidArgument("\u8BF7\u6309\u6807\u7B7E\u64CD\u4F5C\u586B\u5199\u6807\u7B7E\u3001\u4F5C\u54C1\u548C\u7248\u672C\u53C2\u6570\u3002\u5199\u5165\u987B\u63D0\u4F9B commandId\u3002");
       }
       const { tagId, ...request } = input2;
-      const { purposes, purpose: purpose2, affectedWorks, created } = await manage2(
-        options,
-        { ...request, purposeId: tagId },
-        signal
-      );
+      const { purposes, purpose: purpose2, affectedWorks, created } = await manage2(client, {
+        ...request,
+        purposeId: tagId
+      });
       return {
         projectId: input2.projectId,
         tags: purposes.map(describeTag),
@@ -72272,8 +72265,8 @@ function anchorObject(anchor2) {
   }
   return objectId;
 }
-async function readObject(options, boardId3, objectId, signal) {
-  const { scene } = await loadBoardScene(options, boardId3, signal);
+async function readObject(client, boardId3, objectId) {
+  const { scene } = await loadBoardScene(client, boardId3);
   return scene?.objects.find((object3) => object3.objectId === objectId);
 }
 function normalizedPoint(anchor2) {
@@ -72315,16 +72308,16 @@ function groupPoint(anchor2, primary) {
     throw invalidArgument("\u7F3A\u5C11\u5206\u7EC4\u9996\u4E2A\u5BF9\u8C61\u7684\u4F4D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9009\u533A\u3002");
   }
   const { u, v } = normalizedPoint(anchor2);
-  const horizontal3 = (u - 0.5) * geometry.width;
-  const vertical3 = (v - 0.5) * geometry.height;
+  const horizontal2 = (u - 0.5) * geometry.width;
+  const vertical2 = (v - 0.5) * geometry.height;
   const rotation = geometry.rotation * Math.PI / 180;
   return {
-    x: geometry.x + geometry.width / 2 + horizontal3 * Math.cos(rotation) - vertical3 * Math.sin(rotation),
-    y: geometry.y + geometry.height / 2 + horizontal3 * Math.sin(rotation) + vertical3 * Math.cos(rotation)
+    x: geometry.x + geometry.width / 2 + horizontal2 * Math.cos(rotation) - vertical2 * Math.sin(rotation),
+    y: geometry.y + geometry.height / 2 + horizontal2 * Math.sin(rotation) + vertical2 * Math.cos(rotation)
   };
 }
-async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal) {
-  const { scene } = await loadBoardScene(options, boardId3, signal);
+async function groupFeedbackTarget(client, boardId3, anchor2, versions) {
+  const { scene } = await loadBoardScene(client, boardId3);
   const expectedBoardRevision = modelVersion(anchor2.expectedBoardRevision) ?? scene?.boardRevision;
   const objectIds3 = anchor2.elementIds ?? [];
   const metadata2 = new Map(scene?.objects.map((object3) => [object3.objectId, object3]));
@@ -72356,10 +72349,10 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
 function needsObservation(geometryVersion, payloadVersion, content) {
   return geometryVersion === void 0 || content !== void 0 && payloadVersion === void 0;
 }
-async function objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal) {
+async function objectFeedbackTarget(client, boardId3, { objectId, anchor: anchor2, content, versions }) {
   const geometryVersion = modelVersion(anchor2.geometryVersion ?? versions?.[objectId]);
   const payloadVersion = modelVersion(anchor2.payloadVersion ?? anchor2.sourceVersion);
-  const observed = needsObservation(geometryVersion, payloadVersion, content) ? await readObject(options, boardId3, objectId, signal) : void 0;
+  const observed = needsObservation(geometryVersion, payloadVersion, content) ? await readObject(client, boardId3, objectId) : void 0;
   const point = {
     ...normalizedPoint(anchor2),
     objectId,
@@ -72382,11 +72375,11 @@ async function objectFeedbackTarget(options, boardId3, { objectId, anchor: ancho
 function boardFeedbackTarget(anchor2) {
   return { target: { case: "boardPoint", value: { x: anchor2.x ?? 0, y: anchor2.y ?? 0 } } };
 }
-async function modelFeedbackTarget(options, boardId3, anchor2, versions, signal) {
+async function modelFeedbackTarget(client, boardId3, anchor2, versions) {
   const content = contentTarget(anchor2);
   const isGroup = (anchor2.elementIds?.length ?? 0) > 1;
   if (anchor2.coordinateSpace === "selection" || isGroup && !content) {
-    return groupFeedbackTarget(options, boardId3, anchor2, versions, signal);
+    return groupFeedbackTarget(client, boardId3, anchor2, versions);
   }
   if (anchor2.coordinateSpace === "board") {
     return boardFeedbackTarget(anchor2);
@@ -72398,7 +72391,7 @@ async function modelFeedbackTarget(options, boardId3, anchor2, versions, signal)
     }
     return boardFeedbackTarget(anchor2);
   }
-  return objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal);
+  return objectFeedbackTarget(client, boardId3, { objectId, anchor: anchor2, content, versions });
 }
 
 // src/entrypoints/mcp/artifact-read.ts
@@ -72852,18 +72845,13 @@ function createPanelViewBridge(options) {
         return;
       }
       bindings.set(lease.id, { viewId, sequence, expiresAtMillis: lease.expiresAtMillis });
-      await callModelRpc(
-        options,
-        updatePanelView2,
-        {
-          sessionId: lease.id,
-          sessionExpiresAtMillis: BigInt(lease.expiresAtMillis),
-          viewId,
-          sequence: BigInt(sequence),
-          update: state ? { case: "state", value: state } : { case: "clear", value: true }
-        },
-        signal
-      );
+      await new ModelRequest(options, signal).rpc(updatePanelView2, {
+        sessionId: lease.id,
+        sessionExpiresAtMillis: BigInt(lease.expiresAtMillis),
+        viewId,
+        sequence: BigInt(sequence),
+        update: state ? { case: "state", value: state } : { case: "clear", value: true }
+      });
     },
     async close(sessionId2) {
       const binding = bindings.get(sessionId2);
@@ -72871,8 +72859,7 @@ function createPanelViewBridge(options) {
         return;
       }
       bindings.delete(sessionId2);
-      await callModelRpc(
-        options,
+      await new ModelRequest(options, AbortSignal.timeout(clearTimeoutMillis)).rpc(
         updatePanelView2,
         {
           sessionId: sessionId2,
@@ -72880,18 +72867,15 @@ function createPanelViewBridge(options) {
           sequence: BigInt(binding.sequence),
           sessionExpiresAtMillis: BigInt(binding.expiresAtMillis),
           update: { case: "clear", value: true }
-        },
-        AbortSignal.timeout(clearTimeoutMillis)
+        }
       );
     }
   };
 }
-async function readActivePanelView(options, boardId3, viewId, signal) {
-  const { state, updatedAtMillis } = await callModelRpc(
-    options,
+async function readActivePanelView(client, boardId3, viewId) {
+  const { state, updatedAtMillis } = await client.rpc(
     readPanelView2,
     { boardId: boardId3, viewId },
-    signal,
     16 * 1024
   );
   if (!state) {
@@ -73005,7 +72989,7 @@ async function readDiff(data, args) {
   const key = String(base.fromRevision) + ":" + base.toRevision;
   return rowPage(changes, "units", base, readPage(args, key, contentBytes));
 }
-async function readResource(options, data, args, signal) {
+async function readResource(client, data, args) {
   const { boardId: boardId3, assetId } = args;
   if (!assetId || !pathBoard.test(boardId3)) {
     throw invalidArgument("\u8D44\u6E90\u9700\u8981\u6709\u6548\u7684\u767D\u677F ID \u548C\u7D20\u6750 ID\u3002");
@@ -73013,9 +72997,9 @@ async function readResource(options, data, args, signal) {
   const snapshot = await data.scene(void 0);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const src = "/studio-archive-assets/" + boardId3 + "/" + assetId;
-  const response = await options.dispatch({ route: src, method: "GET" }, signal);
+  const response = await client.options.dispatch({ route: src, method: "GET" }, client.signal);
   const bytes = await readModelBytes(response, maximumAssetBytes);
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   const base = {
     boardId: boardId3,
     assetId,
@@ -73026,14 +73010,14 @@ async function readResource(options, data, args, signal) {
   };
   return sourcePage(Buffer7.from(bytes).toString("base64"), "base64", base, page);
 }
-async function readArtifact(options, args, signal, lookupReceipt) {
+async function readArtifact(client, args, lookupReceipt) {
   if (args.mode === "operation-receipt") {
     if (!lookupReceipt) {
       throw new ArtifactReadFailure("COMMIT_RESULT_UNKNOWN", "\u5F53\u524D\u8FDE\u63A5\u65E0\u6CD5\u67E5\u8BE2\u6B64\u5199\u5165\u56DE\u6267\u3002");
     }
-    return lookupReceipt(readOriginalEdit(args), signal);
+    return lookupReceipt(readOriginalEdit(args), client.signal);
   }
-  const data = new ArtifactReadData(options, args.boardId, signal);
+  const data = new ArtifactReadData(client, args.boardId);
   if (args.mode === "history") {
     return readHistory(data, args);
   }
@@ -73044,7 +73028,7 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     return readAssets(data, args);
   }
   if (args.mode === "resource") {
-    return readResource(options, data, args, signal);
+    return readResource(client, data, args);
   }
   const frozen = args.feedbackId ? await data.frozen(args.feedbackId) : void 0;
   const revision4 = sourceBoardRevision(args, frozen);
@@ -73052,7 +73036,7 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     if (frozen) {
       return requireReadBudget({ boardId: args.boardId, ...frozenContext(frozen) }, overviewBytes3);
     }
-    const live = args.viewId && revision4 === void 0 ? await readActivePanelView(options, args.boardId, args.viewId, signal) : void 0;
+    const live = args.viewId && revision4 === void 0 ? await readActivePanelView(client, args.boardId, args.viewId) : void 0;
     if (!live) {
       throw new ArtifactReadFailure(
         "LIVE_CONTEXT_REQUIRED",
@@ -73097,14 +73081,9 @@ function registerArtifactRead(server2, options, lookupReceipt) {
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    dataTool(options, (input2, signal) => {
+    dataTool(options, (input2, client) => {
       const args = readArguments(input2);
-      return withAgentRead(
-        options,
-        args.boardId,
-        () => readArtifact(options, args, signal, lookupReceipt),
-        signal
-      );
+      return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
     })
   );
 }
@@ -73228,8 +73207,8 @@ var allowedPanelOperations = [
   }
 ];
 var operations4 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
-function panelOperation(route) {
-  return operations4.get(route);
+function panelOperation(route4) {
+  return operations4.get(route4);
 }
 
 // src/entrypoints/mcp/artifact-export-tool.ts
@@ -73289,33 +73268,29 @@ function browserResult(boardId3, input2, plan) {
     message: "\u8FD9\u4E2A\u5BFC\u51FA\u9700\u8981\u5728 Studio \u767D\u677F\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u6E32\u67D3\uFF0C\u8BF7\u4ECE\u767D\u677F\u7684\u5BFC\u51FA\u5165\u53E3\u4E0B\u8F7D\u6587\u4EF6\u3002"
   });
 }
-async function getRevision(options, boardId3, signal) {
-  const { scene } = await loadBoardScene(options, boardId3, signal);
+async function getRevision(client, boardId3) {
+  const { scene } = await loadBoardScene(client, boardId3);
   if (scene?.boardRevision === void 0 || scene.boardId !== boardId3) {
     throw new BridgeError("UNAVAILABLE", "\u65E0\u6CD5\u786E\u8BA4\u8BE5\u767D\u677F\u5DF2\u4FDD\u5B58\u7684\u7248\u672C\u3002");
   }
   return scene.boardRevision;
 }
-async function requestExport(options, input2, boardId3, scope3, revision4, signal) {
+async function requestExport(client, input2, boardId3, scope3, revision4) {
   const format2 = formats2[input2.format].wire;
   const { rect: rect3, scale } = input2;
   const rectangle = rect3 && { x: rect3.x, y: rect3.y, width: rect3.w, height: rect3.h };
   const request = { boardId: boardId3, scope: scope3, format: format2, rectangle, scale };
   if (input2.atRevision !== void 0) {
-    const result2 = await callModelRpc(
-      options,
+    const result2 = await client.rpc(
       BoardHistoryService.method.exportBoardVersion,
       { ...request, revision: revision4 },
-      signal,
       panelMaximumResponseBytes
     );
     return result2.result;
   }
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     WhiteboardService.method.exportBoard,
     { ...request, expectedRevision: revision4 },
-    signal,
     panelMaximumResponseBytes
   );
   return result.result;
@@ -73349,7 +73324,7 @@ function pngMetadata(content) {
   }
   return { width: png2.readUInt32BE(16), height: png2.readUInt32BE(20) };
 }
-async function deliver(options, { boardId: boardId3, input: input2, revision: revision4, file: file2 }, signal) {
+async function deliver(client, { boardId: boardId3, input: input2, revision: revision4, file: file2 }) {
   const { filename, mimeType, content } = file2;
   const format2 = formats2[input2.format];
   const validFilename = filename.endsWith(format2.suffix) && !invalidFilename.test(filename);
@@ -73357,11 +73332,11 @@ async function deliver(options, { boardId: boardId3, input: input2, revision: re
   if (file2.revision !== revision4 || !validFilename || !validContent) {
     throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u56DE\u6267\u7684\u6587\u4EF6\u6216\u7248\u6B21\u4E0D\u5339\u914D\u3002");
   }
-  if (!options.writeExportFile) {
+  if (!client.options.writeExportFile) {
     throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE Studio \u767D\u677F\u5BFC\u51FA\u3002");
   }
   const dimensions2 = input2.format === "png" && pngMetadata(content);
-  const downloadPath = await options.writeExportFile(filename, content, signal);
+  const downloadPath = await client.options.writeExportFile(filename, content, client.signal);
   const selected = input2.ids || input2.regionId || input2.rect;
   const inline = input2.format === "png" && input2.includeImage !== false && Boolean(selected) && content.byteLength <= imageReplyLimit;
   const message = inline ? [{ type: "image", mimeType, data: Buffer8.from(content).toString("base64") }] : [];
@@ -73383,7 +73358,7 @@ async function deliver(options, { boardId: boardId3, input: input2, revision: re
     }
   };
 }
-async function exportArtifact(options, input2, signal) {
+async function exportArtifact(client, input2) {
   const boardId3 = modelBoardId(input2);
   if (input2.viewId) {
     return browserResult(boardId3, input2);
@@ -73392,11 +73367,11 @@ async function exportArtifact(options, input2, signal) {
   if (input2.atRevision !== void 0 && input2.expectedRevision !== void 0) {
     throw invalidArgument("\u5386\u53F2\u7248\u6B21\u4E0E\u5F53\u524D\u7248\u6B21\u68C0\u67E5\u4E0D\u80FD\u540C\u65F6\u6307\u5B9A\u3002");
   }
-  const revision4 = modelVersion(input2.atRevision ?? input2.expectedRevision) ?? await getRevision(options, boardId3, signal);
-  const result = await requestExport(options, input2, boardId3, scope3, revision4, signal);
+  const revision4 = modelVersion(input2.atRevision ?? input2.expectedRevision) ?? await getRevision(client, boardId3);
+  const result = await requestExport(client, input2, boardId3, scope3, revision4);
   switch (result.case) {
     case "file":
-      return deliver(options, { boardId: boardId3, input: input2, revision: revision4, file: result.value }, signal);
+      return deliver(client, { boardId: boardId3, input: input2, revision: revision4, file: result.value });
     case "browserPng":
       return browserResult(boardId3, input2, result.value);
     case "stale":
@@ -73427,7 +73402,7 @@ function registerArtifactExportTool(server2, options) {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, (input2, signal) => exportArtifact(options, input2, signal))
+    modelTool(options, (input2, client) => exportArtifact(client, input2))
   );
 }
 
@@ -73477,15 +73452,18 @@ var feedbackSchema = external_exports.object({
   expectedProposalVersion: artifactVersion.optional(),
   options: suggestionOptions(artifactIdentifier).optional()
 }).strict();
-function feedbackRpcOptions(options) {
+function feedbackClient({ options, signal }) {
   const { agentId, dispatchAgentFeedback } = options;
   if (!agentId || !dispatchAgentFeedback) {
     throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u8FDE\u63A5\u672A\u63D0\u4F9B\u72EC\u7ACB\u7684 Agent \u5907\u6CE8\u8EAB\u4EFD\u3002");
   }
-  return {
-    ...options,
-    dispatch: (request, signal) => dispatchAgentFeedback(agentId, request, signal)
-  };
+  return new ModelRequest(
+    {
+      ...options,
+      dispatch: (request, requestSignal) => dispatchAgentFeedback(agentId, request, requestSignal)
+    },
+    signal
+  );
 }
 var maximumFeedbackReply = 768 * 1024;
 var maximumSuggestionReply = 2 * 1024 * 1024;
@@ -73523,9 +73501,8 @@ function threadId(input2) {
 function actionText(input2) {
   return required2(input2.text, "\u8BF7\u586B\u5199\u5907\u6CE8\u6587\u672C\u3002");
 }
-function readThread(options, boardId3, input2, signal) {
-  return callModelRpc(
-    feedbackRpcOptions(options),
+function readThread(client, boardId3, input2) {
+  return feedbackClient(client).rpc(
     FeedbackService.method.getThread,
     {
       boardId: boardId3,
@@ -73533,7 +73510,6 @@ function readThread(options, boardId3, input2, signal) {
       pageSize: input2.limit ?? 10,
       cursor: input2.cursor
     },
-    signal,
     maximumFeedbackReply
   );
 }
@@ -73543,7 +73519,7 @@ function requireThreadVersion(input2) {
     "\u4FEE\u6539\u8BA8\u8BBA\u72B6\u6001\u524D\u8BF7\u8BFB\u53D6\u5907\u6CE8\u5E76\u63D0\u4F9B expectedThreadVersion\u3002"
   );
 }
-async function messageEdit(options, boardId3, input2, signal) {
+async function messageEdit(client, boardId3, input2) {
   const id3 = threadId(input2);
   if (input2.messageId && input2.replyId && input2.messageId !== input2.replyId) {
     throw invalidArgument("messageId \u548C replyId \u5E94\u6307\u5411\u540C\u4E00\u6761\u56DE\u590D\u3002");
@@ -73557,7 +73533,7 @@ async function messageEdit(options, boardId3, input2, signal) {
       value: { threadId: id3, messageId, expectedMessageVersion: expected, text }
     };
   }
-  const { thread, replies } = await readThread(options, boardId3, input2, signal);
+  const { thread, replies } = await readThread(client, boardId3, input2);
   const message = messageId ? [thread?.first, ...replies].find((candidate) => candidate?.messageId === messageId) : thread?.first;
   if (!message) {
     throw new BridgeError("NOT_FOUND", "\u6CA1\u6709\u8BFB\u5230\u8981\u7F16\u8F91\u7684\u56DE\u590D\uFF0C\u8BF7\u63D0\u4F9B\u56DE\u590D ID \u548C\u7248\u672C\u3002");
@@ -73607,29 +73583,22 @@ function feedbackReceipt(receipt, boardId3, commandId2) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u5F97\u5230\u5B8C\u6574\u56DE\u6267\uFF0C\u8BF7\u6838\u5BF9\u539F\u64CD\u4F5C ID\u3002");
   }
 }
-async function mutateFeedback(options, boardId3, input2, operation4, signal) {
+async function mutateFeedback(client, boardId3, input2, operation4) {
   const legacy = input2.action === "reply" && !input2.commandId && !input2.operationId ? input2.replyId : void 0;
   const commandId2 = legacy ?? modelCommandId(input2);
-  const { receipt } = await callModelRpc(
-    feedbackRpcOptions(options),
-    FeedbackService.method.applyFeedback,
-    {
-      boardId: boardId3,
-      commandId: commandId2,
-      operation: operation4
-    },
-    signal
-  );
+  const { receipt } = await feedbackClient(client).rpc(FeedbackService.method.applyFeedback, {
+    boardId: boardId3,
+    commandId: commandId2,
+    operation: operation4
+  });
   return feedbackReceipt(receipt, boardId3, commandId2);
 }
-async function getReceipt(options, boardId3, input2, signal) {
+async function getReceipt(client, boardId3, input2) {
   const commandId2 = modelCommandId(input2);
-  const { result } = await callModelRpc(
-    feedbackRpcOptions(options),
-    FeedbackService.method.getFeedbackReceipt,
-    { boardId: boardId3, commandId: commandId2 },
-    signal
-  );
+  const { result } = await feedbackClient(client).rpc(FeedbackService.method.getFeedbackReceipt, {
+    boardId: boardId3,
+    commandId: commandId2
+  });
   return result.case === "receipt" ? feedbackReceipt(result.value, boardId3, commandId2) : success2({ commandId: commandId2, state: "notRecorded" });
 }
 function proposalTarget(input2) {
@@ -73641,17 +73610,15 @@ function proposalTarget(input2) {
     )
   };
 }
-async function previewSuggestion(options, boardId3, input2, signal) {
+async function previewSuggestion(client, boardId3, input2) {
   const method5 = BoardSuggestionService.method.previewBoardSuggestion;
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     method5,
     {
       ...proposalTarget(input2),
       boardId: boardId3,
       optionId: required2(input2.optionId, "\u8BF7\u6307\u5B9A\u65B9\u6848 optionId\u3002")
     },
-    signal,
     maximumSuggestionReply
   );
   if (result.result.case !== "preview") {
@@ -73672,8 +73639,8 @@ async function previewSuggestion(options, boardId3, input2, signal) {
     objectOrder
   });
 }
-async function chooseSuggestion(options, boardId3, input2, signal) {
-  const { agentId, dispatchAgentChoice } = options;
+async function chooseSuggestion(client, boardId3, input2) {
+  const { agentId, dispatchAgentChoice } = client.options;
   if (!agentId || !dispatchAgentChoice) {
     throw new BridgeError(
       "FORBIDDEN",
@@ -73682,9 +73649,9 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
   }
   const method5 = BoardSuggestionService.method.chooseAgentBoardSuggestion;
   const commandId2 = modelCommandId(input2);
-  const result = await callModelRpc(
+  const result = await new ModelRequest(
     {
-      ...options,
+      ...client.options,
       dispatch(request, requestSignal) {
         if (!(request.body instanceof Uint8Array)) {
           throw invalidArgument("Agent \u91C7\u7EB3\u8BF7\u6C42\u5FC5\u987B\u4F7F\u7528\u767D\u677F\u534F\u8BAE\u3002");
@@ -73692,6 +73659,8 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
         return dispatchAgentChoice(request.body, requestSignal);
       }
     },
+    client.signal
+  ).rpc(
     method5,
     {
       ...proposalTarget(input2),
@@ -73702,7 +73671,6 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
       generation: required2(input2.generation, "\u8BF7\u63D0\u4F9B\u5F53\u524D\u5DE5\u4F5C\u533A generation\u3002"),
       optionId: required2(input2.optionId, "\u8BF7\u6307\u5B9A\u65B9\u6848 optionId\u3002")
     },
-    signal,
     maximumSuggestionReply
   );
   const { receipt } = result;
@@ -73724,22 +73692,17 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
     { commandId: commandId2 }
   );
 }
-async function withdrawSuggestion(options, boardId3, input2, signal) {
+async function withdrawSuggestion(client, boardId3, input2) {
   const method5 = BoardSuggestionService.method.rejectBoardSuggestion;
   const commandId2 = modelCommandId(input2);
-  const result = await callModelRpc(
-    options,
-    method5,
-    { ...proposalTarget(input2), boardId: boardId3, commandId: commandId2 },
-    signal
-  );
+  const result = await client.rpc(method5, { ...proposalTarget(input2), boardId: boardId3, commandId: commandId2 });
   if (!result.suggestion) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u5EFA\u8BAE\u5173\u95ED\u786E\u8BA4\u3002");
   }
   return success2({ commandId: commandId2, proposal: toJson(method5.output, result) });
 }
-async function submitSuggestion(options, boardId3, input2, signal) {
-  const submit2 = options.submitSuggestion;
+async function submitSuggestion(client, boardId3, input2) {
+  const submit2 = client.options.submitSuggestion;
   if (!submit2) {
     throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709 Agent \u5EFA\u8BAE\u4F20\u8F93\u5165\u53E3\u3002");
   }
@@ -73754,20 +73717,19 @@ async function submitSuggestion(options, boardId3, input2, signal) {
       observation: actionText(input2),
       options: required2(input2.options, "\u8BF7\u63D0\u4F9B\u4E24\u4E2A\u5230\u56DB\u4E2A\u5019\u9009\u65B9\u6848\u3002")
     },
-    signal
+    client.signal
   );
   return { content: [], structuredContent: result, isError: !result.ok };
 }
-function readStatus(status) {
-  if (status === "resolved") {
+function readStatus(status2) {
+  if (status2 === "resolved") {
     return FeedbackThreadStatus.RESOLVED;
   }
-  return status === "open" || status === "unresolved" ? FeedbackThreadStatus.OPEN : FeedbackThreadStatus.UNSPECIFIED;
+  return status2 === "open" || status2 === "unresolved" ? FeedbackThreadStatus.OPEN : FeedbackThreadStatus.UNSPECIFIED;
 }
-async function listFeedback(options, boardId3, input2, signal) {
+async function listFeedback(client, boardId3, input2) {
   const method5 = FeedbackService.method.listThreads;
-  const result = await callModelRpc(
-    feedbackRpcOptions(options),
+  const result = await feedbackClient(client).rpc(
     method5,
     {
       boardId: boardId3,
@@ -73775,34 +73737,27 @@ async function listFeedback(options, boardId3, input2, signal) {
       cursor: input2.cursor,
       status: readStatus(input2.status)
     },
-    signal,
     maximumFeedbackReply
   );
   return success2(toJson(method5.output, result));
 }
-async function readFeedback(options, boardId3, input2, signal) {
-  const result = await readThread(options, boardId3, input2, signal);
+async function readFeedback(client, boardId3, input2) {
+  const result = await readThread(client, boardId3, input2);
   return success2(toJson(FeedbackService.method.getThread.output, result));
 }
-async function runFeedback(options, input2, signal) {
+async function runFeedback(client, input2) {
   const boardId3 = modelBoardId(input2);
-  const mutate = (operation4) => mutateFeedback(options, boardId3, input2, operation4, signal);
+  const mutate = (operation4) => mutateFeedback(client, boardId3, input2, operation4);
   switch (input2.action) {
     case "list":
-      return listFeedback(options, boardId3, input2, signal);
+      return listFeedback(client, boardId3, input2);
     case "get":
-      return readFeedback(options, boardId3, input2, signal);
+      return readFeedback(client, boardId3, input2);
     case "receipt":
-      return getReceipt(options, boardId3, input2, signal);
+      return getReceipt(client, boardId3, input2);
     case "create": {
       const text = actionText(input2);
-      const anchor2 = await modelFeedbackTarget(
-        options,
-        boardId3,
-        input2.anchor ?? {},
-        input2.versions,
-        signal
-      );
+      const anchor2 = await modelFeedbackTarget(client, boardId3, input2.anchor ?? {}, input2.versions);
       return mutate({ case: "create", value: { text, anchor: anchor2 } });
     }
     case "reply":
@@ -73811,7 +73766,7 @@ async function runFeedback(options, input2, signal) {
         value: { threadId: threadId(input2), text: actionText(input2) }
       });
     case "edit":
-      return mutate(await messageEdit(options, boardId3, input2, signal));
+      return mutate(await messageEdit(client, boardId3, input2));
     case "resolve":
     case "reopen":
     case "delete":
@@ -73820,13 +73775,13 @@ async function runFeedback(options, input2, signal) {
         value: { threadId: threadId(input2), expectedThreadVersion: requireThreadVersion(input2) }
       });
     case "suggest":
-      return submitSuggestion(options, boardId3, input2, signal);
+      return submitSuggestion(client, boardId3, input2);
     case "preview":
-      return previewSuggestion(options, boardId3, input2, signal);
+      return previewSuggestion(client, boardId3, input2);
     case "choose":
-      return chooseSuggestion(options, boardId3, input2, signal);
+      return chooseSuggestion(client, boardId3, input2);
     case "withdraw":
-      return withdrawSuggestion(options, boardId3, input2, signal);
+      return withdrawSuggestion(client, boardId3, input2);
     case "send":
     case "attached":
       return feedbackError("APP_ONLY", "\u9644\u52A0\u5907\u6CE8\u8BF7\u4ECE\u767D\u677F\u7684\u5907\u6CE8\u6216 Codex \u5BF9\u8BDD\u754C\u9762\u64CD\u4F5C\u3002");
@@ -73847,7 +73802,7 @@ function registerArtifactFeedbackTool(server2, options) {
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, (input2, signal) => runFeedback(options, input2, signal))
+    modelTool(options, (input2, client) => runFeedback(client, input2))
   );
 }
 
@@ -74107,12 +74062,10 @@ function reply(value, commandId2) {
       });
   }
 }
-async function readReceipt(options, commandId2, signal) {
-  const { result } = await callModelRpc(
-    options,
+async function readReceipt(client, commandId2) {
+  const { result } = await client.rpc(
     routes.getCatalogCommandReceipt,
     { commandId: commandId2 },
-    signal,
     maximumCatalogResponse
   );
   if (result.case === "notRecorded" && result.value.commandId === commandId2) {
@@ -74172,12 +74125,10 @@ function archiveReply(value, commandId2) {
       );
   }
 }
-async function readArchiveReceipt(options, commandId2, signal) {
-  const { result } = await callModelRpc(
-    options,
+async function readArchiveReceipt(client, commandId2) {
+  const { result } = await client.rpc(
     BoardArchiveService.method.getArchiveImportReceipt,
     { commandId: commandId2 },
-    signal,
     maximumCatalogResponse
   );
   if (result.case === "notRecorded" && result.value.commandId === commandId2) {
@@ -74213,8 +74164,8 @@ function writeFailure(error62, options, commandId2, receiptKind) {
   }
   return result;
 }
-async function importArchive(options, input2, commandId2, signal) {
-  if (!options.readArchiveFile) {
+async function importArchive(client, input2, commandId2) {
+  if (!client.options.readArchiveFile) {
     return failure2("UNSUPPORTED", "\u5F53\u524D\u6A21\u578B\u5165\u53E3\u6CA1\u6709\u672C\u673A\u5907\u4EFD\u8BFB\u53D6\u6743\u9650\u3002\u53EF\u901A\u8FC7\u5DE5\u4F5C\u53F0\u5BFC\u5165\u5907\u4EFD\u3002");
   }
   if (!input2.archivePath?.trim()) {
@@ -74223,16 +74174,16 @@ async function importArchive(options, input2, commandId2, signal) {
   if (input2.title) {
     throw invalidArgument("\u5BFC\u5165\u4FDD\u7559\u5907\u4EFD\u6807\u9898\u3002\u53EF\u5728\u5BFC\u5165\u540E\u91CD\u547D\u540D\u3002");
   }
-  const body = await options.readArchiveFile(input2.archivePath, signal);
+  const body = await client.options.readArchiveFile(input2.archivePath, client.signal);
   if (body.byteLength === 0) {
     throw invalidArgument("\u5907\u4EFD\u6587\u4EF6\u4E3A\u7A7A\u3002");
   }
   if (body.byteLength > maximumArchiveBytes) {
     throw tooLarge("\u767D\u677F\u5907\u4EFD\u8D85\u8FC7 128 MiB\u3002");
   }
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   try {
-    const response = await options.dispatch(
+    const response = await client.options.dispatch(
       {
         route: archiveImportRoute,
         method: "POST",
@@ -74240,12 +74191,12 @@ async function importArchive(options, input2, commandId2, signal) {
         commandId: commandId2,
         body
       },
-      signal
+      client.signal
     );
     const { receipt } = await decodeArchiveReply(response);
     return archiveReply(receipt, commandId2);
   } catch (error62) {
-    return writeFailure(error62, options, commandId2, "archive");
+    return writeFailure(error62, client.options, commandId2, "archive");
   }
 }
 var assetIssues = /* @__PURE__ */ new Map([
@@ -74262,15 +74213,15 @@ function assetRejection(boardId3, reason, commandId2) {
 function assetReference({ assetId, src, mediaType: mediaType2, byteLength }) {
   return { assetId, src, mediaType: mediaType2, byteLength };
 }
-async function importAsset(options, input2, boardId3, signal) {
-  if (!options.readAssetFile) {
+async function importAsset(client, input2, boardId3) {
+  if (!client.options.readAssetFile) {
     return failure2("UNSUPPORTED", "\u5F53\u524D\u6A21\u578B\u5165\u53E3\u6CA1\u6709\u672C\u673A\u5A92\u4F53\u6587\u4EF6\u8BFB\u53D6\u80FD\u529B\u3002\u53EF\u5728\u767D\u677F\u4E2D\u9644\u52A0\u5A92\u4F53\u3002");
   }
   if (!input2.assetPath?.trim()) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5A92\u4F53\u6587\u4EF6\u8DEF\u5F84\u3002");
   }
   const commandId2 = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
-  const content = await options.readAssetFile(input2.assetPath, signal);
+  const content = await client.options.readAssetFile(input2.assetPath, client.signal);
   if (!content.byteLength) {
     throw invalidArgument("\u5A92\u4F53\u6587\u4EF6\u4E3A\u7A7A\u3002");
   }
@@ -74278,11 +74229,9 @@ async function importAsset(options, input2, boardId3, signal) {
     throw tooLarge("\u767D\u677F\u5A92\u4F53\u8D85\u8FC7 20 MiB\u3002");
   }
   try {
-    const { result } = await callModelRpc(
-      options,
+    const { result } = await client.rpc(
       BoardArchiveService.method.importBoardAsset,
       { boardId: boardId3, commandId: commandId2, content },
-      signal,
       maximumCatalogResponse
     );
     if (result.case === "asset") {
@@ -74301,7 +74250,7 @@ async function importAsset(options, input2, boardId3, signal) {
       commandId: commandId2
     });
   } catch (error62) {
-    return writeFailure(error62, options, commandId2, "asset");
+    return writeFailure(error62, client.options, commandId2, "asset");
   }
 }
 function assetDeleteUnknown(boardId3, assetId) {
@@ -74310,13 +74259,11 @@ function assetDeleteUnknown(boardId3, assetId) {
     assetId
   });
 }
-async function deleteAsset(options, boardId3, assetId, signal) {
+async function deleteAsset(client, boardId3, assetId) {
   try {
-    const { result } = await callModelRpc(
-      options,
+    const { result } = await client.rpc(
       BoardArchiveService.method.deleteBoardAsset,
       { boardId: boardId3, assetId },
-      signal,
       maximumCatalogResponse
     );
     if (result.case === "removed" && result.value === assetId) {
@@ -74327,21 +74274,19 @@ async function deleteAsset(options, boardId3, assetId, signal) {
     }
     return assetDeleteUnknown(boardId3, assetId);
   } catch (error62) {
-    const result = modelToolFailure(error62, options.onError);
+    const result = modelToolFailure(error62, client.options.onError);
     return result.structuredContent.error.code === "UNAVAILABLE" ? assetDeleteUnknown(boardId3, assetId) : result;
   }
 }
-async function manageAsset(options, input2, signal) {
+async function manageAsset(client, input2) {
   const boardId3 = requireAlias(input2.boardId, input2.artifactId, "\u76EE\u6807\u767D\u677F ID");
   if (input2.action === "asset-import") {
-    return importAsset(options, input2, boardId3, signal);
+    return importAsset(client, input2, boardId3);
   }
   if (input2.action === "asset-list") {
-    const { assets, nextCursor } = await callModelRpc(
-      options,
+    const { assets, nextCursor } = await client.rpc(
       BoardArchiveService.method.listBoardAssets,
       { boardId: boardId3, cursor: input2.assetCursor, limit: input2.assetLimit },
-      signal,
       maximumCatalogResponse
     );
     return success2({ boardId: boardId3, assets: assets.map(assetReference), nextCursor });
@@ -74349,12 +74294,14 @@ async function manageAsset(options, input2, signal) {
   if (!input2.assetId) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B\u8D44\u4EA7\u5217\u8868\u4E2D\u7684 assetId\u3002");
   }
-  return deleteAsset(options, boardId3, input2.assetId, signal);
+  return deleteAsset(client, boardId3, input2.assetId);
 }
-async function catalogueWrite(options, input2, commandId2, signal) {
+async function catalogueWrite(client, input2, commandId2) {
   if (input2.action === "create") {
-    return callModelRpc(
-      { dispatch: options.dispatchCreateBoard ?? options.dispatch },
+    return new ModelRequest(
+      { dispatch: client.options.dispatchCreateBoard ?? client.options.dispatch },
+      client.signal
+    ).rpc(
       routes.createBoard,
       {
         commandId: commandId2,
@@ -74365,16 +74312,13 @@ async function catalogueWrite(options, input2, commandId2, signal) {
         purposeNames: input2.purposeNames,
         tagIds: input2.tagIds
       },
-      signal,
       maximumCatalogResponse
     );
   }
   if (input2.action === "purge") {
-    return callModelRpc(
-      options,
+    return client.rpc(
       routes.purgeBoards,
       { commandId: commandId2, targets: purgeTargets(input2) },
-      signal,
       maximumCatalogResponse
     );
   }
@@ -74383,11 +74327,9 @@ async function catalogueWrite(options, input2, commandId2, signal) {
     if (input2.title) {
       throw invalidArgument("\u526F\u672C\u7531\u76EE\u5F55\u751F\u6210\u6807\u9898\u3002\u590D\u5236\u540E\u53EF\u7528\u8FD4\u56DE\u7684 entryVersion \u91CD\u547D\u540D\u3002");
     }
-    return callModelRpc(
-      options,
+    return client.rpc(
       routes.duplicateBoard,
       { commandId: commandId2, sourceBoardId: boardId3 },
-      signal,
       maximumCatalogResponse
     );
   }
@@ -74397,20 +74339,18 @@ async function catalogueWrite(options, input2, commandId2, signal) {
     expectedEntryVersion: targetVersion(input2),
     operation: operation2(input2)
   };
-  return callModelRpc(options, routes.manageBoard, request, signal, maximumCatalogResponse);
+  return client.rpc(routes.manageBoard, request, maximumCatalogResponse);
 }
-async function moveBoard(options, input2, signal) {
+async function moveBoard(client, input2) {
   const boardId3 = requireAlias(input2.boardId, input2.artifactId, "\u76EE\u6807\u767D\u677F ID");
   const { folderId: folderId2, projectId, hostRef } = input2;
   if (projectId && hostRef) {
     throw invalidArgument("\u76EE\u6807\u9879\u76EE\u8BF7\u4F20 projectId \u6216 hostRef\u3002");
   }
   try {
-    const moved = await callModelRpc(
-      options,
+    const moved = await client.rpc(
       routes.moveBoardToFolder,
       { boardId: boardId3, folderId: folderId2, projectId, hostRef },
-      signal,
       maximumCatalogResponse
     );
     const expectedFolder = folderId2 ?? (hostRef ? moved.projectId : void 0);
@@ -74426,33 +74366,33 @@ async function moveBoard(options, input2, signal) {
       throw error62;
     }
     if (!(error62 instanceof BridgeError)) {
-      options.onError(error62);
+      client.options.onError(error62);
     }
     return failure2("COMMIT_RESULT_UNKNOWN", "\u672A\u786E\u8BA4\u767D\u677F\u79FB\u52A8\u7ED3\u679C\uFF0C\u8BF7\u5148\u7528 folder_list \u6838\u5BF9\u5F52\u5C5E\u3002", {
       boardId: boardId3
     });
   }
 }
-async function manageArtifact(options, input2, signal) {
+async function manageArtifact(client, input2) {
   validateFields(input2);
   if (input2.action === "asset-import" || input2.action === "asset-delete" || input2.action === "asset-list") {
-    return manageAsset(options, input2, signal);
+    return manageAsset(client, input2);
   }
   if (input2.action === "move") {
-    return moveBoard(options, input2, signal);
+    return moveBoard(client, input2);
   }
   const commandId2 = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
   if (input2.action === "receipt") {
-    return input2.receiptKind === "archive" ? readArchiveReceipt(options, commandId2, signal) : readReceipt(options, commandId2, signal);
+    return input2.receiptKind === "archive" ? readArchiveReceipt(client, commandId2) : readReceipt(client, commandId2);
   }
   if (input2.action === "import") {
-    return importArchive(options, input2, commandId2, signal);
+    return importArchive(client, input2, commandId2);
   }
   try {
-    const { receipt } = await catalogueWrite(options, input2, commandId2, signal);
+    const { receipt } = await catalogueWrite(client, input2, commandId2);
     return reply(receipt, commandId2);
   } catch (error62) {
-    return writeFailure(error62, options, commandId2, "catalog");
+    return writeFailure(error62, client.options, commandId2, "catalog");
   }
 }
 function registerArtifactManageTool(server2, options) {
@@ -74470,7 +74410,7 @@ function registerArtifactManageTool(server2, options) {
       },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, (input2, signal) => manageArtifact(options, input2, signal))
+    modelTool(options, (input2, client) => manageArtifact(client, input2))
   );
 }
 
@@ -74610,8 +74550,8 @@ function change(input2) {
       throw invalidArgument("\u6B64\u52A8\u4F5C\u4E0D\u4FEE\u6539\u5206\u4EAB\u8BBE\u7F6E\u3002");
   }
 }
-async function readState(options, boardId3, signal) {
-  const { sharing } = await callModelRpc(options, methods5.getBoardSharing, { boardId: boardId3 }, signal);
+async function readState(client, boardId3) {
+  const { sharing } = await client.rpc(methods5.getBoardSharing, { boardId: boardId3 });
   if (sharing?.boardId !== boardId3 || sharing.version === void 0) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u8FD4\u56DE\u7684\u72B6\u6001\u4E0D\u5B8C\u6574\u3002");
   }
@@ -74650,13 +74590,8 @@ function presentState(sharing, invitationRole) {
     ...listenerFailure ? { listenerFailure } : {}
   };
 }
-async function readReceipt2(options, boardId3, commandId2, signal) {
-  const { receipt } = await callModelRpc(
-    options,
-    methods5.getBoardSharingReceipt,
-    { boardId: boardId3, commandId: commandId2 },
-    signal
-  );
+async function readReceipt2(client, boardId3, commandId2) {
+  const { receipt } = await client.rpc(methods5.getBoardSharingReceipt, { boardId: boardId3, commandId: commandId2 });
   assertReceipt(receipt, boardId3, commandId2);
   return receipt;
 }
@@ -74678,9 +74613,9 @@ function missingConfirmation(options, error62) {
   }
   return void 0;
 }
-async function submit(options, command2, signal) {
+async function submit(client, command2) {
   try {
-    const { receipt } = await callModelRpc(options, methods5.updateBoardSharing, command2, signal);
+    const { receipt } = await client.rpc(methods5.updateBoardSharing, command2);
     assertReceipt(receipt, command2.boardId, command2.commandId);
     if (receipt) {
       return receipt;
@@ -74690,12 +74625,12 @@ async function submit(options, command2, signal) {
       throw error62;
     }
   }
-  signal.throwIfAborted();
-  return readReceipt2(options, command2.boardId, command2.commandId, signal).catch(
-    (error62) => missingConfirmation(options, error62)
+  client.signal.throwIfAborted();
+  return readReceipt2(client, command2.boardId, command2.commandId).catch(
+    (error62) => missingConfirmation(client.options, error62)
   );
 }
-function fail(code, message, details) {
+function fail3(code, message, details) {
   return {
     content: [{ type: "text", text: message }],
     isError: true,
@@ -74708,7 +74643,7 @@ function showOutcome(receipt, details) {
       "UNAVAILABLE",
       "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u62D2\u7EDD\u4E86\u6B64\u6B21\u64CD\u4F5C\u3002"
     ];
-    return fail(code, message, details);
+    return fail3(code, message, details);
   }
   return success2({
     ...details,
@@ -74721,16 +74656,16 @@ function invitationFor(input2) {
   const requestsInvitation = action === "status" || action === "reset" || action === "start" || action === "link" && on;
   return requestsInvitation && role !== "all" ? role : void 0;
 }
-async function share(input2, options, signal) {
+async function share(input2, client) {
   validateAction(input2);
   const boardId3 = modelBoardId(input2);
   const invite = invitationFor(input2);
   if (input2.action === "status") {
-    return success2(presentState(await readState(options, boardId3, signal), invite));
+    return success2(presentState(await readState(client, boardId3), invite));
   }
   if (input2.action === "receipt") {
     const commandId3 = modelCommandId(input2);
-    const receipt2 = await readReceipt2(options, boardId3, commandId3, signal);
+    const receipt2 = await readReceipt2(client, boardId3, commandId3);
     const details2 = { boardId: boardId3, commandId: commandId3, recorded: Boolean(receipt2) };
     return receipt2 ? showOutcome(receipt2, details2) : success2(details2);
   }
@@ -74740,13 +74675,13 @@ async function share(input2, options, signal) {
   if (supplied !== void 0 && requestedVersion === void 0) {
     throw invalidArgument("\u63D0\u4F9B\u547D\u4EE4 ID \u65F6\u8BF7\u540C\u65F6\u586B\u5199\u539F\u5206\u4EAB\u7248\u672C expectedVersion\u3002");
   }
-  const commandId2 = supplied ?? options.allocateId();
-  const expectedVersion2 = requestedVersion ?? (await readState(options, boardId3, signal)).version;
+  const commandId2 = supplied ?? client.options.allocateId();
+  const expectedVersion2 = requestedVersion ?? (await readState(client, boardId3)).version;
   const command2 = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2, operation: operation4 };
-  const receipt = await submit(options, command2, signal);
+  const receipt = await submit(client, command2);
   const details = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2.toString() };
   if (!receipt) {
-    return fail(
+    return fail3(
       "COMMIT_RESULT_UNKNOWN",
       "\u672A\u80FD\u786E\u8BA4\u5206\u4EAB\u64CD\u4F5C\u7ED3\u679C\u3002\u8BF7\u5148\u67E5\u8BE2\u56DE\u6267\uFF0C\u91CD\u8BD5\u65F6\u4F7F\u7528\u540C\u4E00\u547D\u4EE4 ID\u3001\u539F\u7248\u672C\u548C\u53C2\u6570\u3002",
       details
@@ -74755,8 +74690,8 @@ async function share(input2, options, signal) {
   if (receipt.outcome.case !== "applied") {
     return showOutcome(receipt, details);
   }
-  const current = await readState(options, boardId3, signal).catch(
-    (error62) => missingConfirmation(options, error62)
+  const current = await readState(client, boardId3).catch(
+    (error62) => missingConfirmation(client.options, error62)
   );
   const appliedVersion = receipt.outcome.value.version;
   const matchingInvitation = current?.version === appliedVersion ? invite : void 0;
@@ -74782,7 +74717,7 @@ function registerArtifactShareTool(server2, options) {
       },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, (input2, signal) => share(input2, options, signal))
+    modelTool(options, (input2, client) => share(input2, client))
   );
 }
 
@@ -74887,19 +74822,14 @@ function operation3(input2) {
       return { case: "lifecycle", value: lifecycle[input2.action] };
   }
 }
-async function readHtmlPage(input2, options, signal) {
+async function readHtmlPage(input2, client) {
   const { getHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
   if (input2.action === "versions") {
-    const { revisions, nextBeforeRevision } = await callModelRpc(
-      options,
-      listHtmlPageRevisions,
-      {
-        pageId: input2.pageId,
-        beforeRevision: modelVersion(input2.beforeRevision),
-        pageSize: input2.pageSize ?? 10
-      },
-      signal
-    );
+    const { revisions, nextBeforeRevision } = await client.rpc(listHtmlPageRevisions, {
+      pageId: input2.pageId,
+      beforeRevision: modelVersion(input2.beforeRevision),
+      pageSize: input2.pageSize ?? 10
+    });
     return {
       revisions: revisions.map(({ revision: revision4, updatedAtMillis }) => ({
         revision: revision4?.toString(),
@@ -74908,15 +74838,10 @@ async function readHtmlPage(input2, options, signal) {
       nextBeforeRevision: nextBeforeRevision?.toString()
     };
   }
-  const { page } = await callModelRpc(
-    options,
-    getHtmlPage,
-    {
-      pageId: input2.pageId,
-      revision: modelVersion(input2.revision)
-    },
-    signal
-  );
+  const { page } = await client.rpc(getHtmlPage, {
+    pageId: input2.pageId,
+    revision: modelVersion(input2.revision)
+  });
   const record2 = pageRecord(page);
   return sourcePage(
     record2.source,
@@ -74925,46 +74850,40 @@ async function readHtmlPage(input2, options, signal) {
     readPageForScope("html-page:" + input2.pageId, record2.revision, 32 * 1024, 1, input2.cursor)
   );
 }
-async function writeHtmlPage(input2, options, signal) {
+async function writeHtmlPage(input2, client) {
   const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
   if (input2.action === "create") {
     const { commandId: commandId2, title: title4, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds } = input2;
-    const { page } = await callModelRpc(
-      options,
-      createHtmlPage,
-      { commandId: commandId2, title: title4, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds },
-      signal
-    );
+    const { page } = await client.rpc(createHtmlPage, {
+      commandId: commandId2,
+      title: title4,
+      source: source2,
+      folderId: folderId2,
+      projectId,
+      hostRef,
+      purposeNames,
+      tagIds
+    });
     const record2 = pageRecord(page);
     return { page: record2.entry, revision: record2.revision };
   }
   if (input2.action === "save") {
     const { pageId, commandId: commandId2, expectedRevision, source: source2 } = input2;
-    const { page } = await callModelRpc(
-      options,
-      saveHtmlPage,
-      {
-        pageId,
-        commandId: commandId2,
-        expectedRevision: modelVersion(expectedRevision),
-        source: source2
-      },
-      signal
-    );
+    const { page } = await client.rpc(saveHtmlPage, {
+      pageId,
+      commandId: commandId2,
+      expectedRevision: modelVersion(expectedRevision),
+      source: source2
+    });
     const record2 = pageRecord(page);
     return { page: record2.entry, revision: record2.revision };
   }
-  const { entry } = await callModelRpc(
-    options,
-    manageHtmlPage,
-    {
-      pageId: input2.pageId,
-      commandId: input2.commandId,
-      expectedEntryVersion: modelVersion(input2.expectedEntryVersion),
-      operation: operation3(input2)
-    },
-    signal
-  );
+  const { entry } = await client.rpc(manageHtmlPage, {
+    pageId: input2.pageId,
+    commandId: input2.commandId,
+    expectedEntryVersion: modelVersion(input2.expectedEntryVersion),
+    operation: operation3(input2)
+  });
   if (!entry) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u670D\u52A1\u672A\u8FD4\u56DE HTML \u9875\u9762\u6761\u76EE\u3002");
   }
@@ -74979,19 +74898,17 @@ function registerHtmlPageTools(server2, options) {
       inputSchema: readSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    dataTool(options, async (args, signal) => {
+    dataTool(options, async (args, client) => {
       const input2 = parseOperation(
         readOperations2,
         args,
         "\u8BF7\u6309 HTML \u8BFB\u53D6\u65B9\u5F0F\u586B\u5199\u9875 ID\u3001\u5907\u6CE8\u6216\u7248\u672C\u53C2\u6570\u3002"
       );
       if (input2.action === "note") {
-        const { note } = await callModelRpc(
-          options,
-          HtmlPageService.method.getHtmlPageNote,
-          { pageId: input2.pageId, noteId: input2.noteId },
-          signal
-        );
+        const { note } = await client.rpc(HtmlPageService.method.getHtmlPageNote, {
+          pageId: input2.pageId,
+          noteId: input2.noteId
+        });
         if (note?.revision === void 0) {
           throw new Error("Missing HTML note revision.");
         }
@@ -75017,7 +74934,7 @@ function registerHtmlPageTools(server2, options) {
           }))
         };
       }
-      return readHtmlPage(input2, options, signal);
+      return readHtmlPage(input2, client);
     })
   );
   server2.registerTool(
@@ -75028,13 +74945,13 @@ function registerHtmlPageTools(server2, options) {
       inputSchema: writeSchema2,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    dataTool(options, (input2, signal) => {
+    dataTool(options, (input2, client) => {
       const request = parseOperation(
         writeOperations2,
         input2,
         "\u8BF7\u6309 HTML \u5199\u5165\u52A8\u4F5C\u586B\u5199\u5185\u5BB9\u3001\u76EE\u6807\u6216\u7248\u672C\u53C2\u6570\u3002"
       );
-      return writeHtmlPage(request, options, signal);
+      return writeHtmlPage(request, client);
     })
   );
 }
@@ -75068,58 +74985,8 @@ var range = { ...sheet, address: workbookAddress2 };
 var chart = { ...sheet, chartId: artifactIdentifier };
 var color2 = external_exports.string().regex(/^(?:#[0-9a-fA-F]{6})?$/u).describe("\u516D\u4F4D\u5341\u516D\u8FDB\u5236 RGB \u989C\u8272\uFF0C\u4F8B\u5982 #1F4D43\u3002");
 var title2 = external_exports.string().trim().min(1).max(200);
-var numberKinds = {
-  general: WorkbookNumberFormatKind.GENERAL,
-  text: WorkbookNumberFormatKind.TEXT,
-  number: WorkbookNumberFormatKind.NUMBER,
-  currency: WorkbookNumberFormatKind.CURRENCY,
-  percent: WorkbookNumberFormatKind.PERCENT,
-  date: WorkbookNumberFormatKind.DATE
-};
-var horizontal = {
-  left: WorkbookHorizontalAlign.LEFT,
-  center: WorkbookHorizontalAlign.CENTER,
-  right: WorkbookHorizontalAlign.RIGHT
-};
-var vertical = {
-  top: WorkbookVerticalAlign.TOP,
-  center: WorkbookVerticalAlign.CENTER,
-  bottom: WorkbookVerticalAlign.BOTTOM
-};
-var wrapping = {
-  clip: WorkbookWrap.CLIP,
-  overflow: WorkbookWrap.OVERFLOW,
-  wrap: WorkbookWrap.WRAP
-};
-var borders = {
-  none: WorkbookBorderPreset.NONE,
-  all: WorkbookBorderPreset.ALL,
-  outside: WorkbookBorderPreset.OUTSIDE,
-  inside: WorkbookBorderPreset.INSIDE,
-  top: WorkbookBorderPreset.TOP,
-  bottom: WorkbookBorderPreset.BOTTOM,
-  left: WorkbookBorderPreset.LEFT,
-  right: WorkbookBorderPreset.RIGHT,
-  horizontal: WorkbookBorderPreset.HORIZONTAL,
-  vertical: WorkbookBorderPreset.VERTICAL,
-  diagonal: WorkbookBorderPreset.DIAGONAL
-};
-var lines = {
-  thin: WorkbookBorderLine.THIN,
-  dotted: WorkbookBorderLine.DOTTED,
-  dashed: WorkbookBorderLine.DASHED,
-  medium: WorkbookBorderLine.MEDIUM,
-  thick: WorkbookBorderLine.THICK
-};
-var chartTypes2 = {
-  column: WorkbookChartType.COLUMN,
-  bar: WorkbookChartType.BAR,
-  line: WorkbookChartType.LINE,
-  pie: WorkbookChartType.PIE
-};
-var chartTypeNames = new Map(Object.entries(chartTypes2).map(([kind, code]) => [code, kind]));
-function workbookChartTypeName(type) {
-  return chartTypeNames.get(type);
+function wireCode(values, name3) {
+  return values[name3.toUpperCase()];
 }
 var style = external_exports.strictObject({
   numberFormat: external_exports.strictObject({
@@ -75158,8 +75025,12 @@ var style = external_exports.strictObject({
   '\u4EC5\u66F4\u65B0\u4F20\u5165\u7684\u6837\u5F0F\u3002\u4EBA\u6C11\u5E01\u4E24\u4F4D\u5C0F\u6570\u7528 {numberFormat:{kind:"currency",currencySymbol:"\xA5",decimalPlaces:2}}\u3002'
 );
 var chartType = external_exports.enum(["column", "bar", "line", "pie"]);
+function workbookChartTypeName(type) {
+  return chartType.safeParse(WorkbookChartType[type]?.toLowerCase()).data;
+}
 var chartRange = workbookAddress2.describe("\u56FE\u8868\u6570\u636E\u77E9\u5F62\uFF0C\u9996\u884C\u4E3A\u6807\u9898\uFF0C\u9996\u5217\u4E3A\u5206\u7C7B\u3002");
 var position = workbookSingleCell.describe("\u56FE\u8868\u5DE6\u4E0A\u89D2\u7684\u5DE5\u4F5C\u8868\u5730\u5740\uFF0C\u4F8B\u5982 F2\u3002");
+var chartFields = external_exports.object({ title: title2, type: chartType, source: chartRange, position });
 var size = external_exports.number().int().min(1).max(10001);
 var batchEdit = external_exports.discriminatedUnion("kind", [
   external_exports.strictObject({
@@ -75189,22 +75060,8 @@ var batchEdit = external_exports.discriminatedUnion("kind", [
     end: size.optional(),
     pixels: external_exports.number().min(8).max(1800)
   }).describe("\u884C\u53F7\u4E0E\u5217\u5E8F\u53F7\u5747\u4ECE 1 \u5F00\u59CB\u3002"),
-  external_exports.strictObject({
-    kind: external_exports.literal("create_chart"),
-    ...chart,
-    title: title2,
-    type: chartType,
-    source: chartRange,
-    position
-  }),
-  external_exports.strictObject({
-    kind: external_exports.literal("update_chart"),
-    ...chart,
-    title: title2.optional(),
-    type: chartType.optional(),
-    source: chartRange.optional(),
-    position: position.optional()
-  }),
+  external_exports.strictObject({ kind: external_exports.literal("create_chart"), ...chart, ...chartFields.shape }),
+  external_exports.strictObject({ kind: external_exports.literal("update_chart"), ...chart, ...chartFields.partial().shape }),
   external_exports.strictObject({ kind: external_exports.literal("delete_chart"), ...chart })
 ]);
 var workbookBatchEdits = external_exports.array(batchEdit).min(1).max(128).describe("\u4F9D\u6B21\u6267\u884C\u5E76\u4E00\u6B21\u63D0\u4EA4\u3002\u6BCF\u9879\u7528 sheetId \u5B9A\u4F4D\uFF1B\u56FE\u8868\u521B\u5EFA\u7528\u552F\u4E00 chartId\uFF0C\u540E\u7EED\u7F16\u8F91\u6CBF\u7528\u3002");
@@ -75212,14 +75069,17 @@ function rangeStyle(input2) {
   const { numberFormat, horizontalAlign, verticalAlign, wrap, border, ...other } = input2;
   return {
     ...other,
-    numberFormat: numberFormat && { ...numberFormat, kind: numberKinds[numberFormat.kind] },
-    horizontalAlign: horizontalAlign && horizontal[horizontalAlign],
-    verticalAlign: verticalAlign && vertical[verticalAlign],
-    wrap: wrap && wrapping[wrap],
+    numberFormat: numberFormat && {
+      ...numberFormat,
+      kind: wireCode(WorkbookNumberFormatKind, numberFormat.kind)
+    },
+    horizontalAlign: horizontalAlign && wireCode(WorkbookHorizontalAlign, horizontalAlign),
+    verticalAlign: verticalAlign && wireCode(WorkbookVerticalAlign, verticalAlign),
+    wrap: wrap && wireCode(WorkbookWrap, wrap),
     border: border && {
-      preset: borders[border.preset],
+      preset: wireCode(WorkbookBorderPreset, border.preset),
       color: border.color,
-      lineStyle: border.lineStyle && lines[border.lineStyle]
+      lineStyle: border.lineStyle && wireCode(WorkbookBorderLine, border.lineStyle)
     }
   };
 }
@@ -75231,7 +75091,7 @@ function chartPatch(input2) {
   return {
     id: input2.chartId,
     title: input2.title,
-    type: input2.type && chartTypes2[input2.type],
+    type: input2.type && wireCode(WorkbookChartType, input2.type),
     source: input2.source ? bounds2(input2.source) : void 0,
     position: input2.position ? chartPosition(input2.position) : void 0
   };
@@ -75277,23 +75137,13 @@ function editOperation(input2) {
         }
       };
     case "create_chart":
-      return {
-        case: "chart",
-        value: {
-          operation: {
-            case: "create",
-            value: {
-              id: input2.chartId,
-              title: input2.title,
-              type: chartTypes2[input2.type],
-              source: bounds2(input2.source),
-              position: chartPosition(input2.position)
-            }
-          }
-        }
+    case "update_chart": {
+      const operation4 = {
+        case: input2.kind === "create_chart" ? "create" : "update",
+        value: chartPatch(input2)
       };
-    case "update_chart":
-      return { case: "chart", value: { operation: { case: "update", value: chartPatch(input2) } } };
+      return { case: "chart", value: { operation: operation4 } };
+    }
     case "delete_chart":
       return {
         case: "chart",
@@ -75355,9 +75205,9 @@ var presentationSchema = external_exports.object({
   frozen: paneSchema.optional(),
   config: nativeConfig.optional()
 });
-var horizontal2 = ["center", "left", "right"];
-var vertical2 = ["center", "top", "bottom"];
-var wrapping2 = ["clip", "overflow", "wrap"];
+var horizontal = ["center", "left", "right"];
+var vertical = ["center", "top", "bottom"];
+var wrapping = ["clip", "overflow", "wrap"];
 var borderLines = /* @__PURE__ */ new Map([
   [1, "thin"],
   [3, "dotted"],
@@ -75386,9 +75236,9 @@ function format(rect3, input2) {
       underline: v.un === void 0 ? void 0 : v.un === "1" || v.un === 1,
       textColor: v.fc,
       fillColor: v.bg,
-      horizontalAlign: horizontal2[v.ht ?? -1],
-      verticalAlign: vertical2[v.vt ?? -1],
-      wrap: wrapping2[v.tb ?? -1]
+      horizontalAlign: horizontal[v.ht ?? -1],
+      verticalAlign: vertical[v.vt ?? -1],
+      wrap: wrapping[v.tb ?? -1]
     }
   ];
 }
@@ -75637,10 +75487,9 @@ var findScopes = {
   formula: WorkbookFindMatch.FORMULA,
   both: WorkbookFindMatch.BOTH
 };
-async function findWorkbook(input2, options, signal) {
+async function findWorkbook(input2, client) {
   const { address, revision: revision4, matchIn, ...query } = input2;
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     WorkbookService.method.findWorkbookCells,
     {
       ...query,
@@ -75648,7 +75497,6 @@ async function findWorkbook(input2, options, signal) {
       range: address === void 0 ? void 0 : bounds2(address),
       matchIn: findScopes[matchIn ?? "value"]
     },
-    signal,
     findResponseBytes
   );
   return {
@@ -75664,16 +75512,14 @@ async function findWorkbook(input2, options, signal) {
     nextCursor: result.nextCursor
   };
 }
-async function readAddress(input2, address, options, signal) {
+async function readAddress(input2, address, client) {
   checkAddressInput(input2);
   const rect3 = bounds2(address);
   const { workbookId, sheetId, revision: revision4, includePresentation } = input2;
   const { getWorkbook, readWorkbookRange } = WorkbookService.method;
-  const { workbook } = await callModelRpc(
-    options,
+  const { workbook } = await client.rpc(
     getWorkbook,
     { workbookId, revision: modelVersion(revision4), includePresentation },
-    signal,
     workbookPresentationBytes
   );
   const sheet3 = workbook?.sheets.find((item) => item.sheetId === sheetId);
@@ -75684,8 +75530,7 @@ async function readAddress(input2, address, options, signal) {
   const rowOffset = Math.max(0, rect3.startRow - 1);
   const rowEnd = Math.min(rect3.endRow, sheet3.rowCount);
   const rowLimit = rowEnd - rowOffset;
-  const data = rowLimit > 0 && columns.length > 0 ? await callModelRpc(
-    options,
+  const data = rowLimit > 0 && columns.length > 0 ? await client.rpc(
     readWorkbookRange,
     {
       workbookId,
@@ -75696,7 +75541,6 @@ async function readAddress(input2, address, options, signal) {
       columnOffset: rect3.startColumn,
       columnLimit: columns.length
     },
-    signal,
     rangeResponseBytes
   ) : void 0;
   const next = data?.nextRowOffset;
@@ -75729,13 +75573,8 @@ function checkAddressInput(input2) {
     throw invalidArgument("\u5355\u6B21 A1 \u8BFB\u53D6\u6700\u591A 100 \u884C\u300132 \u5217\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u3002");
   }
 }
-async function readWorkbookNote({ workbookId, noteId }, options, signal) {
-  const { note } = await callModelRpc(
-    options,
-    WorkbookService.method.getWorkbookNote,
-    { workbookId, noteId },
-    signal
-  );
+async function readWorkbookNote({ workbookId, noteId }, client) {
+  const { note } = await client.rpc(WorkbookService.method.getWorkbookNote, { workbookId, noteId });
   if (!note) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u5DE5\u4F5C\u7C3F\u5907\u6CE8\u3002");
   }
@@ -75750,32 +75589,29 @@ async function readWorkbookNote({ workbookId, noteId }, options, signal) {
     }
   };
 }
-async function readWorkbook(input2, options, signal) {
+async function readWorkbook(input2, client) {
   if (input2.action === "note") {
-    return readWorkbookNote(input2, options, signal);
+    return readWorkbookNote(input2, client);
   }
   const { getWorkbook, readWorkbookRange } = WorkbookService.method;
   const { workbookId, revision: revision4 } = input2;
   if (input2.action === "info") {
-    const { workbook } = await callModelRpc(
-      options,
-      getWorkbook,
-      { workbookId, revision: modelVersion(revision4) },
-      signal
-    );
+    const { workbook } = await client.rpc(getWorkbook, {
+      workbookId,
+      revision: modelVersion(revision4)
+    });
     return { workbook: describeWorkbook2(workbook) };
   }
   if (input2.action === "find") {
-    return findWorkbook(input2, options, signal);
+    return findWorkbook(input2, client);
   }
   if (input2.address !== void 0) {
-    return readAddress(input2, input2.address, options, signal);
+    return readAddress(input2, input2.address, client);
   }
   if (input2.includePresentation) {
     throw invalidArgument("\u8BFB\u53D6\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u65F6\u5FC5\u987B\u63D0\u4F9B A1 \u5730\u5740\u3002");
   }
-  const data = await callModelRpc(
-    options,
+  const data = await client.rpc(
     readWorkbookRange,
     {
       workbookId,
@@ -75786,7 +75622,6 @@ async function readWorkbook(input2, options, signal) {
       columnOffset: input2.columnOffset ?? 0,
       columnLimit: input2.columnLimit ?? 16
     },
-    signal,
     rangeResponseBytes
   );
   const { sheetId, rowOffset, columnOffset, totalRows, columns, rows, nextRowOffset } = data;
@@ -75838,30 +75673,27 @@ function updateOperation(input2) {
       return { case: "renameSheet", value: { sheetId: input2.sheetId, name: input2.name } };
   }
 }
-async function writeWorkbook(input2, options, signal) {
+async function writeWorkbook(input2, client) {
   const { createWorkbook, updateWorkbook } = WorkbookService.method;
   if (input2.action === "create") {
     const { commandId: commandId3, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2 } = input2;
-    const { workbook: workbook2 } = await callModelRpc(
-      options,
-      createWorkbook,
-      { commandId: commandId3, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2?.map(inputSheet) },
-      signal
-    );
+    const { workbook: workbook2 } = await client.rpc(createWorkbook, {
+      commandId: commandId3,
+      title: title4,
+      projectId,
+      folderId: folderId2,
+      tagIds,
+      sheets: sheets2?.map(inputSheet)
+    });
     return { workbook: describeWorkbook2(workbook2) };
   }
   const { commandId: commandId2, workbookId, expectedRevision } = input2;
-  const { workbook } = await callModelRpc(
-    options,
-    updateWorkbook,
-    {
-      commandId: commandId2,
-      workbookId,
-      expectedRevision: modelVersion(expectedRevision),
-      operation: updateOperation(input2)
-    },
-    signal
-  );
+  const { workbook } = await client.rpc(updateWorkbook, {
+    commandId: commandId2,
+    workbookId,
+    expectedRevision: modelVersion(expectedRevision),
+    operation: updateOperation(input2)
+  });
   return { workbook: describeWorkbook2(workbook) };
 }
 function registerWorkbookExport(server2, options) {
@@ -75877,26 +75709,28 @@ function registerWorkbookExport(server2, options) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     },
-    dataTool(options, async ({ workbookId, revision: revision4, format: format2 = "xlsx" }, signal) => {
+    dataTool(options, async ({ workbookId, revision: revision4, format: format2 = "xlsx" }, client) => {
       if (!options.writeExportFile) {
         throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE\u5DE5\u4F5C\u7C3F\u5206\u4EAB\u83DC\u5355\u4E0B\u8F7D\u3002");
       }
       const savedRevision = modelVersion(revision4);
-      const file2 = await callModelRpc(
-        options,
+      const file2 = await client.rpc(
         WorkbookService.method.exportWorkbook,
         {
           workbookId,
           revision: savedRevision,
           format: format2 === "html" ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX
         },
-        signal,
         panelMaximumResponseBytes
       );
       if (!file2.content.length || !file2.fileName.endsWith("." + format2)) {
         throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u6240\u9009\u683C\u5F0F\u7684\u5DE5\u4F5C\u7C3F\u6587\u4EF6\u3002");
       }
-      const downloadPath = await options.writeExportFile(file2.fileName, file2.content, signal);
+      const downloadPath = await options.writeExportFile(
+        file2.fileName,
+        file2.content,
+        client.signal
+      );
       return {
         kind: "file",
         workbookId,
@@ -75919,13 +75753,13 @@ function registerWorkbookTools(server2, options) {
       inputSchema: readSchema3,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    dataTool(options, (args, signal) => {
+    dataTool(options, (args, client) => {
       const request = parseOperation(
         readOperations3,
         args,
         "\u8BF7\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3002\u8BFB\u53D6\u8303\u56F4\u65F6\u8FD8\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u53CA\u6709\u6548\u7684\u884C\u5217\u8303\u56F4\u3002\u8BFB\u53D6\u5907\u6CE8\u65F6\u8BF7\u63D0\u4F9B noteId\u3002"
       );
-      return readWorkbook(request, options, signal);
+      return readWorkbook(request, client);
     })
   );
   server2.registerTool(
@@ -75936,13 +75770,13 @@ function registerWorkbookTools(server2, options) {
       inputSchema: writeSchema3,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    dataTool(options, (args, signal) => {
+    dataTool(options, (args, client) => {
       const request = parseOperation(
         writeOperations3,
         args,
         "\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002"
       );
-      return writeWorkbook(request, options, signal);
+      return writeWorkbook(request, client);
     })
   );
 }
@@ -76103,10 +75937,10 @@ function createTransfers(allocateId, createFile) {
     };
   }
   async function receive(sessionId2, response, signal) {
-    const { status, body } = response;
+    const { status: status2, body } = response;
     const contentType = response.headers.get("content-type") ?? void 0;
     if (!body) {
-      return { status, contentType, size: 0, body: "" };
+      return { status: status2, contentType, size: 0, body: "" };
     }
     const declared = await declaredLength(response, body);
     const reader = body.getReader();
@@ -76151,10 +75985,10 @@ function createTransfers(allocateId, createFile) {
         reserved -= transfer.capacity - size2;
         transfer.capacity = size2;
         transfer.offset = size2;
-        return { status, contentType, size: size2, downloadId: transfer.id };
+        return { status: status2, contentType, size: size2, downloadId: transfer.id };
       }
       return {
-        status,
+        status: status2,
         contentType,
         size: size2,
         body: Buffer9.from(inline.subarray(0, size2)).toString("base64")
@@ -76248,7 +76082,7 @@ function createAppBridge(options) {
     if (!operation4) {
       throw invalidArgument("\u8BE5\u4E1A\u52A1\u64CD\u4F5C\u672A\u5F00\u653E\u7ED9 Studio \u9762\u677F\u3002");
     }
-    const { route, kind, maximumBytes: maximumBytes3, boardInput } = operation4;
+    const { route: route4, kind, maximumBytes: maximumBytes3, boardInput } = operation4;
     if (input2.body !== void 0 && input2.uploadId !== void 0) {
       throw invalidArgument("\u5185\u8054\u5185\u5BB9\u548C\u5206\u5757\u4E0A\u4F20\u53EA\u80FD\u4F7F\u7528\u4E00\u79CD\u3002");
     }
@@ -76264,7 +76098,7 @@ function createAppBridge(options) {
       signal.throwIfAborted();
       await readSession(session.id);
       const local = {
-        route,
+        route: route4,
         mediaType: requiresCommand ? archiveMediaType : protobufMediaType,
         commandId: input2.commandId,
         method: "POST",
@@ -76293,8 +76127,8 @@ function createAppBridge(options) {
         if (session.boardId && session.boardId !== input2.boardId) {
           throw invalidArgument("\u7D20\u6750\u4E0D\u5C5E\u4E8E\u5F53\u524D\u9762\u677F\u7684\u767D\u677F\u3002");
         }
-        const route = "/studio-archive-assets/" + input2.boardId + "/" + input2.assetId;
-        const response = await options.dispatch({ method: "GET", route }, signal);
+        const route4 = "/studio-archive-assets/" + input2.boardId + "/" + input2.assetId;
+        const response = await options.dispatch({ method: "GET", route: route4 }, signal);
         const result = await transfers.receive(session.id, response, signal);
         await readSession(session.id);
         return { response: result };
@@ -76426,7 +76260,7 @@ function registerSuggestions(server2, options) {
     },
     modelTool(
       options,
-      async (input2, signal) => {
+      async (input2, { signal }) => {
         if (Buffer10.byteLength(JSON.stringify(input2), "utf8") > maxAgentSuggestionBytes) {
           throw new BridgeError("TOO_LARGE", "\u5EFA\u8BAE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u63D0\u4EA4\u9650\u5236\u3002");
         }
@@ -76478,7 +76312,7 @@ function createStudioMcpServer(options) {
     },
     modelTool(
       options,
-      async ({ boardId: boardId3, projectId }, signal) => {
+      async ({ boardId: boardId3, projectId }, { signal }) => {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId3, signal);
         return {
@@ -76501,7 +76335,7 @@ function createStudioMcpServer(options) {
     },
     modelTool(
       options,
-      async (input2, signal) => {
+      async (input2, { signal }) => {
         signal.throwIfAborted();
         const result = await bridge.execute(input2, signal);
         return { content: [], structuredContent: { ok: true }, _meta: result };
@@ -76519,7 +76353,7 @@ function createStudioMcpServer(options) {
     },
     modelTool(
       options,
-      async (input2, signal) => success2(await listArtifacts(options, input2, signal)),
+      async (input2, client) => success2(await listArtifacts(client, input2)),
       appError
     )
   );
@@ -76863,9 +76697,9 @@ function isAlive(pid) {
     throw error62;
   }
 }
-function managementRequest(service, route, method5, headers = {}, signal) {
+function managementRequest(service, route4, method5, headers = {}, signal) {
   const timeout = AbortSignal.timeout(managementTimeoutMillis);
-  return fetch(new URL(route, service.origin), {
+  return fetch(new URL(route4, service.origin), {
     method: method5,
     headers: {
       ...headers,
@@ -77213,9 +77047,9 @@ async function loadMcpRuntime(input2) {
       throw error62;
     }
   }
-  function forwardAgent(route, body, signal) {
+  function forwardAgent(route4, body, signal) {
     return forward(
-      { route, method: "POST", mediaType: "application/protobuf", body },
+      { route: route4, method: "POST", mediaType: "application/protobuf", body },
       signal,
       "agent"
     );

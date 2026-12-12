@@ -22,7 +22,13 @@ import {
 import { readDiscovery } from './artifact-read-search.js';
 import { ArtifactReadFailure, invalidArgument } from './errors.js';
 import { readActivePanelView } from './panel-view.js';
-import { dataTool, readModelBytes, withAgentRead, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  dataTool,
+  readModelBytes,
+  withAgentRead,
+  type ModelToolOptions,
+} from './model-tool.js';
 
 const overviewBytes = 16 * 1024;
 const maximumAssetBytes = 20 * 1024 * 1024;
@@ -131,12 +137,7 @@ async function readDiff(data: ArtifactReadData, args: ReadArguments) {
   return rowPage(changes, 'units', base, readPage(args, key, contentBytes));
 }
 
-async function readResource(
-  options: ModelToolOptions,
-  data: ArtifactReadData,
-  args: ReadArguments,
-  signal: AbortSignal,
-) {
+async function readResource(client: ModelRequest, data: ArtifactReadData, args: ReadArguments) {
   const { boardId, assetId } = args;
   if (!assetId || !pathBoard.test(boardId)) {
     throw invalidArgument('资源需要有效的白板 ID 和素材 ID。');
@@ -145,9 +146,9 @@ async function readResource(
   const snapshot = await data.scene(undefined);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const src = '/studio-archive-assets/' + boardId + '/' + assetId;
-  const response = await options.dispatch({ route: src, method: 'GET' }, signal);
+  const response = await client.options.dispatch({ route: src, method: 'GET' }, client.signal);
   const bytes = await readModelBytes(response, maximumAssetBytes);
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
   const base = {
     boardId,
     assetId,
@@ -161,9 +162,8 @@ async function readResource(
 }
 
 async function readArtifact(
-  options: ModelToolOptions,
+  client: ModelRequest,
   args: ReadArguments,
-  signal: AbortSignal,
   lookupReceipt?: AgentReceiptLookup,
 ) {
   if (args.mode === 'operation-receipt') {
@@ -171,10 +171,10 @@ async function readArtifact(
       throw new ArtifactReadFailure('COMMIT_RESULT_UNKNOWN', '当前连接无法查询此写入回执。');
     }
 
-    return lookupReceipt(readOriginalEdit(args), signal);
+    return lookupReceipt(readOriginalEdit(args), client.signal);
   }
 
-  const data = new ArtifactReadData(options, args.boardId, signal);
+  const data = new ArtifactReadData(client, args.boardId);
   if (args.mode === 'history') {
     return readHistory(data, args);
   }
@@ -185,7 +185,7 @@ async function readArtifact(
     return readAssets(data, args);
   }
   if (args.mode === 'resource') {
-    return readResource(options, data, args, signal);
+    return readResource(client, data, args);
   }
 
   const frozen = args.feedbackId ? await data.frozen(args.feedbackId) : undefined;
@@ -197,7 +197,7 @@ async function readArtifact(
 
     const live =
       args.viewId && revision === undefined
-        ? await readActivePanelView(options, args.boardId, args.viewId, signal)
+        ? await readActivePanelView(client, args.boardId, args.viewId)
         : undefined;
 
     if (!live) {
@@ -252,14 +252,9 @@ export function registerArtifactRead(
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    dataTool(options, (input, signal) => {
+    dataTool(options, (input, client) => {
       const args = readArguments(input);
-      return withAgentRead(
-        options,
-        args.boardId,
-        () => readArtifact(options, args, signal, lookupReceipt),
-        signal,
-      );
+      return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
     }),
   );
 }

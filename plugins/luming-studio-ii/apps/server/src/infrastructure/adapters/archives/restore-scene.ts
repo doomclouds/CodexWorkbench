@@ -132,20 +132,17 @@ function legacySceneReader(resolveSource: SourceResolver, origin: ArchiveSceneOr
     const { ids, objectsById } = indexArchiveObjects(raw);
 
     return objectsById.map(({ id, element }, layerIndex) => {
-      if (element.type === 'arrow') {
-        return projection(
-          prepareArchiveObject(id, element, ids, resolveSource, origin),
-          layerIndex,
-        );
-      }
-
-      let cached = cache.get(element);
+      const cacheable = element.type !== 'arrow';
+      let cached = cacheable ? cache.get(element) : undefined;
       if (!cached) {
         cached = projection(
           prepareArchiveObject(id, element, ids, resolveSource, origin),
           layerIndex,
         );
-        cache.set(element, cached);
+
+        if (cacheable) {
+          cache.set(element, cached);
+        }
       }
 
       return cached.layerIndex === layerIndex ? cached : { ...cached, layerIndex };
@@ -205,6 +202,7 @@ function readAppearance(value: unknown): string | undefined {
 
 function nativeObject(
   data: ArchiveData,
+  layerIndex: number,
   resolveSource: SourceResolver,
   origin: ArchiveSceneOrigin,
 ): ArchiveHistoryObject {
@@ -241,7 +239,7 @@ function nativeObject(
     objectId,
     kind,
     label: optionalString(kind === 'connector' ? data.label : data.text, 'object label') ?? '',
-    layerIndex: 0,
+    layerIndex,
     ...readGeometry(data),
     geometryVersion,
     locked: booleanValue(data.locked, 'object lock'),
@@ -270,7 +268,7 @@ function nativeSceneReader(
       const data = record(value, 'object');
       let object = cache.get(data);
       if (!object) {
-        object = { ...nativeObject(data, resolveSource, origin), layerIndex: index };
+        object = nativeObject(data, index, resolveSource, origin);
         try {
           validate(object);
         } catch (error) {

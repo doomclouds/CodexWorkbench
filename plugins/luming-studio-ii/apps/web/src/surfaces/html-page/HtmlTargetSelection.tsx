@@ -1,20 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { LocatedHtmlTarget } from './HtmlPagePreview.js';
+import type {
+  LocatedHtmlTarget,
+  PreviewArea as Area,
+  locateHtmlTargets,
+} from './HtmlPagePreview.js';
 
-export interface HtmlPageContextArea {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-type Area = HtmlPageContextArea;
-interface LocatedSelection {
-  targets: readonly LocatedHtmlTarget[];
-  viewportWidth: number;
-  viewportHeight: number;
-  scroll: { x: number; y: number };
-}
+type LocatedSelection = Awaited<ReturnType<typeof locateHtmlTargets>>;
 export type LocateTargets = (area: Area) => Promise<LocatedSelection>;
 export interface Selection extends LocatedSelection {
   area: Area;

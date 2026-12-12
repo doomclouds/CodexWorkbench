@@ -13,27 +13,23 @@ import {
   StatusText,
   type ButtonHandle,
 } from '../../ui/base/index.js';
-import type { WhiteboardHistorySurfaceProps } from './contracts.js';
+import type { RequestHistoryRestore, WhiteboardHistorySurfaceProps } from './contracts.js';
 import { RestoreRecovery } from './RestoreRecovery.js';
 import { useVersionExport } from './useVersionExport.js';
 import type { VersionRestore } from './useVersionRestore.js';
 
-interface VersionPreviewProps extends Pick<
-  WhiteboardHistorySurfaceProps,
-  'boardId' | 'canEdit' | 'service' | 'download' | 'renderPreview'
-> {
+interface VersionPreviewProps {
+  readonly history: Pick<
+    WhiteboardHistorySurfaceProps,
+    'anchor' | 'boardId' | 'canEdit' | 'service' | 'download' | 'renderPreview'
+  >;
   readonly scene: WhiteboardScene;
   readonly lifetime: AbortSignal;
   readonly restore: VersionRestore;
   readonly actionHost: HTMLElement | null;
-  readonly historyOpen: boolean;
   readonly onPanelAnchor: (element: HTMLElement | null) => void;
   readonly onExit: () => void;
-  readonly onRequestRestore: (
-    revision: bigint,
-    scope: ExportBoardScope,
-    restoreFocus: () => void,
-  ) => void;
+  readonly onRequestRestore: RequestHistoryRestore;
 }
 
 type ScopeKind = ExportBoardScope['kind'];
@@ -42,10 +38,11 @@ function actionScope(kind: ScopeKind, selection: readonly string[]): ExportBoard
   return kind === 'whole' ? { kind } : { kind, objectIds: [...selection] };
 }
 
-const selectionFormats = [
+const exportFormats = [
   ['json', '导出 JSON'],
   ['svg', '导出 SVG'],
   ['png', '导出 PNG'],
+  ['html', '导出整板 HTML'],
 ] as const;
 
 function VersionExportControl({
@@ -119,7 +116,7 @@ function VersionExportControl({
             onValueChange={(value) => setScope(value === 'selection' ? 'selection' : 'whole')}
           />
           <div className="whiteboard-history-preview__formats">
-            {selectionFormats.map(([format, label]) => (
+            {exportFormats.map(([format, label]) => (
               <Button
                 key={format}
                 label={label}
@@ -128,12 +125,6 @@ function VersionExportControl({
                 onActivate={() => handleExport(format)}
               />
             ))}
-            <Button
-              label="导出整板 HTML"
-              variant="ghost"
-              disabled={busy}
-              onActivate={() => handleExport('html')}
-            />
           </div>
         </div>
       </AnchoredPopover>
@@ -142,20 +133,16 @@ function VersionExportControl({
 }
 
 export function VersionPreview({
-  boardId,
-  canEdit,
+  history,
   scene,
-  service,
   lifetime,
   restore,
   actionHost,
-  historyOpen,
-  renderPreview,
   onPanelAnchor,
   onExit,
   onRequestRestore,
-  download,
 }: VersionPreviewProps) {
+  const { boardId, service, canEdit, download, renderPreview, anchor } = history;
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [restoreAnchor, setRestoreAnchor] = useState<HTMLButtonElement | null>(null);
   const exitButton = useRef<ButtonHandle>(null);
@@ -171,7 +158,6 @@ export function VersionPreview({
   });
   const restoring = restore.pending !== undefined;
   const busy = restoring || exporting.pending;
-  const confirmation = canEdit ? restore.confirmation : undefined;
 
   function focusRestore() {
     restoreButton.current?.focus({ preventScroll: true });
@@ -184,7 +170,7 @@ export function VersionPreview({
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     const isEscape = event.key === 'Escape' && !event.defaultPrevented;
-    if (isEscape && !confirmation) {
+    if (isEscape && !restore.confirmation) {
       event.preventDefault();
       onExit();
     }
@@ -263,7 +249,9 @@ export function VersionPreview({
               )}
             </div>
           )}
-          {!confirmation && !historyOpen && <RestoreRecovery restore={restore} canEdit={canEdit} />}
+          {!restore.confirmation && !anchor && (
+            <RestoreRecovery restore={restore} canEdit={canEdit} />
+          )}
           <span
             ref={onPanelAnchor}
             className="whiteboard-history-preview__panel-anchor"

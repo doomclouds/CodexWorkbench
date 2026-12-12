@@ -38,13 +38,7 @@ export interface WorkbookRangeFormat {
   readonly border?: WorkbookBorderStyle | undefined;
 }
 
-export interface WorkbookChartPatch {
-  readonly id: string;
-  readonly title?: string | undefined;
-  readonly type?: WorkbookChart['type'] | undefined;
-  readonly source?: WorkbookChart['source'] | undefined;
-  readonly position?: WorkbookChart['position'] | undefined;
-}
+export type WorkbookChartPatch = Pick<WorkbookChart, 'id'> & Partial<Omit<WorkbookChart, 'id'>>;
 
 export type WorkbookChartOperation =
   | { readonly kind: 'create'; readonly chart: WorkbookChart }
@@ -81,10 +75,3 @@ type WorkbookEditOperation =
   | { readonly kind: 'chart'; readonly operation: WorkbookChartOperation };
 
 export type WorkbookBatchEdit = { readonly sheetId: string } & WorkbookEditOperation;
-
-export interface WorkbookAddressRange {
-  readonly firstRow: number;
-  readonly lastRow: number;
-  readonly firstColumn: number;
-  readonly lastColumn: number;
-}

@@ -27,7 +27,7 @@ afterEach(() => {
   fixture.dispose();
 });
 
-function mockTimer(initial: Partial<BoardRoomState> = {}) {
+function mockTimer(initial: Partial<BoardRoomState> = {}, initialTime = serverTime) {
   const listeners = new Set<() => void>();
   let snapshot: BoardRoomState = {
     status: 'online',
@@ -37,7 +37,7 @@ function mockTimer(initial: Partial<BoardRoomState> = {}) {
     ...(initial.status !== 'connecting' && { timer: idleTimer }),
     ...initial,
   };
-  let now = serverTime;
+  let now = initialTime;
   const tasks = new Map<() => void, number>();
 
   function update(change: Partial<BoardRoomState>) {
@@ -151,6 +151,31 @@ test('opens directly on the clock when an early click precedes the first room sn
   expect(findButton('共享计时器')?.getAttribute('aria-busy')).toBe('true');
   act(() => room.update({ status: 'online', timer: idleTimer }));
   expect(durationField('计时分钟').value).toBe('05');
+});
+
+test('uses the synchronized room time on the first running frame after connecting', async () => {
+  const room = mockTimer({ status: 'connecting' }, 0);
+  await press('共享计时器');
+  act(() => room.advance(0));
+  act(() => {
+    room.advance(serverTime);
+    room.update({ status: 'online', timer: idleTimer });
+  });
+  act(() => room.advance(30_000));
+  act(() =>
+    room.update({
+      timer: {
+        ...idleTimer,
+        phase: 'running',
+        version: 1n,
+        deadlineUnixMs: serverTime + 30_000 + idleTimer.durationMs,
+      },
+    }),
+  );
+  expect(output()).toBe('05:00');
+  expect(findButton('共享计时器')?.title).toBe('共享计时器 05:00');
+  act(() => room.advance(1000));
+  expect(output()).toBe('04:59');
 });
 
 test('an early second click cancels opening the timer after connection', async () => {

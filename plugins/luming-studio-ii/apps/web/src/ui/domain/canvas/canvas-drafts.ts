@@ -4,7 +4,6 @@ import { canConnectTo, connectorDraft } from './canvas-creation.js';
 import type { CanvasFrame } from './canvas-frame.js';
 import { isCurrentEdit } from './canvas-model.js';
 import { resolveConnection } from './connectors/geometry.js';
-import type { ResolvedConnection } from './connectors/geometry.js';
 import type {
   CanvasDuplicateIntent,
   CanvasEditIntent,
@@ -13,19 +12,21 @@ import type {
 } from './contracts.js';
 import { projectObject } from './scene/index.js';
 
-interface ObjectDraftView {
-  key: string;
-  object: CanvasObjectDraft;
-  connectorRoute?: ResolvedConnection;
-}
-
 function viewOfDraft(
   key: string,
   object: CanvasObjectDraft,
-  geometryForId: (id: string) => CanvasGeometry | undefined,
-): ObjectDraftView {
+  { index, pending }: CanvasProjection,
+  copies?: ReadonlyMap<string, CanvasGeometry>,
+) {
   if (object.kind !== 'connector') {
     return { key, object };
+  }
+
+  function geometryForId(id: string) {
+    const target = index.get(id);
+    if (target && canConnectTo(target)) {
+      return copies?.get(id) ?? projectObject(index, pending, id)?.geometry;
+    }
   }
 
   const connectorRoute = resolveConnection(object.connection, geometryForId, object.strokeWidth);
@@ -33,7 +34,8 @@ function viewOfDraft(
   return { key, object: { ...object, geometry: connectorRoute.geometry }, connectorRoute };
 }
 
-function duplicateDrafts(intent: CanvasDuplicateIntent, { index, pending }: CanvasProjection) {
+function duplicateDrafts(intent: CanvasDuplicateIntent, view: CanvasProjection) {
+  const { index, pending } = view;
   if (!isCurrentEdit(index, pending, intent.sources)) {
     return [];
   }
@@ -54,12 +56,7 @@ function duplicateDrafts(intent: CanvasDuplicateIntent, { index, pending }: Canv
           }
         : { ...object, geometry: change.geometry };
 
-    return viewOfDraft(intent.interactionId + ':' + change.id, draft, (id) => {
-      const source = index.get(id);
-      if (source && canConnectTo(source)) {
-        return copies.get(id) ?? projectObject(index, pending, id)?.geometry;
-      }
-    });
+    return viewOfDraft(intent.interactionId + ':' + change.id, draft, view, copies);
   });
 }
 
@@ -69,14 +66,7 @@ function draftsForIntent(intent: CanvasEditIntent, view: CanvasProjection) {
   }
 
   if (intent.kind === 'create') {
-    function geometryForId(id: string) {
-      const target = view.index.get(id);
-      if (target && canConnectTo(target)) {
-        return projectObject(view.index, view.pending, id)?.geometry;
-      }
-    }
-
-    const draft = viewOfDraft(intent.interactionId, intent.object, geometryForId);
+    const draft = viewOfDraft(intent.interactionId, intent.object, view);
     if (!intent.link) {
       return [draft];
     }
@@ -94,7 +84,7 @@ function draftsForIntent(intent: CanvasEditIntent, view: CanvasProjection) {
       style,
     );
 
-    return [draft, viewOfDraft(intent.interactionId + ':connector', link, geometryForId)];
+    return [draft, viewOfDraft(intent.interactionId + ':connector', link, view)];
   }
 
   return [];

@@ -9,7 +9,7 @@ import { WorkbookHistory } from './WorkbookHistory.js';
 import { useWorkbookContext } from './WorkbookContext.js';
 import type { WorkbookContextDraft } from './workbook-context.js';
 import { WorkbookShare } from './WorkbookShare.js';
-import { useWorkbookSave } from './use-workbook-save.js';
+import { useWorkbookSave, type SaveError } from './use-workbook-save.js';
 import { useWorkbookTitle } from './use-workbook-title.js';
 import './workbook.css';
 import './workbook-native-theme.css';
@@ -33,69 +33,17 @@ function savedStatus(busy: boolean, dirty: boolean) {
   return dirty ? '未保存' : '已保存';
 }
 
-interface Alert {
-  readonly message: string;
-  readonly conflict: boolean;
-}
-
-interface AlertsProps {
-  readonly renameIssue: Alert | undefined;
-  readonly saveIssue: Alert | undefined;
-  readonly onReload: () => void;
-  readonly onRetryRename: () => void;
-  readonly onRetrySave: () => void;
-}
-
-function WorkbookAlerts({
-  renameIssue,
-  saveIssue,
-  onReload,
-  onRetryRename,
-  onRetrySave,
-}: AlertsProps) {
-  if (!renameIssue && !saveIssue) {
-    return null;
-  }
-
-  return (
-    <div className="workbook-surface__notice" role="alert">
-      {renameIssue && (
-        <div>
-          {renameIssue.message}
-          {renameIssue.conflict ? (
-            <Button label="读取最新名称" onActivate={onReload} />
-          ) : (
-            <Button label="重试重命名" onActivate={onRetryRename} />
-          )}
-        </div>
-      )}
-      {saveIssue && (
-        <div>
-          {saveIssue.message}
-          {saveIssue.conflict ? (
-            <Button label="读取最新版本" onActivate={onReload} />
-          ) : (
-            <Button label="重试保存" onActivate={onRetrySave} />
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function WorkbookSession({
   loaded,
   service,
   onBack,
   createCommandId,
   download,
-  onReopen,
   historical,
   onSelect,
   onAttachContext,
 }: WorkbookSurfaceProps & {
   readonly loaded: Loaded;
-  readonly onReopen: () => void;
   readonly historical: boolean;
   readonly onSelect: (revision?: bigint) => void;
 }) {
@@ -137,6 +85,28 @@ function WorkbookSession({
     } else {
       onBack();
     }
+  }
+
+  function renderIssue(
+    issue: SaveError | undefined,
+    reloadLabel: string,
+    retryLabel: string,
+    retry: () => void,
+  ) {
+    if (!issue) {
+      return null;
+    }
+
+    return (
+      <div>
+        {issue.message}
+        {issue.conflict ? (
+          <Button label={reloadLabel} onActivate={() => setReload(true)} />
+        ) : (
+          <Button label={retryLabel} onActivate={retry} />
+        )}
+      </div>
+    );
   }
 
   async function handleDownload(format: 'xlsx' | 'html', signal: AbortSignal) {
@@ -196,13 +166,12 @@ function WorkbookSession({
           <Button label="返回最新版" onActivate={() => onSelect()} />
         </WorkHeaderNotice>
       )}
-      <WorkbookAlerts
-        renameIssue={title.failure}
-        saveIssue={error}
-        onReload={() => setReload(true)}
-        onRetryRename={title.retry}
-        onRetrySave={() => void retrySave()}
-      />
+      {(title.failure || error) && (
+        <div className="workbook-surface__notice" role="alert">
+          {renderIssue(title.failure, '读取最新名称', '重试重命名', title.retry)}
+          {renderIssue(error, '读取最新版本', '重试保存', () => void retrySave())}
+        </div>
+      )}
       <WorkbookEditor
         initial={loaded.sheets}
         initialCharts={Object.fromEntries(
@@ -228,7 +197,7 @@ function WorkbookSession({
         onRequestClose={() => setReload(false)}
       >
         <p>读取最新版本会放弃尚未保存的本地修改。</p>
-        <Button label="放弃修改并读取" onActivate={onReopen} />
+        <Button label="放弃修改并读取" onActivate={onSelect} />
       </Dialog>
       <Dialog
         title={busy ? '工作簿正在保存' : '存在未保存的工作簿修改'}
@@ -294,7 +263,6 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
         loaded={loaded}
         historical={revision !== undefined}
         onSelect={handleSelect}
-        onReopen={handleSelect}
       />
     );
   }

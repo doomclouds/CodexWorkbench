@@ -83,25 +83,13 @@ function sourcePending(id: string | undefined, payloadById: ReadonlyMap<string, 
   return id !== undefined && !payloadById.has(id);
 }
 
-interface BoardWorkspaceProps {
+interface BoardSurfaceProps extends Omit<WhiteboardEditorSurfaceProps, 'boardId'> {
   readonly state: WhiteboardReadyState;
   readonly session: WhiteboardSession;
-  readonly service: WhiteboardService;
-  readonly projection: SceneProjection;
-  readonly createCommandId: () => string;
-  readonly onBack?: () => void;
-  readonly renameBoard?: RenameBoard;
-  readonly features: WhiteboardEditorFeatures;
 }
 
-interface BoardSurfaceProps {
-  readonly state: WhiteboardReadyState;
-  readonly session: WhiteboardSession;
-  readonly service: WhiteboardService;
-  readonly createCommandId: () => string;
-  readonly onBack?: () => void;
-  readonly renameBoard?: RenameBoard;
-  readonly features: WhiteboardEditorFeatures;
+interface BoardWorkspaceProps extends BoardSurfaceProps {
+  readonly projection: SceneProjection;
 }
 
 const movable = {
@@ -180,7 +168,11 @@ function BoardWorkspace({
 }: BoardWorkspaceProps) {
   const board = state.scene;
   const [hasOpeningObjects] = useState(() => board.objects.length > 0);
-  const initial = readInitialWorkspaceView({ state, projection, features });
+  const initial = readInitialWorkspaceView(
+    features.initialBoardView,
+    board.boardId,
+    projection.objectsById,
+  );
   const [editingObjects, setEditingObjects] = useState<ReadonlySet<string>>(() => new Set());
   const handleObjectEditing = useCallback((id: string, editing: boolean) => {
     setEditingObjects((current) => {
@@ -212,28 +204,16 @@ function BoardWorkspace({
   const nextWelcomePlacement = useRef(0);
   const panels = useBoardPanels(features);
   const creation = useBoardSvgCreation();
-  const editingSelection = useWorkspaceSelection({
-    initialSelectedIds: initial.selectedIds,
-    projection,
-  });
+  const editingSelection = useWorkspaceSelection(initial.selectedIds, projection);
   const {
-    selected,
     selection,
+    selected,
     selectedObjects,
     selectionLocks,
     menuAnchor,
-    dismissMenu,
-    objectEdit,
-    editObject,
-    formatObjectRequest,
-    clearFormatRequest,
-    advanceSelectionEpoch,
-    changeSelection,
     selectAll,
-    handleContextMenu,
-    handleSelectionMenu,
-    handleFormatObject,
     onRenameSection,
+    changeSelection,
   } = editingSelection;
   const projected = useMemo(
     () => projectPayloads(projection, state.payloads),
@@ -247,56 +227,40 @@ function BoardWorkspace({
   const mayEdit = writeAccess && !state.sceneError;
   const title = board.title || '白板';
 
+  function clearInteraction() {
+    annotation.reset();
+    editingSelection.dismissMenu();
+    editingSelection.clearFormatRequest();
+  }
+
   function handleRoomAccessLost() {
     panels.closeAll();
     setSectionCreation(undefined);
-    annotation.reset();
-    dismissMenu();
-    clearFormatRequest();
+    clearInteraction();
     session.reload();
     features.onRoomAccessLost?.();
   }
 
+  const camera = useWorkspaceViewport(
+    initial,
+    projection.objectsById,
+    Boolean(features.renderPresence),
+  );
   const {
-    canvasRef,
     canvasArea,
-    setCanvasArea,
     viewport,
-    setViewport,
     viewportFeed,
     viewportSize,
-    setViewportSize,
-    viewportRequest,
-    detachSequence,
-    detachFollow,
-    restoreViewport,
-    fitViewport,
-    handleZoomBoard,
-    handleManualZoom,
-    handleManualFit,
     focusCanvas,
-    focusWorldPoint,
-    fitPresentation,
     scope,
-    focusedObjectId,
-    returnViewport,
-    enter,
     exit,
-    focusContentObject,
-    placementPoint,
     worldCenter,
-  } = useWorkspaceViewport({
-    initial,
-    objectsById: projection.objectsById,
-    canFollow: Boolean(features.renderPresence),
-  });
+  } = camera;
 
   function handleOpenViewing(ids: readonly string[], trigger?: HTMLButtonElement) {
     panels.closeAll();
-    annotation.reset();
-    dismissMenu();
-    clearFormatRequest();
-    enter(ids, trigger);
+    clearInteraction();
+    camera.enter(ids, trigger);
   }
 
   const watching = Boolean(scope);
@@ -385,7 +349,7 @@ function BoardWorkspace({
       return;
     }
 
-    editObject(id);
+    editingSelection.editObject(id);
   }
 
   const boardTitle = useBoardTitle({
@@ -451,7 +415,7 @@ function BoardWorkspace({
     payloadById: projected.payloadById,
     selection,
     onActivate: () => {
-      dismissMenu();
+      editingSelection.dismissMenu();
       setTool('select');
     },
     onToggle: () => panels.setFeedbackOpen(false),
@@ -488,17 +452,15 @@ function BoardWorkspace({
 
     setSourceIssue(undefined);
     exit();
-    detachFollow();
+    camera.detachFollow();
     changeSelection([source.elementId]);
-    fitViewport('selection');
+    camera.requestViewport({ fit: 'selection' });
     setNativeSourceRequest((current) => ({ source, sequence: (current?.sequence ?? 0) + 1 }));
   }
 
   function handleToolChange(nextTool: CanvasTool) {
-    advanceSelectionEpoch();
-    annotation.reset();
-    dismissMenu();
-    clearFormatRequest();
+    editingSelection.advanceSelectionEpoch();
+    clearInteraction();
     setTool(nextTool);
   }
 
@@ -586,7 +548,7 @@ function BoardWorkspace({
             onAction={geometry.handleSelectionAction}
             textStyleById={textStyleById}
             customColors={board.customColors}
-            onFormatObject={handleFormatObject}
+            onFormatObject={editingSelection.handleFormatObject}
           />
           <GeometrySelectionActions
             selection={selectedObjects}
@@ -594,7 +556,7 @@ function BoardWorkspace({
             canEdit={canEdit}
             onAction={geometry.handleSelectionAction}
             moreOpen={menuAnchor !== null}
-            onOpenMore={handleSelectionMenu}
+            onOpenMore={editingSelection.handleSelectionMenu}
             onSelectAll={selectAll}
             onAnnotate={annotation.onAnnotate}
             onRenameSection={onRenameSection}
@@ -633,7 +595,7 @@ function BoardWorkspace({
           viewOnly={viewOnly}
           annotating={annotationActive}
           input={{
-            ref: canvasRef,
+            ...camera.canvas,
             viewId: board.boardId,
             label: title,
             scene: viewOnly ? projected.scene : canvasScene,
@@ -641,10 +603,7 @@ function BoardWorkspace({
             tool,
             penStyle: { stroke: penColor, width: canvasPenWidth },
             fitOnMount: hasOpeningObjects && features.fitOnMount,
-            initialViewport: initial.viewport,
-            viewportRequest,
             showGrid,
-            presentation: scope,
             selectionActions,
             canEdit,
             canDraw,
@@ -656,26 +615,22 @@ function BoardWorkspace({
             payloadById: projected.payloadById,
             onSelectionChange: changeSelection,
             onToolChange: handleToolChange,
-            onContextMenu: handleContextMenu,
+            onContextMenu: editingSelection.handleContextMenu,
             blankDoubleClickPlacement: textExtension.placement,
-            editObjectRequest: objectEdit,
-            formatObjectRequest,
+            editObjectRequest: editingSelection.objectEdit,
+            formatObjectRequest: editingSelection.formatObjectRequest,
             onEditIntent: handleCanvasEdit,
             canWriteObject: content.canWriteObject,
             onObjectIntent: handleObjectIntent,
             downloadFile: features.downloadObjectFile,
             annotationActive,
-            onAnnotateContent:
-              renderFeedback && canComment ? annotation.onAnnotateContent : undefined,
+            onAnnotateContent: annotation.onAnnotateContent,
             contentTracking: contentTracking.tracking,
             nativeSourceRequest,
             onOpenNativeSource: openNativeSource,
             nativeSourceLabel,
             onOpenPresentation: handleOpenViewing,
-            onClosePresentation: exit,
-            onViewportChange: setViewport,
             onViewportPreview: publishPreview,
-            onViewportSizeChange: setViewportSize,
             onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
             onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
             onGesturePreviewChange: room?.onGesturePreviewChange,
@@ -725,8 +680,8 @@ function BoardWorkspace({
           selectedIds={selection}
           viewport={viewport}
           viewportFeed={viewportFeed}
-          focusedObjectId={focusedObjectId}
-          returnViewport={returnViewport}
+          focusedObjectId={camera.focusedObjectId}
+          returnViewport={camera.returnViewport}
           enabled={!previewing}
           onViewContext={features.onViewContext}
         />
@@ -776,7 +731,7 @@ function BoardWorkspace({
         <div
           className="whiteboard-editor__canvas"
           data-document-reading={documentReading || undefined}
-          ref={setCanvasArea}
+          ref={camera.setCanvasArea}
         >
           <BoardDraftRecovery
             draftAccess={content.draftAccess}
@@ -806,10 +761,7 @@ function BoardWorkspace({
               documentReading={documentReading}
               title={title}
               viewport={viewport}
-              onZoom={handleZoomBoard}
-              onFit={fitPresentation}
-              onExit={exit}
-              onCanvasFocus={focusCanvas}
+              {...camera.viewing}
             >
               <TextSaveNoticePublisher.Provider value={publishTextSaveIssue}>
                 <DocumentCanvasDraftPublisher.Provider value={content.stageDocumentDraft}>
@@ -835,8 +787,8 @@ function BoardWorkspace({
             <div hidden={watching}>
               <BoardViewportTools
                 viewportFeed={viewportFeed}
-                onZoom={handleManualZoom}
-                onFit={handleManualFit}
+                onZoom={camera.manualZoom}
+                onFit={camera.manualFit}
                 hasSelection={selection.length > 0}
                 showGrid={showGrid}
                 onShowGridChange={setShowGrid}
@@ -863,7 +815,7 @@ function BoardWorkspace({
                 onPenColorChange={setPenColor}
                 onAddSvg={canInsert ? handleOpenSvg : undefined}
                 onAddLink={canInsert ? () => setLinkCreation(true) : undefined}
-                placementPoint={placementPoint}
+                placementPoint={camera.placementPoint}
                 onUploadReady={clipboard.handleUploadReady}
               />
             </div>
@@ -893,17 +845,11 @@ function BoardWorkspace({
               panelOpen: panels.feedbackOpen,
               onPanelOpenChange: panels.setFeedbackOpen,
               anchor: panels.feedbackAnchor,
-              focusWorldPoint,
-              focusContentObject,
+              focusWorldPoint: camera.focusWorldPoint,
+              focusContentObject: camera.focusContentObject,
               contentLocations: contentTracking.locations,
               onContentLocationRequests: contentTracking.requestLocations,
-              annotationActive,
-              onAnnotationActiveChange: annotation.onActiveChange,
-              onUnresolvedChange: annotation.onUnresolvedChange,
-              annotationRequest: annotation.request,
-              contentAnnotationRequest: annotation.contentRequest,
-              pointAnnotationRequest: annotation.pointRequest,
-              selectionAnnotationRequest: annotationRange.request,
+              ...annotation.feedback,
               hostPicking: true,
               focusedObjectId: feedbackView.focusedObjectId,
               singleKeys,
@@ -938,9 +884,9 @@ function BoardWorkspace({
           locks={selectionLocks}
           canEdit={canInsert}
           onAction={geometry.handleSelectionAction}
-          onFit={handleManualFit}
+          onFit={camera.manualFit}
           onSelectAll={selectAll}
-          onRequestClose={dismissMenu}
+          onRequestClose={editingSelection.dismissMenu}
           onCreateSection={handleCreateSection}
           onRenameSection={onRenameSection}
           clipboard={clipboard.menu}
@@ -977,8 +923,8 @@ function BoardWorkspace({
         editingObjectIds,
         objectGeometry,
         paused: viewOnly,
-        detachSequence,
-        onViewportRequest: restoreViewport,
+        detachSequence: camera.detachSequence,
+        onViewportRequest: camera.restoreViewport,
         onCanvasFocus: () =>
           canvasArea
             ?.querySelector<HTMLElement>('[data-canvas-root]')
@@ -990,15 +936,7 @@ function BoardWorkspace({
     : renderWorkspace();
 }
 
-function LoadedBoard({
-  state,
-  session,
-  service,
-  createCommandId,
-  onBack,
-  renameBoard,
-  features,
-}: BoardSurfaceProps) {
+function LoadedBoard({ state, session, features, ...board }: BoardSurfaceProps) {
   const projection = useMemo(() => projectScene(state.scene), [state.scene]);
   if (!projection) {
     return (
@@ -1033,26 +971,16 @@ function LoadedBoard({
         key={state.scene.trashed ? 'trashed' : 'active'}
         state={state}
         session={session}
-        service={service}
+        {...board}
         projection={projection}
-        createCommandId={createCommandId}
-        onBack={onBack}
-        renameBoard={renameBoard}
         features={visibleFeatures}
       />
     </DocumentCanvasAssets>
   );
 }
 
-export function WhiteboardEditorSurface({
-  boardId,
-  service,
-  createCommandId,
-  onBack,
-  renameBoard,
-  features,
-}: WhiteboardEditorSurfaceProps) {
-  const { session, state } = useWhiteboardSession(service, boardId);
+export function WhiteboardEditorSurface({ boardId, ...board }: WhiteboardEditorSurfaceProps) {
+  const { session, state } = useWhiteboardSession(board.service, boardId);
 
   return (
     <section className="whiteboard-editor" aria-label="白板编辑">
@@ -1072,16 +1000,7 @@ export function WhiteboardEditorSurface({
         </div>
       )}
       {state.kind === 'ready' && (
-        <LoadedBoard
-          key={boardId}
-          state={state}
-          session={session}
-          service={service}
-          createCommandId={createCommandId}
-          onBack={onBack}
-          renameBoard={renameBoard}
-          features={features}
-        />
+        <LoadedBoard key={boardId} state={state} session={session} {...board} />
       )}
     </section>
   );

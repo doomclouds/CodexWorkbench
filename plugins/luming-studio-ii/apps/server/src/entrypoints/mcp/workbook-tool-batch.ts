@@ -24,59 +24,12 @@ const color = z
   .regex(/^(?:#[0-9a-fA-F]{6})?$/u)
   .describe('六位十六进制 RGB 颜色，例如 #1F4D43。');
 const title = z.string().trim().min(1).max(200);
-const numberKinds = {
-  general: WorkbookNumberFormatKind.GENERAL,
-  text: WorkbookNumberFormatKind.TEXT,
-  number: WorkbookNumberFormatKind.NUMBER,
-  currency: WorkbookNumberFormatKind.CURRENCY,
-  percent: WorkbookNumberFormatKind.PERCENT,
-  date: WorkbookNumberFormatKind.DATE,
-};
-const horizontal = {
-  left: WorkbookHorizontalAlign.LEFT,
-  center: WorkbookHorizontalAlign.CENTER,
-  right: WorkbookHorizontalAlign.RIGHT,
-};
-const vertical = {
-  top: WorkbookVerticalAlign.TOP,
-  center: WorkbookVerticalAlign.CENTER,
-  bottom: WorkbookVerticalAlign.BOTTOM,
-};
-const wrapping = {
-  clip: WorkbookWrap.CLIP,
-  overflow: WorkbookWrap.OVERFLOW,
-  wrap: WorkbookWrap.WRAP,
-};
-const borders = {
-  none: WorkbookBorderPreset.NONE,
-  all: WorkbookBorderPreset.ALL,
-  outside: WorkbookBorderPreset.OUTSIDE,
-  inside: WorkbookBorderPreset.INSIDE,
-  top: WorkbookBorderPreset.TOP,
-  bottom: WorkbookBorderPreset.BOTTOM,
-  left: WorkbookBorderPreset.LEFT,
-  right: WorkbookBorderPreset.RIGHT,
-  horizontal: WorkbookBorderPreset.HORIZONTAL,
-  vertical: WorkbookBorderPreset.VERTICAL,
-  diagonal: WorkbookBorderPreset.DIAGONAL,
-};
-const lines = {
-  thin: WorkbookBorderLine.THIN,
-  dotted: WorkbookBorderLine.DOTTED,
-  dashed: WorkbookBorderLine.DASHED,
-  medium: WorkbookBorderLine.MEDIUM,
-  thick: WorkbookBorderLine.THICK,
-};
-const chartTypes = {
-  column: WorkbookChartType.COLUMN,
-  bar: WorkbookChartType.BAR,
-  line: WorkbookChartType.LINE,
-  pie: WorkbookChartType.PIE,
-};
-const chartTypeNames = new Map(Object.entries(chartTypes).map(([kind, code]) => [code, kind]));
 
-export function workbookChartTypeName(type: WorkbookChartType) {
-  return chartTypeNames.get(type);
+function wireCode<Name extends string, Code extends number>(
+  values: Record<Uppercase<Name>, Code>,
+  name: Name,
+) {
+  return values[name.toUpperCase() as Uppercase<Name>];
 }
 
 const style = z
@@ -130,8 +83,14 @@ const style = z
     '仅更新传入的样式。人民币两位小数用 {numberFormat:{kind:"currency",currencySymbol:"¥",decimalPlaces:2}}。',
   );
 const chartType = z.enum(['column', 'bar', 'line', 'pie']);
+
+export function workbookChartTypeName(type: WorkbookChartType) {
+  return chartType.safeParse(WorkbookChartType[type]?.toLowerCase()).data;
+}
+
 const chartRange = workbookAddress.describe('图表数据矩形，首行为标题，首列为分类。');
 const position = workbookSingleCell.describe('图表左上角的工作表地址，例如 F2。');
+const chartFields = z.object({ title, type: chartType, source: chartRange, position });
 const size = z.number().int().min(1).max(10_001);
 const batchEdit = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -163,22 +122,8 @@ const batchEdit = z.discriminatedUnion('kind', [
       pixels: z.number().min(8).max(1800),
     })
     .describe('行号与列序号均从 1 开始。'),
-  z.strictObject({
-    kind: z.literal('create_chart'),
-    ...chart,
-    title,
-    type: chartType,
-    source: chartRange,
-    position,
-  }),
-  z.strictObject({
-    kind: z.literal('update_chart'),
-    ...chart,
-    title: title.optional(),
-    type: chartType.optional(),
-    source: chartRange.optional(),
-    position: position.optional(),
-  }),
+  z.strictObject({ kind: z.literal('create_chart'), ...chart, ...chartFields.shape }),
+  z.strictObject({ kind: z.literal('update_chart'), ...chart, ...chartFields.partial().shape }),
   z.strictObject({ kind: z.literal('delete_chart'), ...chart }),
 ]);
 export const workbookBatchEdits = z
@@ -191,14 +136,17 @@ function rangeStyle(input: z.infer<typeof style>) {
   const { numberFormat, horizontalAlign, verticalAlign, wrap, border, ...other } = input;
   return {
     ...other,
-    numberFormat: numberFormat && { ...numberFormat, kind: numberKinds[numberFormat.kind] },
-    horizontalAlign: horizontalAlign && horizontal[horizontalAlign],
-    verticalAlign: verticalAlign && vertical[verticalAlign],
-    wrap: wrap && wrapping[wrap],
+    numberFormat: numberFormat && {
+      ...numberFormat,
+      kind: wireCode(WorkbookNumberFormatKind, numberFormat.kind),
+    },
+    horizontalAlign: horizontalAlign && wireCode(WorkbookHorizontalAlign, horizontalAlign),
+    verticalAlign: verticalAlign && wireCode(WorkbookVerticalAlign, verticalAlign),
+    wrap: wrap && wireCode(WorkbookWrap, wrap),
     border: border && {
-      preset: borders[border.preset],
+      preset: wireCode(WorkbookBorderPreset, border.preset),
       color: border.color,
-      lineStyle: border.lineStyle && lines[border.lineStyle],
+      lineStyle: border.lineStyle && wireCode(WorkbookBorderLine, border.lineStyle),
     },
   };
 }
@@ -208,11 +156,13 @@ function chartPosition(address: string) {
   return { row: startRow, column: startColumn };
 }
 
-function chartPatch(input: Extract<z.infer<typeof batchEdit>, { kind: 'update_chart' }>) {
+function chartPatch(
+  input: Extract<z.infer<typeof batchEdit>, { kind: 'create_chart' | 'update_chart' }>,
+) {
   return {
     id: input.chartId,
     title: input.title,
-    type: input.type && chartTypes[input.type],
+    type: input.type && wireCode(WorkbookChartType, input.type),
     source: input.source ? bounds(input.source) : undefined,
     position: input.position ? chartPosition(input.position) : undefined,
   };
@@ -261,23 +211,14 @@ function editOperation(input: z.infer<typeof batchEdit>): Operation {
         },
       };
     case 'create_chart':
-      return {
-        case: 'chart',
-        value: {
-          operation: {
-            case: 'create',
-            value: {
-              id: input.chartId,
-              title: input.title,
-              type: chartTypes[input.type],
-              source: bounds(input.source),
-              position: chartPosition(input.position),
-            },
-          },
-        },
+    case 'update_chart': {
+      const operation = {
+        case: input.kind === 'create_chart' ? ('create' as const) : ('update' as const),
+        value: chartPatch(input),
       };
-    case 'update_chart':
-      return { case: 'chart', value: { operation: { case: 'update', value: chartPatch(input) } } };
+
+      return { case: 'chart', value: { operation } };
+    }
     case 'delete_chart':
       return {
         case: 'chart',

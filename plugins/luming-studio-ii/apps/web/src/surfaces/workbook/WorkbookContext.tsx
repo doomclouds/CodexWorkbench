@@ -12,11 +12,8 @@ import {
   type AnchoredPopoverCloseReason,
 } from '../../ui/base/index.js';
 import type { WorkbookContextHandle } from './WorkbookEditor.js';
-import {
-  contextRangeAddress,
-  selectWorkbookContext,
-  type WorkbookContextDraft,
-} from './workbook-context.js';
+import { selectionAddress } from './chart-range.js';
+import { selectWorkbookContext, type WorkbookContextDraft } from './workbook-context.js';
 import './workbook-context.css';
 
 type Selected = NonNullable<ReturnType<typeof selectWorkbookContext>>;
@@ -140,7 +137,7 @@ function ContextComposer({
 }
 
 function matchesTarget(draft: Draft, target: WorkbookSelectionTarget) {
-  const addresses = target.ranges.map(contextRangeAddress).toSorted();
+  const addresses = target.ranges.map(selectionAddress).toSorted();
   return (
     draft.selection.sheetId === target.sheetId &&
     draft.selection.addresses.toSorted().join(',') === addresses.join(',')

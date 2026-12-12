@@ -1,38 +1,18 @@
 import type {
   CatalogHostRef,
-  CatalogProject,
   ProjectPlacement,
   WorkPlacement,
   CatalogPurpose,
   ProjectPageRequest,
-  ProjectPage,
   ProjectLookup,
-  ResolvedProject,
   PurposeRequest,
-  PurposeResult,
 } from '../domain/index.js';
 
-export type {
-  CatalogHostRef,
-  CatalogProject,
-  CatalogPurpose,
-  WorkPlacement,
-  ProjectPageRequest,
-  ProjectPage,
-  ProjectLookup,
-  ResolvedProject,
-  PurposeRequest,
-  PurposeResult,
-} from '../domain/index.js';
 import type {
   DeleteFolderCommand,
   RestoreFolderCommand,
   PurgeFolderCommand,
-  FolderPurgePreview,
-  FolderPurgeReceipt,
   DeletedFoldersLookup,
-  FolderDeletePreview,
-  FolderDeleteResult,
   DeletedCatalogFolder,
 } from '../ports/index.js';
 import { CatalogLibraryError, catalogTimestamp, normalizeBoardTitle } from '../domain/index.js';
@@ -45,7 +25,6 @@ import type {
   CatalogReceipt,
   CatalogScope,
   CatalogThumbnailRequest,
-  CatalogThumbnailResult,
   CatalogTrashedBoard,
   ProjectScope,
   CatalogWorkItem,
@@ -72,10 +51,8 @@ import {
   moveBoardToFolder,
   renameFolder,
   type CatalogFolderListRequest,
-  type CatalogFolderPage,
   type CreateCatalogFolderRequest,
   type MoveCatalogBoardRequest,
-  type MoveCatalogBoardResult,
 } from './folders.js';
 import {
   manageBoard,
@@ -87,23 +64,15 @@ import { validateCatalogPagination } from './pagination.js';
 
 export { CatalogQueryError } from './cursor.js';
 export { createCatalogChangeEvents, type CatalogChangeEvents } from './change-events.js';
-export type { DuplicateBoardCommand } from './duplicate-board.js';
+
 export type {
   CatalogBoardSummary,
-  CatalogFolder,
   CatalogReceipt,
   CatalogRejectionReason,
-  CatalogTrashedBoard,
   CatalogWork,
 } from '../domain/index.js';
-export type { ManageBoardCommand, PurgeBoardsCommand } from './management.js';
-export type {
-  DeletedCatalogFolder,
-  FolderPurgePreview,
-  FolderPurgeReceipt,
-  PurgeFolderCommand,
-  WorkbenchPreferences,
-} from '../ports/index.js';
+export type { ManageBoardCommand } from './management.js';
+export type { DeletedCatalogFolder, WorkbenchPreferences } from '../ports/index.js';
 
 export interface CatalogActor {
   readonly id: string;
@@ -120,13 +89,8 @@ export interface CatalogListRequest {
   readonly maxPurposesPerWork?: number;
 }
 
-export interface CatalogPage {
-  readonly boards: readonly CatalogBoardSummary[];
-  readonly nextCursor?: string;
-}
-
-export interface CatalogTrashPage {
-  readonly boards: readonly CatalogTrashedBoard[];
+interface CatalogPage<T> {
+  readonly boards: readonly T[];
   readonly nextCursor?: string;
 }
 
@@ -140,10 +104,10 @@ export interface CatalogWorksPage {
   readonly nextCursor?: string;
 }
 
-interface CatalogWorkTagsRequest {
-  readonly projectId: CatalogWorkTagsLookup['projectId'];
-  readonly workKind: CatalogWorkTagsLookup['workKind'];
-  readonly workId: CatalogWorkTagsLookup['workId'];
+interface CatalogWorkTagsRequest extends Pick<
+  CatalogWorkTagsLookup,
+  'projectId' | 'workKind' | 'workId'
+> {
   readonly pageSize: number;
   readonly offset?: number;
 }
@@ -154,47 +118,7 @@ export interface CreateBoardCommand extends ProjectPlacement {
   readonly folderId?: string;
 }
 
-export interface CatalogApplication {
-  listProjects(actor: CatalogActor, request: ProjectPageRequest): ProjectPage;
-  resolveProject(actor: CatalogActor, request: ProjectLookup): ResolvedProject;
-  syncProject(actor: CatalogActor, hostRef: CatalogHostRef): CatalogProject;
-  managePurpose(actor: CatalogActor, request: PurposeRequest): PurposeResult;
-  previewFolderDelete(
-    actor: CatalogActor,
-    request: { readonly folderId: string },
-  ): FolderDeletePreview;
-  deleteFolder(actor: CatalogActor, request: DeleteFolderCommand): FolderDeleteResult;
-  restoreFolder(actor: CatalogActor, request: RestoreFolderCommand): CatalogFolder;
-  previewFolderPurge(
-    actor: CatalogActor,
-    request: { readonly batchId: string },
-  ): FolderPurgePreview;
-  purgeFolder(actor: CatalogActor, request: PurgeFolderCommand): FolderPurgeReceipt;
-  listDeletedFolders(
-    actor: CatalogActor,
-    request: DeletedFoldersLookup & { readonly cursor?: string },
-  ): { batches: DeletedCatalogFolder[]; nextOffset?: number; nextCursor?: string };
-
-  listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage;
-  listTrashedBoards(actor: CatalogActor, request: CatalogListRequest): CatalogTrashPage;
-  listWorks(actor: CatalogActor, request: CatalogWorksRequest): CatalogWorksPage;
-  listWorkTags(
-    actor: CatalogActor,
-    request: CatalogWorkTagsRequest,
-  ): { tags: readonly CatalogPurpose[]; nextOffset?: number } | undefined;
-  listFolder(actor: CatalogActor, request: CatalogFolderListRequest): CatalogFolderPage | undefined;
-  createFolder(actor: CatalogActor, request: CreateCatalogFolderRequest): CatalogFolder | undefined;
-  renameFolder(actor: CatalogActor, request: CatalogFolder): CatalogFolder | undefined;
-  moveBoardToFolder(actor: CatalogActor, request: MoveCatalogBoardRequest): MoveCatalogBoardResult;
-  getBoardThumbnail(actor: CatalogActor, request: CatalogThumbnailRequest): CatalogThumbnailResult;
-  createBoard(actor: CatalogActor, command: CreateBoardCommand): CatalogReceipt;
-  duplicateBoard(actor: CatalogActor, command: DuplicateBoardCommand): CatalogReceipt;
-  manageBoard(actor: CatalogActor, command: ManageBoardCommand): CatalogReceipt;
-  purgeBoards(actor: CatalogActor, command: PurgeBoardsCommand): CatalogReceipt;
-  getReceipt(actor: CatalogActor, commandId: string): CatalogReceipt | undefined;
-  readPreferences(actor: CatalogActor): WorkbenchPreferences;
-  updatePreferences(actor: CatalogActor, changes: WorkbenchPreferences): void;
-}
+export type CatalogApplication = ReturnType<typeof createCatalogApplication>;
 
 interface CatalogServices {
   readonly newBoardId: () => string;
@@ -250,73 +174,43 @@ function catalogLookup(
   };
 }
 
-function listBoards(
-  repository: CatalogRepository,
-  actor: CatalogActor,
-  request: CatalogListRequest,
-): CatalogPage {
-  const { pageSize } = request;
-  const lookup = catalogLookup(actor, request);
-  const found = repository.listBoards(lookup);
-  const boards = found.slice(0, pageSize);
-  const lastBoard = boards.at(-1);
+function catalogPage<T>(
+  lookup: CatalogLookup,
+  found: readonly T[],
+  position: (item: T) => CatalogPosition,
+  filterKey?: string,
+) {
+  const pageSize = lookup.limit - 1;
+  const items = found.slice(0, pageSize);
+  const last = items.at(-1);
   const nextCursor =
-    lastBoard && found.length > pageSize ? writeCatalogCursor(lookup, lastBoard) : undefined;
-
-  return { boards, nextCursor };
-}
-
-function listTrashedBoards(
-  repository: CatalogRepository,
-  actor: CatalogActor,
-  request: CatalogListRequest,
-): CatalogTrashPage {
-  const { pageSize } = request;
-  const lookup = catalogLookup(actor, request, 'trash');
-  const found = repository.listTrashedBoards(lookup);
-  const boards = found.slice(0, pageSize);
-  const lastBoard = boards.at(-1);
-  const nextCursor =
-    lastBoard && found.length > pageSize
-      ? writeCatalogCursor(lookup, {
-          ...lastBoard.board,
-          trashedAtMillis: lastBoard.trashedAtMillis,
-        })
+    last && found.length > pageSize
+      ? writeCatalogCursor(lookup, position(last), filterKey)
       : undefined;
 
-  return { boards, nextCursor };
-}
-
-function workSummary(work: CatalogWorkItem) {
-  if (work.kind === 'board') {
-    return work.board;
-  }
-  if (work.kind === 'document') {
-    return work.document;
-  }
-
-  return work.kind === 'htmlPage' ? work.htmlPage : work.workbook;
-}
-
-function contentWorkId(work: Exclude<ReturnType<typeof workSummary>, CatalogBoardSummary>) {
-  if ('documentId' in work) {
-    return work.documentId;
-  }
-
-  return 'pageId' in work ? work.pageId : work.workbookId;
+  return { items, nextCursor };
 }
 
 function workPosition(item: CatalogWorkItem): CatalogPosition {
-  const work = workSummary(item);
-  const id = 'boardId' in work ? work.boardId : contentWorkId(work);
+  const { kind, trashedAtMillis } = item;
+  const position = (id: string, summary: Omit<CatalogPosition, 'boardId'>) => ({
+    boardId: kind + ':' + id,
+    title: summary.title,
+    pinned: summary.pinned,
+    updatedAtMillis: summary.updatedAtMillis,
+    trashedAtMillis,
+  });
 
-  return {
-    boardId: item.kind + ':' + id,
-    title: work.title,
-    pinned: work.pinned,
-    updatedAtMillis: work.updatedAtMillis,
-    trashedAtMillis: item.trashedAtMillis,
-  };
+  switch (item.kind) {
+    case 'board':
+      return position(item.board.boardId, item.board);
+    case 'htmlPage':
+      return position(item.htmlPage.pageId, item.htmlPage);
+    case 'workbook':
+      return position(item.workbook.workbookId, item.workbook);
+    case 'document':
+      return position(item.document.documentId, item.document);
+  }
 }
 
 function catalogTagFilter({
@@ -404,7 +298,7 @@ function listWorks(
   request: CatalogWorksRequest,
   fingerprint: CatalogServices['fingerprint'],
 ): CatalogWorksPage {
-  const { pageSize, trashed } = request;
+  const { trashed } = request;
   const workFilters = catalogWorkFilters(request);
   const workFilterFingerprint = workFilters && fingerprint(compatibleWorkFilterKey(workFilters));
   const lookup = catalogLookup(
@@ -414,15 +308,8 @@ function listWorks(
     workFilters,
     workFilterFingerprint,
   );
-  const found = repository.listWorks(lookup);
-  const items = found.slice(0, pageSize);
-  const last = items.at(-1);
-  const nextCursor =
-    last && found.length > pageSize
-      ? writeCatalogCursor(lookup, workPosition(last), workFilterFingerprint)
-      : undefined;
 
-  return { items, nextCursor };
+  return catalogPage(lookup, repository.listWorks(lookup), workPosition, workFilterFingerprint);
 }
 
 function newBoard(
@@ -505,23 +392,24 @@ function createBoard(
   });
 }
 
-export function createCatalogApplication(
-  repository: CatalogRepository,
-  services: CatalogServices,
-): CatalogApplication {
+export function createCatalogApplication(repository: CatalogRepository, services: CatalogServices) {
   const readThumbnail = createCatalogThumbnailReader(repository);
 
   return {
-    previewFolderDelete: (actor, request) =>
+    previewFolderDelete: (actor: CatalogActor, request: { readonly folderId: string }) =>
       repository.folderLifecycle.previewFolderDelete(actor.id, request.folderId),
-    deleteFolder: (actor, request) =>
+    deleteFolder: (actor: CatalogActor, request: DeleteFolderCommand) =>
       repository.folderLifecycle.deleteFolder(actor.id, request, services.now()),
-    restoreFolder: (actor, request) =>
+    restoreFolder: (actor: CatalogActor, request: RestoreFolderCommand) =>
       repository.folderLifecycle.restoreFolder(actor.id, request, services.now()),
-    previewFolderPurge: (actor, request) =>
+    previewFolderPurge: (actor: CatalogActor, request: { readonly batchId: string }) =>
       repository.folderLifecycle.previewFolderPurge(actor.id, request.batchId),
-    purgeFolder: (actor, request) => repository.folderLifecycle.purgeFolder(actor.id, request),
-    listDeletedFolders: (actor, { cursor, projectId, pageSize, offset }) => {
+    purgeFolder: (actor: CatalogActor, request: PurgeFolderCommand) =>
+      repository.folderLifecycle.purgeFolder(actor.id, request),
+    listDeletedFolders: (
+      actor: CatalogActor,
+      { cursor, projectId, pageSize, offset }: DeletedFoldersLookup & { readonly cursor?: string },
+    ): { batches: DeletedCatalogFolder[]; nextOffset?: number; nextCursor?: string } => {
       validateCatalogPagination(pageSize, offset);
       if (cursor !== undefined && offset !== undefined) {
         throw new CatalogQueryError('Specify a deleted folders cursor or offset.');
@@ -545,14 +433,43 @@ export function createCatalogApplication(
           nextPosition && writeDeletedFoldersCursor(actor.id, scopeProjectId, nextPosition),
       };
     },
-    listProjects: (actor, request) => repository.listProjects(actor.id, request),
-    resolveProject: (actor, request) => repository.resolveProject(actor.id, request),
-    syncProject: (actor, hostRef) => repository.syncProject(actor.id, hostRef),
-    managePurpose: (actor, request) => repository.managePurpose(actor.id, request),
-    listBoards: (actor, request) => listBoards(repository, actor, request),
-    listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
-    listWorks: (actor, request) => listWorks(repository, actor, request, services.fingerprint),
-    listWorkTags: (actor, { pageSize, offset = 0, ...work }) => {
+    listProjects: (actor: CatalogActor, request: ProjectPageRequest) =>
+      repository.listProjects(actor.id, request),
+    resolveProject: (actor: CatalogActor, request: ProjectLookup) =>
+      repository.resolveProject(actor.id, request),
+    syncProject: (actor: CatalogActor, hostRef: CatalogHostRef) =>
+      repository.syncProject(actor.id, hostRef),
+    managePurpose: (actor: CatalogActor, request: PurposeRequest) =>
+      repository.managePurpose(actor.id, request),
+    listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage<CatalogBoardSummary> {
+      const lookup = catalogLookup(actor, request);
+      const { items, nextCursor } = catalogPage(
+        lookup,
+        repository.listBoards(lookup),
+        (board) => board,
+      );
+
+      return { boards: items, nextCursor };
+    },
+    listTrashedBoards(
+      actor: CatalogActor,
+      request: CatalogListRequest,
+    ): CatalogPage<CatalogTrashedBoard> {
+      const lookup = catalogLookup(actor, request, 'trash');
+      const { items, nextCursor } = catalogPage(
+        lookup,
+        repository.listTrashedBoards(lookup),
+        ({ board, trashedAtMillis }) => ({ ...board, trashedAtMillis }),
+      );
+
+      return { boards: items, nextCursor };
+    },
+    listWorks: (actor: CatalogActor, request: CatalogWorksRequest) =>
+      listWorks(repository, actor, request, services.fingerprint),
+    listWorkTags: (
+      actor: CatalogActor,
+      { pageSize, offset = 0, ...work }: CatalogWorkTagsRequest,
+    ): { tags: readonly CatalogPurpose[]; nextOffset?: number } | undefined => {
       validateCatalogPagination(pageSize, offset);
       if (pageSize > 20) {
         throw new CatalogQueryError('The work tag page size exceeds 20.');
@@ -572,20 +489,30 @@ export function createCatalogApplication(
         }
       );
     },
-    listFolder: (actor, request) => listFolder(repository, actor.id, request),
-    createFolder: (actor, request) => createFolder(repository, actor.id, request),
-    renameFolder: (actor, request) => renameFolder(repository, actor.id, request),
-    moveBoardToFolder: (actor, request) => moveBoardToFolder(repository, actor.id, request),
-    getBoardThumbnail: (actor, request) => readThumbnail(actor.id, request),
-    createBoard: (actor, command) => createBoard(repository, services, actor, command),
-    duplicateBoard: (actor, command) =>
+    listFolder: (actor: CatalogActor, request: CatalogFolderListRequest) =>
+      listFolder(repository, actor.id, request),
+    createFolder: (actor: CatalogActor, request: CreateCatalogFolderRequest) =>
+      createFolder(repository, actor.id, request),
+    renameFolder: (actor: CatalogActor, request: CatalogFolder) =>
+      renameFolder(repository, actor.id, request),
+    moveBoardToFolder: (actor: CatalogActor, request: MoveCatalogBoardRequest) =>
+      moveBoardToFolder(repository, actor.id, request),
+    getBoardThumbnail: (actor: CatalogActor, request: CatalogThumbnailRequest) =>
+      readThumbnail(actor.id, request),
+    createBoard: (actor: CatalogActor, command: CreateBoardCommand) =>
+      createBoard(repository, services, actor, command),
+    duplicateBoard: (actor: CatalogActor, command: DuplicateBoardCommand) =>
       duplicateBoard(repository, actor.id, command, (commandId, title) =>
         newBoard(services, commandId, title),
       ),
-    manageBoard: (actor, command) => manageBoard(repository, actor.id, command, services.now),
-    purgeBoards: (actor, command) => purgeBoards(repository, actor.id, command),
-    getReceipt: (actor, commandId) => repository.getReceipt(actor.id, commandId),
-    readPreferences: (actor) => repository.readPreferences(actor.id),
-    updatePreferences: (actor, changes) => repository.updatePreferences(actor.id, changes),
+    manageBoard: (actor: CatalogActor, command: ManageBoardCommand): CatalogReceipt =>
+      manageBoard(repository, actor.id, command, services.now),
+    purgeBoards: (actor: CatalogActor, command: PurgeBoardsCommand): CatalogReceipt =>
+      purgeBoards(repository, actor.id, command),
+    getReceipt: (actor: CatalogActor, commandId: string) =>
+      repository.getReceipt(actor.id, commandId),
+    readPreferences: (actor: CatalogActor) => repository.readPreferences(actor.id),
+    updatePreferences: (actor: CatalogActor, changes: WorkbenchPreferences) =>
+      repository.updatePreferences(actor.id, changes),
   };
 }

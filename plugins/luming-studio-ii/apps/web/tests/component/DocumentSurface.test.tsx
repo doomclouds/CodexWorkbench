@@ -256,3 +256,54 @@ test('leaving waits for save and a lost reply retries the same write command', a
     vi.useRealTimers();
   }
 });
+
+test('edits a table header and a body cell, keeping all rows aligned through column changes', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { host, render, dispose } = createControlFixture();
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [{ id: 'table', kind: 'table', headers: ['原名称'], rows: [['保留']] }],
+  };
+  const requests: SaveCommand[] = [];
+  const service = serviceStub(async (input) => {
+    requests.push(input);
+    return { ...snapshot, blocks: input.blocks, revision: 4n };
+  });
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'edit-table'}
+          onBack={() => undefined}
+          service={{ ...service, get: async () => snapshot }}
+        />,
+      ),
+    );
+    click(host, '添加行');
+    click(host, '添加列');
+    setInput(host.querySelector<HTMLInputElement>('th [aria-label="第 2 列标题"]')!, '版本');
+    setInput(host.querySelector<HTMLInputElement>('td [aria-label="第 2 行第 2 列"]')!, 'v2');
+    click(host, '添加列');
+    click(host, '删除末列');
+    click(host, '添加行');
+    click(host, '删除末行');
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.blocks).toEqual([
+      {
+        id: 'table',
+        kind: 'table',
+        headers: ['原名称', '版本'],
+        rows: [
+          ['保留', ''],
+          ['', 'v2'],
+        ],
+      },
+    ]);
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});

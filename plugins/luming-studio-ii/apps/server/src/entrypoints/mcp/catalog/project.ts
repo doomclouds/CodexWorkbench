@@ -8,7 +8,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
-import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
+import { dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
 
 const withoutControlCharacters = /^[^\p{Cc}]*$/u;
 const hostIdentity = z.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
@@ -104,7 +104,7 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
       inputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, async (input, signal) => {
+    dataTool(options, async (input, client) => {
       const request = parseOperation(
         operations,
         input,
@@ -112,24 +112,17 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
       );
 
       if (request.action === 'list') {
-        const { projects, nextOffset } = await callModelRpc(
-          options,
-          BoardCatalogService.method.listProjects,
-          {
-            includeArchived: request.includeArchived,
-            pageSize: request.pageSize ?? 10,
-            offset: request.offset,
-          },
-          signal,
-        );
+        const { projects, nextOffset } = await client.rpc(BoardCatalogService.method.listProjects, {
+          includeArchived: request.includeArchived,
+          pageSize: request.pageSize ?? 10,
+          offset: request.offset,
+        });
 
         return { projects: projects.map(describeProject), nextOffset };
       }
-      const { project, purposes, hostMetadataChanged } = await callModelRpc(
-        options,
+      const { project, purposes, hostMetadataChanged } = await client.rpc(
         BoardCatalogService.method.resolveProject,
         { projectId: request.projectId, hostRef: request.hostRef },
-        signal,
       );
       const binding = project?.archived ? 'archived' : 'bound';
       return {
@@ -150,13 +143,8 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
       inputSchema: z.strictObject({ hostRef: hostReference }),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, async ({ hostRef }, signal) => {
-      const { project } = await callModelRpc(
-        options,
-        BoardCatalogService.method.syncProject,
-        { hostRef },
-        signal,
-      );
+    dataTool(options, async ({ hostRef }, client) => {
+      const { project } = await client.rpc(BoardCatalogService.method.syncProject, { hostRef });
 
       return { project: project && describeProject(project) };
     }),

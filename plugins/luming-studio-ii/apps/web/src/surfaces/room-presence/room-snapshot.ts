@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type {
-  BoardRoomAgentWorkspace,
   BoardRoomParticipant,
   BoardRoomSession,
   BoardRoomState,
@@ -75,53 +74,6 @@ function sameViewer(current: BoardRoomState, next: BoardRoomState) {
   return current.actorId === next.actorId && current.viewId === next.viewId;
 }
 
-type WorkspaceArea = BoardRoomAgentWorkspace['areas'][number];
-
-function sameWorkspaceArea(current: WorkspaceArea, next: WorkspaceArea) {
-  const a = current.bounds;
-  const b = next.bounds;
-  const sameOrigin = a.x === b.x && a.y === b.y;
-  const sameSize = a.width === b.width && a.height === b.height;
-
-  return current.id === next.id && current.active === next.active && sameOrigin && sameSize;
-}
-
-function sameWorkspace(current: BoardRoomAgentWorkspace, next: BoardRoomAgentWorkspace) {
-  const sameOwner = current.agentId === next.agentId && current.taskId === next.taskId;
-  const sameActivity = current.phase === next.phase && current.generation === next.generation;
-  const sameLabel =
-    current.label === next.label && current.expiresAtUnixMs === next.expiresAtUnixMs;
-
-  return (
-    sameOwner &&
-    sameActivity &&
-    sameLabel &&
-    current.areas.length === next.areas.length &&
-    current.areas.every((area, index) => {
-      const candidate = next.areas[index];
-      return candidate !== undefined && sameWorkspaceArea(area, candidate);
-    })
-  );
-}
-
-function sameAgentWorkspaces(current: BoardRoomState, next: BoardRoomState) {
-  const previous = current.agentWorkspaces;
-  const incoming = next.agentWorkspaces;
-  if (previous === incoming) {
-    return true;
-  }
-  if (!previous || !incoming || previous.length !== incoming.length) {
-    return false;
-  }
-
-  return previous.every((workspace, index) => {
-    const candidate = incoming[index];
-    return (
-      candidate !== undefined && (workspace === candidate || sameWorkspace(workspace, candidate))
-    );
-  });
-}
-
 function sameOnlineAgents(
   current: readonly string[] | undefined,
   next: readonly string[] | undefined,
@@ -140,7 +92,6 @@ function sameChrome(current: BoardRoomState, next: BoardRoomState) {
     current.feedbackUpdateKey === next.feedbackUpdateKey &&
     current.suggestionsUpdateKey === next.suggestionsUpdateKey &&
     current.canReleaseAgentActivity === next.canReleaseAgentActivity &&
-    sameAgentWorkspaces(current, next) &&
     sameOnlineAgents(current.onlineAgentIds, next.onlineAgentIds) &&
     sameOnlineAgents(current.readingAgentIds, next.readingAgentIds) &&
     sameViewer(current, next) &&
@@ -178,7 +129,9 @@ function useRoomSnapshot(session: BoardRoomSession, matches: MatchRoom) {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-export function useRoomChromeSnapshot(session: BoardRoomSession) {
+export function useRoomChromeSnapshot(
+  session: BoardRoomSession,
+): Omit<BoardRoomState, 'agentWorkspaces'> {
   return useRoomSnapshot(session, sameChrome);
 }
 
@@ -188,4 +141,48 @@ export function useRoomCursorSnapshot(session: BoardRoomSession) {
 
 export function useRoomEditingSnapshot(session: BoardRoomSession) {
   return useRoomSnapshot(session, sameEditors);
+}
+
+type ReadExpiring<T> = (session: BoardRoomSession) => { items: T[]; deadline: number };
+
+function expiringStore<T>(
+  session: BoardRoomSession,
+  read: ReadExpiring<T>,
+  same: (current: T, next: T | undefined) => boolean,
+) {
+  let current = read(session).items;
+  return {
+    getSnapshot: () => current,
+    subscribe: (listener: () => void) => {
+      let cancel: (() => void) | undefined;
+      function refresh() {
+        cancel?.();
+        const { items, deadline } = read(session);
+        if (current.length !== items.length || current.some((item, i) => !same(item, items[i]))) {
+          current = items;
+          listener();
+        }
+
+        if (Number.isFinite(deadline)) {
+          cancel = session.schedule(Math.max(1, deadline - session.now()), refresh);
+        }
+      }
+
+      const unsubscribe = session.subscribe(refresh);
+      refresh();
+      return () => {
+        unsubscribe();
+        cancel?.();
+      };
+    },
+  };
+}
+
+export function useExpiringItems<T>(
+  session: BoardRoomSession,
+  read: ReadExpiring<T>,
+  same: (current: T, next: T | undefined) => boolean,
+) {
+  const store = useMemo(() => expiringStore(session, read, same), [session, read, same]);
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 }

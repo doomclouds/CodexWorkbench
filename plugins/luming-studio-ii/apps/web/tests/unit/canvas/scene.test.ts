@@ -10,6 +10,7 @@ import type {
 } from '../../../src/ui/domain/canvas/contracts.js';
 import {
   buildPendingEdits,
+  changeGeometry,
   createSceneIndex,
   isObjectLocked,
   projectedObjectBounds,
@@ -55,6 +56,22 @@ function connector(start: CanvasObject, end: CanvasObject): CanvasObject {
 }
 
 describe('Canvas scene', () => {
+  it('moves a connector by its local delta or by the projected offset of a remote preview', () => {
+    const edge: CanvasObject = {
+      ...shape('edge', 0),
+      kind: 'connector',
+      connection: { start: { point: { x: 40, y: 20 } }, end: { point: { x: 100, y: 80 } } },
+    };
+    const index = createSceneIndex([edge]);
+    const base = index.getEntry(edge.id)!.projected.geometry;
+    const change = move(edge, base.x + 6);
+    const remote = changeGeometry(change, { kind: 'move' }, index);
+    const local = changeGeometry(change, { kind: 'move', delta: { x: 3, y: -1 } }, index);
+
+    expect(remote.connection?.start.point.x).toBe(46);
+    expect(local.connection?.start.point).toEqual({ x: 43, y: 19 });
+  });
+
   it('projects only moved objects and attached routes while the rendered and visible membership is stable', () => {
     const source = shape('moved', 0, 5);
     const anchor = shape('anchor', 20, 5);

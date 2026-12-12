@@ -11,16 +11,15 @@ import type {
   TodoPlacementSchema,
   UpdateTodoItemSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
-import {
-  TextAlignment,
-  type DocumentBlockSchema,
-  type DocumentPayloadSchema,
-  type ObjectPayloadSchema,
-  type TableCellSchema,
-  type TablePayloadSchema,
-  type TextPayloadSchema,
-  type TodoItemSchema,
-  type TodoSourceRefSchema,
+import type {
+  DocumentBlockSchema,
+  DocumentPayloadSchema,
+  ObjectPayloadSchema,
+  TableCellSchema,
+  TablePayloadSchema,
+  TextPayloadSchema,
+  TodoItemSchema,
+  TodoSourceRefSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import type {
   EditObjectContentCommand,
@@ -36,6 +35,7 @@ import type {
   WhiteboardTodoItem,
   WhiteboardTodoSource,
 } from '../edits-types.js';
+import { alignments } from './values.js';
 
 type AssetResolver = (source: string) => string;
 type WireEdit = MessageInitShape<typeof EditObjectContentRequestSchema>['edit'];
@@ -43,11 +43,6 @@ type WireSourceChange = MessageInitShape<typeof UpdateTodoItemSchema>['sourceCha
 
 const archiveAssetPrefix = '/studio-archive-assets/';
 const archiveAssetPath = /^\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}$/u;
-const alignments = {
-  left: TextAlignment.LEFT,
-  center: TextAlignment.CENTER,
-  right: TextAlignment.RIGHT,
-};
 
 function isJsonArray(value: WhiteboardJson): value is readonly WhiteboardJson[] {
   return Array.isArray(value);
@@ -168,43 +163,34 @@ function writeTodoSourceChange(source: WhiteboardTodoSource | null | undefined):
   return source && { case: 'sourceRef', value: writeTodoSource(source) };
 }
 
-function writeTodoEdit(change: WhiteboardTodoChange): MessageInitShape<typeof TodoEditSchema> {
+function writeTodoOperation(
+  change: WhiteboardTodoChange,
+): MessageInitShape<typeof TodoEditSchema>['operation'] {
   switch (change.op) {
     case 'rename':
-      return { operation: { case: 'rename', value: change.title } };
+      return { case: 'rename', value: change.title };
     case 'insert':
       return {
-        operation: {
-          case: 'insert',
-          value: {
-            item: writeTodoItem(change.item),
-            placement: writeTodoPlacement(change.afterId),
-          },
+        case: 'insert',
+        value: {
+          item: writeTodoItem(change.item),
+          placement: writeTodoPlacement(change.afterId),
         },
       };
     case 'update': {
       const { text, checked, sourceRef } = change.changes;
 
       return {
-        operation: {
-          case: 'update',
-          value: {
-            itemId: change.id,
-            text,
-            checked,
-            sourceChange: writeTodoSourceChange(sourceRef),
-          },
-        },
+        case: 'update',
+        value: { itemId: change.id, text, checked, sourceChange: writeTodoSourceChange(sourceRef) },
       };
     }
     case 'delete':
-      return { operation: { case: 'deleteItemId', value: change.id } };
+      return { case: 'deleteItemId', value: change.id };
     case 'move':
       return {
-        operation: {
-          case: 'move',
-          value: { itemId: change.id, placement: writeTodoPlacement(change.afterId) },
-        },
+        case: 'move',
+        value: { itemId: change.id, placement: writeTodoPlacement(change.afterId) },
       };
   }
 }
@@ -248,7 +234,10 @@ function writeContentEdit(edit: EditObjectContentOperation, resolveAsset: AssetR
     case 'document':
       return { case: 'document', value: writeDocument(edit.value, resolveAsset) };
     case 'todo':
-      return { case: 'todo', value: { edits: edit.value.map(writeTodoEdit) } };
+      return {
+        case: 'todo',
+        value: { edits: edit.value.map((change) => ({ operation: writeTodoOperation(change) })) },
+      };
     case 'text':
       return { case: 'text', value: writeText(edit.value) };
     case 'table':

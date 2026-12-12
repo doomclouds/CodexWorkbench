@@ -178,9 +178,6 @@ export function EditNotice({ controls }: { readonly controls: EditControls }) {
   if (!('detail' in state)) {
     return null;
   }
-  if (state.kind === 'unsupported') {
-    return <OperationNotice id="whiteboard-edit-unsupported" level="info" message={state.detail} />;
-  }
 
   const move = 'retryMove' in controls;
   const id = (move ? 'whiteboard-move-' : 'whiteboard-geometry-') + state.kind;

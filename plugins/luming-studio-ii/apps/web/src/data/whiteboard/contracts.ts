@@ -112,25 +112,23 @@ export interface WhiteboardMoveTarget {
   readonly expectedGeometryVersion: bigint;
 }
 
-export interface WhiteboardMoveCommand {
-  readonly boardId: string;
-  readonly commandId: string;
+export interface WhiteboardMoveCommand extends BoardCommandIdentity {
   readonly delta: WhiteboardPoint;
   readonly targets: readonly WhiteboardMoveTarget[];
 }
 
-interface WhiteboardReceiptIdentity {
+export interface BoardCommandIdentity {
   readonly boardId: string;
   readonly commandId: string;
 }
 
-interface WhiteboardMoveApplied extends WhiteboardReceiptIdentity {
+interface WhiteboardMoveApplied extends BoardCommandIdentity {
   readonly kind: 'applied';
   readonly revision: bigint;
   readonly objects: readonly WhiteboardObject[];
 }
 
-interface WhiteboardMoveConflict extends WhiteboardReceiptIdentity {
+interface WhiteboardMoveConflict extends BoardCommandIdentity {
   readonly kind: 'conflict';
   readonly revision?: bigint;
   readonly objects: readonly WhiteboardObject[];
@@ -138,7 +136,7 @@ interface WhiteboardMoveConflict extends WhiteboardReceiptIdentity {
   readonly reason: string;
 }
 
-interface WhiteboardMoveRejected extends WhiteboardReceiptIdentity {
+interface WhiteboardMoveRejected extends BoardCommandIdentity {
   readonly kind: 'rejected';
   readonly reason: string;
 }

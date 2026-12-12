@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type {
   CanvasCreateIntent,
   CanvasDuplicateIntent,
   CanvasEditIntent,
   CanvasPoint,
+  CanvasProps,
   CanvasRect,
   CanvasViewport,
 } from './contracts.js';
 import type { AlignmentGuide } from './gestures/index.js';
-import { normalizeViewport } from './viewport/index.js';
+import { useCanvasCamera } from './canvas-camera.js';
+import { getViewportBounds, normalizeViewport, rectContainsRect } from './viewport/index.js';
 import type { CanvasViewportSize } from './viewport/index.js';
 
 type CanvasRoot = RefObject<HTMLDivElement | null>;
@@ -58,25 +60,51 @@ function sameBareViewport(previous: CanvasFrame, next: CanvasFrame) {
 
 export function useCanvasFrame(
   root: CanvasRoot,
-  initialViewport: CanvasViewport | undefined,
-  present: (viewport: CanvasViewport, continuousZoom?: boolean) => void,
-  options: {
-    onViewportChange?: (viewport: CanvasViewport) => void;
-    onViewportPreview?: (viewport: CanvasViewport) => void;
-    onRetainedViewport?: (viewport: CanvasViewport) => void;
-    onZoomActivity?: (active: boolean) => void;
-    shouldHoldViewport: (previous: CanvasViewport, next: CanvasViewport) => boolean;
-    immediateStaticZoom?: boolean;
-  },
+  props: CanvasProps,
+  size: CanvasViewportSize,
+  keepStaticWindow: boolean,
 ) {
   const {
+    initialViewport,
     onViewportChange,
     onViewportPreview,
-    onRetainedViewport,
     onZoomActivity,
-    shouldHoldViewport,
     immediateStaticZoom,
-  } = options;
+  } = props;
+  const animateZoom = useMemo(() => {
+    const { objects } = props.scene;
+
+    return (
+      objects.length >= 64 && objects.every(({ kind }) => kind === 'document' || kind === 'todo')
+    );
+  }, [props.scene]);
+  const finishZoom = useRef<((viewport: CanvasViewport) => void) | undefined>(undefined);
+  const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
+    finishZoom.current?.(viewport);
+  }, []);
+  const { grid, world, present } = useCanvasCamera(
+    animateZoom,
+    notifyZoomSettled,
+    props.immediateStaticZoom,
+    Boolean(props.onZoomActivity),
+  );
+  const retain =
+    (animateZoom || keepStaticWindow) &&
+    !props.presentation &&
+    !props.annotationActive &&
+    props.selection.length === 0 &&
+    !props.editObjectRequest;
+  const shouldHoldViewport = useCallback(
+    (previous: CanvasViewport, next: CanvasViewport) => {
+      if (!retain || next.zoom / previous.zoom >= 2 || next.zoom <= previous.zoom) {
+        return false;
+      }
+
+      return rectContainsRect(getViewportBounds(previous, size), getViewportBounds(next, size));
+    },
+    [retain, size],
+  );
+  const retainedViewportRef = useRef<(viewport: CanvasViewport) => void>(undefined);
   const [snapshot, setSnapshot] = useState<CanvasFrameSnapshot>(() => {
     const viewport = normalizeViewport(initialViewport);
 
@@ -201,7 +229,7 @@ export function useCanvasFrame(
     if (!retainWindow) {
       publish(frame, liveDetail);
     } else if (liveDetail) {
-      onRetainedViewport?.(frame.viewport);
+      retainedViewportRef.current?.(frame.viewport);
     }
 
     const preview = retainWindow ? previewObserver.current : undefined;
@@ -210,15 +238,7 @@ export function useCanvasFrame(
     } else {
       reportViewport(frame.viewport);
     }
-  }, [
-    immediateStaticZoom,
-    onRetainedViewport,
-    onZoomActivity,
-    present,
-    publish,
-    reportViewport,
-    reportZoomActivity,
-  ]);
+  }, [immediateStaticZoom, onZoomActivity, present, publish, reportViewport, reportZoomActivity]);
 
   const schedule = useCallback(() => {
     const view = root.current?.ownerDocument.defaultView;
@@ -257,7 +277,15 @@ export function useCanvasFrame(
     update({ viewport }, 'now');
   }
 
+  useLayoutEffect(() => {
+    finishZoom.current = publishSettledViewport;
+  }, [publishSettledViewport]);
+
   return {
+    world,
+    grid,
+    present,
+    retainedViewportRef,
     frame,
     viewportRequestId,
     detailZoom,
@@ -265,7 +293,6 @@ export function useCanvasFrame(
     read,
     update,
     draw,
-    publishSettledViewport,
   };
 }
 

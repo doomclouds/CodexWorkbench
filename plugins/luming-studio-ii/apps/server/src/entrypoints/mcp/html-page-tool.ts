@@ -13,7 +13,12 @@ import { describeHtmlPage } from './catalog/artifact-list.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { projectCreateFields } from './catalog/project.js';
 import { BridgeError } from './errors.js';
-import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  dataTool,
+  parseOperation,
+  type ModelToolOptions,
+} from './model-tool.js';
 
 const cursor = z.string().min(1).max(4096).optional();
 const pageSize = z.number().int().min(1).max(20).optional();
@@ -129,23 +134,14 @@ function operation(
   }
 }
 
-async function readHtmlPage(
-  input: Exclude<ReadInput, { action: 'note' }>,
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+async function readHtmlPage(input: Exclude<ReadInput, { action: 'note' }>, client: ModelRequest) {
   const { getHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
   if (input.action === 'versions') {
-    const { revisions, nextBeforeRevision } = await callModelRpc(
-      options,
-      listHtmlPageRevisions,
-      {
-        pageId: input.pageId,
-        beforeRevision: modelVersion(input.beforeRevision),
-        pageSize: input.pageSize ?? 10,
-      },
-      signal,
-    );
+    const { revisions, nextBeforeRevision } = await client.rpc(listHtmlPageRevisions, {
+      pageId: input.pageId,
+      beforeRevision: modelVersion(input.beforeRevision),
+      pageSize: input.pageSize ?? 10,
+    });
 
     return {
       revisions: revisions.map(({ revision, updatedAtMillis }) => ({
@@ -156,15 +152,10 @@ async function readHtmlPage(
     };
   }
 
-  const { page } = await callModelRpc(
-    options,
-    getHtmlPage,
-    {
-      pageId: input.pageId,
-      revision: modelVersion(input.revision),
-    },
-    signal,
-  );
+  const { page } = await client.rpc(getHtmlPage, {
+    pageId: input.pageId,
+    revision: modelVersion(input.revision),
+  });
   const record = pageRecord(page);
 
   return sourcePage(
@@ -175,49 +166,43 @@ async function readHtmlPage(
   );
 }
 
-async function writeHtmlPage(input: WriteInput, options: ModelToolOptions, signal: AbortSignal) {
+async function writeHtmlPage(input: WriteInput, client: ModelRequest) {
   const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
   if (input.action === 'create') {
     const { commandId, title, source, folderId, projectId, hostRef, purposeNames, tagIds } = input;
-    const { page } = await callModelRpc(
-      options,
-      createHtmlPage,
-      { commandId, title, source, folderId, projectId, hostRef, purposeNames, tagIds },
-      signal,
-    );
+    const { page } = await client.rpc(createHtmlPage, {
+      commandId,
+      title,
+      source,
+      folderId,
+      projectId,
+      hostRef,
+      purposeNames,
+      tagIds,
+    });
     const record = pageRecord(page);
 
     return { page: record.entry, revision: record.revision };
   }
   if (input.action === 'save') {
     const { pageId, commandId, expectedRevision, source } = input;
-    const { page } = await callModelRpc(
-      options,
-      saveHtmlPage,
-      {
-        pageId,
-        commandId,
-        expectedRevision: modelVersion(expectedRevision),
-        source,
-      },
-      signal,
-    );
+    const { page } = await client.rpc(saveHtmlPage, {
+      pageId,
+      commandId,
+      expectedRevision: modelVersion(expectedRevision),
+      source,
+    });
     const record = pageRecord(page);
 
     return { page: record.entry, revision: record.revision };
   }
 
-  const { entry } = await callModelRpc(
-    options,
-    manageHtmlPage,
-    {
-      pageId: input.pageId,
-      commandId: input.commandId,
-      expectedEntryVersion: modelVersion(input.expectedEntryVersion),
-      operation: operation(input),
-    },
-    signal,
-  );
+  const { entry } = await client.rpc(manageHtmlPage, {
+    pageId: input.pageId,
+    commandId: input.commandId,
+    expectedEntryVersion: modelVersion(input.expectedEntryVersion),
+    operation: operation(input),
+  });
 
   if (!entry) {
     throw new BridgeError('UNAVAILABLE', '本机服务未返回 HTML 页面条目。');
@@ -236,7 +221,7 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, async (args, signal) => {
+    dataTool(options, async (args, client) => {
       const input = parseOperation(
         readOperations,
         args,
@@ -244,12 +229,10 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       );
 
       if (input.action === 'note') {
-        const { note } = await callModelRpc(
-          options,
-          HtmlPageService.method.getHtmlPageNote,
-          { pageId: input.pageId, noteId: input.noteId },
-          signal,
-        );
+        const { note } = await client.rpc(HtmlPageService.method.getHtmlPageNote, {
+          pageId: input.pageId,
+          noteId: input.noteId,
+        });
 
         if (note?.revision === undefined) {
           throw new Error('Missing HTML note revision.');
@@ -277,7 +260,7 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
           })),
         };
       }
-      return readHtmlPage(input, options, signal);
+      return readHtmlPage(input, client);
     }),
   );
   server.registerTool(
@@ -289,14 +272,14 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, signal) => {
+    dataTool(options, (input, client) => {
       const request = parseOperation(
         writeOperations,
         input,
         '请按 HTML 写入动作填写内容、目标或版本参数。',
       );
 
-      return writeHtmlPage(request, options, signal);
+      return writeHtmlPage(request, client);
     }),
   );
 }

@@ -35,37 +35,7 @@ interface WorksheetAxis {
   readonly frozenSize: number;
 }
 
-interface WorksheetConfig {
-  readonly rowlen?: DimensionMap | undefined;
-  readonly columnlen?: DimensionMap | undefined;
-  readonly rowhidden?: DimensionMap | undefined;
-  readonly colhidden?: DimensionMap | undefined;
-}
-
-interface FrozenRange {
-  readonly row_focus: number;
-  readonly column_focus: number;
-}
-
-interface FrozenCells {
-  readonly type: string;
-  readonly range?: FrozenRange | undefined;
-}
-
-type WorksheetRow = readonly unknown[];
-
-export interface WorksheetSheet {
-  readonly data?: readonly WorksheetRow[] | undefined;
-  readonly row?: number | undefined;
-  readonly column?: number | undefined;
-  readonly zoomRatio?: number | undefined;
-  readonly defaultRowHeight?: number | undefined;
-  readonly defaultColWidth?: number | undefined;
-  readonly config?: WorksheetConfig | undefined;
-  readonly frozen?: FrozenCells | undefined;
-}
-
-interface WorksheetAxes {
+export interface WorksheetAxes {
   readonly columns: WorksheetAxis;
   readonly rows: WorksheetAxis;
   readonly scale: number;
@@ -78,7 +48,7 @@ export const worksheetGrid = {
   columnWidth: 112,
 };
 
-function measureAxis(
+export function measureAxis(
   settings: AxisSettings,
   scale: number,
   renderedEdges?: readonly number[],
@@ -99,52 +69,6 @@ function measureAxis(
 
   const frozenCount = Math.min(settings.frozenCount, settings.count);
   return { offsets, frozenCount, frozenSize: offsets[frozenCount] ?? 0 };
-}
-
-function frozenCount(frozen: WorksheetSheet['frozen'], axis: 'row' | 'column') {
-  if (!frozen) {
-    return 0;
-  }
-
-  const type = frozen.type.toLowerCase();
-  if (!type.endsWith(axis) && !type.endsWith('both')) {
-    return 0;
-  }
-
-  const lastFrozen = axis === 'row' ? frozen.range?.row_focus : frozen.range?.column_focus;
-  return (lastFrozen ?? 0) + 1;
-}
-
-export function measureWorksheetAxes(
-  sheet: WorksheetSheet,
-  rowLayout?: WorksheetRowLayout,
-): WorksheetAxes {
-  const { config, data } = sheet;
-  const scale = sheet.zoomRatio || 1;
-  return {
-    columns: measureAxis(
-      {
-        count: data?.[0]?.length || sheet.column || worksheetGrid.columns,
-        length: sheet.defaultColWidth || worksheetGrid.columnWidth,
-        frozenCount: frozenCount(sheet.frozen, 'column'),
-        sizes: config?.columnlen,
-        hidden: config?.colhidden,
-      },
-      scale,
-    ),
-    rows: measureAxis(
-      {
-        count: data?.length || sheet.row || worksheetGrid.rows,
-        length: sheet.defaultRowHeight || worksheetGrid.rowHeight,
-        frozenCount: frozenCount(sheet.frozen, 'row'),
-        sizes: config?.rowlen,
-        hidden: config?.rowhidden,
-      },
-      scale,
-      scale === rowLayout?.zoom ? rowLayout.edges : undefined,
-    ),
-    scale,
-  };
 }
 
 function axisPoint(
@@ -327,3 +251,5 @@ export function worksheetChartGeometry(
     },
   };
 }
+
+export type WorksheetGeometry = ReturnType<typeof worksheetChartGeometry>;

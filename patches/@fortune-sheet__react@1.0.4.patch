@@ -22,7 +22,7 @@ index ff2ba34be2843029c83c84cb91203aec5ffea44d..ad8054278e067dc9c4d3c595d35ca80d
  declare const Workbook: React.ForwardRefExoticComponent<Settings & AdditionalProps & React.RefAttributes<{
      applyOp: (ops: Op[]) => void;
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d37a573fca 100644
+index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..138503284fac3b265cea10ca74f78b430c92ddb7 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -1,4 +1,4 @@
@@ -677,45 +677,95 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
    var onFocus = useCallback(function () {
      var _context$luckysheet_s2, _context$luckysheet_s3;
      if (context.allowEdit === false) {
-@@ -6772,19 +6972,30 @@ var FxEditor = function FxEditor() {
+@@ -6766,46 +6966,44 @@ var FxEditor = function FxEditor() {
+     lastKeyDownEventRef.current = new KeyboardEvent(e.type, e.nativeEvent);
+     var key = e.key;
+     recentText.current = refs.fxInput.current.innerText;
+-    if (key === "ArrowLeft" || key === "ArrowRight") {
++    if (e.nativeEvent.isComposing) {
+       e.stopPropagation();
++      return;
+     }
++    var editing = context.luckysheetCellUpdate.length > 0;
++    var tab = key === "Tab" && !e.altKey && !e.ctrlKey && !e.metaKey;
++    var commit = editing && (key === "Enter" || tab);
++    var cancel = editing && key === "Escape";
++    var horizontal = key === "ArrowLeft" || key === "ArrowRight";
++    if (commit || cancel) {
++      e.preventDefault();
++      e.stopPropagation();
++    } else if (horizontal) {
++      e.stopPropagation();
++    }
++    var distance = e.shiftKey ? -1 : 1;
      setContext(function (draftCtx) {
-       if (context.luckysheetCellUpdate.length > 0) {
-         switch (key) {
-+          case "Tab":
-           case "Enter":
-             {
-+              if (e.nativeEvent.isComposing || (key === "Tab" && (e.altKey || e.ctrlKey || e.metaKey))) break;
-               var lastCellUpdate = _.clone(draftCtx.luckysheetCellUpdate);
-               updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
-+              if (draftCtx.warnDialog != null) {
-+                e.preventDefault();
-+                e.stopPropagation();
-+                break;
-+              }
-               draftCtx.luckysheet_select_save = [{
-                 row: [lastCellUpdate[0], lastCellUpdate[0]],
-                 column: [lastCellUpdate[1], lastCellUpdate[1]],
-                 row_focus: lastCellUpdate[0],
-                 column_focus: lastCellUpdate[1]
-               }];
+-      if (context.luckysheetCellUpdate.length > 0) {
+-        switch (key) {
+-          case "Enter":
+-            {
+-              var lastCellUpdate = _.clone(draftCtx.luckysheetCellUpdate);
+-              updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
+-              draftCtx.luckysheet_select_save = [{
+-                row: [lastCellUpdate[0], lastCellUpdate[0]],
+-                column: [lastCellUpdate[1], lastCellUpdate[1]],
+-                row_focus: lastCellUpdate[0],
+-                column_focus: lastCellUpdate[1]
+-              }];
 -              moveHighlightCell(draftCtx, "down", 1, "rangeOfSelect");
-+              moveHighlightCell(draftCtx, key === "Tab" ? "right" : "down", e.shiftKey ? -1 : 1, "rangeOfSelect");
-               e.preventDefault();
-               e.stopPropagation();
-+              queueMicrotask(function () {
-+                var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
-+                if (grid) grid.focus({ preventScroll: true });
-+              });
-               break;
-             }
-           case "Escape":
-@@ -7360,4 +7571,5 @@ var Menu = function Menu(_ref) {
+-              e.preventDefault();
+-              e.stopPropagation();
+-              break;
+-            }
+-          case "Escape":
+-            {
+-              cancelNormalSelected(draftCtx);
+-              moveHighlightCell(draftCtx, "down", 0, "rangeOfSelect");
+-              e.preventDefault();
+-              e.stopPropagation();
+-              break;
+-            }
+-          case "ArrowLeft":
+-            {
+-              rangeHightlightselected(draftCtx, refs.fxInput.current);
+-              break;
+-            }
+-          case "ArrowRight":
+-            {
+-              rangeHightlightselected(draftCtx, refs.fxInput.current);
+-              break;
+-            }
+-        }
++      if (commit) {
++        var row = draftCtx.luckysheetCellUpdate[0];
++        var column = draftCtx.luckysheetCellUpdate[1];
++        updateCell(draftCtx, row, column, refs.fxInput.current);
++        if (draftCtx.warnDialog != null) return;
++        draftCtx.luckysheet_select_save = [{
++          row: [row, row],
++          column: [column, column],
++          row_focus: row,
++          column_focus: column
++        }];
++        moveHighlightCell(draftCtx, tab ? "right" : "down", distance, "rangeOfSelect");
++        queueMicrotask(function () {
++          var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
++          if (grid) grid.focus({ preventScroll: true });
++        });
++      } else if (cancel) {
++        cancelNormalSelected(draftCtx);
++        moveHighlightCell(draftCtx, "down", 0, "rangeOfSelect");
++      } else if (editing && horizontal) {
++        rangeHightlightselected(draftCtx, refs.fxInput.current);
+       }
+     });
+   }, [context.allowEdit, context.luckysheetCellUpdate.length, refs.fxInput, setContext]);
+@@ -7360,4 +7558,5 @@ var Menu = function Menu(_ref) {
  var Menu = function Menu(_ref) {
 +  var disabled = _ref.disabled;
    var _onClick = _ref.onClick,
      _onMouseLeave = _ref.onMouseLeave,
      _onMouseEnter = _ref.onMouseEnter,
-@@ -7372,7 +7584,17 @@ var Menu = function Menu(_ref) {
+@@ -7372,7 +7571,17 @@ var Menu = function Menu(_ref) {
    return /*#__PURE__*/React.createElement("div", {
      ref: containerRef,
      className: "luckysheet-cols-menuitem luckysheet-mousedown-cancel",
@@ -733,7 +783,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
        return _onClick === null || _onClick === void 0 ? void 0 : _onClick(e, containerRef.current);
      },
      onMouseLeave: function onMouseLeave(e) {
-@@ -7381,7 +7603,7 @@ var Menu = function Menu(_ref) {
+@@ -7381,7 +7590,7 @@ var Menu = function Menu(_ref) {
      onMouseEnter: function onMouseEnter(e) {
        return _onMouseEnter === null || _onMouseEnter === void 0 ? void 0 : _onMouseEnter(e, containerRef.current);
      },
@@ -742,7 +792,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
    }, /*#__PURE__*/React.createElement("div", {
      className: "luckysheet-cols-menuitem-content luckysheet-mousedown-cancel"
    }, children));
-@@ -7519,6 +7741,20 @@ var ContextMenu = function ContextMenu() {
+@@ -7519,6 +7728,20 @@ var ContextMenu = function ContextMenu() {
      generalDialog = _locale.generalDialog,
      info = _locale.info;
    var getMenuElement = useCallback(function (name, i) {
@@ -763,7 +813,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
      var _context$luckysheet_s;
      var selection = (_context$luckysheet_s = context.luckysheet_select_save) === null || _context$luckysheet_s === void 0 ? void 0 : _context$luckysheet_s[0];
      if (name === "|") {
-@@ -8008,7 +8244,7 @@ var ContextMenu = function ContextMenu() {
+@@ -8008,7 +8231,7 @@ var ContextMenu = function ContextMenu() {
        }, rightclick.link);
      }
      return null;
@@ -772,7 +822,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
    useLayoutEffect(function () {
      var _refs$workbookContain;
      if (!containerRef.current) {
-@@ -11181,6 +11417,10 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -11181,6 +11404,10 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
      });
    }, [context.currentSheetId, context.luckysheetfile.length, originalData, mergedSettings.defaultRowHeight, mergedSettings.defaultColWidth, mergedSettings.column, mergedSettings.row, mergedSettings.defaultFontSize, mergedSettings.devicePixelRatio, mergedSettings.lang, mergedSettings.allowEdit, mergedSettings.hooks, mergedSettings.generateSheetId, setContextWithProduce, initSheetData, mergedSettings.rowHeaderWidth, mergedSettings.columnHeaderHeight, mergedSettings.addRows, mergedSettings.currency]);
    var onKeyDown = useCallback(function (e) {
@@ -783,7 +833,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
      var nativeEvent = e.nativeEvent;
      if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
        if (e.shiftKey) {
-@@ -11200,7 +11440,7 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -11200,7 +11427,7 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
      setContextWithProduce(function (draftCtx) {
        handleGlobalKeyDown(draftCtx, cellInput.current, fxInput.current, nativeEvent, globalCache.current, handleUndo, handleRedo, canvas.current.getContext("2d"));
      });
@@ -792,7 +842,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
    var onPaste = useCallback(function (e) {
      var _document$activeEleme;
      if (cellInput.current === document.activeElement || ((_document$activeEleme = document.activeElement) === null || _document$activeEleme === void 0 ? void 0 : _document$activeEleme.className) === "fortune-sheet-overlay") {
-@@ -11208,10 +11448,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -11208,10 +11435,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
        if (!clipboardData) {
          clipboardData = window.clipboardData;
        }
@@ -807,7 +857,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..7c8525535ea2197cf2cbe2ca3ffad2d3
        var rowToBeAdded = maxRow - context.luckysheetfile[getSheetIndex(context, context.currentSheetId)].data.length;
        var range = context.luckysheet_select_save;
 diff --git a/dist/index.js b/dist/index.js
-index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600fc9843fe 100644
+index e4045518773578e3faaa3a58985a5585f9683088..00ace5b8e75faeb7d8bc2cfae18e8b88218a92d7 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -927,7 +927,18 @@ var InputBox = function InputBox() {
@@ -1456,45 +1506,95 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
    var onFocus = React.useCallback(function () {
      var _context$luckysheet_s2, _context$luckysheet_s3;
      if (context.allowEdit === false) {
-@@ -6783,19 +6983,30 @@ var FxEditor = function FxEditor() {
+@@ -6777,46 +6977,44 @@ var FxEditor = function FxEditor() {
+     lastKeyDownEventRef.current = new KeyboardEvent(e.type, e.nativeEvent);
+     var key = e.key;
+     recentText.current = refs.fxInput.current.innerText;
+-    if (key === "ArrowLeft" || key === "ArrowRight") {
++    if (e.nativeEvent.isComposing) {
+       e.stopPropagation();
++      return;
+     }
++    var editing = context.luckysheetCellUpdate.length > 0;
++    var tab = key === "Tab" && !e.altKey && !e.ctrlKey && !e.metaKey;
++    var commit = editing && (key === "Enter" || tab);
++    var cancel = editing && key === "Escape";
++    var horizontal = key === "ArrowLeft" || key === "ArrowRight";
++    if (commit || cancel) {
++      e.preventDefault();
++      e.stopPropagation();
++    } else if (horizontal) {
++      e.stopPropagation();
++    }
++    var distance = e.shiftKey ? -1 : 1;
      setContext(function (draftCtx) {
-       if (context.luckysheetCellUpdate.length > 0) {
-         switch (key) {
-+          case "Tab":
-           case "Enter":
-             {
-+              if (e.nativeEvent.isComposing || (key === "Tab" && (e.altKey || e.ctrlKey || e.metaKey))) break;
-               var lastCellUpdate = ___default['default'].clone(draftCtx.luckysheetCellUpdate);
-               core.updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
-+              if (draftCtx.warnDialog != null) {
-+                e.preventDefault();
-+                e.stopPropagation();
-+                break;
-+              }
-               draftCtx.luckysheet_select_save = [{
-                 row: [lastCellUpdate[0], lastCellUpdate[0]],
-                 column: [lastCellUpdate[1], lastCellUpdate[1]],
-                 row_focus: lastCellUpdate[0],
-                 column_focus: lastCellUpdate[1]
-               }];
+-      if (context.luckysheetCellUpdate.length > 0) {
+-        switch (key) {
+-          case "Enter":
+-            {
+-              var lastCellUpdate = ___default['default'].clone(draftCtx.luckysheetCellUpdate);
+-              core.updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
+-              draftCtx.luckysheet_select_save = [{
+-                row: [lastCellUpdate[0], lastCellUpdate[0]],
+-                column: [lastCellUpdate[1], lastCellUpdate[1]],
+-                row_focus: lastCellUpdate[0],
+-                column_focus: lastCellUpdate[1]
+-              }];
 -              core.moveHighlightCell(draftCtx, "down", 1, "rangeOfSelect");
-+              core.moveHighlightCell(draftCtx, key === "Tab" ? "right" : "down", e.shiftKey ? -1 : 1, "rangeOfSelect");
-               e.preventDefault();
-               e.stopPropagation();
-+              queueMicrotask(function () {
-+                var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
-+                if (grid) grid.focus({ preventScroll: true });
-+              });
-               break;
-             }
-           case "Escape":
-@@ -7371,4 +7582,5 @@ var Menu = function Menu(_ref) {
+-              e.preventDefault();
+-              e.stopPropagation();
+-              break;
+-            }
+-          case "Escape":
+-            {
+-              core.cancelNormalSelected(draftCtx);
+-              core.moveHighlightCell(draftCtx, "down", 0, "rangeOfSelect");
+-              e.preventDefault();
+-              e.stopPropagation();
+-              break;
+-            }
+-          case "ArrowLeft":
+-            {
+-              core.rangeHightlightselected(draftCtx, refs.fxInput.current);
+-              break;
+-            }
+-          case "ArrowRight":
+-            {
+-              core.rangeHightlightselected(draftCtx, refs.fxInput.current);
+-              break;
+-            }
+-        }
++      if (commit) {
++        var row = draftCtx.luckysheetCellUpdate[0];
++        var column = draftCtx.luckysheetCellUpdate[1];
++        core.updateCell(draftCtx, row, column, refs.fxInput.current);
++        if (draftCtx.warnDialog != null) return;
++        draftCtx.luckysheet_select_save = [{
++          row: [row, row],
++          column: [column, column],
++          row_focus: row,
++          column_focus: column
++        }];
++        core.moveHighlightCell(draftCtx, tab ? "right" : "down", distance, "rangeOfSelect");
++        queueMicrotask(function () {
++          var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
++          if (grid) grid.focus({ preventScroll: true });
++        });
++      } else if (cancel) {
++        core.cancelNormalSelected(draftCtx);
++        core.moveHighlightCell(draftCtx, "down", 0, "rangeOfSelect");
++      } else if (editing && horizontal) {
++        core.rangeHightlightselected(draftCtx, refs.fxInput.current);
+       }
+     });
+   }, [context.allowEdit, context.luckysheetCellUpdate.length, refs.fxInput, setContext]);
+@@ -7371,4 +7569,5 @@ var Menu = function Menu(_ref) {
  var Menu = function Menu(_ref) {
 +  var disabled = _ref.disabled;
    var _onClick = _ref.onClick,
      _onMouseLeave = _ref.onMouseLeave,
      _onMouseEnter = _ref.onMouseEnter,
-@@ -7383,7 +7595,17 @@ var Menu = function Menu(_ref) {
+@@ -7383,7 +7582,17 @@ var Menu = function Menu(_ref) {
    return /*#__PURE__*/React__default['default'].createElement("div", {
      ref: containerRef,
      className: "luckysheet-cols-menuitem luckysheet-mousedown-cancel",
@@ -1512,7 +1612,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
        return _onClick === null || _onClick === void 0 ? void 0 : _onClick(e, containerRef.current);
      },
      onMouseLeave: function onMouseLeave(e) {
-@@ -7392,7 +7614,7 @@ var Menu = function Menu(_ref) {
+@@ -7392,7 +7601,7 @@ var Menu = function Menu(_ref) {
      onMouseEnter: function onMouseEnter(e) {
        return _onMouseEnter === null || _onMouseEnter === void 0 ? void 0 : _onMouseEnter(e, containerRef.current);
      },
@@ -1521,7 +1621,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
    }, /*#__PURE__*/React__default['default'].createElement("div", {
      className: "luckysheet-cols-menuitem-content luckysheet-mousedown-cancel"
    }, children));
-@@ -7530,6 +7752,20 @@ var ContextMenu = function ContextMenu() {
+@@ -7530,6 +7739,20 @@ var ContextMenu = function ContextMenu() {
      generalDialog = _locale.generalDialog,
      info = _locale.info;
    var getMenuElement = React.useCallback(function (name, i) {
@@ -1542,7 +1642,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
      var _context$luckysheet_s;
      var selection = (_context$luckysheet_s = context.luckysheet_select_save) === null || _context$luckysheet_s === void 0 ? void 0 : _context$luckysheet_s[0];
      if (name === "|") {
-@@ -8019,7 +8255,7 @@ var ContextMenu = function ContextMenu() {
+@@ -8019,7 +8242,7 @@ var ContextMenu = function ContextMenu() {
        }, rightclick.link);
      }
      return null;
@@ -1551,7 +1651,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
    React.useLayoutEffect(function () {
      var _refs$workbookContain;
      if (!containerRef.current) {
-@@ -11192,6 +11428,10 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -11192,6 +11415,10 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
      });
    }, [context.currentSheetId, context.luckysheetfile.length, originalData, mergedSettings.defaultRowHeight, mergedSettings.defaultColWidth, mergedSettings.column, mergedSettings.row, mergedSettings.defaultFontSize, mergedSettings.devicePixelRatio, mergedSettings.lang, mergedSettings.allowEdit, mergedSettings.hooks, mergedSettings.generateSheetId, setContextWithProduce, initSheetData, mergedSettings.rowHeaderWidth, mergedSettings.columnHeaderHeight, mergedSettings.addRows, mergedSettings.currency]);
    var onKeyDown = React.useCallback(function (e) {
@@ -1562,7 +1662,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
      var nativeEvent = e.nativeEvent;
      if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
        if (e.shiftKey) {
-@@ -11211,7 +11451,7 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -11211,7 +11438,7 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
      setContextWithProduce(function (draftCtx) {
        core.handleGlobalKeyDown(draftCtx, cellInput.current, fxInput.current, nativeEvent, globalCache.current, handleUndo, handleRedo, canvas.current.getContext("2d"));
      });
@@ -1571,7 +1671,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..22c2e0ae9169aac4ea3322e9e260b600
    var onPaste = React.useCallback(function (e) {
      var _document$activeEleme;
      if (cellInput.current === document.activeElement || ((_document$activeEleme = document.activeElement) === null || _document$activeEleme === void 0 ? void 0 : _document$activeEleme.className) === "fortune-sheet-overlay") {
-@@ -11219,10 +11459,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -11219,10 +11446,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
        if (!clipboardData) {
          clipboardData = window.clipboardData;
        }

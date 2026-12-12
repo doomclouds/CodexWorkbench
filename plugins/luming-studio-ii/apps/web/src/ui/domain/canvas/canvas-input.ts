@@ -22,9 +22,8 @@ import {
   wheelZoomFactor,
 } from './canvas-events.js';
 import type { CanvasFrame, CanvasFrameController } from './canvas-frame.js';
-import { changeGeometry, gestureFrame } from './canvas-gesture-frame.js';
+import { gestureFrame } from './canvas-gesture-frame.js';
 import type { PointerAction, PointerSession } from './canvas-gesture-frame.js';
-import { editableTarget, isCurrentEdit } from './canvas-model.js';
 import { useObjectNavigation } from './canvas-object-navigation.js';
 import { connectionHandleBends } from './connectors/handles.js';
 import type {
@@ -42,7 +41,7 @@ import type {
 } from './contracts.js';
 import { previewTransform, type ResizeHandle, type TransformGesture } from './gestures/index.js';
 import { maxInkSamples } from './ink/geometry.js';
-import { projectObject, queryScene } from './scene/index.js';
+import { changeGeometry, editableTarget, projectObject, queryScene } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
 import {
   canvasHitBounds,
@@ -55,9 +54,12 @@ import {
 import { panViewport, screenToBoard, zoomViewport } from './viewport/index.js';
 import type { CanvasViewportSize } from './viewport/index.js';
 
-type PointerSample = Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId'> &
-  Partial<Pick<PointerEvent, 'target'>>;
-type TargetSample = Pick<ReactMouseEvent, 'clientX' | 'clientY' | 'target'>;
+function pointerStart(container: HTMLDivElement, event: ReactPointerEvent<HTMLElement>) {
+  const origin = containerOrigin(container);
+  return { container, event, origin, screen: relativePoint(event, origin) };
+}
+
+type PointerStart = ReturnType<typeof pointerStart>;
 type TransformHandle = ResizeHandle | 'rotate';
 type EditChanges = ReadonlyMap<string, CanvasObjectChange>;
 
@@ -168,6 +170,7 @@ export function useCanvasInput({
   } = props;
   const canDraw = props.canDraw ?? canEdit;
   const { read, update, draw } = frame;
+  const projection = { index, pending, registry, size };
   const key = typeof tool === 'string' ? tool : 'place:' + tool.requestId;
   const [activation, setActivation] = useState({ key, completed: false });
   const settled = useRef<typeof activation | undefined>(undefined);
@@ -208,12 +211,12 @@ export function useCanvasInput({
     return viewId + ':' + instanceId + ':' + nextInteraction.current;
   }
 
-  function captureOwner(container: HTMLDivElement, sample: PointerSample, action: PointerAction) {
+  function captureOwner({ container, event }: PointerStart, action: PointerAction) {
     if (action.kind !== 'transform' || action.transform.kind !== 'move') {
       return container;
     }
 
-    const { target } = sample;
+    const { target } = event;
     const ElementType = container.ownerDocument.defaultView?.Element;
     if (!ElementType || !(target instanceof ElementType)) {
       return container;
@@ -226,23 +229,23 @@ export function useCanvasInput({
     return extension?.capturePointerTargetOnBodyDrag ? target : container;
   }
 
-  function begin(
-    container: HTMLDivElement,
-    sample: PointerSample,
-    origin: CanvasPoint,
-    action: PointerAction,
-  ) {
-    const captureTarget = captureOwner(container, sample, action);
+  function begin(press: PointerStart, action: PointerAction) {
+    const captureTarget = captureOwner(press, action);
+    const {
+      event: { pointerId },
+      origin,
+      screen,
+    } = press;
     active.current = {
-      pointerId: sample.pointerId,
+      pointerId,
       captureTarget,
       origin,
-      start: relativePoint(sample, origin),
+      start: screen,
       viewport: read().viewport,
       tool: currentTool(),
       action,
     };
-    captureTarget.setPointerCapture?.(sample.pointerId);
+    captureTarget.setPointerCapture?.(pointerId);
     objectNavigation.stop();
     setPointerAction(action.kind);
   }
@@ -302,9 +305,8 @@ export function useCanvasInput({
           kind,
           targets.map(({ id }) => id),
         ) &&
-        isCurrentEdit(index, pending, targets) &&
-        targets.every(({ id }) => {
-          const object = index.get(id);
+        targets.every((change) => {
+          const object = editableTarget(index, pending, change.id, change);
 
           return object && transformAllowed(object.kind, kind);
         })
@@ -374,9 +376,7 @@ export function useCanvasInput({
   }
 
   function beginTransform(
-    container: HTMLDivElement,
-    sample: ReactPointerEvent<HTMLElement>,
-    origin: CanvasPoint,
+    press: PointerStart,
     kind: TransformGesture['kind'],
     ids: readonly string[],
     handle?: ResizeHandle,
@@ -385,44 +385,35 @@ export function useCanvasInput({
       return;
     }
 
-    const duplicate = kind === 'move' && sample.altKey;
+    const duplicate = kind === 'move' && press.event.altKey;
     const targets = transformTargets(kind, ids, duplicate);
     if (targets.length === 0 || (kind !== 'move' && targets.length !== ids.length)) {
       return;
     }
 
-    const start = screenToBoard(relativePoint(sample, origin), read().viewport);
-    begin(container, sample, origin, {
+    const start = screenToBoard(press.screen, read().viewport);
+    begin(press, {
       kind: 'transform',
       duplicate,
       transform: { kind, interactionId: interactionId(), start, targets, handle },
     });
   }
 
-  function objectAt(
-    event: TargetSample,
-    container: HTMLDivElement,
-    origin: CanvasPoint,
-    target = event.target,
-  ) {
-    const title = canvasLabelId(target, container);
+  function objectAt(event: ReactMouseEvent<HTMLDivElement>, screen: CanvasPoint) {
+    const title = canvasLabelId(event.target, event.currentTarget);
     if (title && index.get(title)) {
       return title;
     }
 
     const { viewport } = read();
-    const point = screenToBoard(relativePoint(event, origin), viewport);
+    const point = screenToBoard(screen, viewport);
     const hits = queryScene(index, canvasHitBounds(point, viewport.zoom), pending);
 
     return hitTest(hits, point, viewport.zoom);
   }
 
-  function beginSelection(
-    container: HTMLDivElement,
-    event: ReactPointerEvent<HTMLDivElement>,
-    origin: CanvasPoint,
-    id: string | undefined,
-  ) {
+  function beginSelection(press: PointerStart, id: string | undefined) {
+    const { event } = press;
     const toggle = event.shiftKey || event.ctrlKey || event.metaKey;
     if (!id) {
       const seed = toggle ? selection : [];
@@ -430,7 +421,7 @@ export function useCanvasInput({
         onSelectionChange(seed);
       }
 
-      begin(container, event, origin, { kind: 'marquee', selection: seed });
+      begin(press, { kind: 'marquee', selection: seed });
       return;
     }
 
@@ -441,40 +432,26 @@ export function useCanvasInput({
     }
     const shiftAdded = event.shiftKey && !selection.includes(id);
     if ((!toggle || shiftAdded) && editableTarget(index, pending, id)) {
-      beginTransform(container, event, origin, 'move', selected);
+      beginTransform(press, 'move', selected);
     }
   }
 
-  function beginTool(
-    container: HTMLDivElement,
-    event: ReactPointerEvent<HTMLDivElement>,
-    origin: CanvasPoint,
-    chosenTool: Exclude<CanvasTool, 'select' | 'pan'>,
-  ) {
+  function beginTool(press: PointerStart, chosenTool: Exclude<CanvasTool, 'select' | 'pan'>) {
     const { viewport } = read();
-    const start = screenToBoard(relativePoint(event, origin), viewport);
+    const start = screenToBoard(press.screen, viewport);
     const id = interactionId();
     if (chosenTool === 'pen') {
-      begin(container, event, origin, {
-        kind: 'ink',
-        interactionId: id,
-        samples: [start],
-        style: penStyle,
-      });
+      begin(press, { kind: 'ink', interactionId: id, samples: [start], style: penStyle });
     } else if (chosenTool === 'connector') {
-      const { endpoint } = connectionTarget(start, viewport.zoom, { index, pending, registry });
-      begin(container, event, origin, {
+      const { endpoint } = connectionTarget(start, viewport.zoom, projection);
+      begin(press, {
         kind: 'create-connection',
         interactionId: id,
         start: endpoint,
         style: penStyle,
       });
     } else if (registry.get(chosenTool.object.kind)) {
-      begin(container, event, origin, {
-        kind: 'place',
-        interactionId: id,
-        placement: chosenTool.object,
-      });
+      begin(press, { kind: 'place', interactionId: id, placement: chosenTool.object });
     }
   }
 
@@ -496,12 +473,12 @@ export function useCanvasInput({
       return;
     }
 
-    const origin = containerOrigin(container);
+    const press = pointerStart(container, event);
     const chosenTool = currentTool();
     const nativeTarget = canvasNativeId(target, container);
     const pan = wantsPan(event.button) || Boolean(props.presentation && !nativeTarget);
     const selecting = chosenTool === 'select' && !pan;
-    const id = selecting ? objectAt(event, container, origin, target) : undefined;
+    const id = selecting ? objectAt(event, press.screen) : undefined;
     const native = selecting ? nativeTarget : undefined;
     const surface = canvasDragSurface(target, container);
     if (native && native === id && nativePointer(native, surface)) {
@@ -515,11 +492,11 @@ export function useCanvasInput({
     event.preventDefault();
     container.focus({ preventScroll: true });
     if (pan || chosenTool === 'pan') {
-      begin(container, event, origin, { kind: 'pan' });
+      begin(press, { kind: 'pan' });
     } else if (chosenTool === 'select') {
-      beginSelection(container, event, origin, id);
+      beginSelection(press, id);
     } else {
-      beginTool(container, event, origin, chosenTool);
+      beginTool(press, chosenTool);
     }
   }
 
@@ -551,10 +528,10 @@ export function useCanvasInput({
       return;
     }
 
-    const origin = containerOrigin(container);
-    const id = objectAt(event, container, origin);
+    const screen = relativePoint(event, containerOrigin(container));
+    const id = objectAt(event, screen);
     const native = canvasNativeId(target, container);
-    const point = screenToBoard(relativePoint(event, origin), read().viewport);
+    const point = screenToBoard(screen, read().viewport);
     if (!id) {
       const placement = props.blankDoubleClickPlacement;
       const placeable = placement && canEdit && !props.presentation;
@@ -595,7 +572,7 @@ export function useCanvasInput({
     }
 
     event.preventDefault();
-    const id = objectAt(event, container, containerOrigin(container), target);
+    const id = objectAt(event, relativePoint(event, containerOrigin(container)));
     const hit = id ? [id] : [];
     const ids = id && selection.includes(id) ? selection : hit;
     props.onContextMenu({ x: event.clientX, y: event.clientY }, ids);
@@ -623,11 +600,11 @@ export function useCanvasInput({
       return;
     }
 
-    const origin = containerOrigin(container);
+    const press = pointerStart(container, event);
     if (handle === 'rotate') {
-      beginTransform(container, event, origin, 'rotate', selection);
+      beginTransform(press, 'rotate', selection);
     } else {
-      beginTransform(container, event, origin, 'resize', selection, handle);
+      beginTransform(press, 'resize', selection, handle);
     }
   }
 
@@ -643,7 +620,7 @@ export function useCanvasInput({
       return;
     }
 
-    begin(container, event, containerOrigin(container), {
+    begin(pointerStart(container, event), {
       kind: 'create-connection',
       interactionId: interactionId(),
       start,
@@ -669,7 +646,7 @@ export function useCanvasInput({
       return;
     }
 
-    begin(container, event, containerOrigin(container), {
+    begin(pointerStart(container, event), {
       kind: 'edit-connection',
       interactionId: interactionId(),
       target,
@@ -719,8 +696,7 @@ export function useCanvasInput({
       recordInk(action, point, viewport.zoom, event.shiftKey, final);
     }
 
-    const resolve = () =>
-      gestureFrame(session, screen, modifiers, { index, pending, registry, size }, final);
+    const resolve = () => gestureFrame(session, screen, modifiers, projection, final);
 
     if (final || (action.kind === 'ink' && action.samples.length >= maxInkSamples)) {
       complete(session, resolve());
@@ -793,11 +769,7 @@ export function useCanvasInput({
     const { viewport } = read();
     draw(() => {
       const point = screenToBoard(screen, viewport);
-      const { ports, activePort } = connectionTarget(point, viewport.zoom, {
-        index,
-        pending,
-        registry,
-      });
+      const { ports, activePort } = connectionTarget(point, viewport.zoom, projection);
 
       return { viewport, ports, activePort };
     });

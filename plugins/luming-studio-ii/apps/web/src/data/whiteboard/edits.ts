@@ -15,16 +15,15 @@ import { writeContent } from './protocol/edit-content.js';
 import { writeGeometry } from './protocol/edit-geometry.js';
 import { readBoardEditReceipt } from './protocol/edit-receipt.js';
 
-const confirmedPayloadKinds = {
-  document: 'document',
-  todo: 'todo',
-  text: 'text',
-  table: 'table',
-  svgSource: 'svg',
-  sticker: 'sticker',
-  crop: 'image',
-  link: 'link',
-} as const satisfies Record<EditObjectContentOperation['kind'], WhiteboardPayloadBody['kind']>;
+function confirmedPayloadKind(
+  kind: EditObjectContentOperation['kind'],
+): WhiteboardPayloadBody['kind'] {
+  if (kind === 'svgSource') {
+    return 'svg';
+  }
+
+  return kind === 'crop' ? 'image' : kind;
+}
 
 function confirmCreated(receipt: BoardEditReceipt, ids: readonly string[]): void {
   if (receipt.kind !== 'applied') {
@@ -78,7 +77,7 @@ function confirmContent(
 export function createWhiteboardEditService(
   post: WhiteboardPost,
   resolveArchiveAsset: (source: string) => string = (source) => source,
-): WhiteboardEditService {
+): Required<WhiteboardEditService> {
   const request = createRequest(post);
   const {
     editBoardGeometry,
@@ -138,7 +137,7 @@ export function createWhiteboardEditService(
         signal,
       );
       const receipt = readReceipt(response, boardId, commandId);
-      confirmContent(receipt, objectId, confirmedPayloadKinds[edit.kind]);
+      confirmContent(receipt, objectId, confirmedPayloadKind(edit.kind));
 
       return receipt;
     },

@@ -8,12 +8,4 @@ export {
   type StagedArchiveAsset,
   type StagedCurrentArchive,
 } from './current-archive.js';
-export {
-  MAX_ARCHIVE_BYTES,
-  MAX_ARCHIVE_ENTRIES,
-  MAX_EXPANDED_BYTES,
-  ZipExtractionError,
-  extractZip,
-  type ExtractedZipEntry,
-  type ZipEntryLimit,
-} from './zip-reader.js';
+export { extractZipAfterManifest, type ExtractedZipEntry } from './zip-reader.js';

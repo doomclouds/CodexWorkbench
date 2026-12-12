@@ -8,8 +8,6 @@ import {
 import { DocumentError, type DocumentChange, type DocumentPlacement } from '../domain/index.js';
 import type { DocumentRepository, DocumentRevision } from '../ports/index.js';
 
-export type { DocumentChange } from '../domain/index.js';
-
 export function isDocumentError(error: unknown): error is DocumentError {
   return error instanceof DocumentError;
 }

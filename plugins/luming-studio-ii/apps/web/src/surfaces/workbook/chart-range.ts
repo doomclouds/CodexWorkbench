@@ -7,18 +7,61 @@ const cellAddress = /^\$?([A-Z]{1,2})\$?([1-9]\d{0,4})$/iu;
 const columnLimit = 128;
 const rowLimit = 10_001;
 
+function columnNumber(letters: string) {
+  return (
+    Array.from(letters).reduce((column, letter) => column * 26 + letter.charCodeAt(0) - 64, 0) - 1
+  );
+}
+
+function columnName(column: number): string {
+  const ordinal = Math.floor(column / 26) - 1;
+  const suffix = String.fromCharCode(65 + (column % 26));
+  return ordinal < 0 ? suffix : columnName(ordinal) + suffix;
+}
+
+function parseCoordinate(coordinate: string) {
+  const match = /^\$?([A-Z]+)\$?([1-9]\d*)$/u.exec(coordinate);
+  if (match) {
+    return { row: Number(match[2]) - 1, column: columnNumber(match[1] ?? '') };
+  }
+}
+
+export function parseSelection(value: string): ChartRange | undefined {
+  const [start, end, invalid] = value.trim().toUpperCase().split(':');
+  const first = parseCoordinate(start ?? '');
+  const last = parseCoordinate(end ?? start ?? '');
+  if (!first || !last || invalid !== undefined) {
+    return;
+  }
+
+  return orderedRange(first, last);
+}
+
+function orderedRange(first: ChartPosition, last: ChartPosition) {
+  return {
+    startRow: Math.min(first.row, last.row),
+    endRow: Math.max(first.row, last.row),
+    startColumn: Math.min(first.column, last.column),
+    endColumn: Math.max(first.column, last.column),
+  };
+}
+
 export function chartCellAddress({ row, column }: ChartPosition): string {
-  const first = Math.floor(column / 26);
-  const prefix = first > 0 ? String.fromCharCode(64 + first) : '';
-  return prefix + String.fromCharCode(65 + (column % 26)) + String(row + 1);
+  return columnName(column) + String(row + 1);
 }
 
 export function chartRangeAddress(range: ChartRange): string {
-  return (
-    chartCellAddress({ row: range.startRow, column: range.startColumn }) +
-    ':' +
-    chartCellAddress({ row: range.endRow, column: range.endColumn })
-  );
+  const start = chartCellAddress({ row: range.startRow, column: range.startColumn });
+  const end = chartCellAddress({ row: range.endRow, column: range.endColumn });
+  return start + ':' + end;
+}
+
+export function selectionAddress(range: ChartRange): string {
+  if (range.startRow === range.endRow && range.startColumn === range.endColumn) {
+    return chartCellAddress({ row: range.startRow, column: range.startColumn });
+  }
+
+  return chartRangeAddress(range);
 }
 
 export function parseChartCell(address: string): ChartPosition | undefined {
@@ -28,9 +71,7 @@ export function parseChartCell(address: string): ChartPosition | undefined {
   }
 
   const row = Number(digits) - 1;
-  const upper = letters.toUpperCase();
-  const first = upper.charCodeAt(0) - 65;
-  const column = upper.length === 1 ? first : (first + 1) * 26 + upper.charCodeAt(1) - 65;
+  const column = columnNumber(letters.toUpperCase());
 
   return column < columnLimit && row < rowLimit ? { row, column } : undefined;
 }
@@ -59,12 +100,7 @@ export function parseChartRange(address: string): ChartRange | undefined {
     return undefined;
   }
 
-  const range = {
-    startRow: Math.min(first.row, last.row),
-    endRow: Math.max(first.row, last.row),
-    startColumn: Math.min(first.column, last.column),
-    endColumn: Math.max(first.column, last.column),
-  };
+  const range = orderedRange(first, last);
 
   return isChartRange(range) ? range : undefined;
 }

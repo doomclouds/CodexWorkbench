@@ -43,7 +43,13 @@ import type {
   StoredCatalogReceipt,
   WorkPlacement,
 } from '../../../modules/catalog/ports/index.js';
-import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
+import {
+  readOperation,
+  commitChange,
+  type SqliteConnection,
+  type SqliteDatabase,
+  type SqliteRow,
+} from '../../platform/index.js';
 import { registerBoard } from '../board-registration/index.js';
 import { duplicateBoard } from './duplicate-board.js';
 import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
@@ -939,29 +945,20 @@ export function createCatalogRepository(
       },
       onChanged,
     ),
-    listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
-    resolveProject: (actor, request) => database.read((db) => resolveProject(db, actor, request)),
-    syncProject: (actor, ref) => {
-      const { project, changed } = database.write((db) => syncProject(db, actor, ref));
-      if (changed) {
-        onChanged?.();
-      }
-      return project;
-    },
+    listProjects: readOperation(database, listProjects),
+    resolveProject: readOperation(database, resolveProject),
+    syncProject: (actor, ref) =>
+      commitChange(database, onChanged, (db) => syncProject(db, actor, ref)),
     managePurpose: (actor, request) => {
       if (request.action === 'list' || request.action === 'preview_retire') {
         return database.read((db) => managePurpose(db, actor, request).result);
       }
 
-      const { result, changed } = database.write((db) => managePurpose(db, actor, request));
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
+      return commitChange(database, onChanged, (db) => managePurpose(db, actor, request));
     },
     listBoards: (lookup) =>
       database.read((connection) => listBoardPage(connection, lookup, false, (board) => board)),
-    listFolder: (lookup) => database.read((connection) => listFolder(connection, lookup)),
+    listFolder: readOperation(database, listFolder),
     listTrashedBoards: (lookup) =>
       database.read((connection) =>
         listBoardPage(connection, lookup, true, (board, row) => ({
@@ -969,14 +966,12 @@ export function createCatalogRepository(
           trashedAtMillis: readUnsigned(row.trashed_at_millis, 'trashed_at_millis'),
         })),
       ),
-    listWorks: (lookup) => database.read((connection) => listWorks(connection, lookup)),
-    listWorkTags: (lookup) => database.read((connection) => listWorkTags(connection, lookup)),
-    readThumbnail: (lookup, cached) =>
-      database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
+    listWorks: readOperation(database, listWorks),
+    listWorkTags: readOperation(database, listWorkTags),
+    readThumbnail: readOperation(database, readCatalogThumbnail),
     getReceipt: (actorId, commandId) =>
       database.read((connection) => getReceipt(connection, actorId, commandId)?.receipt),
-    readPreferences: (actorId) =>
-      database.read((connection) => readWorkbenchPreferences(connection, actorId)),
+    readPreferences: readOperation(database, readWorkbenchPreferences),
     updatePreferences: (actorId, changes) =>
       database.write((connection) => updateWorkbenchPreferences(connection, actorId, changes)),
     write: (work) => {

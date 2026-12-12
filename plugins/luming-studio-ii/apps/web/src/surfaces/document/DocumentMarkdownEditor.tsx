@@ -88,6 +88,13 @@ export default function DocumentMarkdownEditor({
     replacing.current = false;
   }, [editor, markdown]);
 
+  function command(apply: () => void) {
+    return () => {
+      apply();
+      editor.focus();
+    };
+  }
+
   return (
     <BlockNoteView
       className="document-rich-text"
@@ -100,22 +107,10 @@ export default function DocumentMarkdownEditor({
       formattingToolbar={false}
       onFocusCapture={() =>
         onFormatting({
-          undo: () => {
-            editor.undo();
-            editor.focus();
-          },
-          redo: () => {
-            editor.redo();
-            editor.focus();
-          },
-          bold: () => {
-            editor.toggleStyles({ bold: true });
-            editor.focus();
-          },
-          italic: () => {
-            editor.toggleStyles({ italic: true });
-            editor.focus();
-          },
+          undo: command(() => editor.undo()),
+          redo: command(() => editor.redo()),
+          bold: command(() => editor.toggleStyles({ bold: true })),
+          italic: command(() => editor.toggleStyles({ italic: true })),
         })
       }
       onChange={() => {

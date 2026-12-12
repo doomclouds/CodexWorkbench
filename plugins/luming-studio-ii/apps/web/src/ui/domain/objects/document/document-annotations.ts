@@ -1,20 +1,11 @@
 import { useEffect, useEffectEvent } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import type { DocumentNoteSource, DocumentObjectProps } from './contracts.js';
+import type { DocumentObjectProps } from './contracts.js';
+import type { useDocumentViewport } from './useDocumentViewport.js';
 
 interface NotePoint {
   readonly x: number;
   readonly y: number;
-}
-
-interface AnnotationOptions {
-  readonly active?: boolean;
-  readonly editing: boolean;
-  readonly interactive: boolean;
-  readonly focused: boolean;
-  readonly onAnnotate: DocumentObjectProps['onAnnotate'];
-  readonly readSelection: () => DocumentNoteSource | undefined;
-  readonly noteForBlock: (id: string, requested?: NotePoint) => DocumentNoteSource | undefined;
 }
 
 function annotationBlock(target: EventTarget | null) {
@@ -28,23 +19,25 @@ export function plainDocumentInput(event: KeyboardEvent | MouseEvent): boolean {
   return ![event.altKey, event.ctrlKey, event.metaKey, event.shiftKey].some(Boolean);
 }
 
-export function useDocumentAnnotations({
-  active,
-  editing,
-  interactive,
-  focused,
-  onAnnotate,
-  readSelection,
-  noteForBlock,
-}: AnnotationOptions) {
-  const enabled = active === true && !editing && Boolean(onAnnotate);
-  const annotateSelection = useEffectEvent(() => {
-    const selection = interactive && readSelection();
+export function useDocumentAnnotations(
+  { annotationActive, interactive = true, focusedReading, onAnnotate }: DocumentObjectProps,
+  { readSelection, noteForBlock }: ReturnType<typeof useDocumentViewport>,
+  editing: boolean,
+) {
+  const enabled = annotationActive === true && !editing && Boolean(onAnnotate);
+
+  function annotate() {
+    const selection = readSelection();
     if (selection) {
       onAnnotate?.(selection);
     }
-  });
+  }
 
+  const annotateSelection = useEffectEvent(() => {
+    if (interactive) {
+      annotate();
+    }
+  });
   useEffect(() => {
     if (enabled) {
       annotateSelection();
@@ -91,7 +84,8 @@ export function useDocumentAnnotations({
   return {
     enabled,
     allowReadBody: interactive || enabled,
-    useNativeSurface: focused || enabled,
+    useNativeSurface: focusedReading || enabled,
+    onAnnotate: onAnnotate ? annotate : undefined,
     handleAnnotationClick,
     handleAnnotationKey,
   };

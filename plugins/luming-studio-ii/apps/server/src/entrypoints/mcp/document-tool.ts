@@ -14,7 +14,12 @@ import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { hostReference } from './catalog/project.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  dataTool,
+  parseOperation,
+  type ModelToolOptions,
+} from './model-tool.js';
 
 const methods = DocumentService.method;
 const inputBlock = z.looseObject({ id: artifactIdentifier });
@@ -109,18 +114,12 @@ function parseSavedContent(json: string) {
   }
 }
 
-export async function readDocumentSnapshot(
-  input: SnapshotTarget,
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+export async function readDocumentSnapshot(input: SnapshotTarget, client: ModelRequest) {
   const revision = modelVersion(input.revision);
-  const { document } = await callModelRpc(
-    options,
-    methods.readDocument,
-    { documentId: input.documentId, revision },
-    signal,
-  );
+  const { document } = await client.rpc(methods.readDocument, {
+    documentId: input.documentId,
+    revision,
+  });
 
   if (!document) {
     throw new BridgeError('NOT_FOUND', '找不到指定文档或保存版次。');
@@ -147,18 +146,13 @@ function getBlocks(content: DocumentContent, blockIds: readonly string[]) {
   }
 }
 
-async function readDocument(input: ReadInput, options: ModelToolOptions, signal: AbortSignal) {
+async function readDocument(input: ReadInput, client: ModelRequest) {
   if (input.action === 'versions') {
-    const { revisions, nextBeforeRevision } = await callModelRpc(
-      options,
-      methods.listDocumentRevisions,
-      {
-        documentId: input.documentId,
-        beforeRevision: modelVersion(input.beforeRevision),
-        pageSize: input.pageSize ?? 10,
-      },
-      signal,
-    );
+    const { revisions, nextBeforeRevision } = await client.rpc(methods.listDocumentRevisions, {
+      documentId: input.documentId,
+      beforeRevision: modelVersion(input.beforeRevision),
+      pageSize: input.pageSize ?? 10,
+    });
 
     return {
       documentId: input.documentId,
@@ -170,7 +164,7 @@ async function readDocument(input: ReadInput, options: ModelToolOptions, signal:
     };
   }
 
-  const { metadata: entry, content } = await readDocumentSnapshot(input, options, signal);
+  const { metadata: entry, content } = await readDocumentSnapshot(input, client);
   if (input.action === 'blocks') {
     return { ...entry, blocks: getBlocks(content, input.blockIds) };
   }
@@ -198,16 +192,18 @@ function inputContent(blocks: unknown) {
   }
 }
 
-async function writeDocument(input: WriteInput, options: ModelToolOptions, signal: AbortSignal) {
+async function writeDocument(input: WriteInput, client: ModelRequest) {
   if (input.action === 'create') {
     const { commandId, title, folderId, projectId, hostRef } = input;
     const content = inputContent(input.blocks ?? []);
-    const { document } = await callModelRpc(
-      options,
-      methods.createDocument,
-      { commandId, title, folderId, projectId, hostRef, blocksJson: JSON.stringify(content) },
-      signal,
-    );
+    const { document } = await client.rpc(methods.createDocument, {
+      commandId,
+      title,
+      folderId,
+      projectId,
+      hostRef,
+      blocksJson: JSON.stringify(content),
+    });
 
     return metadata(document);
   }
@@ -215,19 +211,14 @@ async function writeDocument(input: WriteInput, options: ModelToolOptions, signa
   const { documentId, commandId, expectedRevision } = input;
   const content =
     input.action === 'replace_blocks'
-      ? await replaceBlocks(documentId, expectedRevision, input.blocks, options, signal)
+      ? await replaceBlocks(documentId, expectedRevision, input.blocks, client)
       : inputContent(input.blocks);
-  const { document } = await callModelRpc(
-    options,
-    methods.updateDocument,
-    {
-      documentId,
-      commandId,
-      expectedRevision: modelVersion(expectedRevision),
-      blocksJson: JSON.stringify(content),
-    },
-    signal,
-  );
+  const { document } = await client.rpc(methods.updateDocument, {
+    documentId,
+    commandId,
+    expectedRevision: modelVersion(expectedRevision),
+    blocksJson: JSON.stringify(content),
+  });
 
   return metadata(document);
 }
@@ -236,10 +227,9 @@ async function replaceBlocks(
   documentId: string,
   revision: SnapshotTarget['revision'],
   replacement: readonly InputBlock[],
-  options: ModelToolOptions,
-  signal: AbortSignal,
+  client: ModelRequest,
 ) {
-  const { content } = await readDocumentSnapshot({ documentId, revision }, options, signal);
+  const { content } = await readDocumentSnapshot({ documentId, revision }, client);
   const entries = new Map(replacement.map((block) => [block.id, block]));
   if (entries.size !== replacement.length) {
     throw invalidArgument('同一正文块 ID 只可替换一次。');
@@ -260,13 +250,13 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    dataTool(options, async (input, signal) => {
+    dataTool(options, async (input, client) => {
       const request = parseOperation(
         readOperations,
         input,
         '请按文档读取方式提供 ID、保存版次或正文块。',
       );
-      const data = await readDocument(request, options, signal);
+      const data = await readDocument(request, client);
       const structuredContent = { ok: true, data };
       if (
         request.action !== 'svg' &&
@@ -287,14 +277,14 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, signal) => {
+    dataTool(options, (input, client) => {
       const request = parseOperation(
         writeOperations,
         input,
         '请按文档写入方式提供参数；保存需要正文块和预期保存版次。',
       );
 
-      return writeDocument(request, options, signal);
+      return writeDocument(request, client);
     }),
   );
 }

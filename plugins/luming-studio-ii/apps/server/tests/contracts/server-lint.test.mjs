@@ -703,7 +703,7 @@ const permitted = [
   ],
   [
     'tests/integration/archives-platform/zip-reader.test.ts',
-    "import { extractZip } from '../../../src/infrastructure/platform/archives/index.js';",
+    "import { extractZipAfterManifest } from '../../../src/infrastructure/platform/archives/index.js';",
   ],
   ['tests/unit/archives.test.ts', "import { inspect } from '@archives/domain/index.js';"],
   [
@@ -1822,12 +1822,12 @@ const rejected = [
   [
     'a business integration test bypasses the archive application',
     'tests/integration/archives.test.ts',
-    "import { extractZip } from '../../src/infrastructure/platform/archives/index.js';",
+    "import { extractZipAfterManifest } from '../../src/infrastructure/platform/archives/index.js';",
   ],
   [
     'a platform regression test reaches a private archive file',
     'tests/integration/archives-platform/zip-reader.test.ts',
-    "import { extractZip } from '../../../src/infrastructure/platform/archives/private.js';",
+    "import { extractZipAfterManifest } from '../../../src/infrastructure/platform/archives/private.js';",
   ],
   [
     'a platform regression test reaches an archive application',

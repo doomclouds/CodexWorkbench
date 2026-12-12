@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 import { artifactIdentifier, studioId } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
-import { callModelRpc, dataTool, type ModelToolOptions } from '../model-tool.js';
+import { dataTool, type ModelToolOptions } from '../model-tool.js';
 
 export const folderIdSchema = studioId;
 
@@ -104,7 +104,7 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
           projectId,
           trashed,
         },
-        signal,
+        client,
       ) => {
         if (trashed) {
           const filters = [includeHtmlPages, includeWorkbooks, includeDocuments];
@@ -115,11 +115,9 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
             throw invalidArgument('游标 cursor 和偏移 offset 只能使用其中一个。');
           }
 
-          const { batches, nextOffset, nextCursor } = await callModelRpc(
-            options,
+          const { batches, nextOffset, nextCursor } = await client.rpc(
             BoardCatalogService.method.listDeletedFolders,
             { projectId, pageSize, offset, cursor },
-            signal,
           );
 
           return { batches: batches.map(describeBatch), nextOffset, nextCursor };
@@ -128,8 +126,7 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
           throw invalidArgument('cursor 用于读取文件夹回收批次。普通文件夹列表使用 offset。');
         }
 
-        const { path, items, nextOffset } = await callModelRpc(
-          options,
+        const { path, items, nextOffset } = await client.rpc(
           BoardCatalogService.method.listFolder,
           {
             folderId,
@@ -140,7 +137,6 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
             includeWorkbooks: includeWorkbooks ?? Boolean(projectId),
             includeDocuments: includeDocuments ?? Boolean(projectId),
           },
-          signal,
         );
 
         return { path: path.map(describeFolder), items: items.map(describeItem), nextOffset };

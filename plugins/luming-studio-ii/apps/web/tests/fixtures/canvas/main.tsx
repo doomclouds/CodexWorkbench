@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { Button, Select, ToggleButton, Toolbar } from '../../../src/ui/base/index.js';
+import { Button, Select, Toolbar } from '../../../src/ui/base/index.js';
 import {
   Canvas,
   type CanvasHandle,
@@ -17,6 +17,13 @@ import './style.css';
 const initialViewport: CanvasViewport = { x: 0, y: 0, zoom: 1 };
 const placementOptions = placementPresets.map(({ id, object }) => ({ id, label: object.label }));
 
+const tools = [
+  ['select', '选择'],
+  ['pan', '平移'],
+  ['pen', '画笔'],
+  ['connector', '连线'],
+] as const;
+
 function CanvasFixture() {
   const handle = useRef<CanvasHandle>(null);
   const placementSequence = useRef(0);
@@ -31,8 +38,8 @@ function CanvasFixture() {
   const activeEdit = model.pending[0];
   const lastRejectedId = model.lastRejectedId;
 
-  function handlePlacementToggle(pressed: boolean) {
-    if (!pressed) {
+  function handlePlacementToggle() {
+    if (typeof tool !== 'string') {
       setTool('select');
       return;
     }
@@ -82,29 +89,20 @@ function CanvasFixture() {
 
       <div className="canvas-fixture-actions">
         <Toolbar label="画布工具">
-          <ToggleButton
-            label="选择"
-            pressed={tool === 'select'}
-            onPressedChange={() => setTool('select')}
-          />
-          <ToggleButton
-            label="平移"
-            pressed={tool === 'pan'}
-            onPressedChange={() => setTool('pan')}
-          />
-          <ToggleButton
-            label="画笔"
-            pressed={tool === 'pen'}
-            disabled={readOnly}
-            onPressedChange={() => setTool('pen')}
-          />
-          <ToggleButton
-            label="连线"
-            pressed={tool === 'connector'}
-            disabled={readOnly}
-            onPressedChange={() => setTool('connector')}
-          />
-          <ToggleButton label="只读" pressed={readOnly} onPressedChange={setReadOnly} />
+          {tools.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tool === id}
+              disabled={readOnly && (id === 'pen' || id === 'connector')}
+              onClick={() => setTool(id)}
+            >
+              {label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={readOnly} onClick={() => setReadOnly(!readOnly)}>
+            只读
+          </button>
           <Button label="适配选区" onActivate={handleFitSelection} />
           <Button label="聚焦画布" onActivate={() => handle.current?.focus()} />
         </Toolbar>
@@ -122,12 +120,14 @@ function CanvasFixture() {
             disabled={readOnly || typeof tool !== 'string'}
             onValueChange={setPlacement}
           />
-          <ToggleButton
-            label="放置对象"
-            pressed={typeof tool !== 'string'}
+          <button
+            type="button"
+            aria-pressed={typeof tool !== 'string'}
             disabled={readOnly}
-            onPressedChange={handlePlacementToggle}
-          />
+            onClick={handlePlacementToggle}
+          >
+            放置对象
+          </button>
         </div>
         <Toolbar label="模拟回执">
           <Button label="确认当前" disabled={!activeEdit} onActivate={() => releaseReceipt(true)} />

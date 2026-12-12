@@ -9,7 +9,7 @@ import type {
   TableObjectPaint,
   TableObjectValue,
 } from './contracts.js';
-import { readTable, type TableModel } from './table-model.js';
+import { readTable, sameVector, type TableModel } from './table-model.js';
 import { tableBodyPaint, tableHeaderPaint } from './table-paint.js';
 import { TableObject } from './TableObject.js';
 
@@ -73,10 +73,6 @@ function tableDetail(geometry: CanvasObjectViewProps['geometry'], zoom: number) 
   return 'full';
 }
 
-function sameColumns<T>(base: readonly T[], target: readonly T[] | undefined) {
-  return target?.length === base.length && base.every((value, index) => value === target[index]);
-}
-
 function preserveCellType(next: TableCellValue, old: TableCellValue | undefined): TableCellValue {
   return old !== undefined && String(old ?? '') === next ? old : next;
 }
@@ -87,8 +83,7 @@ function preserveTableScalars(draft: TableObjectDraft, base: TableModel): TableO
     return draft;
   }
 
-  const current = draft.value.data;
-  const { rows, rowIds, columnIds } = current ?? {};
+  const { rows, rowIds, columnIds } = draft.value.data ?? {};
   if (!rows || !rowIds || !columnIds) {
     return draft;
   }
@@ -106,15 +101,14 @@ function preserveTableScalars(draft: TableObjectDraft, base: TableModel): TableO
     });
   });
 
-  return { ...draft, value: { ...draft.value, data: { ...current, rows: cells } } };
+  return { ...draft, value: { ...draft.value, data: { ...draft.value.data, rows: cells } } };
 }
 
 function tableSaveValue(draft: TableObjectDraft) {
   const base = readTable(draft.base);
   const { columnIds, columnWidths } = draft.value.data ?? {};
   const sameWidth = draft.base.width === draft.value.width;
-  const sameLayout =
-    sameColumns(base.columnIds, columnIds) && sameColumns(base.widths, columnWidths);
+  const sameLayout = sameVector(base.columnIds, columnIds) && sameVector(base.widths, columnWidths);
   const value = preserveTableScalars(draft, base);
 
   return sameWidth && sameLayout ? value : { ...value, layoutChanged: true };
@@ -219,16 +213,8 @@ function TableCanvasView({
     return false as const;
   }
 
-  function handleActivityChange({
-    editing,
-    editingCell,
-    dirty,
-    saving,
-    resizing,
-  }: TableObjectActivity) {
-    const localWork = dirty || saving;
-    const interacting = editing || resizing;
-    onRetentionChange?.(localWork || interacting);
+  function handleActivityChange({ editing, editingCell, resizing }: TableObjectActivity) {
+    onRetentionChange?.(editing);
     onEditingChange?.(Boolean(editingCell || resizing));
   }
 

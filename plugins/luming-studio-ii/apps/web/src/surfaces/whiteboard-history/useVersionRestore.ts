@@ -219,7 +219,7 @@ export function useVersionRestore({
   }
 
   return {
-    confirmation,
+    confirmation: canEdit ? confirmation : undefined,
     recovery,
     pending,
     notice,

@@ -15,19 +15,6 @@ import { useAnnotationRange } from './use-annotation-range.js';
 
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
 
-function annotationActions(
-  online: boolean,
-  feedbackEnabled: boolean,
-  onToggleAnnotation: () => void,
-  onAnnotate: () => void,
-) {
-  if (!online || !feedbackEnabled) {
-    return {};
-  }
-
-  return { onToggleAnnotation, onAnnotate };
-}
-
 function feedbackCoordinates(
   viewport: CanvasViewport,
   geometry: CanvasGeometry | undefined,
@@ -154,6 +141,8 @@ export function useWorkspaceAnnotation({
   const [pointAnnotationRequest, setPointAnnotationRequest] =
     useState<BoardFeedbackFrame['pointAnnotationRequest']>();
 
+  const enabled = canComment && feedbackEnabled;
+
   function changeAnnotation(active: boolean) {
     if (active) {
       onActivate();
@@ -243,20 +232,20 @@ export function useWorkspaceAnnotation({
   return {
     active: annotationActive,
     unresolved: unresolvedFeedback,
-    onUnresolvedChange: setUnresolvedFeedback,
-    onActiveChange: changeAnnotation,
     reset: () => setAnnotationActive(false),
-    request: annotationRequest,
-    contentRequest: contentAnnotationRequest,
-    pointRequest: pointAnnotationRequest,
     range: annotationRange,
     onClick: handleCanvasAnnotation,
-    onAnnotateContent: attachContentAnnotation,
-    ...annotationActions(
-      canComment,
-      feedbackEnabled,
-      handleToggleAnnotation,
-      handleAnnotateSelection,
-    ),
+    onAnnotateContent: enabled ? attachContentAnnotation : undefined,
+    onToggleAnnotation: enabled ? handleToggleAnnotation : undefined,
+    onAnnotate: enabled ? handleAnnotateSelection : undefined,
+    feedback: {
+      annotationActive,
+      onUnresolvedChange: setUnresolvedFeedback,
+      onAnnotationActiveChange: changeAnnotation,
+      annotationRequest,
+      contentAnnotationRequest,
+      pointAnnotationRequest,
+      selectionAnnotationRequest: annotationRange.request,
+    },
   };
 }

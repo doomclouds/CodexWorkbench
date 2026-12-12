@@ -376,7 +376,7 @@ function roomViewportPreview(
 
 function useRoomFollow(
   props: RoomPresenceSurfaceProps,
-  snapshot: BoardRoomState,
+  snapshot: ReturnType<typeof useRoomChromeSnapshot>,
   workspaces: readonly BoardRoomAgentWorkspace[],
 ) {
   const { session, viewport, cursor, paused, onViewportRequest, editingObjectIds } = props;

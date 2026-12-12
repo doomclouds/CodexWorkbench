@@ -5,14 +5,17 @@ import { ActionMenu, Button, OperationNotice, Toolbar } from '../../../base/inde
 import type { ActionMenuItem } from '../../../base/index.js';
 import type { CellAddress, TableAxis, TableModel } from './table-model.js';
 
-interface TableControlsProps {
+interface TableActions {
   readonly tableId: string;
   readonly model: TableModel;
-  readonly active: CellAddress | null;
   readonly saving: boolean;
-  readonly error: string;
   readonly onInsert: (axis: TableAxis, index?: number) => void;
   readonly onRemove: (axis: TableAxis, cell: CellAddress) => void;
+}
+
+interface TableControlsProps extends TableActions {
+  readonly active: CellAddress | null;
+  readonly error: string;
   readonly onToggleHead: () => void;
   readonly onRetry: () => void;
   readonly onDiscard: () => void;
@@ -30,12 +33,8 @@ interface MenuAction extends ActionMenuItem {
   readonly offset?: number;
 }
 
-interface TableMenuProps extends Pick<
-  TableControlsProps,
-  'tableId' | 'model' | 'saving' | 'onRemove'
-> {
+interface TableMenuProps extends TableActions {
   readonly menu: TableMenu;
-  readonly onInsert: (axis: TableAxis, index: number) => void;
   readonly onClose: () => void;
   readonly onReturnFocus: () => void;
 }

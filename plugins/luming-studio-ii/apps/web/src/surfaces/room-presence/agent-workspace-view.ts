@@ -1,5 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 import type { BoardRoomAgentWorkspace, BoardRoomSession } from '../../data/rooms/index.js';
+import { useExpiringItems } from './room-snapshot.js';
 
 type Workspace = BoardRoomAgentWorkspace;
 type TerminalState = NonNullable<Workspace['endReason']>;
@@ -58,13 +59,18 @@ function workspaceTime(workspace: Workspace, now: number) {
   };
 }
 
+interface WorkspaceSample {
+  workspace: Workspace;
+  view: AgentWorkspaceView;
+}
+
 function workspaceRead(session: BoardRoomSession) {
   const { agentWorkspaces, status } = session.getSnapshot();
   const now = session.now();
-  const views: { workspace: Workspace; view: AgentWorkspaceView }[] = [];
+  const views: WorkspaceSample[] = [];
   let deadline = Infinity;
   if (status === 'accessLost') {
-    return { views, deadline };
+    return { items: views, deadline };
   }
 
   for (const workspace of agentWorkspaces ?? []) {
@@ -76,49 +82,14 @@ function workspaceRead(session: BoardRoomSession) {
     }
   }
 
-  return { views, deadline };
+  return { items: views, deadline };
 }
 
-function agentWorkspaceStore(session: BoardRoomSession) {
-  let current = workspaceRead(session).views;
-  let snapshot = current.map(({ view }) => view);
-  return {
-    getSnapshot: () => snapshot,
-    subscribe: (listener: () => void) => {
-      let cancel: (() => void) | undefined;
-      function refresh() {
-        cancel?.();
-        const { views, deadline } = workspaceRead(session);
-        const changed =
-          current.length !== views.length ||
-          current.some(
-            (item, index) =>
-              item.workspace !== views[index]?.workspace ||
-              item.view.state !== views[index]?.view.state,
-          );
-
-        if (changed) {
-          current = views;
-          snapshot = views.map(({ view }) => view);
-          listener();
-        }
-        if (Number.isFinite(deadline)) {
-          cancel = session.schedule(Math.max(1, deadline - session.now()), refresh);
-        }
-      }
-      const unsubscribe = session.subscribe(refresh);
-      refresh();
-
-      return () => {
-        unsubscribe();
-        cancel?.();
-      };
-    },
-  };
+function sameWorkspace(current: WorkspaceSample, next?: WorkspaceSample) {
+  return current.workspace === next?.workspace && current.view.state === next.view.state;
 }
 
 export function useAgentWorkspaceView(session: BoardRoomSession) {
-  const store = useMemo(() => agentWorkspaceStore(session), [session]);
-
-  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const views = useExpiringItems(session, workspaceRead, sameWorkspace);
+  return useMemo(() => views.map(({ view }) => view), [views]);
 }

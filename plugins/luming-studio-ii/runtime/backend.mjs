@@ -15447,8 +15447,8 @@ var agentFeedbackRoutes = new Set(
 );
 
 // src/infrastructure/platform/service-lifecycle.ts
-function sendJson(response, status, value) {
-  response.writeHead(status, {
+function sendJson(response, status2, value) {
+  response.writeHead(status2, {
     "content-type": "application/json",
     "cache-control": "no-store"
   });
@@ -15532,7 +15532,7 @@ function createServiceLifecycle({
     }
     return true;
   }
-  async function handle(request, response, guest, run) {
+  async function handle(request, response, guest, run2) {
     if (!guest) {
       if (handleManagement(request, response)) {
         return;
@@ -15551,7 +15551,7 @@ function createServiceLifecycle({
       response.once("close", resolve);
     });
     try {
-      await run();
+      await run2();
     } finally {
       await closed;
       activeRequests -= 1;
@@ -16444,12 +16444,12 @@ function createSvgPreviewRenderer(url2, onError) {
   function launch() {
     const instance = new Worker(url2);
     worker = instance;
-    instance.on("message", (reply4) => {
-      if ("error" in reply4) {
+    instance.on("message", (reply) => {
+      if ("error" in reply) {
         settle2([]);
-        onError(new Error("SVG preview rendering failed (" + reply4.error + ")."));
+        onError(new Error("SVG preview rendering failed (" + reply.error + ")."));
       } else {
-        settle2(reply4.images);
+        settle2(reply.images);
       }
     });
     instance.once("error", (error62) => {
@@ -16632,6 +16632,16 @@ function createSvgPreviewCache(options2) {
 }
 
 // src/infrastructure/platform/index.ts
+function readOperation(database, query) {
+  return (...args) => database.read((connection) => query(connection, ...args));
+}
+function commitChange(database, onChanged, write3) {
+  const { result, changed } = database.write(write3);
+  if (changed) {
+    onChanged?.();
+  }
+  return result;
+}
 function rollback(connection, error62) {
   if (!connection.isTransaction) {
     throw error62;
@@ -16768,9 +16778,9 @@ function createArchiveImportApplication(port, dependencies) {
 
 // src/modules/catalog/domain/library-error.ts
 var CatalogLibraryError = class extends Error {
-  constructor(status, message) {
+  constructor(status2, message) {
     super(message);
-    this.status = status;
+    this.status = status2;
   }
   status;
 };
@@ -17206,10 +17216,10 @@ function blockText(value) {
   if (!Array.isArray(value)) {
     return textValue(value);
   }
-  return value.slice(0, 120).map((run) => {
-    const entry = record(run);
+  return value.slice(0, 120).map((run2) => {
+    const entry = record(run2);
     const children = entry?.content;
-    return entry?.type === "link" && Array.isArray(children) ? children.slice(0, 24).map((item) => textValue(record(item)?.text)).join("") : textValue(entry?.text ?? run);
+    return entry?.type === "link" && Array.isArray(children) ? children.slice(0, 24).map((item) => textValue(record(item)?.text)).join("") : textValue(entry?.text ?? run2);
   }).join("");
 }
 function documentLines(content2, count) {
@@ -17347,8 +17357,8 @@ function previewConnector(object4, projection2, stroke) {
     y: object4.y + object4.height
   });
   const bends = Array.isArray(info?.bends) ? info.bends.slice(0, 16).flatMap((bend) => point(bend) ?? []) : [];
-  const points = [start, ...bends, stop].map(projection2.project).map(({ x: x3, y }) => `${x3},${y}`).join(" ");
-  return `<polyline points="${points}" fill="none" stroke="${stroke}" stroke-width="1.1"/>`;
+  const points2 = [start, ...bends, stop].map(projection2.project).map(({ x: x3, y }) => `${x3},${y}`).join(" ");
+  return `<polyline points="${points2}" fill="none" stroke="${stroke}" stroke-width="1.1"/>`;
 }
 function appearance(object4) {
   const style2 = readRecord(object4.appearance);
@@ -17946,52 +17956,32 @@ function catalogLookup(actor, request, view, workFilters, workFilterFingerprint)
     ...maxPurposesPerWork !== void 0 && { maxPurposesPerWork }
   };
 }
-function listBoards(repository, actor, request) {
-  const { pageSize: pageSize2 } = request;
-  const lookup = catalogLookup(actor, request);
-  const found = repository.listBoards(lookup);
-  const boards = found.slice(0, pageSize2);
-  const lastBoard = boards.at(-1);
-  const nextCursor = lastBoard && found.length > pageSize2 ? writeCatalogCursor(lookup, lastBoard) : void 0;
-  return { boards, nextCursor };
-}
-function listTrashedBoards(repository, actor, request) {
-  const { pageSize: pageSize2 } = request;
-  const lookup = catalogLookup(actor, request, "trash");
-  const found = repository.listTrashedBoards(lookup);
-  const boards = found.slice(0, pageSize2);
-  const lastBoard = boards.at(-1);
-  const nextCursor = lastBoard && found.length > pageSize2 ? writeCatalogCursor(lookup, {
-    ...lastBoard.board,
-    trashedAtMillis: lastBoard.trashedAtMillis
-  }) : void 0;
-  return { boards, nextCursor };
-}
-function workSummary(work) {
-  if (work.kind === "board") {
-    return work.board;
-  }
-  if (work.kind === "document") {
-    return work.document;
-  }
-  return work.kind === "htmlPage" ? work.htmlPage : work.workbook;
-}
-function contentWorkId(work) {
-  if ("documentId" in work) {
-    return work.documentId;
-  }
-  return "pageId" in work ? work.pageId : work.workbookId;
+function catalogPage(lookup, found, position, filterKey) {
+  const pageSize2 = lookup.limit - 1;
+  const items2 = found.slice(0, pageSize2);
+  const last = items2.at(-1);
+  const nextCursor = last && found.length > pageSize2 ? writeCatalogCursor(lookup, position(last), filterKey) : void 0;
+  return { items: items2, nextCursor };
 }
 function workPosition(item) {
-  const work = workSummary(item);
-  const id = "boardId" in work ? work.boardId : contentWorkId(work);
-  return {
-    boardId: item.kind + ":" + id,
-    title: work.title,
-    pinned: work.pinned,
-    updatedAtMillis: work.updatedAtMillis,
-    trashedAtMillis: item.trashedAtMillis
-  };
+  const { kind, trashedAtMillis } = item;
+  const position = (id, summary) => ({
+    boardId: kind + ":" + id,
+    title: summary.title,
+    pinned: summary.pinned,
+    updatedAtMillis: summary.updatedAtMillis,
+    trashedAtMillis
+  });
+  switch (item.kind) {
+    case "board":
+      return position(item.board.boardId, item.board);
+    case "htmlPage":
+      return position(item.htmlPage.pageId, item.htmlPage);
+    case "workbook":
+      return position(item.workbook.workbookId, item.workbook);
+    case "document":
+      return position(item.document.documentId, item.document);
+  }
 }
 function catalogTagFilter({
   projectId,
@@ -18059,7 +18049,7 @@ function compatibleWorkFilterKey({
   });
 }
 function listWorks(repository, actor, request, fingerprint) {
-  const { pageSize: pageSize2, trashed } = request;
+  const { trashed } = request;
   const workFilters = catalogWorkFilters(request);
   const workFilterFingerprint = workFilters && fingerprint(compatibleWorkFilterKey(workFilters));
   const lookup = catalogLookup(
@@ -18069,11 +18059,7 @@ function listWorks(repository, actor, request, fingerprint) {
     workFilters,
     workFilterFingerprint
   );
-  const found = repository.listWorks(lookup);
-  const items2 = found.slice(0, pageSize2);
-  const last = items2.at(-1);
-  const nextCursor = last && found.length > pageSize2 ? writeCatalogCursor(lookup, workPosition(last), workFilterFingerprint) : void 0;
-  return { items: items2, nextCursor };
+  return catalogPage(lookup, repository.listWorks(lookup), workPosition, workFilterFingerprint);
 }
 function newBoard(services, commandId, title2, folderId) {
   return {
@@ -18160,8 +18146,24 @@ function createCatalogApplication(repository, services) {
     resolveProject: (actor, request) => repository.resolveProject(actor.id, request),
     syncProject: (actor, hostRef) => repository.syncProject(actor.id, hostRef),
     managePurpose: (actor, request) => repository.managePurpose(actor.id, request),
-    listBoards: (actor, request) => listBoards(repository, actor, request),
-    listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    listBoards(actor, request) {
+      const lookup = catalogLookup(actor, request);
+      const { items: items2, nextCursor } = catalogPage(
+        lookup,
+        repository.listBoards(lookup),
+        (board) => board
+      );
+      return { boards: items2, nextCursor };
+    },
+    listTrashedBoards(actor, request) {
+      const lookup = catalogLookup(actor, request, "trash");
+      const { items: items2, nextCursor } = catalogPage(
+        lookup,
+        repository.listTrashedBoards(lookup),
+        ({ board, trashedAtMillis }) => ({ ...board, trashedAtMillis })
+      );
+      return { boards: items2, nextCursor };
+    },
     listWorks: (actor, request) => listWorks(repository, actor, request, services.fingerprint),
     listWorkTags: (actor, { pageSize: pageSize2, offset: offset2 = 0, ...work }) => {
       validateCatalogPagination(pageSize2, offset2);
@@ -18668,7 +18670,7 @@ function replyToThread(context, thread, operation) {
   }
   const { writer: writer2, boardId, now } = context;
   const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
-  const reply4 = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
+  const reply = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
   const updated = {
     ...thread,
     status: "open",
@@ -18676,9 +18678,9 @@ function replyToThread(context, thread, operation) {
     version: thread.version + 1n,
     replyCount: thread.replyCount + 1
   };
-  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply4);
+  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply);
   writer2.updateThread(boardId, updated);
-  return applied(updated, reply4);
+  return applied(updated, reply);
 }
 function editMessage(context, thread, operation) {
   const { actor, writer: writer2, boardId, now } = context;
@@ -18718,13 +18720,13 @@ function changeThread(context, thread, operation) {
     writer2.deleteThread(boardId, thread.threadId);
     return { ...applied(thread), deleted: true };
   }
-  const status = operation.kind === "resolve" ? "resolved" : "open";
-  if (thread.status === status) {
+  const status2 = operation.kind === "resolve" ? "resolved" : "open";
+  if (thread.status === status2) {
     return applied(thread);
   }
   const updated = {
     ...thread,
-    status,
+    status: status2,
     updatedAtMillis: timestamp(now, thread.updatedAtMillis),
     version: thread.version + 1n
   };
@@ -18874,14 +18876,14 @@ function createFeedbackApplication(repository, services) {
   return {
     listThreads: (actor, boardId, query) => repository.read((reader2) => {
       const access2 = requireAccess(reader2, actor, boardId);
-      const { cursor, status, authorActorId, pendingAttachment } = query;
+      const { cursor, status: status2, authorActorId, pendingAttachment } = query;
       const limit = pageLimit(query.pageSize);
       const position = readThreadPosition(cursor);
       const rows3 = reader2.listThreads({
         boardId,
         limit: limit + 1,
         position,
-        status,
+        status: status2,
         authorActorId,
         pendingAttachment
       });
@@ -18908,7 +18910,7 @@ function createFeedbackApplication(repository, services) {
       const names = legacyNames(reader2, boardId);
       return {
         thread: viewThread(actor, access2, currentThread(reader2, boardId, thread), names),
-        replies: replies.slice(0, limit).map((reply4) => viewMessage(actor, access2, reply4, names)),
+        replies: replies.slice(0, limit).map((reply) => viewMessage(actor, access2, reply, names)),
         nextCursor: replies.length > limit ? String(position + limit) : void 0,
         canWrite: permitsFeedback(access2)
       };
@@ -19282,15 +19284,6 @@ function createAgentActivity(options2) {
   const disconnected = /* @__PURE__ */ new Map();
   const reads = /* @__PURE__ */ new Map();
   let stored = 0;
-  function boardFor(boardId) {
-    const known = boards.get(boardId);
-    if (known) {
-      return known;
-    }
-    const board = /* @__PURE__ */ new Map();
-    boards.set(boardId, board);
-    return board;
-  }
   function resolve(principal, scope2, focus = []) {
     const { boardId, ownerId: ownerId2 } = principal;
     const metadataScope = scope2.kind === "area" && focus.length ? { kind: "objects", objectIds: focus } : scope2;
@@ -19326,7 +19319,8 @@ function createAgentActivity(options2) {
     if (active.some((workspace2) => overlappingWorkspaces(workspace2.areas, areas))) {
       return rejected("overlap");
     }
-    const board = boardFor(principal.boardId);
+    const board = boards.get(principal.boardId) ?? /* @__PURE__ */ new Map();
+    boards.set(principal.boardId, board);
     const workspace = {
       agentId: principal.agentId,
       taskId: input2.taskId,
@@ -19438,7 +19432,10 @@ function createAgentActivity(options2) {
     }
     return close(board, record12, key, "released", now);
   }
-  function withdraw({ ownerId: ownerId2, agentId }) {
+  function withdraw({
+    ownerId: ownerId2,
+    agentId
+  }) {
     const now = options2.now();
     rememberDisconnect(ownerId2, agentId, now);
     const affected = /* @__PURE__ */ new Set();
@@ -19959,11 +19956,13 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       room.publish({ kind: "agentWorkspaces", workspaces, onlineAgentIds: onlineAgentIds2, readingAgentIds }, now);
     }
   }
-  function authorizeAgentActivity(boardId, ownerId2) {
+  function withAgentActivity({ boardId, ownerId: ownerId2 }, change) {
     if (!agentActivity || access2(boardId, ownerId2)?.role !== "owner") {
       throw new RoomAccessError("Agent workspaces require current board ownership.");
     }
-    return agentActivity;
+    const result = change(agentActivity);
+    publishAgentWorkspaces(boardId);
+    return result;
   }
   function publishAgentWorkspaces(boardId) {
     const room = rooms.get(boardId);
@@ -19992,7 +19991,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
           agentWorkspaces: room.agentWorkspaces,
           onlineAgentIds: agentActivity ? room.onlineAgentIds : void 0,
           readingAgentIds: agentActivity ? room.readingAgentIds : void 0,
-          canReleaseAgentActivity: agentActivity !== void 0 && stored.access.role === "owner",
+          canReleaseAgentActivity: agentActivity !== void 0 && owner2,
           feedbackVersion: room.feedbackVersion,
           suggestionsVersion: owner2 ? room.suggestionsVersion : void 0
         }
@@ -20111,21 +20110,13 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       return { receipt: receipt2, serverTimeUnixMs: clock.nowMillis() };
     },
     changeAgentActivity(principal, operation) {
-      const { boardId, ownerId: ownerId2 } = principal;
-      const activity = authorizeAgentActivity(boardId, ownerId2);
-      const result = activity.change(principal, operation);
-      publishAgentWorkspaces(boardId);
-      return result;
+      return withAgentActivity(principal, (activity) => activity.change(principal, operation));
     },
     agentWriteWorkspaces(boardId, ownerId2) {
       return agentActivity?.snapshot(boardId, ownerId2) ?? [];
     },
     releaseAgentActivity(request) {
-      const { boardId, ownerId: ownerId2 } = request;
-      const activity = authorizeAgentActivity(boardId, ownerId2);
-      const result = activity.release(request);
-      publishAgentWorkspaces(boardId);
-      return result;
+      return withAgentActivity(request, (activity) => activity.release(request));
     },
     disconnectAgent(ownerId2, agentId) {
       for (const boardId of agentActivity?.withdraw({ ownerId: ownerId2, agentId }) ?? []) {
@@ -20133,9 +20124,10 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       }
     },
     setAgentReadPresence(principal, activityId, reading) {
-      const { boardId, ownerId: ownerId2 } = principal;
-      authorizeAgentActivity(boardId, ownerId2).setReadPresence(principal, activityId, reading);
-      publishAgentWorkspaces(boardId);
+      withAgentActivity(
+        principal,
+        (activity) => activity.setReadPresence(principal, activityId, reading)
+      );
     },
     publishContentChange,
     publishDiscussionChange(boardId, kind) {
@@ -20244,10 +20236,10 @@ function boundsFor(target2, padding) {
   if (!geometry) {
     return [];
   }
-  const axis = rotate({ x: 1, y: 0 }, geometry.rotation);
+  const axis2 = rotate({ x: 1, y: 0 }, geometry.rotation);
   const x3 = center(geometry);
-  const halfWidth = (Math.abs(axis.x) * geometry.width + Math.abs(axis.y) * geometry.height) / 2;
-  const halfHeight = (Math.abs(axis.y) * geometry.width + Math.abs(axis.x) * geometry.height) / 2;
+  const halfWidth = (Math.abs(axis2.x) * geometry.width + Math.abs(axis2.y) * geometry.height) / 2;
+  const halfHeight = (Math.abs(axis2.y) * geometry.width + Math.abs(axis2.x) * geometry.height) / 2;
   return [
     {
       left: x3.x - halfWidth - padding,
@@ -20274,15 +20266,15 @@ function crosses(from, to, bounds2) {
   const y = range(from.y, to.y, bounds2.top, bounds2.bottom);
   return x3 && y && Math.max(0, x3[0], y[0]) + epsilon < Math.min(1, x3[1], y[1]);
 }
-function clear(points, obstacles) {
-  return points.every((point3, index) => {
-    const before = points[index - 1];
+function clear(points2, obstacles) {
+  return points2.every((point3, index) => {
+    const before = points2[index - 1];
     return !before || obstacles.every((bounds2) => !crosses(before, point3, bounds2));
   });
 }
-function unique(points) {
-  return points.filter((point3, index) => {
-    const before = points[index - 1];
+function unique(points2) {
+  return points2.filter((point3, index) => {
+    const before = points2[index - 1];
     return !before || magnitude(delta(before, point3)) > epsilon;
   });
 }
@@ -20361,19 +20353,19 @@ function bridge(from, to, start, end2, obstacles) {
   let bestScore = Infinity;
   let fallbackScore = Infinity;
   for (const candidate of bridgeChoices(from, to, obstacles)) {
-    const route = unique(candidate);
-    if (route.length < 2 || !clear(route, obstacles)) {
+    const route4 = unique(candidate);
+    if (route4.length < 2 || !clear(route4, obstacles)) {
       continue;
     }
-    const length = route.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route[index], point3)), 0);
-    const score = length + (route.length - 2) * objectPadding;
+    const length = route4.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route4[index], point3)), 0);
+    const score = length + (route4.length - 2) * objectPadding;
     if (score < fallbackScore) {
       fallbackScore = score;
-      alternative = route;
+      alternative = route4;
     }
-    if (score < bestScore && continues(start.normal, from, route[1]) && continues(end2.normal, to, route.at(-2))) {
+    if (score < bestScore && continues(start.normal, from, route4[1]) && continues(end2.normal, to, route4.at(-2))) {
       bestScore = score;
-      best = route;
+      best = route4;
     }
   }
   return best ?? alternative ?? [from, { x: to.x, y: from.y }, to];
@@ -20406,15 +20398,15 @@ function relativeRoute({ firstAxis, offsets }, from, to) {
   });
   const start = terminal(from, step(fromCenter, coordinates2[0], firstX));
   const end2 = terminal(to, step(toCenter, coordinates2.at(-1), !lastX));
-  const points = [start.point];
+  const points2 = [start.point];
   let cursor = start.point;
   coordinates2.forEach((coordinate6, index) => {
     cursor = step(cursor, coordinate6, firstX === (index % 2 === 0));
-    points.push(cursor);
+    points2.push(cursor);
   });
-  points.push(step(cursor, lastX ? end2.point.x : end2.point.y, lastX), end2.point);
+  points2.push(step(cursor, lastX ? end2.point.x : end2.point.y, lastX), end2.point);
   const clears = (tip, neighbor) => !tip.normal || neighbor !== void 0 && dot(tip.normal, delta(tip.point, neighbor)) > 0;
-  return clears(start, points[1]) && clears(end2, points.at(-2)) && points.every(finite) ? unique(points) : void 0;
+  return clears(start, points2[1]) && clears(end2, points2.at(-2)) && points2.every(finite) ? unique(points2) : void 0;
 }
 function resolveConnectorRoute(from, to, bends, relative2) {
   const adjusted = relative2 && relativeRoute(relative2, from, to);
@@ -20441,61 +20433,61 @@ function corner(before, turn, after) {
     end: interpolate(turn, after, far ? radius / far : 0)
   };
 }
-function terminalRun(points, step2, index, direction) {
-  const tip = points[index];
-  for (index += step2; index > 0 && index < points.length - 1; index += step2) {
-    const turn = points[index];
-    const next = points[index + step2];
+function terminalRun(points2, step2, index, direction) {
+  const tip = points2[index];
+  for (index += step2; index > 0 && index < points2.length - 1; index += step2) {
+    const turn = points2[index];
+    const next = points2[index + step2];
     const onward = delta(turn, next);
     if (dot(direction, onward) < (1 - epsilon) * magnitude(onward)) {
-      const { start } = corner(points[index - step2], turn, next);
+      const { start } = corner(points2[index - step2], turn, next);
       return { length: magnitude(delta(tip, start)), hasTurn: true };
     }
   }
-  return { length: magnitude(delta(tip, points[index])), hasTurn: false };
+  return { length: magnitude(delta(tip, points2[index])), hasTurn: false };
 }
-function connectorArrowPoints(points, atStart, strokeWidth) {
-  if (points.length < 2 || strokeWidth <= 0) {
+function connectorArrowPoints(points2, atStart, strokeWidth) {
+  if (points2.length < 2 || strokeWidth <= 0) {
     return void 0;
   }
   const step2 = atStart ? 1 : -1;
-  const index = atStart ? 0 : points.length - 1;
-  const tip = points[index];
-  const vector = delta(tip, points[index + step2]);
+  const index = atStart ? 0 : points2.length - 1;
+  const tip = points2[index];
+  const vector = delta(tip, points2[index + step2]);
   const distance = magnitude(vector);
   if (distance <= epsilon) {
     return void 0;
   }
   const direction = { x: vector.x / distance, y: vector.y / distance };
-  const { length, hasTurn } = terminalRun(points, step2, index, direction);
+  const { length, hasTurn } = terminalRun(points2, step2, index, direction);
   const clearance2 = hasTurn ? Math.min(strokeWidth / 2, length / 4) : 0;
   const back = Math.min(2 * connectorArrowHalfWidthRatio * strokeWidth, length - clearance2);
   const center2 = offset(tip, direction, back);
   const side = { x: -direction.y, y: direction.x };
   return [offset(center2, side, back / 2), tip, offset(center2, side, -back / 2)];
 }
-function roundedConnectorSegments(points) {
-  const first = points[0];
-  const last = points.at(-1);
+function roundedConnectorSegments(points2) {
+  const first = points2[0];
+  const last = points2.at(-1);
   if (!first || !last) {
     return [];
   }
   const segments = [];
   let cursor = first;
-  for (let index = 1; index < points.length - 1; index += 1) {
-    const arc = corner(points[index - 1], points[index], points[index + 1]);
+  for (let index = 1; index < points2.length - 1; index += 1) {
+    const arc = corner(points2[index - 1], points2[index], points2[index + 1]);
     segments.push({ start: cursor, end: arc.start }, arc);
     cursor = arc.end;
   }
   segments.push({ start: cursor, end: last });
   return segments;
 }
-function connectionPathData(points) {
-  const first = points[0];
+function connectionPathData(points2) {
+  const first = points2[0];
   if (!first) {
     return "";
   }
-  const parts = roundedConnectorSegments(points).map(
+  const parts = roundedConnectorSegments(points2).map(
     ({ turn, end: end2 }) => turn ? `Q ${turn.x} ${turn.y} ${end2.x} ${end2.y}` : `L ${end2.x} ${end2.y}`
   );
   return `M ${first.x} ${first.y} ${parts.join(" ")}`;
@@ -20535,23 +20527,23 @@ function target(endpoint2, geometry) {
   return { fallback: point3, geometry: object4?.geometry, port: attachment?.port };
 }
 function exportConnector(detail, geometry) {
-  const points = resolveConnectorRoute(
+  const points2 = resolveConnectorRoute(
     target(detail.start, geometry),
     target(detail.end, geometry),
     detail.bends,
     detail.relativeBends
   );
-  const middle = Math.floor((points.length - 1) / 2);
-  const first = points[middle];
-  if (!first || !points.every(finitePoint)) {
+  const middle = Math.floor((points2.length - 1) / 2);
+  const first = points2[middle];
+  if (!first || !points2.every(finitePoint)) {
     return void 0;
   }
-  const second = points[middle + 1] ?? first;
+  const second = points2[middle + 1] ?? first;
   const label2 = {
     x: (first.x + second.x) / 2 + (detail.labelOffset?.x ?? 0),
     y: (first.y + second.y) / 2 + (detail.labelOffset?.y ?? 0)
   };
-  return finitePoint(label2) ? { points, label: label2 } : void 0;
+  return finitePoint(label2) ? { points: points2, label: label2 } : void 0;
 }
 
 // src/modules/whiteboard/domain/section.ts
@@ -20663,10 +20655,10 @@ function selectExportRectangle(objects, byId2, { x: x3, y, width: width2, height
   const right = x3 + width2;
   const bottom = y + height2;
   const selected = objects.filter((object4) => {
-    const route = object4.detail?.kind === "connector" && exportConnector(object4.detail, byId2);
-    const points = route ? [...route.points, route.label] : geometryCorners(object4.geometry);
-    const overlapsWidth = points.some((point3) => point3.x < right) && points.some((point3) => point3.x > x3);
-    const overlapsHeight = points.some((point3) => point3.y < bottom) && points.some((point3) => point3.y > y);
+    const route4 = object4.detail?.kind === "connector" && exportConnector(object4.detail, byId2);
+    const points2 = route4 ? [...route4.points, route4.label] : geometryCorners(object4.geometry);
+    const overlapsWidth = points2.some((point3) => point3.x < right) && points2.some((point3) => point3.x > x3);
+    const overlapsHeight = points2.some((point3) => point3.y < bottom) && points2.some((point3) => point3.y > y);
     return overlapsWidth && overlapsHeight;
   });
   return selected.length ? selected : { kind: "rejected", reason: "invalidSelection" };
@@ -21199,8 +21191,8 @@ function bounded(value, minimum, maximum, fallback2) {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : fallback2;
 }
 function compactLines(label2, width2, fontSize2, count) {
-  const columns3 = Math.max(1, Math.floor(width2 / (fontSize2 * 0.67)));
-  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns3 ? line.slice(0, columns3) + "\u2026" : line);
+  const columns4 = Math.max(1, Math.floor(width2 / (fontSize2 * 0.67)));
+  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns4 ? line.slice(0, columns4) + "\u2026" : line);
 }
 function svgTextRun(segment2, text3) {
   const bold = segment2.bold || segment2.type === "bold" ? ' font-weight="700"' : "";
@@ -21213,9 +21205,9 @@ function svgTextRun(segment2, text3) {
 }
 function svgTextLine(line, width2, fontSize2) {
   const marker = line.marker ? line.marker + " " : "";
-  const columns3 = Math.max(1, Math.floor(width2 / (fontSize2 * 0.67)));
-  const indent = Math.min(line.indent ?? 0, Math.floor(columns3 / 4));
-  let remaining = Math.max(1, columns3 - marker.length - indent * 2);
+  const columns4 = Math.max(1, Math.floor(width2 / (fontSize2 * 0.67)));
+  const indent = Math.min(line.indent ?? 0, Math.floor(columns4 / 4));
+  let remaining = Math.max(1, columns4 - marker.length - indent * 2);
   let output2 = escapeXml(" ".repeat(indent * 2) + marker);
   for (const segment2 of line.segments) {
     const text3 = Array.from(segment2.text);
@@ -21395,20 +21387,20 @@ function svgInk(object4, data) {
     return void 0;
   }
   const { width: width2, height: height2 } = object4.geometry;
-  const points = data.points.map((point3) => {
+  const points2 = data.points.map((point3) => {
     const entry = record3(point3);
     if (typeof entry?.x !== "number" || typeof entry.y !== "number") {
       return void 0;
     }
     return `${entry.x * width2},${entry.y * height2}`;
   });
-  if (points.includes(void 0)) {
+  if (points2.includes(void 0)) {
     return void 0;
   }
   const color3 = svgColor(object4.appearance?.stroke, "#2d3142");
   const inkWidth = object4.detail?.kind === "ink" ? object4.detail.width : void 0;
   const strokeWidth = svgStrokeWidth(inkWidth ?? object4.appearance?.strokeWidth, 3);
-  return `<polyline points="${points.join(" ")}" fill="none" stroke="${color3}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<polyline points="${points2.join(" ")}" fill="none" stroke="${color3}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 var svgEncoder = new TextEncoder();
 function svgSourceMarkup(object4, source2) {
@@ -21516,22 +21508,22 @@ function inline(value, depth = 0) {
   if (Array.isArray(value)) {
     return value.map((item) => inline(item, depth + 1)).join("");
   }
-  const run = object(value);
-  if (!run) {
+  const run2 = object(value);
+  if (!run2) {
     return text(value).replaceAll("\n", "<br>");
   }
-  if (run.type === "link") {
-    const href = exportLink(run.href);
-    const label2 = inline(run.content, depth + 1);
+  if (run2.type === "link") {
+    const href = exportLink(run2.href);
+    const label2 = inline(run2.content, depth + 1);
     return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${label2}</a>` : label2;
   }
-  if (typeof run.text !== "string") {
-    return inline(run.content, depth + 1);
+  if (typeof run2.text !== "string") {
+    return inline(run2.content, depth + 1);
   }
-  const styles = object(run.styles);
+  const styles = object(run2.styles);
   const formatted = formatTags.reduce(
     (content2, [property, tag3]) => styles?.[property] ? `<${tag3}>${content2}</${tag3}>` : content2,
-    text(run.text).replaceAll("\n", "<br>")
+    text(run2.text).replaceAll("\n", "<br>")
   );
   const ink3 = documentColor(styles?.textColor);
   const background = documentColor(styles?.backgroundColor);
@@ -21588,8 +21580,8 @@ function tableColumns(value, count) {
     return "";
   }
   const total = widths.reduce((sum, width2) => sum + width2, 0);
-  const columns3 = widths.map((width2) => `<col style="width:${100 * width2 / total}%">`);
-  return `<colgroup>${columns3.join("")}</colgroup>`;
+  const columns4 = widths.map((width2) => `<col style="width:${100 * width2 / total}%">`);
+  return `<colgroup>${columns4.join("")}</colgroup>`;
 }
 function boardTableMarkup(data, fill) {
   const grid = object(data.grid);
@@ -21604,8 +21596,8 @@ function boardTableMarkup(data, fill) {
     return `<tr>${cells.join("")}</tr>`;
   });
   const header2 = svgColor(fill, "#eff0f1");
-  const columns3 = tableColumns(grid?.columnWidths, count);
-  return `<table class="board-export-table" style="--board-export-table-head:${header2}">${columns3}<tbody>${contents.join("")}</tbody></table>`;
+  const columns4 = tableColumns(grid?.columnWidths, count);
+  return `<table class="board-export-table" style="--board-export-table-head:${header2}">${columns4}<tbody>${contents.join("")}</tbody></table>`;
 }
 function documentAssetsAvailable(value, assets, depth = 0) {
   if (depth >= 64) {
@@ -21710,12 +21702,12 @@ function todoMarkup(value) {
 
 // src/modules/whiteboard/domain/vector-geometry/export-svg.ts
 var pad = 32;
-function frameFrom(points) {
+function frameFrom(points2) {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
   let bottom = -Infinity;
-  for (const { x: x3, y } of points) {
+  for (const { x: x3, y } of points2) {
     left = Math.min(left, x3);
     top = Math.min(top, y);
     right = Math.max(right, x3);
@@ -21723,8 +21715,8 @@ function frameFrom(points) {
   }
   return { left, top, right, bottom };
 }
-function expandFrame(frame, points) {
-  const bounds2 = frameFrom(points);
+function expandFrame(frame, points2) {
+  const bounds2 = frameFrom(points2);
   if (!frame) {
     return bounds2;
   }
@@ -21735,15 +21727,15 @@ function expandFrame(frame, points) {
     bottom: Math.max(frame.bottom, bounds2.bottom)
   };
 }
-function arrowHead(head2, points, atStart, stroke, width2) {
-  if (!head2 || head2 === "none" || points.length < 2) {
+function arrowHead(head2, points2, atStart, stroke, width2) {
+  if (!head2 || head2 === "none" || points2.length < 2) {
     return "";
   }
   if (head2 === "circle") {
-    const tip2 = atStart ? points[0] : points.at(-1);
+    const tip2 = atStart ? points2[0] : points2.at(-1);
     return `<circle cx="${tip2.x}" cy="${tip2.y}" r="${2 * width2}" fill="${stroke}"/>`;
   }
-  const arrow = connectorArrowPoints(points, atStart, width2);
+  const arrow = connectorArrowPoints(points2, atStart, width2);
   if (!arrow) {
     return "";
   }
@@ -21755,20 +21747,20 @@ function connectorMarkup(object4, geometry) {
   if (detail?.kind !== "connector") {
     return void 0;
   }
-  const route = exportConnector(detail, geometry);
-  if (!route) {
+  const route4 = exportConnector(detail, geometry);
+  if (!route4) {
     return void 0;
   }
-  const { points, label: label2 } = route;
+  const { points: points2, label: label2 } = route4;
   const stroke = svgColor(object4.appearance?.stroke, "#4f5d75");
   const width2 = svgStrokeWidth(object4.appearance?.strokeWidth, 2);
   const dash = object4.appearance?.dashed ? ' stroke-dasharray="6 5"' : "";
-  const start = arrowHead(detail.startHead, points, true, stroke, width2);
-  const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width2);
+  const start = arrowHead(detail.startHead, points2, true, stroke, width2);
+  const end2 = arrowHead(detail.endHead ?? "arrow", points2, false, stroke, width2);
   const caption = svgCaption(object4.label, 200, 13);
   const text3 = caption ? `<text x="${label2.x}" y="${label2.y - 4}" text-anchor="middle" font-size="13" fill="#2d3142">${caption}</text>` : "";
-  const line = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width2}" stroke-linejoin="round"${dash}/>`;
-  return { value: line + start + end2 + text3, bounds: [...points, label2] };
+  const line = `<path d="${connectionPathData(points2)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width2}" stroke-linejoin="round"${dash}/>`;
+  return { value: line + start + end2 + text3, bounds: [...points2, label2] };
 }
 function sectionMarkup(object4) {
   const transparent = object4.detail?.kind === "section" && object4.detail.transparent;
@@ -21797,8 +21789,8 @@ function positionedSvgMarkup(object4, index, snapshot, payload, richMarkup2) {
   if (object4.kind === "connector") {
     return connectorMarkup(object4, snapshot.geometry);
   }
-  const points = geometryCorners(object4.geometry);
-  if (!points.every(finitePoint)) {
+  const points2 = geometryCorners(object4.geometry);
+  if (!points2.every(finitePoint)) {
     return void 0;
   }
   const markup = richMarkup2 ?? objectMarkup(object4, payload, snapshot.assets);
@@ -21810,7 +21802,7 @@ function positionedSvgMarkup(object4, index, snapshot, payload, richMarkup2) {
   const id = "board-object-" + index;
   const clip = object4.kind === "image" || object4.kind === "video" ? `<clipPath id="${id}"><rect width="${width2}" height="${height2}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width2}" height="${height2}"/></clipPath>`;
   const body = `<g clip-path="url(#${id})">${markup}</g>`;
-  return { value: `<g transform="${transform5}">${clip}${body}</g>`, bounds: points };
+  return { value: `<g transform="${transform5}">${clip}${body}</g>`, bounds: points2 };
 }
 function exportViewport(frame) {
   const x3 = (frame?.left ?? 0) - pad;
@@ -22063,16 +22055,16 @@ function standaloneObject(object4, selected, geometry) {
   if (!outsideStart && !outsideEnd) {
     return object4;
   }
-  const route = exportConnector(detail, geometry);
-  const startPoint = route?.points[0] ?? detail.start.point;
-  const endPoint2 = route?.points.at(-1) ?? detail.end.point;
+  const route4 = exportConnector(detail, geometry);
+  const startPoint = route4?.points[0] ?? detail.start.point;
+  const endPoint2 = route4?.points.at(-1) ?? detail.end.point;
   return {
     ...object4,
     detail: {
       ...detail,
       start: outsideStart ? { point: startPoint } : detail.start,
       end: outsideEnd ? { point: endPoint2 } : detail.end,
-      bends: route?.points.slice(1, -1) ?? detail.bends,
+      bends: route4?.points.slice(1, -1) ?? detail.bends,
       relativeBends: void 0
     }
   };
@@ -22362,10 +22354,10 @@ function contentFields(element, data) {
     case "todo":
       return { data: { items: array(data.items).map(todoItem) } };
     case "table": {
-      const { rows: rows3, ...fields4 } = object2(data.grid);
+      const { rows: rows3, ...fields5 } = object2(data.grid);
       return {
         data: {
-          ...fields4,
+          ...fields5,
           rows: array(rows3).map((row) => array(object2(row).cells).map(tableCell))
         }
       };
@@ -22708,8 +22700,8 @@ function validAppearance({ appearance: appearance3 }) {
 function validInkWidth(width2) {
   return width2 >= minimumInkWidth && width2 <= maximumInkWidth;
 }
-function hasValidEditInk(points) {
-  return points.length > 0 && points.length <= maximumInkSamples && points.every(({ x: x3, y }) => x3 >= 0 && x3 <= 1 && y >= 0 && y <= 1);
+function hasValidEditInk(points2) {
+  return points2.length > 0 && points2.length <= maximumInkSamples && points2.every(({ x: x3, y }) => x3 >= 0 && x3 <= 1 && y >= 0 && y <= 1);
 }
 function connectorAttachmentIds(detail) {
   const { start, end: end2 } = detail;
@@ -22879,28 +22871,28 @@ function cellValueValid(raw) {
   }
   return cell3.nullValue === null || cell3.nullValue === "NULL_VALUE";
 }
-function validRow(raw, columns3) {
+function validRow(raw, columns4) {
   const cells = contentRecord(raw)?.cells;
-  return Array.isArray(cells) && cells.length === columns3 && cells.every(cellValueValid);
+  return Array.isArray(cells) && cells.length === columns4 && cells.every(cellValueValid);
 }
-function validWidths(value, columns3) {
-  return Array.isArray(value) && value.length === columns3 && value.every((width2) => typeof width2 === "number" && Number.isFinite(width2) && width2 > 0);
+function validWidths(value, columns4) {
+  return Array.isArray(value) && value.length === columns4 && value.every((width2) => typeof width2 === "number" && Number.isFinite(width2) && width2 > 0);
 }
-function widthsAllowed(value, columns3) {
-  return value === void 0 || validWidths(value, columns3) || Array.isArray(value) && value.length === 0;
+function widthsAllowed(value, columns4) {
+  return value === void 0 || validWidths(value, columns4) || Array.isArray(value) && value.length === 0;
 }
 function tableContentIssue(data) {
   const grid = contentRecord(data.grid);
   const rows3 = grid?.rows;
-  const columns3 = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
+  const columns4 = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
   if (!grid || !Array.isArray(rows3) || !rows3.length) {
     return "invalidEdit";
   }
-  if (rows3.length > maxRows2 || columns3 > maxColumns || rows3.length * columns3 > maxCells) {
+  if (rows3.length > maxRows2 || columns4 > maxColumns || rows3.length * columns4 > maxCells) {
     return "tooLarge";
   }
-  const axes = columns3 > 0 && validAxis(grid.rowIds, rows3.length) && validAxis(grid.columnIds, columns3);
-  const widths = widthsAllowed(grid.columnWidths, columns3);
+  const axes = columns4 > 0 && validAxis(grid.rowIds, rows3.length) && validAxis(grid.columnIds, columns4);
+  const widths = widthsAllowed(grid.columnWidths, columns4);
   const header2 = grid.head === void 0 || typeof grid.head === "boolean";
   if (!axes || !widths || !header2) {
     return "invalidEdit";
@@ -22908,7 +22900,7 @@ function tableContentIssue(data) {
   if (data.text !== void 0 && typeof data.text !== "string") {
     return "invalidEdit";
   }
-  if (!rows3.every((row) => validRow(row, columns3))) {
+  if (!rows3.every((row) => validRow(row, columns4))) {
     return "invalidEdit";
   }
   if (!contentFits(data)) {
@@ -22926,7 +22918,7 @@ function existingColumns(data, grid) {
       return Array.isArray(cells) ? Math.max(count, cells.length) : count;
     }, 1);
   }
-  return textRows(data).reduce((columns3, row) => Math.max(columns3, row.split("	").length), 1);
+  return textRows(data).reduce((columns4, row) => Math.max(columns4, row.split("	").length), 1);
 }
 function rowCount(data) {
   const rows3 = contentRecord(data.grid)?.rows;
@@ -22965,17 +22957,17 @@ function sharedColumnsResized(priorWidths, ids, widths) {
 function layoutChanges(objectId, current, next) {
   const before = contentRecord(current.grid);
   const after = contentRecord(next.grid);
-  const columns3 = existingColumns(current, before);
+  const columns4 = existingColumns(current, before);
   const rawIds = before?.columnIds;
-  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns3) ? rawIds : Array.from({ length: columns3 }, (_, index) => objectId + ":col:" + index);
+  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns4) ? rawIds : Array.from({ length: columns4 }, (_, index) => objectId + ":col:" + index);
   const nextIds = Array.isArray(after?.columnIds) ? after.columnIds : [];
   const prior = before?.columnWidths;
   const updated = after?.columnWidths;
-  const validPrior = validWidths(prior, columns3) ? prior : [];
+  const validPrior = validWidths(prior, columns4) ? prior : [];
   const validUpdated = validWidths(updated, nextIds.length) ? updated : [];
   const priorById = new Map(priorIds.map((id, index) => [id, validPrior[index] ?? 1]));
   return {
-    axesChanged: columns3 !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
+    axesChanged: columns4 !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
     columnsResized: sharedColumnsResized(priorById, nextIds, validUpdated)
   };
 }
@@ -23105,12 +23097,12 @@ function readInkPoint(value) {
     return typeof x3 === "number" && typeof y === "number" ? { x: x3, y } : void 0;
   }
 }
-function validInkPoints(points) {
-  if (!Array.isArray(points)) {
+function validInkPoints(points2) {
+  if (!Array.isArray(points2)) {
     return false;
   }
   const path3 = [];
-  for (const value of points) {
+  for (const value of points2) {
     const point3 = readInkPoint(value);
     if (!point3) {
       return false;
@@ -23199,17 +23191,17 @@ function adjacentShapeConnector(source2, target2, { sourcePort, targetPort, conn
     [source2.objectId, source2],
     [target2.objectId, target2]
   ]);
-  const route = exportConnector(detail, objects);
-  if (!route) {
+  const route4 = exportConnector(detail, objects);
+  if (!route4) {
     return void 0;
   }
-  const [first, second] = route.points;
-  const last = route.points.at(-1);
+  const [first, second] = route4.points;
+  const last = route4.points.at(-1);
   if (!first || !second || !last) {
     return void 0;
   }
-  const x3 = route.points.map((point3) => point3.x);
-  const y = route.points.map((point3) => point3.y);
+  const x3 = route4.points.map((point3) => point3.x);
+  const y = route4.points.map((point3) => point3.y);
   const left = Math.min(...x3);
   const top = Math.min(...y);
   return {
@@ -24380,9 +24372,9 @@ var boardWritePayloadLimit = 32n * 1024n * 1024n;
 var gap = 24;
 var sectionLabelHeight = 35.5;
 var notTidied = /* @__PURE__ */ new Set(["connector", "ink", "section"]);
-function boundsOf(points) {
-  const xs = points.map(({ x: x4 }) => x4);
-  const ys = points.map(({ y: y2 }) => y2);
+function boundsOf(points2) {
+  const xs = points2.map(({ x: x4 }) => x4);
+  const ys = points2.map(({ y: y2 }) => y2);
   const x3 = Math.min(...xs);
   const y = Math.min(...ys);
   return { x: x3, y, width: Math.max(...xs) - x3, height: Math.max(...ys) - y, rotation: 0 };
@@ -24469,7 +24461,7 @@ function alignDelta(target2, own2, preset) {
 }
 function tidyUnits(units) {
   const ordered = [...units].sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
-  const columns3 = Math.ceil(Math.sqrt(ordered.length));
+  const columns4 = Math.ceil(Math.sqrt(ordered.length));
   const x3 = Math.min(...ordered.map((unit) => unit.bounds.x));
   const y = Math.min(...ordered.map((unit) => unit.bounds.y));
   const width2 = Math.max(...ordered.map((unit) => unit.bounds.width));
@@ -24477,8 +24469,8 @@ function tidyUnits(units) {
   return ordered.map(({ bounds: bounds2, ids }, index) => ({
     ids,
     delta: {
-      dx: x3 + index % columns3 * (width2 + gap) + (width2 - bounds2.width) / 2 - bounds2.x,
-      dy: y + Math.floor(index / columns3) * (height2 + gap) - bounds2.y
+      dx: x3 + index % columns4 * (width2 + gap) + (width2 - bounds2.width) / 2 - bounds2.x,
+      dy: y + Math.floor(index / columns4) * (height2 + gap) - bounds2.y
     }
   }));
 }
@@ -24722,14 +24714,14 @@ var WhiteboardAccessError = class extends Error {
     this.name = "WhiteboardAccessError";
   }
 };
-function requireAccess3(reader2, actor, boardId) {
-  const access2 = reader2.getAccess(boardId, actor.id);
-  if (!access2) {
+function currentBoard(reader2, boardId) {
+  const board = reader2.getBoard(boardId);
+  if (!board) {
     throw new WhiteboardAccessError();
   }
-  return access2;
+  return board;
 }
-function requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner) {
+function requireAccess3(reader2, actor, boardId, allowTrashedOwner = false) {
   const access2 = reader2.getAccess(boardId, actor.id);
   if (access2) {
     return access2;
@@ -24747,6 +24739,14 @@ function payloadResult(objectId, payload) {
     return { kind: "unavailable", objectId, reason: "unsupportedKind" };
   }
   return { kind: "payload", payload };
+}
+
+// src/modules/whiteboard/application/object-index.ts
+function objectIds(items2) {
+  return items2.map(({ objectId }) => objectId);
+}
+function byObjectId(items2) {
+  return new Map(items2.map((item) => [item.objectId, item]));
 }
 
 // src/modules/whiteboard/application/export-assets.ts
@@ -24850,7 +24850,7 @@ function captureSnapshot(reader2, command, board) {
   if (objects.length > maxSnapshotObjects) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  const geometry = new Map(objects.map((object4) => [object4.objectId, object4]));
+  const geometry = byObjectId(objects);
   const selected = command.rectangle ? selectExportRectangle(objects, geometry, command.rectangle) : selectExportObjects(objects, geometry, command.scope);
   if ("kind" in selected) {
     return selected;
@@ -24858,9 +24858,9 @@ function captureSnapshot(reader2, command, board) {
   if (selected.length > maxExportObjects) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  const ids = selected.map(({ objectId }) => objectId);
+  const ids = objectIds(selected);
   const rows3 = reader2.getPayloads(command.boardId, ids);
-  const payloadById = new Map(rows3.map((row) => [row.objectId, row]));
+  const payloadById = byObjectId(rows3);
   const payloads = ids.flatMap((id) => payloadById.get(id) ?? []);
   const assets = captureExportAssets(reader2, command.boardId, payloads, command.format);
   if ("kind" in assets) {
@@ -24868,17 +24868,17 @@ function captureSnapshot(reader2, command, board) {
   }
   return { board, objects: selected, geometry, payloads, assets };
 }
-function executeBoardExport(repository, actor, command, requireAccess4, readBoard3) {
+function executeBoardExport(repository, actor, command) {
   const snapshot = repository.read((reader2) => {
-    requireAccess4(reader2, actor, command.boardId);
-    return captureSnapshot(reader2, command, readBoard3(reader2));
+    requireAccess3(reader2, actor, command.boardId);
+    return captureSnapshot(reader2, command, currentBoard(reader2, command.boardId));
   });
   if ("kind" in snapshot) {
     return snapshot;
   }
   const file2 = renderExportFile(snapshot, command);
   if (file2.kind === "file" || file2.kind === "browserPng") {
-    repository.read((reader2) => requireAccess4(reader2, actor, command.boardId));
+    repository.read((reader2) => requireAccess3(reader2, actor, command.boardId));
   }
   return file2;
 }
@@ -24902,14 +24902,6 @@ async function renderExportPng(source2, render2, assertAccess) {
     mimeType: "image/png",
     content: content2
   };
-}
-
-// src/modules/whiteboard/application/object-index.ts
-function objectIds(items2) {
-  return items2.map(({ objectId }) => objectId);
-}
-function byObjectId(items2) {
-  return new Map(items2.map((item) => [item.objectId, item]));
 }
 
 // src/modules/whiteboard/application/move-scope.ts
@@ -25088,12 +25080,8 @@ function currentSvg(object4, target2) {
 function createSvgPreviewReader(repository, cache2) {
   function allowedObjects(actor, boardId, targets2) {
     return repository.read((reader2) => {
-      requireBoardContentAccess(reader2, actor, boardId, false);
-      const objects = reader2.getObjects(
-        boardId,
-        targets2.map(({ objectId }) => objectId)
-      );
-      return new Map(objects.map((object4) => [object4.objectId, object4]));
+      requireAccess3(reader2, actor, boardId);
+      return byObjectId(reader2.getObjects(boardId, objectIds(targets2)));
     });
   }
   return async (actor, boardId, requested) => {
@@ -26638,9 +26626,9 @@ function planContentEdit(writer2, board, operation) {
 
 // src/modules/whiteboard/application/board-suggestion-plans.ts
 var BoardSuggestionError = class extends Error {
-  constructor(status, message) {
+  constructor(status2, message) {
     super(message);
-    this.status = status;
+    this.status = status2;
     this.name = "BoardSuggestionError";
   }
   status;
@@ -27992,15 +27980,66 @@ function planDocumentImageUpload(writer2, { boardId }, operation, vector) {
   return planDocumentImageAsset(boardId, assetId, content2, vector);
 }
 
+// src/modules/whiteboard/application/reverse-board-fields.ts
+var objectFields = [
+  "kind",
+  "label",
+  "locked",
+  "parentId",
+  "groupId",
+  "appearance",
+  "detail"
+];
+var geometryFields = ["x", "y", "width", "height", "rotation"];
+function sameReversalValue(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+function sameObjectContent(left, right) {
+  return sameReversalValue(left.geometry, right.geometry) && objectFields.every((field) => sameReversalValue(left[field], right[field]));
+}
+function nextObjectClock(revision2, ...clocks) {
+  const latest = clocks.reduce(
+    (maximum, clock) => clock !== void 0 && clock > maximum ? clock : maximum,
+    revision2
+  );
+  return canAdvanceVersion(latest) ? latest + 1n : void 0;
+}
+function reverseFields(current, expected, desired, fields5) {
+  const changes = {};
+  for (const field of fields5) {
+    if (sameReversalValue(expected[field], desired[field])) {
+      continue;
+    }
+    if (!sameReversalValue(current[field], expected[field])) {
+      return void 0;
+    }
+    changes[field] = desired[field];
+  }
+  return changes;
+}
+function reverseObjectFields(current, expected, desired) {
+  const fields5 = reverseFields(current, expected, desired, objectFields);
+  const geometry = reverseFields(
+    current.geometry,
+    expected.geometry,
+    desired.geometry,
+    geometryFields
+  );
+  if (!fields5 || !geometry) {
+    return void 0;
+  }
+  return { ...current, ...fields5, geometry: { ...current.geometry, ...geometry } };
+}
+function samePayloadContent(left, right) {
+  return left?.bodyKind === right?.bodyKind && sameReversalValue(left?.data, right?.data);
+}
+
 // src/modules/whiteboard/application/board-restore.ts
 var maxRestoreObjects = 2e4;
 var maxRestoreSelection = 500;
 var maxRestorePayloadBytes = 32n * 1024n * 1024n;
-function same(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
 function sameGeometry(left, right) {
-  return left.kind === right.kind && left.parentId === right.parentId && left.groupId === right.groupId && same(left.geometry, right.geometry) && same(left.detail, right.detail);
+  return left.kind === right.kind && left.parentId === right.parentId && left.groupId === right.groupId && sameReversalValue(left.geometry, right.geometry) && sameReversalValue(left.detail, right.detail);
 }
 function selectedRestore(current, historical, targets2) {
   const head2 = [];
@@ -28055,12 +28094,7 @@ function planScope(current, historical, scope2) {
   return { objects: selectedRestore(current, historical, targets2), targets: targets2 };
 }
 function attachedIds(object4) {
-  if (object4.detail?.kind !== "connector") {
-    return [];
-  }
-  return [object4.detail.start, object4.detail.end].flatMap(
-    ({ attachment }) => attachment ? [attachment.objectId] : []
-  );
+  return object4.detail?.kind === "connector" ? connectorAttachmentIds(object4.detail) : [];
 }
 function validParentChain(object4, objects, verified) {
   const path3 = /* @__PURE__ */ new Set();
@@ -28121,7 +28155,9 @@ function changesProtectedGeometry(before, after) {
   return !after || before.locked && !after.locked || !sameGeometry(before, after);
 }
 function movedLockedAttachment(object4, current, next) {
-  return attachedIds(object4).some((id) => !same(current.get(id)?.geometry, next.get(id)?.geometry));
+  return attachedIds(object4).some(
+    (id) => !sameReversalValue(current.get(id)?.geometry, next.get(id)?.geometry)
+  );
 }
 function changesLockedLayout(current, next, protectedObjects) {
   for (const [id, before] of current) {
@@ -28189,21 +28225,11 @@ function lockedLayerMoved(current, order, targets2, protectedObjects) {
   }
   return false;
 }
-function samePayload(left, right) {
-  return left?.bodyKind === right?.bodyKind && same(left?.data, right?.data);
-}
 function changesLockedPayload(object4, current, saved) {
   if (object4.kind === "ink") {
-    return !samePayload(current, saved);
+    return !samePayloadContent(current, saved);
   }
-  return object4.kind === "image" && !same(current?.data.crop, saved?.data.crop);
-}
-function advanceVersion(revision2, ...versions) {
-  const latest = versions.reduce(
-    (maximum, version5) => version5 !== void 0 && version5 > maximum ? version5 : maximum,
-    revision2
-  );
-  return canAdvanceVersion(latest) ? latest + 1n : void 0;
+  return object4.kind === "image" && !sameReversalValue(current?.data.crop, saved?.data.crop);
 }
 function planRestoredPayload(context, before, source2) {
   const { objectId } = source2;
@@ -28216,7 +28242,7 @@ function planRestoredPayload(context, before, source2) {
   if (source2.payloadVersion !== void 0 && !saved) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  if (samePayload(current, saved)) {
+  if (samePayloadContent(current, saved)) {
     return { changed: false, version: previousVersion };
   }
   const locked = context.protectedObjects.has(objectId);
@@ -28226,7 +28252,7 @@ function planRestoredPayload(context, before, source2) {
   if (!saved) {
     return { changed: true };
   }
-  const version5 = advanceVersion(context.revision, previousVersion, saved.payloadVersion);
+  const version5 = nextObjectClock(context.revision, previousVersion, saved.payloadVersion);
   return version5 === void 0 ? { kind: "rejected", reason: "invalidEdit" } : { changed: true, version: version5, row: { ...saved, payloadVersion: version5 } };
 }
 function restoredObject(context, source2, delta2) {
@@ -28236,8 +28262,8 @@ function restoredObject(context, source2, delta2) {
   if ("kind" in payload) {
     return payload;
   }
-  const geometryChanged = !before || !sameGeometry(before, source2) || !same([before.locked, before.appearance], [source2.locked, source2.appearance]);
-  const geometryVersion = geometryChanged ? advanceVersion(context.revision, before?.geometryVersion, source2.geometryVersion) : before?.geometryVersion;
+  const geometryChanged = !before || !sameGeometry(before, source2) || !sameReversalValue([before.locked, before.appearance], [source2.locked, source2.appearance]);
+  const geometryVersion = geometryChanged ? nextObjectClock(context.revision, before?.geometryVersion, source2.geometryVersion) : before?.geometryVersion;
   if (geometryVersion === void 0) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
@@ -28264,7 +28290,7 @@ function collectRestoredChanges(context, scope2, removedObjectIds, order) {
     kind: "changes",
     ...delta2,
     removedObjectIds,
-    order: same(previous, order) ? void 0 : order
+    order: sameReversalValue(previous, order) ? void 0 : order
   };
 }
 function readRestorePayloads(reader2, boardId, revision2, changed, removed) {
@@ -28329,60 +28355,6 @@ function planBoardRestore(reader2, board, revision2, scope2) {
     ...payloads
   };
   return collectRestoredChanges(context, restore, removedObjectIds, order);
-}
-
-// src/modules/whiteboard/application/reverse-board-fields.ts
-var objectFields = [
-  "kind",
-  "label",
-  "locked",
-  "parentId",
-  "groupId",
-  "appearance",
-  "detail"
-];
-var geometryFields = ["x", "y", "width", "height", "rotation"];
-function sameReversalValue(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-function sameObjectContent(left, right) {
-  return sameReversalValue(left.geometry, right.geometry) && objectFields.every((field) => sameReversalValue(left[field], right[field]));
-}
-function nextObjectClock(revision2, ...clocks) {
-  const latest = clocks.reduce(
-    (maximum, clock) => clock !== void 0 && clock > maximum ? clock : maximum,
-    revision2
-  );
-  return canAdvanceVersion(latest) ? latest + 1n : void 0;
-}
-function reverseFields(current, expected, desired, fields4) {
-  const changes = {};
-  for (const field of fields4) {
-    if (sameReversalValue(expected[field], desired[field])) {
-      continue;
-    }
-    if (!sameReversalValue(current[field], expected[field])) {
-      return void 0;
-    }
-    changes[field] = desired[field];
-  }
-  return changes;
-}
-function reverseObjectFields(current, expected, desired) {
-  const fields4 = reverseFields(current, expected, desired, objectFields);
-  const geometry = reverseFields(
-    current.geometry,
-    expected.geometry,
-    desired.geometry,
-    geometryFields
-  );
-  if (!fields4 || !geometry) {
-    return void 0;
-  }
-  return { ...current, ...fields4, geometry: { ...current.geometry, ...geometry } };
-}
-function samePayloadContent(left, right) {
-  return left?.bodyKind === right?.bodyKind && sameReversalValue(left?.data, right?.data);
 }
 
 // src/modules/whiteboard/application/reverse-board-order.ts
@@ -28685,43 +28657,46 @@ function planBoardReverse(reader2, board, actor, command) {
 // src/modules/whiteboard/application/board-editor.ts
 function createBoardEditorApplication(repository, now, validateUploadedSvg, boardChanges) {
   const editImage = createImageEdit(repository, now, validateUploadedSvg);
+  function execute2(actor, { boardId, commandId, signature }, kind, plan) {
+    return runBoardEdit(
+      repository,
+      actor,
+      { boardId, commandId },
+      { kind, signature, savedAtMillis: now() },
+      plan,
+      boardChanges
+    );
+  }
   return {
-    editGeometry(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
+    editGeometry(actor, command) {
+      const { operation, signature } = command;
+      return execute2(
         actor,
-        { boardId, commandId },
-        { kind: "geometry", signature, savedAtMillis: now() },
-        (writer2, board) => operation.kind === "paste" ? pasteBoardObjects(writer2, board, actor, operation, signature) : planGeometryEdit(writer2, board, operation),
-        boardChanges
+        command,
+        "geometry",
+        (writer2, board) => operation.kind === "paste" ? pasteBoardObjects(writer2, board, actor, operation, signature) : planGeometryEdit(writer2, board, operation)
       );
     },
-    editContent(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
+    editContent(actor, command) {
+      const { operation } = command;
+      return execute2(
         actor,
-        { boardId, commandId },
-        {
-          kind: "content",
-          signature,
-          savedAtMillis: now()
-        },
-        (writer2, board) => planContentEdit(writer2, board, operation),
-        boardChanges
+        command,
+        "content",
+        (writer2, board) => planContentEdit(writer2, board, operation)
       );
     },
     async attachImage(actor, command) {
       const receipt2 = await editImage(actor, command, planImageEdit);
       return publishBoardContentChange(receipt2, boardChanges);
     },
-    attachVideo(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
+    attachVideo(actor, command) {
+      const { operation } = command;
+      return execute2(
         actor,
-        { boardId, commandId },
-        { kind: "content", signature, savedAtMillis: now() },
-        (writer2, board) => planVideoEdit(writer2, board, operation),
-        boardChanges
+        command,
+        "content",
+        (writer2, board) => planVideoEdit(writer2, board, operation)
       );
     },
     async uploadDocumentImage(actor, command) {
@@ -28736,14 +28711,13 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
         assetUrl: available ? archiveImageSource(boardId, assetId) : void 0
       };
     },
-    reverseEdit(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
+    reverseEdit(actor, command) {
+      const { operation } = command;
+      return execute2(
         actor,
-        { boardId, commandId },
-        { kind: "geometry", signature, savedAtMillis: now() },
-        (writer2, board) => planBoardReverse(writer2, board, actor, operation),
-        boardChanges
+        command,
+        "geometry",
+        (writer2, board) => planBoardReverse(writer2, board, actor, operation)
       );
     },
     getEditReceipt: (actor, identity) => readBoardEditReceipt(repository, actor, identity)
@@ -28755,13 +28729,6 @@ var defaultPageSize2 = 20;
 var maxPageSize2 = 50;
 var UnavailableBoardVersion = class extends Error {
 };
-function currentBoard(reader2, boardId) {
-  const board = reader2.getBoard(boardId);
-  if (!board) {
-    throw new WhiteboardAccessError();
-  }
-  return board;
-}
 function baseline({ title: title2, revision: revision2 }) {
   return { title: title2, revision: revision2, kind: "baseline", changedObjectCount: 0 };
 }
@@ -28802,17 +28769,10 @@ function readonlySnapshotReader(reader2, revision2) {
 }
 function exportSavedVersion(repository, actor, command) {
   const snapshot = {
-    read: (work) => repository.read((reader2) => work(readonlySnapshotReader(reader2, command.expectedRevision))),
-    write: (work) => repository.write(work)
+    read: (work) => repository.read((reader2) => work(readonlySnapshotReader(reader2, command.expectedRevision)))
   };
   try {
-    const result = executeBoardExport(
-      snapshot,
-      actor,
-      command,
-      requireAccess3,
-      (reader2) => currentBoard(reader2, command.boardId)
-    );
+    const result = executeBoardExport(snapshot, actor, command);
     return result.kind === "stale" ? { kind: "unavailable" } : result;
   } catch (error62) {
     if (error62 instanceof UnavailableBoardVersion) {
@@ -28860,7 +28820,7 @@ function createBoardHistoryApplication(repository, now, renderPng, boardChanges)
           return void 0;
         }
         const rows3 = reader2.getVersionPayloads(boardId, revision2, [...new Set(objectIds2)]);
-        const byId2 = new Map(rows3.map((row) => [row.objectId, row]));
+        const byId2 = byObjectId(rows3);
         return objectIds2.map((id) => payloadResult(id, byId2.get(id)));
       });
     },
@@ -28889,11 +28849,8 @@ function createBoardHistoryApplication(repository, now, renderPng, boardChanges)
       if (format === "zip") {
         return { kind: "rejected", reason: "unsupported" };
       }
-      if (format !== "png") {
-        return exportSavedVersion(repository, actor, { ...command, format });
-      }
       const source2 = exportSavedVersion(repository, actor, { ...command, format });
-      if (source2.kind === "unavailable") {
+      if (format !== "png" || source2.kind === "unavailable") {
         return source2;
       }
       const result = await renderExportPng(source2, renderPng, () => {
@@ -28916,7 +28873,7 @@ function readPayloadResults(reader2, boardId, objectIds2) {
     return [];
   }
   const payloads = reader2.getPayloads(boardId, [...new Set(objectIds2)]);
-  const byId2 = new Map(payloads.map((payload) => [payload.objectId, payload]));
+  const byId2 = byObjectId(payloads);
   return objectIds2.map((id) => payloadResult(id, byId2.get(id)));
 }
 function payloadPageSize(reader2, boardId, objectIds2, maximumBytes2) {
@@ -28942,23 +28899,14 @@ function payloadPageSize(reader2, boardId, objectIds2, maximumBytes2) {
 }
 function createWhiteboardApplication(repository, now, { boardChanges, renderPng, exportArchive, svgPreviewCache } = {}) {
   function exportBoard(actor, command) {
-    return executeBoardExport(repository, actor, command, requireAccess3, (reader2) => {
-      const board = reader2.getBoard(command.boardId);
-      if (!board) {
-        throw new WhiteboardAccessError();
-      }
-      return board;
-    });
+    return executeBoardExport(repository, actor, command);
   }
   return {
     ...svgPreviewCache && { getSvgPreviews: createSvgPreviewReader(repository, svgPreviewCache) },
     getBoardScene(actor, boardId, allowTrashedOwner = false) {
       return repository.read((reader2) => {
-        const access2 = requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
-        const board = reader2.getBoard(boardId);
-        if (!board) {
-          throw new WhiteboardAccessError();
-        }
+        const access2 = requireAccess3(reader2, actor, boardId, allowTrashedOwner);
+        const board = currentBoard(reader2, boardId);
         return {
           board,
           access: access2,
@@ -28969,13 +28917,13 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
     },
     getObjectPayloads(actor, boardId, objectIds2, allowTrashedOwner = false) {
       return repository.read((reader2) => {
-        requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
+        requireAccess3(reader2, actor, boardId, allowTrashedOwner);
         return readPayloadResults(reader2, boardId, objectIds2);
       });
     },
     getObjectPayloadPage(actor, boardId, objectIds2, maximumBytes2, allowTrashedOwner = false) {
       return repository.read((reader2) => {
-        requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
+        requireAccess3(reader2, actor, boardId, allowTrashedOwner);
         const size = payloadPageSize(reader2, boardId, objectIds2, maximumBytes2);
         return {
           results: readPayloadResults(reader2, boardId, objectIds2.slice(0, size)),
@@ -35149,12 +35097,12 @@ function toEndpoint(endpoint2) {
 }
 function toConnector(detail) {
   const { start, end: end2, bends, relativeBends, labelOffset, startHead, endHead } = detail;
-  const axis = relativeBends?.firstAxis === "horizontal" ? BendAxis.HORIZONTAL : BendAxis.VERTICAL;
+  const axis2 = relativeBends?.firstAxis === "horizontal" ? BendAxis.HORIZONTAL : BendAxis.VERTICAL;
   return {
     start: toEndpoint(start),
     end: toEndpoint(end2),
     bends: [...bends],
-    relativeBends: relativeBends ? { firstAxis: axis, offsets: [...relativeBends.offsets] } : void 0,
+    relativeBends: relativeBends ? { firstAxis: axis2, offsets: [...relativeBends.offsets] } : void 0,
     labelOffset,
     startHead: startHead ? CONNECTOR_HEADS[startHead] : ConnectorHead.UNSPECIFIED,
     endHead: endHead ? CONNECTOR_HEADS[endHead] : ConnectorHead.UNSPECIFIED
@@ -35275,9 +35223,9 @@ function toBoardEditReceipt({
 import { Buffer as Buffer2 } from "node:buffer";
 var MAX_REQUEST_BYTES = 1024 * 1024;
 var HttpRequestError = class extends Error {
-  constructor(status, message, options2) {
+  constructor(status2, message, options2) {
     super(message, options2);
-    this.status = status;
+    this.status = status2;
   }
   status;
 };
@@ -35848,7 +35796,7 @@ function readIdentity2(request, ownerId2) {
   }
   return { boardId, commandId, agentId, taskId, generation };
 }
-function readOperation({
+function readOperation2({
   edit: edit2
 }) {
   if (!edit2.case || edit2.value.boardId || edit2.value.commandId) {
@@ -35919,7 +35867,7 @@ function createAgentBoardWriteRoutes(application, digest2) {
     unaryRoute(applyAgentBoardEdit, (actor, request) => {
       const receipt2 = application.apply(actor.id, {
         ...command(actor, request),
-        operations: request.operations.map(readOperation)
+        operations: request.operations.map(readOperation2)
       });
       return response(receipt2);
     }),
@@ -35953,11 +35901,11 @@ var BoardArchiveService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_boar
 
 // src/entrypoints/http/response.ts
 var protobufContentType = "application/protobuf";
-function sendStatus(response, status) {
-  if (status === 413) {
+function sendStatus(response, status2) {
+  if (status2 === 413) {
     response.setHeader("connection", "close");
   }
-  response.writeHead(status, { "cache-control": "no-store", "content-length": 0 }).end();
+  response.writeHead(status2, { "cache-control": "no-store", "content-length": 0 }).end();
 }
 function sendProtobuf(response, result) {
   response.writeHead(200, {
@@ -36530,8 +36478,8 @@ function toManageOperation(operation) {
 var boardCreateRoutePath = "/" + BoardCatalogService.typeName + "/" + BoardCatalogService.method.createBoard.name;
 function createCatalogRoutes(application, changes, readPreviews) {
   const {
-    listBoards: listBoards2,
-    listTrashedBoards: listTrashedBoards2,
+    listBoards,
+    listTrashedBoards,
     listWorks: listWorks3,
     listWorkTags: listWorkTags2,
     getBoardThumbnail,
@@ -36546,7 +36494,7 @@ function createCatalogRoutes(application, changes, readPreviews) {
     ...createProjectCatalogRoutes(application, changes),
     ...createFolderLifecycleRoutes(application),
     ...createCatalogPreferenceRoutes(application),
-    unaryRoute(listBoards2, (actor, request) => {
+    unaryRoute(listBoards, (actor, request) => {
       const result = application.listBoards(actor, listOptions(request));
       return {
         boards: result.boards.map(toBoardSummary),
@@ -36554,7 +36502,7 @@ function createCatalogRoutes(application, changes, readPreviews) {
         catalogCursor: changes?.cursor
       };
     }),
-    unaryRoute(listTrashedBoards2, (actor, request) => {
+    unaryRoute(listTrashedBoards, (actor, request) => {
       const result = application.listTrashedBoards(actor, listOptions(request));
       return {
         boards: result.boards.map(({ board, trashedAtMillis }) => ({
@@ -36890,7 +36838,7 @@ function readTarget2(anchor3) {
       throw new HttpRequestError(400, "Feedback anchor target is required.");
   }
 }
-function readOperation2(operation) {
+function readOperation3(operation) {
   switch (operation.case) {
     case "create":
       return {
@@ -36939,8 +36887,8 @@ function readOperation2(operation) {
       throw new HttpRequestError(400, "Feedback operation is required.");
   }
 }
-function readStatus(status) {
-  switch (status) {
+function readStatus(status2) {
+  switch (status2) {
     case FeedbackThreadStatus.UNSPECIFIED:
       return void 0;
     case FeedbackThreadStatus.OPEN:
@@ -37047,7 +36995,7 @@ function createFeedbackRoutes(application) {
         boardId,
         pageSize: pageSize2,
         cursor,
-        status,
+        status: status2,
         authorActorId,
         authoredByViewer,
         pendingAttachment
@@ -37056,7 +37004,7 @@ function createFeedbackRoutes(application) {
       const page = application.listThreads(author, requireId(boardId), {
         pageSize: pageSize2,
         cursor,
-        status: readStatus(status),
+        status: readStatus(status2),
         authorActorId: authoredByViewer ? author.id : authorActorId,
         pendingAttachment
       });
@@ -37079,7 +37027,7 @@ function createFeedbackRoutes(application) {
       const receipt2 = application.applyFeedback(feedbackActor(actor), {
         boardId: requireId(request.boardId),
         commandId: requireId(request.commandId),
-        operation: readOperation2(request.operation)
+        operation: readOperation3(request.operation)
       });
       return { receipt: writeReceipt(receipt2) };
     }),
@@ -37444,7 +37392,7 @@ function readScope(scope2) {
   }
   throw new RoomInputError("An Agent workspace scope is required.");
 }
-function readOperation3(action, taskId) {
+function readOperation4(action, taskId) {
   switch (action.case) {
     case "begin":
       return {
@@ -37517,7 +37465,7 @@ function agentActivityRoute(application) {
       return { result: { case: "readPresence", value: action.value } };
     }
     return resultWire(
-      application.changeAgentActivity({ boardId, ownerId: ownerId2, agentId }, readOperation3(action, taskId))
+      application.changeAgentActivity({ boardId, ownerId: ownerId2, agentId }, readOperation4(action, taskId))
     );
   });
 }
@@ -38079,7 +38027,7 @@ function guestRole(value) {
   }
   throw new HttpRequestError(400, "Invalid invitation role.");
 }
-function readOperation4(operation) {
+function readOperation5(operation) {
   switch (operation.case) {
     case "setScope":
       return { kind: operation.case, scope: scope(operation.value.scope) };
@@ -38119,7 +38067,7 @@ function readCommand(request) {
     boardId: requireId(boardId),
     commandId: requireId(commandId),
     expectedVersion,
-    operation: readOperation4(operation)
+    operation: readOperation5(operation)
   };
 }
 function writeSharing(sharing, options2) {
@@ -38841,6 +38789,36 @@ function createDocumentApplication(repository, env) {
 }
 
 // src/entrypoints/http/work-entry.ts
+var status = {
+  forbidden: 403,
+  invalid: 400,
+  notFound: 404,
+  folderNotFound: 404,
+  versionConflict: 409,
+  commandConflict: 409,
+  invalidLifecycle: 409,
+  tooLarge: 413,
+  sourceTooLarge: 413
+};
+function workRoutes(describe3) {
+  function fail3(error62) {
+    const failure2 = describe3(error62);
+    if (!failure2) {
+      throw error62;
+    }
+    const [reason, message] = failure2;
+    throw new HttpRequestError(status[reason], message, { cause: error62 });
+  }
+  function run2(operation) {
+    try {
+      return operation();
+    } catch (error62) {
+      return fail3(error62);
+    }
+  }
+  const route4 = (method5, handle) => unaryRoute(method5, (actor, input2) => run2(() => handle(actor, input2)));
+  return { route: route4, run: run2, fail: fail3 };
+}
 function readEntryChange(operation, actions2, invalidOperation, invalidLifecycle = invalidOperation) {
   switch (operation.case) {
     case "title":
@@ -38872,32 +38850,14 @@ var methods = DocumentService.method;
 var documentCreatePath = "/" + DocumentService.typeName + "/" + methods.createDocument.name;
 var documentUpdatePath = "/" + DocumentService.typeName + "/" + methods.updateDocument.name;
 var documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
-var errorStatus = {
-  invalid: 400,
-  notFound: 404,
-  versionConflict: 409,
-  commandConflict: 409,
-  invalidLifecycle: 409,
-  tooLarge: 413
-};
-function handleError2(error62) {
-  if (isDocumentError(error62)) {
-    throw new HttpRequestError(errorStatus[error62.code], error62.message, { cause: error62 });
-  }
-  throw error62;
-}
+var { route, fail } = workRoutes(
+  (error62) => isDocumentError(error62) ? [error62.code, error62.message] : void 0
+);
 function documentOwner(actor) {
   if (actor.guestScope !== void 0) {
     throw new HttpRequestError(403, "\u53EA\u6709\u672C\u5730\u6240\u6709\u8005\u53EF\u4EE5\u8BBF\u95EE\u6587\u6863\u3002");
   }
   return actor.id;
-}
-function reply(work) {
-  try {
-    return work();
-  } catch (error62) {
-    return handleError2(error62);
-  }
 }
 var formats = /* @__PURE__ */ new Map([
   [DocumentExportFormat.DOCX, "docx"],
@@ -38912,31 +38872,27 @@ function encodeSnapshot(snapshot) {
 }
 function createDocumentRoutes(application) {
   return [
-    unaryRoute(methods.createDocument, (actor, input2) => ({
-      document: encodeSnapshot(reply(() => application.create(documentOwner(actor), input2)))
+    route(methods.createDocument, (actor, input2) => ({
+      document: encodeSnapshot(application.create(documentOwner(actor), input2))
     })),
-    unaryRoute(methods.readDocument, (actor, { documentId, revision: revision2 }) => ({
-      document: encodeSnapshot(
-        reply(() => application.get(documentOwner(actor), documentId, revision2))
-      )
+    route(methods.readDocument, (actor, { documentId, revision: revision2 }) => ({
+      document: encodeSnapshot(application.get(documentOwner(actor), documentId, revision2))
     })),
-    unaryRoute(
+    route(
       methods.updateDocument,
       (actor, { documentId, commandId, expectedRevision, blocksJson }) => ({
         document: encodeSnapshot(
-          reply(
-            () => application.update(
-              documentOwner(actor),
-              documentId,
-              commandId,
-              expectedRevision,
-              blocksJson
-            )
+          application.update(
+            documentOwner(actor),
+            documentId,
+            commandId,
+            expectedRevision,
+            blocksJson
           )
         )
       })
     ),
-    unaryRoute(
+    route(
       methods.manageDocument,
       (actor, { documentId, commandId, expectedEntryVersion, operation }) => {
         const change = readEntryChange(
@@ -38944,21 +38900,22 @@ function createDocumentRoutes(application) {
           DocumentLifecycleAction,
           "\u8BF7\u9009\u62E9\u6709\u6548\u7684\u6587\u6863\u64CD\u4F5C\u3002"
         );
-        const entry = reply(
-          () => application.manage(
-            documentOwner(actor),
-            documentId,
-            commandId,
-            expectedEntryVersion,
-            change
-          )
+        const entry = application.manage(
+          documentOwner(actor),
+          documentId,
+          commandId,
+          expectedEntryVersion,
+          change
         );
         return { entry: entry && encodeEntry(entry) };
       }
     ),
-    unaryRoute(methods.listDocumentRevisions, (actor, { documentId, beforeRevision, pageSize: pageSize2 }) => {
-      const page = reply(
-        () => application.listRevisions(documentOwner(actor), documentId, beforeRevision, pageSize2)
+    route(methods.listDocumentRevisions, (actor, { documentId, beforeRevision, pageSize: pageSize2 }) => {
+      const page = application.listRevisions(
+        documentOwner(actor),
+        documentId,
+        beforeRevision,
+        pageSize2
       );
       return { ...page, revisions: [...page.revisions] };
     }),
@@ -38970,7 +38927,7 @@ function createDocumentRoutes(application) {
       try {
         return await application.export(documentOwner(actor), documentId, revision2, exportFormat);
       } catch (error62) {
-        return handleError2(error62);
+        return fail(error62);
       }
     })
   ];
@@ -39303,8 +39260,8 @@ function cellKey(row, column) {
   return String(row) + "_" + String(column);
 }
 function eachCell(range2, callback) {
-  for (let row = range2.firstRow; row <= range2.lastRow; row += 1) {
-    for (let column = range2.firstColumn; column <= range2.lastColumn; column += 1) {
+  for (let row = range2.startRow; row <= range2.endRow; row += 1) {
+    for (let column = range2.startColumn; column <= range2.endColumn; column += 1) {
       callback(row, column);
     }
   }
@@ -39340,7 +39297,7 @@ function setBorder(settings, range2, border2) {
     borderInfo.push({
       ...style2,
       range: [
-        { row: [range2.firstRow, range2.lastRow], column: [range2.firstColumn, range2.lastColumn] }
+        { row: [range2.startRow, range2.endRow], column: [range2.startColumn, range2.endColumn] }
       ]
     });
   }
@@ -39413,24 +39370,24 @@ function checkWorkbookListValue(rules, row, column, value) {
     throw new WorkbookError("invalid", "\u5199\u5165\u503C\u4E0D\u5728\u5355\u5143\u683C\u7684\u4E0B\u62C9\u5217\u8868\u5185\u3002");
   }
 }
-function freezeWorkbookSheet(sheet, rows3, columns3) {
+function freezeWorkbookSheet(sheet, rows3, columns4) {
   const settings = layout(sheet);
-  if (!rows3 && !columns3) {
+  if (!rows3 && !columns4) {
     delete settings.frozen;
   } else {
-    const type = rows3 && columns3 ? "rangeBoth" : "rangeRow";
+    const type = rows3 && columns4 ? "rangeBoth" : "rangeRow";
     settings.frozen = {
       type: rows3 ? type : "rangeColumn",
-      range: { row_focus: Math.max(0, rows3 - 1), column_focus: Math.max(0, columns3 - 1) }
+      range: { row_focus: Math.max(0, rows3 - 1), column_focus: Math.max(0, columns4 - 1) }
     };
   }
   return withLayout(sheet, settings);
 }
-function resizeWorkbookSheet(sheet, axis, start, end2, pixels) {
+function resizeWorkbookSheet(sheet, axis2, start, end2, pixels) {
   const settings = layout(sheet);
   const config2 = record5(settings.config);
-  const sizeKey = axis === "row" ? "rowlen" : "columnlen";
-  const customKey = axis === "row" ? "customHeight" : "customWidth";
+  const sizeKey = axis2 === "row" ? "rowlen" : "columnlen";
+  const customKey = axis2 === "row" ? "customHeight" : "customWidth";
   const dimensions5 = record5(config2[sizeKey]);
   const custom2 = record5(config2[customKey]);
   for (let index = start - 1; index < end2; index += 1) {
@@ -39460,9 +39417,9 @@ function coordinates(value) {
   return { row: Number(match[2]) - 1, column: column - 1 };
 }
 function checkedRange(range2) {
-  const rows3 = range2.firstRow <= range2.lastRow && range2.lastRow < maximumRow;
-  const columns3 = range2.firstColumn <= range2.lastColumn && range2.lastColumn < maxWorkbookColumns;
-  if (!rows3 || !columns3) {
+  const rows3 = range2.startRow <= range2.endRow && range2.endRow < maximumRow;
+  const columns4 = range2.startColumn <= range2.endColumn && range2.endColumn < maxWorkbookColumns;
+  if (!rows3 || !columns4) {
     invalid("A1 \u533A\u57DF\u987B\u7531\u5DE6\u4E0A\u81F3\u53F3\u4E0B\uFF0C\u4E14\u4F4D\u4E8E\u5DE5\u4F5C\u8868\u652F\u6301\u7684\u884C\u5217\u8303\u56F4\u5185\u3002");
   }
   return range2;
@@ -39475,10 +39432,10 @@ function addressRange(address) {
   const first = coordinates(tokens[0]);
   const last = coordinates(tokens[1] ?? tokens[0]);
   return checkedRange({
-    firstRow: first.row,
-    firstColumn: first.column,
-    lastRow: last.row,
-    lastColumn: last.column
+    startRow: first.row,
+    startColumn: first.column,
+    endRow: last.row,
+    endColumn: last.column
   });
 }
 function writeRange(address, values) {
@@ -39489,18 +39446,18 @@ function writeRange(address, values) {
   }
   const actual = checkedRange({
     ...initial,
-    lastRow: initial.firstRow + values.length - 1,
-    lastColumn: initial.firstColumn + width2 - 1
+    endRow: initial.startRow + values.length - 1,
+    endColumn: initial.startColumn + width2 - 1
   });
-  const matching = actual.lastRow === initial.lastRow && actual.lastColumn === initial.lastColumn;
+  const matching = actual.endRow === initial.endRow && actual.endColumn === initial.endColumn;
   if (address.includes(":") && !matching) {
     invalid("\u77E9\u5F62\u6570\u636E\u7684\u884C\u6570\u548C\u5217\u6570\u5FC5\u987B\u4E0E A1 \u533A\u57DF\u4E00\u81F4\u3002");
   }
   return actual;
 }
-function expandSheet(sheet, dataRows, columns3, newId) {
+function expandSheet(sheet, dataRows, columns4, newId) {
   const extraRows = Math.max(0, dataRows - sheet.rows.length);
-  const extraColumns = Math.max(0, columns3 - sheet.columns.length);
+  const extraColumns = Math.max(0, columns4 - sheet.columns.length);
   return {
     ...sheet,
     rows: [
@@ -39521,34 +39478,34 @@ function header(value) {
 }
 function setValues(sheet, range2, values) {
   const rows3 = [...sheet.rows];
-  const columns3 = [...sheet.columns];
+  const columns4 = [...sheet.columns];
   const rules = workbookListRules(sheet);
   values.forEach((source2, rowOffset) => {
-    const row = range2.firstRow + rowOffset;
+    const row = range2.startRow + rowOffset;
     if (!row) {
       source2.forEach((value, offset2) => {
-        const column = range2.firstColumn + offset2;
-        columns3[column] = { ...columns3[column], name: header(value) };
+        const column = range2.startColumn + offset2;
+        columns4[column] = { ...columns4[column], name: header(value) };
       });
       return;
     }
     const previous = rows3[row - 1];
     const cells = [...previous.values];
-    while (cells.length < range2.firstColumn) {
+    while (cells.length < range2.startColumn) {
       cells.push(null);
     }
     source2.forEach((value, offset2) => {
-      const column = range2.firstColumn + offset2;
+      const column = range2.startColumn + offset2;
       checkWorkbookListValue(rules, row, column, value);
       cells[column] = value;
     });
     rows3[row - 1] = { ...previous, values: cells };
   });
-  return { ...sheet, rows: rows3, columns: columns3 };
+  return { ...sheet, rows: rows3, columns: columns4 };
 }
 function dimensions3(sheet, edit2, newId) {
-  const { axis, start, end: end2, pixels } = edit2;
-  const row = axis === "row";
+  const { axis: axis2, start, end: end2, pixels } = edit2;
+  const row = axis2 === "row";
   const maxIndex = row ? maximumRow : maxWorkbookColumns;
   const maximumPixels3 = row ? 540 : 1800;
   const validRange = start >= 1 && end2 >= start && end2 <= maxIndex;
@@ -39557,15 +39514,15 @@ function dimensions3(sheet, edit2, newId) {
     invalid("\u884C\u9AD8\u6216\u5217\u5BBD\u8D85\u51FA\u5DE5\u4F5C\u8868\u652F\u6301\u7684\u8303\u56F4\u3002");
   }
   const expanded = row ? expandSheet(sheet, end2 - 1, 0, newId) : expandSheet(sheet, 0, end2, newId);
-  return resizeWorkbookSheet(expanded, axis, start, end2, pixels);
+  return resizeWorkbookSheet(expanded, axis2, start, end2, pixels);
 }
-function freeze(sheet, rows3, columns3) {
+function freeze(sheet, rows3, columns4) {
   const validRows = rows3 >= 0 && rows3 < maximumRow;
-  const validColumns = columns3 >= 0 && columns3 < maxWorkbookColumns;
+  const validColumns = columns4 >= 0 && columns4 < maxWorkbookColumns;
   if (!validRows || !validColumns) {
     invalid("\u51BB\u7ED3\u7684\u884C\u5217\u6570\u8D85\u51FA\u5DE5\u4F5C\u8868\u652F\u6301\u7684\u8303\u56F4\u3002");
   }
-  return freezeWorkbookSheet(sheet, rows3, columns3);
+  return freezeWorkbookSheet(sheet, rows3, columns4);
 }
 function charts(sheet, operation, newId) {
   const items2 = [...sheet.charts ?? []];
@@ -39597,10 +39554,19 @@ function charts(sheet, operation, newId) {
   }
   return { ...sheet, charts: items2 };
 }
-function applyRange(sheet, edit2, newId, reserve2) {
+function applyEdit(sheet, edit2, newId, reserve2) {
+  if (edit2.kind === "freeze") {
+    return freeze(sheet, edit2.rows, edit2.columns);
+  }
+  if (edit2.kind === "dimension") {
+    return dimensions3(sheet, edit2, newId);
+  }
+  if (edit2.kind === "chart") {
+    return charts(sheet, edit2.operation, newId);
+  }
   const range2 = edit2.kind === "writeRange" ? writeRange(edit2.address, edit2.rows) : addressRange(edit2.address);
   reserve2(range2);
-  const expanded = expandSheet(sheet, range2.lastRow, range2.lastColumn + 1, newId);
+  const expanded = expandSheet(sheet, range2.endRow, range2.endColumn + 1, newId);
   switch (edit2.kind) {
     case "writeRange":
       return setValues(expanded, range2, edit2.rows);
@@ -39610,27 +39576,13 @@ function applyRange(sheet, edit2, newId, reserve2) {
       return validateWorkbookRange(expanded, range2, edit2.operation);
   }
 }
-function applyEdit(sheet, edit2, newId, reserve2) {
-  switch (edit2.kind) {
-    case "writeRange":
-    case "formatRange":
-    case "validation":
-      return applyRange(sheet, edit2, newId, reserve2);
-    case "freeze":
-      return freeze(sheet, edit2.rows, edit2.columns);
-    case "dimension":
-      return dimensions3(sheet, edit2, newId);
-    case "chart":
-      return charts(sheet, edit2.operation, newId);
-  }
-}
 function applyWorkbookBatch(sheets, edits, newId) {
   if (!edits.length || edits.length > maximumBatchEdits) {
     invalid("\u4E00\u6B21\u4FEE\u6539\u987B\u5305\u542B 1 \u81F3 128 \u9879\u64CD\u4F5C\u3002");
   }
   let remaining = maximumBatchCells;
-  function reserve2({ firstRow, lastRow, firstColumn, lastColumn }) {
-    remaining -= (lastRow - firstRow + 1) * (lastColumn - firstColumn + 1);
+  function reserve2({ startRow, endRow, startColumn, endColumn }) {
+    remaining -= (endRow - startRow + 1) * (endColumn - startColumn + 1);
     if (remaining < 0) {
       throw new WorkbookError("tooLarge", "\u672C\u6B21\u4FEE\u6539\u6D89\u53CA\u592A\u591A\u5355\u5143\u683C\u3002");
     }
@@ -39697,7 +39649,7 @@ function readRange(sheet, first, last, read) {
     sheet.rows.length + 1,
     maxWorkbookRows + 1
   );
-  const columns3 = rangeBounds(
+  const columns4 = rangeBounds(
     first.column.index,
     last.column.index,
     sheet.columns.length,
@@ -39706,7 +39658,7 @@ function readRange(sheet, first, last, read) {
   const values = [];
   for (let r = rows3.start; r <= rows3.end; r += 1) {
     const row = [];
-    for (let c = columns3.start; c <= columns3.end; c += 1) {
+    for (let c = columns4.start; c <= columns4.end; c += 1) {
       row.push(read(sheet, r, c));
     }
     values.push(row);
@@ -39993,17 +39945,17 @@ function sheetCharts(charts2, rowCount2, columnCount, newId) {
 function sheetSnapshot(sheet, newId) {
   const { columns: sourceColumns, rows: sourceRows } = sheet;
   checkDimensions(sourceColumns.length, sourceRows.length);
-  const columns3 = sourceColumns.map(({ columnId, name }) => ({
+  const columns4 = sourceColumns.map(({ columnId, name }) => ({
     columnId: workbookId(columnId, newId),
     name: name.trim() ? workbookText(name, 200) : ""
   }));
   const rows3 = sourceRows.map(({ rowId, values }) => {
-    if (values.length > columns3.length) {
+    if (values.length > columns4.length) {
       reject2("invalid", "\u8F93\u5165\u7684\u5355\u5143\u683C\u8D85\u51FA\u5DE5\u4F5C\u8868\u5217\u6570\u3002");
     }
     return { rowId: workbookId(rowId, newId), values: values.map(cell) };
   });
-  validateIds(columns3.map(({ columnId }) => columnId));
+  validateIds(columns4.map(({ columnId }) => columnId));
   validateIds(rows3.map(({ rowId }) => rowId));
   const nativeJson = normalizeLayout(sheet.nativeJson, maxWorkbookRows + 1, maxWorkbookColumns);
   if (sheet.nativeJson !== void 0 && nativeJson === void 0) {
@@ -40012,10 +39964,10 @@ function sheetSnapshot(sheet, newId) {
   return {
     sheetId: workbookId(sheet.sheetId, newId),
     name: excelSheetName(sheet.name),
-    columns: columns3,
+    columns: columns4,
     rows: rows3,
     nativeJson,
-    charts: sheetCharts(sheet.charts, rows3.length + 1, columns3.length, newId)
+    charts: sheetCharts(sheet.charts, rows3.length + 1, columns4.length, newId)
   };
 }
 function replaceSheets(sheets, newId) {
@@ -40247,8 +40199,8 @@ function readRange2(workbook, input2) {
   const columnOffset = rangeOffset(input2.columnOffset, sheet.columns.length);
   const rowLimit2 = rangeLimit(input2.rowLimit, 100, 200);
   const columnLimit2 = rangeLimit(input2.columnLimit, 50, 128);
-  const columns3 = sheet.columns.slice(columnOffset, columnOffset + columnLimit2);
-  const rows3 = pageRows(sheet.rows, rowOffset, rowLimit2, columnOffset, columns3.length);
+  const columns4 = sheet.columns.slice(columnOffset, columnOffset + columnLimit2);
+  const rows3 = pageRows(sheet.rows, rowOffset, rowLimit2, columnOffset, columns4.length);
   const next = rowOffset + rows3.length;
   return {
     revision: workbook.revision,
@@ -40256,7 +40208,7 @@ function readRange2(workbook, input2) {
     rowOffset,
     columnOffset,
     totalRows: sheet.rows.length,
-    columns: columns3,
+    columns: columns4,
     rows: rows3,
     nextRowOffset: next < sheet.rows.length ? next : void 0
   };
@@ -40617,11 +40569,11 @@ function decodeWorkbookBatchEdit({ sheetId, operation }, decode4) {
         columns: operation.value.columns
       };
     case "dimension": {
-      const { axis, start, end: end2, pixels } = operation.value;
+      const { axis: axis2, start, end: end2, pixels } = operation.value;
       return {
         kind: "dimension",
         sheetId,
-        axis: enumValue(dimensions4, axis),
+        axis: enumValue(dimensions4, axis2),
         start,
         end: end2 ?? start,
         pixels
@@ -40639,29 +40591,9 @@ var methods2 = WorkbookService.method;
 var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods2.createWorkbook.name;
 var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods2.updateWorkbook.name;
 var workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
-var errorStatus2 = {
-  forbidden: 403,
-  invalid: 400,
-  notFound: 404,
-  folderNotFound: 404,
-  versionConflict: 409,
-  commandConflict: 409,
-  invalidLifecycle: 409,
-  tooLarge: 413
-};
-function handleError3(error62) {
-  if (isWorkbookError(error62)) {
-    throw new HttpRequestError(errorStatus2[error62.reason], error62.message, { cause: error62 });
-  }
-  throw error62;
-}
-function reply2(work) {
-  try {
-    return work();
-  } catch (error62) {
-    return handleError3(error62);
-  }
-}
+var { route: route2, fail: fail2 } = workRoutes(
+  (error62) => isWorkbookError(error62) ? [error62.reason, error62.message] : void 0
+);
 function encodeNote({ ranges, ...note }) {
   return { ...note, range: ranges[0], ranges: [...ranges] };
 }
@@ -40736,7 +40668,7 @@ function decodeChart({ id, title: title2, type, source: source2, position }) {
 function decodeSnapshot({
   sheetId,
   name,
-  columns: columns3,
+  columns: columns4,
   rows: rows3,
   nativeJson,
   charts: charts2
@@ -40744,7 +40676,7 @@ function decodeSnapshot({
   return {
     sheetId,
     name,
-    columns: columns3.map(({ columnId, name: label2 }) => ({ columnId, name: label2 })),
+    columns: columns4.map(({ columnId, name: label2 }) => ({ columnId, name: label2 })),
     rows: rows3.map(({ rowId, values }) => ({ rowId, values: values.map(decodeCell) })),
     nativeJson,
     charts: charts2.map(decodeChart)
@@ -40754,9 +40686,9 @@ function toMetadata({ sheets, tagIds, ...entry }, includePresentation = false) {
   return {
     ...entry,
     tagIds: [...tagIds],
-    sheets: sheets.map(({ rows: rows3, columns: columns3, charts: charts2, nativeJson, ...sheet }) => ({
+    sheets: sheets.map(({ rows: rows3, columns: columns4, charts: charts2, nativeJson, ...sheet }) => ({
       ...sheet,
-      columns: [...columns3],
+      columns: [...columns4],
       rowCount: rows3.length,
       ...includePresentation && {
         nativeJson,
@@ -40819,65 +40751,58 @@ function decodeEntryChange(operation) {
 }
 function createWorkbookRoutes(application) {
   return [
-    unaryRoute(methods2.createWorkbookNote, (actor, input2) => ({
-      note: encodeNote(reply2(() => application.createNote(actor, input2)))
+    route2(methods2.createWorkbookNote, (actor, input2) => ({
+      note: encodeNote(application.createNote(actor, input2))
     })),
-    unaryRoute(methods2.getWorkbookNote, (actor, input2) => ({
-      note: encodeNote(reply2(() => application.getNote(actor, input2)))
+    route2(methods2.getWorkbookNote, (actor, input2) => ({
+      note: encodeNote(application.getNote(actor, input2))
     })),
-    unaryRoute(methods2.listWorkbookNotes, (actor, input2) => {
-      const { notes, nextOffset } = reply2(() => application.listNotes(actor, input2));
+    route2(methods2.listWorkbookNotes, (actor, input2) => {
+      const { notes, nextOffset } = application.listNotes(actor, input2);
       return { notes: notes.map(encodeNote), nextOffset };
     }),
-    unaryRoute(
-      methods2.deleteWorkbookNote,
-      (actor, input2) => reply2(() => application.deleteNote(actor, input2))
-    ),
-    unaryRoute(methods2.createWorkbook, (actor, input2) => ({
+    route2(methods2.deleteWorkbookNote, (actor, input2) => application.deleteNote(actor, input2)),
+    route2(methods2.createWorkbook, (actor, input2) => ({
       workbook: toMetadata(
-        reply2(() => application.create(actor, { ...input2, sheets: input2.sheets.map(decodeSheet) }))
+        application.create(actor, { ...input2, sheets: input2.sheets.map(decodeSheet) })
       )
     })),
-    unaryRoute(methods2.getWorkbook, (actor, input2) => ({
+    route2(methods2.getWorkbook, (actor, input2) => ({
       workbook: toMetadata(
-        reply2(() => application.get(actor, input2.workbookId, input2.revision)),
+        application.get(actor, input2.workbookId, input2.revision),
         input2.includePresentation
       )
     })),
-    unaryRoute(methods2.listWorkbookRevisions, (actor, input2) => {
-      const page = reply2(() => application.listRevisions(actor, input2));
+    route2(methods2.listWorkbookRevisions, (actor, input2) => {
+      const page = application.listRevisions(actor, input2);
       return { ...page, revisions: [...page.revisions] };
     }),
-    unaryRoute(methods2.readWorkbookRange, (actor, input2) => {
-      const range2 = reply2(() => application.readRange(actor, input2));
+    route2(methods2.readWorkbookRange, (actor, input2) => {
+      const range2 = application.readRange(actor, input2);
       return {
         ...range2,
         rows: range2.rows.map(({ rowId, values }) => ({ rowId, values: values.map(encodeCell) }))
       };
     }),
-    unaryRoute(methods2.findWorkbookCells, (actor, input2) => {
-      const found = reply2(
-        () => application.find(actor, {
-          ...input2,
-          matchIn: decodeFindMatch(input2.matchIn)
-        })
-      );
+    route2(methods2.findWorkbookCells, (actor, input2) => {
+      const found = application.find(actor, {
+        ...input2,
+        matchIn: decodeFindMatch(input2.matchIn)
+      });
       return {
         ...found,
         matches: found.matches.map((item) => ({ ...item, cell: encodeCell(item.cell) }))
       };
     }),
-    unaryRoute(methods2.updateWorkbook, (actor, input2) => ({
+    route2(methods2.updateWorkbook, (actor, input2) => ({
       workbook: toMetadata(
-        reply2(() => application.update(actor, { ...input2, change: decodeChange(input2.operation) })),
+        application.update(actor, { ...input2, change: decodeChange(input2.operation) }),
         input2.includePresentation
       )
     })),
-    unaryRoute(methods2.manageWorkbook, (actor, input2) => ({
+    route2(methods2.manageWorkbook, (actor, input2) => ({
       workbook: toMetadata(
-        reply2(
-          () => application.manage(actor, { ...input2, change: decodeEntryChange(input2.operation) })
-        )
+        application.manage(actor, { ...input2, change: decodeEntryChange(input2.operation) })
       )
     })),
     asyncUnaryRoute(methods2.exportWorkbook, (actor, { workbookId: workbookId2, revision: revision2, format }) => {
@@ -40888,7 +40813,7 @@ function createWorkbookRoutes(application) {
       ].includes(format)) {
         throw new HttpRequestError(400, "\u5DE5\u4F5C\u7C3F\u5BFC\u51FA\u683C\u5F0F\u65E0\u6548\u3002");
       }
-      return application.export(actor, workbookId2, revision2, format === WorkbookExportFormat.HTML ? "html" : "xlsx").catch(handleError3);
+      return application.export(actor, workbookId2, revision2, format === WorkbookExportFormat.HTML ? "html" : "xlsx").catch(fail2);
     })
   ];
 }
@@ -41213,26 +41138,18 @@ function createHtmlPageApplication(repository, services) {
 
 // src/entrypoints/http/html-page-routes.ts
 var errors = {
-  forbidden: [403, "Only the local owner can open HTML pages."],
-  invalid: [400, "Invalid HTML page request."],
-  sourceTooLarge: [413, "The HTML page source exceeds the size limit."],
-  notFound: [404, "The HTML page or revision was not found."],
-  folderNotFound: [404, "The catalog folder was not found."],
-  versionConflict: [409, "The HTML page version changed."],
-  commandConflict: [409, "The command identifier is already used for another HTML page operation."],
-  invalidLifecycle: [409, "The HTML page is not in the required lifecycle state."]
+  forbidden: "Only the local owner can open HTML pages.",
+  invalid: "Invalid HTML page request.",
+  sourceTooLarge: "The HTML page source exceeds the size limit.",
+  notFound: "The HTML page or revision was not found.",
+  folderNotFound: "The catalog folder was not found.",
+  versionConflict: "The HTML page version changed.",
+  commandConflict: "The command identifier is already used for another HTML page operation.",
+  invalidLifecycle: "The HTML page is not in the required lifecycle state."
 };
-function reply3(work) {
-  try {
-    return work();
-  } catch (error62) {
-    if (error62 instanceof HtmlPageError) {
-      const [status, message] = errors[error62.reason];
-      throw new HttpRequestError(status, message, { cause: error62 });
-    }
-    throw error62;
-  }
-}
+var { route: route3, run } = workRoutes(
+  (error62) => error62 instanceof HtmlPageError ? [error62.reason, errors[error62.reason]] : void 0
+);
 function toEntry(entry, canManage = true) {
   return { ...entry, purposes: [...entry.purposes ?? []], canManage };
 }
@@ -41240,60 +41157,63 @@ function toSnapshot({ entry, revision: revision2, source: source2, starter }) {
   return { entry: toEntry(entry), revision: revision2, source: source2, starter };
 }
 function createHtmlPageRoutes(application) {
-  const { createHtmlPage, getHtmlPage, saveHtmlPage, manageHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
   const methods3 = HtmlPageService.method;
   return [
-    unaryRoute(methods3.createHtmlPageNote, (actor, request) => ({
-      note: reply3(() => application.createNote(actor, request))
+    route3(methods3.createHtmlPageNote, (actor, request) => ({
+      note: application.createNote(actor, request)
     })),
-    unaryRoute(methods3.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
-      note: reply3(() => application.resolveNote(actor, pageId, noteId, commandId))
+    route3(methods3.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
+      note: application.resolveNote(actor, pageId, noteId, commandId)
     })),
-    unaryRoute(
+    route3(
       methods3.deleteHtmlPageNote,
-      (actor, { pageId, noteId, commandId }) => reply3(() => application.deleteNote(actor, pageId, noteId, commandId))
+      (actor, { pageId, noteId, commandId }) => application.deleteNote(actor, pageId, noteId, commandId)
     ),
-    unaryRoute(
+    route3(
       methods3.getHtmlPageNote,
-      (actor, { pageId, noteId }) => reply3(() => application.getNote(actor, pageId, noteId))
+      (actor, { pageId, noteId }) => application.getNote(actor, pageId, noteId)
     ),
-    unaryRoute(
+    route3(
       methods3.listHtmlPageNotes,
-      (actor, { pageId, offset: offset2, cursor }) => reply3(() => application.listNotes(actor, pageId, offset2, cursor))
+      (actor, { pageId, offset: offset2, cursor }) => application.listNotes(actor, pageId, offset2, cursor)
     ),
     asyncUnaryRoute(methods3.getHtmlPageThumbnail, async (actor, { pageId, revision: revision2 }) => {
-      const png = await reply3(() => application.thumbnail(actor, pageId, revision2));
-      reply3(() => application.get(actor, pageId, revision2));
+      const png = await run(() => application.thumbnail(actor, pageId, revision2));
+      run(() => application.get(actor, pageId, revision2));
       return { png };
     }),
-    unaryRoute(createHtmlPage, (actor, request) => {
-      const snapshot = reply3(() => application.create(actor, request));
+    route3(methods3.createHtmlPage, (actor, request) => {
+      const snapshot = application.create(actor, request);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(getHtmlPage, (actor, { pageId, revision: revision2 }) => {
-      const snapshot = reply3(() => application.get(actor, pageId, revision2));
+    route3(methods3.getHtmlPage, (actor, { pageId, revision: revision2 }) => {
+      const snapshot = application.get(actor, pageId, revision2);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(saveHtmlPage, (actor, request) => {
-      const snapshot = reply3(() => application.save(actor, request));
+    route3(methods3.saveHtmlPage, (actor, request) => {
+      const snapshot = application.save(actor, request);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(manageHtmlPage, (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
-      const change = readEntryChange(
-        operation,
-        HtmlPageLifecycleAction,
-        "An HTML page management operation is required.",
-        "An HTML page lifecycle operation is required."
-      );
-      const entry = reply3(
-        () => application.manage(actor, { pageId, commandId, expectedEntryVersion, change })
-      );
-      return { entry: toEntry(entry, change.kind !== "purge") };
-    }),
-    unaryRoute(listHtmlPageRevisions, (actor, { pageId, beforeRevision, pageSize: pageSize2 }) => {
-      const result = reply3(
-        () => application.listRevisions(actor, pageId, beforeRevision, pageSize2)
-      );
+    route3(
+      methods3.manageHtmlPage,
+      (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
+        const change = readEntryChange(
+          operation,
+          HtmlPageLifecycleAction,
+          "An HTML page management operation is required.",
+          "An HTML page lifecycle operation is required."
+        );
+        const entry = application.manage(actor, {
+          pageId,
+          commandId,
+          expectedEntryVersion,
+          change
+        });
+        return { entry: toEntry(entry, change.kind !== "purge") };
+      }
+    ),
+    route3(methods3.listHtmlPageRevisions, (actor, { pageId, beforeRevision, pageSize: pageSize2 }) => {
+      const result = application.listRevisions(actor, pageId, beforeRevision, pageSize2);
       return { revisions: [...result.revisions], nextBeforeRevision: result.nextBeforeRevision };
     })
   ];
@@ -42524,7 +42444,7 @@ function setTrailerStatus(target2, error62) {
     target2.set(headerGrpcStatus, error62.code.toString(10));
     target2.set(headerGrpcMessage, encodeURIComponent(error62.rawMessage));
     if (error62.details.length > 0) {
-      const status = create(StatusSchema, {
+      const status2 = create(StatusSchema, {
         code: error62.code,
         message: error62.rawMessage,
         details: error62.details.map((detail) => "desc" in detail ? anyPack(detail.desc, create(detail.desc, detail.value)) : {
@@ -42532,7 +42452,7 @@ function setTrailerStatus(target2, error62) {
           value: detail.value
         })
       });
-      target2.set(headerStatusDetailsBin, encodeBinaryHeader(status, StatusSchema));
+      target2.set(headerStatusDetailsBin, encodeBinaryHeader(status2, StatusSchema));
     }
   } else {
     target2.set(headerGrpcStatus, grpcStatusOk.toString());
@@ -43522,7 +43442,7 @@ function createUnaryHandler(opt, spec, serialization) {
       [headerContentType2]: type.binary ? contentTypeUnaryProto : contentTypeUnaryJson
     }, contextValues: req.contextValues }));
     const compression = compressionNegotiate(opt.acceptCompression, compressionRequested, req.header.get(headerUnaryAcceptEncoding), headerUnaryAcceptEncoding);
-    let status = uResponseOk.status;
+    let status2 = uResponseOk.status;
     let body;
     try {
       if (opt.requestGate !== void 0) {
@@ -43558,7 +43478,7 @@ function createUnaryHandler(opt, spec, serialization) {
       } else {
         error62 = new ConnectError("internal error", Code.Internal, void 0, void 0, e);
       }
-      status = codeToHttpStatus(error62.code);
+      status2 = codeToHttpStatus(error62.code);
       context.responseHeader.set(headerContentType2, contentTypeUnaryJson);
       if (!error62.isWireError) {
         mergeNonProtocolHeaders(context.responseHeader, error62.metadata);
@@ -43574,7 +43494,7 @@ function createUnaryHandler(opt, spec, serialization) {
     const header2 = trailerMux(context.responseHeader, context.responseTrailer);
     header2.set(headerUnaryContentLength, body.byteLength.toString(10));
     return {
-      status,
+      status: status2,
       body: createAsyncIterable([body]),
       header: header2
     };
@@ -44524,7 +44444,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
       stop();
       resolve(void 0);
     }
-    function run(action) {
+    function run2(action) {
       if (finished) {
         return;
       }
@@ -44548,17 +44468,17 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
       stop();
       resolve(events);
     }
-    run(() => {
+    run2(() => {
       if (response.destroyed) {
         cancel();
         return;
       }
       subscription = application.subscribeAfter(boardId, key, cursor, {
-        deliver: (event) => run(() => complete([event])),
-        recheck: () => run(() => {
+        deliver: (event) => run2(() => complete([event])),
+        recheck: () => run2(() => {
           currentAccess();
         }),
-        close: () => run(() => {
+        close: () => run2(() => {
           throw new RoomCapacityError("Room event subscription closed");
         })
       });
@@ -44567,9 +44487,9 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
         return;
       }
       response.once("close", cancel);
-      timeout = setTimeout(() => run(() => complete([])), waitMs2);
+      timeout = setTimeout(() => run2(() => complete([])), waitMs2);
       interval = setInterval(
-        () => run(() => application.tick(boardId, currentAccess().boardRevision)),
+        () => run2(() => application.tick(boardId, currentAccess().boardRevision)),
         recheckMs
       );
       timeout.unref();
@@ -45006,7 +44926,7 @@ var attach = BoardEditService.method.attachBoardVideo;
 var emptyContent = new Uint8Array();
 var boardVideoRoutePath = "/" + BoardEditService.typeName + "/" + attach.name;
 var boardVideoRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
-function readOperation5({
+function readOperation6({
   objectId,
   displayName,
   content: content2,
@@ -45026,7 +44946,7 @@ function createVideoEditRoute(application, digest2) {
     const receipt2 = application.attachVideo(actor, {
       boardId: requireId(boardId),
       commandId: requireId(commandId),
-      operation: readOperation5(request),
+      operation: readOperation6(request),
       signature: "video:" + digest2(metadata2) + ":" + digest2(content2)
     });
     return { receipt: toBoardEditReceipt(receipt2) };
@@ -45260,10 +45180,10 @@ async function handleRequest(request, response, routes, options2) {
   }
   const { archiveApplication, resolveActor, agentSuggestionPath } = options2;
   const path3 = request.url ?? "";
-  const route = routes.unary.get(path3);
+  const route4 = routes.unary.get(path3);
   const rawRoute = archiveRoute(path3, archiveApplication);
   const wait2 = eventWaitRoute(path3, options2);
-  if (!route && !rawRoute && !wait2) {
+  if (!route4 && !rawRoute && !wait2) {
     sendStatus(response, 404);
     return;
   }
@@ -45303,9 +45223,9 @@ async function handleRequest(request, response, routes, options2) {
     await wait2(request, response, actor);
     return;
   }
-  if (route) {
+  if (route4) {
     const limit = requestLimits.get(path3);
-    sendProtobuf(response, await route(actor, await readBody(request, limit)));
+    sendProtobuf(response, await route4(actor, await readBody(request, limit)));
   }
 }
 function eventWaitRoute(path3, { catalogChanges, features, resolveActor }) {
@@ -45317,7 +45237,7 @@ function eventWaitRoute(path3, { catalogChanges, features, resolveActor }) {
     return (request, response, actor) => serveCatalogChangeWait(catalogChanges, request, response, actor);
   }
 }
-function errorStatus3(error62) {
+function errorStatus(error62) {
   const invalidRequest = error62 instanceof CatalogQueryError || error62 instanceof ArchiveRequestError || error62 instanceof FeedbackQueryError;
   const routeError = error62 instanceof HttpRequestError || error62 instanceof BoardSuggestionError || isCatalogLibraryError(error62);
   if (routeError) {
@@ -45343,12 +45263,12 @@ function errorStatus3(error62) {
     return 404;
   }
 }
-function handleError4(response, error62, onError) {
-  const status = errorStatus3(error62);
+function handleError2(response, error62, onError) {
+  const status2 = errorStatus(error62);
   if (!response.destroyed && !response.headersSent) {
-    sendStatus(response, status ?? 500);
+    sendStatus(response, status2 ?? 500);
   }
-  if (status === void 0) {
+  if (status2 === void 0) {
     onError(error62);
   }
 }
@@ -45421,17 +45341,17 @@ function createWhiteboardRequestHandler(options2, guest) {
   };
   return (request, response) => {
     function report(error62) {
-      handleError4(response, error62, onError);
+      handleError2(response, error62, onError);
     }
-    function run() {
+    function run2() {
       return guest ? handleGuestRequest(request, response, routes, options2, guest) : handleRequest(request, response, routes, options2);
     }
     if (serviceLifecycle) {
-      serviceLifecycle(request, response, guest !== void 0, () => run().catch(report)).catch(
+      serviceLifecycle(request, response, guest !== void 0, () => run2().catch(report)).catch(
         report
       );
     } else {
-      run().catch(report);
+      run2().catch(report);
     }
   };
 }
@@ -45488,16 +45408,16 @@ function archiveIndex(value, count) {
   return value;
 }
 function archiveFields(value) {
-  const fields4 = /* @__PURE__ */ new Map();
+  const fields5 = /* @__PURE__ */ new Map();
   for (const entry of archiveArray(value)) {
     const pair = archiveArray(entry);
     const [name, element] = pair;
-    if (pair.length !== 2 || typeof name !== "string" || fields4.has(name)) {
+    if (pair.length !== 2 || typeof name !== "string" || fields5.has(name)) {
       throw invalidArchive("Invalid or duplicate archive field");
     }
-    fields4.set(name, element);
+    fields5.set(name, element);
   }
-  return fields4;
+  return fields5;
 }
 function primitive(value) {
   const scalar4 = value === null || typeof value === "string" || typeof value === "boolean";
@@ -45539,10 +45459,10 @@ var ArchiveValueReader = class {
     return text3;
   }
   object(value, budget, depth) {
-    const fields4 = archiveFields(value);
-    reserve(budget, 2 + Math.max(0, fields4.size - 1));
+    const fields5 = archiveFields(value);
+    reserve(budget, 2 + Math.max(0, fields5.size - 1));
     const entries = [];
-    for (const [key, element] of fields4) {
+    for (const [key, element] of fields5) {
       reserve(budget, jsonBytes(key) + 1);
       entries.push([key, this.value(element, budget, depth + 1)]);
     }
@@ -45706,12 +45626,12 @@ function restoreContent(encoded, prior, payloadCount) {
     return archiveIndex(encoded, payloadCount);
   }
   const entry = archiveRecord(encoded);
-  const fields4 = archiveIndex(entry.fields, payloadCount);
+  const fields5 = archiveIndex(entry.fields, payloadCount);
   if (Object.hasOwn(entry, "base")) {
     if (Object.keys(entry).length !== 4) {
       throw invalidArchive("Invalid archive delta record");
     }
-    return { fields: fields4, units: restoreUnits(entry, prior, payloadCount) };
+    return { fields: fields5, units: restoreUnits(entry, prior, payloadCount) };
   }
   if (Object.keys(entry).length !== 2) {
     throw invalidArchive("Invalid archive content record");
@@ -45720,7 +45640,7 @@ function restoreContent(encoded, prior, payloadCount) {
   if (units.length > MAX_UNITS) {
     throw archiveTooLarge();
   }
-  return { fields: fields4, units: units.map((id) => archiveIndex(id, payloadCount)) };
+  return { fields: fields5, units: units.map((id) => archiveIndex(id, payloadCount)) };
 }
 function readHistory(value, contentCount, payloadCount) {
   const history = archiveArray(value);
@@ -45749,13 +45669,13 @@ function readScene(value, readPayload) {
     }
     return { objects: elements3, style: content2.style };
   }
-  const fields4 = archiveRecord(readPayload(value.fields, budget));
-  if (Object.hasOwn(fields4, "elements")) {
+  const fields5 = archiveRecord(readPayload(value.fields, budget));
+  if (Object.hasOwn(fields5, "elements")) {
     throw invalidArchive("Duplicate archive object list");
   }
   return {
     objects: value.units.map((reference3) => readPayload(reference3, budget)),
-    style: fields4.style
+    style: fields5.style
   };
 }
 function currentSceneFields({ objects, style: style2 }) {
@@ -45796,8 +45716,8 @@ function legacyStudioBackup(current, board, history, reader2, budget) {
   if (typeof current === "number" || !Number.isSafeInteger(board.revision)) {
     return false;
   }
-  const fields4 = archiveRecord(reader2.payload(current.fields, budget));
-  if (Object.keys(fields4).length > 0) {
+  const fields5 = archiveRecord(reader2.payload(current.fields, budget));
+  if (Object.keys(fields5).length > 0) {
     return false;
   }
   return history.every(({ entry }) => {
@@ -45968,17 +45888,17 @@ var ArchiveRecords = class {
     }
     return id;
   }
-  delta(units, fields4) {
+  delta(units, fields5) {
     const previous = this.previous;
     if (previous) {
       const changes = units.flatMap(
         (value, index) => value !== previous.elements[index] ? [[index, value]] : []
       );
       if (changes.length * 4 + 8 < units.length) {
-        return { base: previous.index, fields: fields4, length: units.length, changes };
+        return { base: previous.index, fields: fields5, length: units.length, changes };
       }
     }
-    return { fields: fields4, units };
+    return { fields: fields5, units };
   }
   content(elements3, contentFields2) {
     const retained = this.contentIds.get(elements3);
@@ -46002,13 +45922,13 @@ var ArchiveRecords = class {
     return index;
   }
   serialize(state) {
-    const fields4 = state.contentFields ?? this.emptyFields;
+    const fields5 = state.contentFields ?? this.emptyFields;
     const history = state.history.map(({ entry, artifact: artifact2, elements: elements3 }) => [
       this.payload(entry),
       this.payload(artifact2),
-      this.content(elements3, fields4)
+      this.content(elements3, fields5)
     ]);
-    const current = this.content(state.elements, fields4);
+    const current = this.content(state.elements, fields5);
     const properties = Object.entries(state.properties).map(([field, value]) => [
       field,
       this.payload(value)
@@ -46707,48 +46627,38 @@ function registerBoard(connection, { boardId, ownerId: ownerId2, title: title2, 
 }
 
 // src/infrastructure/adapters/archives/history.ts
-var objectColumns = [
-  "kind",
-  "label",
-  "layer_index",
-  "x",
-  "y",
-  "width",
-  "height",
-  "rotation",
-  "geometry_version",
-  "locked",
-  "parent_id",
-  "group_id",
-  "appearance_json",
-  "detail_json"
-];
-var absentObject = objectColumns.map(() => null);
+var columns2 = {
+  kind: "kind",
+  label: "label",
+  layerIndex: "layer_index",
+  x: "x",
+  y: "y",
+  width: "width",
+  height: "height",
+  rotation: "rotation",
+  geometryVersion: "geometry_version",
+  locked: "locked",
+  parentId: "parent_id",
+  groupId: "group_id",
+  appearanceJson: "appearance_json",
+  detailJson: "detail_json"
+};
+var fields3 = Object.keys(columns2);
+var objectColumns = Object.values(columns2).join(", ");
+var objectSlots = fields3.map(() => "?").join(", ");
+var absentObject = fields3.map(() => null);
 function objectValues(object4) {
-  return [
-    object4.kind,
-    object4.label,
-    object4.layerIndex,
-    object4.x,
-    object4.y,
-    object4.width,
-    object4.height,
-    object4.rotation,
-    object4.geometryVersion,
-    Number(object4.locked),
-    object4.parentId ?? null,
-    object4.groupId ?? null,
-    object4.appearanceJson ?? null,
-    object4.detailJson ?? null
-  ];
+  return fields3.map(
+    (field) => field === "locked" ? Number(object4.locked) : object4[field] ?? null
+  );
 }
 function sameObject(before, after) {
-  return before === after || after !== void 0 && before.kind === after.kind && before.label === after.label && before.layerIndex === after.layerIndex && before.x === after.x && before.y === after.y && before.width === after.width && before.height === after.height && before.rotation === after.rotation && before.geometryVersion === after.geometryVersion && before.locked === after.locked && before.parentId === after.parentId && before.groupId === after.groupId && before.appearanceJson === after.appearanceJson && before.detailJson === after.detailJson;
+  return before === after || after !== void 0 && fields3.every((key) => before[key] === after[key]);
 }
-function samePayload2(before, after) {
+function samePayload(before, after) {
   return before?.version === after?.version && before?.kind === after?.kind && before?.json === after?.json;
 }
-function historyWriter(connection, boardId) {
+function writeArchiveHistory(connection, boardId, snapshots) {
   const insertVersion = connection.prepare(`
     INSERT INTO board_versions (
       board_id, revision, title, actor_id, kind, saved_at_millis, source_revision,
@@ -46757,8 +46667,8 @@ function historyWriter(connection, boardId) {
   `);
   const insertObject = connection.prepare(`
     INSERT INTO board_history_objects (
-      board_id, change_revision, object_id, ${objectColumns.join(", ")}
-    ) VALUES (?, ?, ?, ${objectColumns.map(() => "?").join(", ")})
+      board_id, change_revision, object_id, ${objectColumns}
+    ) VALUES (?, ?, ?, ${objectSlots})
   `);
   const insertPayload = connection.prepare(`
     INSERT INTO board_history_payloads (
@@ -46768,72 +46678,65 @@ function historyWriter(connection, boardId) {
   const reserveObject = connection.prepare(`
     INSERT OR IGNORE INTO board_used_object_ids (board_id, object_id) VALUES (?, ?)
   `);
-  return {
-    version(snapshot) {
-      const { kind } = snapshot;
-      const lifecycleKind = kind === "trash" || kind === "restoreTrash" ? kind : null;
-      insertVersion.run(
-        boardId,
-        snapshot.revision,
-        snapshot.title,
-        snapshot.actorId ?? null,
-        lifecycleKind ? "content" : kind,
-        snapshot.savedAtMillis ?? null,
-        snapshot.sourceRevision ?? null,
-        snapshot.changedObjectCount,
-        lifecycleKind
-      );
-    },
-    object(revision2, objectId, before) {
-      const values = before ? objectValues(before) : absentObject;
-      insertObject.run(boardId, revision2, objectId, ...values);
-    },
-    payload(revision2, objectId, before) {
-      insertPayload.run(
-        boardId,
-        revision2,
-        objectId,
-        before?.version ?? null,
-        before?.kind ?? null,
-        before?.json ?? null
-      );
-    },
-    reserve(objectId) {
-      reserveObject.run(boardId, objectId);
+  function recordObject(revision2, objectId, before) {
+    insertObject.run(
+      boardId,
+      revision2,
+      objectId,
+      ...before ? objectValues(before) : absentObject
+    );
+  }
+  function recordPayload(revision2, objectId, before) {
+    insertPayload.run(
+      boardId,
+      revision2,
+      objectId,
+      before?.version ?? null,
+      before?.kind ?? null,
+      before?.json ?? null
+    );
+  }
+  function writeChanges(revision2, before, after) {
+    for (const [id, previous2] of before) {
+      const next = after.get(id);
+      if (!sameObject(previous2, next)) {
+        recordObject(revision2, id, previous2);
+      }
+      if (!samePayload(previous2.payload, next?.payload)) {
+        recordPayload(revision2, id, previous2.payload);
+      }
+      if (!next) {
+        reserveObject.run(boardId, id);
+      }
     }
-  };
-}
-function writeChanges(writer2, revision2, before, after) {
-  for (const [id, previous] of before) {
-    const next = after.get(id);
-    if (!sameObject(previous, next)) {
-      writer2.object(revision2, id, previous);
-    }
-    if (!samePayload2(previous.payload, next?.payload)) {
-      writer2.payload(revision2, id, previous.payload);
-    }
-    if (!next) {
-      writer2.reserve(id);
+    for (const [id, next] of after) {
+      if (before.has(id)) {
+        continue;
+      }
+      recordObject(revision2, id);
+      if (next.payload) {
+        recordPayload(revision2, id);
+      }
     }
   }
-  for (const [id, next] of after) {
-    if (before.has(id)) {
-      continue;
-    }
-    writer2.object(revision2, id);
-    if (next.payload) {
-      writer2.payload(revision2, id);
-    }
-  }
-}
-function writeArchiveHistory(connection, boardId, snapshots) {
-  const writer2 = historyWriter(connection, boardId);
   let previous;
   for (const snapshot of snapshots) {
     const current = new Map(snapshot.objects.map((object4) => [object4.objectId, object4]));
-    writer2.version(snapshot);
+    const { kind } = snapshot;
+    const lifecycleKind = kind === "trash" || kind === "restoreTrash" ? kind : null;
+    insertVersion.run(
+      boardId,
+      snapshot.revision,
+      snapshot.title,
+      snapshot.actorId ?? null,
+      lifecycleKind ? "content" : kind,
+      snapshot.savedAtMillis ?? null,
+      snapshot.sourceRevision ?? null,
+      snapshot.changedObjectCount,
+      lifecycleKind
+    );
     if (previous) {
-      writeChanges(writer2, snapshot.revision, previous, current);
+      writeChanges(snapshot.revision, previous, current);
     }
     previous = current;
   }
@@ -46957,20 +46860,20 @@ function coordinatePairs(values, field) {
   if (values.length % 2 !== 0) {
     throw new ArchiveObjectError(`Invalid archived ${field} coordinates.`);
   }
-  const points = [];
+  const points2 = [];
   for (let index = 0; index < values.length; index += 2) {
-    points.push({ x: numberValue(values[index], field), y: numberValue(values[index + 1], field) });
+    points2.push({ x: numberValue(values[index], field), y: numberValue(values[index + 1], field) });
   }
-  return points;
+  return points2;
 }
 function connectorBends(value) {
   const bends = value === void 0 ? [] : sequence2(value, "connector bends");
-  const axis = bends[0];
-  if (axis === "h" || axis === "v") {
+  const axis2 = bends[0];
+  if (axis2 === "h" || axis2 === "v") {
     return {
       bends: [],
       relativeBends: {
-        firstAxis: axis === "h" ? "horizontal" : "vertical",
+        firstAxis: axis2 === "h" ? "horizontal" : "vertical",
         offsets: bends.slice(1).map((offset2) => numberValue(offset2, "connector bend offset"))
       }
     };
@@ -47392,19 +47295,16 @@ function legacySceneReader(resolveSource, origin) {
   return (raw) => {
     const { ids, objectsById } = indexArchiveObjects(raw);
     return objectsById.map(({ id, element }, layerIndex) => {
-      if (element.type === "arrow") {
-        return projection(
-          prepareArchiveObject(id, element, ids, resolveSource, origin),
-          layerIndex
-        );
-      }
-      let cached2 = cache2.get(element);
+      const cacheable = element.type !== "arrow";
+      let cached2 = cacheable ? cache2.get(element) : void 0;
       if (!cached2) {
         cached2 = projection(
           prepareArchiveObject(id, element, ids, resolveSource, origin),
           layerIndex
         );
-        cache2.set(element, cached2);
+        if (cacheable) {
+          cache2.set(element, cached2);
+        }
       }
       return cached2.layerIndex === layerIndex ? cached2 : { ...cached2, layerIndex };
     });
@@ -47445,7 +47345,7 @@ function readAppearance2(value) {
     hollow: hollow === void 0 ? void 0 : booleanValue(hollow, "hollow object")
   });
 }
-function nativeObject(data, resolveSource, origin) {
+function nativeObject(data, layerIndex, resolveSource, origin) {
   const native = record6(data.studioII, "Studio II object");
   const kind = stringValue3(native.kind, "object kind");
   const geometryVersion = unsigned(native.geometryVersion, "geometry version");
@@ -47473,7 +47373,7 @@ function nativeObject(data, resolveSource, origin) {
     objectId,
     kind,
     label: optionalString2(kind === "connector" ? data.label : data.text, "object label") ?? "",
-    layerIndex: 0,
+    layerIndex,
     ...readGeometry2(data),
     geometryVersion,
     locked: booleanValue(data.locked, "object lock"),
@@ -47492,7 +47392,7 @@ function nativeSceneReader(resolveSource, origin, validate2) {
       const data = record6(value, "object");
       let object4 = cache2.get(data);
       if (!object4) {
-        object4 = { ...nativeObject(data, resolveSource, origin), layerIndex: index };
+        object4 = nativeObject(data, index, resolveSource, origin);
         try {
           validate2(object4);
         } catch (error62) {
@@ -47803,12 +47703,12 @@ var actorColumns = {
   kind: oneOf(actorKinds),
   role: oneOf(roles)
 };
-function rows2(value, name, columns3) {
+function rows2(value, name, columns4) {
   const values = value === void 0 ? [] : sequence2(value, name);
   return values.map((value2) => {
     const row = record6(value2, name);
     return Object.fromEntries(
-      Object.entries(columns3).map(([key, read]) => [key, read(row[key], key)])
+      Object.entries(columns4).map(([key, read]) => [key, read(row[key], key)])
     );
   });
 }
@@ -47855,7 +47755,7 @@ function checkThreads(threads, messages, anchors) {
   }
   for (const thread of threads) {
     const count = counts.get(thread.thread_id);
-    const fields4 = [
+    const fields5 = [
       thread.object_u,
       thread.object_v,
       thread.object_geometry_version,
@@ -47868,7 +47768,7 @@ function checkThreads(threads, messages, anchors) {
       thread.object_rotation
     ];
     const wrongCounts = !count?.root || count.replies !== thread.reply_count;
-    const incompleteObject = fields4.some(
+    const incompleteObject = fields5.some(
       (value) => thread.object_id === null !== (value === null)
     );
     const missingObject = thread.object_id === null && anchorsById.has(thread.thread_id);
@@ -47910,11 +47810,11 @@ function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
     actors
   };
 }
-function writeRows(connection, boardId, table, columns3, values) {
+function writeRows(connection, boardId, table, columns4, values) {
   if (!values.length) {
     return;
   }
-  const keys = Object.keys(columns3);
+  const keys = Object.keys(columns4);
   const insert5 = connection.prepare(
     `INSERT INTO ${table} (board_id, ${keys.join(", ")}) VALUES (?, ${keys.map(() => "?").join(", ")})`
   );
@@ -48020,33 +47920,15 @@ function writeBoard(connection, command, title2, { revision: revision2, pinned, 
 function writeScene(connection, boardId, objects) {
   const insertObject = connection.prepare(`
     INSERT INTO board_objects (
-      board_id, object_id, kind, label, layer_index, x, y, width, height, rotation,
-      geometry_version, locked, parent_id, group_id, appearance_json, detail_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      board_id, object_id, ${objectColumns}
+    ) VALUES (?, ?, ${objectSlots})
   `);
   const insertPayload = connection.prepare(`
     INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json)
     VALUES (?, ?, ?, ?, ?)
   `);
   for (const object4 of objects) {
-    insertObject.run(
-      boardId,
-      object4.objectId,
-      object4.kind,
-      object4.label,
-      object4.layerIndex,
-      object4.x,
-      object4.y,
-      object4.width,
-      object4.height,
-      object4.rotation,
-      object4.geometryVersion,
-      Number(object4.locked),
-      object4.parentId ?? null,
-      object4.groupId ?? null,
-      object4.appearanceJson ?? null,
-      object4.detailJson ?? null
-    );
+    insertObject.run(boardId, object4.objectId, ...objectValues(object4));
     if (object4.payload) {
       insertPayload.run(
         boardId,
@@ -48440,11 +48322,9 @@ function createArchiveImportRepository(database, validate2, checkSuggestionAsset
   return {
     importCurrent: (command) => importCurrent(database, command, validate2, onChanged, onBoardImported),
     getReceipt: (actorId2, commandId) => database.read((connection) => readReceipt(connection, actorId2, commandId)?.receipt),
-    getAsset: (actorId2, boardId, assetId, allowTrashedOwner) => database.read(
-      (connection) => readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashedOwner)
-    ),
-    isActiveBoardOwner: (actorId2, boardId) => database.read((connection) => isActiveBoardOwner(connection, actorId2, boardId)),
-    listBoardAssets: (actorId2, boardId, cursor, limit) => database.read((connection) => listBoardAssets(connection, actorId2, boardId, cursor, limit)),
+    getAsset: readOperation(database, readPublishedAsset),
+    isActiveBoardOwner: readOperation(database, isActiveBoardOwner),
+    listBoardAssets: readOperation(database, listBoardAssets),
     importBoardAsset: (actorId2, boardId, assetId, signature, asset) => database.write(
       (connection) => importBoardAsset(connection, actorId2, boardId, assetId, signature, asset)
     ),
@@ -48494,8 +48374,8 @@ var libraryPlacementSchema = `
 `;
 function migrateLibraryPlacement(db) {
   db.exec("DROP INDEX IF EXISTS work_purposes_by_work");
-  const columns3 = db.prepare("PRAGMA table_info(catalog_purposes)").all();
-  if (!columns3.some((column) => column.name === "color")) {
+  const columns4 = db.prepare("PRAGMA table_info(catalog_purposes)").all();
+  if (!columns4.some((column) => column.name === "color")) {
     db.exec("ALTER TABLE catalog_purposes ADD COLUMN " + tagColorColumn);
   }
   const schema2 = db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='catalog_work_purposes'").get()?.sql;
@@ -48753,7 +48633,7 @@ function hostMetadataChanged(project2, ref) {
 function updateProjectBinding(db, actor, prior, ref, archived = prior.archived) {
   const changed = hostMetadataChanged(prior, ref) || archived !== prior.archived;
   if (!changed) {
-    return { project: prior, changed };
+    return { result: prior, changed };
   }
   db.prepare(
     "UPDATE catalog_projects SET name=?,path=COALESCE(?,path),archived=? WHERE actor_id=? AND project_id=?"
@@ -48765,7 +48645,7 @@ function updateProjectBinding(db, actor, prior, ref, archived = prior.archived) 
       prior.projectId
     );
   }
-  return { project: getProject(db, actor, prior.projectId), changed };
+  return { result: getProject(db, actor, prior.projectId), changed };
 }
 function syncProject(db, actor, ref) {
   const prior = fromHost(db, actor, ref);
@@ -48788,7 +48668,7 @@ function createProjectBinding(db, actor, ref) {
 }
 function ensureProject(db, actor, ref) {
   const prior = fromHost(db, actor, ref);
-  return prior ? updateProjectBinding(db, actor, prior, ref, false).project : createProjectBinding(db, actor, ref);
+  return prior ? updateProjectBinding(db, actor, prior, ref, false).result : createProjectBinding(db, actor, ref);
 }
 function placementPurposes(db, actor, projectId, request) {
   const ids = [...new Set(request.tagIds ?? [])].sort();
@@ -49688,26 +49568,23 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
     previewFolderPurge: (actor, batchId) => database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
     purgeFolder(actor, command) {
       validateCommand(command.commandId);
-      const { result, changed } = database.write(
+      return commitChange(
+        database,
+        onChanged,
         (db) => purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readers)
       );
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
     },
     deleteFolder(actor, command, now) {
       validateCommand(command.commandId);
       const { recursive: recursive2 } = command;
       const signature = JSON.stringify([command.folderId, recursive2, command.expectedVersion]);
-      let changed = false;
-      const result = database.write((db) => {
+      return commitChange(database, onChanged, (db) => {
         const prior = batchById(db, actor, command.commandId);
         if (prior) {
           if (prior.signature !== signature) {
             differentFolderCommand();
           }
-          return readBatch(prior);
+          return { result: readBatch(prior), changed: false };
         }
         const purged = replayPurgedFolderDelete(
           db,
@@ -49716,7 +49593,7 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
           fingerprint(signature)
         );
         if (purged) {
-          return purged;
+          return { result: purged, changed: false };
         }
         if (db.prepare("SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND restore_command=?").get(actor, command.commandId)) {
           differentFolderCommand();
@@ -49778,25 +49655,19 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
             moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, changeDocument);
           }
         }
-        changed = true;
-        return batch;
+        return { result: batch, changed: true };
       });
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
     },
     restoreFolder(actor, command, now) {
       validateCommand(command.commandId);
-      let changed = false;
-      const folder = database.write((db) => {
+      return commitChange(database, onChanged, (db) => {
         const row = batchById(db, actor, command.batchId);
         if (!row) {
           throw new CatalogLibraryError(404, "\u627E\u4E0D\u5230\u8FD9\u6B21\u6587\u4EF6\u5939\u5220\u9664\u8BB0\u5F55\u3002");
         }
         const batch = readBatch(row);
         if (row.restore_command === command.commandId) {
-          return batch.folder;
+          return { result: batch.folder, changed: false };
         }
         if (row.restore_command !== null) {
           throw new CatalogLibraryError(409, "\u8BE5\u6587\u4EF6\u5939\u5DF2\u6062\u590D\u3002");
@@ -49866,13 +49737,8 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
         db.prepare(
           "UPDATE catalog_folder_batches SET restore_command=? WHERE actor_id=? AND batch_id=?"
         ).run(command.commandId, actor, batch.batchId);
-        changed = true;
-        return batch.folder;
+        return { result: batch.folder, changed: true };
       });
-      if (changed) {
-        onChanged?.();
-      }
-      return folder;
     },
     listDeletedFolders(actor, { projectId, pageSize: pageSize2, offset: offset2 = 0 }, position) {
       return database.read((db) => {
@@ -50274,8 +50140,8 @@ var folderLifecycleSchema = `
   ) STRICT;
 `;
 function migrateFolderLifecycleCounts(db) {
-  const columns3 = db.prepare("PRAGMA table_info(catalog_folder_purge_receipts)").all();
-  if (!columns3.some((column) => column.name === "workbook_count")) {
+  const columns4 = db.prepare("PRAGMA table_info(catalog_folder_purge_receipts)").all();
+  if (!columns4.some((column) => column.name === "workbook_count")) {
     db.exec(
       "ALTER TABLE catalog_folder_purge_receipts ADD COLUMN workbook_count INTEGER NOT NULL DEFAULT 0"
     );
@@ -50286,7 +50152,7 @@ function migrateFolderLifecycleCounts(db) {
       "ALTER TABLE catalog_folder_batches ADD COLUMN workbook_count INTEGER NOT NULL DEFAULT 0"
     );
   }
-  if (!columns3.some((column) => column.name === "document_count")) {
+  if (!columns4.some((column) => column.name === "document_count")) {
     db.exec(
       "ALTER TABLE catalog_folder_purge_receipts ADD COLUMN document_count INTEGER NOT NULL DEFAULT 0"
     );
@@ -50296,7 +50162,7 @@ function migrateFolderLifecycleCounts(db) {
       "ALTER TABLE catalog_folder_batches ADD COLUMN document_count INTEGER NOT NULL DEFAULT 0"
     );
   }
-  if (!columns3.some((column) => column.name === "delete_signature_hash")) {
+  if (!columns4.some((column) => column.name === "delete_signature_hash")) {
     db.exec("ALTER TABLE catalog_folder_purge_receipts ADD COLUMN delete_signature_hash TEXT");
   }
 }
@@ -50802,8 +50668,8 @@ function listBoardPage(connection, lookup, trashed, select) {
   const condition = (trashed ? ownedTrash : activeBoards) + (lookup.pinnedOnly ? " AND c.pinned = 1" : "");
   const titleFilter = query ? "AND instr(studio_unicode_lower(b.title), ?) > 0" : "";
   const search = query ? [query.toLocaleLowerCase()] : [];
-  const columns3 = ordering.columns + ", board_id";
-  const boundary = after ? `WHERE (${columns3}) > (${ordering.parameters})` : "";
+  const columns4 = ordering.columns + ", board_id";
+  const boundary = after ? `WHERE (${columns4}) > (${ordering.parameters})` : "";
   const values = after ? ordering.values(after) : [];
   const withPlacement = maxPurposesPerWork !== void 0;
   const statement = connection.prepare(`
@@ -50818,7 +50684,7 @@ function listBoardPage(connection, lookup, trashed, select) {
     FROM visible
     ${withPlacement ? workProjectJoin : ""}
     ${boundary}
-    ORDER BY ${columns3}
+    ORDER BY ${columns4}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -50886,7 +50752,7 @@ function listWorks2(connection, lookup) {
   const { actorId: actorId2, query, order, view, pinnedOnly, after, limit, offset: offset2 = 0 } = lookup;
   const trashed = view === "works-trash";
   const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
-  const columns3 = ordering.columns + ", work_key";
+  const columns4 = ordering.columns + ", work_key";
   const scope2 = lookup.workFilters;
   const filters = [];
   const values = [];
@@ -50917,7 +50783,7 @@ function listWorks2(connection, lookup) {
     values.push(...tagCondition.values);
   }
   if (after) {
-    filters.push(`(${columns3}) > (${ordering.parameters})`);
+    filters.push(`(${columns4}) > (${ordering.parameters})`);
     values.push(...ordering.values(after));
   }
   const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
@@ -50945,7 +50811,7 @@ function listWorks2(connection, lookup) {
     SELECT visible.*, places.project_id, project.name AS project_name FROM visible
     ${workProjectJoin}
     ${where}
-    ORDER BY ${columns3}
+    ORDER BY ${columns4}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -51281,38 +51147,28 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
       },
       onChanged
     ),
-    listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
-    resolveProject: (actor, request) => database.read((db) => resolveProject(db, actor, request)),
-    syncProject: (actor, ref) => {
-      const { project: project2, changed } = database.write((db) => syncProject(db, actor, ref));
-      if (changed) {
-        onChanged?.();
-      }
-      return project2;
-    },
+    listProjects: readOperation(database, listProjects),
+    resolveProject: readOperation(database, resolveProject),
+    syncProject: (actor, ref) => commitChange(database, onChanged, (db) => syncProject(db, actor, ref)),
     managePurpose: (actor, request) => {
       if (request.action === "list" || request.action === "preview_retire") {
         return database.read((db) => managePurpose(db, actor, request).result);
       }
-      const { result, changed } = database.write((db) => managePurpose(db, actor, request));
-      if (changed) {
-        onChanged?.();
-      }
-      return result;
+      return commitChange(database, onChanged, (db) => managePurpose(db, actor, request));
     },
     listBoards: (lookup) => database.read((connection) => listBoardPage(connection, lookup, false, (board) => board)),
-    listFolder: (lookup) => database.read((connection) => listFolder2(connection, lookup)),
+    listFolder: readOperation(database, listFolder2),
     listTrashedBoards: (lookup) => database.read(
       (connection) => listBoardPage(connection, lookup, true, (board, row) => ({
         board,
         trashedAtMillis: readUnsigned(row.trashed_at_millis, "trashed_at_millis")
       }))
     ),
-    listWorks: (lookup) => database.read((connection) => listWorks2(connection, lookup)),
-    listWorkTags: (lookup) => database.read((connection) => listWorkTags(connection, lookup)),
-    readThumbnail: (lookup, cached2) => database.read((connection) => readCatalogThumbnail(connection, lookup, cached2)),
+    listWorks: readOperation(database, listWorks2),
+    listWorkTags: readOperation(database, listWorkTags),
+    readThumbnail: readOperation(database, readCatalogThumbnail),
     getReceipt: (actorId2, commandId) => database.read((connection) => getReceipt(connection, actorId2, commandId)?.receipt),
-    readPreferences: (actorId2) => database.read((connection) => readWorkbenchPreferences(connection, actorId2)),
+    readPreferences: readOperation(database, readWorkbenchPreferences),
     updatePreferences: (actorId2, changes) => database.write((connection) => updateWorkbenchPreferences(connection, actorId2, changes)),
     write: (work) => {
       let changed = false;
@@ -70938,7 +70794,7 @@ function visit(schema2, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache2 = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache2.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -70964,21 +70820,21 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run(oldShape[k]);
+          const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def2.catchall;
         if (def2.catchall) {
-          newCatchall = run(def2.catchall);
+          newCatchall = run2(def2.catchall);
           if (newCatchall !== def2.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def2, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def2.element);
+        const mapped = run2(def2.element);
         return mapped === def2.element ? s : clone(s, { ...def2, element: mapped });
       }
       case "tuple": {
@@ -70986,14 +70842,14 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item of oldItems) {
-          const mapped = run(item);
+          const mapped = run2(item);
           if (mapped !== item)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def2.rest;
         if (def2.rest) {
-          newRest = run(def2.rest);
+          newRest = run2(def2.rest);
           if (newRest !== def2.rest)
             changed = true;
         }
@@ -71001,12 +70857,12 @@ function visit(schema2, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def2.keyType);
-        const newVal = run(def2.valueType);
+        const newKey = run2(def2.keyType);
+        const newVal = run2(def2.valueType);
         return newKey === def2.keyType && newVal === def2.valueType ? s : clone(s, { ...def2, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def2.valueType);
+        const newVal = run2(def2.valueType);
         return newVal === def2.valueType ? s : clone(s, { ...def2, valueType: newVal });
       }
       case "union": {
@@ -71014,7 +70870,7 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -71022,8 +70878,8 @@ function visit(schema2, fnOrHandlers) {
         return changed ? clone(s, { ...def2, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def2.left);
-        const newRight = run(def2.right);
+        const newLeft = run2(def2.left);
+        const newRight = run2(def2.right);
         return newLeft === def2.left && newRight === def2.right ? s : clone(s, { ...def2, left: newLeft, right: newRight });
       }
       case "optional":
@@ -71035,23 +70891,23 @@ function visit(schema2, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def2.innerType);
+        const newInner = run2(def2.innerType);
         return newInner === def2.innerType ? s : clone(s, { ...def2, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def2.in);
-        const newOut = run(def2.out);
+        const newIn = run2(def2.in);
+        const newOut = run2(def2.out);
         return newIn === def2.in && newOut === def2.out ? s : clone(s, { ...def2, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def2.input);
-        const newOutput = run(def2.output);
+        const newInput = run2(def2.input);
+        const newOutput = run2(def2.output);
         return newInput === def2.input && newOutput === def2.output ? s : clone(s, { ...def2, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def2.getter;
         const { _cachedInner, ...rest } = def2;
-        return clone(s, { ...rest, getter: () => run(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -71082,7 +70938,7 @@ function visit(schema2, fnOrHandlers) {
       }
     }
   }
-  return run(schema2);
+  return run2(schema2);
 }
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/deep-partial.js
@@ -71485,8 +71341,8 @@ var workbookSchema = `
     ON workbook_commands (owner_actor_id, workbook_id);
 `;
 function ensureWorkbookRevisionTimestamp(db) {
-  const columns3 = db.prepare("PRAGMA table_info(workbook_revisions)").all();
-  if (!columns3.some(({ name }) => name === "updated_at_millis")) {
+  const columns4 = db.prepare("PRAGMA table_info(workbook_revisions)").all();
+  if (!columns4.some(({ name }) => name === "updated_at_millis")) {
     db.exec("ALTER TABLE workbook_revisions ADD COLUMN updated_at_millis INTEGER");
   }
 }
@@ -71505,11 +71361,11 @@ function encodedPreview(sheet) {
   if (!sheet) {
     return JSON.stringify({ sheetName: "", columns: [], rows: [] });
   }
-  const columns3 = sheet.columns.slice(0, columnLimit).map(({ name }) => previewText(name));
+  const columns4 = sheet.columns.slice(0, columnLimit).map(({ name }) => previewText(name));
   const rows3 = sheet.rows.slice(0, rowLimit).map(({ values }) => ({
-    values: columns3.map((_, index) => previewText(values[index]))
+    values: columns4.map((_, index) => previewText(values[index]))
   }));
-  return JSON.stringify({ sheetName: previewText(sheet.name), columns: columns3, rows: rows3 });
+  return JSON.stringify({ sheetName: previewText(sheet.name), columns: columns4, rows: rows3 });
 }
 function saveWorkbookCardPreview(db, workbookId2, revision2, sheet) {
   db.prepare(
@@ -71556,11 +71412,11 @@ SELECT workbook_id, preview, CASE WHEN legacy IS NOT NULL THEN json_object(
   'rows', json_array(${legacyRows.join(",")})
 ) END AS fallback FROM selected`;
 function legacyPreview(json2) {
-  const { sheetName, columns: columns3, rowCount: rowCount2, rows: rows3 } = JSON.parse(json2);
-  const width2 = columns3.findLastIndex((label2) => label2 !== null) + 1;
+  const { sheetName, columns: columns4, rowCount: rowCount2, rows: rows3 } = JSON.parse(json2);
+  const width2 = columns4.findLastIndex((label2) => label2 !== null) + 1;
   return {
     sheetName: previewText(sheetName),
-    columns: columns3.slice(0, width2).map(previewText),
+    columns: columns4.slice(0, width2).map(previewText),
     rows: rows3.slice(0, rowCount2).map((values) => ({
       values: values.slice(0, width2).map(previewText)
     }))
@@ -73143,9 +72999,9 @@ function generateColumnDescription(tag3, column, index) {
 }
 
 // ../../../../node_modules/.pnpm/write-excel-file@4.1.8_bare-buffer@3.7.4/node_modules/write-excel-file/modules/xlsx/files/sheet.xml/columns.js
-function generateColumnsDescription(tag3, columns3) {
-  if (columns3) {
-    var columnsXml = columns3.map(function(column, index) {
+function generateColumnsDescription(tag3, columns4) {
+  if (columns4) {
+    var columnsXml = columns4.map(function(column, index) {
       return generateColumnDescription(tag3, column, index);
     }).join("");
     if (columnsXml) {
@@ -73780,7 +73636,7 @@ function generateDrawingReference(tag3) {
 function generateSheetXml(sheetXmlParameters, _ref, features) {
   var streaming = _ref.streaming;
   var sheetData_ = sheetXmlParameters.sheetData, sheetOptions = sheetXmlParameters.sheetOptions, sheetIndex = sheetXmlParameters.sheetIndex, sheetId = sheetXmlParameters.sheetId, hasDefaultFont = sheetXmlParameters.hasDefaultFont, findOrCreateCellStyle = sheetXmlParameters.findOrCreateCellStyle, findOrCreateSharedString = sheetXmlParameters.findOrCreateSharedString;
-  var columns3 = sheetOptions.columns, dateFormat = sheetOptions.dateFormat, orientation = sheetOptions.orientation, showGridLines = sheetOptions.showGridLines, rightToLeft = sheetOptions.rightToLeft, zoomScale = sheetOptions.zoomScale;
+  var columns4 = sheetOptions.columns, dateFormat = sheetOptions.dateFormat, orientation = sheetOptions.orientation, showGridLines = sheetOptions.showGridLines, rightToLeft = sheetOptions.rightToLeft, zoomScale = sheetOptions.zoomScale;
   var _processMergedCells = processMergedCells(sheetData_, {
     features
   }), sheetData = _processMergedCells.sheetData, mergedCells = _processMergedCells.mergedCells;
@@ -73800,7 +73656,7 @@ function generateSheetXml(sheetXmlParameters, _ref, features) {
     rightToLeft,
     zoomScale
   }, sheetIndex) + // `<cols/>`
-  generateColumnsDescription(tag3, columns3) + // `<sheetData/>`
+  generateColumnsDescription(tag3, columns4) + // `<sheetData/>`
   (streaming ? "<sheetData></sheetData>" : generateSheetData(tag3, sheetData, {
     findOrCreateCellStyle,
     findOrCreateSharedString,
@@ -74510,25 +74366,25 @@ function generateStylesXml(cellStyles, sheetsOptions, features) {
 }
 
 // ../../../../node_modules/.pnpm/write-excel-file@4.1.8_bare-buffer@3.7.4/node_modules/write-excel-file/modules/mapObjectsToDataRows/isColumnsForMapping.js
-function isColumnsForMapping(columns3) {
-  return columns3 && columns3.some(function(column) {
+function isColumnsForMapping(columns4) {
+  return columns4 && columns4.some(function(column) {
     return typeof (column.cell || column.value) === "function";
   });
 }
 
 // ../../../../node_modules/.pnpm/write-excel-file@4.1.8_bare-buffer@3.7.4/node_modules/write-excel-file/modules/mapObjectsToDataRows/mapObjectsToDataRows.js
-function mapObjectsToDataRows(objects, columns3) {
+function mapObjectsToDataRows(objects, columns4) {
   var headerRow;
-  if (columns3.some(function(column) {
+  if (columns4.some(function(column) {
     return column.header;
   })) {
-    headerRow = columns3.map(function(_ref) {
+    headerRow = columns4.map(function(_ref) {
       var header2 = _ref.header;
       return header2 || null;
     });
   }
   return (headerRow ? [headerRow] : []).concat(objects.map(function(object4, objectIndex) {
-    return columns3.map(function(_ref2) {
+    return columns4.map(function(_ref2) {
       var cell3 = _ref2.cell, value = _ref2.value, type = _ref2.type;
       return cell3 ? cell3(object4, objectIndex) : {
         type,
@@ -76351,15 +76207,15 @@ function rangeRules(type, range2, line) {
   return range2.flatMap((item) => {
     const { row, column } = record10(item);
     const rows3 = parseSpan(row);
-    const columns3 = parseSpan(column);
-    if (!rows3 || !columns3) {
+    const columns4 = parseSpan(column);
+    if (!rows3 || !columns4) {
       return [];
     }
     const area = {
       firstRow: rows3[0],
       lastRow: rows3[1],
-      firstColumn: columns3[0],
-      lastColumn: columns3[1]
+      firstColumn: columns4[0],
+      lastColumn: columns4[1]
     };
     return [
       {
@@ -76474,9 +76330,9 @@ function diagonalPositions(rules) {
     if (!oneCell || !withinLimits || !rule2.edges(firstRow, firstColumn).diagonal) {
       continue;
     }
-    const columns3 = positions.get(firstRow) ?? /* @__PURE__ */ new Set();
-    columns3.add(firstColumn);
-    positions.set(firstRow, columns3);
+    const columns4 = positions.get(firstRow) ?? /* @__PURE__ */ new Set();
+    columns4.add(firstColumn);
+    positions.set(firstRow, columns4);
   }
   return positions;
 }
@@ -76531,61 +76387,66 @@ function getChartSeries({ source: source2, type }, sheet) {
   }
   return result;
 }
-function stringPoints(labels) {
-  return '<c:ptCount val="' + String(labels.length) + '"/>' + labels.map(
-    (label2, index) => '<c:pt idx="' + String(index) + '"><c:v>' + spreadsheetString(label2) + "</c:v></c:pt>"
-  ).join("");
+function points(values, format) {
+  const items2 = values.map((value, index) => {
+    const text3 = format(value);
+    return text3 === void 0 ? "" : `<c:pt idx="${index}"><c:v>${text3}</c:v></c:pt>`;
+  });
+  return `<c:ptCount val="${values.length}"/>${items2.join("")}`;
 }
 function stringReference(reference3, labels) {
-  return "<c:strRef><c:f>" + reference3 + "</c:f><c:strCache>" + stringPoints(labels) + "</c:strCache></c:strRef>";
+  const cache2 = points(labels, spreadsheetString);
+  if (!reference3) {
+    return `<c:strLit>${cache2}</c:strLit>`;
+  }
+  return `<c:strRef><c:f>${reference3}</c:f><c:strCache>${cache2}</c:strCache></c:strRef>`;
 }
 function numberReference(reference3, values) {
-  const cached2 = values.map((value, index) => {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return '<c:pt idx="' + String(index) + '"><c:v>' + String(value) + "</c:v></c:pt>";
-    }
-    return "";
-  }).join("");
-  return "<c:numRef><c:f>" + reference3 + '</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="' + String(values.length) + '"/>' + cached2 + "</c:numCache></c:numRef>";
+  return `<c:numRef><c:f>${reference3}</c:f><c:numCache><c:formatCode>General</c:formatCode>` + points(
+    values,
+    (value) => typeof value === "number" && Number.isFinite(value) ? String(value) : void 0
+  ) + "</c:numCache></c:numRef>";
 }
 function chartFill(color3) {
-  return '<a:solidFill><a:srgbClr val="' + color3 + '"/></a:solidFill>';
+  return `<a:solidFill><a:srgbClr val="${color3}"/></a:solidFill>`;
 }
 function seriesStyle(type, index, segments) {
-  const color3 = seriesColors[index % seriesColors.length];
-  if (type === "line") {
-    return '<c:spPr><a:ln w="25400">' + chartFill(color3) + '</a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' + chartFill(color3) + "</c:spPr></c:marker>";
-  }
   if (type === "pie") {
-    return Array.from(
-      { length: Math.min(segments, seriesColors.length) },
-      (_, point3) => '<c:dPt><c:idx val="' + String(point3) + '"/><c:spPr>' + chartFill(seriesColors[point3]) + "</c:spPr></c:dPt>"
+    return seriesColors.slice(0, segments).map(
+      (color3, point3) => `<c:dPt><c:idx val="${point3}"/><c:spPr>${chartFill(color3)}</c:spPr></c:dPt>`
     ).join("");
   }
-  return "<c:spPr>" + chartFill(color3) + "</c:spPr>";
+  const fill = chartFill(seriesColors[index % seriesColors.length]);
+  const shape = `<c:spPr>${fill}</c:spPr>`;
+  if (type === "line") {
+    return `<c:spPr><a:ln w="25400">${fill}</a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/>${shape}</c:marker>`;
+  }
+  return shape;
 }
 function seriesXml(series, type, index) {
-  const labels = series.categoryReference ? stringReference(series.categoryReference, series.categories) : "<c:strLit>" + stringPoints(series.categories) + "</c:strLit>";
+  const title2 = stringReference(series.titleReference, [series.title]);
+  const labels = stringReference(series.categoryReference, series.categories);
   const values = numberReference(series.valuesReference, series.values);
-  return '<c:ser><c:idx val="' + String(index) + '"/><c:order val="' + String(index) + '"/><c:tx>' + stringReference(series.titleReference, [series.title]) + "</c:tx>" + seriesStyle(type, index, series.values.length) + "<c:cat>" + labels + "</c:cat><c:val>" + values + "</c:val></c:ser>";
+  return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx>${title2}</c:tx>` + seriesStyle(type, index, series.values.length) + `<c:cat>${labels}</c:cat><c:val>${values}</c:val></c:ser>`;
 }
-function axisPrefix(id, side) {
-  return '<c:axId val="' + id + '"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="' + side + '"/>';
+function axis(id, position, crossId, grid = "") {
+  return `<c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${position}"/>${grid}<c:tickLblPos val="nextTo"/><c:crossAx val="${crossId}"/><c:crosses val="autoZero"/>`;
 }
 function axesXml(type) {
   const horizontal4 = type === "bar";
-  return "<c:catAx>" + axisPrefix(categoryAxis, horizontal4 ? "l" : "b") + '<c:tickLblPos val="nextTo"/><c:crossAx val="' + valueAxis + '"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx>' + axisPrefix(valueAxis, horizontal4 ? "b" : "l") + '<c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/><c:tickLblPos val="nextTo"/><c:crossAx val="' + categoryAxis + '"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>';
+  const grid = '<c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/>';
+  return "<c:catAx>" + axis(categoryAxis, horizontal4 ? "l" : "b", valueAxis) + '<c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx>' + axis(valueAxis, horizontal4 ? "b" : "l", categoryAxis, grid) + '<c:crossBetween val="between"/></c:valAx>';
 }
 function chartPlot(type, content2) {
-  const ids = '<c:axId val="' + categoryAxis + '"/><c:axId val="' + valueAxis + '"/>';
   if (type === "pie") {
-    return '<c:pieChart><c:varyColors val="1"/>' + content2 + "</c:pieChart>";
+    return `<c:pieChart><c:varyColors val="1"/>${content2}</c:pieChart>`;
   }
-  if (type === "line") {
-    return '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>' + content2 + '<c:marker val="1"/>' + ids + "</c:lineChart>" + axesXml(type);
-  }
+  const line = type === "line";
+  const chart2 = line ? "lineChart" : "barChart";
   const direction = type === "column" ? "col" : "bar";
-  return '<c:barChart><c:barDir val="' + direction + '"/><c:grouping val="clustered"/><c:varyColors val="0"/>' + content2 + '<c:gapWidth val="90"/>' + ids + "</c:barChart>" + axesXml(type);
+  const grouping = line ? '<c:grouping val="standard"/>' : `<c:barDir val="${direction}"/><c:grouping val="clustered"/>`;
+  const style2 = line ? '<c:marker val="1"/>' : '<c:gapWidth val="90"/>';
+  return `<c:${chart2}>${grouping}<c:varyColors val="0"/>${content2}${style2}<c:axId val="${categoryAxis}"/><c:axId val="${valueAxis}"/></c:${chart2}>` + axesXml(type);
 }
 function chartTitle(title2) {
   return "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>" + spreadsheetString(title2) + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
@@ -76594,20 +76455,21 @@ function chartXml(chart2, sheet) {
   const allSeries = getChartSeries(chart2, sheet);
   const content2 = allSeries.map((series, index) => seriesXml(series, chart2.type, index)).join("");
   const legend = allSeries.length > 1 || chart2.type === "pie" ? '<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>' : "";
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="' + chartNamespace + '" xmlns:a="' + drawNamespace + '" xmlns:r="' + relationships + '"><c:lang val="zh-CN"/><c:chart>' + chartTitle(chart2.title) + "<c:plotArea><c:layout/>" + chartPlot(chart2.type, content2) + "</c:plotArea>" + legend + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="${chartNamespace}" xmlns:a="${drawNamespace}" xmlns:r="${relationships}"><c:lang val="zh-CN"/><c:chart>` + chartTitle(chart2.title) + "<c:plotArea><c:layout/>" + chartPlot(chart2.type, content2) + "</c:plotArea>" + legend + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
 }
+var chartNamespaces = `xmlns:c="${chartNamespace}" xmlns:r="${relationships}"`;
 function chartAnchor({ title: title2, position }, index) {
-  const id = String(index + 1);
+  const id = index + 1;
   const columnOffset = Math.round((position.offsetX ?? 0) * emuPerPixel);
   const rowOffset = Math.round((position.offsetY ?? 0) * emuPerPixel);
-  return "<xdr:oneCellAnchor><xdr:from><xdr:col>" + String(position.column) + "</xdr:col><xdr:colOff>" + String(columnOffset) + "</xdr:colOff><xdr:row>" + String(position.row) + "</xdr:row><xdr:rowOff>" + String(rowOffset) + '</xdr:rowOff></xdr:from><xdr:ext cx="3429000" cy="2333625"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + id + '" name="' + spreadsheetString(title2) + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="' + chartNamespace + '"><c:chart xmlns:c="' + chartNamespace + '" xmlns:r="' + relationships + '" r:id="rId' + id + '"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>';
+  return `<xdr:oneCellAnchor><xdr:from><xdr:col>${position.column}</xdr:col><xdr:colOff>${columnOffset}</xdr:colOff><xdr:row>${position.row}</xdr:row><xdr:rowOff>${rowOffset}</xdr:rowOff></xdr:from><xdr:ext cx="3429000" cy="2333625"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${spreadsheetString(title2)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${chartNamespace}"><c:chart ${chartNamespaces} r:id="rId${id}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`;
 }
 function nativeCharts(sheets) {
   const bySheet = sheets.map(
     (sheet, sheetIndex) => (sheet.charts ?? []).map((chart2, index) => ({
       chart: chart2,
       sheet,
-      file: "chart" + String(sheetIndex + 1) + "_" + String(index + 1) + ".xml"
+      file: `chart${sheetIndex + 1}_${index + 1}.xml`
     }))
   );
   const all = bySheet.flat();
@@ -76620,7 +76482,7 @@ function nativeCharts(sheets) {
     },
     drawingRelationships(sheetIndex) {
       return (bySheet[sheetIndex] ?? []).map(
-        ({ file: file2 }, index) => '<Relationship Id="rId' + String(index + 1) + '" Type="' + relationships + '/chart" Target="../charts/' + file2 + '"/>'
+        ({ file: file2 }, index) => `<Relationship Id="rId${index + 1}" Type="${relationships}/chart" Target="../charts/${file2}"/>`
       ).join("");
     },
     files() {
@@ -77129,12 +76991,12 @@ function sheetTable(sheet, append) {
   const styles = rowStyles(native.celldata);
   const defaultWidth = visiblePixels(native.defaultColWidth, 164, 1785);
   const defaultHeight = visiblePixels(native.defaultRowHeight, 32, 545);
-  const columns3 = sheet.columns.map(({ name }, index) => ({
+  const columns4 = sheet.columns.map(({ name }, index) => ({
     index,
     name,
     width: visiblePixels(widths[index], defaultWidth, 1785)
   }));
-  const visible = columns3.filter(({ index }) => hiddenColumns[index] == null);
+  const visible = columns4.filter(({ index }) => hiddenColumns[index] == null);
   function row(index, values, header2 = false) {
     if (hiddenRows[index] != null) {
       return;
@@ -77157,11 +77019,11 @@ function sheetTable(sheet, append) {
   const width2 = visible.reduce((total, column) => total + column.width, 0);
   const grid = visible.length > 1 ? ";--blank-grid:" + blankGrid(visible.map((column) => column.width)) : "";
   append(
-    '<div class="grid"><table style="--table-width:' + width2 + "px;width:var(--table-width)" + grid + '"><colgroup>' + colgroup + "</colgroup><thead>"
+    `<div class="grid"><table style="--table-width:${width2}px;width:var(--table-width)${grid}"><colgroup>${colgroup}</colgroup><thead>`
   );
   row(
     0,
-    columns3.map(({ name }) => name),
+    columns4.map(({ name }) => name),
     true
   );
   append("</thead><tbody>");
@@ -77189,7 +77051,7 @@ function exportWorkbookHtml(snapshot) {
     parts.push(part);
   };
   append(
-    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>` + title2 + "</title><style>" + stylesheet + activeTabStyles + "</style></head><body><header><h1>" + title2 + "</h1><p>\u4FDD\u5B58\u7248\u672C r" + snapshot.revision + '</p></header><nav aria-label="\u5DE5\u4F5C\u8868">' + tabs.join("") + "</nav><main>"
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${title2}</title><style>${stylesheet}${activeTabStyles}</style></head><body><header><h1>${title2}</h1><p>\u4FDD\u5B58\u7248\u672C r${snapshot.revision}</p></header><nav aria-label="\u5DE5\u4F5C\u8868">${tabs.join("")}</nav><main>`
   );
   for (const [index, sheet] of snapshot.sheets.entries()) {
     append(
@@ -77210,27 +77072,21 @@ function createWorkbookRepository(database, rememberRestoredFolder, onCommitted)
   });
   function write3(command, apply) {
     const { actorId: actorId2, commandId, fingerprint } = command;
-    const result = database.write((connection) => {
+    return commitChange(database, onCommitted, (connection) => {
       const earlier = replayWorkbook(connection, actorId2, commandId, fingerprint);
       if (earlier) {
-        return { workbook: earlier, changed: false };
+        return { result: earlier, changed: false };
       }
       const workbook = apply(connection);
       recordWorkbookCommand(connection, actorId2, commandId, fingerprint, workbook);
-      return { workbook, changed: true };
+      return { result: workbook, changed: true };
     });
-    if (result.changed) {
-      onCommitted?.();
-    }
-    return result.workbook;
   }
   return {
     ...workbookNoteStore(database),
     create: (command) => write3(command, (connection) => createWorkbook(connection, command)),
-    get: (actorId2, workbookId2, revision2) => database.read((connection) => activeWorkbook(connection, actorId2, workbookId2, revision2)),
-    listRevisions: (actorId2, workbookId2, before, pageSize2) => database.read(
-      (connection) => listWorkbookRevisions(connection, actorId2, workbookId2, before, pageSize2)
-    ),
+    get: readOperation(database, activeWorkbook),
+    listRevisions: readOperation(database, listWorkbookRevisions),
     update: (command) => write3(command, (connection) => updateWorkbook(connection, command)),
     manage: (command) => write3(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder))
   };
@@ -79505,8 +79361,8 @@ var documentSchema2 = `
 `;
 function migrateDocuments(db) {
   db.exec(documentSchema2);
-  const columns3 = db.prepare("PRAGMA table_info(documents)").all();
-  if (columns3.some(({ name }) => name === "preview_json")) {
+  const columns4 = db.prepare("PRAGMA table_info(documents)").all();
+  if (columns4.some(({ name }) => name === "preview_json")) {
     return;
   }
   db.exec("ALTER TABLE documents ADD COLUMN preview_json TEXT");
@@ -81650,9 +81506,9 @@ var Run = class Run2 extends XmlComponent {
     else if (options2.text !== void 0) this.root.push(new Text(options2.text));
   }
   get writtenAs() {
-    return this.following.length > 0 ? [this, ...this.following.flatMap((run) => {
+    return this.following.length > 0 ? [this, ...this.following.flatMap((run2) => {
       var _run$writtenAs;
-      return (_run$writtenAs = run.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run;
+      return (_run$writtenAs = run2.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run2;
     })] : void 0;
   }
 };
@@ -82889,7 +82745,7 @@ var createRegularImageData = (options2, transformation, name) => {
   const type = imageTypeOf(options2, name);
   return _objectSpread22({ type }, createImageData(_objectSpread22(_objectSpread22({}, options2), {}, { transformation }), `${hashedId(options2.data)}.${type}`));
 };
-var createDeletion = ({ id, author, date: date6 }, run) => new BuilderElement({
+var createDeletion = ({ id, author, date: date6 }, run2) => new BuilderElement({
   name: "w:del",
   attributes: {
     id: {
@@ -82905,7 +82761,7 @@ var createDeletion = ({ id, author, date: date6 }, run) => new BuilderElement({
       value: date6
     }
   },
-  children: [run]
+  children: [run2]
 });
 var ImageRun = class extends XmlComponent {
   constructor(options2) {
@@ -82931,11 +82787,11 @@ var ImageRun = class extends XmlComponent {
         author: revision2.author,
         date: revision2.date
       }));
-      const run = new BuilderElement({
+      const run2 = new BuilderElement({
         name: "w:r",
         children: [properties, drawing2]
       });
-      this.addChildElement(options2.insertion && options2.deletion ? createDeletion(options2.deletion, run) : run);
+      this.addChildElement(options2.insertion && options2.deletion ? createDeletion(options2.deletion, run2) : run2);
     } else {
       this.root.push(properties);
       this.root.push(drawing2);
@@ -83323,18 +83179,18 @@ var textOfRunContent = (element) => {
   }
 };
 var textOf$1 = (paragraph2) => {
-  const fields4 = [];
+  const fields5 = [];
   const read = (element) => {
     const name = nameOf$4(element);
     if (name !== void 0 && TEXT_CONTAINERS.has(name)) return childrenOf$1(element).map(read).join("");
     if (name === "w:fldChar") {
       const type = attributeOf(element, "w:fldCharType");
-      if (type === "begin") fields4.push(false);
-      else if (type === "separate") fields4[fields4.length - 1] = true;
-      else fields4.pop();
+      if (type === "begin") fields5.push(false);
+      else if (type === "separate") fields5[fields5.length - 1] = true;
+      else fields5.pop();
       return "";
     }
-    return fields4.every(Boolean) ? textOfRunContent(element) : "";
+    return fields5.every(Boolean) ? textOfRunContent(element) : "";
   };
   return childrenOf$1(paragraph2).map(read).join("");
 };
@@ -84844,8 +84700,8 @@ var Paragraph = class Paragraph2 extends FileChild {
   with(options2) {
     return new Paragraph2(_objectSpread22(_objectSpread22({}, this.options), options2));
   }
-  addRunToFront(run) {
-    this.root.splice(1, 0, run);
+  addRunToFront(run2) {
+    this.root.splice(1, 0, run2);
     return this;
   }
 };
@@ -85464,9 +85320,9 @@ var resolveColumnWidths = ({ rows: rows3, width: width2, availableWidth }) => {
     }
   }
   for (const { start, span, width: cellWidth } of spanningCells) {
-    const columns3 = Array.from({ length: span }, (_, i3) => start + i3).filter((column) => column < columnCount);
-    const unresolvedSpanColumns = columns3.filter((column) => widths[column] === void 0);
-    const remaining = cellWidth - columns3.reduce((sum, column) => {
+    const columns4 = Array.from({ length: span }, (_, i3) => start + i3).filter((column) => column < columnCount);
+    const unresolvedSpanColumns = columns4.filter((column) => widths[column] === void 0);
+    const remaining = cellWidth - columns4.reduce((sum, column) => {
       var _widths$column;
       return sum + ((_widths$column = widths[column]) !== null && _widths$column !== void 0 ? _widths$column : 0);
     }, 0);
@@ -86148,8 +86004,8 @@ var Table = class Table2 extends FileChild {
     const cellIndex = cells.indexOf(cell3);
     if (cellIndex === -1) return;
     const start = cells.slice(0, cellIndex).reduce((column, previous) => column + (previous.options.columnSpan || 1), 0);
-    const columns3 = this.resolvedColumnWidths.slice(start, start + (cell3.options.columnSpan || 1));
-    return columns3.length === 0 ? void 0 : columns3.reduce((sum, columnWidth) => sum + columnWidth, 0);
+    const columns4 = this.resolvedColumnWidths.slice(start, start + (cell3.options.columnSpan || 1));
+    return columns4.length === 0 ? void 0 : columns4.reduce((sum, columnWidth) => sum + columnWidth, 0);
   }
   /**
   * Resolves derived grid column widths against the width actually available to the
@@ -92727,13 +92583,13 @@ var TokenNotFoundError = class extends Error {
   }
 };
 var findRunElementPathWithToken = (paragraphElement, token2) => {
-  const run = renderParagraphNode({
+  const run2 = renderParagraphNode({
     element: paragraphElement,
     index: 0,
     parent: void 0
   }).runs.find(({ parts }) => parts.some(({ text: text3 }) => text3.includes(token2)));
-  if (!run) throw new TokenNotFoundError(token2);
-  return run.path;
+  if (!run2) throw new TokenNotFoundError(token2);
+  return run2.path;
 };
 var splitRunElement = (runElement, token2) => {
   var _runElement$elements$, _runElement$elements;
@@ -92765,9 +92621,9 @@ var replaceTokenInParagraphElement = ({ paragraphElement, renderedParagraph, ori
   const startIndex = renderedParagraph.text.indexOf(originalText, fromIndex);
   const endIndex = startIndex + originalText.length - 1;
   let replaceMode = ReplaceMode.START;
-  for (const run of renderedParagraph.runs) {
-    const runElement = elementAtPath(paragraphElement, run.path);
-    for (const { text: text3, index, start, end: end2 } of run.parts) switch (replaceMode) {
+  for (const run2 of renderedParagraph.runs) {
+    const runElement = elementAtPath(paragraphElement, run2.path);
+    for (const { text: text3, index, start, end: end2 } of run2.parts) switch (replaceMode) {
       case ReplaceMode.START:
         if (startIndex >= start && startIndex <= end2) {
           const offsetStartIndex = startIndex - start;
@@ -93161,7 +93017,7 @@ var EMPTY = {
 var patchTableRows = ({ json: json2, key, patch, delimiters: { start, end: end2 }, patchPlaceholder, renumberDrawings }) => {
   const fieldStart = `${start}${key}.`;
   for (const rows3 of findRowsToRepeat(json2, fieldStart)) {
-    const fields4 = fieldsIn(rows3.elements, fieldStart, end2);
+    const fields5 = fieldsIn(rows3.elements, fieldStart, end2);
     const copies = patch.rows.flatMap((row, index) => {
       const copy = {
         type: "element",
@@ -93170,7 +93026,7 @@ var patchTableRows = ({ json: json2, key, patch, delimiters: { start, end: end2 
       };
       const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
       for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
-      for (const field of fields4.filter((f) => !fieldPatches.has(f))) patchPlaceholder(copy, `${key}.${field}`, EMPTY);
+      for (const field of fields5.filter((f) => !fieldPatches.has(f))) patchPlaceholder(copy, `${key}.${field}`, EMPTY);
       return copy.elements;
     });
     rows3.parent.elements.splice(rows3.parent.elements.indexOf(rows3.elements[0]), rows3.elements.length, ...copies);
@@ -93227,11 +93083,11 @@ var hasRows = (table) => {
   return ((_table$elements = table.elements) !== null && _table$elements !== void 0 ? _table$elements : []).some((e) => e.name === "w:tr" || e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e));
 };
 var fieldsIn = (elements3, fieldStart, end2) => {
-  const fields4 = findLocationOfText({ elements: [...elements3] }, fieldStart).flatMap(({ text: text3 }) => text3.split(fieldStart).slice(1).flatMap((after) => {
+  const fields5 = findLocationOfText({ elements: [...elements3] }, fieldStart).flatMap(({ text: text3 }) => text3.split(fieldStart).slice(1).flatMap((after) => {
     const fieldEnd = after.indexOf(end2);
     return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
   }));
-  return [...new Set(fields4)];
+  return [...new Set(fields5)];
 };
 var copyOf = (element) => JSON.parse(JSON.stringify(element));
 var ATTRIBUTES_TO_REMOVE = ["w14:paraId", "w14:textId"];
@@ -93689,7 +93545,9 @@ function inlineRuns(tokens, style2 = {}) {
     }
   });
 }
-function tableCell2(children, header2) {
+function tableCell2(value, header2) {
+  const style2 = header2 ? { bold: true } : {};
+  const children = typeof value === "string" ? textRun(value, style2) : inlineRuns(value.tokens, style2);
   return new TableCell({
     shading: header2 ? { fill: headerFill } : void 0,
     children: [
@@ -93701,7 +93559,14 @@ function tableCell2(children, header2) {
     ]
   });
 }
-function wordTable(rows3) {
+function wordTable(header2, rows3) {
+  const first = new TableRow({
+    tableHeader: true,
+    children: header2.map((value) => tableCell2(value, true))
+  });
+  const body = rows3.map(
+    (row) => new TableRow({ children: row.map((value) => tableCell2(value, false)) })
+  );
   return new Table({
     width: { type: WidthType.PERCENTAGE, size: 100 },
     margins: { left: 100, right: 100 },
@@ -93713,32 +93578,8 @@ function wordTable(rows3) {
       insideHorizontal: tableBorder,
       insideVertical: noBorder
     },
-    rows: rows3
+    rows: [first, ...body]
   });
-}
-function nativeTable(token2) {
-  const header2 = new TableRow({
-    tableHeader: true,
-    children: token2.header.map(({ tokens }) => tableCell2(inlineRuns(tokens, { bold: true }), true))
-  });
-  const body = token2.rows.map(
-    (row) => new TableRow({
-      children: row.map(({ tokens }) => tableCell2(inlineRuns(tokens), false))
-    })
-  );
-  return wordTable([header2, ...body]);
-}
-function exactTable(block2) {
-  const header2 = new TableRow({
-    tableHeader: true,
-    children: block2.headers.map((text3) => tableCell2(textRun(text3, { bold: true }), true))
-  });
-  const body = block2.rows.map(
-    (row) => new TableRow({
-      children: row.map((text3) => tableCell2(textRun(text3, {}), false))
-    })
-  );
-  return wordTable([header2, ...body]);
 }
 function nextListNumbering(token2, level, definitions2) {
   const reference3 = "list-" + (definitions2.length + 1);
@@ -93779,8 +93620,10 @@ function markdownWords(tokens, definitions2, depth = 0, proseStyle) {
       case "space":
       case "def":
         return [];
-      case "table":
-        return [nativeTable(token2)];
+      case "table": {
+        const { header: header2, rows: rows3 } = token2;
+        return [wordTable(header2, rows3)];
+      }
       case "list":
         return listParagraphs(token2, definitions2, depth);
       case "heading": {
@@ -93829,20 +93672,13 @@ function drawing(block2, data, width2, height2) {
     },
     altText: { name: block2.id, title: block2.caption, description: block2.caption }
   });
-  return [
-    new Paragraph({
-      children: [image],
-      alignment: AlignmentType.CENTER,
-      keepNext: Boolean(block2.caption),
-      spacing: { before: 240, after: 0, line: 240 }
-    }),
-    ...!block2.caption ? [] : [
-      new Paragraph({
-        text: block2.caption,
-        style: "Caption"
-      })
-    ]
-  ];
+  const paragraph2 = new Paragraph({
+    children: [image],
+    alignment: AlignmentType.CENTER,
+    keepNext: Boolean(block2.caption),
+    spacing: { before: 240, after: 0, line: 240 }
+  });
+  return block2.caption ? [paragraph2, new Paragraph({ text: block2.caption, style: "Caption" })] : [paragraph2];
 }
 async function wordFigure(block2) {
   const svg = documentFigure(block2);
@@ -93883,7 +93719,7 @@ async function wordBlock(block2, definitions2) {
     return wordImage(block2);
   }
   if (block2.kind === "table") {
-    return [exactTable(block2)];
+    return [wordTable(block2.headers, block2.rows)];
   }
   if (block2.kind === "task") {
     const content2 = markdownWords(
@@ -94087,7 +93923,7 @@ var style = `
 `;
 function figureMarkup(anchor3, caption, mimeType, data) {
   const text3 = escapeHtml(caption);
-  return '<figure id="' + anchor3 + '"><img src="data:' + mimeType + ";base64," + data + '" alt="' + text3 + '"><figcaption>' + text3 + "</figcaption></figure>";
+  return `<figure id="${anchor3}"><img src="data:${mimeType};base64,${data}" alt="${text3}"><figcaption>${text3}</figcaption></figure>`;
 }
 function tableMarkup2(table, anchor3) {
   const headers3 = table.headers.map((value) => '<th scope="col">' + escapeHtml(value) + "</th>");
@@ -94095,12 +93931,12 @@ function tableMarkup2(table, anchor3) {
     const cells = row.map((value) => "<td>" + escapeHtml(value).replaceAll("\n", "<br>") + "</td>");
     return "<tr>" + cells.join("") + "</tr>";
   });
-  return '<div class="document-table"><table id="' + anchor3 + '"><thead><tr>' + headers3.join("") + "</tr></thead><tbody>" + rows3.join("") + "</tbody></table></div>";
+  return `<div class="document-table"><table id="${anchor3}"><thead><tr>${headers3.join("")}</tr></thead><tbody>${rows3.join("")}</tbody></table></div>`;
 }
 function articleBlock(block2, anchor3) {
   if (block2.kind === "heading") {
     const level = block2.level + 1;
-    return "<h" + level + ' id="' + anchor3 + '">' + escapeHtml(block2.text) + "</h" + level + ">";
+    return `<h${level} id="${anchor3}">${escapeHtml(block2.text)}</h${level}>`;
   }
   if (block2.kind === "figure") {
     const data = Buffer.from(documentFigure(block2).markup).toString("base64");
@@ -94113,20 +93949,23 @@ function articleBlock(block2, anchor3) {
     return tableMarkup2(block2, anchor3);
   }
   const styleClass = block2.kind === "task" ? ' class="document-task"' : "";
-  return '<section id="' + anchor3 + '"' + styleClass + ">" + renderExportMarkdown(documentMarkdown([block2])) + "</section>";
+  const content2 = renderExportMarkdown(documentMarkdown([block2]));
+  return `<section id="${anchor3}"${styleClass}>${content2}</section>`;
 }
 function exportDocumentHtml(title2, blocks) {
-  const anchors = blocks.map((_, index) => "section-" + (index + 1));
-  const navigation = blocks.flatMap((block2, index) => {
-    if (block2.kind !== "heading") {
-      return [];
+  const navigation = [];
+  const sections = blocks.map((block2, index) => {
+    const anchor3 = "section-" + (index + 1);
+    if (block2.kind === "heading") {
+      navigation.push(
+        `<a href="#${anchor3}" data-level="${block2.level}">${escapeHtml(block2.text)}</a>`
+      );
     }
-    return '<a href="#' + anchors[index] + '" data-level="' + block2.level + '">' + escapeHtml(block2.text) + "</a>";
+    return articleBlock(block2, anchor3);
   });
-  const body = blocks.map((block2, index) => articleBlock(block2, anchors[index])).join("");
   const name = escapeHtml(title2);
   const toc = navigation.length ? '<nav aria-label="\u76EE\u5F55">' + navigation.join("") + "</nav>" : "";
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>` + name + "</title><style>" + style + "</style></head><body><main><header><h1>" + name + "</h1></header>" + toc + body + "</main></body></html>";
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${name}</title><style>${style}</style></head><body><main><header><h1>${name}</h1></header>` + toc + sections.join("") + "</main></body></html>";
 }
 
 // src/infrastructure/adapters/documents/export.ts
@@ -94220,7 +94059,7 @@ function recordReceipt(db, command, receipt2) {
     command.actorId,
     command.commandId,
     command.fingerprint,
-    command.documentId,
+    receipt2.entry?.documentId ?? command.documentId,
     receipt2.revision ?? null,
     json2 ?? null
   );
@@ -94237,24 +94076,15 @@ function savedSnapshot2(db, receipt2) {
 }
 function createDocumentRepository(database, rememberRestored, onCommitted) {
   database.write(migrateDocuments);
-  function write3(command, apply, reply4) {
-    const result = database.write((connection) => {
+  function write3(command, apply, reply) {
+    return commitChange(database, onCommitted, (connection) => {
       const earlier = replayReceipt2(connection, command);
-      if (earlier) {
-        return { response: reply4(connection, earlier), changed: false };
+      const receipt2 = earlier ?? apply(connection);
+      if (!earlier) {
+        recordReceipt(connection, command, receipt2);
       }
-      const receipt2 = apply(connection);
-      recordReceipt(
-        connection,
-        { ...command, documentId: receipt2.entry?.documentId ?? command.documentId },
-        receipt2
-      );
-      return { response: reply4(connection, receipt2), changed: true };
+      return { result: reply(connection, receipt2), changed: !earlier };
     });
-    if (result.changed) {
-      onCommitted();
-    }
-    return result.response;
   }
   return {
     create: (command) => write3(command, (db) => createDocument(db, command), savedSnapshot2),
@@ -94478,7 +94308,7 @@ function getReceipt2(connection, boardId, actorId2, commandId) {
 function saveReceipt(connection, actorId2, stored) {
   const { signature, receipt: receipt2 } = stored;
   const { boardId, commandId, outcome } = receipt2;
-  const fields4 = outcome.kind === "applied" ? [
+  const fields5 = outcome.kind === "applied" ? [
     outcome.threadId,
     outcome.threadVersion,
     outcome.messageId ?? null,
@@ -94492,7 +94322,7 @@ function saveReceipt(connection, actorId2, stored) {
         board_id, actor_id, command_id, signature, result_kind, thread_id, thread_version,
         message_id, message_version, deleted, reason, current_version
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(boardId, actorId2, commandId, signature, outcome.kind, ...fields4);
+    `).run(boardId, actorId2, commandId, signature, outcome.kind, ...fields5);
 }
 
 // src/infrastructure/adapters/feedback/schema.ts
@@ -94577,7 +94407,7 @@ var feedbackSchema = `
 function record11(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function fields3(value) {
+function fields4(value) {
   if (!record11(value)) {
     throw new Error("Invalid stored feedback source.");
   }
@@ -94594,12 +94424,12 @@ function isRetiredFeedbackObject(kind) {
   return retiredObjectKinds2.has(kind);
 }
 function point2(value) {
-  const input2 = fields3(value);
+  const input2 = fields4(value);
   return { x: readFinite(input2.x, "x"), y: readFinite(input2.y, "y") };
 }
 function bounds(value) {
   if (value !== void 0) {
-    const input2 = fields3(value);
+    const input2 = fields4(value);
     return {
       ...point2(input2),
       width: readFinite(input2.width, "width"),
@@ -94608,7 +94438,7 @@ function bounds(value) {
   }
 }
 function targetReference(value) {
-  const input2 = fields3(value);
+  const input2 = fields4(value);
   return {
     objectId: readText(input2.objectId, "object_id"),
     geometryVersion: version4(input2.geometryVersion),
@@ -94616,7 +94446,7 @@ function targetReference(value) {
   };
 }
 function frozenObject(value) {
-  const input2 = fields3(value);
+  const input2 = fields4(value);
   return {
     ...point2(input2),
     kind: readText(input2.kind, "kind"),
@@ -94633,13 +94463,13 @@ function feedbackJson(value) {
   );
 }
 function readSelectionSnapshot(value) {
-  const input2 = fields3(JSON.parse(readText(value, "selection_json")));
-  const target2 = fields3(input2.target);
+  const input2 = fields4(JSON.parse(readText(value, "selection_json")));
+  const target2 = fields4(input2.target);
   if (target2.kind !== "selection" || !Array.isArray(input2.frozenTargets)) {
     throw new Error("Invalid stored feedback selection.");
   }
   const frozenTargets = input2.frozenTargets.map((entry) => {
-    const source2 = fields3(entry);
+    const source2 = fields4(entry);
     return { reference: targetReference(source2.reference), object: frozenObject(source2.object) };
   }).filter(({ object: object4 }) => !isRetiredFeedbackObject(object4.kind));
   return {
@@ -94657,7 +94487,7 @@ function readAttachment(value) {
   if (value === null) {
     return;
   }
-  const input2 = fields3(JSON.parse(readText(value, "attachment_json")));
+  const input2 = fields4(JSON.parse(readText(value, "attachment_json")));
   const { state, requestId, claimId, claimedAtMillis, threadVersion } = input2;
   if (state !== "pending" && state !== "claimed" && state !== "attached") {
     throw new Error("Invalid stored feedback attachment state.");
@@ -94768,12 +94598,12 @@ function getThread2(connection, boardId, threadId) {
   return row && readThread(row);
 }
 function listThreads2(connection, lookup) {
-  const { boardId, limit, position, status, authorActorId } = lookup;
+  const { boardId, limit, position, status: status2, authorActorId } = lookup;
   const conditions = ["t.board_id = ?"];
   const args = [boardId];
-  if (status) {
+  if (status2) {
     conditions.push("t.status = ?");
-    args.push(status);
+    args.push(status2);
   }
   if (authorActorId) {
     conditions.push("m.author_actor_id = ?");
@@ -94819,7 +94649,7 @@ function objectFields2(anchor3) {
   ];
 }
 function insertThread(connection, boardId, thread) {
-  const { threadId, status, anchor: anchor3, updatedAtMillis, version: version5, replyCount } = thread;
+  const { threadId, status: status2, anchor: anchor3, updatedAtMillis, version: version5, replyCount } = thread;
   const { frozenPoint, sourceBoardRevision } = anchor3;
   connection.prepare(`
       INSERT INTO feedback_threads (
@@ -94831,7 +94661,7 @@ function insertThread(connection, boardId, thread) {
     `).run(
     boardId,
     threadId,
-    status,
+    status2,
     sourceBoardRevision,
     frozenPoint.x,
     frozenPoint.y,
@@ -94858,13 +94688,13 @@ function insertThread(connection, boardId, thread) {
   }
 }
 function updateThread(connection, boardId, thread) {
-  const { threadId, status, updatedAtMillis, version: version5, replyCount } = thread;
+  const { threadId, status: status2, updatedAtMillis, version: version5, replyCount } = thread;
   connection.prepare(`
       UPDATE feedback_threads
       SET status = ?, version = ?, updated_at_millis = ?, reply_count = ?, attachment_json = ?
       WHERE board_id = ? AND thread_id = ?
     `).run(
-    status,
+    status2,
     version5,
     updatedAtMillis,
     replyCount,
@@ -94937,8 +94767,8 @@ function createFeedbackRepository(database) {
         );
       }
     }
-    const columns3 = connection.prepare("PRAGMA table_info(feedback_messages)").all();
-    if (!columns3.some(({ name }) => name === "author_name")) {
+    const columns4 = connection.prepare("PRAGMA table_info(feedback_messages)").all();
+    if (!columns4.some(({ name }) => name === "author_name")) {
       connection.exec("ALTER TABLE feedback_messages ADD COLUMN author_name TEXT");
     }
   });
@@ -95514,7 +95344,7 @@ function writeHtmlPage(connection, command, rememberRestoredFolder) {
 }
 
 // src/infrastructure/adapters/html-pages/notes.ts
-var columns2 = "note_id, page_id, revision, created, details, resolved";
+var columns3 = "note_id, page_id, revision, created, details, resolved";
 function readNote2(row) {
   return {
     ...JSON.parse(String(row.details)),
@@ -95527,7 +95357,7 @@ function readNote2(row) {
 }
 function findNote(db, pageId, id) {
   const stmt = db.prepare(
-    "SELECT " + columns2 + " FROM html_page_notes WHERE page_id=? AND note_id=?"
+    "SELECT " + columns3 + " FROM html_page_notes WHERE page_id=? AND note_id=?"
   );
   stmt.setReadBigInts(true);
   const row = stmt.get(pageId, id);
@@ -95561,7 +95391,7 @@ function noteRepository(database) {
         if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
           return;
         }
-        const query = "SELECT " + columns2 + " FROM html_page_notes WHERE page_id=? ";
+        const query = "SELECT " + columns3 + " FROM html_page_notes WHERE page_id=? ";
         const stmt = db.prepare(
           query + (cursor ? "AND (created,note_id) > (?,?) ORDER BY created,note_id LIMIT 21" : "ORDER BY rowid LIMIT 21 OFFSET ?")
         );
@@ -95731,19 +95561,12 @@ function createHtmlPageRepository(database, rememberRestoredFolder, onCommitted)
   database.write((connection) => connection.exec(htmlPageSchema));
   return {
     ...noteRepository(database),
-    get: (actorId2, pageId, revision2) => database.read((connection) => getPage(connection, actorId2, pageId, revision2)),
-    listRevisions: (actorId2, pageId, beforeRevision, pageSize2) => database.read(
-      (connection) => listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize2)
-    ),
-    write(command) {
-      const result = database.write(
-        (connection) => writeHtmlPage(connection, command, rememberRestoredFolder)
-      );
-      if (result.kind === "committed") {
-        onCommitted?.();
-      }
-      return result;
-    }
+    get: readOperation(database, getPage),
+    listRevisions: readOperation(database, listPageRevisions),
+    write: (command) => commitChange(database, onCommitted, (connection) => {
+      const result = writeHtmlPage(connection, command, rememberRestoredFolder);
+      return { result, changed: result.kind === "committed" };
+    })
   };
 }
 
@@ -95816,9 +95639,9 @@ function readPortableRows(connection, boardId, table) {
   if (!hasTable(connection, table)) {
     return [];
   }
-  const { columns: columns3, order } = backupRows[table];
+  const { columns: columns4, order } = backupRows[table];
   const query = connection.prepare(
-    `SELECT ${columns3} FROM ${table} WHERE board_id = ? ORDER BY ${order}`
+    `SELECT ${columns4} FROM ${table} WHERE board_id = ? ORDER BY ${order}`
   );
   query.setReadBigInts(true);
   return query.all(boardId).map(
@@ -96262,8 +96085,8 @@ var requestedObjects = "requested AS (SELECT DISTINCT value AS object_id FROM js
 var requestedOnly = "AND object_id IN (SELECT object_id FROM requested)";
 function initializeBoardHistory(connection) {
   connection.exec(boardHistorySchema);
-  const columns3 = connection.prepare("PRAGMA table_info(board_versions)").all();
-  if (!columns3.some(({ name }) => name === "lifecycle_kind")) {
+  const columns4 = connection.prepare("PRAGMA table_info(board_versions)").all();
+  if (!columns4.some(({ name }) => name === "lifecycle_kind")) {
     connection.exec(`ALTER TABLE board_versions ADD COLUMN ${lifecycleColumn}`);
   }
 }
@@ -98442,8 +98265,8 @@ function createSharingWriter(connection) {
 function createSharingRepository(database) {
   database.write((connection) => {
     connection.exec(sharingSchema);
-    const columns3 = connection.prepare("PRAGMA table_info(board_sharing_members)").all();
-    if (!columns3.some(({ name }) => name === "last_seen_at_millis")) {
+    const columns4 = connection.prepare("PRAGMA table_info(board_sharing_members)").all();
+    if (!columns4.some(({ name }) => name === "last_seen_at_millis")) {
       connection.exec("ALTER TABLE board_sharing_members ADD COLUMN last_seen_at_millis INTEGER");
     }
   });

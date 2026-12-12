@@ -1,5 +1,5 @@
 import { Link2, Trash2 } from 'lucide-react';
-import { lazy, Suspense, type MouseEvent } from 'react';
+import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react';
 import type { DocumentBlock, ReadDocumentSource } from '../../data/documents/index.js';
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentReferencePreview } from './DocumentReferencePreview.js';
@@ -27,15 +27,11 @@ interface BlockProps {
   readonly onPick: (block: DocumentBlock, element: HTMLElement) => void;
 }
 
-function BlockHeading({
-  block,
-  editable,
-  onChange,
-}: {
-  readonly block: Heading;
-  readonly editable: boolean;
-  readonly onChange: BlockProps['onChange'];
-}) {
+type EditableBlock<T extends DocumentBlock> = Pick<BlockProps, 'editable' | 'onChange'> & {
+  readonly block: T;
+};
+
+function BlockHeading({ block, editable, onChange }: EditableBlock<Heading>) {
   const Tag = ({ 1: 'h1', 2: 'h2', 3: 'h3' } as const)[block.level];
 
   return (
@@ -55,116 +51,73 @@ function BlockHeading({
   );
 }
 
-function TableBlock({
-  block,
-  editable,
-  onChange,
-}: {
-  readonly block: Table;
-  readonly editable: boolean;
-  readonly onChange: BlockProps['onChange'];
-}) {
-  function editHeader(column: number, value: string) {
-    const headers = [...block.headers];
-    headers[column] = value;
-    onChange({ ...block, headers });
+function TableBlock({ block, editable, onChange }: EditableBlock<Table>) {
+  const { headers, rows } = block;
+
+  function editCell(row: number | undefined, column: number, value: string) {
+    const replace = (cells: readonly string[]) =>
+      cells.map((cell, index) => (index === column ? value : cell));
+
+    if (row === undefined) {
+      onChange({ ...block, headers: replace(headers) });
+    } else {
+      const updated = rows.map((cells, index) => (index === row ? replace(cells) : cells));
+      onChange({ ...block, rows: updated });
+    }
   }
 
-  function editCell(row: number, column: number, value: string) {
-    const rows = block.rows.map((cells, index) =>
-      index === row ? cells.map((cell, cellIndex) => (cellIndex === column ? value : cell)) : cells,
+  function renderRow(values: readonly string[], row?: number) {
+    const Cell = row === undefined ? 'th' : 'td';
+    const prefix = row === undefined ? '第 ' : '第 ' + (row + 1) + ' 行第 ';
+    const suffix = row === undefined ? ' 列标题' : ' 列';
+    return (
+      <tr key={row}>
+        {values.map((value, column) => (
+          <Cell key={column} scope={row === undefined ? 'col' : undefined}>
+            {editable ? (
+              <input
+                type="text"
+                aria-label={prefix + (column + 1) + suffix}
+                value={value}
+                onChange={(event) => editCell(row, column, event.currentTarget.value)}
+              />
+            ) : (
+              value
+            )}
+          </Cell>
+        ))}
+      </tr>
     );
-    onChange({ ...block, rows });
+  }
+
+  function changeColumns(change: (cells: readonly string[]) => readonly string[]) {
+    onChange({ ...block, headers: change(headers), rows: rows.map(change) });
   }
 
   return (
     <div className="document-block__table">
       <table>
-        <thead>
-          <tr>
-            {block.headers.map((header, index) => (
-              <th key={index} scope="col">
-                {editable ? (
-                  <input
-                    type="text"
-                    aria-label={'第 ' + (index + 1) + ' 列标题'}
-                    value={header}
-                    onChange={(event) => editHeader(index, event.currentTarget.value)}
-                  />
-                ) : (
-                  header
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {block.rows.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              {row.map((cell, columnIndex) => (
-                <td key={columnIndex}>
-                  {editable ? (
-                    <input
-                      type="text"
-                      aria-label={'第 ' + (rowIndex + 1) + ' 行第 ' + (columnIndex + 1) + ' 列'}
-                      value={cell}
-                      onChange={(event) =>
-                        editCell(rowIndex, columnIndex, event.currentTarget.value)
-                      }
-                    />
-                  ) : (
-                    cell
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
+        <thead>{renderRow(headers)}</thead>
+        <tbody>{rows.map(renderRow)}</tbody>
       </table>
       {editable && (
         <div className="document-block__table-actions">
           <button
             type="button"
-            onClick={() =>
-              onChange({
-                ...block,
-                rows: [...block.rows, block.headers.map(() => '')],
-              })
-            }
+            onClick={() => onChange({ ...block, rows: [...rows, headers.map(() => '')] })}
           >
             添加行
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              onChange({
-                ...block,
-                headers: [...block.headers, ''],
-                rows: block.rows.map((row) => [...row, '']),
-              })
-            }
-          >
+          <button type="button" onClick={() => changeColumns((cells) => [...cells, ''])}>
             添加列
           </button>
-          {block.rows.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onChange({ ...block, rows: block.rows.slice(0, -1) })}
-            >
+          {rows.length > 0 && (
+            <button type="button" onClick={() => onChange({ ...block, rows: rows.slice(0, -1) })}>
               删除末行
             </button>
           )}
-          {block.headers.length > 1 && (
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...block,
-                  headers: block.headers.slice(0, -1),
-                  rows: block.rows.map((row) => row.slice(0, -1)),
-                })
-              }
-            >
+          {headers.length > 1 && (
+            <button type="button" onClick={() => changeColumns((cells) => cells.slice(0, -1))}>
               删除末列
             </button>
           )}
@@ -174,15 +127,7 @@ function TableBlock({
   );
 }
 
-function FigureBlock({
-  block,
-  editable,
-  onChange,
-}: {
-  readonly block: Figure;
-  readonly editable: boolean;
-  readonly onChange: BlockProps['onChange'];
-}) {
+function FigureBlock({ block, editable, onChange }: EditableBlock<Figure>) {
   return (
     <figure className="document-block__figure">
       <img
@@ -213,11 +158,23 @@ function FigureBlock({
 function referenceTarget(source: Reference['source']) {
   switch (source.kind) {
     case 'workbook':
-      return source.workbookId + ' / ' + source.sheetId + ' · ' + source.address;
+      return {
+        kindLabel: '工作簿选区',
+        location: source.address,
+        target: source.workbookId + ' / ' + source.sheetId + ' · ' + source.address,
+      };
     case 'whiteboard':
-      return source.boardId + ' / ' + source.regionId;
+      return {
+        kindLabel: '白板分区',
+        location: source.regionId,
+        target: source.boardId + ' / ' + source.regionId,
+      };
     case 'html':
-      return source.pageId + ' · ' + source.selector;
+      return {
+        kindLabel: 'HTML 原型',
+        location: source.selector,
+        target: source.pageId + ' · ' + source.selector,
+      };
   }
 }
 
@@ -229,16 +186,14 @@ function ReferenceBlock({
   readonly readSource: ReadDocumentSource | undefined;
 }) {
   const { source } = block;
-  const kindLabel = { workbook: '工作簿选区', whiteboard: '白板分区', html: 'HTML 原型' }[
-    source.kind
-  ];
-  const target = referenceTarget(source);
+  const { kindLabel, location, target } = referenceTarget(source);
+  const label = block.label || kindLabel;
 
   return (
     <div className="document-block__reference">
       <Link2 size={17} aria-hidden="true" />
       <div>
-        <strong>{block.label || kindLabel}</strong>
+        <strong>{label}</strong>
         <span>
           {kindLabel} · {target} · r{source.revision}
         </span>
@@ -246,7 +201,8 @@ function ReferenceBlock({
       </div>
       {readSource && (
         <DocumentReferencePreview
-          label={block.label || kindLabel}
+          label={label}
+          location={location}
           source={source}
           readSource={readSource}
         />
@@ -259,17 +215,9 @@ function TaskBlock({
   block,
   blocks,
   editable,
-  selecting,
-  onFormatting,
   onChange,
-}: {
-  readonly block: Task;
-  readonly blocks: readonly DocumentBlock[];
-  readonly editable: boolean;
-  readonly selecting: boolean;
-  readonly onFormatting: BlockProps['onFormatting'];
-  readonly onChange: BlockProps['onChange'];
-}) {
+  children,
+}: EditableBlock<Task> & Pick<BlockProps, 'blocks'> & { readonly children: ReactNode }) {
   function changeRelated(id: string, checked: boolean) {
     const related = block.relatedBlockIds ?? [];
     const relatedBlockIds = checked
@@ -294,19 +242,7 @@ function TaskBlock({
           <strong>{block.title}</strong>
         )}
       </div>
-      {selecting ? (
-        <p>{block.markdown}</p>
-      ) : (
-        <Suspense fallback={block.markdown}>
-          <MarkdownEditor
-            markdown={block.markdown}
-            editable={editable}
-            label="任务说明与验收"
-            onChange={(markdown) => onChange({ ...block, markdown })}
-            onFormatting={onFormatting}
-          />
-        </Suspense>
-      )}
+      {children}
       {editable && (
         <details>
           <summary>关联设计依据</summary>
@@ -377,22 +313,6 @@ function BlockContent({
   switch (block.kind) {
     case 'heading':
       return <BlockHeading block={block} editable={editable} onChange={onChange} />;
-    case 'text':
-      return selecting ? (
-        <div className="document-block__source" data-document-source="">
-          {block.markdown}
-        </div>
-      ) : (
-        <Suspense fallback={block.markdown}>
-          <MarkdownEditor
-            markdown={block.markdown}
-            editable={editable}
-            label="正文内容"
-            onChange={(markdown) => onChange({ ...block, markdown })}
-            onFormatting={onFormatting}
-          />
-        </Suspense>
-      );
     case 'table':
       return <TableBlock block={block} editable={editable} onChange={onChange} />;
     case 'figure':
@@ -400,17 +320,36 @@ function BlockContent({
       return <FigureBlock block={block} editable={editable} onChange={onChange} />;
     case 'reference':
       return <ReferenceBlock block={block} readSource={selecting ? undefined : readSource} />;
-    case 'task':
-      return (
-        <TaskBlock
-          block={block}
-          blocks={blocks}
-          editable={editable}
-          selecting={selecting}
-          onFormatting={onFormatting}
-          onChange={onChange}
-        />
+    case 'text':
+    case 'task': {
+      const editor = (
+        <Suspense fallback={block.markdown}>
+          <MarkdownEditor
+            markdown={block.markdown}
+            editable={editable}
+            label={block.kind === 'text' ? '正文内容' : '任务说明与验收'}
+            onChange={(markdown) => onChange({ ...block, markdown })}
+            onFormatting={onFormatting}
+          />
+        </Suspense>
       );
+
+      if (block.kind === 'task') {
+        return (
+          <TaskBlock block={block} blocks={blocks} editable={editable} onChange={onChange}>
+            {selecting ? <p>{block.markdown}</p> : editor}
+          </TaskBlock>
+        );
+      }
+
+      return selecting ? (
+        <div className="document-block__source" data-document-source="">
+          {block.markdown}
+        </div>
+      ) : (
+        editor
+      );
+    }
   }
 }
 

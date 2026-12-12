@@ -11,14 +11,14 @@ export { WorkbookError } from './error.js';
 export { maxWorkbookColumns, maxWorkbookRows } from './model.js';
 export { findWorkbookCells, validWorkbookFindRange, workbookFindDefaultRange } from './find.js';
 export type { WorkbookBatchEdit, WorkbookChartPatch, WorkbookRangeFormat } from './batch-model.js';
-export type { WorkbookFindInput, WorkbookFindRange } from './find.js';
+export type { WorkbookFindInput } from './find.js';
 export type { WorkbookNote } from './notes.js';
 
 export type {
   WorkbookCell,
   WorkbookChart,
-  WorkbookColumn,
   WorkbookFormulaCell,
+  WorkbookRange,
   WorkbookRow,
   WorkbookScalar,
   WorkbookSheet,

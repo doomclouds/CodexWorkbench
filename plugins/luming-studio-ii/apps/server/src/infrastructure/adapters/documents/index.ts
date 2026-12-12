@@ -6,7 +6,7 @@ import type {
   ManageDocument,
   WriteDocument,
 } from '../../../modules/documents/ports/index.js';
-import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
+import { commitChange, type SqliteConnection, type SqliteDatabase } from '../../platform/index.js';
 import { migrateDocuments } from './schema.js';
 import { activeDocument, listRevisions, readRevision } from './storage.js';
 import { createDocument, manageDocument, updateDocument } from './writes.js';
@@ -61,7 +61,7 @@ function recordReceipt(db: SqliteConnection, command: Command, receipt: Receipt)
     command.actorId,
     command.commandId,
     command.fingerprint,
-    command.documentId,
+    receipt.entry?.documentId ?? command.documentId,
     receipt.revision ?? null,
     json ?? null,
   );
@@ -91,27 +91,15 @@ export function createDocumentRepository(
     apply: (connection: SqliteConnection) => Receipt,
     reply: (connection: SqliteConnection, receipt: Receipt) => T,
   ) {
-    const result = database.write((connection) => {
+    return commitChange(database, onCommitted, (connection) => {
       const earlier = replayReceipt(connection, command);
-      if (earlier) {
-        return { response: reply(connection, earlier), changed: false };
+      const receipt = earlier ?? apply(connection);
+      if (!earlier) {
+        recordReceipt(connection, command, receipt);
       }
 
-      const receipt = apply(connection);
-      recordReceipt(
-        connection,
-        { ...command, documentId: receipt.entry?.documentId ?? command.documentId },
-        receipt,
-      );
-
-      return { response: reply(connection, receipt), changed: true };
+      return { result: reply(connection, receipt), changed: !earlier };
     });
-
-    if (result.changed) {
-      onCommitted();
-    }
-
-    return result.response;
   }
 
   return {

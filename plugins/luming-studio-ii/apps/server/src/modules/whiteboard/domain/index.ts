@@ -32,10 +32,8 @@ export type {
   BoardBackupArchive,
   BoardBackupAsset,
   BoardBackupDetails,
-  BoardBackupHistory,
   BoardBackupMetadata,
   BoardExportAsset,
-  BoardExportPngRegion,
   BoardExportRejection,
   BoardExportSnapshot,
   BoardExportStale,
@@ -87,8 +85,6 @@ export {
   advanceGeometry,
   connectorAttachmentIds,
   geometryInWorld,
-  hasValidConnectorGeometry,
-  hasValidEditInk,
   validateCreatedObject,
   validNewObjectId,
 } from './geometry-edits.js';
@@ -104,7 +100,7 @@ export type {
 export { editDocumentContent } from './object-content-edits-document.js';
 export { editTextContent } from './object-content-edits-text.js';
 export { editTodoContent } from './object-content-edits-todo.js';
-export { editTableContent, tableContentIssue } from './object-content-edits-table.js';
+export { editTableContent } from './object-content-edits-table.js';
 export { validateSvgSource } from './svg-content.js';
 export { editImageCrop, editStickerContent } from './object-content-edits-media.js';
 export { editLinkContent } from './link-content.js';

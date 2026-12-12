@@ -152,7 +152,7 @@ function updateProjectBinding(
 ) {
   const changed = hostMetadataChanged(prior, ref) || archived !== prior.archived;
   if (!changed) {
-    return { project: prior, changed };
+    return { result: prior, changed };
   }
 
   db.prepare(
@@ -167,7 +167,7 @@ function updateProjectBinding(
     );
   }
 
-  return { project: getProject(db, actor, prior.projectId)!, changed };
+  return { result: getProject(db, actor, prior.projectId)!, changed };
 }
 
 export function syncProject(db: SqliteConnection, actor: string, ref: CatalogHostRef) {
@@ -197,7 +197,7 @@ function ensureProject(db: SqliteConnection, actor: string, ref: CatalogHostRef)
   const prior = fromHost(db, actor, ref);
 
   return prior
-    ? updateProjectBinding(db, actor, prior, ref, false).project
+    ? updateProjectBinding(db, actor, prior, ref, false).result
     : createProjectBinding(db, actor, ref);
 }
 

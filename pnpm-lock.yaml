@@ -10,7 +10,7 @@ overrides:
 patchedDependencies:
   '@fortune-sheet/core@1.0.4': 5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce
   '@fortune-sheet/formula-parser@0.2.13': b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3
-  '@fortune-sheet/react@1.0.4': 5e9849acb658638073ace043ddb3ebd435f361ba8cdce89bcc04b7d47bad2dcc
+  '@fortune-sheet/react@1.0.4': 4ce9ef7f31c2dec3ca05793ccdf342a77e422e3a3c95833df534f84c4b015477
 
 importers:
 
@@ -278,7 +278,7 @@ importers:
         version: 1.0.4(patch_hash=5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce)
       '@fortune-sheet/react':
         specifier: 1.0.4
-        version: 1.0.4(patch_hash=5e9849acb658638073ace043ddb3ebd435f361ba8cdce89bcc04b7d47bad2dcc)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.0.4(patch_hash=4ce9ef7f31c2dec3ca05793ccdf342a77e422e3a3c95833df534f84c4b015477)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
         specifier: 1.7.5
         version: 1.7.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -4527,7 +4527,7 @@ snapshots:
       '@formulajs/formulajs': 2.9.3
       tiny-emitter: 2.1.0
 
-  '@fortune-sheet/react@1.0.4(patch_hash=5e9849acb658638073ace043ddb3ebd435f361ba8cdce89bcc04b7d47bad2dcc)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@fortune-sheet/react@1.0.4(patch_hash=4ce9ef7f31c2dec3ca05793ccdf342a77e422e3a3c95833df534f84c4b015477)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@fortune-sheet/core': 1.0.4(patch_hash=5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce)
       '@types/regenerator-runtime': 0.13.8

@@ -1,14 +1,12 @@
 import { createRequest } from '../rpc/unary.js';
-import { fromJsonString, type MessageInitShape } from '@bufbuild/protobuf';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
-  BoardRoomEventSchema,
   BoardRoomService as roomService,
   type ChangeBoardTimerRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import { checkWorkspaceRelease } from './agent-workspaces.js';
 import type {
   BoardRoomEvent,
-  BoardRoomEventPort,
   BoardRoomPost,
   BoardRoomService,
   BoardRoomStreamObserver,
@@ -53,25 +51,18 @@ function writeTimerAction(
 
 export function createBoardRoomService(
   post: BoardRoomPost,
-  events: BoardRoomEventPort | WaitObserver | Pick<BoardRoomService, 'subscribe'>,
+  events: WaitObserver | Pick<BoardRoomService, 'subscribe'>,
 ): BoardRoomService {
   const request = createRequest(post);
   const methods = roomService.method;
   const leave = createRequest((path, body, signal) => post(path, body, signal, true));
 
-  async function getRoom(boardId: string, signal?: AbortSignal) {
-    const response = await request(methods.getBoardRoom, { boardId }, signal);
-
-    return readRoomEvent(response.event, boardId);
-  }
-
-  function subscribe(
-    boardId: string,
-    viewId: string,
-    observer: BoardRoomStreamObserver,
-    signal: AbortSignal,
-  ) {
-    if (typeof events !== 'function') {
+  return {
+    async getRoom(boardId, signal) {
+      const response = await request(methods.getBoardRoom, { boardId }, signal);
+      return readRoomEvent(response.event, boardId);
+    },
+    subscribe(boardId, viewId, observer, signal) {
       if ('subscribe' in events) {
         events.subscribe(boardId, viewId, observer, signal);
         return;
@@ -94,42 +85,7 @@ export function createBoardRoomService(
         observer,
         signal,
       );
-
-      return;
-    }
-
-    events(
-      boardId,
-      viewId,
-      {
-        onEvent(text) {
-          if (signal.aborted) {
-            return;
-          }
-
-          let event: BoardRoomEvent;
-          try {
-            event = readRoomEvent(fromJsonString(BoardRoomEventSchema, text), boardId);
-          } catch (error) {
-            observer.onDisconnect(undefined, error);
-            return;
-          }
-
-          observer.onEvent(event);
-        },
-        onDisconnect(reason) {
-          if (!signal.aborted) {
-            observer.onDisconnect(reason);
-          }
-        },
-      },
-      signal,
-    );
-  }
-
-  return {
-    subscribe,
-    getRoom,
+    },
     async updatePresence(boardId, viewId, sequence, presence, signal) {
       const result = await request(
         methods.updateBoardPresence,

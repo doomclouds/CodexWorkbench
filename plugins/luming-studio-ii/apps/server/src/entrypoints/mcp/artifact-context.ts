@@ -43,7 +43,7 @@ import {
 import { loadBoardScene, sceneBytes } from './artifact-read-data.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import {
-  callModelRpc,
+  type ModelRequest,
   modelTool,
   parseOperation,
   success,
@@ -132,11 +132,7 @@ function contentFocus(anchor: FeedbackAnchor): ContentFocus | undefined {
   }
 }
 
-async function locate(
-  options: ModelToolOptions,
-  input: ContextInput,
-  signal: AbortSignal,
-): Promise<ContextLocation> {
+async function locate(client: ModelRequest, input: ContextInput): Promise<ContextLocation> {
   const { sourceRef } = input;
   const boardId = input.boardId ?? sourceRef?.boardId;
   if (!boardId) {
@@ -153,12 +149,11 @@ async function locate(
     throw invalidArgument('备注来源使用自身的白板、目标和版次。');
   }
 
-  const { thread } = await callModelRpc(
-    options,
-    FeedbackService.method.getThread,
-    { boardId, threadId: sourceRef.feedbackThreadId, pageSize: 1 },
-    signal,
-  );
+  const { thread } = await client.rpc(FeedbackService.method.getThread, {
+    boardId,
+    threadId: sourceRef.feedbackThreadId,
+    pageSize: 1,
+  });
 
   if (!thread?.anchor || thread.threadId !== sourceRef.feedbackThreadId) {
     throw new BridgeError('NOT_FOUND', '当前无法取得这条备注的冻结来源。');
@@ -177,13 +172,8 @@ async function locate(
   };
 }
 
-async function readScene(
-  options: ModelToolOptions,
-  boardId: string,
-  revision: bigint | undefined,
-  signal: AbortSignal,
-) {
-  const { scene } = await loadBoardScene(options, boardId, signal, revision, sceneBytes);
+async function readScene(client: ModelRequest, boardId: string, revision: bigint | undefined) {
+  const { scene } = await loadBoardScene(client, boardId, revision, sceneBytes);
   if (!scene || scene.boardRevision === undefined || scene.boardId !== boardId) {
     throw new BridgeError('NOT_FOUND', '这块白板或指定的保存版次已不可读取。');
   }
@@ -195,10 +185,9 @@ async function readScene(
 }
 
 async function readPayloads(
-  options: ModelToolOptions,
+  client: ModelRequest,
   location: ContextLocation,
   page: readonly ObjectMetadata[],
-  signal: AbortSignal,
 ) {
   const versions = new Map(
     page
@@ -215,13 +204,8 @@ async function readPayloads(
   const revision = location.revision;
   const reply =
     revision === undefined
-      ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId, objectIds }, signal)
-      : await callModelRpc(
-          options,
-          historyMethods.getBoardVersionPayloads,
-          { boardId, objectIds, revision },
-          signal,
-        );
+      ? await client.rpc(sceneMethods.getObjectPayloads, { boardId, objectIds })
+      : await client.rpc(historyMethods.getBoardVersionPayloads, { boardId, objectIds, revision });
 
   if (reply.boardId !== boardId || ('revision' in reply && reply.revision !== revision)) {
     throw new BridgeError('CONFLICT', '正文返回的白板或保存版次与请求不一致。');
@@ -267,11 +251,10 @@ function previewScope(location: ContextLocation, objects: readonly ObjectMetadat
 }
 
 async function preview(
-  options: ModelToolOptions,
+  client: ModelRequest,
   location: ContextLocation,
   revision: bigint,
   objects: readonly ObjectMetadata[],
-  signal: AbortSignal,
 ): Promise<VisualResult> {
   if (location.focus) {
     return {
@@ -297,18 +280,14 @@ async function preview(
   const scope = previewScope(location, objects);
   const reply =
     location.revision === undefined
-      ? await callModelRpc(
-          options,
+      ? await client.rpc(
           sceneMethods.exportBoard,
           { boardId, expectedRevision: revision, scope, format },
-          signal,
           maxPreviewBytes,
         )
-      : await callModelRpc(
-          options,
+      : await client.rpc(
           historyMethods.exportBoardVersion,
           { boardId, revision, scope, format },
-          signal,
           maxPreviewBytes,
         );
   const { result } = reply;
@@ -396,10 +375,9 @@ function representObjects(
 }
 
 async function contextImage(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
   payloads: ReadonlyMap<string, ObjectPayload>,
-  signal: AbortSignal,
 ): Promise<VisualResult> {
   const candidate = [...payloads].find(
     ([, payload]) => payload.body.case === 'image' || payload.body.case === 'video',
@@ -410,7 +388,7 @@ async function contextImage(
   }
 
   const [objectId, payload] = candidate;
-  const image = await readContextImage(options, boardId, payload, signal);
+  const image = await readContextImage(client, boardId, payload);
   if (image.kind === 'image') {
     return { representation: 'image', image: image.block, origin: image.origin, objectId };
   }
@@ -426,12 +404,11 @@ async function contextImage(
 }
 
 async function addVisual(
-  options: ModelToolOptions,
+  client: ModelRequest,
   location: ContextLocation,
   revision: bigint,
   objects: readonly ObjectMetadata[],
   payloads: ReadonlyMap<string, ObjectPayload>,
-  signal: AbortSignal,
   requested: readonly ContextRepresentation[],
 ) {
   const content: ContentBlock[] = [];
@@ -452,7 +429,7 @@ async function addVisual(
 
   if (requested.includes('preview')) {
     try {
-      add(await preview(options, location, revision, objects, signal));
+      add(await preview(client, location, revision, objects));
     } catch (error) {
       missing.push(contentError(error, 'preview'));
     }
@@ -460,7 +437,7 @@ async function addVisual(
 
   if (requested.includes('image')) {
     try {
-      add(await contextImage(options, location.boardId, payloads, signal));
+      add(await contextImage(client, location.boardId, payloads));
     } catch (error) {
       missing.push(contentError(error, 'image'));
     }
@@ -497,15 +474,11 @@ function readPage(input: ContextInput, location: ContextLocation) {
   return { requested, key, revision, offset: cursor?.offset ?? 0, pageSize: input.pageSize ?? 8 };
 }
 
-async function artifactContext(
-  options: ModelToolOptions,
-  input: ContextInput,
-  signal: AbortSignal,
-) {
-  const location = await locate(options, input, signal);
+async function artifactContext(client: ModelRequest, input: ContextInput) {
+  const location = await locate(client, input);
   const { requested, key, revision: pinned, offset, pageSize } = readPage(input, location);
   const source = { ...location, revision: pinned };
-  const snapshot = await retainedScene(options, source, signal);
+  const snapshot = await retainedScene(client, source);
   if (!snapshot) {
     return archivedContext(source, requested);
   }
@@ -520,7 +493,7 @@ async function artifactContext(
   const payloadRequests = requested.filter((name) => name !== 'overview' && name !== 'preview');
   if (payloadRequests.length) {
     try {
-      const result = await readPayloads(options, source, page, signal);
+      const result = await readPayloads(client, source, page);
       payloads = result.payloads;
       missingPayloadIds = result.missing;
     } catch (error) {
@@ -529,16 +502,8 @@ async function artifactContext(
   }
 
   const rendered = representObjects(page, payloads, requested, source);
-  const visual = await addVisual(
-    options,
-    source,
-    revision,
-    selected.objects,
-    payloads,
-    signal,
-    requested,
-  );
-  signal.throwIfAborted();
+  const visual = await addVisual(client, source, revision, selected.objects, payloads, requested);
+  client.signal.throwIfAborted();
   const structured = requested.includes('structure');
   const overview = requested.includes('overview');
   const labels = structured
@@ -593,13 +558,9 @@ async function artifactContext(
   };
 }
 
-async function retainedScene(
-  options: ModelToolOptions,
-  location: ContextLocation,
-  signal: AbortSignal,
-) {
+async function retainedScene(client: ModelRequest, location: ContextLocation) {
   try {
-    return await readScene(options, location.boardId, location.revision, signal);
+    return await readScene(client, location.boardId, location.revision);
   } catch (error) {
     if (location.sourceRef && error instanceof BridgeError && error.code === 'NOT_FOUND') {
       return undefined;
@@ -646,7 +607,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, async (input, signal) => {
+    modelTool(options, async (input, client) => {
       if (input.documentId !== undefined) {
         const request = parseOperation(
           documentContextSchema,
@@ -654,7 +615,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
           '文档上下文只接受 documentId、revision 和文档选区参数。',
         );
 
-        return readDocumentContext(request, options, signal);
+        return readDocumentContext(request, client);
       }
       if (hasDocumentSelection(input)) {
         throw invalidArgument('读取正文块、章节或任务时请提供 documentId。');
@@ -671,7 +632,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
           throw invalidArgument('指定工作簿地址时请提供对应的 sheetId。');
         }
 
-        return success(await readWorkbookContext(request, options, signal));
+        return success(await readWorkbookContext(request, client));
       }
       if (input.sheetId || input.address) {
         throw invalidArgument('读取工作表或单元格范围时请提供 workbookId。');
@@ -679,7 +640,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
 
       const boardId = input.sourceRef?.boardId ?? input.boardId;
 
-      return withAgentRead(options, boardId, () => artifactContext(options, input, signal), signal);
+      return withAgentRead(client, boardId, () => artifactContext(client, input));
     }),
   );
 }

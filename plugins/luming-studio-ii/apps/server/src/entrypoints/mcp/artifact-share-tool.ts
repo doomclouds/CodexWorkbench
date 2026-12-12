@@ -19,7 +19,7 @@ import {
   modelVersion,
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import { type ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
 const inputSchema = z
   .object({
@@ -184,8 +184,8 @@ function change(input: Input): Operation {
   }
 }
 
-async function readState(options: ModelToolOptions, boardId: string, signal: AbortSignal) {
-  const { sharing } = await callModelRpc(options, methods.getBoardSharing, { boardId }, signal);
+async function readState(client: ModelRequest, boardId: string) {
+  const { sharing } = await client.rpc(methods.getBoardSharing, { boardId });
   if (sharing?.boardId !== boardId || sharing.version === undefined) {
     throw new BridgeError('UNAVAILABLE', '本机分享服务返回的状态不完整。');
   }
@@ -235,18 +235,8 @@ function presentState(sharing: BoardSharing, invitationRole?: GuestRole) {
   };
 }
 
-async function readReceipt(
-  options: ModelToolOptions,
-  boardId: string,
-  commandId: string,
-  signal: AbortSignal,
-) {
-  const { receipt } = await callModelRpc(
-    options,
-    methods.getBoardSharingReceipt,
-    { boardId, commandId },
-    signal,
-  );
+async function readReceipt(client: ModelRequest, boardId: string, commandId: string) {
+  const { receipt } = await client.rpc(methods.getBoardSharingReceipt, { boardId, commandId });
   assertReceipt(receipt, boardId, commandId);
 
   return receipt;
@@ -278,9 +268,9 @@ function missingConfirmation(options: ModelToolOptions, error: unknown): undefin
   return undefined;
 }
 
-async function submit(options: ModelToolOptions, command: Command, signal: AbortSignal) {
+async function submit(client: ModelRequest, command: Command) {
   try {
-    const { receipt } = await callModelRpc(options, methods.updateBoardSharing, command, signal);
+    const { receipt } = await client.rpc(methods.updateBoardSharing, command);
     assertReceipt(receipt, command.boardId, command.commandId);
     if (receipt) {
       return receipt;
@@ -291,10 +281,10 @@ async function submit(options: ModelToolOptions, command: Command, signal: Abort
     }
   }
 
-  signal.throwIfAborted();
+  client.signal.throwIfAborted();
 
-  return readReceipt(options, command.boardId, command.commandId, signal).catch((error: unknown) =>
-    missingConfirmation(options, error),
+  return readReceipt(client, command.boardId, command.commandId).catch((error: unknown) =>
+    missingConfirmation(client.options, error),
   );
 }
 
@@ -331,17 +321,17 @@ function invitationFor(input: Input) {
   return requestsInvitation && role !== 'all' ? role : undefined;
 }
 
-async function share(input: Input, options: ModelToolOptions, signal: AbortSignal) {
+async function share(input: Input, client: ModelRequest) {
   validateAction(input);
   const boardId = modelBoardId(input);
   const invite = invitationFor(input);
   if (input.action === 'status') {
-    return success(presentState(await readState(options, boardId, signal), invite));
+    return success(presentState(await readState(client, boardId), invite));
   }
 
   if (input.action === 'receipt') {
     const commandId = modelCommandId(input);
-    const receipt = await readReceipt(options, boardId, commandId, signal);
+    const receipt = await readReceipt(client, boardId, commandId);
     const details = { boardId, commandId, recorded: Boolean(receipt) };
 
     return receipt ? showOutcome(receipt, details) : success(details);
@@ -354,10 +344,10 @@ async function share(input: Input, options: ModelToolOptions, signal: AbortSigna
     throw invalidArgument('提供命令 ID 时请同时填写原分享版本 expectedVersion。');
   }
 
-  const commandId = supplied ?? options.allocateId();
-  const expectedVersion = requestedVersion ?? (await readState(options, boardId, signal)).version;
+  const commandId = supplied ?? client.options.allocateId();
+  const expectedVersion = requestedVersion ?? (await readState(client, boardId)).version;
   const command = { boardId, commandId, expectedVersion, operation };
-  const receipt = await submit(options, command, signal);
+  const receipt = await submit(client, command);
   const details = { boardId, commandId, expectedVersion: expectedVersion.toString() };
   if (!receipt) {
     return fail(
@@ -370,8 +360,8 @@ async function share(input: Input, options: ModelToolOptions, signal: AbortSigna
     return showOutcome(receipt, details);
   }
 
-  const current = await readState(options, boardId, signal).catch((error: unknown) =>
-    missingConfirmation(options, error),
+  const current = await readState(client, boardId).catch((error: unknown) =>
+    missingConfirmation(client.options, error),
   );
   const appliedVersion = receipt.outcome.value.version;
   const matchingInvitation = current?.version === appliedVersion ? invite : undefined;
@@ -400,6 +390,6 @@ export function registerArtifactShareTool(server: McpServer, options: ModelToolO
       },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, (input, signal) => share(input, options, signal)),
+    modelTool(options, (input, client) => share(input, client)),
   );
 }

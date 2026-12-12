@@ -32,10 +32,9 @@ export interface ModelToolOptions {
 const modelResponseBytes = 4 * 1024 * 1024;
 
 export async function withAgentRead<T>(
-  options: ModelToolOptions,
+  { options, signal }: ModelRequest,
   boardId: string | undefined,
   operation: () => Promise<T>,
-  signal: AbortSignal,
 ): Promise<T> {
   signal.throwIfAborted();
   const finish = boardId ? options.observeRead?.(boardId) : undefined;
@@ -101,27 +100,33 @@ export async function readModelBytes(
   return Buffer.concat(chunks, size);
 }
 
-export async function callModelRpc<Input extends DescMessage, Output extends DescMessage>(
-  options: Pick<ModelToolOptions, 'dispatch'>,
-  method: DescMethodUnary & { readonly input: Input; readonly output: Output },
-  input: MessageInitShape<Input>,
-  signal: AbortSignal,
-  maxBytes?: number,
-): Promise<MessageShape<Output>> {
-  signal.throwIfAborted();
-  const response = await options.dispatch(
-    {
-      route: '/' + method.parent.typeName + '/' + method.name,
-      method: 'POST',
-      mediaType: protobufMediaType,
-      body: toBinary(method.input, create(method.input, input)),
-    },
-    signal,
-  );
-  const bytes = await readModelBytes(response, maxBytes);
-  signal.throwIfAborted();
+export class ModelRequest<Options extends Pick<ModelToolOptions, 'dispatch'> = ModelToolOptions> {
+  constructor(
+    readonly options: Options,
+    readonly signal: AbortSignal,
+  ) {}
 
-  return fromBinary<Output>(method.output, bytes, { readUnknownFields: false });
+  async rpc<Input extends DescMessage, Output extends DescMessage>(
+    method: DescMethodUnary & { readonly input: Input; readonly output: Output },
+    input: MessageInitShape<Input>,
+    maxBytes?: number,
+  ): Promise<MessageShape<Output>> {
+    const { options, signal } = this;
+    signal.throwIfAborted();
+    const response = await options.dispatch(
+      {
+        route: '/' + method.parent.typeName + '/' + method.name,
+        method: 'POST',
+        mediaType: protobufMediaType,
+        body: toBinary(method.input, create(method.input, input)),
+      },
+      signal,
+    );
+    const bytes = await readModelBytes(response, maxBytes);
+    signal.throwIfAborted();
+
+    return fromBinary<Output>(method.output, bytes, { readUnknownFields: false });
+  }
 }
 
 export function modelToolFailure(error: unknown, report: ModelToolOptions['onError']) {
@@ -144,9 +149,9 @@ export function success<Data>(data: Data) {
   return { content: [], structuredContent: { ok: true, data } };
 }
 
-export function modelTool<Input>(
-  options: ModelToolOptions,
-  run: (input: Input, signal: AbortSignal) => Promise<CallToolResult>,
+export function modelTool<Input, Options extends ModelToolOptions = ModelToolOptions>(
+  options: Options,
+  run: (input: Input, client: ModelRequest<Options>) => Promise<CallToolResult>,
   failure: (
     error: unknown,
     report: ModelToolOptions['onError'],
@@ -154,7 +159,7 @@ export function modelTool<Input>(
 ) {
   return async (input: Input, { signal }: { signal: AbortSignal }) => {
     try {
-      return await run(input, signal);
+      return await run(input, new ModelRequest(options, signal));
     } catch (error) {
       return failure(error, options.onError);
     }
@@ -163,9 +168,9 @@ export function modelTool<Input>(
 
 export function dataTool<Input, Data>(
   options: ModelToolOptions,
-  run: (input: Input, signal: AbortSignal) => Promise<Data>,
+  run: (input: Input, client: ModelRequest) => Promise<Data>,
 ) {
-  return modelTool<Input>(options, async (input, signal) => success(await run(input, signal)));
+  return modelTool<Input>(options, async (input, client) => success(await run(input, client)));
 }
 
 export function parseOperation<T>(schema: ZodType<T>, input: unknown, message: string) {

@@ -15,6 +15,7 @@ type LoadState =
 
 interface DocumentReferencePreviewProps {
   readonly label: string;
+  readonly location: string;
   readonly source: DocumentSource;
   readonly readSource: ReadDocumentSource;
 }
@@ -93,33 +94,6 @@ function ReferenceDetails({ details }: { readonly details: DocumentReferenceDeta
   }
 }
 
-function ReferenceContent({ state }: { readonly state: LoadState }) {
-  switch (state.kind) {
-    case 'loading':
-      return <p role="status">正在读取保存版…</p>;
-    case 'unavailable':
-      return <p role="alert">无法读取该引用的保存版。{state.detail}</p>;
-    case 'ready':
-      return (
-        <>
-          <h3>{state.details.title}</h3>
-          <ReferenceDetails details={state.details} />
-        </>
-      );
-  }
-}
-
-function sourceLocation(source: DocumentSource) {
-  switch (source.kind) {
-    case 'workbook':
-      return source.address;
-    case 'html':
-      return source.selector;
-    case 'whiteboard':
-      return source.regionId;
-  }
-}
-
 function ReferenceLoad({
   source,
   readSource,
@@ -154,17 +128,29 @@ function ReferenceLoad({
     return () => controller.abort();
   }, [source, readSource]);
 
-  return <ReferenceContent state={state} />;
+  switch (state.kind) {
+    case 'loading':
+      return <p role="status">正在读取保存版…</p>;
+    case 'unavailable':
+      return <p role="alert">无法读取该引用的保存版。{state.detail}</p>;
+    case 'ready':
+      return (
+        <>
+          <h3>{state.details.title}</h3>
+          <ReferenceDetails details={state.details} />
+        </>
+      );
+  }
 }
 
 export function DocumentReferencePreview({
   label,
+  location,
   source,
   readSource,
 }: DocumentReferencePreviewProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<ButtonHandle>(null);
-  const location = sourceLocation(source);
 
   return (
     <>

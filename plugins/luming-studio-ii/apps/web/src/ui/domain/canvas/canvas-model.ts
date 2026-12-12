@@ -13,7 +13,7 @@ import { getTransformBox } from './gestures/index.js';
 import {
   buildPendingEdits,
   createSceneIndex,
-  isObjectLocked,
+  editableTarget,
   projectObject,
   queryScene,
   sceneObjectBounds,
@@ -35,29 +35,12 @@ const visitedOffscreenBodyLimit = 256;
 const noObjectChanges: ReadonlyMap<string, CanvasObjectChange> = new Map();
 const visitedBodyKinds = new Set<CanvasObjectKind>(['document', 'todo', 'table', 'video']);
 
-export function editableTarget(
-  index: SceneIndex,
-  pending: ReadonlyMap<string, CanvasObjectChange>,
-  id: string,
-) {
-  const object = index.get(id);
-  if (!object || isObjectLocked(index, id) || pending.has(id)) {
-    return undefined;
-  }
-
-  return object;
-}
-
 export function isCurrentEdit(
   index: SceneIndex,
   pending: ReadonlyMap<string, CanvasObjectChange>,
   changes: readonly CanvasObjectChange[],
 ) {
-  return changes.every((change) => {
-    const object = editableTarget(index, pending, change.id);
-
-    return object?.version === change.expectedVersion;
-  });
+  return changes.every((change) => editableTarget(index, pending, change.id, change));
 }
 
 export function selectionControls(

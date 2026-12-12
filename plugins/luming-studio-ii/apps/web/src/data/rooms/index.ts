@@ -2,7 +2,6 @@ export type {
   BoardRoomClock,
   BoardRoomContentChange,
   BoardRoomEvent,
-  BoardRoomEventPort,
   BoardRoomGestureChange,
   BoardRoomGestureGeometry,
   BoardRoomGesturePreview,

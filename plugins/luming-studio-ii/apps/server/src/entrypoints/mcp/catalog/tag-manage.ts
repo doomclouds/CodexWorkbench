@@ -6,7 +6,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
-import { callModelRpc, dataTool, type ModelToolOptions } from '../model-tool.js';
+import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
 import { describePurpose, describeTag, purposeName, workKindSchema, workKinds } from './project.js';
 
 const tagActions = {
@@ -99,21 +99,15 @@ type ManageInput = Omit<z.infer<typeof tagSchema>, 'action' | 'tagId'> & {
 };
 
 function manage(
-  options: ModelToolOptions,
+  client: ModelRequest,
   { action, workKind, expectedVersion, ...fields }: ManageInput,
-  signal: AbortSignal,
 ) {
-  return callModelRpc(
-    options,
-    BoardCatalogService.method.managePurpose,
-    {
-      ...fields,
-      action: actions[action],
-      workKind: workKind && workKinds[workKind],
-      expectedVersion: modelVersion(expectedVersion),
-    },
-    signal,
-  );
+  return client.rpc(BoardCatalogService.method.managePurpose, {
+    ...fields,
+    action: actions[action],
+    workKind: workKind && workKinds[workKind],
+    expectedVersion: modelVersion(expectedVersion),
+  });
 }
 
 export function registerTagManage(server: McpServer, options: ModelToolOptions) {
@@ -126,12 +120,12 @@ export function registerTagManage(server: McpServer, options: ModelToolOptions) 
       inputSchema: purposeSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    dataTool(options, async (input, signal) => {
+    dataTool(options, async (input, client) => {
       if (!purposeOperations.safeParse(input).success) {
         throw invalidArgument('请按用途操作填写作品、用途和版本参数，写入时须提供 commandId。');
       }
 
-      const { purposes, purpose: updated, affectedWorks } = await manage(options, input, signal);
+      const { purposes, purpose: updated, affectedWorks } = await manage(client, input);
       return {
         projectId: input.projectId,
         purposes: purposes.map(describePurpose),
@@ -149,17 +143,16 @@ export function registerTagManage(server: McpServer, options: ModelToolOptions) 
       inputSchema: tagSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    dataTool(options, async (input, signal) => {
+    dataTool(options, async (input, client) => {
       if (!tagOperations.safeParse(input).success) {
         throw invalidArgument('请按标签操作填写标签、作品和版本参数。写入须提供 commandId。');
       }
 
       const { tagId, ...request } = input;
-      const { purposes, purpose, affectedWorks, created } = await manage(
-        options,
-        { ...request, purposeId: tagId },
-        signal,
-      );
+      const { purposes, purpose, affectedWorks, created } = await manage(client, {
+        ...request,
+        purposeId: tagId,
+      });
 
       return {
         projectId: input.projectId,

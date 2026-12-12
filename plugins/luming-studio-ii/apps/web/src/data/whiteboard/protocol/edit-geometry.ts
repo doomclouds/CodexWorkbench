@@ -7,14 +7,10 @@ import {
   type EditBoardGeometryRequestSchema,
   type EditBoardTargetSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
-import { TextAlignment } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
-import {
-  BendAxis,
-  ConnectorHead,
-  ConnectorPort,
-  type ConnectorEndpointSchema,
-  type ConnectorGeometrySchema,
-  type ObjectMetadataSchema,
+import type {
+  ConnectorEndpointSchema,
+  ConnectorGeometrySchema,
+  ObjectMetadataSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import type {
   WhiteboardConnection,
@@ -28,6 +24,7 @@ import type {
   WhiteboardObjectDraft,
   WhiteboardStylePatch,
 } from '../edits-types.js';
+import { alignments, axes, heads, ports } from './values.js';
 import { writeInitialPayload } from './edit-content.js';
 
 type AssetResolver = (source: string) => string;
@@ -53,26 +50,6 @@ const presets = {
   top: BoardArrangePreset.TOP,
   vcenter: BoardArrangePreset.VCENTER,
   bottom: BoardArrangePreset.BOTTOM,
-};
-const alignments = {
-  left: TextAlignment.LEFT,
-  center: TextAlignment.CENTER,
-  right: TextAlignment.RIGHT,
-};
-const ports = {
-  top: ConnectorPort.TOP,
-  bottom: ConnectorPort.BOTTOM,
-  left: ConnectorPort.LEFT,
-  right: ConnectorPort.RIGHT,
-};
-const heads = {
-  none: ConnectorHead.NONE,
-  arrow: ConnectorHead.ARROW,
-  circle: ConnectorHead.CIRCLE,
-};
-const axes = {
-  horizontal: BendAxis.HORIZONTAL,
-  vertical: BendAxis.VERTICAL,
 };
 
 function writeEndpoint({
@@ -201,7 +178,8 @@ function writeGeometryOperation(
         value: { targets: operation.targets.map(writeTarget), locked: operation.locked },
       };
     case 'delete':
-      return { case: 'delete', value: { targets: operation.targets.map(writeTarget) } };
+    case 'ungroup':
+      return { case: operation.kind, value: { targets: operation.targets.map(writeTarget) } };
     case 'reorder':
       return {
         case: 'reorder',
@@ -227,8 +205,6 @@ function writeGeometryOperation(
         case: 'group',
         value: { targets: operation.targets.map(writeTarget), groupId: operation.groupId },
       };
-    case 'ungroup':
-      return { case: 'ungroup', value: { targets: operation.targets.map(writeTarget) } };
     case 'createSection':
       return {
         case: 'createSection',

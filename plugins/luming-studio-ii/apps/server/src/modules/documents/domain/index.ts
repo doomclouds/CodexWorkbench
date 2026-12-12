@@ -1,4 +1,8 @@
-import type { CatalogHostRef, WorkPlacement } from '../../catalog/domain/index.js';
+import type {
+  CatalogHostRef,
+  CatalogContentEntry,
+  CatalogEntryChange,
+} from '../../catalog/domain/index.js';
 
 export interface DocumentPlacement {
   readonly folderId?: string;
@@ -6,14 +10,9 @@ export interface DocumentPlacement {
   readonly hostRef?: CatalogHostRef;
 }
 
-export interface DocumentEntry extends WorkPlacement {
+export interface DocumentEntry extends CatalogContentEntry {
   readonly documentId: string;
-  readonly title: string;
-  readonly updatedAtMillis: bigint;
-  readonly entryVersion: bigint;
   readonly headRevision: bigint;
-  readonly pinned: boolean;
-  readonly folderId?: string;
 }
 
 export interface DocumentSnapshot {
@@ -22,11 +21,7 @@ export interface DocumentSnapshot {
   readonly blocksJson: string;
 }
 
-export type DocumentChange =
-  | { readonly kind: 'title'; readonly title: string }
-  | { readonly kind: 'pinned'; readonly pinned: boolean }
-  | { readonly kind: 'move'; readonly folderId?: string; readonly projectId?: string }
-  | { readonly kind: 'trash' | 'restore' | 'purge' };
+export type DocumentChange = CatalogEntryChange;
 
 export type DocumentErrorCode =
   | 'invalid'

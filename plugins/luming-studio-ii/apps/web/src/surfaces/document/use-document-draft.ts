@@ -8,19 +8,8 @@ interface DraftOptions {
   readonly readOnly: boolean;
 }
 
-interface BodyAttempt {
-  readonly documentId: string;
-  readonly expectedRevision: bigint;
-  readonly commandId: string;
-  readonly blocks: DocumentSnapshot['blocks'];
-}
-
-interface TitleAttempt {
-  readonly documentId: string;
-  readonly expectedEntryVersion: bigint;
-  readonly commandId: string;
-  readonly title: string;
-}
+type BodyAttempt = Parameters<DocumentService['save']>[0];
+type TitleAttempt = Parameters<DocumentService['rename']>[0];
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : '保存失败，请重试。';
@@ -100,9 +89,7 @@ export function useDocumentDraft({ initial, service, createId, readOnly }: Draft
     }
   }
 
-  const saveLater = useEffectEvent(async () => {
-    await save();
-  });
+  const saveLater = useEffectEvent(save);
 
   useEffect(() => {
     const changed = bodyChanged || titleChanged;

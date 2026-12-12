@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type {
   BoardEditReceipt,
   BoardHistoryService,
+  ExportBoardScope,
   RequestBoardDownload,
   WhiteboardPayloadResult,
   WhiteboardScene,
@@ -32,3 +33,9 @@ export interface WhiteboardHistorySurfaceProps {
   readonly colorForAuthor?: (actorId: string) => string;
   readonly onPreviewChange?: (active: boolean) => void;
 }
+
+export type RequestHistoryRestore = (
+  revision: bigint,
+  scope: ExportBoardScope,
+  restoreFocus: () => void,
+) => void;

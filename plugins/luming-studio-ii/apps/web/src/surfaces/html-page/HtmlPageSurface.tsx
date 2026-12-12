@@ -1,6 +1,13 @@
-import { usePreviewDismiss } from './use-preview-dismiss.js';
-import { Clock3, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Clock3, FileCode2, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
 import {
@@ -9,10 +16,10 @@ import {
   WorkExport,
   WorkHeader,
   WorkHeaderNotice,
+  WorkHistory,
 } from '../../ui/base/index.js';
 import { HtmlContextRequest, type HtmlPageContextDraft } from './HtmlContextRequest.js';
-import { HtmlPagePreview, locateHtmlTargets } from './HtmlPagePreview.js';
-import { HtmlHistoryPanel } from './HtmlHistoryPanel.js';
+import { HtmlPagePreview, locateHtmlTargets, type PreviewArea } from './HtmlPagePreview.js';
 import { describePageProblem } from './page-problem.js';
 import { useHtmlPage, type WatchHtmlPageChanges } from './use-html-page.js';
 import './html-page.css';
@@ -86,7 +93,35 @@ function HtmlPageViewer({
     return () => observer.disconnect();
   }, []);
 
-  usePreviewDismiss(menu?.anchor, () => setMenu(undefined));
+  const menuAnchor = menu?.anchor;
+  useEffect(() => {
+    const frame = menuAnchor?.closest('.studio-html-page')?.querySelector('iframe');
+    const view = frame?.ownerDocument.defaultView;
+    if (!frame || !view) {
+      return;
+    }
+
+    let timer: number | undefined;
+    const checkFocus = () => {
+      view.clearTimeout(timer);
+      timer = view.setTimeout(() => {
+        if (frame.isConnected && frame.ownerDocument.activeElement === frame) {
+          setMenu(undefined);
+        }
+      }, 0);
+    };
+    view.addEventListener('blur', checkFocus);
+    return () => {
+      view.removeEventListener('blur', checkFocus);
+      view.clearTimeout(timer);
+    };
+  }, [menuAnchor]);
+
+  const listRevisions = useCallback(
+    (query: { beforeRevision?: bigint; pageSize: number }, signal: AbortSignal) =>
+      service.listRevisions({ pageId, ...query }, signal),
+    [pageId, service],
+  );
 
   async function rename() {
     if (saving || draft === undefined || !createCommandId) {
@@ -148,11 +183,7 @@ function HtmlPageViewer({
     return downloadWork(download, file, signal);
   }
 
-  function handleOpenExport() {
-    setMenu(undefined);
-  }
-
-  function locateTargets(selection: Parameters<typeof locateHtmlTargets>[1]) {
+  function locateTargets(selection: PreviewArea) {
     const frame = stage.current?.querySelector('iframe');
     if (!frame) {
       return Promise.reject(new Error('无法获取预览画面。'));
@@ -256,7 +287,7 @@ function HtmlPageViewer({
               },
             ]}
             icon={<Share size={16} aria-hidden="true" />}
-            onOpen={handleOpenExport}
+            onOpen={() => setMenu(undefined)}
           />
         )}
         {!page.starter && (
@@ -275,28 +306,26 @@ function HtmlPageViewer({
     );
 
     return (
-      <>
-        <div className="html-controls">
-          <WorkHeader
-            onBack={onBack}
-            title={entry.title}
-            titleLabel="HTML 页面名称"
-            titleEditor={
-              entry.canManage && createCommandId && !historical
-                ? {
-                    draft: draft ?? entry.title,
-                    saving,
-                    change: setDraft,
-                    submit: () => void rename(),
-                    discard: () => setDraft(undefined),
-                  }
-                : undefined
-            }
-            revision={revision}
-            actions={commands}
-          />
-        </div>
-      </>
+      <div className="html-controls">
+        <WorkHeader
+          onBack={onBack}
+          title={entry.title}
+          titleLabel="HTML 页面名称"
+          titleEditor={
+            entry.canManage && createCommandId && !historical
+              ? {
+                  draft: draft ?? entry.title,
+                  saving,
+                  change: setDraft,
+                  submit: () => void rename(),
+                  discard: () => setDraft(undefined),
+                }
+              : undefined
+          }
+          revision={revision}
+          actions={commands}
+        />
+      </div>
     );
   }
   function renderFeedback() {
@@ -371,10 +400,12 @@ function HtmlPageViewer({
     }
     if (menu.kind === 'history') {
       return (
-        <HtmlHistoryPanel
+        <WorkHistory
           anchor={menu.anchor}
-          service={service}
-          pageId={pageId}
+          list={listRevisions}
+          icon={<FileCode2 size={15} />}
+          saveLabel="保存页面"
+          onLatest={() => switchVersion(latest, false)}
           revision={revision}
           latest={latest}
           historical={historical}

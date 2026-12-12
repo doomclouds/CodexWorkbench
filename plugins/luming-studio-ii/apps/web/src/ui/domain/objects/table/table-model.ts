@@ -81,10 +81,10 @@ export function readTable(value: TableObjectValue): TableModel {
   };
 }
 
-function sameVector<T>(left: readonly T[], right: readonly T[]) {
+export function sameVector<T>(left: readonly T[], right: readonly T[] | undefined) {
   return (
     left === right ||
-    (left.length === right.length && left.every((item, index) => item === right[index]))
+    (left.length === right?.length && left.every((item, index) => item === right[index]))
   );
 }
 

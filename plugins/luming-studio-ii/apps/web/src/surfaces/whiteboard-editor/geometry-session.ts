@@ -24,6 +24,7 @@ import {
   type GeometrySelectionAction,
 } from './geometry-commands.js';
 
+type GeometryIntent = Parameters<typeof geometryOperation>[0];
 type GeometryService = Pick<WhiteboardEditService, 'editGeometry' | 'getReceipt'>;
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 type ConflictEdit = Extract<BoardEditReceipt, { kind: 'conflict' }>;
@@ -166,6 +167,9 @@ export function useGeometryEdits({
     setPlacementGeometry(undefined);
     const { receipt } = attempt;
     const selectionCurrent = edit.selectionEpoch === readSelectionEpoch();
+    if (receipt.kind !== 'applied' && edit.placement) {
+      onPlacementFailed(edit.placement.id, selectionCurrent);
+    }
     switch (receipt.kind) {
       case 'applied': {
         setState({ kind: 'saved' });
@@ -192,16 +196,10 @@ export function useGeometryEdits({
         break;
       }
       case 'conflict':
-        if (edit.placement) {
-          onPlacementFailed(edit.placement.id, selectionCurrent);
-        }
         setState({ kind: 'conflict', detail: '白板已被其他操作更新，请重新选择对象。' });
         onConflict(receipt);
         break;
       case 'rejected':
-        if (edit.placement) {
-          onPlacementFailed(edit.placement.id, selectionCurrent);
-        }
         if (receipt.reason === 'forbidden') {
           setInkQueue([]);
         }
@@ -271,7 +269,7 @@ export function useGeometryEdits({
     }
   }
 
-  function submitEdit(intent: CanvasEditIntent, optimisticPlacement = false) {
+  function submitEdit(intent: GeometryIntent, optimisticPlacement = false) {
     if (intent.kind === 'create' && intent.object.kind === 'ink') {
       if (canEdit && service && state.kind !== 'unknown') {
         setInkQueue((current) => [...current, intent]);
@@ -288,14 +286,12 @@ export function useGeometryEdits({
       }
     }
 
-    if (intent.kind !== 'move') {
-      const draft = optimisticPlacement && intent.kind === 'create' ? intent.object : undefined;
-      return start(
-        (commandId) => geometryOperation(intent, commandId),
-        draft ? emptyEdits : [intent],
-        draft,
-      );
-    }
+    const draft = optimisticPlacement && intent.kind === 'create' ? intent.object : undefined;
+    return start(
+      (commandId) => geometryOperation(intent, commandId),
+      draft ? emptyEdits : [intent],
+      draft,
+    );
   }
 
   function reportEditFailure(error: unknown) {
@@ -317,8 +313,8 @@ export function useGeometryEdits({
     }
   }, [nextStroke, state.kind, canEdit, service]);
 
-  function handleEdit(intent: CanvasEditIntent) {
-    submitEdit(intent)?.catch(reportEditFailure);
+  function handleEdit(intent: GeometryIntent, optimisticPlacement = false) {
+    submitEdit(intent, optimisticPlacement)?.catch(reportEditFailure);
   }
 
   function handleSelectionAction(action: GeometrySelectionAction, ids: readonly string[]) {
@@ -372,7 +368,6 @@ export function useGeometryEdits({
       state.kind !== 'unknown' && (!currentEdit || isInkCreation(currentEdit.command.operation)),
     handleEdit,
     submitEdit,
-    reportEditFailure,
     handleSelectionAction,
     handlePaste,
     retryEdit,

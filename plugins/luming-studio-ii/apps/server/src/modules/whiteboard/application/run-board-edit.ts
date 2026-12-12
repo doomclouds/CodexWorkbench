@@ -20,7 +20,12 @@ interface BoardEditRequest {
   readonly requireOwner?: boolean;
 }
 
-type PlanBoardEdit = (writer: BoardEditWriter, board: BoardHeader) => BoardEditDecision;
+export interface BoardCommand<Operation> extends BoardEditIdentity {
+  readonly operation: Operation;
+  readonly signature: string;
+}
+
+export type PlanBoardEdit = (writer: BoardEditWriter, board: BoardHeader) => BoardEditDecision;
 
 function rejected(identity: BoardEditIdentity, reason: BoardEditRejection): BoardEditReceipt {
   return { ...identity, outcome: { kind: 'rejected', reason } };

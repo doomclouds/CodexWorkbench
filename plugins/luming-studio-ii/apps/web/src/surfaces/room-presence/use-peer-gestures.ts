@@ -1,10 +1,10 @@
-import { useMemo, useSyncExternalStore } from 'react';
 import type {
   BoardRoomGestureChange,
   BoardRoomGestureGeometry,
   BoardRoomGesturePreview,
   BoardRoomSession,
 } from '../../data/rooms/index.js';
+import { useExpiringItems } from './room-snapshot.js';
 
 function sameGeometry(current: BoardRoomGestureGeometry, next: BoardRoomGestureGeometry) {
   const samePoint = current.x === next.x && current.y === next.y;
@@ -36,7 +36,7 @@ function readCurrentPreviews(session: BoardRoomSession) {
   const previews: BoardRoomGesturePreview[] = [];
   let deadline = Infinity;
   if (state.status !== 'online') {
-    return { previews, deadline };
+    return { items: previews, deadline };
   }
 
   const now = session.now();
@@ -52,43 +52,9 @@ function readCurrentPreviews(session: BoardRoomSession) {
     deadline = Math.min(deadline, expiresAt);
   }
 
-  return { previews, deadline };
-}
-
-function createPeerGestureStore(session: BoardRoomSession) {
-  let current = readCurrentPreviews(session).previews;
-  return {
-    getSnapshot: () => current,
-    subscribe: (listener: () => void) => {
-      let cancel: (() => void) | undefined;
-      function refresh() {
-        cancel?.();
-        const { previews, deadline } = readCurrentPreviews(session);
-        const unchanged =
-          current.length === previews.length &&
-          current.every((frame, index) => sameFrame(frame, previews[index]));
-
-        if (!unchanged) {
-          current = previews;
-          listener();
-        }
-
-        if (Number.isFinite(deadline)) {
-          cancel = session.schedule(Math.max(1, deadline - session.now()), refresh);
-        }
-      }
-
-      const unsubscribe = session.subscribe(refresh);
-      refresh();
-      return () => {
-        unsubscribe();
-        cancel?.();
-      };
-    },
-  };
+  return { items: previews, deadline };
 }
 
 export function usePeerGestures(session: BoardRoomSession) {
-  const store = useMemo(() => createPeerGestureStore(session), [session]);
-  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  return useExpiringItems(session, readCurrentPreviews, sameFrame);
 }

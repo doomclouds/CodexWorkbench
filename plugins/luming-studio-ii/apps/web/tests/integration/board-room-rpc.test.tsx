@@ -1,4 +1,4 @@
-import { create, fromBinary, toBinary, toJsonString } from '@bufbuild/protobuf';
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import {
   BoardRoomEventSchema,
   BoardRoomGestureKind,
@@ -10,7 +10,6 @@ import {
   createBoardRoomService,
   createBoardRoomStream,
   type BoardRoomEvent,
-  type BoardRoomEventPort,
   type BoardRoomPost,
   type BoardRoomStreamObserver,
 } from '../../src/data/rooms/index.js';
@@ -19,8 +18,8 @@ import {
   observeBoardRoomVisibility,
 } from '../../src/platform/browser/index.js';
 
-const boardId = 'room-board';
-const viewId = 'view-one';
+const boardId = 'board&alternate';
+const viewId = 'view+test';
 const actorId = 'guest-one';
 const commandId = 'timer-command';
 const instanceId = 'room-instance';
@@ -54,8 +53,10 @@ const unusedPost: BoardRoomPost = async () => {
   throw new Error('Unexpected request.');
 };
 
-const unusedEvents: BoardRoomEventPort = () => {
-  throw new Error('Unexpected stream.');
+const unusedEvents = {
+  subscribe() {
+    throw new Error('Unexpected stream.');
+  },
 };
 
 const { changeBoardTimer, getBoardTimerReceipt, updateBoardPresence, leaveBoardPresence } =
@@ -91,10 +92,6 @@ function snapshot(sourceBoard = boardId) {
       },
     },
   });
-}
-
-function snapshotText(sourceBoard = boardId): string {
-  return toJsonString(BoardRoomEventSchema, snapshot(sourceBoard));
 }
 
 const streamMethod = wireService.method.streamBoardRoomEvents;
@@ -247,32 +244,22 @@ test('keeps room stream cancellation silent and drops payload for a different bo
   expect(malformed.disconnects[0]).toEqual([undefined, new Error('房间事件属于另一块白板。')]);
 });
 
-test('decodes an explicit zero-based ProtoJSON snapshot including actor-scoped participant identity', () => {
-  const received: BoardRoomEvent[] = [];
-  const controller = new AbortController();
-  const events: BoardRoomEventPort = (board, view, observer, signal) => {
-    expect({ board, view, signal }).toEqual({
-      board: boardId,
-      view: viewId,
-      signal: controller.signal,
-    });
-    observer.onEvent(snapshotText());
-  };
-  const service = createBoardRoomService(unusedPost, events);
-  service.subscribe(
-    boardId,
-    viewId,
-    {
-      onEvent: (event) => {
-        received.push(event);
-      },
-      onDisconnect() {
-        throw new Error('Unexpected disconnect.');
-      },
+async function readStream(event: ReturnType<typeof snapshot>) {
+  const message = create(streamMethod.output, { event });
+  const body = new ReadableStream<Uint8Array>({
+    start(stream) {
+      stream.enqueue(envelope(0, toBinary(streamMethod.output, message)));
+      stream.enqueue(trailerFrame(0));
+      stream.close();
     },
-    controller.signal,
-  );
+  });
+  const { events, disconnects } = observeStream(() => Promise.resolve(streamResponse(body)));
+  await expect.poll(() => disconnects).toEqual([[undefined, undefined]]);
+  return events;
+}
 
+test('decodes a zero-based snapshot and actor-scoped participant from the binary stream', async () => {
+  const received = await readStream(snapshot());
   expect(received).toMatchObject([
     {
       kind: 'snapshot',
@@ -354,73 +341,68 @@ test('uses the panel wait RPC with the last sequence and decodes incremental pro
   ]);
 });
 
-test('rejects a foreign board event and ignores messages after the event scope is cancelled', () => {
+test('does not start a request for an already cancelled subscription', async () => {
   const controller = new AbortController();
-  const events: BoardRoomEventPort = (_board, _view, observer) => {
-    observer.onEvent(snapshotText('unrelated'));
-    controller.abort();
-    observer.onEvent(snapshotText());
-  };
-  let failure: unknown;
-  createBoardRoomService(unusedPost, events).subscribe(
-    boardId,
-    viewId,
-    {
-      onEvent() {
-        throw new Error('Unexpected event.');
-      },
-      onDisconnect(_reason, error) {
-        failure = error;
-      },
+  controller.abort();
+  let requests = 0;
+  const result = observeStream(
+    async () => {
+      requests += 1;
+      throw new Error('Cancelled subscriptions cannot start a request.');
     },
+    'guest',
     controller.signal,
   );
-  expect(failure).toMatchObject({ message: '房间事件属于另一块白板。' });
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  expect(requests).toBe(0);
+  expect(result).toEqual({ events: [], disconnects: [] });
 });
 
-test('decodes changed metadata through the shared object codec without carrying object bodies', () => {
-  const received: BoardRoomEvent[] = [];
-  const events: BoardRoomEventPort = (_board, _view, observer) => {
-    const delta = create(BoardRoomEventSchema, {
-      boardId,
-      roomInstanceId: instanceId,
-      sequence: 2n,
-      serverTimeUnixMs: BigInt(now),
-      payload: {
-        case: 'contentChanged',
-        value: {
-          boardRevision: 2n,
-          changedObjectIds: ['shape'],
-          removedObjectIds: ['removed-shape'],
-          changedObjects: [
-            {
-              objectId: 'shape',
-              kind: 'shape',
-              label: '轮廓',
-              geometryVersion: 5n,
-              payloadVersion: 3n,
-              geometry: { x: 12, y: 25, width: 80, height: 40, rotation: 15 },
-              geometryDetail: { case: 'shape', value: { outline: 'ellipse' } },
-            },
-          ],
-        },
-      },
-    });
-    observer.onEvent(toJsonString(BoardRoomEventSchema, delta));
-  };
-  createBoardRoomService(unusedPost, events).subscribe(
+test('disconnects once and drops late frames after a foreign board event', async () => {
+  const body = new ReadableStream<Uint8Array>({
+    start(stream) {
+      stream.enqueue(snapshotFrame());
+      stream.enqueue(snapshotFrame('unrelated'));
+      stream.enqueue(snapshotFrame());
+      stream.close();
+    },
+  });
+  const { events, disconnects } = observeStream(() => Promise.resolve(streamResponse(body)));
+  await expect
+    .poll(() => disconnects)
+    .toEqual([[undefined, new Error('房间事件属于另一块白板。')]]);
+  expect(events).toMatchObject([{ kind: 'snapshot', boardId }]);
+});
+
+test('decodes changed metadata through the shared object codec without carrying object bodies', async () => {
+  const delta = create(BoardRoomEventSchema, {
     boardId,
-    viewId,
-    {
-      onEvent(event) {
-        received.push(event);
-      },
-      onDisconnect() {
-        throw new Error('Unexpected disconnect.');
+    roomInstanceId: instanceId,
+    sequence: 2n,
+    serverTimeUnixMs: BigInt(now),
+    payload: {
+      case: 'contentChanged',
+      value: {
+        boardRevision: 2n,
+        changedObjectIds: ['shape'],
+        removedObjectIds: ['removed-shape'],
+        changedObjects: [
+          {
+            objectId: 'shape',
+            kind: 'shape',
+            label: '轮廓',
+            geometryVersion: 5n,
+            payloadVersion: 3n,
+            geometry: { x: 12, y: 25, width: 80, height: 40, rotation: 15 },
+            geometryDetail: { case: 'shape', value: { outline: 'ellipse' } },
+          },
+        ],
       },
     },
-    new AbortController().signal,
-  );
+  });
+  const received = await readStream(delta);
   expect(received).toMatchObject([
     {
       kind: 'contentChanged',
@@ -504,47 +486,31 @@ test('translates page-cache transitions without treating an ordinary blur as a l
   expect(observed).toHaveLength(3);
 });
 
-test('decodes a peer gesture lease and an explicit zero geometry version', () => {
-  const received: BoardRoomEvent[] = [];
-  const events: BoardRoomEventPort = (_board, _view, observer) => {
-    const event = create(BoardRoomEventSchema, {
-      boardId,
-      roomInstanceId: instanceId,
-      sequence: 1n,
-      serverTimeUnixMs: BigInt(now),
-      payload: {
-        case: 'participants',
-        value: {
-          upserts: [
-            {
-              key: { actorId: 'peer-editor', viewId: 'peer-tab' },
-              role: 'editor',
-              displayName: '另一位编辑者',
-              sequence: 1n,
-              expiresAtUnixMs: BigInt(now + 18_000),
-              gesture: wireGesture,
-              gestureExpiresAtUnixMs: BigInt(now + 1_200),
-              editingObjectIds: ['card'],
-            },
-          ],
-        },
-      },
-    });
-    observer.onEvent(toJsonString(BoardRoomEventSchema, event));
-  };
-  createBoardRoomService(unusedPost, events).subscribe(
+test('decodes a peer gesture lease and an explicit zero geometry version', async () => {
+  const event = create(BoardRoomEventSchema, {
     boardId,
-    viewId,
-    {
-      onEvent: (event) => {
-        received.push(event);
-      },
-      onDisconnect() {
-        throw new Error('Unexpected disconnect.');
+    roomInstanceId: instanceId,
+    sequence: 1n,
+    serverTimeUnixMs: BigInt(now),
+    payload: {
+      case: 'participants',
+      value: {
+        upserts: [
+          {
+            key: { actorId: 'peer-editor', viewId: 'peer-tab' },
+            role: 'editor',
+            displayName: '另一位编辑者',
+            sequence: 1n,
+            expiresAtUnixMs: BigInt(now + 18_000),
+            gesture: wireGesture,
+            gestureExpiresAtUnixMs: BigInt(now + 1_200),
+            editingObjectIds: ['card'],
+          },
+        ],
       },
     },
-    new AbortController().signal,
-  );
+  });
+  const received = await readStream(event);
   expect(received).toMatchObject([
     {
       kind: 'participants',

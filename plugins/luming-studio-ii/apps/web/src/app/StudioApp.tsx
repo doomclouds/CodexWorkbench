@@ -32,7 +32,7 @@ import {
 import { createWorkbenchBoardLinkCopy } from './copy-workbench-board-link.js';
 import { studioPages } from './routes.js';
 import { AppShell } from './shell/index.js';
-import { RoomWhiteboard, type CreateRoomSession } from './WhiteboardApp.js';
+import { WhiteboardApp, type CreateRoomSession } from './WhiteboardApp.js';
 import { useArchiveImport } from './workflows/archive-import/useArchiveImport.js';
 import { useBoardCreation } from './workflows/board-creation/useBoardCreation.js';
 
@@ -206,7 +206,7 @@ function GuestWhiteboard({
   const readyToEdit = !props.localDrafts || !room || draftActor !== undefined;
 
   return (
-    <RoomWhiteboard
+    <WhiteboardApp
       {...props}
       boardId={boardId}
       room={room}
@@ -606,7 +606,7 @@ export function StudioApp({
   function renderPage() {
     if (location.kind === 'whiteboard') {
       return (
-        <RoomWhiteboard
+        <WhiteboardApp
           boardId={location.boardId}
           {...boardView()}
           service={service}

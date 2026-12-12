@@ -23,7 +23,7 @@ import {
 } from './artifact-tool-input.js';
 import type { LocalRequest } from './local-request.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import { ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
 const feedbackSchema = z
   .object({
@@ -98,16 +98,21 @@ export interface FeedbackToolOptions extends ModelToolOptions {
   ) => Promise<{ readonly ok: boolean }>;
 }
 
-function feedbackRpcOptions(options: FeedbackToolOptions): ModelToolOptions {
+type FeedbackRequest = ModelRequest<FeedbackToolOptions>;
+
+function feedbackClient({ options, signal }: FeedbackRequest) {
   const { agentId, dispatchAgentFeedback } = options;
   if (!agentId || !dispatchAgentFeedback) {
     throw new BridgeError('UNAVAILABLE', '当前连接未提供独立的 Agent 备注身份。');
   }
 
-  return {
-    ...options,
-    dispatch: (request, signal) => dispatchAgentFeedback(agentId, request, signal),
-  };
+  return new ModelRequest(
+    {
+      ...options,
+      dispatch: (request, requestSignal) => dispatchAgentFeedback(agentId, request, requestSignal),
+    },
+    signal,
+  );
 }
 
 const maximumFeedbackReply = 768 * 1024;
@@ -153,14 +158,8 @@ function actionText(input: FeedbackInput) {
   return required(input.text, '请填写备注文本。');
 }
 
-function readThread(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
-  return callModelRpc(
-    feedbackRpcOptions(options),
+function readThread(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
+  return feedbackClient(client).rpc(
     FeedbackService.method.getThread,
     {
       boardId,
@@ -168,7 +167,6 @@ function readThread(
       pageSize: input.limit ?? 10,
       cursor: input.cursor,
     },
-    signal,
     maximumFeedbackReply,
   );
 }
@@ -181,10 +179,9 @@ function requireThreadVersion(input: FeedbackInput) {
 }
 
 async function messageEdit(
-  options: FeedbackToolOptions,
+  client: FeedbackRequest,
   boardId: string,
   input: FeedbackInput,
-  signal: AbortSignal,
 ): Promise<FeedbackOperation> {
   const id = threadId(input);
   if (input.messageId && input.replyId && input.messageId !== input.replyId) {
@@ -201,7 +198,7 @@ async function messageEdit(
     };
   }
 
-  const { thread, replies } = await readThread(options, boardId, input, signal);
+  const { thread, replies } = await readThread(client, boardId, input);
   const message = messageId
     ? [thread?.first, ...replies].find((candidate) => candidate?.messageId === messageId)
     : thread?.first;
@@ -261,42 +258,29 @@ function feedbackReceipt(receipt: FeedbackReceipt | undefined, boardId: string, 
 }
 
 async function mutateFeedback(
-  options: FeedbackToolOptions,
+  client: FeedbackRequest,
   boardId: string,
   input: FeedbackInput,
   operation: FeedbackOperation,
-  signal: AbortSignal,
 ) {
   const legacy =
     input.action === 'reply' && !input.commandId && !input.operationId ? input.replyId : undefined;
   const commandId = legacy ?? modelCommandId(input);
-  const { receipt } = await callModelRpc(
-    feedbackRpcOptions(options),
-    FeedbackService.method.applyFeedback,
-    {
-      boardId,
-      commandId,
-      operation,
-    },
-    signal,
-  );
+  const { receipt } = await feedbackClient(client).rpc(FeedbackService.method.applyFeedback, {
+    boardId,
+    commandId,
+    operation,
+  });
 
   return feedbackReceipt(receipt, boardId, commandId);
 }
 
-async function getReceipt(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
+async function getReceipt(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
   const commandId = modelCommandId(input);
-  const { result } = await callModelRpc(
-    feedbackRpcOptions(options),
-    FeedbackService.method.getFeedbackReceipt,
-    { boardId, commandId },
-    signal,
-  );
+  const { result } = await feedbackClient(client).rpc(FeedbackService.method.getFeedbackReceipt, {
+    boardId,
+    commandId,
+  });
 
   return result.case === 'receipt'
     ? feedbackReceipt(result.value, boardId, commandId)
@@ -313,22 +297,15 @@ function proposalTarget(input: FeedbackInput) {
   };
 }
 
-async function previewSuggestion(
-  options: ModelToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
+async function previewSuggestion(client: ModelRequest, boardId: string, input: FeedbackInput) {
   const method = BoardSuggestionService.method.previewBoardSuggestion;
-  const result = await callModelRpc(
-    options,
+  const result = await client.rpc(
     method,
     {
       ...proposalTarget(input),
       boardId,
       optionId: required(input.optionId, '请指定方案 optionId。'),
     },
-    signal,
     maximumSuggestionReply,
   );
 
@@ -353,13 +330,8 @@ async function previewSuggestion(
   });
 }
 
-async function chooseSuggestion(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
-  const { agentId, dispatchAgentChoice } = options;
+async function chooseSuggestion(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
+  const { agentId, dispatchAgentChoice } = client.options;
   if (!agentId || !dispatchAgentChoice) {
     throw new BridgeError(
       'FORBIDDEN',
@@ -369,9 +341,9 @@ async function chooseSuggestion(
 
   const method = BoardSuggestionService.method.chooseAgentBoardSuggestion;
   const commandId = modelCommandId(input);
-  const result = await callModelRpc(
+  const result = await new ModelRequest(
     {
-      ...options,
+      ...client.options,
       dispatch(request, requestSignal) {
         if (!(request.body instanceof Uint8Array)) {
           throw invalidArgument('Agent 采纳请求必须使用白板协议。');
@@ -380,6 +352,8 @@ async function chooseSuggestion(
         return dispatchAgentChoice(request.body, requestSignal);
       },
     },
+    client.signal,
+  ).rpc(
     method,
     {
       ...proposalTarget(input),
@@ -390,7 +364,6 @@ async function chooseSuggestion(
       generation: required(input.generation, '请提供当前工作区 generation。'),
       optionId: required(input.optionId, '请指定方案 optionId。'),
     },
-    signal,
     maximumSuggestionReply,
   );
   const { receipt } = result;
@@ -416,20 +389,10 @@ async function chooseSuggestion(
   );
 }
 
-async function withdrawSuggestion(
-  options: ModelToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
+async function withdrawSuggestion(client: ModelRequest, boardId: string, input: FeedbackInput) {
   const method = BoardSuggestionService.method.rejectBoardSuggestion;
   const commandId = modelCommandId(input);
-  const result = await callModelRpc(
-    options,
-    method,
-    { ...proposalTarget(input), boardId, commandId },
-    signal,
-  );
+  const result = await client.rpc(method, { ...proposalTarget(input), boardId, commandId });
 
   if (!result.suggestion) {
     throw new BridgeError('UNAVAILABLE', '未取得建议关闭确认。');
@@ -438,13 +401,8 @@ async function withdrawSuggestion(
   return success({ commandId, proposal: toJson(method.output, result) });
 }
 
-async function submitSuggestion(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
-  const submit = options.submitSuggestion;
+async function submitSuggestion(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
+  const submit = client.options.submitSuggestion;
   if (!submit) {
     throw new BridgeError('UNAVAILABLE', '当前宿主没有 Agent 建议传输入口。');
   }
@@ -460,7 +418,7 @@ async function submitSuggestion(
       observation: actionText(input),
       options: required(input.options, '请提供两个到四个候选方案。'),
     },
-    signal,
+    client.signal,
   );
 
   return { content: [], structuredContent: result, isError: !result.ok };
@@ -476,15 +434,9 @@ function readStatus(status: FeedbackInput['status']) {
     : FeedbackThreadStatus.UNSPECIFIED;
 }
 
-async function listFeedback(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
+async function listFeedback(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
   const method = FeedbackService.method.listThreads;
-  const result = await callModelRpc(
-    feedbackRpcOptions(options),
+  const result = await feedbackClient(client).rpc(
     method,
     {
       boardId,
@@ -492,49 +444,33 @@ async function listFeedback(
       cursor: input.cursor,
       status: readStatus(input.status),
     },
-    signal,
     maximumFeedbackReply,
   );
 
   return success(toJson(method.output, result));
 }
 
-async function readFeedback(
-  options: FeedbackToolOptions,
-  boardId: string,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
-  const result = await readThread(options, boardId, input, signal);
+async function readFeedback(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
+  const result = await readThread(client, boardId, input);
 
   return success(toJson(FeedbackService.method.getThread.output, result));
 }
 
-async function runFeedback(
-  options: FeedbackToolOptions,
-  input: FeedbackInput,
-  signal: AbortSignal,
-) {
+async function runFeedback(client: FeedbackRequest, input: FeedbackInput) {
   const boardId = modelBoardId(input);
   const mutate = (operation: FeedbackOperation) =>
-    mutateFeedback(options, boardId, input, operation, signal);
+    mutateFeedback(client, boardId, input, operation);
 
   switch (input.action) {
     case 'list':
-      return listFeedback(options, boardId, input, signal);
+      return listFeedback(client, boardId, input);
     case 'get':
-      return readFeedback(options, boardId, input, signal);
+      return readFeedback(client, boardId, input);
     case 'receipt':
-      return getReceipt(options, boardId, input, signal);
+      return getReceipt(client, boardId, input);
     case 'create': {
       const text = actionText(input);
-      const anchor = await modelFeedbackTarget(
-        options,
-        boardId,
-        input.anchor ?? {},
-        input.versions,
-        signal,
-      );
+      const anchor = await modelFeedbackTarget(client, boardId, input.anchor ?? {}, input.versions);
 
       return mutate({ case: 'create', value: { text, anchor } });
     }
@@ -544,7 +480,7 @@ async function runFeedback(
         value: { threadId: threadId(input), text: actionText(input) },
       });
     case 'edit':
-      return mutate(await messageEdit(options, boardId, input, signal));
+      return mutate(await messageEdit(client, boardId, input));
     case 'resolve':
     case 'reopen':
     case 'delete':
@@ -553,13 +489,13 @@ async function runFeedback(
         value: { threadId: threadId(input), expectedThreadVersion: requireThreadVersion(input) },
       });
     case 'suggest':
-      return submitSuggestion(options, boardId, input, signal);
+      return submitSuggestion(client, boardId, input);
     case 'preview':
-      return previewSuggestion(options, boardId, input, signal);
+      return previewSuggestion(client, boardId, input);
     case 'choose':
-      return chooseSuggestion(options, boardId, input, signal);
+      return chooseSuggestion(client, boardId, input);
     case 'withdraw':
-      return withdrawSuggestion(options, boardId, input, signal);
+      return withdrawSuggestion(client, boardId, input);
     case 'send':
     case 'attached':
       return feedbackError('APP_ONLY', '附加备注请从白板的备注或 Codex 对话界面操作。');
@@ -582,6 +518,6 @@ export function registerArtifactFeedbackTool(server: McpServer, options: Feedbac
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, (input, signal) => runFeedback(options, input, signal)),
+    modelTool(options, (input, client) => runFeedback(client, input)),
   );
 }

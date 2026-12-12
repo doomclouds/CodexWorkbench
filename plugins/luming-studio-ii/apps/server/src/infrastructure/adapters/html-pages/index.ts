@@ -1,6 +1,6 @@
 import type { RememberRestoredFolder } from '../library-placement/index.js';
 import type { HtmlPageRepository } from '../../../modules/html-pages/ports/index.js';
-import type { SqliteDatabase } from '../../platform/index.js';
+import { readOperation, commitChange, type SqliteDatabase } from '../../platform/index.js';
 
 export { renderHtmlThumbnail } from './thumbnail.js';
 export { changeHtmlPageInFolder, purgeHtmlPage } from './writes.js';
@@ -19,22 +19,12 @@ export function createHtmlPageRepository(
 
   return {
     ...noteRepository(database),
-    get: (actorId, pageId, revision) =>
-      database.read((connection) => getPage(connection, actorId, pageId, revision)),
-    listRevisions: (actorId, pageId, beforeRevision, pageSize) =>
-      database.read((connection) =>
-        listPageRevisions(connection, actorId, pageId, beforeRevision, pageSize),
-      ),
-    write(command) {
-      const result = database.write((connection) =>
-        writeHtmlPage(connection, command, rememberRestoredFolder),
-      );
-
-      if (result.kind === 'committed') {
-        onCommitted?.();
-      }
-
-      return result;
-    },
+    get: readOperation(database, getPage),
+    listRevisions: readOperation(database, listPageRevisions),
+    write: (command) =>
+      commitChange(database, onCommitted, (connection) => {
+        const result = writeHtmlPage(connection, command, rememberRestoredFolder);
+        return { result, changed: result.kind === 'committed' };
+      }),
   };
 }

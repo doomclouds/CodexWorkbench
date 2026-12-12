@@ -29,7 +29,6 @@ export type {
   FeedbackAnchor,
   FeedbackAnchorTarget,
   FeedbackContentUnit,
-  FeedbackMessageView,
   FeedbackOperation,
   FeedbackReceipt,
   FeedbackRejectionReason,

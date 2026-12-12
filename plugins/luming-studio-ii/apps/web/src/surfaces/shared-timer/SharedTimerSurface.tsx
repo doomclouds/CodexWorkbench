@@ -4,6 +4,7 @@ import type { BoardRoomSession, BoardRoomState } from '../../data/rooms/index.js
 import {
   AnchoredPopover,
   Button,
+  DurationInput,
   StatusText,
   type AnchoredPopoverCloseReason,
 } from '../../ui/base/index.js';
@@ -17,7 +18,7 @@ import {
   timerRemaining,
   useTimerClock,
 } from './timer-display.js';
-import { TimerDigits, TimerEntry, useTimerEntry } from './timer-entry.js';
+import { TimerDigits, useTimerEntry } from './timer-entry.js';
 import { useTimerCommands } from './use-timer-commands.js';
 import './shared-timer.css';
 
@@ -43,173 +44,10 @@ function isWholeMinuteDuration(seconds: number) {
   return seconds >= minute && seconds <= maxWholeMinuteSeconds;
 }
 
-function TimerAdjusters({
-  canIncrease,
-  canDecrease,
-  blocked,
-  onAdjust,
-}: {
-  readonly canIncrease: boolean;
-  readonly canDecrease: boolean;
-  readonly blocked: boolean;
-  readonly onAdjust: (direction: number) => void;
-}) {
-  return (
-    <div className="whiteboard-shared-timer__adjust">
-      <button
-        type="button"
-        data-timer-action
-        aria-label="增加一分钟"
-        title="增加一分钟"
-        disabled={!canIncrease}
-        aria-disabled={blocked || undefined}
-        onClick={() => onAdjust(1)}
-      >
-        <Plus size={19} />
-      </button>
-      <button
-        type="button"
-        data-timer-action
-        aria-label="减少一分钟"
-        title="减少一分钟"
-        disabled={!canDecrease}
-        aria-disabled={blocked || undefined}
-        onClick={() => onAdjust(-1)}
-      >
-        <Minus size={19} />
-      </button>
-    </div>
-  );
-}
-
-interface TimerPopoverProps {
-  readonly anchor: HTMLButtonElement | null;
-  readonly open: boolean;
-  readonly timer?: BoardRoomState['timer'];
-  readonly status: BoardRoomState['status'];
-  readonly phase: keyof typeof statuses;
-  readonly digits: ReturnType<typeof timerDigits>;
-  readonly writable: boolean;
-  readonly commands: ReturnType<typeof useTimerCommands>;
-  readonly entry: ReturnType<typeof useTimerEntry>;
-  readonly canAdjust: (direction: number) => boolean;
-  readonly onDismiss: (reason: AnchoredPopoverCloseReason) => void;
-  readonly onPlay: () => void;
-  readonly onReset: () => void;
-  readonly onAdjust: (direction: number) => void;
-}
-
-function TimerPopover({
-  anchor,
-  open,
-  timer,
-  status,
-  phase,
-  digits,
-  writable,
-  commands,
-  entry,
-  canAdjust,
-  onDismiss,
-  onPlay,
-  onReset,
-  onAdjust,
-}: TimerPopoverProps) {
-  const running = phase === 'running';
-  const paused = phase === 'paused';
-  const blocked = commands.busy || commands.recovering;
-  const editable = writable && !running && phase !== 'ended';
-
-  return (
-    <AnchoredPopover
-      anchor={anchor}
-      open={open}
-      label="共享计时器"
-      align="end"
-      persistent
-      onRequestClose={onDismiss}
-    >
-      <div className="whiteboard-shared-timer__panel">
-        {timer ? (
-          <div className="whiteboard-shared-timer__layout" data-readonly={!writable || undefined}>
-            {writable && (
-              <button
-                type="button"
-                data-timer-action
-                className="whiteboard-shared-timer__play"
-                aria-label={actions[phase]}
-                aria-disabled={blocked || undefined}
-                onClick={onPlay}
-              >
-                {running ? (
-                  <Pause size={22} fill="currentColor" />
-                ) : (
-                  <Play size={22} fill="currentColor" />
-                )}
-              </button>
-            )}
-            <div className="whiteboard-shared-timer__face">
-              {editable ? (
-                <TimerEntry entry={entry} readOnly={blocked} />
-              ) : (
-                <output className="whiteboard-shared-timer__display" aria-label="剩余时间">
-                  <TimerDigits digits={digits} ended={phase === 'ended'} />
-                </output>
-              )}
-            </div>
-            {writable && (
-              <div className="whiteboard-shared-timer__slot">
-                {paused ? (
-                  <button
-                    type="button"
-                    data-timer-action
-                    className="whiteboard-shared-timer__reset"
-                    aria-label="重置"
-                    title={'重置为 ' + timerDigits(timer.durationMs / milliseconds).join(':')}
-                    aria-disabled={blocked || undefined}
-                    onClick={onReset}
-                  >
-                    <RotateCcw size={21} />
-                  </button>
-                ) : (
-                  <TimerAdjusters
-                    canIncrease={canAdjust(1)}
-                    canDecrease={canAdjust(-1)}
-                    blocked={blocked}
-                    onAdjust={onAdjust}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        ) : null}
-        {status === 'reconnecting' && (
-          <StatusText message="共享计时已断开，正在重新连接。" announcement="polite" />
-        )}
-        <span className="whiteboard-shared-timer__status" role="status">
-          {commands.busy ? '正在核对计时命令…' : ''}
-        </span>
-        {commands.notice && (
-          <StatusText message={commands.notice} announcement="polite" tone="error" />
-        )}
-        {commands.recovering && writable && (
-          <div className="whiteboard-shared-timer__recovery">
-            <Button label="核对原回执" disabled={commands.busy} onActivate={commands.handleCheck} />
-            <Button label="重试原命令" disabled={commands.busy} onActivate={commands.handleRetry} />
-          </div>
-        )}
-        {timer && (
-          <span className="whiteboard-shared-timer__status" aria-label="计时状态">
-            {statuses[phase]}
-          </span>
-        )}
-        <span className="whiteboard-shared-timer__status" aria-live="polite">
-          {entry.message}
-        </span>
-      </div>
-    </AnchoredPopover>
-  );
-}
+const adjustments = [
+  { label: '增加一分钟', direction: 1, Icon: Plus },
+  { label: '减少一分钟', direction: -1, Icon: Minus },
+] as const;
 
 function TimerControls({ session, state, createCommandId }: TimerControlsProps) {
   const { timer, status, canEdit } = state;
@@ -332,6 +170,128 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
     }
   }
 
+  function renderPopover() {
+    const paused = phase === 'paused';
+    const editable = writable && !running && phase !== 'ended';
+
+    return (
+      <AnchoredPopover
+        anchor={anchor}
+        open={showPanel && anchor !== null}
+        label="共享计时器"
+        align="end"
+        persistent
+        onRequestClose={handleDismiss}
+      >
+        <div className="whiteboard-shared-timer__panel">
+          {timer ? (
+            <div className="whiteboard-shared-timer__layout" data-readonly={!writable || undefined}>
+              {writable && (
+                <button
+                  type="button"
+                  data-timer-action
+                  className="whiteboard-shared-timer__play"
+                  aria-label={actions[phase]}
+                  aria-disabled={blocked || undefined}
+                  onClick={handlePlay}
+                >
+                  {running ? (
+                    <Pause size={22} fill="currentColor" />
+                  ) : (
+                    <Play size={22} fill="currentColor" />
+                  )}
+                </button>
+              )}
+              <div className="whiteboard-shared-timer__face">
+                {editable ? (
+                  <>
+                    <TimerDigits digits={entry.digits} decorative />
+                    <div
+                      className="whiteboard-shared-timer__duration"
+                      role="group"
+                      aria-label="计时时长"
+                    >
+                      <DurationInput {...entry.input} readOnly={blocked} collapseSelection />
+                    </div>
+                  </>
+                ) : (
+                  <output className="whiteboard-shared-timer__display" aria-label="剩余时间">
+                    <TimerDigits digits={digits} ended={phase === 'ended'} />
+                  </output>
+                )}
+              </div>
+              {writable && (
+                <div className="whiteboard-shared-timer__slot">
+                  {paused ? (
+                    <button
+                      type="button"
+                      data-timer-action
+                      className="whiteboard-shared-timer__reset"
+                      aria-label="重置"
+                      title={'重置为 ' + timerDigits(timer.durationMs / milliseconds).join(':')}
+                      aria-disabled={blocked || undefined}
+                      onClick={handleReset}
+                    >
+                      <RotateCcw size={21} />
+                    </button>
+                  ) : (
+                    <div className="whiteboard-shared-timer__adjust">
+                      {adjustments.map(({ label, direction, Icon }) => (
+                        <button
+                          key={direction}
+                          type="button"
+                          data-timer-action
+                          aria-disabled={blocked || undefined}
+                          aria-label={label}
+                          title={label}
+                          disabled={!canAdjust(direction)}
+                          onClick={() => handleAdjust(direction)}
+                        >
+                          <Icon size={19} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null}
+          {status === 'reconnecting' && (
+            <StatusText message="共享计时已断开，正在重新连接。" announcement="polite" />
+          )}
+          <span className="whiteboard-shared-timer__status" role="status">
+            {commands.busy ? '正在核对计时命令…' : ''}
+          </span>
+          {commands.notice && (
+            <StatusText message={commands.notice} announcement="polite" tone="error" />
+          )}
+          {commands.recovering && writable && (
+            <div className="whiteboard-shared-timer__recovery">
+              <Button
+                label="核对原回执"
+                disabled={commands.busy}
+                onActivate={commands.handleCheck}
+              />
+              <Button
+                label="重试原命令"
+                disabled={commands.busy}
+                onActivate={commands.handleRetry}
+              />
+            </div>
+          )}
+          {timer && (
+            <span className="whiteboard-shared-timer__status" aria-label="计时状态">
+              {statuses[phase]}
+            </span>
+          )}
+          <span className="whiteboard-shared-timer__status" aria-live="polite">
+            {entry.message}
+          </span>
+        </div>
+      </AnchoredPopover>
+    );
+  }
+
   return (
     <div className="whiteboard-shared-timer">
       <button
@@ -347,22 +307,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
       >
         <Timer size={19} />
       </button>
-      <TimerPopover
-        anchor={anchor}
-        open={showPanel && anchor !== null}
-        timer={timer}
-        status={status}
-        phase={phase}
-        digits={digits}
-        writable={writable}
-        commands={commands}
-        entry={entry}
-        canAdjust={canAdjust}
-        onDismiss={handleDismiss}
-        onPlay={handlePlay}
-        onReset={handleReset}
-        onAdjust={handleAdjust}
-      />
+      {renderPopover()}
     </div>
   );
 }

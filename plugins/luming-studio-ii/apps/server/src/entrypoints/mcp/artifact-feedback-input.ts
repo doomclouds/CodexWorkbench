@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { invalidArgument } from './errors.js';
 import { loadBoardScene } from './artifact-read-data.js';
-import type { ModelToolOptions } from './model-tool.js';
+import { type ModelRequest } from './model-tool.js';
 
 export function suggestionOptions(optionId: z.ZodString) {
   const command = z.record(z.string(), z.json());
@@ -71,13 +71,8 @@ function anchorObject(anchor: Anchor) {
   return objectId;
 }
 
-async function readObject(
-  options: ModelToolOptions,
-  boardId: string,
-  objectId: string,
-  signal: AbortSignal,
-) {
-  const { scene } = await loadBoardScene(options, boardId, signal);
+async function readObject(client: ModelRequest, boardId: string, objectId: string) {
+  const { scene } = await loadBoardScene(client, boardId);
 
   return scene?.objects.find((object) => object.objectId === objectId);
 }
@@ -150,13 +145,12 @@ function groupPoint(anchor: Anchor, primary: ObservedObject) {
 }
 
 async function groupFeedbackTarget(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
   anchor: Anchor,
   versions: SourceVersions | undefined,
-  signal: AbortSignal,
 ): Promise<Target> {
-  const { scene } = await loadBoardScene(options, boardId, signal);
+  const { scene } = await loadBoardScene(client, boardId);
   const expectedBoardRevision = modelVersion(anchor.expectedBoardRevision) ?? scene?.boardRevision;
   const objectIds = anchor.elementIds ?? [];
   const metadata = new Map(scene?.objects.map((object) => [object.objectId, object]));
@@ -208,15 +202,14 @@ interface ObjectAnchor {
 }
 
 async function objectFeedbackTarget(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
   { objectId, anchor, content, versions }: ObjectAnchor,
-  signal: AbortSignal,
 ): Promise<Target> {
   const geometryVersion = modelVersion(anchor.geometryVersion ?? versions?.[objectId]);
   const payloadVersion = modelVersion(anchor.payloadVersion ?? anchor.sourceVersion);
   const observed = needsObservation(geometryVersion, payloadVersion, content)
-    ? await readObject(options, boardId, objectId, signal)
+    ? await readObject(client, boardId, objectId)
     : undefined;
   const point = {
     ...normalizedPoint(anchor),
@@ -246,16 +239,15 @@ function boardFeedbackTarget(anchor: Anchor): Target {
 }
 
 export async function modelFeedbackTarget(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
   anchor: Anchor,
   versions: SourceVersions | undefined,
-  signal: AbortSignal,
 ): Promise<Target> {
   const content = contentTarget(anchor);
   const isGroup = (anchor.elementIds?.length ?? 0) > 1;
   if (anchor.coordinateSpace === 'selection' || (isGroup && !content)) {
-    return groupFeedbackTarget(options, boardId, anchor, versions, signal);
+    return groupFeedbackTarget(client, boardId, anchor, versions);
   }
   if (anchor.coordinateSpace === 'board') {
     return boardFeedbackTarget(anchor);
@@ -270,5 +262,5 @@ export async function modelFeedbackTarget(
     return boardFeedbackTarget(anchor);
   }
 
-  return objectFeedbackTarget(options, boardId, { objectId, anchor, content, versions }, signal);
+  return objectFeedbackTarget(client, boardId, { objectId, anchor, content, versions });
 }

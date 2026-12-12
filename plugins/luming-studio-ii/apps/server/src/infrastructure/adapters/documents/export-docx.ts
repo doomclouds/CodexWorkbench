@@ -116,7 +116,13 @@ function inlineRuns(
   });
 }
 
-function tableCell(children: readonly ParagraphChild[], header: boolean) {
+type TableValue = Tokens.TableCell | string;
+
+function tableCell(value: TableValue, header: boolean) {
+  const style = header ? { bold: true } : {};
+  const children =
+    typeof value === 'string' ? textRun(value, style) : inlineRuns(value.tokens, style);
+
   return new TableCell({
     shading: header ? { fill: headerFill } : undefined,
     children: [
@@ -129,7 +135,15 @@ function tableCell(children: readonly ParagraphChild[], header: boolean) {
   });
 }
 
-function wordTable(rows: readonly TableRow[]) {
+function wordTable(header: readonly TableValue[], rows: readonly (readonly TableValue[])[]) {
+  const first = new TableRow({
+    tableHeader: true,
+    children: header.map((value) => tableCell(value, true)),
+  });
+  const body = rows.map(
+    (row) => new TableRow({ children: row.map((value) => tableCell(value, false)) }),
+  );
+
   return new Table({
     width: { type: WidthType.PERCENTAGE, size: 100 },
     margins: { left: 100, right: 100 },
@@ -141,38 +155,8 @@ function wordTable(rows: readonly TableRow[]) {
       insideHorizontal: tableBorder,
       insideVertical: noBorder,
     },
-    rows,
+    rows: [first, ...body],
   });
-}
-
-function nativeTable(token: Tokens.Table) {
-  const header = new TableRow({
-    tableHeader: true,
-    children: token.header.map(({ tokens }) => tableCell(inlineRuns(tokens, { bold: true }), true)),
-  });
-  const body = token.rows.map(
-    (row) =>
-      new TableRow({
-        children: row.map(({ tokens }) => tableCell(inlineRuns(tokens), false)),
-      }),
-  );
-
-  return wordTable([header, ...body]);
-}
-
-function exactTable(block: Extract<DocumentBlock, { kind: 'table' }>) {
-  const header = new TableRow({
-    tableHeader: true,
-    children: block.headers.map((text) => tableCell(textRun(text, { bold: true }), true)),
-  });
-  const body = block.rows.map(
-    (row) =>
-      new TableRow({
-        children: row.map((text) => tableCell(textRun(text, {}), false)),
-      }),
-  );
-
-  return wordTable([header, ...body]);
 }
 
 function nextListNumbering(token: Tokens.List, level: number, definitions: Numbering[]) {
@@ -228,8 +212,10 @@ function markdownWords(
       case 'space':
       case 'def':
         return [];
-      case 'table':
-        return [nativeTable(token as Tokens.Table)];
+      case 'table': {
+        const { header, rows } = token as Tokens.Table;
+        return [wordTable(header, rows)];
+      }
       case 'list':
         return listParagraphs(token as Tokens.List, definitions, depth);
       case 'heading': {
@@ -294,22 +280,16 @@ function drawing(block: Media, data: DrawingData, width: number, height: number)
     altText: { name: block.id, title: block.caption, description: block.caption },
   });
 
-  return [
-    new Paragraph({
-      children: [image],
-      alignment: AlignmentType.CENTER,
-      keepNext: Boolean(block.caption),
-      spacing: { before: 240, after: 0, line: 240 },
-    }),
-    ...(!block.caption
-      ? []
-      : [
-          new Paragraph({
-            text: block.caption,
-            style: 'Caption',
-          }),
-        ]),
-  ];
+  const paragraph = new Paragraph({
+    children: [image],
+    alignment: AlignmentType.CENTER,
+    keepNext: Boolean(block.caption),
+    spacing: { before: 240, after: 0, line: 240 },
+  });
+
+  return block.caption
+    ? [paragraph, new Paragraph({ text: block.caption, style: 'Caption' })]
+    : [paragraph];
 }
 
 async function wordFigure(block: Extract<DocumentBlock, { kind: 'figure' }>) {
@@ -354,7 +334,7 @@ async function wordBlock(block: DocumentBlock, definitions: Numbering[]): Promis
     return wordImage(block);
   }
   if (block.kind === 'table') {
-    return [exactTable(block)];
+    return [wordTable(block.headers, block.rows)];
   }
 
   if (block.kind === 'task') {

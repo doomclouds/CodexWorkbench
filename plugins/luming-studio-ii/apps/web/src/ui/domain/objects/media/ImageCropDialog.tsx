@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Dialog, Range, StatusText } from '../../../base/index.js';
 import type { ImageCrop, MediaSize, SaveImageCrop } from './contracts.js';
 import { ImagePreview } from './ImagePreview.js';
+import { useDialogSave } from './useDialogSave.js';
 import { centeredCrop, normalizeCrop, validMediaSize } from './media-geometry.js';
 
 interface ImageCropDialogProps {
@@ -33,9 +34,7 @@ export function ImageCropDialog({
   const [crop, setCrop] = useState(() => normalizeCrop(initialCrop));
   const [saveCrop] = useState(() => onSave);
   const [decodedSize, setDecodedSize] = useState<MediaSize>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const savePending = useRef(false);
+  const { busy, error, handleClose, submit } = useDialogSave(onClose, saveFailureMessage);
   const natural = decodedSize ?? naturalSize;
   const previewScale = Math.min(
     1,
@@ -49,32 +48,9 @@ export function ImageCropDialog({
     return () => onActivityChange?.(false);
   }, [onActivityChange]);
 
-  function handleClose() {
-    if (!savePending.current) {
-      onClose();
-    }
-  }
-
-  async function save() {
-    if (savePending.current || !validMediaSize(natural)) {
-      return;
-    }
-
-    savePending.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const confirmed = await saveCrop({ crop, naturalSize: natural });
-      if (confirmed === false) {
-        setError(saveFailureMessage);
-      } else {
-        onClose();
-      }
-    } catch (error) {
-      setError(error instanceof Error && error.message ? error.message : saveFailureMessage);
-    } finally {
-      savePending.current = false;
-      setBusy(false);
+  function handleSave() {
+    if (validMediaSize(natural)) {
+      submit(() => saveCrop({ crop, naturalSize: natural }));
     }
   }
 
@@ -118,24 +94,18 @@ export function ImageCropDialog({
           disabled={busy}
           onValueChange={(next) => change('zoom', next)}
         />
-        <Range
-          label="裁剪水平位置"
-          min={0}
-          max={100}
-          value={Math.round(crop.x * 100)}
-          unit="%"
-          disabled={busy}
-          onValueChange={(next) => change('x', next / 100)}
-        />
-        <Range
-          label="裁剪垂直位置"
-          min={0}
-          max={100}
-          value={Math.round(crop.y * 100)}
-          unit="%"
-          disabled={busy}
-          onValueChange={(next) => change('y', next / 100)}
-        />
+        {(['x', 'y'] as const).map((field) => (
+          <Range
+            key={field}
+            label={field === 'x' ? '裁剪水平位置' : '裁剪垂直位置'}
+            min={0}
+            max={100}
+            value={Math.round(crop[field] * 100)}
+            unit="%"
+            disabled={busy}
+            onValueChange={(next) => change(field, next / 100)}
+          />
+        ))}
         {error && <StatusText message={error} tone="error" announcement="assertive" />}
         <div className="luming-image-crop__actions">
           <Button label="居中重置" disabled={busy} onActivate={() => setCrop(centeredCrop)} />
@@ -145,7 +115,7 @@ export function ImageCropDialog({
             variant="primary"
             disabled={!validMediaSize(natural)}
             busy={busy}
-            onActivate={() => void save()}
+            onActivate={handleSave}
           />
         </div>
       </div>

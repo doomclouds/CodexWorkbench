@@ -42,6 +42,13 @@ function services(bridge: Bridge) {
     return { ...receipt, payloads: await resolvePayloads(receipt.payloads, signal) };
   }
 
+  function withReceipt<Command>(
+    apply: (command: Command, signal?: AbortSignal) => Promise<BoardEditReceipt>,
+  ) {
+    return async (command: Command, signal?: AbortSignal) =>
+      resolveReceipt(await apply(command, signal), signal);
+  }
+
   const service: StudioAppProps['service'] = {
     ...withMcpPayloadAssets(scene, assets),
     async getScene(boardId, signal) {
@@ -56,16 +63,8 @@ function services(bridge: Bridge) {
     },
   };
   const editService: StudioAppProps['editService'] = {
-    async uploadDocumentImage(command, signal) {
-      if (!edits.uploadDocumentImage) {
-        throw new Error('当前白板服务暂未提供文档图片上传。');
-      }
-
-      return edits.uploadDocumentImage(command, signal);
-    },
-    async editGeometry(command, signal) {
-      return resolveReceipt(await edits.editGeometry(command, signal), signal);
-    },
+    uploadDocumentImage: edits.uploadDocumentImage,
+    editGeometry: withReceipt(edits.editGeometry),
     async editContent(command, signal) {
       const { edit } = command;
       const stable =
@@ -75,23 +74,9 @@ function services(bridge: Bridge) {
 
       return resolveReceipt(await edits.editContent(stable, signal), signal);
     },
-    async reverseEdit(command, signal) {
-      if (!edits.reverseEdit) {
-        throw new Error('当前白板服务暂未提供撤销或重做。');
-      }
-
-      return resolveReceipt(await edits.reverseEdit(command, signal), signal);
-    },
-    async attachImage(command, signal) {
-      return resolveReceipt(await edits.attachImage(command, signal), signal);
-    },
-    async attachVideo(command, signal) {
-      if (!edits.attachVideo) {
-        throw new Error('当前白板服务暂未提供视频上传。');
-      }
-
-      return resolveReceipt(await edits.attachVideo(command, signal), signal);
-    },
+    reverseEdit: withReceipt(edits.reverseEdit),
+    attachImage: withReceipt(edits.attachImage),
+    attachVideo: withReceipt(edits.attachVideo),
     async getReceipt(boardId, commandId, signal) {
       const receipt = await edits.getReceipt(boardId, commandId, signal);
       return receipt && resolveReceipt(receipt, signal);
@@ -105,9 +90,7 @@ function services(bridge: Bridge) {
         signal,
       );
     },
-    async restoreVersion(command, signal) {
-      return resolveReceipt(await history.restoreVersion(command, signal), signal);
-    },
+    restoreVersion: withReceipt(history.restoreVersion.bind(history)),
     async getRestoreReceipt(boardId, commandId, signal) {
       const receipt = await history.getRestoreReceipt(boardId, commandId, signal);
       return receipt && resolveReceipt(receipt, signal);
@@ -127,9 +110,7 @@ function services(bridge: Bridge) {
       const payloads = await resolvePayloads(frame.changes.payloads, signal);
       return { ...result, frame: { ...frame, changes: { ...frame.changes, payloads } } };
     },
-    async acceptSuggestion(command, signal) {
-      return resolveReceipt(await review.acceptSuggestion(command, signal), signal);
-    },
+    acceptSuggestion: withReceipt(review.acceptSuggestion.bind(review)),
   };
 
   const localDrafts = {

@@ -1,14 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import type { CanvasFrame } from './canvas-frame.js';
-import { translateConnection } from './connectors/geometry.js';
-import type {
-  CanvasGesturePreview,
-  CanvasObject,
-  CanvasObjectChange,
-  CanvasProps,
-} from './contracts.js';
-import { scaleInk } from './ink/geometry.js';
-import { isObjectLocked, type SceneIndex } from './scene/index.js';
+import type { CanvasGesturePreview, CanvasObjectChange, CanvasProps } from './contracts.js';
+import { changeGeometry, editableTarget, type SceneIndex } from './scene/index.js';
 
 const maximumPreviewObjects = 32;
 
@@ -46,39 +39,6 @@ export function useCanvasGesturePreview(
   }, [enabled]);
 }
 
-function previewChange(
-  index: SceneIndex,
-  object: CanvasObject,
-  change: CanvasObjectChange,
-  kind: CanvasGesturePreview['kind'],
-): CanvasObjectChange {
-  if (object.kind === 'connector' && kind === 'move') {
-    const base = index.getEntry(change.id)?.projected.geometry ?? object.geometry;
-    const dx = change.geometry.x - base.x;
-    const dy = change.geometry.y - base.y;
-
-    return { ...change, connection: translateConnection(object.connection, { x: dx, y: dy }) };
-  }
-  if (object.kind === 'ink' && kind === 'resize') {
-    return { ...change, ink: scaleInk(object.ink, object.geometry, change.geometry) };
-  }
-
-  return change;
-}
-
-function eligibleChange(
-  index: SceneIndex,
-  local: ReadonlyMap<string, CanvasObjectChange>,
-  change: CanvasObjectChange,
-): CanvasObject | undefined {
-  const object = index.get(change.id);
-  if (local.has(change.id) || object?.version !== change.expectedVersion) {
-    return;
-  }
-
-  return isObjectLocked(index, change.id) ? undefined : object;
-}
-
 export function applyGesturePreviews(
   index: SceneIndex,
   local: ReadonlyMap<string, CanvasObjectChange>,
@@ -87,10 +47,9 @@ export function applyGesturePreviews(
   let projected: Map<string, CanvasObjectChange> | undefined;
   for (const { kind, changes } of frames ?? []) {
     for (const change of changes) {
-      const object = eligibleChange(index, local, change);
-      if (object) {
+      if (editableTarget(index, local, change.id, change)) {
         projected ??= new Map(local);
-        projected.set(change.id, previewChange(index, object, change, kind));
+        projected.set(change.id, changeGeometry(change, { kind }, index));
       }
     }
   }

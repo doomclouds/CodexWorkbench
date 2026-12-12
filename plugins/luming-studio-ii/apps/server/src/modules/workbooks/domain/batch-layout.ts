@@ -1,11 +1,7 @@
-import type {
-  WorkbookAddressRange,
-  WorkbookRangeFormat,
-  WorkbookValidationOperation,
-} from './batch-model.js';
+import type { WorkbookRangeFormat, WorkbookValidationOperation } from './batch-model.js';
 import { nativeBorder, nativeCellFormat } from './batch-format.js';
 import { WorkbookError } from './error.js';
-import type { WorkbookCell, WorkbookSheet } from './model.js';
+import type { WorkbookCell, WorkbookRange, WorkbookSheet } from './model.js';
 
 type Settings = Record<string, unknown>;
 
@@ -54,15 +50,15 @@ function cellKey(row: number, column: number) {
   return String(row) + '_' + String(column);
 }
 
-function eachCell(range: WorkbookAddressRange, callback: (row: number, column: number) => void) {
-  for (let row = range.firstRow; row <= range.lastRow; row += 1) {
-    for (let column = range.firstColumn; column <= range.lastColumn; column += 1) {
+function eachCell(range: WorkbookRange, callback: (row: number, column: number) => void) {
+  for (let row = range.startRow; row <= range.endRow; row += 1) {
+    for (let column = range.startColumn; column <= range.endColumn; column += 1) {
       callback(row, column);
     }
   }
 }
 
-function setCellFormat(settings: Settings, range: WorkbookAddressRange, style: Settings) {
+function setCellFormat(settings: Settings, range: WorkbookRange, style: Settings) {
   const cells = new Map<string, Settings>();
   for (const value of list(settings.celldata)) {
     const cell = record(value);
@@ -81,7 +77,7 @@ function setCellFormat(settings: Settings, range: WorkbookAddressRange, style: S
 
 function setBorder(
   settings: Settings,
-  range: WorkbookAddressRange,
+  range: WorkbookRange,
   border: NonNullable<WorkbookRangeFormat['border']>,
 ) {
   const config = record(settings.config);
@@ -98,7 +94,7 @@ function setBorder(
     borderInfo.push({
       ...style,
       range: [
-        { row: [range.firstRow, range.lastRow], column: [range.firstColumn, range.lastColumn] },
+        { row: [range.startRow, range.endRow], column: [range.startColumn, range.endColumn] },
       ],
     });
   }
@@ -107,7 +103,7 @@ function setBorder(
 
 export function formatWorkbookRange(
   sheet: WorkbookSheet,
-  range: WorkbookAddressRange,
+  range: WorkbookRange,
   style: WorkbookRangeFormat,
 ) {
   const cell = nativeCellFormat(style);
@@ -155,7 +151,7 @@ function isRangeSource(source: string) {
 
 export function validateWorkbookRange(
   sheet: WorkbookSheet,
-  range: WorkbookAddressRange,
+  range: WorkbookRange,
   operation: WorkbookValidationOperation,
 ) {
   const settings = layout(sheet);

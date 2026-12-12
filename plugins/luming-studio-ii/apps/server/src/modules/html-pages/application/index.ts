@@ -22,7 +22,7 @@ import type {
   HtmlPageWriteResult,
 } from '../ports/index.js';
 
-export type { HtmlPageChange, HtmlPageEntry, HtmlPageSnapshot } from '../domain/index.js';
+export type { HtmlPageEntry, HtmlPageSnapshot } from '../domain/index.js';
 
 interface HtmlPageActor {
   readonly id: string;

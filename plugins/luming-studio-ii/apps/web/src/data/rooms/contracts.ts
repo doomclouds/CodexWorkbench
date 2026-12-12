@@ -139,16 +139,6 @@ export type BoardRoomPost = (
   keepalive?: boolean,
 ) => Promise<Uint8Array>;
 
-export type BoardRoomEventPort = (
-  boardId: string,
-  viewId: string,
-  callbacks: {
-    readonly onEvent: (text: string) => void;
-    readonly onDisconnect: (reason?: 'accessLost') => void;
-  },
-  signal: AbortSignal,
-) => void;
-
 export interface BoardRoomStreamObserver {
   readonly onEvent: (event: BoardRoomEvent) => void;
   readonly onDisconnect: (reason?: 'accessLost', error?: unknown) => void;

@@ -2,22 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
 import { AnchoredPopover, StatusText, WorkNoteComposer } from '../../ui/base/index.js';
-import {
-  HtmlTargetSelection,
-  type HtmlPageContextArea,
-  type LocateTargets,
-  type Selection,
-} from './HtmlTargetSelection.js';
+import { HtmlTargetSelection, type LocateTargets, type Selection } from './HtmlTargetSelection.js';
 import './html-context.css';
 
-type Point = { readonly x: number; readonly y: number };
 type Viewport = { readonly width: number; readonly height: number };
 
 export interface HtmlPageContextDraft {
   readonly text: string;
-  readonly area: HtmlPageContextArea;
+  readonly area: Selection['area'];
   readonly viewport: Viewport;
-  readonly scroll: Point;
+  readonly scroll: Readonly<Selection['scroll']>;
   readonly targets: readonly HtmlPageContextTarget[];
 }
 

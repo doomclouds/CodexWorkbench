@@ -6,7 +6,12 @@ import type {
   WriteWorkbook,
 } from '../../../modules/workbooks/ports/index.js';
 import type { WorkbookSnapshot } from '../../../modules/workbooks/domain/index.js';
-import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
+import {
+  readOperation,
+  commitChange,
+  type SqliteConnection,
+  type SqliteDatabase,
+} from '../../platform/index.js';
 import { workbookNoteStore } from './notes.js';
 import { ensureWorkbookRevisionTimestamp, workbookSchema } from './schema.js';
 import {
@@ -38,33 +43,23 @@ export function createWorkbookRepository(
     apply: (connection: SqliteConnection) => WorkbookSnapshot,
   ) {
     const { actorId, commandId, fingerprint } = command;
-    const result = database.write((connection) => {
+    return commitChange(database, onCommitted, (connection) => {
       const earlier = replayWorkbook(connection, actorId, commandId, fingerprint);
       if (earlier) {
-        return { workbook: earlier, changed: false };
+        return { result: earlier, changed: false };
       }
 
       const workbook = apply(connection);
       recordWorkbookCommand(connection, actorId, commandId, fingerprint, workbook);
-      return { workbook, changed: true };
+      return { result: workbook, changed: true };
     });
-
-    if (result.changed) {
-      onCommitted?.();
-    }
-
-    return result.workbook;
   }
 
   return {
     ...workbookNoteStore(database),
     create: (command) => write(command, (connection) => createWorkbook(connection, command)),
-    get: (actorId, workbookId, revision) =>
-      database.read((connection) => activeWorkbook(connection, actorId, workbookId, revision)),
-    listRevisions: (actorId, workbookId, before, pageSize) =>
-      database.read((connection) =>
-        listWorkbookRevisions(connection, actorId, workbookId, before, pageSize),
-      ),
+    get: readOperation(database, activeWorkbook),
+    listRevisions: readOperation(database, listWorkbookRevisions),
     update: (command) => write(command, (connection) => updateWorkbook(connection, command)),
     manage: (command) =>
       write(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder)),

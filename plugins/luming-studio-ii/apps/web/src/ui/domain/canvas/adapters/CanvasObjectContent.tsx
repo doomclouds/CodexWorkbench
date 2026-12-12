@@ -1,33 +1,20 @@
-import type { ComponentType, ReactNode } from 'react';
-import type { ResolvedConnection } from '../connectors/geometry.js';
-import type { CanvasGeometry, CanvasObjectCapabilities, CanvasObjectDraft } from '../contracts.js';
+import type { ComponentType } from 'react';
+import type { CanvasObjectCapabilities, CanvasObjectDraft } from '../contracts.js';
 import type { CanvasPrimitiveFrameProps } from './built-in-frames.js';
-import {
-  embedCaptionGap,
-  embedCaptionHeight,
-  type SectionCaptionLayout,
-} from './caption-metrics.js';
+import { embedCaptionGap, embedCaptionHeight } from './caption-metrics.js';
 import './CanvasObjectContent.css';
 
-interface CanvasObjectContentProps {
-  readonly object: CanvasObjectDraft;
-  readonly geometry: CanvasGeometry;
-  readonly zoom: number;
-  readonly content?: ReactNode;
-  readonly connectorRoute?: ResolvedConnection;
+interface CanvasObjectContentProps extends Omit<CanvasPrimitiveFrameProps, 'showCaption'> {
   readonly interactive: boolean;
   readonly inert: boolean;
   readonly ownsFrame: boolean;
   readonly canEdit: boolean;
   readonly locked: boolean;
-  readonly selected: boolean;
-  readonly sectionCaption?: SectionCaptionLayout;
   readonly mode: CanvasObjectCapabilities['content'];
   readonly Frame?: ComponentType<CanvasPrimitiveFrameProps>;
 }
 
 const draggableBodyKinds = new Set<CanvasObjectDraft['kind']>(['link', 'image', 'table']);
-const namedFrames = new Map<CanvasObjectDraft['kind'], string>([['video', '视频']]);
 
 function FrameDragCaption({
   object,
@@ -36,7 +23,7 @@ function FrameDragCaption({
   locked,
 }: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked'>) {
   const scale = 1 / zoom;
-  const name = namedFrames.get(object.kind) ?? '嵌入对象';
+  const name = object.kind === 'video' ? '视频' : '嵌入对象';
 
   return (
     <div
@@ -76,33 +63,19 @@ function FrameDragCaption({
 }
 
 export function CanvasObjectContent({
-  object,
-  geometry,
-  zoom,
-  content,
-  connectorRoute,
   interactive,
   inert,
   ownsFrame,
   canEdit,
   locked,
-  selected,
-  sectionCaption,
   mode,
   Frame,
+  ...frame
 }: CanvasObjectContentProps) {
+  const { object, content, selected, zoom } = frame;
   const showCaption = mode === 'passive';
   const primitive = Frame && (
-    <Frame
-      object={object}
-      geometry={geometry}
-      zoom={zoom}
-      connectorRoute={connectorRoute}
-      content={showCaption ? content : undefined}
-      showCaption={showCaption}
-      selected={selected}
-      sectionCaption={sectionCaption}
-    />
+    <Frame {...frame} content={showCaption ? content : undefined} showCaption={showCaption} />
   );
 
   const hasGrip = ownsFrame && selected && (mode === 'embedded' || object.kind === 'video');

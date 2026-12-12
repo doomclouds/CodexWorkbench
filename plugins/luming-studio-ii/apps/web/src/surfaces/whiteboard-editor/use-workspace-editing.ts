@@ -24,22 +24,6 @@ type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 
 const adjacentTextKinds = new Set(['text', 'note', 'shape', 'section']);
 
-function geometryAvailability(
-  editingReady: boolean,
-  hasGeometryService: boolean,
-  undoPending: boolean,
-  geometry: Pick<ReturnType<typeof useGeometryEdits>, 'hasPendingEdit' | 'canQueueInk'>,
-  tool: CanvasTool,
-) {
-  const historyReady = editingReady && !geometry.hasPendingEdit;
-  const canEdit = historyReady && !undoPending;
-  const canInsert = canEdit && hasGeometryService;
-  const canDraw = editingReady && !undoPending && hasGeometryService && geometry.canQueueInk;
-  const canChooseTools = canInsert || (tool === 'pen' && canDraw);
-
-  return { historyReady, canEdit, canInsert, canDraw, canChooseTools };
-}
-
 interface WorkspaceEditingOptions {
   readonly state: WhiteboardReadyState;
   readonly session: ReturnType<typeof createWhiteboardSession>;
@@ -135,7 +119,7 @@ export function useWorkspaceEditing({
     canWrite: mayEdit,
     service: editService,
     createCommandId,
-    objectsById: objectsById,
+    objectsById,
     payloadVersion: (id) =>
       state.payloads.get(id)?.version ??
       board.objects.find((object) => object.id === id)?.payloadVersion,
@@ -155,13 +139,12 @@ export function useWorkspaceEditing({
     onRecovered: session.acceptEdit,
     onConflict: session.acceptConflict,
   });
-  const { historyReady, canEdit, canInsert, canDraw, canChooseTools } = geometryAvailability(
-    editingReady,
-    Boolean(editService),
-    undo.hasPendingEdit,
-    geometry,
-    tool,
-  );
+  const historyReady = editingReady && !geometry.hasPendingEdit;
+  const canEdit = historyReady && !undo.hasPendingEdit;
+  const readyForTools = editingReady && !undo.hasPendingEdit && Boolean(editService);
+  const canInsert = readyForTools && !geometry.hasPendingEdit;
+  const canDraw = readyForTools && geometry.canQueueInk;
+  const canChooseTools = canInsert || (tool === 'pen' && canDraw);
   const viewportHistory = {
     canUndo: historyReady && undo.canUndo,
     canRedo: historyReady && undo.canRedo,
@@ -237,9 +220,7 @@ export function useWorkspaceEditing({
       return;
     }
 
-    geometry
-      .submitEdit(intent, intent.kind === 'create' && !intent.link)
-      ?.catch(geometry.reportEditFailure);
+    geometry.handleEdit(intent, intent.kind === 'create' && !intent.link);
   }
 
   function handleRestore(receipt: BoardEditReceipt) {

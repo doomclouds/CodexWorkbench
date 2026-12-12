@@ -8,33 +8,23 @@ import {
   type HtmlPageEntry,
   type HtmlPageSnapshot,
 } from '../../modules/html-pages/application/index.js';
-import { HttpRequestError } from './request.js';
-import { readEntryChange } from './work-entry.js';
-import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
+import { readEntryChange, workRoutes } from './work-entry.js';
+import { asyncUnaryRoute, type RouteEntry } from './unary-route.js';
 
-const errors: Record<HtmlPageError['reason'], readonly [400 | 403 | 404 | 409 | 413, string]> = {
-  forbidden: [403, 'Only the local owner can open HTML pages.'],
-  invalid: [400, 'Invalid HTML page request.'],
-  sourceTooLarge: [413, 'The HTML page source exceeds the size limit.'],
-  notFound: [404, 'The HTML page or revision was not found.'],
-  folderNotFound: [404, 'The catalog folder was not found.'],
-  versionConflict: [409, 'The HTML page version changed.'],
-  commandConflict: [409, 'The command identifier is already used for another HTML page operation.'],
-  invalidLifecycle: [409, 'The HTML page is not in the required lifecycle state.'],
+const errors: Record<HtmlPageError['reason'], string> = {
+  forbidden: 'Only the local owner can open HTML pages.',
+  invalid: 'Invalid HTML page request.',
+  sourceTooLarge: 'The HTML page source exceeds the size limit.',
+  notFound: 'The HTML page or revision was not found.',
+  folderNotFound: 'The catalog folder was not found.',
+  versionConflict: 'The HTML page version changed.',
+  commandConflict: 'The command identifier is already used for another HTML page operation.',
+  invalidLifecycle: 'The HTML page is not in the required lifecycle state.',
 };
 
-function reply<T>(work: () => T): T {
-  try {
-    return work();
-  } catch (error) {
-    if (error instanceof HtmlPageError) {
-      const [status, message] = errors[error.reason];
-      throw new HttpRequestError(status, message, { cause: error });
-    }
-
-    throw error;
-  }
-}
+const { route, run } = workRoutes((error) =>
+  error instanceof HtmlPageError ? [error.reason, errors[error.reason]] : undefined,
+);
 
 function toEntry(entry: HtmlPageEntry, canManage = true) {
   return { ...entry, purposes: [...(entry.purposes ?? [])], canManage };
@@ -45,60 +35,61 @@ function toSnapshot({ entry, revision, source, starter }: HtmlPageSnapshot) {
 }
 
 export function createHtmlPageRoutes(application: HtmlPageApplication): readonly RouteEntry[] {
-  const { createHtmlPage, getHtmlPage, saveHtmlPage, manageHtmlPage, listHtmlPageRevisions } =
-    HtmlPageService.method;
-
   const methods = HtmlPageService.method;
   return [
-    unaryRoute(methods.createHtmlPageNote, (actor, request) => ({
-      note: reply(() => application.createNote(actor, request)),
+    route(methods.createHtmlPageNote, (actor, request) => ({
+      note: application.createNote(actor, request),
     })),
-    unaryRoute(methods.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
-      note: reply(() => application.resolveNote(actor, pageId, noteId, commandId)),
+    route(methods.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
+      note: application.resolveNote(actor, pageId, noteId, commandId),
     })),
-    unaryRoute(methods.deleteHtmlPageNote, (actor, { pageId, noteId, commandId }) =>
-      reply(() => application.deleteNote(actor, pageId, noteId, commandId)),
+    route(methods.deleteHtmlPageNote, (actor, { pageId, noteId, commandId }) =>
+      application.deleteNote(actor, pageId, noteId, commandId),
     ),
-    unaryRoute(methods.getHtmlPageNote, (actor, { pageId, noteId }) =>
-      reply(() => application.getNote(actor, pageId, noteId)),
+    route(methods.getHtmlPageNote, (actor, { pageId, noteId }) =>
+      application.getNote(actor, pageId, noteId),
     ),
-    unaryRoute(methods.listHtmlPageNotes, (actor, { pageId, offset, cursor }) =>
-      reply(() => application.listNotes(actor, pageId, offset, cursor)),
+    route(methods.listHtmlPageNotes, (actor, { pageId, offset, cursor }) =>
+      application.listNotes(actor, pageId, offset, cursor),
     ),
     asyncUnaryRoute(methods.getHtmlPageThumbnail, async (actor, { pageId, revision }) => {
-      const png = await reply(() => application.thumbnail(actor, pageId, revision));
-      reply(() => application.get(actor, pageId, revision));
+      const png = await run(() => application.thumbnail(actor, pageId, revision));
+      run(() => application.get(actor, pageId, revision));
       return { png };
     }),
-    unaryRoute(createHtmlPage, (actor, request) => {
-      const snapshot = reply(() => application.create(actor, request));
+    route(methods.createHtmlPage, (actor, request) => {
+      const snapshot = application.create(actor, request);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(getHtmlPage, (actor, { pageId, revision }) => {
-      const snapshot = reply(() => application.get(actor, pageId, revision));
+    route(methods.getHtmlPage, (actor, { pageId, revision }) => {
+      const snapshot = application.get(actor, pageId, revision);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(saveHtmlPage, (actor, request) => {
-      const snapshot = reply(() => application.save(actor, request));
+    route(methods.saveHtmlPage, (actor, request) => {
+      const snapshot = application.save(actor, request);
       return { page: toSnapshot(snapshot) };
     }),
-    unaryRoute(manageHtmlPage, (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
-      const change = readEntryChange(
-        operation,
-        HtmlPageLifecycleAction,
-        'An HTML page management operation is required.',
-        'An HTML page lifecycle operation is required.',
-      );
-      const entry = reply(() =>
-        application.manage(actor, { pageId, commandId, expectedEntryVersion, change }),
-      );
+    route(
+      methods.manageHtmlPage,
+      (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
+        const change = readEntryChange(
+          operation,
+          HtmlPageLifecycleAction,
+          'An HTML page management operation is required.',
+          'An HTML page lifecycle operation is required.',
+        );
+        const entry = application.manage(actor, {
+          pageId,
+          commandId,
+          expectedEntryVersion,
+          change,
+        });
 
-      return { entry: toEntry(entry, change.kind !== 'purge') };
-    }),
-    unaryRoute(listHtmlPageRevisions, (actor, { pageId, beforeRevision, pageSize }) => {
-      const result = reply(() =>
-        application.listRevisions(actor, pageId, beforeRevision, pageSize),
-      );
+        return { entry: toEntry(entry, change.kind !== 'purge') };
+      },
+    ),
+    route(methods.listHtmlPageRevisions, (actor, { pageId, beforeRevision, pageSize }) => {
+      const result = application.listRevisions(actor, pageId, beforeRevision, pageSize);
 
       return { revisions: [...result.revisions], nextBeforeRevision: result.nextBeforeRevision };
     }),

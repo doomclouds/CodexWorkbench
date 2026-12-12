@@ -1,7 +1,4 @@
 import {
-  BendAxis,
-  ConnectorHead,
-  ConnectorPort,
   type BoardScene,
   type ConnectorEndpoint,
   type ConnectorGeometry,
@@ -10,30 +7,15 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import type {
   WhiteboardConnection,
-  WhiteboardConnectorHead,
   WhiteboardObject,
   WhiteboardPoint,
-  WhiteboardPort,
-  WhiteboardRelativeBends,
   WhiteboardScene,
 } from '../contracts.js';
-import { matchIdentity, requireField } from './values.js';
+import { axes, enumNames, heads, matchIdentity, ports, requireField } from './values.js';
 
-const ports = new Map<ConnectorPort, WhiteboardPort>([
-  [ConnectorPort.TOP, 'top'],
-  [ConnectorPort.BOTTOM, 'bottom'],
-  [ConnectorPort.LEFT, 'left'],
-  [ConnectorPort.RIGHT, 'right'],
-]);
-const heads = new Map<ConnectorHead, WhiteboardConnectorHead>([
-  [ConnectorHead.NONE, 'none'],
-  [ConnectorHead.ARROW, 'arrow'],
-  [ConnectorHead.CIRCLE, 'circle'],
-]);
-const axes = new Map<BendAxis, WhiteboardRelativeBends['firstAxis']>([
-  [BendAxis.HORIZONTAL, 'horizontal'],
-  [BendAxis.VERTICAL, 'vertical'],
-]);
+const portNames = enumNames(ports);
+const headNames = enumNames(heads);
+const axisNames = enumNames(axes);
 const retiredObjectKinds = new Set(['html', 'diagram', 'chart']);
 
 export function readPoint({ x, y }: WhiteboardPoint): WhiteboardPoint {
@@ -52,7 +34,7 @@ function readEndpoint(source: ConnectorEndpoint): WhiteboardConnection['start'] 
     point,
     attachment: attachment && {
       objectId: attachment.objectId,
-      port: ports.get(attachment.port),
+      port: portNames.get(attachment.port),
     },
   };
 }
@@ -62,7 +44,7 @@ function readRelativeBends(source: RelativeBends | undefined) {
     return;
   }
 
-  const firstAxis = axes.get(source.firstAxis);
+  const firstAxis = axisNames.get(source.firstAxis);
 
   return firstAxis && { firstAxis, offsets: source.offsets };
 }
@@ -74,8 +56,8 @@ function readConnection(source: ConnectorGeometry): WhiteboardConnection {
     bends: source.bends.map(readPoint),
     relativeBends: readRelativeBends(source.relativeBends),
     labelOffset: source.labelOffset && readPoint(source.labelOffset),
-    startHead: heads.get(source.startHead),
-    endHead: heads.get(source.endHead),
+    startHead: headNames.get(source.startHead),
+    endHead: headNames.get(source.endHead),
   };
 }
 

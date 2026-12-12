@@ -12,19 +12,7 @@ import type {
   PurposeResult,
 } from '../domain/index.js';
 
-export type {
-  CatalogProject,
-  CatalogPurpose,
-  CatalogHostRef,
-  ProjectPlacement,
-  WorkPlacement,
-  ProjectPageRequest,
-  ProjectPage,
-  ProjectLookup,
-  ResolvedProject,
-  PurposeRequest,
-  PurposeResult,
-} from '../domain/index.js';
+export type { WorkPlacement } from '../domain/index.js';
 import type { FolderLifecycleRepository } from './folder-lifecycle.js';
 
 export type {
@@ -66,19 +54,13 @@ export type {
   CatalogFolderContents,
   CatalogFolderItem,
   CatalogHtmlPageSummary,
-  CatalogWorkbookSummary,
   CatalogManagedBoard,
   CatalogManagementReceipt,
   CatalogOrder,
   CatalogPosition,
-  CatalogReceipt,
   CatalogRejectionReason,
   CatalogThumbnail,
   CatalogThumbnailObject,
-  CatalogThumbnailRequest,
-  CatalogThumbnailResult,
-  CatalogThumbnailScene,
-  CatalogTrashedBoard,
   CatalogWorkItem,
 } from '../domain/index.js';
 
@@ -92,7 +74,7 @@ export interface CatalogLookup extends CatalogScope {
 export interface CatalogWorkTagsLookup {
   readonly actorId: string;
   readonly projectId: string;
-  readonly workKind: 'board' | 'htmlPage' | 'workbook' | 'document';
+  readonly workKind: CatalogWorkItem['kind'];
   readonly workId: string;
   readonly limit: number;
   readonly offset: number;

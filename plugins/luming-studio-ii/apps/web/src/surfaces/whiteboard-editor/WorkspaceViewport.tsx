@@ -8,14 +8,13 @@ import type {
   CanvasViewportSize,
 } from '../../ui/domain/canvas/index.js';
 import { isTodoOverview } from '../../ui/domain/objects/todo/index.js';
-import type { WhiteboardReadyState } from '../../data/whiteboard/index.js';
 import type { projectScene } from './canvas-projection.js';
 import type { BoardViewContext, WhiteboardEditorFeatures } from './board-features.js';
 import { useBoardPresentation } from './use-board-presentation.js';
 import { createViewportFeed, useViewportFeed } from './viewport-feed.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
 
-type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
+type SceneObjects = NonNullable<ReturnType<typeof projectScene>>['objectsById'];
 type BoardViewportChange =
   | { readonly fit: CanvasFitScope }
   | { readonly zoom: number }
@@ -56,15 +55,16 @@ export function BoardViewReporter({
   return null;
 }
 
-export function readInitialWorkspaceView({ state, projection, features }: InitialViewportOptions) {
-  const initial = features.initialBoardView;
-  const restored = initial?.boardId === state.scene.boardId ? initial : undefined;
+export function readInitialWorkspaceView(
+  initial: WhiteboardEditorFeatures['initialBoardView'],
+  boardId: string,
+  objectsById: SceneObjects,
+) {
+  const restored = initial?.boardId === boardId ? initial : undefined;
   const savedFocus = restored?.focusedObjectId;
   const returnViewport = restored?.returnViewport;
   const focus =
-    savedFocus && projection.objectsById.has(savedFocus)
-      ? { id: savedFocus, returnViewport }
-      : undefined;
+    savedFocus && objectsById.has(savedFocus) ? { id: savedFocus, returnViewport } : undefined;
   const viewport =
     savedFocus && !focus ? (returnViewport ?? restored?.viewport) : restored?.viewport;
   const viewportRequest: CanvasViewportRequest | undefined =
@@ -78,23 +78,11 @@ export function readInitialWorkspaceView({ state, projection, features }: Initia
   };
 }
 
-interface InitialViewportOptions {
-  readonly state: WhiteboardReadyState;
-  readonly projection: SceneProjection;
-  readonly features: Pick<WhiteboardEditorFeatures, 'initialBoardView'>;
-}
-
-interface WorkspaceViewportOptions {
-  readonly initial: ReturnType<typeof readInitialWorkspaceView>;
-  readonly objectsById: SceneProjection['objectsById'];
-  readonly canFollow: boolean;
-}
-
-export function useWorkspaceViewport({
-  initial,
-  objectsById,
-  canFollow,
-}: WorkspaceViewportOptions) {
+export function useWorkspaceViewport(
+  initial: ReturnType<typeof readInitialWorkspaceView>,
+  objectsById: SceneObjects,
+  canFollow: boolean,
+) {
   const canvasRef = useRef<CanvasHandle>(null);
   const [canvasArea, setCanvasArea] = useState<HTMLDivElement | null>(null);
   const [viewport, setViewportState] = useState<CanvasViewport>(
@@ -143,28 +131,15 @@ export function useWorkspaceViewport({
     }));
   }
 
-  function fitViewport(fit: CanvasFitScope) {
-    requestViewport({ fit });
-  }
-
-  function handleZoomBoard(zoom: number) {
-    requestViewport({ zoom });
-  }
-
   function detachFollow() {
     if (canFollow) {
       setDetachSequence((sequence) => sequence + 1);
     }
   }
 
-  function handleManualZoom(zoom: number) {
+  function manualFit(fit: CanvasFitScope) {
     detachFollow();
-    handleZoomBoard(zoom);
-  }
-
-  function handleManualFit(fit: CanvasFitScope) {
-    detachFollow();
-    fitViewport(fit);
+    requestViewport({ fit });
   }
 
   function restoreViewport(restored: CanvasViewport) {
@@ -176,24 +151,23 @@ export function useWorkspaceViewport({
   }
 
   function focusWorldPoint(point: CanvasPoint) {
-    const bounds = canvasArea?.getBoundingClientRect();
-    if (bounds) {
+    const center = placementPoint();
+    if (center) {
       const { zoom } = viewportFeed.read();
       restoreViewport({
-        x: bounds.width / 2 - point.x * zoom,
-        y: bounds.height / 2 - point.y * zoom,
+        x: center.x - point.x * zoom,
+        y: center.y - point.y * zoom,
         zoom,
       });
     }
   }
 
   function fitPresentation() {
-    fitViewport('auto');
+    requestViewport({ fit: 'auto' });
   }
 
-  const { scope, focusedObjectId, returnViewport, enter, exit } = useBoardPresentation({
+  const presentation = useBoardPresentation({
     objects: objectsById,
-    viewport,
     readViewport: viewportFeed.read,
     initialFocus: initial.focus,
     onRestore: restoreViewport,
@@ -206,6 +180,7 @@ export function useWorkspaceViewport({
 
   function focusContentObject(id: string) {
     const object = objectsById.get(id);
+    const { scope, exit } = presentation;
     if (!object || scope?.focusObjectId === id) {
       return;
     }
@@ -245,32 +220,40 @@ export function useWorkspaceViewport({
   }
 
   return {
-    canvasRef,
+    ...presentation,
     canvasArea,
     setCanvasArea,
     viewport,
-    setViewport,
     viewportFeed,
     viewportSize,
-    setViewportSize,
-    viewportRequest,
     detachSequence,
     detachFollow,
+    requestViewport,
     restoreViewport,
-    fitViewport,
-    handleZoomBoard,
-    handleManualZoom,
-    handleManualFit,
+    manualFit,
     focusCanvas,
     focusWorldPoint,
-    fitPresentation,
-    scope,
-    focusedObjectId,
-    returnViewport,
-    enter,
-    exit,
     focusContentObject,
     placementPoint,
     worldCenter,
+    canvas: {
+      ref: canvasRef,
+      initialViewport: initial.viewport,
+      viewportRequest,
+      presentation: presentation.scope,
+      onClosePresentation: presentation.exit,
+      onViewportChange: setViewport,
+      onViewportSizeChange: setViewportSize,
+    },
+    viewing: {
+      onZoom: (zoom: number) => requestViewport({ zoom }),
+      onFit: fitPresentation,
+      onExit: presentation.exit,
+      onCanvasFocus: focusCanvas,
+    },
+    manualZoom: (zoom: number) => {
+      detachFollow();
+      requestViewport({ zoom });
+    },
   };
 }

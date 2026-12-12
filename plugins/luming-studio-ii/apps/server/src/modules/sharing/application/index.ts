@@ -24,8 +24,6 @@ export type {
   BoardSharing,
   GuestRole,
   GuestSession,
-  InvitationView,
-  ShareResult,
   SharingCommand,
   SharingOperation,
   SharingReceipt,

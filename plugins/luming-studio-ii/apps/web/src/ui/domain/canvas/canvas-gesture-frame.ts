@@ -9,7 +9,7 @@ import {
 } from './canvas-creation.js';
 import type { CanvasProjection, InkGesture } from './canvas-creation.js';
 import { snapObjectMove } from './canvas-move-snapping.js';
-import { rotateConnection, translateConnection } from './connectors/geometry.js';
+import { rotateConnection } from './connectors/geometry.js';
 import type {
   CanvasConnection,
   CanvasConnectionEndpoint,
@@ -23,8 +23,8 @@ import type {
 } from './contracts.js';
 import { previewTransform } from './gestures/index.js';
 import type { TransformGesture, TransformModifiers } from './gestures/index.js';
-import { scaleInk, snapInkPoint } from './ink/geometry.js';
-import { projectObject } from './scene/index.js';
+import { snapInkPoint } from './ink/geometry.js';
+import { changeGeometry, projectObject } from './scene/index.js';
 import { panViewport, screenToBoard } from './viewport/index.js';
 import type { CanvasViewportSize } from './viewport/index.js';
 
@@ -104,22 +104,6 @@ function marqueeBetween(start: CanvasPoint, end: CanvasPoint) {
     width: Math.abs(end.x - start.x),
     height: Math.abs(end.y - start.y),
   };
-}
-
-export function changeGeometry(
-  change: CanvasObjectChange,
-  intent: NonNullable<CanvasFrame['preview']>,
-  index: CanvasProjection['index'],
-): CanvasObjectChange {
-  const object = index.get(change.id);
-  if (object?.kind === 'connector' && intent.kind === 'move') {
-    return { ...change, connection: translateConnection(object.connection, intent.delta) };
-  }
-  if (object?.kind === 'ink' && intent.kind === 'resize') {
-    return { ...change, ink: scaleInk(object.ink, object.geometry, change.geometry) };
-  }
-
-  return change;
 }
 
 function rotationChanges(changes: readonly CanvasObjectChange[], view: FrameProjection) {

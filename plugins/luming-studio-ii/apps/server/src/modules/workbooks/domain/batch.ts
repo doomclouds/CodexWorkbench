@@ -1,8 +1,4 @@
-import type {
-  WorkbookAddressRange,
-  WorkbookBatchEdit,
-  WorkbookChartOperation,
-} from './batch-model.js';
+import type { WorkbookBatchEdit, WorkbookChartOperation } from './batch-model.js';
 import {
   checkWorkbookListValue,
   formatWorkbookRange,
@@ -15,6 +11,7 @@ import { WorkbookError } from './error.js';
 import {
   maxWorkbookColumns,
   maxWorkbookRows,
+  type WorkbookRange,
   type WorkbookCell,
   type WorkbookSheet,
 } from './model.js';
@@ -40,9 +37,9 @@ function coordinates(value: string) {
   return { row: Number(match[2]) - 1, column: column - 1 };
 }
 
-function checkedRange(range: WorkbookAddressRange) {
-  const rows = range.firstRow <= range.lastRow && range.lastRow < maximumRow;
-  const columns = range.firstColumn <= range.lastColumn && range.lastColumn < maxWorkbookColumns;
+function checkedRange(range: WorkbookRange) {
+  const rows = range.startRow <= range.endRow && range.endRow < maximumRow;
+  const columns = range.startColumn <= range.endColumn && range.endColumn < maxWorkbookColumns;
   if (!rows || !columns) {
     invalid('A1 区域须由左上至右下，且位于工作表支持的行列范围内。');
   }
@@ -58,10 +55,10 @@ function addressRange(address: string) {
   const first = coordinates(tokens[0]!);
   const last = coordinates(tokens[1] ?? tokens[0]!);
   return checkedRange({
-    firstRow: first.row,
-    firstColumn: first.column,
-    lastRow: last.row,
-    lastColumn: last.column,
+    startRow: first.row,
+    startColumn: first.column,
+    endRow: last.row,
+    endColumn: last.column,
   });
 }
 
@@ -73,10 +70,10 @@ function writeRange(address: string, values: readonly (readonly WorkbookCell[])[
   }
   const actual = checkedRange({
     ...initial,
-    lastRow: initial.firstRow + values.length - 1,
-    lastColumn: initial.firstColumn + width - 1,
+    endRow: initial.startRow + values.length - 1,
+    endColumn: initial.startColumn + width - 1,
   });
-  const matching = actual.lastRow === initial.lastRow && actual.lastColumn === initial.lastColumn;
+  const matching = actual.endRow === initial.endRow && actual.endColumn === initial.endColumn;
   if (address.includes(':') && !matching) {
     invalid('矩形数据的行数和列数必须与 A1 区域一致。');
   }
@@ -110,17 +107,17 @@ function header(value: WorkbookCell) {
 
 function setValues(
   sheet: WorkbookSheet,
-  range: WorkbookAddressRange,
+  range: WorkbookRange,
   values: readonly (readonly WorkbookCell[])[],
 ) {
   const rows = [...sheet.rows];
   const columns = [...sheet.columns];
   const rules = workbookListRules(sheet);
   values.forEach((source, rowOffset) => {
-    const row = range.firstRow + rowOffset;
+    const row = range.startRow + rowOffset;
     if (!row) {
       source.forEach((value, offset) => {
-        const column = range.firstColumn + offset;
+        const column = range.startColumn + offset;
         columns[column] = { ...columns[column]!, name: header(value) };
       });
 
@@ -129,11 +126,11 @@ function setValues(
 
     const previous = rows[row - 1]!;
     const cells = [...previous.values];
-    while (cells.length < range.firstColumn) {
+    while (cells.length < range.startColumn) {
       cells.push(null);
     }
     source.forEach((value, offset) => {
-      const column = range.firstColumn + offset;
+      const column = range.startColumn + offset;
       checkWorkbookListValue(rules, row, column, value);
       cells[column] = value;
     });
@@ -206,18 +203,26 @@ function charts(sheet: WorkbookSheet, operation: WorkbookChartOperation, newId: 
   return { ...sheet, charts: items };
 }
 
-type ReserveCells = (range: WorkbookAddressRange) => void;
-
-function applyRange(
+function applyEdit(
   sheet: WorkbookSheet,
-  edit: Extract<WorkbookBatchEdit, { kind: 'writeRange' | 'formatRange' | 'validation' }>,
+  edit: WorkbookBatchEdit,
   newId: () => string,
-  reserve: ReserveCells,
+  reserve: (range: WorkbookRange) => void,
 ) {
+  if (edit.kind === 'freeze') {
+    return freeze(sheet, edit.rows, edit.columns);
+  }
+  if (edit.kind === 'dimension') {
+    return dimensions(sheet, edit, newId);
+  }
+  if (edit.kind === 'chart') {
+    return charts(sheet, edit.operation, newId);
+  }
+
   const range =
     edit.kind === 'writeRange' ? writeRange(edit.address, edit.rows) : addressRange(edit.address);
   reserve(range);
-  const expanded = expandSheet(sheet, range.lastRow, range.lastColumn + 1, newId);
+  const expanded = expandSheet(sheet, range.endRow, range.endColumn + 1, newId);
   switch (edit.kind) {
     case 'writeRange':
       return setValues(expanded, range, edit.rows);
@@ -225,26 +230,6 @@ function applyRange(
       return formatWorkbookRange(expanded, range, edit.style);
     case 'validation':
       return validateWorkbookRange(expanded, range, edit.operation);
-  }
-}
-
-function applyEdit(
-  sheet: WorkbookSheet,
-  edit: WorkbookBatchEdit,
-  newId: () => string,
-  reserve: ReserveCells,
-) {
-  switch (edit.kind) {
-    case 'writeRange':
-    case 'formatRange':
-    case 'validation':
-      return applyRange(sheet, edit, newId, reserve);
-    case 'freeze':
-      return freeze(sheet, edit.rows, edit.columns);
-    case 'dimension':
-      return dimensions(sheet, edit, newId);
-    case 'chart':
-      return charts(sheet, edit.operation, newId);
   }
 }
 
@@ -258,8 +243,8 @@ export function applyWorkbookBatch(
   }
 
   let remaining = maximumBatchCells;
-  function reserve({ firstRow, lastRow, firstColumn, lastColumn }: WorkbookAddressRange) {
-    remaining -= (lastRow - firstRow + 1) * (lastColumn - firstColumn + 1);
+  function reserve({ startRow, endRow, startColumn, endColumn }: WorkbookRange) {
+    remaining -= (endRow - startRow + 1) * (endColumn - startColumn + 1);
     if (remaining < 0) {
       throw new WorkbookError('tooLarge', '本次修改涉及太多单元格。');
     }

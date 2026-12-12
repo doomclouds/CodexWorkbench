@@ -1,5 +1,22 @@
 import assert from "node:assert/strict";
 
+export function pressFormulaOnRefocus(formula, key, modifiers) {
+  return formula.evaluate(
+    async (field, options) => {
+      field.blur();
+      field.focus();
+      const event = new KeyboardEvent("keydown", { ...options, bubbles: true, cancelable: true });
+      field.dispatchEvent(event);
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      return event.defaultPrevented;
+    },
+    { key, code: key, ...modifiers },
+  );
+}
+
 export async function pasteWorkbookMatrix(page, studio, rows) {
   const { origin, hostname, protocol } = new URL(studio.url);
   assert.equal(hostname, "127.0.0.1");

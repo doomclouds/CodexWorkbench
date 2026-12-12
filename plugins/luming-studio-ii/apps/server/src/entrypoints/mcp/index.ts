@@ -105,7 +105,7 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
     },
     modelTool(
       options,
-      async (input, signal) => {
+      async (input, { signal }) => {
         if (Buffer.byteLength(JSON.stringify(input), 'utf8') > maxAgentSuggestionBytes) {
           throw new BridgeError('TOO_LARGE', '建议内容超过单次提交限制。');
         }
@@ -168,7 +168,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     },
     modelTool(
       options,
-      async ({ boardId, projectId }, signal) => {
+      async ({ boardId, projectId }, { signal }) => {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId, signal);
 
@@ -193,7 +193,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     },
     modelTool(
       options,
-      async (input, signal) => {
+      async (input, { signal }) => {
         signal.throwIfAborted();
         const result = await bridge.execute(input, signal);
 
@@ -214,7 +214,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     },
     modelTool(
       options,
-      async (input, signal) => success(await listArtifacts(options, input, signal)),
+      async (input, client) => success(await listArtifacts(client, input)),
       appError,
     ),
   );

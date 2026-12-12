@@ -1,34 +1,22 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { WorkbookChart } from '../../data/workbooks/index.js';
 
-export interface ChartPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-export interface WorkbookChartViewport {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-  readonly scale?: number | undefined;
-}
+import type { WorksheetGeometry, WorksheetPoint } from './worksheet-geometry.js';
 
 type Position = WorkbookChart['position'];
 
 interface MotionOptions {
-  readonly anchor: ChartPoint;
-  readonly viewport: WorkbookChartViewport;
+  readonly anchor: WorksheetPoint;
+  readonly geometry: WorksheetGeometry;
   readonly position: Position;
-  readonly getPositionAt: (point: ChartPoint) => Position | undefined;
   readonly onMove: (position: Position) => void;
   readonly disabled?: boolean | undefined;
 }
 
 interface Drag {
   readonly pointerId: number;
-  readonly origin: ChartPoint;
-  readonly pointer: ChartPoint;
+  readonly origin: WorksheetPoint;
+  readonly pointer: WorksheetPoint;
   moved: boolean;
 }
 
@@ -45,16 +33,15 @@ function clamp(value: number, upper: number): number {
 
 export function useWorkbookChartMotion({
   anchor,
-  viewport,
+  geometry: { viewport, getPositionAt },
   position,
-  getPositionAt,
   onMove,
   disabled,
 }: MotionOptions) {
   const drag = useRef<Drag>(null);
-  const [preview, setPreview] = useState<ChartPoint>();
+  const [preview, setPreview] = useState<WorksheetPoint>();
 
-  function pointAt(event: PointerEvent<HTMLButtonElement>, gesture: Drag): ChartPoint {
+  function pointAt(event: PointerEvent<HTMLButtonElement>, gesture: Drag): WorksheetPoint {
     return {
       x: clamp(gesture.origin.x + event.clientX - gesture.pointer.x, viewport.width - 42),
       y: clamp(gesture.origin.y + event.clientY - gesture.pointer.y, viewport.height - 24),

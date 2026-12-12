@@ -25,6 +25,26 @@ export interface SqliteDatabase {
   close(): void;
 }
 
+export function readOperation<Args extends unknown[], Result>(
+  database: SqliteDatabase,
+  query: (connection: SqliteConnection, ...args: Args) => Result,
+) {
+  return (...args: Args) => database.read((connection) => query(connection, ...args));
+}
+
+export function commitChange<T>(
+  database: SqliteDatabase,
+  onChanged: (() => void) | undefined,
+  write: (connection: SqliteConnection) => { result: T; changed: boolean },
+): T {
+  const { result, changed } = database.write(write);
+  if (changed) {
+    onChanged?.();
+  }
+
+  return result;
+}
+
 function rollback(connection: DatabaseSync, error: unknown): never {
   if (!connection.isTransaction) {
     throw error;

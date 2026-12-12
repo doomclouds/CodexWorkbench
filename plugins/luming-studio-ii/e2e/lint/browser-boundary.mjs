@@ -204,6 +204,7 @@ const scopedFixtureImports = new Map(
         "openWorkbookDropdown",
         "openWorkbookDropdownByKey",
         "pasteWorkbookMatrix",
+        "pressFormulaOnRefocus",
         "protocolHandbook",
         "readChartPickerOverlap",
         "readWorkbookControlPaint",

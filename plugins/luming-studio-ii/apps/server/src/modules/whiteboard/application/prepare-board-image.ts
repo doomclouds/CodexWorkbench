@@ -7,20 +7,18 @@ import {
   readSafeSvgImage,
   type Actor,
   type BoardEditDecision,
-  type BoardEditIdentity,
   type BoardEditReceipt,
   type BoardHeader,
   type SafeSvgImage,
 } from '../domain/index.js';
 import type { BoardEditRepository, BoardEditWriter } from '../ports/index.js';
-import { checkBoardEditBeforePreparation, runBoardEdit } from './run-board-edit.js';
+import {
+  checkBoardEditBeforePreparation,
+  runBoardEdit,
+  type BoardCommand,
+} from './run-board-edit.js';
 
 export type ValidateUploadedSvg = (svg: string) => Promise<boolean>;
-
-interface ImageCommand<Operation> extends BoardEditIdentity {
-  readonly operation: Operation;
-  readonly signature: string;
-}
 
 type ImageEditPlan<Operation> = (
   writer: BoardEditWriter,
@@ -77,7 +75,7 @@ export function createImageEdit(
 ) {
   return async function editImage<Operation extends { readonly content: Uint8Array }>(
     actor: Actor,
-    command: ImageCommand<Operation>,
+    command: BoardCommand<Operation>,
     plan: ImageEditPlan<Operation>,
   ): Promise<BoardEditReceipt> {
     const { operation, signature, boardId, commandId } = command;

@@ -30,15 +30,6 @@ export interface TextObjectProps {
   onRequestEdit?: () => void;
 }
 
-interface TextObjectEditorProps {
-  text: string;
-  label?: string;
-  singleLine?: boolean;
-  onTextChange: (text: string) => void;
-  onCommit?: (adjacent?: boolean) => void;
-  formatRequest?: InlineTextFormatRequest;
-}
-
 interface TextLinkDraft {
   readonly anchor: HTMLElement;
   readonly url: string;
@@ -51,7 +42,7 @@ function TextObjectEditor({
   onTextChange,
   onCommit,
   formatRequest,
-}: TextObjectEditorProps) {
+}: TextObjectProps & Required<Pick<TextObjectProps, 'onTextChange'>>) {
   const root = useRef<HTMLDivElement>(null);
   const editor = useRef<InlineTextEditorHandle>(null);
   const linkPanel = useRef<HTMLDivElement>(null);
@@ -164,25 +155,22 @@ function TextObjectEditor({
   );
 }
 
-export function TextObject({
-  text,
-  label,
-  editing,
-  singleLine,
-  readOnly,
-  color,
-  fontFamily,
-  fontSize,
-  align,
-  bold,
-  italic,
-  formatRequest,
-  onTextChange,
-  onCommit,
-  onRequestEdit,
-}: TextObjectProps) {
-  const activatable = !readOnly && Boolean(onRequestEdit);
+export function TextObject(props: TextObjectProps) {
+  const {
+    text,
+    editing,
+    readOnly,
+    color,
+    fontFamily,
+    fontSize,
+    align,
+    bold,
+    italic,
+    onTextChange,
+    onRequestEdit,
+  } = props;
   const showEditor = editing && !readOnly && onTextChange;
+  const activatable = !readOnly && !showEditor && Boolean(onRequestEdit);
 
   function requestEdit(event: MouseEvent<HTMLDivElement>) {
     const target = event.target;
@@ -211,19 +199,12 @@ export function TextObject({
         fontWeight: bold ? 700 : undefined,
         fontStyle: italic ? 'italic' : undefined,
       }}
-      onDoubleClick={activatable && !showEditor ? requestEdit : undefined}
-      onKeyDown={activatable && !showEditor ? handlePreviewKey : undefined}
-      tabIndex={activatable && !showEditor ? 0 : undefined}
+      onDoubleClick={activatable ? requestEdit : undefined}
+      onKeyDown={activatable ? handlePreviewKey : undefined}
+      tabIndex={activatable ? 0 : undefined}
     >
       {showEditor ? (
-        <TextObjectEditor
-          text={text}
-          label={label}
-          singleLine={singleLine}
-          formatRequest={formatRequest}
-          onTextChange={onTextChange}
-          onCommit={onCommit}
-        />
+        <TextObjectEditor {...props} onTextChange={onTextChange} />
       ) : (
         <RichText text={text} />
       )}

@@ -10,7 +10,7 @@ import {
 import { z } from 'zod';
 import { readDocumentSnapshot } from './document-tool.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import type { ModelToolOptions } from './model-tool.js';
+import { type ModelRequest } from './model-tool.js';
 import { readWorkbookContext } from './workbook-tool-context.js';
 
 const documentIdInput = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
@@ -112,11 +112,7 @@ function fencedCsv(csv: string) {
   return fence + 'csv\n' + csv + '\n' + fence;
 }
 
-async function workbookExcerpt(
-  block: ReferenceBlock,
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+async function workbookExcerpt(block: ReferenceBlock, client: ModelRequest) {
   if (block.source.kind !== 'workbook') {
     return '';
   }
@@ -124,11 +120,7 @@ async function workbookExcerpt(
   const { workbookId, sheetId, address, revision } = block.source;
   const heading = '**' + escapeMarkdown(block.label) + '** · ' + address + ' · r' + revision;
   try {
-    const context = await readWorkbookContext(
-      { workbookId, sheetId, address, revision },
-      options,
-      signal,
-    );
+    const context = await readWorkbookContext({ workbookId, sheetId, address, revision }, client);
 
     if (context.revision !== revision || context.workbookId !== workbookId) {
       throw new BridgeError('CONFLICT', '工作簿保存版次或 ID 与文档引用不匹配。');
@@ -139,7 +131,7 @@ async function workbookExcerpt(
     const limit = context.truncated ? '\n\n此摘录超出读取限制，请按工作簿版次缩小范围。' : '';
     return heading + '\n\n' + csv + limit;
   } catch (error) {
-    signal.throwIfAborted();
+    client.signal.throwIfAborted();
     if (error instanceof BridgeError) {
       return heading + '\n\n无法读取工作簿引用（' + error.code + '）。';
     }
@@ -154,11 +146,7 @@ function requireMarkdownBudget(markdown: string) {
   }
 }
 
-async function selectedMarkdown(
-  blocks: readonly DocumentBlock[],
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+async function selectedMarkdown(blocks: readonly DocumentBlock[], client: ModelRequest) {
   let markdown = documentMarkdown(blocks);
   requireMarkdownBudget(markdown);
   for (const block of blocks) {
@@ -166,7 +154,7 @@ async function selectedMarkdown(
       continue;
     }
 
-    const excerpt = await workbookExcerpt(block, options, signal);
+    const excerpt = await workbookExcerpt(block, client);
     if (excerpt) {
       markdown += '\n\n' + excerpt;
       requireMarkdownBudget(markdown);
@@ -188,20 +176,12 @@ export function hasDocumentSelection(input: Omit<DocumentContextInput, 'document
   ].some((part) => part !== undefined);
 }
 
-export async function readDocumentContext(
-  input: DocumentContextInput,
-  options: ModelToolOptions,
-  signal: AbortSignal,
-) {
+export async function readDocumentContext(input: DocumentContextInput, client: ModelRequest) {
   const { documentId, revision } = input;
-  const { metadata, content } = await readDocumentSnapshot(
-    { documentId, revision },
-    options,
-    signal,
-  );
+  const { metadata, content } = await readDocumentSnapshot({ documentId, revision }, client);
   const blocks = contextBlocks(content, input);
   const markdown = blocks
-    ? await selectedMarkdown(blocks, options, signal)
+    ? await selectedMarkdown(blocks, client)
     : outlineMarkdown(metadata.title, content.blocks);
   requireMarkdownBudget(markdown);
 

@@ -21,12 +21,12 @@ import { planContentEdit } from './edit-content.js';
 import { planGeometryEdit } from './edit-geometry.js';
 import { createImageEdit, type ValidateUploadedSvg } from './prepare-board-image.js';
 import { planBoardReverse, type BoardReverseSource } from './reverse-board-edit.js';
-import { readBoardEditReceipt, runBoardEdit } from './run-board-edit.js';
-
-interface BoardCommand<Operation> extends BoardEditIdentity {
-  readonly operation: Operation;
-  readonly signature: string;
-}
+import {
+  readBoardEditReceipt,
+  runBoardEdit,
+  type PlanBoardEdit,
+  type BoardCommand,
+} from './run-board-edit.js';
 
 export interface BoardEditorApplication {
   editGeometry(actor: Actor, command: BoardCommand<GeometryOperation>): BoardEditReceipt;
@@ -49,32 +49,35 @@ export function createBoardEditorApplication(
 ): BoardEditorApplication {
   const editImage = createImageEdit(repository, now, validateUploadedSvg);
 
+  function execute(
+    actor: Actor,
+    { boardId, commandId, signature }: BoardCommand<unknown>,
+    kind: 'geometry' | 'content',
+    plan: PlanBoardEdit,
+  ) {
+    return runBoardEdit(
+      repository,
+      actor,
+      { boardId, commandId },
+      { kind, signature, savedAtMillis: now() },
+      plan,
+      boardChanges,
+    );
+  }
+
   return {
-    editGeometry(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
-        actor,
-        { boardId, commandId },
-        { kind: 'geometry', signature, savedAtMillis: now() },
-        (writer, board) =>
-          operation.kind === 'paste'
-            ? pasteBoardObjects(writer, board, actor, operation, signature)
-            : planGeometryEdit(writer, board, operation),
-        boardChanges,
+    editGeometry(actor, command) {
+      const { operation, signature } = command;
+      return execute(actor, command, 'geometry', (writer, board) =>
+        operation.kind === 'paste'
+          ? pasteBoardObjects(writer, board, actor, operation, signature)
+          : planGeometryEdit(writer, board, operation),
       );
     },
-    editContent(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
-        actor,
-        { boardId, commandId },
-        {
-          kind: 'content',
-          signature,
-          savedAtMillis: now(),
-        },
-        (writer, board) => planContentEdit(writer, board, operation),
-        boardChanges,
+    editContent(actor, command) {
+      const { operation } = command;
+      return execute(actor, command, 'content', (writer, board) =>
+        planContentEdit(writer, board, operation),
       );
     },
     async attachImage(actor, command) {
@@ -82,14 +85,10 @@ export function createBoardEditorApplication(
 
       return publishBoardContentChange(receipt, boardChanges);
     },
-    attachVideo(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
-        actor,
-        { boardId, commandId },
-        { kind: 'content', signature, savedAtMillis: now() },
-        (writer, board) => planVideoEdit(writer, board, operation),
-        boardChanges,
+    attachVideo(actor, command) {
+      const { operation } = command;
+      return execute(actor, command, 'content', (writer, board) =>
+        planVideoEdit(writer, board, operation),
       );
     },
     async uploadDocumentImage(actor, command) {
@@ -107,14 +106,10 @@ export function createBoardEditorApplication(
         assetUrl: available ? archiveImageSource(boardId, assetId) : undefined,
       };
     },
-    reverseEdit(actor, { operation, signature, boardId, commandId }) {
-      return runBoardEdit(
-        repository,
-        actor,
-        { boardId, commandId },
-        { kind: 'geometry', signature, savedAtMillis: now() },
-        (writer, board) => planBoardReverse(writer, board, actor, operation),
-        boardChanges,
+    reverseEdit(actor, command) {
+      const { operation } = command;
+      return execute(actor, command, 'geometry', (writer, board) =>
+        planBoardReverse(writer, board, actor, operation),
       );
     },
     getEditReceipt: (actor, identity) => readBoardEditReceipt(repository, actor, identity),

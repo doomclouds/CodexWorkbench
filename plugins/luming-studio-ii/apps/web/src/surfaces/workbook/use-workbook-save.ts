@@ -16,7 +16,7 @@ type Pending = {
   readonly commandId: string;
   readonly baseline: bigint;
 };
-type SaveError = { readonly message: string; readonly conflict: boolean };
+export type SaveError = { readonly message: string; readonly conflict: boolean };
 
 export function isWorkbookConflict(error: unknown) {
   return (
@@ -64,12 +64,7 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
   const fingerprint = useRef('');
   const abort = useRef<AbortController | undefined>(undefined);
 
-  useEffect(
-    () => () => {
-      abort.current?.abort();
-    },
-    [],
-  );
+  useEffect(() => () => abort.current?.abort(), []);
 
   async function flush() {
     if (writing.current || blocked.current) {

@@ -10,7 +10,7 @@ import {
   writeBoardArchive,
   type StagedCurrentArchive,
 } from '../../platform/archives/index.js';
-import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
+import { readOperation, type SqliteConnection, type SqliteDatabase } from '../../platform/index.js';
 import {
   deleteBoardAsset,
   importBoardAsset,
@@ -219,14 +219,9 @@ export function createArchiveImportRepository(
       importCurrent(database, command, validate, onChanged, onBoardImported),
     getReceipt: (actorId, commandId) =>
       database.read((connection) => readReceipt(connection, actorId, commandId)?.receipt),
-    getAsset: (actorId, boardId, assetId, allowTrashedOwner) =>
-      database.read((connection) =>
-        readPublishedAsset(connection, actorId, boardId, assetId, allowTrashedOwner),
-      ),
-    isActiveBoardOwner: (actorId, boardId) =>
-      database.read((connection) => isActiveBoardOwner(connection, actorId, boardId)),
-    listBoardAssets: (actorId, boardId, cursor, limit) =>
-      database.read((connection) => listBoardAssets(connection, actorId, boardId, cursor, limit)),
+    getAsset: readOperation(database, readPublishedAsset),
+    isActiveBoardOwner: readOperation(database, isActiveBoardOwner),
+    listBoardAssets: readOperation(database, listBoardAssets),
     importBoardAsset: (actorId, boardId, assetId, signature, asset) =>
       database.write((connection) =>
         importBoardAsset(connection, actorId, boardId, assetId, signature, asset),

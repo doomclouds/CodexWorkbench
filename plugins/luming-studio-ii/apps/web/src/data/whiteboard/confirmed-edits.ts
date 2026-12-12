@@ -18,13 +18,11 @@ const existingOrder: readonly string[] = [];
 function coversChange(change: WhiteboardContentChange, metadata: readonly WhiteboardObject[]) {
   const changed = new Set(change.changedObjectIds);
   const removed = new Set(change.removedObjectIds);
-  const metadataIds = new Set(metadata.map(({ id }) => id));
-  const distinctChanges = changed.size === change.changedObjectIds.length;
-  const distinctMetadata = metadataIds.size === metadata.length;
-  const sameSize = metadataIds.size === changed.size;
-  const matching = metadata.every(({ id }) => changed.has(id) && !removed.has(id));
+  if (changed.size !== change.changedObjectIds.length || metadata.length !== changed.size) {
+    return false;
+  }
 
-  return distinctChanges && distinctMetadata && sameSize ? matching : false;
+  return metadata.every(({ id }) => changed.delete(id) && !removed.has(id));
 }
 
 export function mergeRoomContent(
@@ -83,19 +81,16 @@ export function projectBoardChanges(
     return { ...scene, objects: [...objects.values()] };
   }
 
-  const ordered = order.flatMap((id) => {
+  const ordered: WhiteboardObject[] = [];
+  for (const id of order) {
     const object = objects.get(id);
+    if (!object) {
+      return;
+    }
 
-    return object ? [object] : [];
-  });
-
-  if (
-    ordered.length !== objects.size ||
-    order.length !== objects.size ||
-    new Set(order).size !== order.length
-  ) {
-    return undefined;
+    ordered.push(object);
+    objects.delete(id);
   }
 
-  return { ...scene, objects: ordered };
+  return objects.size ? undefined : { ...scene, objects: ordered };
 }

@@ -1,12 +1,11 @@
 import { toJson } from '@bufbuild/protobuf';
 import { ValueSchema } from '@bufbuild/protobuf/wkt';
-import {
-  TextAlignment,
-  type DocumentBlock,
-  type ObjectPayload,
-  type TableCell,
-  type TableGrid,
-  type TodoSourceRef,
+import type {
+  DocumentBlock,
+  ObjectPayload,
+  TableCell,
+  TableGrid,
+  TodoSourceRef,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import {
   ObjectPayloadUnavailableReason,
@@ -14,15 +13,11 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import type { WhiteboardPayload, WhiteboardPayloadResult } from '../contracts.js';
 import { readPoint } from './scene.js';
-import { requireField } from './values.js';
+import { alignments, enumNames, requireField } from './values.js';
 
 type ResolveAssetUrl = (source: string) => string;
 
-const alignment = new Map<TextAlignment, string>([
-  [TextAlignment.LEFT, 'left'],
-  [TextAlignment.CENTER, 'center'],
-  [TextAlignment.RIGHT, 'right'],
-]);
+const alignment = enumNames(alignments);
 const unavailableReasons = new Map<ObjectPayloadUnavailableReason, string>([
   [ObjectPayloadUnavailableReason.NOT_FOUND, 'notFound'],
   [ObjectPayloadUnavailableReason.UNSUPPORTED_KIND, 'unsupportedKind'],
@@ -58,15 +53,7 @@ function readTodoSource(source: TodoSourceRef | undefined) {
 }
 
 function readCell({ value }: TableCell): string | number | boolean | null {
-  switch (value.case) {
-    case 'text':
-    case 'number':
-    case 'boolValue':
-      return value.value;
-    case 'nullValue':
-    case undefined:
-      return null;
-  }
+  return value.case === 'nullValue' ? null : (value.value ?? null);
 }
 
 function readGrid(grid: TableGrid | undefined) {

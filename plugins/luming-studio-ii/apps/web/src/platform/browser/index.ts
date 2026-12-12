@@ -26,12 +26,7 @@ export { prepareBoardImage } from './board-image.js';
 export { prepareBoardVideo } from './board-video.js';
 export { prepareSvgPreview } from './svg-previews.js';
 export { renderBrowserVectorExport } from './board-vector.js';
-export {
-  boardRoomClock,
-  observeBoardRoomVisibility,
-  subscribeGuestRoomEvents,
-  subscribeRoomEvents,
-} from './room-events.js';
+export { boardRoomClock, observeBoardRoomVisibility } from './room-events.js';
 export { createRoomStreamTransport } from './room-stream.js';
 
 type LibraryLayout = 'grid' | 'list';

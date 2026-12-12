@@ -12,12 +12,8 @@ import type {
 import { readSafeSvgImage, validateSvgSource } from '../domain/index.js';
 import type { WhiteboardReader, WhiteboardRepository } from '../ports/index.js';
 import { publishBoardContentChange, type BoardChangePublication } from './board-content-changes.js';
-import {
-  payloadResult,
-  requireAccess,
-  requireBoardContentAccess,
-  WhiteboardAccessError,
-} from './board-read.js';
+import { payloadResult, requireAccess, currentBoard } from './board-read.js';
+import { byObjectId } from './object-index.js';
 import { executeBoardExport } from './export-board.js';
 import { renderExportPng, type SvgPngRenderer } from './export-png.js';
 import { executeMove } from './move-objects.js';
@@ -53,12 +49,8 @@ export type {
 } from '../domain/index.js';
 export type { BoardCreationAttachment } from '../domain/index.js';
 export type {
-  Actor,
-  Appearance,
-  BoardAccess,
   BoardEditReceipt,
   BoardEditRejection,
-  BoardHeader,
   BoardObject,
   BoardScene,
   BoardVersionSummary,
@@ -81,12 +73,7 @@ export type {
   VideoOperation,
   JsonObject,
   JsonValue,
-  MoveApplied,
   MoveCommand,
-  MoveConflict,
-  MoveDelta,
-  MoveOutcome,
-  MoveRejected,
   MoveRejectionReason,
   MoveTarget,
   PayloadRecord,
@@ -100,18 +87,12 @@ export { createBoardEditorApplication, type BoardEditorApplication } from './boa
 export {
   createBoardHistoryApplication,
   type BoardHistoryApplication,
-  type BoardHistoryPage,
   type BoardVersionExportResult,
   type RestoreBoardVersionCommand,
 } from './board-history.js';
 export { WhiteboardAccessError } from './board-read.js';
 export { isSvgPreviewEdge, svgPreviewEdges } from './svg-previews.js';
-export type {
-  SvgPreview,
-  SvgPreviewCache,
-  SvgPreviewPage,
-  SvgPreviewTarget,
-} from './svg-previews.js';
+export type { SvgPreviewTarget } from './svg-previews.js';
 
 export function isWhiteboardSvgSource(source: string): boolean {
   return validateSvgSource(source).kind === 'updated';
@@ -171,7 +152,7 @@ function readPayloadResults(
   }
 
   const payloads = reader.getPayloads(boardId, [...new Set(objectIds)]);
-  const byId = new Map(payloads.map((payload) => [payload.objectId, payload]));
+  const byId = byObjectId(payloads);
 
   return objectIds.map((id) => payloadResult(id, byId.get(id)));
 }
@@ -212,25 +193,15 @@ export function createWhiteboardApplication(
   { boardChanges, renderPng, exportArchive, svgPreviewCache }: WhiteboardApplicationOptions = {},
 ): WhiteboardApplication {
   function exportBoard(actor: Actor, command: ExportRenderCommand) {
-    return executeBoardExport(repository, actor, command, requireAccess, (reader) => {
-      const board = reader.getBoard(command.boardId);
-      if (!board) {
-        throw new WhiteboardAccessError();
-      }
-
-      return board;
-    });
+    return executeBoardExport(repository, actor, command);
   }
 
   return {
     ...(svgPreviewCache && { getSvgPreviews: createSvgPreviewReader(repository, svgPreviewCache) }),
     getBoardScene(actor, boardId, allowTrashedOwner = false) {
       return repository.read((reader) => {
-        const access = requireBoardContentAccess(reader, actor, boardId, allowTrashedOwner);
-        const board = reader.getBoard(boardId);
-        if (!board) {
-          throw new WhiteboardAccessError();
-        }
+        const access = requireAccess(reader, actor, boardId, allowTrashedOwner);
+        const board = currentBoard(reader, boardId);
 
         return {
           board,
@@ -242,13 +213,13 @@ export function createWhiteboardApplication(
     },
     getObjectPayloads(actor, boardId, objectIds, allowTrashedOwner = false) {
       return repository.read((reader) => {
-        requireBoardContentAccess(reader, actor, boardId, allowTrashedOwner);
+        requireAccess(reader, actor, boardId, allowTrashedOwner);
         return readPayloadResults(reader, boardId, objectIds);
       });
     },
     getObjectPayloadPage(actor, boardId, objectIds, maximumBytes, allowTrashedOwner = false) {
       return repository.read((reader) => {
-        requireBoardContentAccess(reader, actor, boardId, allowTrashedOwner);
+        requireAccess(reader, actor, boardId, allowTrashedOwner);
         const size = payloadPageSize(reader, boardId, objectIds, maximumBytes);
 
         return {

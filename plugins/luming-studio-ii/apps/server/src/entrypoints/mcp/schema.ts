@@ -91,4 +91,3 @@ export const bridgeSchema = z.discriminatedUnion('action', [
 ]);
 
 export type BridgeInput = z.infer<typeof bridgeSchema>;
-export type OpenInput = z.infer<typeof openSchema>;

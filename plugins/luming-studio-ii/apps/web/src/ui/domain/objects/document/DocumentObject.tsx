@@ -4,14 +4,11 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
-  useRef,
   useState,
 } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, ScrollRegion, StatusText } from '../../../base/index.js';
-import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentObjectProps } from './contracts.js';
 import { plainDocumentInput, useDocumentAnnotations } from './document-annotations.js';
 import {
@@ -34,88 +31,68 @@ import { untitledDocument } from './model.js';
 import { useDocumentDraft } from './useDocumentDraft.js';
 import { useDocumentPan } from './useDocumentPan.js';
 import { useDocumentView } from './useDocumentView.js';
-import { useDocumentViewport } from './useDocumentViewport.js';
+import { nativeControl, useDocumentViewport } from './useDocumentViewport.js';
 import './document-object.css';
 
-const nativeControl = 'button,input,textarea,select,a[href],[contenteditable]';
 const vendorMenu =
   '.bn-suggestion-menu,[role="menu"],[role="listbox"],.bn-container [role="dialog"]';
-const readingBackground = '#fffdf9';
-const readingInk = '#2c2622';
+const paperColors = {
+  light: { fill: '#fffdf9', ink: '#2c2622' },
+  dark: { fill: '#2d2621', ink: '#f6eee8' },
+};
 
-function workspaceSurface(surface: CSSProperties, reading: boolean): CSSProperties {
-  if (!reading) {
-    return surface;
-  }
-
-  return {
-    ...surface,
-    backgroundColor: 'var(--studio-ui-canvas, Canvas)',
-    color: 'var(--board-chrome-text, CanvasText)',
-    colorScheme: undefined,
-  };
-}
-
-function panelPresentation(
-  paper: DocumentObjectProps['paper'],
-  canvas: DocumentObjectProps['canvas'],
+function usePanelPresentation(
+  {
+    paper,
+    canvas,
+    focusedReading,
+  }: Pick<DocumentObjectProps, 'paper' | 'canvas' | 'focusedReading'>,
   expanded: boolean,
-  canvasLayout?: ReturnType<typeof documentLayout>,
 ) {
+  const canvasLayout = useContext(CanvasDocumentLayout);
   const scheme = paper?.scheme ?? 'light';
-  const backgroundColor = paper?.fill ?? (scheme === 'dark' ? '#2d2621' : readingBackground);
-  const color = paper?.ink ?? (scheme === 'dark' ? '#f6eee8' : readingInk);
+  const defaults = scheme === 'dark' ? paperColors.dark : paperColors.light;
+  const backgroundColor = paper?.fill ?? defaults.fill;
+  const color = paper?.ink ?? defaults.ink;
   const inline = expanded ? undefined : canvas;
   const layout = expanded ? undefined : (canvasLayout ?? (inline && documentLayout(inline)));
   const shell = { backgroundColor, color, colorScheme: scheme };
   const headingStyle = inline && documentHeadingStyle(inline.zoom);
-  const surface = {
-    ...shell,
-    backgroundColor: paper?.backdrop ?? backgroundColor,
+  const style = {
+    backgroundColor: focusedReading
+      ? 'var(--studio-ui-canvas, Canvas)'
+      : (paper?.backdrop ?? backgroundColor),
+    color: focusedReading ? 'var(--board-chrome-text, CanvasText)' : color,
+    colorScheme: focusedReading ? undefined : scheme,
     '--studio-document-paper': backgroundColor,
     '--document-reading-shadow': documentReadingShadow(inline?.zoom),
   } as CSSProperties;
+  const surface = {
+    inlineCanvas: layout !== undefined,
+    className: 'studio-document-surface',
+    'data-document-layout': layout,
+    'data-document-focused-reading': focusedReading || undefined,
+    'data-paper-scheme': scheme,
+    style,
+  };
 
-  return { layout, shell, surface, headingStyle };
+  return { shell, surface, headingStyle };
 }
 
-export function DocumentContentUnavailable({
-  title,
-  paper,
-  canvas,
-  focusedReading = false,
-}: Pick<DocumentObjectProps, 'paper' | 'canvas' | 'focusedReading'> & {
-  readonly title: string;
-}) {
-  const canvasLayout = useContext(CanvasDocumentLayout);
-  const { layout, shell, surface, headingStyle } = panelPresentation(
-    paper,
-    canvas,
-    focusedReading,
-    canvasLayout,
-  );
-  const label = title.trim() || untitledDocument;
+export function DocumentContentUnavailable(
+  props: Pick<DocumentObjectProps, 'paper' | 'focusedReading'> & { readonly title: string },
+) {
+  const { focusedReading = false } = props;
+  const { shell, surface } = usePanelPresentation(props, focusedReading);
+  const label = props.title.trim() || untitledDocument;
 
   return (
-    <DocumentViewportSurface
-      inlineCanvas={layout !== undefined}
-      className="studio-document-surface"
-      data-document-layout={layout}
-      data-document-focused-reading={focusedReading || undefined}
-      data-document-content-unavailable=""
-      data-paper-scheme={shell.colorScheme}
-      style={workspaceSurface(surface, focusedReading)}
-    >
+    <DocumentViewportSurface {...surface} data-document-content-unavailable="">
       <DocumentViewportHeading
-        inlineCanvas={layout !== undefined}
+        inlineCanvas={surface.inlineCanvas}
         className={focusedReading ? 'studio-document-focused-heading' : 'studio-document-top'}
-        style={headingStyle}
       >
-        <DocumentCanvasHeading
-          visible={layout !== undefined || focusedReading}
-          moveHandle={false}
-          locked
-        />
+        <DocumentCanvasHeading visible={surface.inlineCanvas || focusedReading} />
         <h3 className="studio-document-title" title={label}>
           {label}
         </h3>
@@ -133,8 +110,8 @@ function DocumentCanvasHeading({
   locked,
 }: {
   readonly visible: boolean;
-  readonly moveHandle: boolean;
-  readonly locked: boolean;
+  readonly moveHandle?: boolean;
+  readonly locked?: boolean;
 }) {
   if (!visible) {
     return null;
@@ -185,36 +162,27 @@ function blockTarget(target: EventTarget | null) {
   }
 }
 
-export function DocumentObject({
-  value,
-  interactive = true,
-  readOnly = false,
-  theme = 'light',
-  paper,
-  canvas,
-  focusedReading = false,
-  annotationActive,
-  nativeBlockRequest,
-  expandControl,
-  locked = false,
-  onOpenPresentation,
-  onClosePresentation,
-  editRequest,
-  onChange,
-  onDraftChange,
-  onCommit,
-  onActivity,
-  onExport,
-  onAnnotate,
-  resolveImage,
-  uploadImage,
-}: DocumentObjectProps) {
+export function DocumentObject(props: DocumentObjectProps) {
+  const {
+    interactive = true,
+    readOnly = false,
+    theme = 'light',
+    focusedReading = false,
+    annotationActive,
+    nativeBlockRequest,
+    expandControl,
+    locked = false,
+    onOpenPresentation,
+    onClosePresentation,
+    onActivity,
+    onExport,
+    resolveImage,
+    uploadImage,
+  } = props;
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   const [composing, setComposing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
-  const canvasLayout = useContext(CanvasDocumentLayout);
-  const searchField = useRef<SearchFieldHandle>(null);
   const writesPaused = [readOnly, annotationActive].some(Boolean);
   const {
     view,
@@ -223,22 +191,8 @@ export function DocumentObject({
     standalone,
     editor: DocumentEditor,
     editorState,
-  } = useDocumentView({
-    focused: focusedReading,
-    readOnly,
-    composing,
-    editRequest,
-    annotationActive,
-    onOpen: onOpenPresentation,
-  });
-  const draft = useDocumentDraft({
-    value,
-    readOnly: writesPaused,
-    composing,
-    onCommit,
-    onChange,
-    onDraftChange,
-  });
+  } = useDocumentView(props, composing);
+  const draft = useDocumentDraft({ ...props, readOnly: writesPaused, composing });
   const { dirty, saving } = draft;
   const viewport = useDocumentViewport(
     phase,
@@ -251,38 +205,23 @@ export function DocumentObject({
   const {
     scroll,
     body: paperNode,
-    attachPaper,
-    currentId,
+    searchField,
     handleScroll,
+    attachPaper,
     captureSelection,
-    readSelection,
+    matchingIds,
+    currentId,
   } = viewport;
   const pan = useDocumentPan(phase, paperNode, scroll);
   const expanded = phase !== 'inline';
   const editing = phase === 'edit';
-  const matchingIds = useMemo(
-    () => new Set(viewport.matches.map((block) => block.id)),
-    [viewport.matches],
-  );
-  const { layout, shell, surface, headingStyle } = panelPresentation(
-    paper,
-    canvas,
-    expanded,
-    canvasLayout,
-  );
+  const { shell, surface, headingStyle } = usePanelPresentation(props, expanded);
+  const showIcons = surface.inlineCanvas || focusedReading;
   const observe = useEffectEvent(() => {
     onActivity?.({ mode: phase, dirty, saving, composing });
   });
   const focusReader = (focusedReading || interactive) && !editing;
-  const annotation = useDocumentAnnotations({
-    active: annotationActive,
-    editing,
-    interactive,
-    focused: focusedReading,
-    onAnnotate,
-    readSelection,
-    noteForBlock: viewport.noteForBlock,
-  });
+  const annotation = useDocumentAnnotations(props, viewport, editing);
 
   useEffect(() => observe(), [phase, dirty, saving, composing]);
   useLayoutEffect(() => {
@@ -300,13 +239,6 @@ export function DocumentObject({
   function openEditor(focusBlockId?: string) {
     if (!writesPaused && !editorState) {
       setView({ mode: 'edit', focusBlockId: focusBlockId ?? viewport.firstVisibleBlock() });
-    }
-  }
-
-  function annotate() {
-    const note = readSelection();
-    if (note) {
-      onAnnotate?.(note);
     }
   }
 
@@ -352,11 +284,7 @@ export function DocumentObject({
       setView({ mode: 'read' });
       return;
     }
-    if (composing) {
-      return;
-    }
-
-    switchMode('read').catch(draft.reportFailure);
+    handleRead();
   }
 
   function handleDoubleClick(event: MouseEvent<HTMLDivElement>) {
@@ -376,8 +304,12 @@ export function DocumentObject({
     openEditor(blockTarget(target));
   }
 
-  function handleEscape(event: KeyboardEvent<HTMLDivElement>) {
-    const composingNow = composing || event.nativeEvent.isComposing || event.key === 'Process';
+  function handleKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Escape') {
+      return;
+    }
+
+    const composingNow = composing || event.nativeEvent.isComposing;
     if (composingNow || event.repeat) {
       return;
     }
@@ -397,12 +329,6 @@ export function DocumentObject({
       setComparing(false);
     } else {
       handleRead();
-    }
-  }
-
-  function handleKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      handleEscape(event);
     }
   }
 
@@ -481,7 +407,7 @@ export function DocumentObject({
       <DocumentToolbar
         mode={phase}
         editorState={editorState}
-        iconOnly={layout !== undefined || focusedReading}
+        iconOnly={showIcons}
         expandControl={expandControl}
         readOnly={readOnly}
         annotationActive={annotationActive}
@@ -494,7 +420,7 @@ export function DocumentObject({
         onExport={onExport}
         onToggleExport={() => setExportOpen((current) => !current)}
         onCloseExport={() => setExportOpen(false)}
-        onAnnotate={onAnnotate ? annotate : undefined}
+        onAnnotate={annotation.onAnnotate}
         canAnnotate={viewport.canAnnotate}
         onCompare={() => setComparing(true)}
       />
@@ -537,14 +463,9 @@ export function DocumentObject({
   );
   const body = (
     <DocumentViewportSurface
-      inlineCanvas={layout !== undefined}
-      className="studio-document-surface"
+      {...surface}
       data-document-view={phase}
-      data-document-layout={layout}
-      data-document-focused-reading={focusedReading || undefined}
       data-canvas-native={annotation.useNativeSurface ? '' : undefined}
-      data-paper-scheme={shell.colorScheme}
-      style={workspaceSurface(surface, focusedReading)}
       onKeyDownCapture={handleKeyDownCapture}
       onKeyDown={handleKeyDown}
       onKeyUp={pan.handleKeyUp}
@@ -559,15 +480,14 @@ export function DocumentObject({
         onBack={onClosePresentation ? handleBack : undefined}
         closingDisabled={composing}
         viewport={viewport}
-        searchField={searchField}
         expanded={expanded}
         interactive={annotation.allowReadBody}
         headingStyle={headingStyle}
         heading={
           <>
             <DocumentCanvasHeading
-              visible={layout !== undefined || focusedReading}
-              moveHandle={layout !== undefined}
+              visible={showIcons}
+              moveHandle={surface.inlineCanvas}
               locked={locked || writesPaused}
             />
             <DocumentTitle

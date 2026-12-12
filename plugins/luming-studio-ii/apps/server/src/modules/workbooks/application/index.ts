@@ -1,11 +1,5 @@
 import {
   WorkbookError,
-  type WorkbookBatchEdit as BatchEdit,
-  type WorkbookCell as Cell,
-  type WorkbookChart as Chart,
-  type WorkbookChartPatch as ChartPatch,
-  type WorkbookRangeFormat as RangeFormat,
-  type WorkbookScalar as Scalar,
   createSheets,
   findWorkbookCells,
   recalculateWorkbook,
@@ -13,26 +7,28 @@ import {
   validWorkbookFindRange,
   workbookFindDefaultRange,
   workbookText,
-  type WorkbookChange as ContentChange,
-  type WorkbookEntryChange as EntryChange,
+  type WorkbookChange,
+  type WorkbookEntryChange,
   type WorkbookFindInput,
-  type WorkbookFindRange,
+  type WorkbookRange,
+  type WorkbookNote,
   type WorkbookInputSheet,
   type WorkbookRow,
   type WorkbookSnapshot,
 } from '../domain/index.js';
 import type { WorkbookRepository } from '../ports/index.js';
 
-export type WorkbookCell = Cell;
-export type WorkbookBatchEdit = BatchEdit;
-export type WorkbookChart = Chart;
-export type WorkbookChartPatch = ChartPatch;
-export type WorkbookRangeFormat = RangeFormat;
-export type WorkbookScalar = Scalar;
-export type WorkbookChange = ContentChange;
-export type WorkbookEntryChange = EntryChange;
-
-export type { WorkbookNote } from '../domain/index.js';
+export type {
+  WorkbookCell,
+  WorkbookBatchEdit,
+  WorkbookChart,
+  WorkbookChartPatch,
+  WorkbookRangeFormat,
+  WorkbookScalar,
+  WorkbookChange,
+  WorkbookEntryChange,
+  WorkbookNote,
+} from '../domain/index.js';
 
 export function isWorkbookError(error: unknown): error is WorkbookError {
   return error instanceof WorkbookError;
@@ -84,20 +80,13 @@ interface WorkbookServices {
   readonly exportHtml: (workbook: WorkbookSnapshot) => Uint8Array;
 }
 
-interface NoteInput {
-  readonly workbookId: string;
-  readonly sheetId: string;
+interface NoteInput extends Omit<WorkbookNote, 'noteId' | 'revision' | 'createdAtMillis'> {
   readonly revision?: bigint | undefined;
-  readonly range?: WorkbookFindRange | undefined;
-  readonly ranges: readonly WorkbookFindRange[];
-  readonly text: string;
+  readonly range?: WorkbookRange | undefined;
   readonly commandId: string;
 }
 
-interface NoteIdentity {
-  readonly workbookId: string;
-  readonly noteId: string;
-}
+type NoteIdentity = Pick<WorkbookNote, 'workbookId' | 'noteId'>;
 
 interface NoteListInput {
   readonly workbookId: string;
@@ -291,7 +280,7 @@ function exportFileName(title: string, format: 'xlsx' | 'html') {
   return (safeName.slice(0, 60).replace(/\p{Cs}/gu, '') || '工作簿') + '.' + format;
 }
 
-function normalizeNoteRange(range: WorkbookFindRange | undefined): WorkbookFindRange {
+function normalizeNoteRange(range: WorkbookRange | undefined): WorkbookRange {
   if (!range || !validWorkbookFindRange(range)) {
     throw new WorkbookError('invalid', '请选择工作表内的有效单元格区域。');
   }

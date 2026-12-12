@@ -2,24 +2,18 @@ import { WorkbookError } from './error.js';
 import {
   maxWorkbookColumns,
   maxWorkbookRows,
+  type WorkbookRange,
   type WorkbookCell,
   type WorkbookSheet,
 } from './model.js';
 
 export type WorkbookFindMatchIn = 'value' | 'formula' | 'both';
 
-export interface WorkbookFindRange {
-  readonly startRow: number;
-  readonly endRow: number;
-  readonly startColumn: number;
-  readonly endColumn: number;
-}
-
 export interface WorkbookFindInput {
   readonly workbookId: string;
   readonly sheetId?: string | undefined;
   readonly revision?: bigint | undefined;
-  readonly range?: WorkbookFindRange | undefined;
+  readonly range?: WorkbookRange | undefined;
   readonly query: string;
   readonly matchIn: WorkbookFindMatchIn;
   readonly matchCase: boolean;
@@ -27,13 +21,8 @@ export interface WorkbookFindInput {
   readonly cursor: string;
 }
 
-interface Search {
-  readonly sheetId?: string | undefined;
-  readonly range: WorkbookFindRange;
-  readonly query: string;
-  readonly matchIn: WorkbookFindMatchIn;
-  readonly matchCase: boolean;
-  readonly pageSize: number;
+interface Search extends Omit<WorkbookFindInput, 'workbookId' | 'revision' | 'cursor'> {
+  readonly range: WorkbookRange;
   readonly offset: number;
 }
 export interface CellMatch {
@@ -70,7 +59,7 @@ function validIndex(value: number, limit: number) {
   return Number.isInteger(value) && value >= 0 && value <= limit;
 }
 
-export function validWorkbookFindRange(range: WorkbookFindRange) {
+export function validWorkbookFindRange(range: WorkbookRange) {
   const { startRow, endRow, startColumn, endColumn } = range;
   const row = validIndex(startRow, endRow) && validIndex(endRow, maxWorkbookRows);
   const column =

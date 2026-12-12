@@ -22,8 +22,8 @@ import {
   type WorkbookScalar,
 } from '../../modules/workbooks/application/index.js';
 import { HttpRequestError } from './request.js';
-import { readEntryChange } from './work-entry.js';
-import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
+import { readEntryChange, workRoutes } from './work-entry.js';
+import { asyncUnaryRoute, type RouteEntry } from './unary-route.js';
 import { decodeWorkbookBatchEdit } from './workbook-batch.js';
 
 const methods = WorkbookService.method;
@@ -33,32 +33,9 @@ export const workbookUpdatePath =
   '/' + WorkbookService.typeName + '/' + methods.updateWorkbook.name;
 export const workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
 
-const errorStatus = {
-  forbidden: 403,
-  invalid: 400,
-  notFound: 404,
-  folderNotFound: 404,
-  versionConflict: 409,
-  commandConflict: 409,
-  invalidLifecycle: 409,
-  tooLarge: 413,
-} as const;
-
-function handleError(error: unknown): never {
-  if (isWorkbookError(error)) {
-    throw new HttpRequestError(errorStatus[error.reason], error.message, { cause: error });
-  }
-
-  throw error;
-}
-
-function reply<T>(work: () => T): T {
-  try {
-    return work();
-  } catch (error) {
-    return handleError(error);
-  }
-}
+const { route, fail } = workRoutes((error) =>
+  isWorkbookError(error) ? [error.reason, error.message] : undefined,
+);
 
 function encodeNote({ ranges, ...note }: WorkbookNote) {
   return { ...note, range: ranges[0], ranges: [...ranges] };
@@ -236,65 +213,59 @@ function decodeEntryChange(operation: ManageWorkbookRequest['operation']): Workb
 
 export function createWorkbookRoutes(application: WorkbookApplication): RouteEntry[] {
   return [
-    unaryRoute(methods.createWorkbookNote, (actor, input) => ({
-      note: encodeNote(reply(() => application.createNote(actor, input))),
+    route(methods.createWorkbookNote, (actor, input) => ({
+      note: encodeNote(application.createNote(actor, input)),
     })),
-    unaryRoute(methods.getWorkbookNote, (actor, input) => ({
-      note: encodeNote(reply(() => application.getNote(actor, input))),
+    route(methods.getWorkbookNote, (actor, input) => ({
+      note: encodeNote(application.getNote(actor, input)),
     })),
-    unaryRoute(methods.listWorkbookNotes, (actor, input) => {
-      const { notes, nextOffset } = reply(() => application.listNotes(actor, input));
+    route(methods.listWorkbookNotes, (actor, input) => {
+      const { notes, nextOffset } = application.listNotes(actor, input);
       return { notes: notes.map(encodeNote), nextOffset };
     }),
-    unaryRoute(methods.deleteWorkbookNote, (actor, input) =>
-      reply(() => application.deleteNote(actor, input)),
-    ),
-    unaryRoute(methods.createWorkbook, (actor, input) => ({
+    route(methods.deleteWorkbookNote, (actor, input) => application.deleteNote(actor, input)),
+    route(methods.createWorkbook, (actor, input) => ({
       workbook: toMetadata(
-        reply(() => application.create(actor, { ...input, sheets: input.sheets.map(decodeSheet) })),
+        application.create(actor, { ...input, sheets: input.sheets.map(decodeSheet) }),
       ),
     })),
-    unaryRoute(methods.getWorkbook, (actor, input) => ({
+    route(methods.getWorkbook, (actor, input) => ({
       workbook: toMetadata(
-        reply(() => application.get(actor, input.workbookId, input.revision)),
+        application.get(actor, input.workbookId, input.revision),
         input.includePresentation,
       ),
     })),
-    unaryRoute(methods.listWorkbookRevisions, (actor, input) => {
-      const page = reply(() => application.listRevisions(actor, input));
+    route(methods.listWorkbookRevisions, (actor, input) => {
+      const page = application.listRevisions(actor, input);
       return { ...page, revisions: [...page.revisions] };
     }),
-    unaryRoute(methods.readWorkbookRange, (actor, input) => {
-      const range = reply(() => application.readRange(actor, input));
+    route(methods.readWorkbookRange, (actor, input) => {
+      const range = application.readRange(actor, input);
       return {
         ...range,
         rows: range.rows.map(({ rowId, values }) => ({ rowId, values: values.map(encodeCell) })),
       };
     }),
-    unaryRoute(methods.findWorkbookCells, (actor, input) => {
-      const found = reply(() =>
-        application.find(actor, {
-          ...input,
-          matchIn: decodeFindMatch(input.matchIn),
-        }),
-      );
+    route(methods.findWorkbookCells, (actor, input) => {
+      const found = application.find(actor, {
+        ...input,
+        matchIn: decodeFindMatch(input.matchIn),
+      });
 
       return {
         ...found,
         matches: found.matches.map((item) => ({ ...item, cell: encodeCell(item.cell) })),
       };
     }),
-    unaryRoute(methods.updateWorkbook, (actor, input) => ({
+    route(methods.updateWorkbook, (actor, input) => ({
       workbook: toMetadata(
-        reply(() => application.update(actor, { ...input, change: decodeChange(input.operation) })),
+        application.update(actor, { ...input, change: decodeChange(input.operation) }),
         input.includePresentation,
       ),
     })),
-    unaryRoute(methods.manageWorkbook, (actor, input) => ({
+    route(methods.manageWorkbook, (actor, input) => ({
       workbook: toMetadata(
-        reply(() =>
-          application.manage(actor, { ...input, change: decodeEntryChange(input.operation) }),
-        ),
+        application.manage(actor, { ...input, change: decodeEntryChange(input.operation) }),
       ),
     })),
     asyncUnaryRoute(methods.exportWorkbook, (actor, { workbookId, revision, format }) => {
@@ -310,7 +281,7 @@ export function createWorkbookRoutes(application: WorkbookApplication): RouteEnt
 
       return application
         .export(actor, workbookId, revision, format === WorkbookExportFormat.HTML ? 'html' : 'xlsx')
-        .catch(handleError);
+        .catch(fail);
     }),
   ];
 }

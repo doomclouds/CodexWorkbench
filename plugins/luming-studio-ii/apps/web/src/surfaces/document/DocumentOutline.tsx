@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { DocumentBlock } from '../../data/documents/index.js';
 
 type Heading = Extract<DocumentBlock, { readonly kind: 'heading' }>;
@@ -15,14 +15,6 @@ interface OutlineProps {
   readonly onSelect: (id: string) => void;
 }
 
-interface OutlineBranchProps {
-  readonly items: readonly OutlineItem[];
-  readonly active: string | undefined;
-  readonly collapsed: ReadonlySet<string>;
-  readonly onSelect: (id: string) => void;
-  readonly onToggle: (id: string) => void;
-}
-
 function createOutline(headings: readonly Heading[]) {
   const roots: OutlineItem[] = [];
   const stack: OutlineItem[] = [];
@@ -36,55 +28,6 @@ function createOutline(headings: readonly Heading[]) {
   }
 
   return roots;
-}
-
-function OutlineBranch({ items, active, collapsed, onSelect, onToggle }: OutlineBranchProps) {
-  return (
-    <ul className="document-outline__tree">
-      {items.map(({ heading, children }) => {
-        const expanded = !collapsed.has(heading.id);
-        const name = heading.text || '未命名标题';
-        const Icon = expanded ? ChevronDown : ChevronRight;
-        return (
-          <li key={heading.id}>
-            <div className="document-outline__row">
-              {children.length ? (
-                <button
-                  className="document-outline__node"
-                  type="button"
-                  aria-label={(expanded ? '收起 ' : '展开 ') + name}
-                  aria-expanded={expanded}
-                  onClick={() => onToggle(heading.id)}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                </button>
-              ) : (
-                <span className="document-outline__node" />
-              )}
-              <button
-                className="document-outline__title"
-                type="button"
-                title={name}
-                aria-current={active === heading.id ? 'location' : undefined}
-                onClick={() => onSelect(heading.id)}
-              >
-                {name}
-              </button>
-            </div>
-            {children.length > 0 && expanded && (
-              <OutlineBranch
-                items={children}
-                active={active}
-                collapsed={collapsed}
-                onSelect={onSelect}
-                onToggle={onToggle}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 export function DocumentOutline({ headings, active, onSelect }: OutlineProps) {
@@ -104,6 +47,47 @@ export function DocumentOutline({ headings, active, onSelect }: OutlineProps) {
     });
   }
 
+  function renderBranch(items: readonly OutlineItem[]): ReactNode {
+    return (
+      <ul className="document-outline__tree">
+        {items.map(({ heading, children }) => {
+          const expanded = !collapsed.has(heading.id);
+          const name = heading.text || '未命名标题';
+          const Icon = expanded ? ChevronDown : ChevronRight;
+          return (
+            <li key={heading.id}>
+              <div className="document-outline__row">
+                {children.length ? (
+                  <button
+                    className="document-outline__node"
+                    type="button"
+                    aria-label={(expanded ? '收起 ' : '展开 ') + name}
+                    aria-expanded={expanded}
+                    onClick={() => toggle(heading.id)}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span className="document-outline__node" />
+                )}
+                <button
+                  className="document-outline__title"
+                  type="button"
+                  title={name}
+                  aria-current={active === heading.id ? 'location' : undefined}
+                  onClick={() => onSelect(heading.id)}
+                >
+                  {name}
+                </button>
+              </div>
+              {children.length > 0 && expanded && renderBranch(children)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <nav className="document-outline" aria-label="文档目录" data-collapsed={!open}>
       <div className="document-outline__heading">
@@ -121,13 +105,7 @@ export function DocumentOutline({ headings, active, onSelect }: OutlineProps) {
       </div>
       {open &&
         (headings.length ? (
-          <OutlineBranch
-            items={createOutline(headings)}
-            active={active}
-            collapsed={collapsed}
-            onSelect={onSelect}
-            onToggle={toggle}
-          />
+          renderBranch(createOutline(headings))
         ) : (
           <p className="document-outline__empty">添加标题后，目录会在这里显示。</p>
         ))}

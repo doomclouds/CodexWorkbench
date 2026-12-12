@@ -7,7 +7,6 @@ import type {
 } from '../domain/index.js';
 
 export type {
-  ArchiveImportOutcome,
   ArchiveImportReceipt,
   ArchiveImportRejectionReason,
   BoardAssetImport,

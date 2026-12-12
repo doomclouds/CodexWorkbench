@@ -12,10 +12,6 @@ import {
 } from './table-model.js';
 import type { CellAddress, TableDraft, TableModel } from './table-model.js';
 
-interface CommitTarget {
-  readonly cell: CellAddress | null;
-}
-
 const autoSaveWait = 250;
 const autoSaveMaximumWait = 1000;
 const noActivity = { editing: false, dirty: false, saving: false, resizing: false };
@@ -44,8 +40,8 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
   const draftRef = useRef(draft);
   const propsRef = useRef(props);
   const receiptRef = useRef<TableObjectValue | null>(null);
-  const inFlight = useRef<TableDraft | null>(null);
-  const queued = useRef<CommitTarget | null>(null);
+  const inFlight = useRef(false);
+  const queued = useRef<CellAddress | null | undefined>(undefined);
   const alive = useRef(false);
   const waitStarted = useRef<number | null>(null);
   const displayedValue = latestValue(value, receipt);
@@ -122,8 +118,8 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     setActive(cell);
   }
 
-  function applyTarget(target: CommitTarget, model: TableModel) {
-    setActive(target.cell ? clampCell(target.cell, model) : null);
+  function applyTarget(target: CellAddress | null, model: TableModel) {
+    setActive(target ? clampCell(target, model) : null);
   }
 
   function reportSaveFailure(failure: unknown) {
@@ -132,7 +128,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     }
   }
 
-  function accept(submitted: TableDraft, result: TableObjectValue, target: CommitTarget) {
+  function accept(submitted: TableDraft, result: TableObjectValue, target: CellAddress | null) {
     const displayed = latestValue(propsRef.current.value, result);
     receiptRef.current = displayed;
     setReceipt(displayed);
@@ -154,7 +150,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     return true;
   }
 
-  async function submit(next: TableDraft, target: CommitTarget) {
+  async function submit(next: TableDraft, target: CellAddress | null) {
     if (!propsRef.current.canEdit) {
       return;
     }
@@ -169,7 +165,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
       return;
     }
 
-    inFlight.current = next;
+    inFlight.current = true;
     setSaving(true);
     setError('');
     let accepted = false;
@@ -190,12 +186,12 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     } catch (failure) {
       reportSaveFailure(failure);
     } finally {
-      inFlight.current = null;
+      inFlight.current = false;
       const pending = queued.current;
-      queued.current = null;
+      queued.current = undefined;
       if (alive.current) {
         setSaving(false);
-        if (accepted && pending) {
+        if (accepted && pending !== undefined) {
           submit(source(), pending).catch(reportSaveFailure);
         }
       }
@@ -209,7 +205,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
       stage(staged);
     }
 
-    submit(staged, { cell }).catch(reportSaveFailure);
+    submit(staged, cell).catch(reportSaveFailure);
   }
 
   function discard() {

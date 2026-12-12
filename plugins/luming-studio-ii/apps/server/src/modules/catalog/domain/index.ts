@@ -7,7 +7,6 @@ export type {
   ProjectPageRequest,
   ProjectPlacement,
   ProjectScope,
-  PurposeAction,
   PurposeRequest,
   PurposeResult,
   ResolvedProject,
@@ -44,22 +43,33 @@ export interface CatalogFolder {
   readonly name: string;
 }
 
-export interface CatalogHtmlPageSummary extends WorkPlacement {
-  readonly headRevision?: bigint;
-  readonly pageId: string;
+export interface CatalogContentEntry extends WorkPlacement {
   readonly title: string;
   readonly updatedAtMillis: bigint;
   readonly pinned: boolean;
   readonly entryVersion: bigint;
-  readonly canManage: boolean;
-  readonly folderId?: string;
 }
 
-export interface CatalogWorkbookSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
+export type CatalogEntryChange =
+  | { readonly kind: 'title'; readonly title: string }
+  | { readonly kind: 'pinned'; readonly pinned: boolean }
+  | { readonly kind: 'move'; readonly folderId?: string; readonly projectId?: string }
+  | { readonly kind: 'trash' | 'restore' | 'purge' };
+
+interface CatalogContentSummary extends CatalogContentEntry {
+  readonly headRevision?: bigint;
+  readonly canManage: boolean;
+}
+
+export interface CatalogHtmlPageSummary extends CatalogContentSummary {
+  readonly pageId: string;
+}
+
+export interface CatalogWorkbookSummary extends CatalogContentSummary {
   readonly workbookId: string;
 }
 
-export interface CatalogDocumentSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
+export interface CatalogDocumentSummary extends CatalogContentSummary {
   readonly documentId: string;
   readonly preview?: readonly CatalogDocumentPreviewLine[] | undefined;
 }
@@ -69,7 +79,7 @@ export interface CatalogDocumentPreviewLine {
   readonly text: string;
 }
 
-export type CatalogWorkKind = 'board' | 'htmlPage' | 'workbook' | 'document';
+export type CatalogWorkKind = CatalogWork['kind'];
 
 export type CatalogWork =
   | { readonly kind: 'board'; readonly board: CatalogBoardSummary }

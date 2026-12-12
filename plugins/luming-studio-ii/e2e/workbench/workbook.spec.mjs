@@ -20,6 +20,7 @@ import {
   openWorkbookDropdown,
   openWorkbookDropdownByKey,
   pasteWorkbookMatrix,
+  pressFormulaOnRefocus,
   protocolHandbook,
   readChartPickerOverlap,
   readWorkbookControlPaint,
@@ -459,6 +460,7 @@ test("[WB-WORKBOOK-04] 图表面板展示四种图表，保存重开和 Excel �
     await enterCell(page, "D8", "2500");
     await expectLedgerValues(studio, workbook, { income: 2500, total: 14000, balance: 10900 });
     await expect.poll(() => readWorkbookChartPaths(page, chartName)).not.toEqual(baseline);
+    await expect(page.getByRole("textbox", { name: "名称框", exact: true })).toHaveValue("D9");
     await screenshot(page, testInfo, "ledger-saved-chart");
   });
 
@@ -481,6 +483,87 @@ test("[WB-WORKBOOK-04] 图表面板展示四种图表，保存重开和 Excel �
     expect(chart?.ranges.join(" ")).toMatch(/收支明细.*\$E\$2:\$E\$8/u);
     expect(summary.cells).toMatchObject({ C2: 14000, D2: 10900 });
   });
+});
+
+test("[WB-WORKBOOK-29] 公式栏重新获得焦点时，回车和 Tab 只移动一格", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await openWorkbook(page, studio, ledgerTitle);
+  const formula = formulaBar(page);
+  const address = page.getByRole("textbox", { name: "名称框", exact: true });
+  for (const [key, shift, target, income] of [
+    ["Enter", false, "D9", 2500],
+    ["Enter", true, "D7", 2600],
+    ["Tab", false, "E8", 2700],
+    ["Tab", true, "C8", 2800],
+  ]) {
+    await test.step("D8 按 " + (shift ? "Shift+" : "") + key + " 到 " + target, async () => {
+      await selectCells(page, "D8");
+      await formula.fill(String(income));
+      const handled = await pressFormulaOnRefocus(formula, key, { shiftKey: shift });
+      await expectLedgerValues(studio, workbook, {
+        income,
+        total: 11500 + income,
+        balance: 8400 + income,
+      });
+      await screenshot(page, testInfo, "formula-commit-" + target.toLowerCase());
+      expect(await address.inputValue()).toBe(target);
+      expect(handled).toBe(true);
+    });
+  }
+
+  await test.step("B8 拒绝下拉选项以外的内容，选区停在原处", async () => {
+    await selectCells(page, "B8");
+    await formula.fill("无效分类");
+    expect(await pressFormulaOnRefocus(formula, "Enter")).toBe(true);
+    await expect(page.getByText(/你选择的不是下拉列表中的选项/u)).toBeVisible();
+    await expect(address).toHaveValue("B8");
+    const detail = await studio.readWorkbookRange(workbook.workbookId, workbook.sheets[0].sheetId, {
+      rowOffset: 6,
+      rowLimit: 1,
+    });
+    expect(detail.rows[0].values[1]).toBe("收入");
+    await screenshot(page, testInfo, "formula-validation-rejected");
+  });
+});
+
+test("[WB-WORKBOOK-30] 公式栏输入法选词和带修饰键的 Tab 不触发网格移动", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await openWorkbook(page, studio, ledgerTitle);
+  await selectCells(page, "D8");
+  const formula = formulaBar(page);
+  await formula.fill("5700");
+  for (const [key, modifiers] of [
+    ["Enter", { isComposing: true }],
+    ["Tab", { isComposing: true }],
+    ["Tab", { altKey: true }],
+    ["Tab", { ctrlKey: true }],
+    ["Tab", { metaKey: true }],
+  ]) {
+    expect(await pressFormulaOnRefocus(formula, key, modifiers)).toBe(false);
+    await expect(formula).toBeFocused();
+    await expect(formula).toHaveText("5700");
+    await expect(page.getByRole("textbox", { name: "名称框", exact: true })).toHaveValue("D8");
+  }
+  await screenshot(page, testInfo, "formula-composition-draft");
+  await formula.press("Escape");
+  await expect(formula).not.toBeFocused();
+  await expect(formula).toHaveText("2000");
+  await screenshot(page, testInfo, "formula-cancelled");
+  await expectLedgerValues(studio, workbook, { income: 2000, total: 13500, balance: 10400 });
 });
 
 test("[WB-WORKBOOK-05] 在空白网格粘贴十行五列，在窄窗切换工作表", async ({

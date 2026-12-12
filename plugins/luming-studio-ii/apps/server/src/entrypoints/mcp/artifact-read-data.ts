@@ -23,7 +23,7 @@ import {
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { parseRevision, type ReadArguments } from './artifact-read-page.js';
 import { ArtifactReadFailure, BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, type ModelToolOptions } from './model-tool.js';
+import { type ModelRequest } from './model-tool.js';
 
 export const sceneBytes = 8 * 1024 * 1024;
 const payloadBytes = 24 * 1024 * 1024;
@@ -36,15 +36,14 @@ const { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } =
   BoardHistoryService.method;
 
 export function loadBoardScene(
-  options: ModelToolOptions,
+  client: ModelRequest,
   boardId: string,
-  signal: AbortSignal,
   revision?: bigint,
   limit?: number,
 ) {
   return revision === undefined
-    ? callModelRpc(options, getBoardScene, { boardId }, signal, limit)
-    : callModelRpc(options, getBoardVersionScene, { boardId, revision }, signal, limit);
+    ? client.rpc(getBoardScene, { boardId }, limit)
+    : client.rpc(getBoardVersionScene, { boardId, revision }, limit);
 }
 
 export interface ReadSnapshot {
@@ -61,14 +60,13 @@ export interface FrozenRead {
 
 export class ArtifactReadData {
   constructor(
-    private readonly options: ModelToolOptions,
+    private readonly client: ModelRequest,
     private readonly boardId: string,
-    private readonly signal: AbortSignal,
   ) {}
 
   async scene(revision: bigint | undefined): Promise<ReadSnapshot> {
-    const { boardId, options, signal } = this;
-    const { scene } = await loadBoardScene(options, boardId, signal, revision, sceneBytes);
+    const { boardId, client } = this;
+    const { scene } = await loadBoardScene(client, boardId, revision, sceneBytes);
     if (!scene) {
       throw new ArtifactReadFailure(
         revision === undefined ? 'NOT_FOUND' : 'VERSION_NOT_FOUND',
@@ -93,13 +91,11 @@ export class ArtifactReadData {
       return new Map<string, ObjectPayload>();
     }
 
-    const { boardId, options, signal } = this;
+    const { boardId, client } = this;
     const { revision } = snapshot;
-    const result = await callModelRpc(
-      options,
+    const result = await client.rpc(
       getBoardVersionPayloads,
       { boardId, revision, objectIds: requested },
-      signal,
       payloadBytes,
     );
 
@@ -130,12 +126,10 @@ export class ArtifactReadData {
   }
 
   async frozen(id: string): Promise<FrozenRead> {
-    const { boardId, options, signal } = this;
-    const { thread } = await callModelRpc(
-      options,
+    const { boardId, client } = this;
+    const { thread } = await client.rpc(
       getThread,
       { boardId, threadId: id, pageSize: 1 },
-      signal,
       replyBytes,
     );
 
@@ -147,12 +141,10 @@ export class ArtifactReadData {
   }
 
   async versions(beforeRevision: bigint | undefined, limit: number) {
-    const { boardId, options, signal } = this;
-    const page = await callModelRpc(
-      options,
+    const { boardId, client } = this;
+    const page = await client.rpc(
       listBoardVersions,
       { boardId, beforeRevision, limit },
-      signal,
       replyBytes,
     );
 
@@ -164,12 +156,10 @@ export class ArtifactReadData {
   }
 
   async assets(cursor: string | undefined, limit: number) {
-    const { boardId, options, signal } = this;
-    const { assets, nextCursor } = await callModelRpc(
-      options,
+    const { boardId, client } = this;
+    const { assets, nextCursor } = await client.rpc(
       listBoardAssets,
       { boardId, cursor, limit },
-      signal,
       replyBytes,
     );
 

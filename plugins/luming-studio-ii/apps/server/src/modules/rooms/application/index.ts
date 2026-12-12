@@ -4,7 +4,6 @@ import {
   validPresence,
   validViewId,
   type AgentActivityOperation,
-  type AgentActivityResult,
   type AgentWorkspace,
   type ParticipantKey,
   type PresenceInput,
@@ -27,8 +26,6 @@ import type { RoomEventCursor } from './room-event-journal.js';
 import { executeTimerChange } from './timer-commands.js';
 
 export type {
-  AgentActivityArea,
-  AgentActivityBounds,
   AgentActivityEndReason,
   AgentActivityOperation,
   AgentActivityPhase,
@@ -43,19 +40,11 @@ export type {
   RoomEvent,
   RoomEventPayload,
   RoomTimer,
-  RoomTimerPhase,
   RoomTimerReceipt,
   TimerAction,
-  TimerCommand,
-  TimerCommandKey,
   TimerRejection,
 } from '../domain/index.js';
-export type {
-  AgentActivity,
-  AgentActivityOptions,
-  AgentActivityPrincipal,
-  ReleaseAgentActivity,
-} from './agent-activity.js';
+export type { AgentActivityOptions } from './agent-activity.js';
 export { createAgentActivity } from './agent-activity.js';
 export type { RoomEventCursor } from './room-event-journal.js';
 
@@ -77,44 +66,7 @@ interface RoomTimerReply {
   readonly serverTimeUnixMs: number;
 }
 
-export interface RoomsApplication {
-  snapshot(boardId: string, actorId: string): RoomEvent;
-  onlineActorIds(boardId: string): ReadonlySet<string>;
-  publishPresence(boardId: string, actorId: string, input: PresenceInput): boolean;
-  leavePresence(boardId: string, key: ParticipantKey, sequence: bigint): boolean;
-  subscribe(
-    boardId: string,
-    key: ParticipantKey,
-    listener: RoomListener,
-  ): RoomSubscription & { readonly initial: RoomEvent };
-  subscribeAfter(
-    boardId: string,
-    key: ParticipantKey,
-    cursor: RoomEventCursor | undefined,
-    listener: RoomListener,
-    connection?: 'stream',
-  ): RoomEventSubscription;
-  tick(boardId: string, boardRevision: bigint): void;
-  notifyAccessChanged(boardId: string): void;
-  revokeView(boardId: string, key: ParticipantKey): void;
-  changeTimer(actorId: string, command: TimerCommand): RoomTimerReply;
-  timerReceipt(actorId: string, key: TimerCommandKey): RoomTimerReply;
-  changeAgentActivity(
-    principal: AgentActivityPrincipal,
-    operation: AgentActivityOperation,
-  ): AgentActivityResult;
-  releaseAgentActivity(request: ReleaseAgentActivity): AgentActivityResult;
-  disconnectAgent(ownerId: string, agentId: string): void;
-  setAgentReadPresence(
-    principal: AgentActivityPrincipal,
-    activityId: string,
-    reading: boolean,
-  ): void;
-  agentWriteWorkspaces(boardId: string, ownerId: string): readonly AgentWorkspace[];
-  publishContentChange(change: RoomContentChange): void;
-  publishDiscussionChange(boardId: string, kind: 'feedbackChanged' | 'suggestionsChanged'): void;
-  close(): void;
-}
+export type RoomsApplication = ReturnType<typeof createRoomsApplication>;
 
 export class RoomAccessError extends Error {}
 
@@ -163,7 +115,7 @@ export function createRoomsApplication(
   clock: RoomClock,
   instanceId: string,
   activityOptions?: Omit<AgentActivityOptions, 'now'>,
-): RoomsApplication {
+) {
   const rooms = new Map<string, RoomMemory>();
   const agentActivity =
     activityOptions && createAgentActivity({ ...activityOptions, now: () => clock.nowMillis() });
@@ -218,12 +170,18 @@ export function createRoomsApplication(
     }
   }
 
-  function authorizeAgentActivity(boardId: string, ownerId: string) {
+  function withAgentActivity<T>(
+    { boardId, ownerId }: AgentActivityPrincipal,
+    change: (activity: ReturnType<typeof createAgentActivity>) => T,
+  ): T {
     if (!agentActivity || access(boardId, ownerId)?.role !== 'owner') {
       throw new RoomAccessError('Agent workspaces require current board ownership.');
     }
 
-    return agentActivity;
+    const result = change(agentActivity);
+    publishAgentWorkspaces(boardId);
+
+    return result;
   }
 
   function publishAgentWorkspaces(boardId: string) {
@@ -255,7 +213,7 @@ export function createRoomsApplication(
           agentWorkspaces: room.agentWorkspaces,
           onlineAgentIds: agentActivity ? room.onlineAgentIds : undefined,
           readingAgentIds: agentActivity ? room.readingAgentIds : undefined,
-          canReleaseAgentActivity: agentActivity !== undefined && stored.access.role === 'owner',
+          canReleaseAgentActivity: agentActivity !== undefined && owner,
           feedbackVersion: room.feedbackVersion,
           suggestionsVersion: owner ? room.suggestionsVersion : undefined,
         },
@@ -305,15 +263,16 @@ export function createRoomsApplication(
   }
 
   return {
-    snapshot: (boardId, actorId) => readSnapshot(boardId, actorId, clock.nowMillis()).event,
-    onlineActorIds(boardId) {
+    snapshot: (boardId: string, actorId: string) =>
+      readSnapshot(boardId, actorId, clock.nowMillis()).event,
+    onlineActorIds(boardId: string): ReadonlySet<string> {
       const now = clock.nowMillis();
       const participants = rooms.get(boardId)?.snapshot() ?? [];
       const live = participants.filter(({ expiresAtUnixMs }) => expiresAtUnixMs > now);
 
       return new Set(live.map(({ key }) => key.actorId));
     },
-    publishPresence(boardId, actorId, input) {
+    publishPresence(boardId: string, actorId: string, input: PresenceInput) {
       const authorized = requireAccess(access(boardId, actorId));
       const editingActivity = input.gesture || input.editingObjectIds?.length;
       if (editingActivity && !authorized.canEdit) {
@@ -328,7 +287,7 @@ export function createRoomsApplication(
 
       return room.update(actorId, input, authorized, now);
     },
-    leavePresence(boardId, key, sequence) {
+    leavePresence(boardId: string, key: ParticipantKey, sequence: bigint) {
       const authorized = requireAccess(access(boardId, key.actorId));
       if (!validViewId(key.viewId) || sequence <= 0n) {
         throw new RoomInputError('Invalid room presence identity');
@@ -338,7 +297,11 @@ export function createRoomsApplication(
 
       return roomFor(boardId, authorized.boardRevision, now).leave(key, sequence, now);
     },
-    subscribe(boardId, key, listener) {
+    subscribe(
+      boardId: string,
+      key: ParticipantKey,
+      listener: RoomListener,
+    ): RoomSubscription & { readonly initial: RoomEvent } {
       if (!validViewId(key.viewId)) {
         throw new RoomInputError('Invalid room presence identity');
       }
@@ -346,7 +309,13 @@ export function createRoomsApplication(
       const { room, event, access } = readSnapshot(boardId, key.actorId, clock.nowMillis());
       return { initial: event, ...listen(room, boardId, key, listener, access) };
     },
-    subscribeAfter(boardId, key, cursor, listener, connection) {
+    subscribeAfter(
+      boardId: string,
+      key: ParticipantKey,
+      cursor: RoomEventCursor | undefined,
+      listener: RoomListener,
+      connection?: 'stream',
+    ): RoomEventSubscription {
       if (!validViewId(key.viewId)) {
         throw new RoomInputError('Invalid room presence identity');
       }
@@ -370,18 +339,18 @@ export function createRoomsApplication(
         ...listen(room, boardId, key, listener, currentAccess, connection),
       };
     },
-    tick(boardId, boardRevision) {
+    tick(boardId: string, boardRevision: bigint) {
       rooms.get(boardId)?.sweep(clock.nowMillis());
       publishAgentWorkspaces(boardId);
       publishContentChange({ boardId, boardRevision, refreshScene: true });
     },
-    notifyAccessChanged(boardId) {
+    notifyAccessChanged(boardId: string) {
       rooms.get(boardId)?.recheck();
     },
-    revokeView(boardId, key) {
+    revokeView(boardId: string, key: ParticipantKey) {
       rooms.get(boardId)?.revoke(key, clock.nowMillis());
     },
-    changeTimer(actorId, command) {
+    changeTimer(actorId: string, command: TimerCommand): RoomTimerReply {
       const now = clock.nowMillis();
       const { changed, receipt } = executeTimerChange(repository, actorId, command, now);
       if (changed && receipt.outcome.kind === 'applied') {
@@ -390,7 +359,7 @@ export function createRoomsApplication(
 
       return { receipt, serverTimeUnixMs: now };
     },
-    timerReceipt(actorId, key) {
+    timerReceipt(actorId: string, key: TimerCommandKey): RoomTimerReply {
       const receipt = repository.read((reader) => {
         const current = requireAccess(reader.access(key.boardId, actorId));
 
@@ -399,37 +368,27 @@ export function createRoomsApplication(
 
       return { receipt, serverTimeUnixMs: clock.nowMillis() };
     },
-    changeAgentActivity(principal, operation) {
-      const { boardId, ownerId } = principal;
-      const activity = authorizeAgentActivity(boardId, ownerId);
-      const result = activity.change(principal, operation);
-      publishAgentWorkspaces(boardId);
-
-      return result;
+    changeAgentActivity(principal: AgentActivityPrincipal, operation: AgentActivityOperation) {
+      return withAgentActivity(principal, (activity) => activity.change(principal, operation));
     },
-    agentWriteWorkspaces(boardId, ownerId) {
+    agentWriteWorkspaces(boardId: string, ownerId: string): readonly AgentWorkspace[] {
       return agentActivity?.snapshot(boardId, ownerId) ?? [];
     },
-    releaseAgentActivity(request) {
-      const { boardId, ownerId } = request;
-      const activity = authorizeAgentActivity(boardId, ownerId);
-      const result = activity.release(request);
-      publishAgentWorkspaces(boardId);
-
-      return result;
+    releaseAgentActivity(request: ReleaseAgentActivity) {
+      return withAgentActivity(request, (activity) => activity.release(request));
     },
-    disconnectAgent(ownerId, agentId) {
+    disconnectAgent(ownerId: string, agentId: string) {
       for (const boardId of agentActivity?.withdraw({ ownerId, agentId }) ?? []) {
         publishAgentWorkspaces(boardId);
       }
     },
-    setAgentReadPresence(principal, activityId, reading) {
-      const { boardId, ownerId } = principal;
-      authorizeAgentActivity(boardId, ownerId).setReadPresence(principal, activityId, reading);
-      publishAgentWorkspaces(boardId);
+    setAgentReadPresence(principal: AgentActivityPrincipal, activityId: string, reading: boolean) {
+      withAgentActivity(principal, (activity) =>
+        activity.setReadPresence(principal, activityId, reading),
+      );
     },
     publishContentChange,
-    publishDiscussionChange(boardId, kind) {
+    publishDiscussionChange(boardId: string, kind: 'feedbackChanged' | 'suggestionsChanged') {
       const room = rooms.get(boardId);
       if (room) {
         const version =

@@ -3,7 +3,12 @@ import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/
 import { z } from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError } from '../errors.js';
-import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
+import {
+  type ModelRequest,
+  dataTool,
+  parseOperation,
+  type ModelToolOptions,
+} from '../model-tool.js';
 import { describeBatch, describeCounts, describeFolder, folderIdSchema } from './folder-list.js';
 
 const folderId = folderIdSchema;
@@ -54,13 +59,8 @@ const operations = z.discriminatedUnion('action', [
 
 const methods = BoardCatalogService.method;
 
-async function deletePreview(options: ModelToolOptions, folderId: string, signal: AbortSignal) {
-  const { preview } = await callModelRpc(
-    options,
-    methods.previewFolderDelete,
-    { folderId },
-    signal,
-  );
+async function deletePreview(client: ModelRequest, folderId: string) {
+  const { preview } = await client.rpc(methods.previewFolderDelete, { folderId });
   const direct = preview?.direct;
   const recursive = preview?.recursive;
   const completeCounts = direct && recursive;
@@ -80,8 +80,8 @@ async function deletePreview(options: ModelToolOptions, folderId: string, signal
   };
 }
 
-async function purgePreview(options: ModelToolOptions, batchId: string, signal: AbortSignal) {
-  const { preview } = await callModelRpc(options, methods.previewFolderPurge, { batchId }, signal);
+async function purgePreview(client: ModelRequest, batchId: string) {
+  const { preview } = await client.rpc(methods.previewFolderPurge, { batchId });
 
   if (preview?.batchId !== batchId || !preview.counts || !preview.version) {
     throw new BridgeError('UNAVAILABLE', '缺少该文件夹的永久删除范围。');
@@ -97,21 +97,15 @@ async function purgePreview(options: ModelToolOptions, batchId: string, signal: 
 }
 
 async function recycleFolder(
-  options: ModelToolOptions,
+  client: ModelRequest,
   input: Extract<z.infer<typeof operations>, { action: 'delete' }>,
-  signal: AbortSignal,
 ) {
-  const { batch, purgedBatchId } = await callModelRpc(
-    options,
-    methods.deleteFolder,
-    {
-      folderId: input.folderId,
-      recursive: input.recursive,
-      expectedVersion: input.expectedVersion,
-      commandId: input.commandId,
-    },
-    signal,
-  );
+  const { batch, purgedBatchId } = await client.rpc(methods.deleteFolder, {
+    folderId: input.folderId,
+    recursive: input.recursive,
+    expectedVersion: input.expectedVersion,
+    commandId: input.commandId,
+  });
 
   if (purgedBatchId !== undefined) {
     if (batch !== undefined || purgedBatchId !== input.commandId) {
@@ -131,25 +125,19 @@ async function recycleFolder(
   return { batch: describeBatch(batch) };
 }
 
-async function manage(
-  options: ModelToolOptions,
-  input: z.infer<typeof operations>,
-  signal: AbortSignal,
-) {
+async function manage(client: ModelRequest, input: z.infer<typeof operations>) {
   if (input.action === 'delete_preview') {
-    return deletePreview(options, input.folderId, signal);
+    return deletePreview(client, input.folderId);
   }
   if (input.action === 'delete') {
-    return recycleFolder(options, input, signal);
+    return recycleFolder(client, input);
   }
 
   if (input.action === 'restore') {
-    const { folder } = await callModelRpc(
-      options,
-      methods.restoreFolder,
-      { batchId: input.batchId, commandId: input.commandId },
-      signal,
-    );
+    const { folder } = await client.rpc(methods.restoreFolder, {
+      batchId: input.batchId,
+      commandId: input.commandId,
+    });
 
     if (!folder?.folderId) {
       throw new BridgeError('UNAVAILABLE', '未确认恢复结果，请使用相同命令 ID 重试。');
@@ -158,20 +146,15 @@ async function manage(
     return { folder: describeFolder(folder) };
   }
   if (input.action === 'purge_preview') {
-    return purgePreview(options, input.batchId, signal);
+    return purgePreview(client, input.batchId);
   }
 
   if (input.action === 'purge') {
-    const { receipt } = await callModelRpc(
-      options,
-      methods.purgeFolder,
-      {
-        batchId: input.batchId,
-        expectedVersion: input.expectedVersion,
-        commandId: input.commandId,
-      },
-      signal,
-    );
+    const { receipt } = await client.rpc(methods.purgeFolder, {
+      batchId: input.batchId,
+      expectedVersion: input.expectedVersion,
+      commandId: input.commandId,
+    });
 
     if (receipt?.batchId !== input.batchId || !receipt.counts) {
       throw new BridgeError('UNAVAILABLE', '未确认永久删除结果，请使用相同命令 ID 重试。');
@@ -181,23 +164,13 @@ async function manage(
   }
   const { folder } =
     input.action === 'create'
-      ? await callModelRpc(
-          options,
-          methods.createFolder,
-          {
-            folderId: input.folderId,
-            parentFolderId: input.parentFolderId,
-            projectId: input.projectId,
-            name: input.name,
-          },
-          signal,
-        )
-      : await callModelRpc(
-          options,
-          methods.renameFolder,
-          { folderId: input.folderId, name: input.name },
-          signal,
-        );
+      ? await client.rpc(methods.createFolder, {
+          folderId: input.folderId,
+          parentFolderId: input.parentFolderId,
+          projectId: input.projectId,
+          name: input.name,
+        })
+      : await client.rpc(methods.renameFolder, { folderId: input.folderId, name: input.name });
 
   if (folder?.folderId !== input.folderId) {
     throw new BridgeError('UNAVAILABLE', '未确认文件夹写入结果，请用 folder_list 核对。');
@@ -216,14 +189,14 @@ export function registerFolderManage(server: McpServer, options: ModelToolOption
       inputSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    dataTool(options, (input, signal) => {
+    dataTool(options, (input, client) => {
       const request = parseOperation(
         operations,
         input,
         '请按文件夹操作填写所需参数。移入回收站须明确 recursive，永久删除须传入预览版本和命令 ID。',
       );
 
-      return manage(options, request, signal);
+      return manage(client, request);
     }),
   );
 }
