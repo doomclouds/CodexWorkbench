@@ -113,4 +113,4 @@ Agent 的论文 Markdown 读写与历史同样遵守正文开关；用户手动�
 
 ## 许可
 
-本插件自有代码采用 [MIT License](LICENSE)。运行文件中保留的第三方组件许可见 [第三方许可证](assets/licenses/THIRD_PARTY_LICENSES.txt)。
+本插件自有代码采用 [MIT License](LICENSE)。

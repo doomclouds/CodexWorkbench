@@ -53,8 +53,6 @@ codex plugin add luming-skills@codex-workbench
 
 ## 上游许可
 
-插件自有内容采用 [MIT 许可](LICENSE)。
-
 **pstack** 的九项译作和改编沿用上游 [MIT 许可](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/LICENSE)。原版权声明和许可全文收录如下。
 
 <details>
