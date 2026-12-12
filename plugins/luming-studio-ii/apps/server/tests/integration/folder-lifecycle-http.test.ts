@@ -1123,3 +1123,42 @@ test('an independent restore from a different purged folder does not undo a manu
     }),
   );
 });
+
+test('rejects missing work operations and unspecified lifecycle actions before lookup', async () => {
+  const target = { commandId: 'invalid-action', expectedEntryVersion: 1n };
+  const lifecycle = 'lifecycle' as const;
+  for (const unspecified of [false, true]) {
+    const page = await sendWhiteboardRequest(server.address, actor, html.manageHtmlPage, {
+      ...target,
+      pageId: 'missing-page',
+      operation: unspecified
+        ? { case: lifecycle, value: HtmlPageLifecycleAction.UNSPECIFIED }
+        : undefined,
+    });
+    const book = await sendWhiteboardRequest(
+      server.address,
+      actor,
+      WorkbookService.method.manageWorkbook,
+      {
+        ...target,
+        workbookId: 'missing-book',
+        operation: unspecified
+          ? { case: lifecycle, value: WorkbookLifecycleAction.UNSPECIFIED }
+          : undefined,
+      },
+    );
+    const doc = await sendWhiteboardRequest(
+      server.address,
+      actor,
+      DocumentService.method.manageDocument,
+      {
+        ...target,
+        documentId: 'missing-document',
+        operation: unspecified
+          ? { case: lifecycle, value: DocumentLifecycleAction.UNSPECIFIED }
+          : undefined,
+      },
+    );
+    expect([page.status, book.status, doc.status]).toEqual([400, 400, 400]);
+  }
+});

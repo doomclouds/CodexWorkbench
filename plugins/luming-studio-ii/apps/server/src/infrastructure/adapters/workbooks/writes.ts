@@ -14,6 +14,12 @@ import type { SqliteConnection } from '../../platform/index.js';
 import { saveWorkbookCardPreview } from './card-preview.js';
 import {
   assignInitialPurposes,
+  type FolderChange,
+  type RememberRestoredFolder,
+  folderExists,
+  inheritedTrash,
+  allowsEntryChange,
+  trashTimestamp,
   folderAfterPurge,
   moveTarget,
   preparePlacement,
@@ -22,23 +28,10 @@ import {
 import {
   activeWorkbook,
   findWorkbook,
-  folderExists,
   readSheets,
   requireWorkbook,
   type StoredWorkbook,
 } from './storage.js';
-
-type FolderChange =
-  | { readonly kind: 'move'; readonly folderId?: string | undefined }
-  | { readonly kind: 'trash' | 'restore' };
-
-export type RememberRestoredWorkbookFolder = (
-  db: SqliteConnection,
-  actorId: string,
-  workbookId: string,
-  originalFolder: string,
-  destination: string | undefined,
-) => void;
 
 function saveRevision(
   db: SqliteConnection,
@@ -107,35 +100,6 @@ export function updateWorkbook(db: SqliteConnection, command: WriteWorkbook): Wo
   return { ...current, revision, updatedAtMillis: atMillis, sheets };
 }
 
-function inheritedTrash(db: SqliteConnection, actorId: string, workbookId: string) {
-  return (
-    db
-      .prepare(
-        "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='workbook' AND work_id=? AND inherited=1",
-      )
-      .get(actorId, workbookId) !== undefined
-  );
-}
-
-function canChange(current: StoredWorkbook, kind: WorkbookEntryChange['kind']) {
-  const trashed = current.trashedAtMillis !== undefined;
-  return kind === 'restore' || kind === 'purge' ? trashed : !trashed;
-}
-
-function trashTimestamp(current: StoredWorkbook, change: WorkbookEntryChange, atMillis: bigint) {
-  switch (change.kind) {
-    case 'trash':
-      return atMillis;
-    case 'restore':
-      return null;
-    case 'move':
-    case 'title':
-    case 'pinned':
-    case 'purge':
-      return current.trashedAtMillis ?? null;
-  }
-}
-
 function setEntry(
   db: SqliteConnection,
   current: StoredWorkbook,
@@ -151,7 +115,7 @@ function setEntry(
       (change.kind === 'pinned' ? change.pinned : current.pinned) ? 1 : 0,
       folderId ?? null,
       atMillis,
-      trashTimestamp(current, change, atMillis),
+      trashTimestamp(change.kind, current.trashedAtMillis ?? null, atMillis),
       current.workbookId,
       current.entryVersion,
     );
@@ -167,7 +131,11 @@ export function changeFolderWorkbook(
   atMillis: bigint,
 ): boolean {
   const current = findWorkbook(db, actorId, workbookId);
-  if (!current || (change.kind !== 'move' && !canChange(current, change.kind))) {
+  if (
+    !current ||
+    (change.kind !== 'move' &&
+      !allowsEntryChange(change.kind, current.trashedAtMillis !== undefined))
+  ) {
     return false;
   }
 
@@ -248,7 +216,7 @@ function removeWorkbook(
 export function manageWorkbook(
   db: SqliteConnection,
   command: ManageWorkbook,
-  rememberRestoredFolder: RememberRestoredWorkbookFolder,
+  rememberRestoredFolder: RememberRestoredFolder,
 ): WorkbookSnapshot {
   const { actorId, workbookId, change, atMillis, expectedEntryVersion } = command;
   const current = requireWorkbook(db, actorId, workbookId);
@@ -257,9 +225,9 @@ export function manageWorkbook(
   }
 
   const inherited =
-    current.trashedAtMillis !== undefined && inheritedTrash(db, actorId, workbookId);
+    current.trashedAtMillis !== undefined && inheritedTrash(db, actorId, 'workbook', workbookId);
 
-  if (inherited || !canChange(current, change.kind)) {
+  if (inherited || !allowsEntryChange(change.kind, current.trashedAtMillis !== undefined)) {
     throw new WorkbookError('invalidLifecycle', '当前工作簿状态不支持这项操作。');
   }
   if (change.kind === 'purge') {

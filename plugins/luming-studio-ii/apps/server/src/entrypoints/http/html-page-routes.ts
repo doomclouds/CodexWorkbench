@@ -1,16 +1,15 @@
 import {
   HtmlPageLifecycleAction,
   HtmlPageService,
-  type ManageHtmlPageRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import {
   HtmlPageError,
   type HtmlPageApplication,
-  type HtmlPageChange,
   type HtmlPageEntry,
   type HtmlPageSnapshot,
 } from '../../modules/html-pages/application/index.js';
 import { HttpRequestError } from './request.js';
+import { readEntryChange } from './work-entry.js';
 import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
 
 const errors: Record<HtmlPageError['reason'], readonly [400 | 403 | 404 | 409 | 413, string]> = {
@@ -34,40 +33,6 @@ function reply<T>(work: () => T): T {
     }
 
     throw error;
-  }
-}
-
-function lifecycle(action: HtmlPageLifecycleAction): HtmlPageChange {
-  switch (action) {
-    case HtmlPageLifecycleAction.TRASH:
-      return { kind: 'trash' };
-    case HtmlPageLifecycleAction.RESTORE:
-      return { kind: 'restore' };
-    case HtmlPageLifecycleAction.PURGE:
-      return { kind: 'purge' };
-    case HtmlPageLifecycleAction.UNSPECIFIED:
-      break;
-  }
-
-  throw new HttpRequestError(400, 'An HTML page lifecycle operation is required.');
-}
-
-function readChange(operation: ManageHtmlPageRequest['operation']): HtmlPageChange {
-  switch (operation.case) {
-    case 'title':
-      return { kind: 'title', title: operation.value };
-    case 'pinned':
-      return { kind: 'pinned', pinned: operation.value };
-    case 'move':
-      return {
-        kind: 'move',
-        folderId: operation.value.folderId,
-        projectId: operation.value.projectId,
-      };
-    case 'lifecycle':
-      return lifecycle(operation.value);
-    case undefined:
-      throw new HttpRequestError(400, 'An HTML page management operation is required.');
   }
 }
 
@@ -118,7 +83,12 @@ export function createHtmlPageRoutes(application: HtmlPageApplication): readonly
       return { page: toSnapshot(snapshot) };
     }),
     unaryRoute(manageHtmlPage, (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
-      const change = readChange(operation);
+      const change = readEntryChange(
+        operation,
+        HtmlPageLifecycleAction,
+        'An HTML page management operation is required.',
+        'An HTML page lifecycle operation is required.',
+      );
       const entry = reply(() =>
         application.manage(actor, { pageId, commandId, expectedEntryVersion, change }),
       );

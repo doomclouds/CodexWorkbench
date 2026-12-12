@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 
+import { navigationTarget } from '../internal/navigation-target.js';
 import './Toolbar.css';
 
 export interface ToolbarProps {
@@ -91,31 +92,6 @@ function isAvailable(action: HTMLElement, records: Map<HTMLElement, ActionTabInd
   return !(Number(original) < 0) && !action.closest(blockedSelector) && isRendered(action);
 }
 
-function getNextIndex(
-  key: string,
-  orientation: ToolbarProps['orientation'],
-  current: number,
-  count: number,
-) {
-  if (key === 'Home') {
-    return 0;
-  }
-  if (key === 'End') {
-    return count - 1;
-  }
-
-  const backward = orientation === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
-  const forward = orientation === 'vertical' ? 'ArrowDown' : 'ArrowRight';
-  if (key === backward) {
-    return (current + count - 1) % count;
-  }
-  if (key === forward) {
-    return (current + 1) % count;
-  }
-
-  return undefined;
-}
-
 function connectNavigation(root: HTMLDivElement) {
   const records = new Map<HTMLElement, ActionTabIndex>();
   const document = root.ownerDocument;
@@ -183,12 +159,12 @@ function connectNavigation(root: HTMLDivElement) {
       return false;
     }
 
-    const next = getNextIndex(key, orientation, current, available.length);
+    const next = navigationTarget(available, current, key, orientation);
     if (next === undefined) {
       return false;
     }
 
-    available[next]?.focus();
+    next.focus();
 
     return true;
   }

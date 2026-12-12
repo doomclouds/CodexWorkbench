@@ -23,7 +23,8 @@ import {
   modelVersion,
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
+import { loadBoardScene } from './artifact-read-data.js';
+import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
 const coordinate = z.number().min(-10_000_000).max(10_000_000);
 const extent = z.number().positive().max(10_000_000);
@@ -83,32 +84,20 @@ function exportScope(input: ExportInput): Scope {
 }
 
 function browserResult(boardId: string, input: ExportInput, plan?: ExportBoardBrowserPng) {
-  return {
-    content: [],
-    structuredContent: {
-      ok: true,
-      data: {
-        kind: 'browserRenderRequired',
-        artifactId: boardId,
-        format: input.format,
-        revision: plan?.revision.toString(),
-        width: plan?.width,
-        height: plan?.height,
-        ...(plan && input.rect && { bounds: input.rect }),
-        message: '这个导出需要在 Studio 白板浏览器中完成渲染，请从白板的导出入口下载文件。',
-      },
-    },
-  };
+  return success({
+    kind: 'browserRenderRequired',
+    artifactId: boardId,
+    format: input.format,
+    revision: plan?.revision.toString(),
+    width: plan?.width,
+    height: plan?.height,
+    ...(plan && input.rect && { bounds: input.rect }),
+    message: '这个导出需要在 Studio 白板浏览器中完成渲染，请从白板的导出入口下载文件。',
+  });
 }
 
 async function getRevision(options: ModelToolOptions, boardId: string, signal: AbortSignal) {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId },
-    signal,
-    4 * 1024 * 1024,
-  );
+  const { scene } = await loadBoardScene(options, boardId, signal);
 
   if (scene?.boardRevision === undefined || scene.boardId !== boardId) {
     throw new BridgeError('UNAVAILABLE', '无法确认该白板已保存的版本。');
@@ -290,12 +279,6 @@ export function registerArtifactExportTool(server: McpServer, options: ModelTool
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        return await exportArtifact(options, input, signal);
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    modelTool(options, (input, signal) => exportArtifact(options, input, signal)),
   );
 }

@@ -191,6 +191,15 @@ test('accepts pasted minutes and seconds, with Escape discarding only the timer 
     const panel = element(app.host, '[role="dialog"][aria-label="计时器"]');
     const minutes = element<HTMLInputElement>(panel, '[aria-label="计时分钟"]');
     const seconds = element<HTMLInputElement>(panel, '[aria-label="计时秒数"]');
+    await app.update(() => paste(minutes, '00:00'));
+    const start = element<HTMLButtonElement>(panel, '[aria-label="开始"]');
+    await app.update(() => start.focus());
+    expect(seconds.value).toBe('00');
+    expect(minutes.value).toBe('00');
+    await app.update(() => start.click());
+    expect(panel.textContent).toContain('计时时长至少为 1 秒。');
+    expect([minutes.value, seconds.value]).toEqual(['05', '00']);
+
     await app.update(() => paste(minutes, '７：27'));
     expect([minutes.value, seconds.value]).toEqual(['07', '27']);
     expect(document.activeElement).toBe(seconds);

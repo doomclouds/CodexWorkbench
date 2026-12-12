@@ -13,14 +13,14 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   artifactVersion,
+  studioId as id,
   modelBoardId,
   modelCommandId,
   modelVersion,
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
+import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const inputSchema = z
   .object({
     artifactId: id.optional(),
@@ -298,10 +298,6 @@ async function submit(options: ModelToolOptions, command: Command, signal: Abort
   );
 }
 
-function ok(data: Record<string, unknown>) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
-
 function fail(code: string, message: string, details: Record<string, unknown>) {
   return {
     content: [{ type: 'text' as const, text: message }],
@@ -320,7 +316,11 @@ function showOutcome(receipt: SharingCommandReceipt, details: Record<string, unk
     return fail(code, message, details);
   }
 
-  return ok({ ...details, version: receipt.outcome.value?.version?.toString(), state: 'applied' });
+  return success({
+    ...details,
+    version: receipt.outcome.value?.version?.toString(),
+    state: 'applied',
+  });
 }
 
 function invitationFor(input: Input) {
@@ -336,7 +336,7 @@ async function share(input: Input, options: ModelToolOptions, signal: AbortSigna
   const boardId = modelBoardId(input);
   const invite = invitationFor(input);
   if (input.action === 'status') {
-    return ok(presentState(await readState(options, boardId, signal), invite));
+    return success(presentState(await readState(options, boardId, signal), invite));
   }
 
   if (input.action === 'receipt') {
@@ -344,7 +344,7 @@ async function share(input: Input, options: ModelToolOptions, signal: AbortSigna
     const receipt = await readReceipt(options, boardId, commandId, signal);
     const details = { boardId, commandId, recorded: Boolean(receipt) };
 
-    return receipt ? showOutcome(receipt, details) : ok(details);
+    return receipt ? showOutcome(receipt, details) : success(details);
   }
 
   const operation = change(input);
@@ -376,7 +376,7 @@ async function share(input: Input, options: ModelToolOptions, signal: AbortSigna
   const appliedVersion = receipt.outcome.value.version;
   const matchingInvitation = current?.version === appliedVersion ? invite : undefined;
 
-  return ok({
+  return success({
     ...details,
     version: appliedVersion?.toString(),
     state: 'applied',
@@ -400,12 +400,6 @@ export function registerArtifactShareTool(server: McpServer, options: ModelToolO
       },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        return await share(input, options, signal);
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    modelTool(options, (input, signal) => share(input, options, signal)),
   );
 }

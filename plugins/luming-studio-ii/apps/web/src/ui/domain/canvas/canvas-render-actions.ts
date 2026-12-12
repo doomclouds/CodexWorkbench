@@ -5,6 +5,7 @@ import type {
   CanvasObjectReceipt,
   CanvasProps,
 } from './contracts.js';
+import { sameIds } from './selection/index.js';
 
 function useCommittedCallback<Args extends unknown[], Result>(
   handler: ((...args: Args) => Result) | undefined,
@@ -40,10 +41,7 @@ export function useCanvasRenderActions(
   );
   const writable = kinds.filter((kind) => props.canWriteObject?.(kind) ?? true);
   const [allowed, setAllowed] = useState(writable);
-  if (
-    allowed.length !== writable.length ||
-    allowed.some((kind, index) => kind !== writable[index])
-  ) {
+  if (!sameIds(allowed, writable)) {
     setAllowed(writable);
   }
 

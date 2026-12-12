@@ -1,3 +1,4 @@
+import type { CatalogWorkKind } from '../../../modules/catalog/domain/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 
 export function folderAfterPurge(db: SqliteConnection, actorId: string, folderId?: string) {
@@ -18,4 +19,53 @@ export function folderAfterPurge(db: SqliteConnection, actorId: string, folderId
     .get({ $actor: actorId, $folder: folderId });
 
   return typeof row?.folder_id === 'string' ? row.folder_id : undefined;
+}
+
+export type FolderChange =
+  | { readonly kind: 'move'; readonly folderId?: string }
+  | { readonly kind: 'trash' | 'restore' };
+
+export type RememberRestoredFolder = (
+  db: SqliteConnection,
+  actorId: string,
+  workId: string,
+  originalFolder: string,
+  destination: string | undefined,
+) => void;
+
+export function folderExists(db: SqliteConnection, actorId: string, folderId?: string) {
+  return (
+    folderId === undefined ||
+    db
+      .prepare('SELECT 1 FROM catalog_active_folders WHERE actor_id=? AND folder_id=?')
+      .get(actorId, folderId) !== undefined
+  );
+}
+
+export function inheritedTrash(
+  db: SqliteConnection,
+  actorId: string,
+  kind: CatalogWorkKind,
+  workId: string,
+) {
+  return (
+    db
+      .prepare(`SELECT 1 FROM catalog_folder_batch_works
+      WHERE actor_id=? AND kind=? AND work_id=? AND inherited=1`)
+      .get(actorId, kind, workId) !== undefined
+  );
+}
+
+type EntryChangeKind = FolderChange['kind'] | 'title' | 'pinned' | 'purge';
+
+export function allowsEntryChange(kind: EntryChangeKind, trashed: boolean) {
+  return trashed === (kind === 'restore' || kind === 'purge');
+}
+
+export function trashTimestamp(kind: EntryChangeKind, previous: bigint | null, at: bigint) {
+  if (kind === 'trash') {
+    return at;
+  }
+
+  return kind === 'restore' ? null : previous;
 }

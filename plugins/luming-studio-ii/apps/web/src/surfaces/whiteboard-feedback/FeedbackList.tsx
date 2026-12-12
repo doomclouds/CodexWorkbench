@@ -4,52 +4,37 @@ import type { FeedbackThread } from '../../data/feedback/index.js';
 import { Button, NoteList, StatusText } from '../../ui/base/index.js';
 import { FeedbackPager } from './FeedbackPager.js';
 import { FeedbackAvatar, feedbackAuthorName } from './feedback-author.js';
+import type { useFeedbackQueries } from './use-feedback-queries.js';
+
+const scopes = [
+  ['all', '全部'],
+  ['mine', '我发起'],
+  ['pending', '待附加'],
+] as const;
 
 interface FeedbackListProps {
-  readonly threads: readonly FeedbackThread[];
+  readonly queries: ReturnType<typeof useFeedbackQueries>;
   readonly draftThreadIds: ReadonlySet<string>;
-  readonly authorId: string;
-  readonly authors: readonly { readonly id: string; readonly label: string }[];
-  readonly scope: 'all' | 'mine' | 'pending';
-  readonly showResolved: boolean;
-  readonly onAuthorChange: (authorId: string) => void;
-  readonly onScopeChange: (scope: 'all' | 'mine' | 'pending') => void;
-  readonly onShowResolvedChange: (showResolved: boolean) => void;
   readonly expandedId?: string;
   readonly expanded?: ReactNode;
   readonly onThread: (thread: FeedbackThread) => void;
-  readonly pending: boolean;
-  readonly initialLoading: boolean;
-  readonly hasMore: boolean;
-  readonly loadMore: () => void;
-  readonly error?: string;
-  readonly onRefresh: () => void;
   readonly suggestionsOutlet?: (element: HTMLDivElement | null) => void;
   readonly hasVisibleSuggestions?: boolean;
 }
 
 export function FeedbackList({
-  threads,
+  queries,
   draftThreadIds,
-  authorId,
-  authors,
-  scope,
-  showResolved,
-  onAuthorChange,
-  onScopeChange,
-  onShowResolvedChange,
   expandedId,
   expanded,
   onThread,
-  pending,
-  initialLoading,
-  hasMore,
-  loadMore,
-  error,
-  onRefresh,
   suggestionsOutlet,
   hasVisibleSuggestions,
 }: FeedbackListProps) {
+  const { authorId, authors, scope, showResolved, list } = queries;
+  const { items: threads, pending, page, error, loadMore } = list;
+  const initialLoading = pending && !page;
+  const hasMore = Boolean(page?.nextCursor);
   const ready = !initialLoading && !error;
   const empty = ready && threads.length === 0 && !hasVisibleSuggestions;
   const filtered = scope !== 'all' || Boolean(authorId);
@@ -59,23 +44,16 @@ export function FeedbackList({
     <NoteList
       scopes={
         <div className="whiteboard-feedback__scope" role="group" aria-label="备注范围">
-          <button type="button" aria-pressed={scope === 'all'} onClick={() => onScopeChange('all')}>
-            全部
-          </button>
-          <button
-            type="button"
-            aria-pressed={scope === 'mine'}
-            onClick={() => onScopeChange('mine')}
-          >
-            我发起
-          </button>
-          <button
-            type="button"
-            aria-pressed={scope === 'pending'}
-            onClick={() => onScopeChange('pending')}
-          >
-            待附加
-          </button>
+          {scopes.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={scope === id}
+              onClick={() => queries.setScope(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       }
       filters={
@@ -84,7 +62,7 @@ export function FeedbackList({
             作者
             <select
               value={authorId}
-              onChange={(event) => onAuthorChange(event.currentTarget.value)}
+              onChange={(event) => queries.setAuthorId(event.currentTarget.value)}
             >
               <option value="">所有作者</option>
               {authors.map(({ id, label }) => (
@@ -103,7 +81,7 @@ export function FeedbackList({
           {error && (
             <div className="whiteboard-feedback__actions">
               <StatusText message={error} tone="error" announcement="assertive" />
-              <Button label="重新加载" onActivate={onRefresh} />
+              <Button label="重新加载" onActivate={queries.refresh} />
             </div>
           )}
         </>
@@ -122,7 +100,7 @@ export function FeedbackList({
       }
       pager={hasMore && <FeedbackPager label="更多备注" pending={pending} onActivate={loadMore} />}
       showResolved={showResolved}
-      onShowResolved={onShowResolvedChange}
+      onShowResolved={queries.setShowResolved}
       expandedId={expandedId}
       details={expanded}
       entries={threads.map((thread) => ({

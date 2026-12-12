@@ -1,5 +1,5 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import { createRequest } from '../rpc/unary.js';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardSuggestionService,
   type BoardReviewSource as WireReviewSource,
@@ -22,21 +22,6 @@ import type {
 
 type ResolveAsset = (source: string) => string;
 type AcceptanceReceipts = Pick<WhiteboardEditService, 'getReceipt'>;
-
-async function request<Input extends DescMessage, Output extends DescMessage>(
-  post: SuggestionPost,
-  method: DescMethodUnary<Input, Output>,
-  input: MessageInitShape<Input>,
-  signal?: AbortSignal,
-) {
-  signal?.throwIfAborted();
-  const path = '/' + method.parent.typeName + '/' + method.name;
-  const payload = toBinary(method.input, create(method.input, input));
-  const response = await post(path, payload, signal);
-  signal?.throwIfAborted();
-
-  return fromBinary(method.output, response, { readUnknownFields: false });
-}
 
 function required<T>(value: T | undefined, name: string): T {
   if (value === undefined) {
@@ -192,6 +177,7 @@ export function createSuggestionService(
   edits: AcceptanceReceipts,
   resolveAsset: ResolveAsset = (source) => source,
 ): SuggestionService {
+  const request = createRequest(post, { checkAbort: true });
   const {
     createBoardReviewSource,
     listBoardSuggestions,
@@ -202,13 +188,12 @@ export function createSuggestionService(
 
   return {
     async createReviewSource(command, signal) {
-      const response = await request(post, createBoardReviewSource, encodeSource(command), signal);
+      const response = await request(createBoardReviewSource, encodeSource(command), signal);
 
       return readSource(response.source, command);
     },
     async listSuggestions(query, signal) {
       const { proposals, nextBeforeProposalId } = await request(
-        post,
         listBoardSuggestions,
         query,
         signal,
@@ -221,7 +206,7 @@ export function createSuggestionService(
       return { proposals: proposals.map(readSuggestion), nextBeforeProposalId };
     },
     async previewSuggestion(query, signal) {
-      const { result } = await request(post, previewBoardSuggestion, query, signal);
+      const { result } = await request(previewBoardSuggestion, query, signal);
       switch (result.case) {
         case 'preview':
           return {
@@ -242,7 +227,7 @@ export function createSuggestionService(
       }
     },
     async acceptSuggestion(command, signal) {
-      const response = await request(post, acceptBoardSuggestion, command, signal);
+      const response = await request(acceptBoardSuggestion, command, signal);
 
       return readBoardEditReceipt(
         response.receipt,
@@ -252,7 +237,7 @@ export function createSuggestionService(
       );
     },
     async rejectSuggestion(command, signal) {
-      const response = await request(post, rejectBoardSuggestion, command, signal);
+      const response = await request(rejectBoardSuggestion, command, signal);
       const suggestion = readSuggestion(required(response.suggestion, '拒绝结果'));
       if (!suggestion.rejected || suggestion.proposalId !== command.proposalId) {
         throw new Error('建议服务返回的拒绝结果与原命令不匹配。');

@@ -1,3 +1,5 @@
+import type { UnaryPost } from '../rpc/unary.js';
+
 export interface HtmlPageEntry {
   readonly headRevision?: bigint;
   readonly pageId: string;
@@ -94,8 +96,4 @@ export interface HtmlPageService {
   ): Promise<HtmlPageRevisions>;
 }
 
-export type HtmlPagePost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type HtmlPagePost = UnaryPost;

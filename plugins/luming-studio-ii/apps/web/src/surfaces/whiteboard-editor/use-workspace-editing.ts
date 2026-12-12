@@ -4,10 +4,13 @@ import type {
   WhiteboardReadyState,
   createWhiteboardSession,
 } from '../../data/whiteboard/index.js';
-import type { CanvasEditIntent, CanvasObjectIntent } from '../../ui/domain/canvas/index.js';
+import type {
+  CanvasEditIntent,
+  CanvasObjectIntent,
+  CanvasTool,
+} from '../../ui/domain/canvas/index.js';
 import { canvasOwnsClipboard } from './board-clipboard.js';
 import type { WhiteboardEditorFeatures } from './board-features.js';
-import type { BoardTool } from './BoardChrome.js';
 import type { projectScene, projectTextStyles } from './canvas-projection.js';
 import { record } from './content-edit-value.js';
 import { adjacentTextDraft } from './geometry-commands.js';
@@ -26,7 +29,7 @@ function geometryAvailability(
   hasGeometryService: boolean,
   undoPending: boolean,
   geometry: Pick<ReturnType<typeof useGeometryEdits>, 'hasPendingEdit' | 'canQueueInk'>,
-  tool: BoardTool,
+  tool: CanvasTool,
 ) {
   const historyReady = editingReady && !geometry.hasPendingEdit;
   const canEdit = historyReady && !undoPending;
@@ -54,7 +57,7 @@ interface WorkspaceEditingOptions {
   >;
   readonly editService?: WhiteboardEditorFeatures['editService'];
   readonly localDrafts?: WhiteboardEditorFeatures['localDrafts'];
-  readonly tool: BoardTool;
+  readonly tool: CanvasTool;
   readonly online: boolean;
   readonly mayEdit: boolean;
   readonly mayEditContent: boolean;

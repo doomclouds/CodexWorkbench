@@ -106,12 +106,12 @@ function marqueeBetween(start: CanvasPoint, end: CanvasPoint) {
   };
 }
 
-function changeGeometry(
+export function changeGeometry(
   change: CanvasObjectChange,
   intent: NonNullable<CanvasFrame['preview']>,
-  view: FrameProjection,
+  index: CanvasProjection['index'],
 ): CanvasObjectChange {
-  const object = view.index.get(change.id);
+  const object = index.get(change.id);
   if (object?.kind === 'connector' && intent.kind === 'move') {
     return { ...change, connection: translateConnection(object.connection, intent.delta) };
   }
@@ -171,7 +171,7 @@ function transformFrame(
   const changes =
     intent.kind === 'rotate'
       ? rotationChanges(intent.changes, view)
-      : intent.changes.map((change) => changeGeometry(change, intent, view));
+      : intent.changes.map((change) => changeGeometry(change, intent, view.index));
 
   if (action.duplicate && intent.kind === 'move') {
     const { interactionId, delta } = intent;

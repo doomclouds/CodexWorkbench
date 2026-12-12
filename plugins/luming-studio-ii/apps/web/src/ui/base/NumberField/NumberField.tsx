@@ -1,8 +1,9 @@
 import { useImperativeHandle, useRef, type KeyboardEvent, type Ref } from 'react';
 
 import { Field } from '../Field/Field.js';
+import { enabledTextControl } from '../internal/text-control.js';
 
-import './NumberField.css';
+import '../internal/field-controls.css';
 
 export interface NumberFieldHandle {
   focus(): void;
@@ -74,16 +75,8 @@ export function NumberField({
   useImperativeHandle(
     ref,
     () => ({
-      focus() {
-        if (input.current?.disabled === false) {
-          input.current.focus();
-        }
-      },
-      select() {
-        if (input.current?.disabled === false) {
-          input.current.select();
-        }
-      },
+      focus: () => enabledTextControl(input.current)?.focus(),
+      select: () => enabledTextControl(input.current)?.select(),
     }),
     [],
   );

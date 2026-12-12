@@ -1,3 +1,5 @@
+import type { UnaryPost } from '../rpc/unary.js';
+
 export type CatalogSortOrder = 'recent' | 'title';
 
 export const defaultCatalogTagColor = '#64748B';
@@ -235,11 +237,7 @@ export type CatalogReceipt =
       readonly reason: CatalogRejectionReason;
     };
 
-export type CatalogPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type CatalogPost = UnaryPost;
 
 export interface CatalogFolder {
   readonly projectId?: string;

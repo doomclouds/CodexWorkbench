@@ -1,5 +1,5 @@
 import { useImperativeHandle, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
-import './Button.css';
+import '../internal/buttons.css';
 
 export interface ButtonHandle {
   focus(): void;

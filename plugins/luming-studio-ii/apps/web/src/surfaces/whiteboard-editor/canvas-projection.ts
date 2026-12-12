@@ -12,6 +12,7 @@ import type {
   CanvasScene,
   CanvasShape,
 } from '../../ui/domain/canvas/index.js';
+import { shapeOptions } from './shape-options.js';
 
 type ContentKind = Exclude<CanvasObjectKind, 'shape' | 'section' | 'ink' | 'connector'>;
 
@@ -21,20 +22,7 @@ interface SceneProjection {
   readonly connectorLabels: ReadonlyMap<string, CanvasObjectPayload>;
 }
 
-const shapes = new Set<string>([
-  'rounded',
-  'rect',
-  'ellipse',
-  'diamond',
-  'pill',
-  'hexagon',
-  'parallelogram',
-  'database',
-  'queue',
-  'document',
-  'cloud',
-  'person',
-]);
+const shapes = new Set<string>(shapeOptions.map(([id]) => id));
 
 const contentKinds = new Set<string>([
   'native',

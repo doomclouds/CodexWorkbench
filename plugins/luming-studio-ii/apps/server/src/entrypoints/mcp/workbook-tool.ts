@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
+import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
 import { bounds, workbookAddress } from './workbook-tool-address.js';
 import { batchMessage, workbookBatchEdits } from './workbook-tool-batch.js';
 import { sheetPresentation } from './workbook-tool-presentation.js';
@@ -488,55 +488,42 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ workbookId, revision, format = 'xlsx' }, { signal }) => {
-      try {
-        if (!options.writeExportFile) {
-          throw new BridgeError(
-            'UNAVAILABLE',
-            '当前宿主无法写出下载文件，请从工作簿分享菜单下载。',
-          );
-        }
-
-        const savedRevision = modelVersion(revision);
-        const file = await callModelRpc(
-          options,
-          WorkbookService.method.exportWorkbook,
-          {
-            workbookId,
-            revision: savedRevision,
-            format: format === 'html' ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX,
-          },
-          signal,
-          panelMaximumResponseBytes,
-        );
-
-        if (!file.content.length || !file.fileName.endsWith('.' + format)) {
-          throw new BridgeError('UNAVAILABLE', '导出服务没有返回所选格式的工作簿文件。');
-        }
-
-        const downloadPath = await options.writeExportFile(file.fileName, file.content, signal);
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              kind: 'file',
-              workbookId,
-              revision: String(savedRevision),
-              filename: file.fileName,
-              mimeType:
-                format === 'html'
-                  ? 'text/html'
-                  : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-              size: file.content.byteLength,
-              downloadPath,
-            },
-          },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
+    dataTool(options, async ({ workbookId, revision, format = 'xlsx' }, signal) => {
+      if (!options.writeExportFile) {
+        throw new BridgeError('UNAVAILABLE', '当前宿主无法写出下载文件，请从工作簿分享菜单下载。');
       }
-    },
+
+      const savedRevision = modelVersion(revision);
+      const file = await callModelRpc(
+        options,
+        WorkbookService.method.exportWorkbook,
+        {
+          workbookId,
+          revision: savedRevision,
+          format: format === 'html' ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX,
+        },
+        signal,
+        panelMaximumResponseBytes,
+      );
+
+      if (!file.content.length || !file.fileName.endsWith('.' + format)) {
+        throw new BridgeError('UNAVAILABLE', '导出服务没有返回所选格式的工作簿文件。');
+      }
+
+      const downloadPath = await options.writeExportFile(file.fileName, file.content, signal);
+      return {
+        kind: 'file',
+        workbookId,
+        revision: String(savedRevision),
+        filename: file.fileName,
+        mimeType:
+          format === 'html'
+            ? 'text/html'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: file.content.byteLength,
+        downloadPath,
+      };
+    }),
   );
 }
 
@@ -551,23 +538,15 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (args, { signal }) => {
-      try {
-        const parsed = readOperations.safeParse(args);
-        if (!parsed.success) {
-          throw invalidArgument(
-            '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
-          );
-        }
+    dataTool(options, (args, signal) => {
+      const request = parseOperation(
+        readOperations,
+        args,
+        '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
+      );
 
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await readWorkbook(parsed.data, options, signal) },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return readWorkbook(request, options, signal);
+    }),
   );
   server.registerTool(
     'workbook_manage',
@@ -578,20 +557,14 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async (args, { signal }) => {
-      try {
-        const parsed = writeOperations.safeParse(args);
-        if (!parsed.success) {
-          throw invalidArgument('请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。');
-        }
+    dataTool(options, (args, signal) => {
+      const request = parseOperation(
+        writeOperations,
+        args,
+        '请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。',
+      );
 
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await writeWorkbook(parsed.data, options, signal) },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return writeWorkbook(request, options, signal);
+    }),
   );
 }

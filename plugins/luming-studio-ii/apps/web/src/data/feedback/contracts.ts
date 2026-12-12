@@ -1,3 +1,5 @@
+import type { UnaryPost } from '../rpc/unary.js';
+
 export interface FeedbackPoint {
   readonly x: number;
   readonly y: number;
@@ -200,8 +202,4 @@ export interface BoardFeedbackService {
   ): Promise<FeedbackReceipt | undefined>;
 }
 
-export type FeedbackPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type FeedbackPost = UnaryPost;

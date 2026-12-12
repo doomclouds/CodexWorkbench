@@ -12,7 +12,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode 
 import { createPortal } from 'react-dom';
 import { Dialog, ScrollRegion, StatusText } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
-import type { DocumentActivity, DocumentObjectProps } from './contracts.js';
+import type { DocumentObjectProps } from './contracts.js';
 import { plainDocumentInput, useDocumentAnnotations } from './document-annotations.js';
 import {
   CanvasDocumentLayout,
@@ -24,7 +24,12 @@ import {
 } from './document-presentation.js';
 import { DocumentReadingLayout } from './DocumentFocusedReading.js';
 import { DocumentReadView } from './DocumentReadView.js';
-import { DocumentComparison, DocumentTitle, DocumentToolbar } from './DocumentToolbar.js';
+import {
+  documentIcons,
+  DocumentComparison,
+  DocumentTitle,
+  DocumentToolbar,
+} from './DocumentToolbar.js';
 import { untitledDocument } from './model.js';
 import { useDocumentDraft } from './useDocumentDraft.js';
 import { useDocumentPan } from './useDocumentPan.js';
@@ -162,18 +167,7 @@ function DocumentCanvasHeading({
           </svg>
         </button>
       )}
-      <svg
-        className="studio-document-page-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8" />
-      </svg>
+      {documentIcons.page}
     </span>
   );
 }
@@ -191,20 +185,10 @@ function blockTarget(target: EventTarget | null) {
   }
 }
 
-function notifyMode(
-  onActivity: DocumentObjectProps['onActivity'],
-  mode: DocumentActivity['mode'],
-  dirty: boolean,
-  saving: boolean,
-  composing: boolean,
-) {
-  onActivity?.({ mode, dirty, saving, composing });
-}
-
 export function DocumentObject({
   value,
   interactive = true,
-  readOnly: readOnlyDocument = false,
+  readOnly = false,
   theme = 'light',
   paper,
   canvas,
@@ -231,7 +215,6 @@ export function DocumentObject({
   const [comparing, setComparing] = useState(false);
   const canvasLayout = useContext(CanvasDocumentLayout);
   const searchField = useRef<SearchFieldHandle>(null);
-  const readOnly = readOnlyDocument;
   const writesPaused = [readOnly, annotationActive].some(Boolean);
   const {
     view,
@@ -287,7 +270,9 @@ export function DocumentObject({
     expanded,
     canvasLayout,
   );
-  const observe = useEffectEvent(() => notifyMode(onActivity, phase, dirty, saving, composing));
+  const observe = useEffectEvent(() => {
+    onActivity?.({ mode: phase, dirty, saving, composing });
+  });
   const focusReader = (focusedReading || interactive) && !editing;
   const annotation = useDocumentAnnotations({
     active: annotationActive,
@@ -316,14 +301,6 @@ export function DocumentObject({
     if (!writesPaused && !editorState) {
       setView({ mode: 'edit', focusBlockId: focusBlockId ?? viewport.firstVisibleBlock() });
     }
-  }
-
-  function toggleExport() {
-    setExportOpen((current) => !current);
-  }
-
-  function closeExport() {
-    setExportOpen(false);
   }
 
   function annotate() {
@@ -515,8 +492,8 @@ export function DocumentObject({
         onOpen={handleOpen}
         onRead={handleRead}
         onExport={onExport}
-        onToggleExport={toggleExport}
-        onCloseExport={closeExport}
+        onToggleExport={() => setExportOpen((current) => !current)}
+        onCloseExport={() => setExportOpen(false)}
         onAnnotate={onAnnotate ? annotate : undefined}
         canAnnotate={viewport.canAnnotate}
         onCompare={() => setComparing(true)}

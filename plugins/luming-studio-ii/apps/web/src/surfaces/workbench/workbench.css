@@ -174,16 +174,21 @@
   background: var(--workbench-surface);
 }
 
-.studio-workbench-folder-open {
+.studio-workbench-folder-open,
+.studio-workbench-directory-open,
+.studio-workbench-directory-work {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+}
+
+.studio-workbench-folder-open {
   min-width: 0;
   min-height: 36px;
   flex: 1;
-  align-items: center;
-  gap: 8px;
   padding: 5px 10px;
   border-radius: 7px;
-  background: transparent;
   text-align: left;
 }
 
@@ -191,7 +196,15 @@
   background: var(--workbench-hover);
 }
 
-.studio-workbench-folder-open span {
+.studio-workbench-folder-open span,
+.studio-workbench-directory-open span,
+.studio-workbench-directory-work span,
+.studio-workbench-child-folders button span,
+.studio-workbench-filter-conditions button span,
+.studio-workbench-card-details h3,
+.studio-workbench-card-details p,
+.studio-workbench-workbook-sheet,
+.studio-workbench-workbook-row > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -257,24 +270,17 @@
   background: var(--workbench-accent-soft);
 }
 
-.studio-workbench-directory-open {
-  display: flex;
-  min-width: 0;
+.studio-workbench-directory-open,
+.studio-workbench-directory-work {
   min-height: 32px;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  padding: 0 3px;
   border-radius: 5px;
-  background: transparent;
   text-align: start;
 }
 
-.studio-workbench-directory-open span,
-.studio-workbench-directory-work span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.studio-workbench-directory-open {
+  min-width: 0;
+  flex: 1;
+  padding: 0 3px;
 }
 
 .studio-workbench-directory-open .studio-workbench-directory-project-name {
@@ -304,15 +310,8 @@
 }
 
 .studio-workbench-directory-work {
-  display: flex;
   width: 100%;
-  min-height: 32px;
-  align-items: center;
-  gap: 8px;
   padding: 2px 7px 2px 35px;
-  border-radius: 5px;
-  background: transparent;
-  text-align: start;
 }
 
 .studio-workbench-directory-drop-label {
@@ -389,9 +388,6 @@
 
 .studio-workbench-child-folders button span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-workbench-card[data-dragging='true'] {
@@ -921,23 +917,17 @@
 
 .studio-workbench-card-details h3 {
   min-width: 0;
-  overflow: hidden;
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-workbench-card-details p {
   min-width: 0;
   margin-top: 2px;
-  overflow: hidden;
   color: var(--workbench-muted);
   font-size: 12px;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-workbench-card-actions {
@@ -1259,10 +1249,7 @@
 }
 
 .studio-workbench-workbook-sheet {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-workbench-workbook-row {
@@ -1273,12 +1260,9 @@
 
 .studio-workbench-workbook-row > span {
   min-block-size: 17px;
-  overflow: hidden;
   padding-inline: 4px;
   border-block-start: 1px solid var(--workbench-border);
   border-inline-end: 1px solid var(--workbench-border);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .studio-workbench-workbook-row > span:last-child {
@@ -1358,12 +1342,6 @@
   background: var(--workbench-hover);
 }
 
-.studio-workbench-filter-conditions button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .studio-workbench-filter-conditions button svg {
   flex: none;
 }
@@ -1400,17 +1378,4 @@
 
 .studio-workbench-filter-match button[aria-checked='true'] {
   color: var(--workbench-accent);
-}
-
-.studio-workbench-purpose-dialog,
-.studio-workbench-purpose-dialog form {
-  display: grid;
-  gap: 12px;
-}
-
-.studio-workbench-purpose-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }

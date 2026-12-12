@@ -1,9 +1,8 @@
 import { catalogWorkLabels, catalogWorkSummary } from '../../data/catalog/index.js';
-import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type DragEvent, type ReactNode } from 'react';
 import {
   Copy,
   FileCode2,
-  FileText,
   Table2,
   FolderInput,
   MoreHorizontal,
@@ -20,7 +19,8 @@ import type {
   CatalogWorkbookSummary,
 } from '../../data/catalog/index.js';
 import { DocumentCover } from '../../ui/base/index.js';
-import { WorkbenchMenu } from './WorkbenchMenu.js';
+import { WorkbenchMenu, useActionMenu } from './WorkbenchMenu.js';
+import { creationOptions, workKindIcons, type WorkCreators } from './work.js';
 import { TagDot } from './WorkbenchTags.js';
 import type { WorkbenchLayout } from './preferences.js';
 
@@ -50,14 +50,7 @@ interface WorkCardProps {
 }
 
 export type WorkbenchBoardAction = 'rename' | 'pin' | 'trash';
-type CardMenuAction = WorkbenchBoardAction | 'duplicate' | 'copyLink' | 'move' | 'tags';
 
-interface CardMenuAnchor {
-  readonly button: HTMLButtonElement;
-  readonly focus: 'first' | 'last';
-}
-
-const unsupported = '当前阶段暂不支持';
 const shortDate = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' });
 const minute = 60_000;
 const hourMinutes = 60;
@@ -89,50 +82,16 @@ function relativeTime(updatedAt?: bigint): string {
   return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
 }
 
-function NewWorkCard({
-  disabled,
-  label,
-  title,
-  kind,
-  icon,
-  onCreate,
-}: {
-  readonly disabled: boolean;
-  readonly label: string;
-  readonly title: string;
-  readonly kind: CatalogWork['kind'];
-  readonly icon: ReactNode;
-  readonly onCreate: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="studio-workbench-create-card"
-      data-work-kind={kind}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onCreate()}
-    >
-      <span className="studio-workbench-create-art">{icon}</span>
-      <span className="studio-workbench-create-label">{title}</span>
-    </button>
-  );
-}
-
 export function NewWorkCards({
   disabled,
   inFolder = false,
-  onCreateBoard,
-  onCreateHtml,
-  onCreateBook,
-  onCreateDoc,
+  creators,
+  folderId,
 }: {
   readonly disabled: boolean;
   readonly inFolder?: boolean;
-  readonly onCreateBoard: () => void;
-  readonly onCreateHtml?: () => void;
-  readonly onCreateBook?: () => void;
-  readonly onCreateDoc?: () => void;
+  readonly creators: WorkCreators;
+  readonly folderId?: string;
 }) {
   const location = inFolder ? '在当前文件夹' : '';
 
@@ -140,44 +99,22 @@ export function NewWorkCards({
     <section className="studio-workbench-create" aria-label="新建作品">
       <h2>新建</h2>
       <div className="studio-workbench-create-cards">
-        <NewWorkCard
-          disabled={disabled}
-          label={location + '新建白板'}
-          title="白板"
-          kind="board"
-          icon={<Share2 size={31} strokeWidth={1.55} />}
-          onCreate={onCreateBoard}
-        />
-        {onCreateHtml && (
-          <NewWorkCard
+        {creationOptions(creators, folderId).map(({ kind, label, title, Icon, create }) => (
+          <button
+            key={kind}
+            type="button"
+            className="studio-workbench-create-card"
+            data-work-kind={kind}
+            aria-label={location + label}
             disabled={disabled}
-            label={location + '新建 HTML 页面'}
-            title="HTML 页面"
-            kind="htmlPage"
-            icon={<FileCode2 size={31} strokeWidth={1.55} />}
-            onCreate={onCreateHtml}
-          />
-        )}
-        {onCreateBook && (
-          <NewWorkCard
-            disabled={disabled}
-            label={location + '新建表格工作簿'}
-            title="表格工作簿"
-            kind="workbook"
-            icon={<Table2 size={31} strokeWidth={1.55} />}
-            onCreate={onCreateBook}
-          />
-        )}
-        {onCreateDoc && (
-          <NewWorkCard
-            disabled={disabled}
-            label={location + '新建文档'}
-            title="文档"
-            kind="document"
-            icon={<FileText size={31} strokeWidth={1.55} />}
-            onCreate={onCreateDoc}
-          />
-        )}
+            onClick={create}
+          >
+            <span className="studio-workbench-create-art">
+              <Icon size={31} strokeWidth={1.55} />
+            </span>
+            <span className="studio-workbench-create-label">{title}</span>
+          </button>
+        ))}
       </div>
     </section>
   );
@@ -224,71 +161,15 @@ function WorkCardMenu({
   onEditTags,
   tagEditorOpen,
 }: WorkCardMenuProps) {
-  const [anchor, setAnchor] = useState<CardMenuAnchor>();
-  const menuId = useId();
   const { title, pinned, canManage } = catalogWorkSummary(work);
+  const { trigger, menu, item } = useActionMenu(managementBlocked, {
+    editorOpen: tagEditorOpen,
+    actionsEnabled: canManage === true,
+  });
   const label = '管理作品：' + title;
-  const actionsAvailable = canManage === true && onAction !== undefined;
-  const options = [
-    { label: pinned ? '取消固定' : '固定', icon: Pin, action: 'pin' },
-    { label: '重命名', icon: FileCode2, action: 'rename' },
-    { label: '复制链接', icon: Share2, action: 'copyLink' },
-    { label: '复制作品', icon: Copy, action: 'duplicate' },
-    { label: '编辑标签', icon: Tags, action: 'tags' },
-    { label: '移动到', icon: FolderInput, action: 'move' },
-  ] as const;
 
-  function handleKey(event: KeyboardEvent<HTMLButtonElement>) {
-    if (!tagEditorOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      event.preventDefault();
-      setAnchor({ button: event.currentTarget, focus: event.key === 'ArrowUp' ? 'last' : 'first' });
-    }
-  }
-
-  function actionAvailable(action: CardMenuAction) {
-    if (action === 'tags') {
-      return canManage === true && Boolean(onEditTags);
-    }
-    if (action === 'duplicate') {
-      return canManage === true && onDuplicate !== undefined;
-    }
-    if (action === 'copyLink') {
-      return canManage === true && onCopyLink !== undefined;
-    }
-    if (action === 'move') {
-      return canManage === true && onMove !== undefined;
-    }
-
-    return actionsAvailable;
-  }
-
-  function runAction(action: CardMenuAction) {
-    const blocked = !actionAvailable(action) || managementBlocked;
-    if (!anchor || blocked) {
-      return;
-    }
-
-    const trigger = anchor.button;
-    setAnchor(undefined);
-    trigger.focus();
-    if (action === 'tags') {
-      onEditTags?.(trigger);
-      return;
-    }
-    if (action === 'duplicate') {
-      onDuplicate?.(trigger);
-      return;
-    }
-    if (action === 'copyLink') {
-      onCopyLink?.();
-      return;
-    }
-    if (action === 'move') {
-      onMove?.(trigger);
-      return;
-    }
-
-    onAction?.(action, trigger);
+  function manage(action: WorkbenchBoardAction) {
+    return onAction && ((button: HTMLButtonElement) => onAction(action, button));
   }
 
   return (
@@ -299,69 +180,21 @@ function WorkCardMenu({
           type="button"
           className="studio-workbench-icon-button"
           aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={anchor !== undefined || Boolean(tagEditorOpen)}
-          aria-controls={anchor ? menuId : undefined}
-          disabled={managementBlocked}
-          onClick={(event) => {
-            if (tagEditorOpen) {
-              return;
-            }
-
-            const button = event.currentTarget;
-            setAnchor((current) => (current ? undefined : { button, focus: 'first' }));
-          }}
-          onKeyDown={handleKey}
+          {...trigger}
         >
           <MoreHorizontal size={20} />
         </button>
       )}
-      {anchor && canManage !== false && (
-        <WorkbenchMenu
-          anchor={anchor.button}
-          id={menuId}
-          label={label}
-          initialFocus={anchor.focus}
-          onClose={() => setAnchor(undefined)}
-        >
-          {options.map(({ action, label: text, icon: Icon }) => {
-            const hideMove = action === 'move' && !onMove;
-            const hideTags = action === 'tags' && !onEditTags;
-            if (hideMove || hideTags) {
-              return null;
-            }
-            if (work.kind !== 'board' && (action === 'copyLink' || action === 'duplicate')) {
-              return null;
-            }
-
-            const enabled = actionAvailable(action);
-
-            return (
-              <button
-                type="button"
-                key={text}
-                role="menuitem"
-                title={enabled ? undefined : unsupported}
-                disabled={!enabled || managementBlocked}
-                onClick={() => runAction(action)}
-              >
-                <Icon size={16} />
-                {text}
-              </button>
-            );
-          })}
+      {menu && canManage !== false && (
+        <WorkbenchMenu {...menu} label={label}>
+          {item(pinned ? '取消固定' : '固定', Pin, manage('pin'))}
+          {item('重命名', FileCode2, manage('rename'))}
+          {work.kind === 'board' && item('复制链接', Share2, onCopyLink && (() => onCopyLink()))}
+          {work.kind === 'board' && item('复制作品', Copy, onDuplicate)}
+          {onEditTags && item('编辑标签', Tags, onEditTags)}
+          {onMove && item('移动到', FolderInput, onMove)}
           <div className="studio-workbench-menu-rule" role="separator" />
-          <button
-            type="button"
-            role="menuitem"
-            data-tone="danger"
-            title={actionsAvailable ? undefined : unsupported}
-            disabled={!actionsAvailable || managementBlocked}
-            onClick={() => runAction('trash')}
-          >
-            <Trash2 size={16} />
-            移入回收站
-          </button>
+          {item('移入回收站', Trash2, manage('trash'), true)}
         </WorkbenchMenu>
       )}
     </div>
@@ -489,19 +322,6 @@ function TagPills({
   );
 }
 
-const workOpenLabels = {
-  board: '打开白板：',
-  htmlPage: '打开 HTML 页面：',
-  workbook: '打开表格工作簿：',
-  document: '打开文档：',
-};
-export const workIcons = {
-  board: Share2,
-  htmlPage: FileCode2,
-  workbook: Table2,
-  document: FileText,
-};
-
 function WorkCardOpen({
   work,
   layout,
@@ -521,8 +341,9 @@ function WorkCardOpen({
   readonly details?: string;
   readonly previewAttempt: number;
 }) {
-  const label = workOpenLabels[work.kind] + title;
-  const Icon = workIcons[work.kind];
+  const prefix = work.kind === 'htmlPage' ? '打开 ' : '打开';
+  const label = prefix + catalogWorkLabels[work.kind] + '：' + title;
+  const Icon = workKindIcons[work.kind];
 
   return (
     <button
@@ -556,22 +377,9 @@ function WorkCardOpen({
   );
 }
 
-export function WorkCard({
-  work,
-  layout,
-  onOpen,
-  managementBlocked,
-  onAction,
-  onDuplicate,
-  onCopyLink,
-  onMove,
-  renderEditTags,
-  onTagClick,
-  projectLabel,
-  renderThumbnail,
-  renderHtmlThumbnail,
-  drag,
-}: WorkCardProps) {
+export function WorkCard(props: WorkCardProps) {
+  const { work, layout, projectLabel, drag, renderHtmlThumbnail, renderEditTags, onTagClick } =
+    props;
   const [attempt, setAttempt] = useState(0);
   const [tagAnchor, setTagAnchor] = useState<HTMLButtonElement>();
   const { title, updatedAtMillis, purposes } = catalogWorkSummary(work);
@@ -592,13 +400,7 @@ export function WorkCard({
       data-tag-editor-open={Boolean(tagAnchor) || undefined}
     >
       <WorkCardOpen
-        work={work}
-        layout={layout}
-        onOpen={onOpen}
-        projectLabel={projectLabel}
-        renderThumbnail={renderThumbnail}
-        renderHtmlThumbnail={renderHtmlThumbnail}
-        drag={drag}
+        {...props}
         title={title}
         details={hasTags ? undefined : details}
         previewAttempt={attempt}
@@ -620,12 +422,7 @@ export function WorkCard({
         </button>
       )}
       <WorkCardMenu
-        work={work}
-        managementBlocked={managementBlocked}
-        onAction={onAction}
-        onDuplicate={onDuplicate}
-        onCopyLink={onCopyLink}
-        onMove={onMove}
+        {...props}
         onEditTags={renderEditTags && setTagAnchor}
         tagEditorOpen={Boolean(tagAnchor)}
       />

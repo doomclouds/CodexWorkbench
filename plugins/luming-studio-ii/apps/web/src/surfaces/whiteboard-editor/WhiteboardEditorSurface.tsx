@@ -7,6 +7,7 @@ import {
   type CanvasNativeSource,
   type CanvasObjectExtension,
   type CanvasProps,
+  type CanvasTool,
   type CanvasViewport,
 } from '../../ui/domain/canvas/index.js';
 import { studioObjectExtensions, SvgPreviewDisplay } from '../../ui/domain/objects/index.js';
@@ -18,7 +19,7 @@ import {
 } from '../../ui/domain/objects/document/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
 import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
-import type { BoardTool } from './BoardChrome.js';
+import { BoardSelectionViewing } from './BoardChrome.js';
 import { useSourceLabel } from './use-source-label.js';
 import { BoardDraftRecovery } from './BoardDraftRecovery.js';
 import { BoardSectionNameDialog } from './BoardSectionNameDialog.js';
@@ -29,13 +30,15 @@ import { BoardWelcome } from './BoardWelcome.js';
 import { renderBoardHistoryCanvas } from './HistoryCanvasView.js';
 import type { BoardPresenceSlot, WhiteboardEditorFeatures } from './board-features.js';
 import { projectPayloads, projectScene, projectTextStyles } from './canvas-projection.js';
-import { GeometryBoardMenu } from './geometry-controls.js';
+import { GeometrySelectionActions } from './geometry-controls.js';
+import { GeometryBoardMenu } from './GeometryBoardMenu.js';
+import { GeometrySelectionObjectControls } from './GeometrySelectionObjectControls.js';
 import { defaultInkColor } from './GeometryDrawChoices.js';
 import { clipboardTextDraft } from './geometry-commands.js';
 import { readBoardDraftCurrent } from './local-board-drafts.js';
 import { useWhiteboardSession, type WhiteboardSession } from './session/use-whiteboard-session.js';
 import { renderSuggestionPreview } from './suggestion-preview.js';
-import { boardPanelActions, useBoardPanels } from './use-board-panels.js';
+import { useBoardPanels } from './use-board-panels.js';
 import {
   readFeedbackView,
   useReadingFeedbackBounds,
@@ -55,10 +58,8 @@ import { useBoardTitle, type RenameBoard } from './use-board-title.js';
 import { useBoardContentTracking } from './use-board-content-tracking.js';
 import {
   WorkspaceCanvas,
-  WorkspaceExport,
   WorkspaceHeader,
   WorkspacePanels,
-  WorkspaceSelectionBar,
   WorkspaceToolbar,
 } from './WorkspaceChrome.js';
 import './whiteboard-editor.css';
@@ -126,7 +127,7 @@ const moveExtensions: readonly CanvasObjectExtension[] = [
 function welcomeAvailable(
   viewOnly: boolean,
   annotating: boolean,
-  tool: BoardTool,
+  tool: CanvasTool,
   objectCount: number,
 ) {
   const interacting = annotating || typeof tool !== 'string';
@@ -198,7 +199,7 @@ function BoardWorkspace({
     });
   }, []);
   const { textSaveIssues, publishTextSaveIssue } = useTextSaveIssues();
-  const [tool, setTool] = useState<BoardTool>('select');
+  const [tool, setTool] = useState<CanvasTool>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [singleKeys, setSingleKeys] = useState(true);
   const [penColor, setPenColor] = useState<string>(defaultInkColor);
@@ -209,7 +210,7 @@ function BoardWorkspace({
   const [linkCreation, setLinkCreation] = useState(false);
   const [sectionCreation, setSectionCreation] = useState<SectionCreation>();
   const nextWelcomePlacement = useRef(0);
-  const panels = useBoardPanels();
+  const panels = useBoardPanels(features);
   const creation = useBoardSvgCreation();
   const editingSelection = useWorkspaceSelection({
     initialSelectedIds: initial.selectedIds,
@@ -493,7 +494,7 @@ function BoardWorkspace({
     setNativeSourceRequest((current) => ({ source, sequence: (current?.sequence ?? 0) + 1 }));
   }
 
-  function handleToolChange(nextTool: BoardTool) {
+  function handleToolChange(nextTool: CanvasTool) {
     advanceSelectionEpoch();
     annotation.reset();
     dismissMenu();
@@ -567,28 +568,40 @@ function BoardWorkspace({
   }
 
   const selectionActions = (
-    <WorkspaceSelectionBar
-      selection={selectedObjects}
-      inlineEditing={selectedObjects.some(({ id }) => editingObjects.has(id))}
-      locks={selectionLocks}
-      editAvailable={Boolean(editService)}
-      formatAvailable={editingReady}
-      canEdit={canEdit}
-      onOpenViewing={(trigger) => handleOpenViewing(selection, trigger)}
-      onEditObject={handleEditObject}
-      svgSourcePending={sourcePending(svgPreviews.selectedId, projected.payloadById)}
-      onAction={geometry.handleSelectionAction}
-      moreOpen={menuAnchor !== null}
-      onOpenMore={handleSelectionMenu}
-      onSelectAll={selectAll}
-      onAnnotate={annotation.onAnnotate}
-      onCreateSection={handleCreateSection}
-      onRenameSection={onRenameSection}
-      clipboard={clipboard.menu}
-      textStyleById={textStyleById}
-      customColors={board.customColors}
-      onFormatObject={handleFormatObject}
-    />
+    <>
+      <BoardSelectionViewing onOpen={(trigger) => handleOpenViewing(selection, trigger)} />
+      {editService && (
+        <>
+          <GeometrySelectionObjectControls
+            selection={selectedObjects.map((object) =>
+              selectionLocks.ids.has(object.id) && !object.locked
+                ? { ...object, locked: true }
+                : object,
+            )}
+            inlineEditing={selectedObjects.some(({ id }) => editingObjects.has(id))}
+            canEdit={editingReady}
+            disabled={!canEdit}
+            onEditObject={handleEditObject}
+            svgSourcePending={sourcePending(svgPreviews.selectedId, projected.payloadById)}
+            onAction={geometry.handleSelectionAction}
+            textStyleById={textStyleById}
+            customColors={board.customColors}
+            onFormatObject={handleFormatObject}
+          />
+          <GeometrySelectionActions
+            selection={selectedObjects}
+            locks={selectionLocks}
+            canEdit={canEdit}
+            onAction={geometry.handleSelectionAction}
+            moreOpen={menuAnchor !== null}
+            onOpenMore={handleSelectionMenu}
+            onSelectAll={selectAll}
+            onAnnotate={annotation.onAnnotate}
+            onRenameSection={onRenameSection}
+          />
+        </>
+      )}
+    </>
   );
   const pendingEdits = moving ? move.pendingEdits : geometry.pendingEdits;
   const pendingPlacement = geometry.pendingPlacement;
@@ -681,6 +694,21 @@ function BoardWorkspace({
   }
   const exportAnchor = panels.exportAnchor;
 
+  function renderExportPanel() {
+    return renderExport?.({
+      anchor: exportAnchor ?? null,
+      context: {
+        boardId: board.boardId,
+        title,
+        revision: board.revision,
+        selectedIds: selection,
+      },
+      onRequestClose: panels.closeExport,
+      onLanSharingChange: panels.setLanSharing,
+      restoreFocus: () => exportAnchor?.focus({ preventScroll: true }),
+    });
+  }
+
   function renderWorkspace(room?: BoardPresenceSlot) {
     if (room?.accessLost) {
       return (
@@ -726,7 +754,7 @@ function BoardWorkspace({
           onBack={onBack}
           titleEditor={boardTitle.editor}
           theme={features.theme}
-          {...boardPanelActions(features, panels)}
+          {...panels.actions}
           onToggleAnnotation={annotation.onToggleAnnotation}
           readNotices={
             <WorkspaceNotices
@@ -823,8 +851,7 @@ function BoardWorkspace({
                 tool={tool}
                 viewport={viewport}
                 viewportFeed={liveViewportFeed}
-                visible={writeAccess}
-                canInsertImage={writeAccess}
+                writeAccess={writeAccess}
                 mediaPaused={!online}
                 canEditGeometry={canChooseTools}
                 renderMedia={features.renderMedia}
@@ -937,18 +964,7 @@ function BoardWorkspace({
           onRestoreFocus={focusCanvas}
         />
         <BoardSvgSourceEditor editor={svgEditor} onRestoreFocus={focusCanvas} />
-        <WorkspaceExport
-          anchor={exportAnchor}
-          context={{
-            boardId: board.boardId,
-            title,
-            revision: board.revision,
-            selectedIds: selection,
-          }}
-          render={renderExport}
-          onClose={panels.closeExport}
-          onLanSharingChange={panels.setLanSharing}
-        />
+        {renderExportPanel()}
       </>
     );
   }

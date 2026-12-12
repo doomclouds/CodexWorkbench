@@ -1,8 +1,6 @@
 import {
   boardWritePayloadLimit,
-  clipboardObject,
   connectorAttachmentIds,
-  validNewObjectId,
   type Actor,
   type BoardEditDecision,
   type BoardEditRejection,
@@ -13,6 +11,8 @@ import {
 } from '../domain/index.js';
 import type { BoardEditWriter } from '../ports/index.js';
 import { clipboardPayloads } from './clipboard-payloads.js';
+import { copyObjects, destinationGroups, destinationIds } from './copy-objects.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type Paste = Extract<GeometryOperation, { kind: 'paste' }>;
 
@@ -88,86 +88,27 @@ function readSource(
   }
 
   const required = objects.filter(({ payloadVersion }) => payloadVersion !== undefined);
-  const bodyIds = required.map(({ objectId }) => objectId);
+  const bodyIds = objectIds(required);
   const payloadBytes = reader.bytes(bodyIds);
   if (payloadBytes > boardWritePayloadLimit) {
     return 'tooLarge';
   }
 
   const payloads = reader.payloads(bodyIds);
-  const versions = new Map(
-    payloads.map(({ objectId, payloadVersion }) => [objectId, payloadVersion]),
-  );
+  const bodies = byObjectId(payloads);
 
-  if (required.some(({ objectId, payloadVersion }) => versions.get(objectId) !== payloadVersion)) {
+  if (
+    required.some(
+      ({ objectId, payloadVersion }) => bodies.get(objectId)?.payloadVersion !== payloadVersion,
+    )
+  ) {
     return 'versionUnavailable';
   }
 
   const attached = reader.objects(clipboardAttachments(objects));
-  const geometry = new Map([...objects, ...attached].map((object) => [object.objectId, object]));
+  const geometry = byObjectId([...objects, ...attached]);
 
   return { objects, geometry, payloads, payloadBytes };
-}
-
-function destinationIds(
-  writer: BoardEditWriter,
-  boardId: string,
-  targets: Paste['targets'],
-): ReadonlyMap<string, string> | undefined {
-  const ids = new Map(targets.map(({ objectId, sourceObjectId }) => [sourceObjectId, objectId]));
-  const generated = new Set(ids.values());
-  if (generated.size !== ids.size || ids.size !== targets.length) {
-    return undefined;
-  }
-  if ([...generated].some((id) => !validNewObjectId(id) || writer.hasUsedObjectId(boardId, id))) {
-    return undefined;
-  }
-
-  return ids;
-}
-
-function destinationGroups(
-  writer: BoardEditWriter,
-  boardId: string,
-  origin: readonly BoardObject[],
-  ids: ReadonlyMap<string, string>,
-): ReadonlyMap<string, string> | undefined {
-  const groups = new Map<string, string>();
-  for (const { groupId, objectId } of origin) {
-    const replacement = ids.get(objectId);
-    if (groupId === undefined || !replacement || groups.has(groupId)) {
-      continue;
-    }
-
-    const id = 'group:' + replacement;
-    if (writer.listGroupObjects(boardId, id).length > 0) {
-      return undefined;
-    }
-
-    groups.set(groupId, id);
-  }
-
-  return groups;
-}
-
-interface DestinationPlan {
-  readonly scope: Parameters<typeof clipboardObject>[2];
-  readonly source: PasteSource;
-}
-
-function pasteObjects({ scope, source }: DestinationPlan): readonly BoardObject[] | undefined {
-  const added: BoardObject[] = [];
-  for (const object of source.objects) {
-    const id = scope.ids.get(object.objectId);
-    const copy = id && clipboardObject(object, id, scope);
-    if (!copy) {
-      return undefined;
-    }
-
-    added.push(copy);
-  }
-
-  return added;
 }
 
 export function pasteBoardObjects(
@@ -186,7 +127,11 @@ export function pasteBoardObjects(
     return rejected('tooLarge');
   }
 
-  const ids = destinationIds(writer, boardId, targets);
+  const ids = destinationIds(
+    writer,
+    boardId,
+    targets.map(({ sourceObjectId, objectId }) => [sourceObjectId, objectId]),
+  );
   const assetNamespace = expectedNamespace.exec(signature)?.[1];
   if (!ids || !assetNamespace) {
     return rejected('invalidEdit');
@@ -206,11 +151,18 @@ export function pasteBoardObjects(
   const liveAttachments = sameBoard
     ? writer.getObjects(boardId, clipboardAttachments(source.objects))
     : [];
-  const attachableObjects = new Set(liveAttachments.map(({ objectId }) => objectId));
-  const scope = { ids, groups, geometry: source.geometry, delta, attachableObjects };
-  const objects = pasteObjects({ scope, source });
-  if (!objects) {
-    return rejected('invalidEdit');
+  const attachableObjects = new Set(objectIds(liveAttachments));
+  const objects = copyObjects(source.objects, {
+    kind: 'paste',
+    ids,
+    groups,
+    geometry: source.geometry,
+    delta,
+    attachableObjects,
+  });
+
+  if ('kind' in objects) {
+    return objects;
   }
 
   const data = clipboardPayloads(source.payloads, {

@@ -25,8 +25,10 @@ import type {
   BoardSuggestionWriter,
 } from '../ports/index.js';
 import {
+  activeWorkspace,
   agentOwnsChanges,
   agentWorkspacesDisjoint,
+  type AgentWorkspaceIdentity,
   type AgentWriteWorkspace,
 } from './agent-board-write-scope.js';
 import { createSuggestionOverlay } from './board-suggestion-overlay.js';
@@ -74,11 +76,7 @@ interface BoardSuggestionDependencies {
   ) => FrozenFeedbackSource | undefined;
 }
 
-interface AgentSuggestionChoice extends AcceptBoardSuggestion {
-  readonly agentId: string;
-  readonly taskId: string;
-  readonly generation: string;
-}
+type AgentSuggestionChoice = AcceptBoardSuggestion & AgentWorkspaceIdentity;
 
 interface AgentDecisionAuthorization {
   readonly agentId: string;
@@ -306,17 +304,12 @@ function reviewChoice(
 
 function authorizeAgentChoice(
   reader: BoardEditPlanningReader,
-  { boardId, agentId, generation, taskId }: AgentSuggestionChoice,
+  request: AgentSuggestionChoice,
   workspaces: readonly AgentWriteWorkspace[],
 ): SuggestionChangeGuard | undefined {
-  const active = workspaces.find(
-    (workspace) =>
-      workspace.agentId === agentId &&
-      workspace.generation === generation &&
-      workspace.taskId === taskId,
-  );
-
-  if (!active || !agentWorkspacesDisjoint(reader, boardId, active, workspaces)) {
+  const { boardId } = request;
+  const active = activeWorkspace(reader, boardId, request, workspaces);
+  if (!active) {
     return undefined;
   }
 

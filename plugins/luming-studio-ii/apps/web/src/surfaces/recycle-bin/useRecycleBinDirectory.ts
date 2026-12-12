@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { CatalogManagementService, CatalogWorkItem } from '../../data/catalog/index.js';
-import { readRecycleWorks, toRecycleTarget } from './recycle-bin-commands.js';
+import { catalogWorkKey, type CatalogWorkItem } from '../../data/catalog/index.js';
+import { readRecycleWorks, recycleFormats, type RecycleServices } from './recycle-bin-commands.js';
 
 interface DirectorySnapshot {
   readonly works: readonly CatalogWorkItem[];
@@ -19,21 +19,17 @@ const pageSize = 60;
 const searchDelay = 180;
 
 function mergeWorks(previous: readonly CatalogWorkItem[], incoming: readonly CatalogWorkItem[]) {
-  const byId = new Map(previous.map((item) => [toRecycleTarget(item).key, item]));
+  const byId = new Map(previous.map((item) => [catalogWorkKey(item), item]));
   for (const item of incoming) {
-    byId.set(toRecycleTarget(item).key, item);
+    byId.set(catalogWorkKey(item), item);
   }
 
   return [...byId.values()];
 }
 
-export function useRecycleBinDirectory(
-  management: CatalogManagementService,
-  initialQuery = '',
-  includeHtmlPages = false,
-  includeWorkbooks = false,
-  includeDocuments = false,
-) {
+export function useRecycleBinDirectory(services: RecycleServices, initialQuery = '') {
+  const { management } = services;
+  const { includeHtmlPages, includeWorkbooks, includeDocuments } = recycleFormats(services);
   const [request, setRequest] = useState<DirectoryRequest>(() => ({ query: initialQuery }));
   const [snapshot, setSnapshot] = useState<DirectorySnapshot>({ works: [], status: 'loading' });
 
@@ -48,15 +44,8 @@ export function useRecycleBinDirectory(
           signal.throwIfAborted();
           return readRecycleWorks(
             management,
-            includeHtmlPages,
-            {
-              query: query.trim(),
-              order: 'recent',
-              pageSize,
-              cursor,
-              ...(includeWorkbooks && { includeWorkbooks }),
-              ...(includeDocuments && { includeDocuments }),
-            },
+            { includeHtmlPages, includeWorkbooks, includeDocuments },
+            { query: query.trim(), pageSize, cursor },
             signal,
           );
         })
@@ -107,7 +96,7 @@ export function useRecycleBinDirectory(
   function refresh(removedIds: readonly string[] = []) {
     const removed = new Set(removedIds);
     setSnapshot((previous) => ({
-      works: previous.works.filter((work) => !removed.has(toRecycleTarget(work).key)),
+      works: previous.works.filter((work) => !removed.has(catalogWorkKey(work))),
       status: 'loading',
     }));
     setRequest({ query: request.query });

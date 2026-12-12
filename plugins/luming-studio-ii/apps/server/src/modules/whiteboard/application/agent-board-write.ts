@@ -7,9 +7,11 @@ import type {
 } from '../domain/index.js';
 import type { BoardEditPlanningReader, BoardEditRepository } from '../ports/index.js';
 import {
+  activeWorkspace,
   agentOwnsChanges,
   agentOwnsTargets,
   agentWorkspacesDisjoint,
+  type AgentWorkspaceIdentity,
   type AgentWriteWorkspace,
 } from './agent-board-write-scope.js';
 import type { BoardChangePublication } from './board-content-changes.js';
@@ -17,10 +19,7 @@ import { createSuggestionOverlay } from './board-suggestion-overlay.js';
 import { planSuggestion, scopedOperationTargets } from './board-suggestion-plans.js';
 import { checkBoardEditBeforePreparation, runBoardEdit } from './run-board-edit.js';
 
-interface AgentBoardWriteCommand extends BoardEditIdentity {
-  readonly agentId: string;
-  readonly taskId: string;
-  readonly generation: string;
+interface AgentBoardWriteCommand extends BoardEditIdentity, AgentWorkspaceIdentity {
   readonly signature: string;
   readonly operations: readonly BoardSuggestionOperation[];
 }
@@ -43,23 +42,14 @@ export const maximumAgentBoardWriteOperations = 60;
 
 const forbidden = { kind: 'rejected', reason: 'forbidden' } as const;
 
-function targetWorkspace(
-  { agentId, taskId, generation }: AgentBoardWriteCommand,
-  workspaces: readonly AgentWriteWorkspace[],
-) {
-  return workspaces.find(
-    (task) => task.agentId === agentId && task.taskId === taskId && task.generation === generation,
-  );
-}
-
 function planWrites(
   reader: BoardEditPlanningReader,
   board: BoardHeader,
   command: AgentBoardWriteCommand,
   workspaces: readonly AgentWriteWorkspace[],
 ): BoardEditDecision {
-  const target = targetWorkspace(command, workspaces);
-  if (!target || !agentWorkspacesDisjoint(reader, board.boardId, target, workspaces)) {
+  const target = activeWorkspace(reader, board.boardId, command, workspaces);
+  if (!target) {
     return forbidden;
   }
   if (!command.operations.length || command.operations.length > maximumAgentBoardWriteOperations) {

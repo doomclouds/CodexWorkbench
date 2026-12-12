@@ -1,3 +1,16 @@
+import { useMemo, useState } from 'react';
+import type { FeedbackPoint, FeedbackTarget } from '../../data/feedback/index.js';
+
+export interface CreateDraft {
+  readonly locationId: string;
+  readonly target: FeedbackTarget;
+  readonly text: string;
+  readonly frozenPoint?: FeedbackPoint;
+  readonly label: string;
+  readonly excerpt?: string;
+  readonly attach?: boolean;
+}
+
 export type ThreadDraft =
   | { readonly kind: 'reply'; readonly text: string; readonly attach?: boolean }
   | {
@@ -16,8 +29,6 @@ export function hasDraftChanges(draft: ThreadDraft | undefined) {
 
   return draft.kind === 'edit' ? draft.text !== draft.originalText : Boolean(draft.text.trim());
 }
-
-import { useMemo, useState } from 'react';
 
 export function useFeedbackDrafts(activeThreadId: string | undefined) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, ThreadDraft>>(new Map());

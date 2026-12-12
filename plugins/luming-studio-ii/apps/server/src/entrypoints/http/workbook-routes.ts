@@ -22,6 +22,7 @@ import {
   type WorkbookScalar,
 } from '../../modules/workbooks/application/index.js';
 import { HttpRequestError } from './request.js';
+import { readEntryChange } from './work-entry.js';
 import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
 import { decodeWorkbookBatchEdit } from './workbook-batch.js';
 
@@ -220,34 +221,17 @@ function decodeChange(operation: UpdateWorkbookRequest['operation']): WorkbookCh
   }
 }
 
-function lifecycle(action: WorkbookLifecycleAction): WorkbookEntryChange {
-  switch (action) {
-    case WorkbookLifecycleAction.TRASH:
-      return { kind: 'trash' };
-    case WorkbookLifecycleAction.RESTORE:
-      return { kind: 'restore' };
-    case WorkbookLifecycleAction.PURGE:
-      return { kind: 'purge' };
-    case WorkbookLifecycleAction.UNSPECIFIED:
-      break;
-  }
-
-  throw new HttpRequestError(400, '请选择有效的工作簿生命周期操作。');
-}
-
 function decodeEntryChange(operation: ManageWorkbookRequest['operation']): WorkbookEntryChange {
-  switch (operation.case) {
-    case 'title':
-      return { kind: 'title', title: operation.value };
-    case 'pinned':
-      return { kind: 'pinned', pinned: operation.value };
-    case 'move':
-      return { kind: 'move', ...operation.value };
-    case 'lifecycle':
-      return lifecycle(operation.value);
-    case undefined:
-      throw new HttpRequestError(400, '请选择工作簿目录操作。');
+  if (operation.case === 'move') {
+    return { kind: 'move', ...operation.value };
   }
+
+  return readEntryChange(
+    operation,
+    WorkbookLifecycleAction,
+    '请选择工作簿目录操作。',
+    '请选择有效的工作簿生命周期操作。',
+  );
 }
 
 export function createWorkbookRoutes(application: WorkbookApplication): RouteEntry[] {

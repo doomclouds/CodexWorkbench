@@ -1,5 +1,5 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import { createRequest } from '../rpc/unary.js';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   HtmlPageLifecycleAction,
   HtmlPageService as wireService,
@@ -73,18 +73,8 @@ export function createHtmlPageService(
   post: HtmlPagePost,
   readAsset?: ReadHtmlPageAsset,
 ): HtmlPageService {
+  const request = createRequest(post);
   const method = wireService.method;
-
-  async function request<Input extends DescMessage, Output extends DescMessage>(
-    rpc: DescMethodUnary<Input, Output>,
-    input: MessageInitShape<Input>,
-    signal?: AbortSignal,
-  ) {
-    const bytes = toBinary(rpc.input, create(rpc.input, input));
-    const result = await post('/' + rpc.parent.typeName + '/' + rpc.name, bytes, signal);
-
-    return fromBinary(rpc.output, result, { readUnknownFields: false });
-  }
 
   return {
     async exportHtml(input, signal) {

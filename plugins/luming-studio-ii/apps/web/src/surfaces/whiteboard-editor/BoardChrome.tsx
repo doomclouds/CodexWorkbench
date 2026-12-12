@@ -15,14 +15,9 @@ import {
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { WorkHeader, WorkNoteTools } from '../../ui/base/index.js';
-import type { GeometryToolbarProps } from './GeometryToolbar.js';
 import type { WhiteboardEditorFeatures } from './board-features.js';
 import type { BoardTitleEditor } from './use-board-title.js';
 import './board-chrome.css';
-
-export { GeometryToolbar as BoardToolbar } from './GeometryToolbar.js';
-
-export type BoardTool = GeometryToolbarProps['tool'];
 
 const boardStatuses = {
   saved: { label: '已保存', icon: Check, pending: false },
@@ -36,11 +31,11 @@ const boardStatuses = {
 
 export type BoardHeaderStatus = keyof typeof boardStatuses;
 
-interface BoardHeaderProps {
+export interface BoardHeaderProps {
   readonly title: string;
   readonly status: BoardHeaderStatus;
   readonly participants?: ReactNode;
-  readonly canManage?: boolean;
+  readonly canManage: boolean;
   readonly onBack?: () => void;
   readonly titleEditor?: BoardTitleEditor;
   readonly theme?: WhiteboardEditorFeatures['theme'];
@@ -145,18 +140,14 @@ export function BoardHeader({
   onBack,
   titleEditor,
   theme,
-  canManage = onBack !== undefined || titleEditor !== undefined,
+  canManage,
   onOpenHistory,
   historyOpen = false,
   onOpenShare,
   shareOpen = false,
   lanSharing = false,
   consumeShareEntry,
-  onToggleFeedback,
-  feedbackOpen,
-  annotationActive,
-  onToggleAnnotation,
-  unresolvedFeedback,
+  ...feedback
 }: BoardHeaderProps) {
   const shareButton = useRef<HTMLButtonElement>(null);
   const canOpenOnEntry = Boolean(onOpenShare && consumeShareEntry);
@@ -228,13 +219,7 @@ export function BoardHeader({
             <span className="whiteboard-chrome__share-label">分享</span>
             {lanSharing && <span className="whiteboard-chrome__lan-dot" aria-hidden="true" />}
           </button>
-          <FeedbackTools
-            onToggleFeedback={onToggleFeedback}
-            feedbackOpen={feedbackOpen}
-            annotationActive={annotationActive}
-            onToggleAnnotation={onToggleAnnotation}
-            unresolvedFeedback={unresolvedFeedback}
-          />
+          <FeedbackTools {...feedback} />
         </>
       }
     />

@@ -2,7 +2,7 @@ import type { ChangeEvent } from 'react';
 
 import { Field } from '../Field/Field.js';
 
-import './Select.css';
+import '../internal/field-controls.css';
 
 export interface SelectOption {
   id: string;

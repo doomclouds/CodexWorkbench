@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 
 import { useAnchoredLayer } from '../internal/anchored-layer.js';
 import type { OverlayAnchor, OverlayCloseReason } from '../internal/anchored-layer.js';
+import { navigationTarget } from '../internal/navigation-target.js';
 import './ActionMenu.css';
 
 export type ActionMenuAnchor = OverlayAnchor;
@@ -30,21 +31,6 @@ export interface ActionMenuProps {
 
 function getMenuItems(menu: HTMLElement) {
   return Array.from(menu.querySelectorAll<HTMLButtonElement>(':scope > [role="menuitem"]'));
-}
-
-function getNextIndex(key: string, current: number, count: number) {
-  switch (key) {
-    case 'ArrowDown':
-      return (current + 1) % count;
-    case 'ArrowUp':
-      return (current > 0 ? current : count) - 1;
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return undefined;
-  }
 }
 
 function focusFirstItem(menu: HTMLElement) {
@@ -138,18 +124,14 @@ export function ActionMenu({
     }
 
     const buttons = getMenuItems(event.currentTarget);
-    if (buttons.length === 0) {
-      return;
-    }
-
     const current = buttons.findIndex((button) => button === event.target);
-    const next = getNextIndex(event.key, current, buttons.length);
+    const next = navigationTarget(buttons, current, event.key, 'vertical');
     if (next === undefined) {
       return;
     }
 
     event.preventDefault();
-    buttons[next]?.focus();
+    next.focus();
   }
 
   function handleAction(item: ActionMenuItem) {

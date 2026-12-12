@@ -943,9 +943,11 @@ test('duplicates selected geometry and remaps the attached end to the new object
         case: 'connector',
         value: expect.objectContaining({
           start: expect.objectContaining({
+            point: expect.objectContaining({ x: 42, y: 44 }),
             attachment: expect.objectContaining({ objectId: 'new-shape' }),
           }),
           end: expect.objectContaining({
+            point: expect.objectContaining({ x: 144, y: 12 }),
             attachment: expect.objectContaining({ objectId: documentId }),
           }),
         }),
@@ -953,6 +955,40 @@ test('duplicates selected geometry and remaps the attached end to the new object
     }),
   ]);
   expect(result.changedPayloads).toEqual([expect.objectContaining({ objectId: 'new-link' })]);
+});
+
+test('pasting across boards resolves copied ports and detaches external endpoints', async () => {
+  const connectorId = 'clipboard-link';
+  const link = applied(
+    (await edit('make-link', createConnector(connectorId, shapeId, documentId))).receipt,
+  );
+  const result = await edit(
+    'paste-linked-shape',
+    {
+      case: 'paste',
+      value: {
+        sourceBoardId: mainBoardId,
+        sourceRevision: link.boardRevision,
+        targets: [
+          { sourceObjectId: shapeId, objectId: 'new-shape' },
+          { sourceObjectId: connectorId, objectId: 'new-link' },
+        ],
+        delta: { dx: 32, dy: 32 },
+      },
+    },
+    editorId,
+    secondBoardId,
+  );
+  const detail = applied(result.receipt).changedObjects.find(
+    ({ objectId }) => objectId === 'new-link',
+  )?.geometryDetail;
+  assert.equal(detail?.case, 'connector');
+  expect(detail.value.start).toMatchObject({
+    point: { x: 148, y: 64 },
+    attachment: { objectId: 'new-shape' },
+  });
+  expect(detail.value.end?.point).toMatchObject({ x: 132, y: 96 });
+  expect(detail.value.end?.attachment).toBeUndefined();
 });
 
 test('keeps viewer, cross-board attachments, and omitted versions out of the write path', async () => {

@@ -270,20 +270,12 @@ function LiveRecycleBin({
   onQueryChange,
   searchExpansion,
 }: LiveRecycleBinProps) {
-  const directory = useRecycleBinDirectory(
-    management,
-    initialQuery,
-    Boolean(htmlPages),
-    Boolean(workbooks),
-    Boolean(documents),
-  );
+  const services = { management, htmlPages, workbooks, documents };
+  const directory = useRecycleBinDirectory(services, initialQuery);
   const folderDirectory = useRecycleFolders(directory.query, folderLifecycle);
   const actions = useRecycleBinActions({
     works: directory.works,
-    management,
-    htmlPages,
-    workbooks,
-    documents,
+    services,
     createCommandId,
     refresh: directory.refresh,
   });
@@ -444,34 +436,13 @@ function LiveRecycleBin({
   );
 }
 
-export function RecycleBinSurface({
-  management,
-  folderLifecycle,
-  htmlPages,
-  workbooks,
-  documents,
-  createCommandId,
-  onBack,
-  preferences,
-  renderThumbnail,
-  ...search
-}: RecycleBinSurfaceProps) {
+export function RecycleBinSurface(props: RecycleBinSurfaceProps) {
+  const { management, preferences, onBack } = props;
   return (
     <main className="studio-recycle-bin" data-studio-theme={preferences.resolvedTheme}>
       <div className="studio-recycle-main">
         {management ? (
-          <LiveRecycleBin
-            management={management}
-            folderLifecycle={folderLifecycle}
-            htmlPages={htmlPages}
-            workbooks={workbooks}
-            documents={documents}
-            createCommandId={createCommandId}
-            onBack={onBack}
-            preferences={preferences}
-            renderThumbnail={renderThumbnail}
-            {...search}
-          />
+          <LiveRecycleBin {...props} management={management} />
         ) : (
           <>
             <RecycleBinToolbar

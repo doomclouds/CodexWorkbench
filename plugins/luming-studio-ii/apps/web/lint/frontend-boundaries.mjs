@@ -212,6 +212,9 @@ const protocolOwners = new Map([
   [contractPackage + '/documents/model', documentData],
   [contractPackage + '/archives/service', archiveImportData],
 ]);
+const rpcData = resolve(sourceRoot, 'data/rpc');
+const unaryClientModules = new Set(protocolOwners.values());
+const unaryImports = { values: new Set(['createRequest']), types: new Set(['UnaryPost']) };
 const protocolTestSuites = new Set(['contracts', 'fixtures', 'integration', 'support']);
 const applicationTestSuites = new Set(['integration', 'support']);
 const externalPath = /^(?:[\\/]|[a-z]:[\\/]|[a-z][a-z0-9+.-]*:\/\/|file:)/iu;
@@ -454,12 +457,24 @@ function allowsSurfaceData(owner, target, targetOwner, file, node, typeOnly) {
   );
 }
 
+function allowedUnary(owner, target, node) {
+  return (
+    owner.layer === 'data' &&
+    unaryClientModules.has(owner.root) &&
+    stem(target) === resolve(rpcData, 'unary') &&
+    isNamedImportAllowed(node, unaryImports)
+  );
+}
+
 function allowedLocal(owner, target, targetOwner, file, node) {
   if (!targetOwner) {
     return false;
   }
   if (targetOwner.root === owner.root) {
     return true;
+  }
+  if (targetOwner.root === rpcData) {
+    return allowedUnary(owner, target, node);
   }
   if (targetOwner.root === workbookData && stem(target) === workbookEditorData) {
     return owner.root === workbookSurface && isSurfaceDataValueImport(owner, file, node);

@@ -8,7 +8,6 @@ import type {
   BoardSuggestionRepository,
   ExportAssetRead,
   PayloadRecord,
-  StoredReceipt,
 } from '../../../modules/whiteboard/ports/index.js';
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { isTrashedBoardOwner, readBoardAccess } from '../authorization/index.js';
@@ -20,7 +19,12 @@ import {
   boardEditSchema,
   hasUsedObjectId,
 } from './board-edit-storage.js';
-import { readEditReceipt, saveEditReceipt } from './board-edit-receipts.js';
+import {
+  readReceipt,
+  saveReceipt,
+  readEditReceipt,
+  saveEditReceipt,
+} from './board-edit-receipts.js';
 import {
   initializeBoardHistory,
   publishBoardVersion,
@@ -32,23 +36,10 @@ import {
   readVersionPayloads,
   recordObjectHistory,
 } from './board-history-storage.js';
-import { decodeReceiptObject, decodeSceneObject } from './board-object-storage.js';
+import { decodeSceneObject } from './board-object-storage.js';
 import { parseStoredObjectPayload } from '../payload-codec/index.js';
-import {
-  decodeJson,
-  decodePayload,
-  storedArray,
-  storedDecimalVersion,
-  storedRecord,
-  storedText,
-  storedVersion,
-} from './stored-values.js';
-import {
-  detachRetiredObjects,
-  isRetiredObject,
-  readRetiredIds,
-  retiredKinds,
-} from './retired-objects.js';
+import { decodePayload, decodePayloadRow, storedText, storedVersion } from './stored-values.js';
+import { detachRetiredObjects, readRetiredIds, retiredKinds } from './retired-objects.js';
 import { whiteboardSchema } from './whiteboard-schema.js';
 import {
   boardSuggestionsSchema,
@@ -198,12 +189,7 @@ function readPayloads(
   `);
   query.setReadBigInts(true);
 
-  return query.all(boardId, JSON.stringify(objectIds)).map((row) => ({
-    objectId: storedText(row.object_id, 'object_id'),
-    payloadVersion: storedVersion(row.payload_version, 'payload_version'),
-    bodyKind: storedText(row.body_kind, 'body_kind'),
-    data: decodePayload(row.body_json),
-  }));
+  return query.all(boardId, JSON.stringify(objectIds)).map(decodePayloadRow);
 }
 
 function readPayloadByteSize(
@@ -284,46 +270,6 @@ function readExportAsset(
   };
 }
 
-function readReceipt(
-  connection: SqliteConnection,
-  boardId: string,
-  actorId: string,
-  commandId: string,
-): StoredReceipt | undefined {
-  const row = connection
-    .prepare(`
-    SELECT signature, receipt_json
-    FROM command_receipts
-    WHERE board_id = ? AND actor_id = ? AND command_id = ?
-  `)
-    .get(boardId, actorId, commandId);
-
-  if (!row) {
-    return undefined;
-  }
-
-  const data = storedRecord(decodeJson(row.receipt_json, 'receipt_json'), 'receipt_json');
-  const boardRevision = storedDecimalVersion(data.boardRevision, 'boardRevision');
-  const objects = storedArray(data.objects, 'objects')
-    .map(decodeReceiptObject)
-    .filter((object) => !isRetiredObject(object));
-
-  return {
-    signature: storedText(row.signature, 'signature'),
-    receipt: {
-      boardId,
-      commandId,
-      outcome: {
-        kind: 'applied',
-        boardRevision,
-        objects: detachRetiredObjects(objects, () =>
-          readRetiredVersionIds(connection, boardId, boardRevision),
-        ),
-      },
-    },
-  };
-}
-
 function saveGeometry(
   connection: SqliteConnection,
   boardId: string,
@@ -358,29 +304,6 @@ function saveGeometry(
       throw new Error('The object geometry changed before the transaction updated it.');
     }
   }
-}
-
-function saveReceipt(connection: SqliteConnection, actorId: string, stored: StoredReceipt): void {
-  const { boardId, commandId, outcome } = stored.receipt;
-  if (outcome.kind !== 'applied') {
-    throw new Error('Only applied commands have a durable receipt.');
-  }
-
-  const receiptJson = JSON.stringify({
-    boardRevision: outcome.boardRevision.toString(),
-    objects: outcome.objects.map((object) => ({
-      ...object,
-      geometryVersion: object.geometryVersion.toString(),
-      payloadVersion: object.payloadVersion?.toString(),
-    })),
-  });
-
-  connection
-    .prepare(`
-    INSERT INTO command_receipts (board_id, actor_id, command_id, signature, receipt_json)
-    VALUES (?, ?, ?, ?, ?)
-  `)
-    .run(boardId, actorId, commandId, stored.signature, receiptJson);
 }
 
 function createReader(connection: SqliteConnection, ownerDisplayName?: string): BoardEditReader {

@@ -159,5 +159,9 @@ export {
   styleTouchesText,
   validStylePatch,
 } from './geometry-style.js';
-export { clipboardObject } from './clipboard-geometry.js';
+export {
+  copyBoardObject,
+  type ClipboardGeometryScope,
+  type DuplicateGeometryScope,
+} from './clipboard-geometry.js';
 export { maximumBoardCustomColors, normalizeBoardCustomColor } from './custom-colors.js';

@@ -7,7 +7,10 @@ import type {
 import { documentMarkdown } from './document-markdown.js';
 import {
   blockText,
+  documentAlignment,
   documentCellSpan,
+  documentColor,
+  documentHeaderRows,
   documentHeadingLevel,
   documentListStart,
   flattenBlocks,
@@ -36,7 +39,6 @@ const markTags = [
   ['strike', 's'],
   ['code', 'code'],
 ] as const;
-const alignments = new Set(['left', 'right', 'center', 'justify']);
 const mimeTypes = new Set([
   'image/png',
   'image/jpeg',
@@ -50,17 +52,6 @@ const base64Chunk = 32 * 1024;
 const filenameSpecial = /[<>:"/\\|?*]/gu;
 const allowCssColor = /^(?:#[\da-f]{3,8}|transparent|rgba?\([\d., ]+\))$/iu;
 const safeHtmlCss = `body{margin:0}main{box-sizing:border-box;max-width:900px;min-height:100vh;margin:auto;padding:28px;font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}h1,h2,h3{line-height:1.4;margin:1.25em 0 .5em}p{margin:.65em 0}img{max-width:100%;height:auto}figure{margin:1em 0}figcaption{font-size:13px;opacity:.75}pre{padding:14px;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:6px;overflow:auto;white-space:pre-wrap}code{font-family:Consolas,monospace}blockquote{border-left:3px solid currentColor;padding-left:16px;margin:1em 0;opacity:.8}table{border-collapse:collapse;width:100%}th,td{border:1px solid currentColor;padding:6px 10px;min-width:60px}.document-table{overflow:auto}.document-tasks{list-style:none;padding-left:1em}hr{border:0;border-top:1px solid currentColor;margin:20px 0}`;
-const inlineColors = {
-  gray: '#62666d',
-  brown: '#825747',
-  red: '#9e303b',
-  orange: '#ac571c',
-  yellow: '#805d13',
-  green: '#22674c',
-  blue: '#31687f',
-  purple: '#634997',
-  pink: '#9b497a',
-} as const;
 
 function escapeHtml(value: unknown): string {
   const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -70,12 +61,6 @@ function escapeHtml(value: unknown): string {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-}
-
-function exportColor(value: unknown): string | undefined {
-  if (typeof value === 'string' && Object.hasOwn(inlineColors, value)) {
-    return inlineColors[value as keyof typeof inlineColors];
-  }
 }
 
 function inlineMarkup(value: unknown): string {
@@ -107,8 +92,8 @@ function inlineMarkup(value: unknown): string {
     }
   }
 
-  const ink = exportColor(styles.textColor);
-  const background = exportColor(styles.backgroundColor);
+  const ink = documentColor(styles.textColor);
+  const background = documentColor(styles.backgroundColor);
   const css =
     (ink ? 'color:' + ink + ';' : '') +
     (background ? 'background-color:color-mix(in srgb,' + background + ' 20%,transparent);' : '');
@@ -127,7 +112,7 @@ function cellMarkup(cell: unknown, header: boolean) {
 
 function tableMarkup(block: DocumentBlock) {
   const content = block.content;
-  const headers = isRecord(content) ? Number(content.headerRows) || 0 : 0;
+  const headers = documentHeaderRows(content);
   const rows = tableRows(content).map((row, index) => {
     const cells = row.map((cell) => cellMarkup(cell, index < headers)).join('');
 
@@ -166,11 +151,8 @@ function imageMarkup(block: DocumentBlock, images: ReadonlyMap<string, string>) 
 function blockMarkup(block: DocumentBlock, images: ReadonlyMap<string, string>) {
   const id = blockIdentity(block);
   const content = inlineMarkup(block.content);
-  const alignment = block.props.textAlignment;
-  const style =
-    typeof alignment === 'string' && alignments.has(alignment)
-      ? ' style="text-align:' + alignment + '"'
-      : '';
+  const alignment = documentAlignment(block);
+  const style = alignment ? ' style="text-align:' + alignment + '"' : '';
 
   switch (block.type) {
     case 'heading': {

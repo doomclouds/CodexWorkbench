@@ -1,3 +1,4 @@
+import type { RememberRestoredFolder } from '../library-placement/index.js';
 import type {
   CreateWorkbook,
   ManageWorkbook,
@@ -14,12 +15,7 @@ import {
   recordWorkbookCommand,
   replayWorkbook,
 } from './storage.js';
-import {
-  createWorkbook,
-  manageWorkbook,
-  updateWorkbook,
-  type RememberRestoredWorkbookFolder,
-} from './writes.js';
+import { createWorkbook, manageWorkbook, updateWorkbook } from './writes.js';
 
 export { readTrashedFolderWorkbooks } from './storage.js';
 export { createWorkbookCardPreviewReader } from './card-preview.js';
@@ -29,7 +25,7 @@ export { exportWorkbookHtml } from './html.js';
 
 export function createWorkbookRepository(
   database: SqliteDatabase,
-  rememberRestoredFolder: RememberRestoredWorkbookFolder,
+  rememberRestoredFolder: RememberRestoredFolder,
   onCommitted?: () => void,
 ): WorkbookRepository {
   database.write((connection) => {

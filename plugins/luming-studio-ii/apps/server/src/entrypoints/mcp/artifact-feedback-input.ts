@@ -3,11 +3,34 @@ import type {
   FeedbackAnchorTargetSchema,
   FeedbackContentPointSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
-import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { invalidArgument } from './errors.js';
-import { callModelRpc, type ModelToolOptions } from './model-tool.js';
+import { loadBoardScene } from './artifact-read-data.js';
+import type { ModelToolOptions } from './model-tool.js';
+
+export function suggestionOptions(optionId: z.ZodString) {
+  const command = z.record(z.string(), z.json());
+  const operation = z.union([
+    z.object({ geometry: command }).strict(),
+    z.object({ content: command }).strict(),
+  ]);
+  const option = z.object({
+    optionId,
+    label: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(1000).optional(),
+  });
+
+  return z
+    .array(
+      z.union([
+        option.extend({ edit: operation }).strict(),
+        option.extend({ operations: z.array(operation).min(1).max(60) }).strict(),
+      ]),
+    )
+    .min(2)
+    .max(4);
+}
 
 const normalized = z.number().min(0).max(1);
 const coordinate = z.number().min(-10_000_000).max(10_000_000);
@@ -54,13 +77,7 @@ async function readObject(
   objectId: string,
   signal: AbortSignal,
 ) {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId },
-    signal,
-    4 * 1024 * 1024,
-  );
+  const { scene } = await loadBoardScene(options, boardId, signal);
 
   return scene?.objects.find((object) => object.objectId === objectId);
 }
@@ -139,13 +156,7 @@ async function groupFeedbackTarget(
   versions: SourceVersions | undefined,
   signal: AbortSignal,
 ): Promise<Target> {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId },
-    signal,
-    4 * 1024 * 1024,
-  );
+  const { scene } = await loadBoardScene(options, boardId, signal);
   const expectedBoardRevision = modelVersion(anchor.expectedBoardRevision) ?? scene?.boardRevision;
   const objectIds = anchor.elementIds ?? [];
   const metadata = new Map(scene?.objects.map((object) => [object.objectId, object]));

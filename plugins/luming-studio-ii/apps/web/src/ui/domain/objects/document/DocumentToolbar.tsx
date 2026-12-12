@@ -30,11 +30,12 @@ interface EditorToolbarProps {
   readonly onCompare: () => void;
 }
 
-function DocumentOpenIcon() {
+function documentIcon(path: string, size?: number, className?: string) {
   return (
     <svg
-      width="17"
-      height="17"
+      className={className}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -43,64 +44,30 @@ function DocumentOpenIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m-5 13h3a2 2 0 0 0 2-2v-3M8 21H5a2 2 0 0 1-2-2v-3" />
+      <path d={path} />
     </svg>
   );
 }
 
-function DocumentEditIcon() {
-  return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M15 5l4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 16z" />
-    </svg>
-  );
-}
-
-function DocumentExportIcon() {
-  return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 3v12m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-    </svg>
-  );
-}
-
-export function DocumentReadIcon() {
-  return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 7v15M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3a6 6 0 0 1 6 6 6 6 0 0 1 6-6h3a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4a5 5 0 0 0-5 4 5 5 0 0 0-5-4Z" />
-    </svg>
-  );
-}
+export const documentIcons = {
+  open: documentIcon(
+    'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m-5 13h3a2 2 0 0 0 2-2v-3M8 21H5a2 2 0 0 1-2-2v-3',
+    17,
+  ),
+  edit: documentIcon('M15 5l4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 16z', 17),
+  export: documentIcon('M12 3v12m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4', 17),
+  read: documentIcon(
+    'M12 7v15M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3a6 6 0 0 1 6 6 6 6 0 0 1 6-6h3a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4a5 5 0 0 0-5 4 5 5 0 0 0-5-4Z',
+    17,
+  ),
+  back: documentIcon('m12 19-7-7 7-7M5 12h14', 16),
+  page: documentIcon(
+    'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8',
+    undefined,
+    'studio-document-page-icon',
+  ),
+  saved: documentIcon('M20 6 9 17l-5-5'),
+};
 
 function DocumentSaveStatus({ draft }: { readonly draft: EditorToolbarProps['draft'] }) {
   if (draft.failure) {
@@ -122,19 +89,7 @@ function DocumentCanvasSaveStatus({ draft }: { readonly draft: EditorToolbarProp
       data-document-save-failed={Boolean(draft.failure) || undefined}
       data-document-save-confirmed={confirmed || undefined}
     >
-      {confirmed && (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 6 9 17l-5-5" />
-        </svg>
-      )}
+      {confirmed && documentIcons.saved}
       <DocumentSaveStatus draft={draft} />
     </span>
   );
@@ -270,7 +225,7 @@ function DocumentExport({
         aria-expanded={exportOpen}
         onClick={onToggleExport}
       >
-        {iconOnly ? <DocumentExportIcon /> : '导出文档'}
+        {iconOnly ? documentIcons.export : '导出文档'}
       </button>
       {exportOpen && (
         <div
@@ -305,62 +260,35 @@ function DocumentModeAction({
   onEdit,
   onRead,
   onOpen,
-}: Pick<
-  EditorToolbarProps,
-  | 'mode'
-  | 'editorState'
-  | 'iconOnly'
-  | 'readOnly'
-  | 'annotationActive'
-  | 'onEdit'
-  | 'onRead'
-  | 'onOpen'
->) {
-  const variant = iconOnly ? 'ghost' : undefined;
-  if (editorState === 'loading') {
+}: EditorToolbarProps) {
+  function action(label: string, icon: ReactNode, onActivate: () => void, disabled?: boolean) {
     return (
       <Button
-        label="取消打开文档编辑器"
-        icon={iconOnly ? '×' : undefined}
+        label={label}
+        icon={iconOnly ? icon : undefined}
         iconOnly={iconOnly}
-        variant={variant}
-        onActivate={onRead}
-      />
-    );
-  }
-  if (mode === 'edit') {
-    return (
-      <Button
-        label={iconOnly ? '阅读文档' : '回到阅读'}
-        icon={iconOnly ? <DocumentReadIcon /> : undefined}
-        iconOnly={iconOnly}
-        variant={variant}
-        disabled={annotationActive}
-        onActivate={onRead}
-      />
-    );
-  }
-  if (readOnly) {
-    return (
-      <Button
-        label="阅读文档"
-        icon={iconOnly ? <DocumentReadIcon /> : undefined}
-        iconOnly={iconOnly}
-        variant={variant}
-        onActivate={onOpen}
+        variant={iconOnly ? 'ghost' : undefined}
+        disabled={disabled}
+        onActivate={onActivate}
       />
     );
   }
 
-  return (
-    <Button
-      label="编辑文档"
-      icon={iconOnly ? <DocumentEditIcon /> : undefined}
-      iconOnly={iconOnly}
-      variant={variant}
-      disabled={annotationActive || editorState === 'failed'}
-      onActivate={onEdit}
-    />
+  if (editorState === 'loading') {
+    return action('取消打开文档编辑器', '×', onRead);
+  }
+  if (mode === 'edit') {
+    return action(iconOnly ? '阅读文档' : '回到阅读', documentIcons.read, onRead, annotationActive);
+  }
+  if (readOnly) {
+    return action('阅读文档', documentIcons.read, onOpen);
+  }
+
+  return action(
+    '编辑文档',
+    documentIcons.edit,
+    onEdit,
+    annotationActive || editorState === 'failed',
   );
 }
 
@@ -390,7 +318,7 @@ function DocumentExpandAction({
   const button = (
     <Button
       label={expandControl?.label ?? '放大阅读'}
-      icon={iconOnly ? <DocumentOpenIcon /> : undefined}
+      icon={iconOnly ? documentIcons.open : undefined}
       iconOnly={iconOnly}
       variant={iconOnly ? 'ghost' : undefined}
       onActivate={onOpen}
@@ -406,26 +334,21 @@ function DocumentExpandAction({
   );
 }
 
-export function DocumentToolbar({
-  mode,
-  editorState,
-  iconOnly = false,
-  expandControl,
-  readOnly,
-  annotationActive,
-  draft,
-  outline,
-  onEdit,
-  onRead,
-  onOpen,
-  exportOpen,
-  onToggleExport,
-  onCloseExport,
-  onExport,
-  onAnnotate,
-  canAnnotate,
-  onCompare,
-}: EditorToolbarProps) {
+export function DocumentToolbar(props: EditorToolbarProps) {
+  const {
+    mode,
+    editorState,
+    iconOnly = false,
+    readOnly,
+    annotationActive,
+    draft,
+    outline,
+    onExport,
+    onAnnotate,
+    canAnnotate,
+    onCompare,
+  } = props;
+
   function handleRetry() {
     draft.save().catch(draft.reportFailure);
   }
@@ -435,38 +358,12 @@ export function DocumentToolbar({
       <Toolbar label="文档操作">
         {iconOnly && !editorState && <DocumentCanvasSaveStatus draft={draft} />}
         <DocumentEditorStatus state={editorState} />
-        <DocumentModeAction
-          mode={mode}
-          editorState={editorState}
-          iconOnly={iconOnly}
-          readOnly={readOnly}
-          annotationActive={annotationActive}
-          onEdit={onEdit}
-          onRead={onRead}
-          onOpen={onOpen}
-        />
-        {mode === 'inline' && (
-          <DocumentExpandAction iconOnly={iconOnly} expandControl={expandControl} onOpen={onOpen} />
-        )}
+        <DocumentModeAction {...props} />
+        {mode === 'inline' && <DocumentExpandAction {...props} />}
         {outline}
-        {onExport && (
-          <DocumentExport
-            draft={draft}
-            iconOnly={iconOnly}
-            exportOpen={exportOpen}
-            onToggleExport={onToggleExport}
-            onCloseExport={onCloseExport}
-            onExport={onExport}
-          />
-        )}
+        {onExport && <DocumentExport {...props} onExport={onExport} />}
         {!onExport && iconOnly && (
-          <Button
-            label="导出文档"
-            icon={<DocumentExportIcon />}
-            iconOnly
-            variant="ghost"
-            disabled
-          />
+          <Button label="导出文档" icon={documentIcons.export} iconOnly variant="ghost" disabled />
         )}
         {onAnnotate && !iconOnly && mode !== 'edit' && (
           <Button

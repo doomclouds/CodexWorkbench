@@ -3,7 +3,7 @@ import type {
   FolderContentCounts,
   FolderDeletePreview,
 } from '../../../modules/catalog/ports/index.js';
-import type { SqliteConnection } from '../../platform/index.js';
+import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import { readFolder, readFolderPath } from './folder-storage.js';
 
 const workKinds = ['board', 'htmlPage', 'workbook', 'document'] as const;
@@ -38,14 +38,20 @@ const tree = `WITH RECURSIVE tree(folder_id,parent_folder_id,name) AS (
   JOIN tree ON f.parent_folder_id=tree.folder_id WHERE f.actor_id=$actor
 )`;
 
-interface WorkPlacement {
-  readonly kind: FolderWorkKind;
-  readonly id: string;
-  readonly folderId: string;
-  readonly owned: boolean;
+export function readFolderCounts(row: SqliteRow): FolderContentCounts {
+  return {
+    folders: Number(row.folder_count),
+    boards: Number(row.board_count),
+    htmlPages: Number(row.html_count),
+    workbooks: Number(row.workbook_count),
+    ...(Number(row.document_count) > 0 && { documents: Number(row.document_count) }),
+  };
 }
 
-function counts(folderCount: number, works: readonly WorkPlacement[]): FolderContentCounts {
+export function countFolderContents(
+  folderCount: number,
+  works: readonly { readonly kind: FolderWorkKind }[],
+): FolderContentCounts {
   const documents = works.filter((work) => work.kind === 'document').length;
   return {
     ...(documents > 0 && { documents }),
@@ -126,8 +132,8 @@ export function folderImpact(
   const preview: FolderDeletePreview = {
     folder: { folderId, name: folder.name },
     parentFolderId: folder.parentFolderId,
-    direct: counts(children.length, directWorks),
-    recursive: counts(dirs.length - 1, works),
+    direct: countFolderContents(children.length, directWorks),
+    recursive: countFolderContents(dirs.length - 1, works),
     conflicts,
     version: fingerprint(JSON.stringify([dirs, works, conflicts])),
   };

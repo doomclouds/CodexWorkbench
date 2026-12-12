@@ -1,5 +1,5 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import { createRequest, type UnaryPost } from '../rpc/unary.js';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { parseDocumentContent } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import {
   DocumentExportFormat,
@@ -10,7 +10,6 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import type { DocumentService, DocumentSnapshot } from './contracts.js';
 
-type DocumentPost = (path: string, body: Uint8Array, signal?: AbortSignal) => Promise<Uint8Array>;
 type ManageInput = Parameters<DocumentService['manage']>[0];
 
 function readSnapshot(snapshot: WireSnapshot | undefined): DocumentSnapshot {
@@ -66,19 +65,9 @@ function operationInput(
   }
 }
 
-export function createDocumentService(post: DocumentPost): DocumentService {
+export function createDocumentService(post: UnaryPost): DocumentService {
+  const request = createRequest(post);
   const method = wireService.method;
-
-  async function request<Input extends DescMessage, Output extends DescMessage>(
-    rpc: DescMethodUnary<Input, Output>,
-    input: MessageInitShape<Input>,
-    signal?: AbortSignal,
-  ) {
-    const bytes = toBinary(rpc.input, create(rpc.input, input));
-    const result = await post('/' + rpc.parent.typeName + '/' + rpc.name, bytes, signal);
-
-    return fromBinary(rpc.output, result, { readUnknownFields: false });
-  }
 
   async function getDocument(input: Parameters<DocumentService['get']>[0], signal?: AbortSignal) {
     const { document } = await request(method.readDocument, input, signal);

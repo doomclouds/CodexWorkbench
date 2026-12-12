@@ -4,7 +4,13 @@ import type {
   PurgeFolderCommand,
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
-import { optionalString, storedString, type FolderWorkKind } from './folder-impact.js';
+import {
+  countFolderContents,
+  readFolderCounts,
+  optionalString,
+  storedString,
+  type FolderWorkKind,
+} from './folder-impact.js';
 
 interface PurgeWorkTarget {
   readonly kind: FolderWorkKind;
@@ -155,14 +161,7 @@ export function folderPurgeImpact(
           ...eligibleDocuments(db, actor, batchId, at, folders, 'document', readers.document),
         ]
       : [];
-  const documents = works.filter((work) => work.kind === 'document').length;
-  const counts = {
-    ...(documents > 0 && { documents }),
-    folders: folders.filter((id) => id !== batch.folder_id).length,
-    boards: works.filter((work) => work.kind === 'board').length,
-    htmlPages: works.filter((work) => work.kind === 'htmlPage').length,
-    workbooks: works.filter((work) => work.kind === 'workbook').length,
-  };
+  const counts = countFolderContents(folders.filter((id) => id !== batch.folder_id).length, works);
   const version = fingerprint(
     JSON.stringify([
       'folder-purge',
@@ -190,13 +189,7 @@ export function folderPurgeImpact(
 function receipt(row: SqliteRow): FolderPurgeReceipt {
   return {
     batchId: storedString(row.batch_id),
-    counts: {
-      folders: Number(row.folder_count),
-      boards: Number(row.board_count),
-      htmlPages: Number(row.html_count),
-      workbooks: Number(row.workbook_count),
-      ...(Number(row.document_count) > 0 && { documents: Number(row.document_count) }),
-    },
+    counts: readFolderCounts(row),
   };
 }
 
@@ -225,6 +218,17 @@ function retainLiftDestinations(db: SqliteConnection, actor: string, batchId: st
       AND (CASE WHEN previous.batch_id IS NULL THEN prior_batch.parent_folder_id ELSE previous.folder_id END)=current_batch.folder_id
     ON CONFLICT (actor_id,batch_id,kind,member_id) DO UPDATE SET folder_id=excluded.folder_id`).run(
     { $actor: actor, $batch: batchId },
+  );
+}
+
+export function removeBatchMembers(db: SqliteConnection, actor: string, batchId: string) {
+  db.prepare('DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?').run(
+    actor,
+    batchId,
+  );
+  db.prepare('DELETE FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=?').run(
+    actor,
+    batchId,
   );
 }
 
@@ -287,14 +291,7 @@ export function purgeFolderBatch(
   db.prepare(
     `UPDATE catalog_folders SET name='' WHERE actor_id=? AND folder_id IN (${hiddenFolders})`,
   ).run(actor, actor, batchId);
-  db.prepare('DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?').run(
-    actor,
-    batchId,
-  );
-  db.prepare('DELETE FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=?').run(
-    actor,
-    batchId,
-  );
+  removeBatchMembers(db, actor, batchId);
   db.prepare('DELETE FROM catalog_folder_batch_origins WHERE actor_id=? AND batch_id=?').run(
     actor,
     batchId,

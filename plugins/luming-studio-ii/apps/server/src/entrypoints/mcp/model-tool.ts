@@ -8,7 +8,9 @@ import {
   type MessageShape,
 } from '@bufbuild/protobuf';
 import { Buffer } from 'node:buffer';
-import { BridgeError, tooLarge } from './errors.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ZodType } from 'zod';
+import { ArtifactReadFailure, BridgeError, invalidArgument, tooLarge } from './errors.js';
 import type { DispatchLocalRequest } from './local-request.js';
 import { protobufMediaType } from './media-types.js';
 
@@ -123,20 +125,54 @@ export async function callModelRpc<Input extends DescMessage, Output extends Des
 }
 
 export function modelToolFailure(error: unknown, report: ModelToolOptions['onError']) {
-  if (error instanceof BridgeError) {
-    return {
-      isError: true,
-      content: [{ type: 'text' as const, text: error.message }],
-      structuredContent: { ok: false, error: { code: error.code, message: error.message } },
-    };
+  const known = error instanceof BridgeError || error instanceof ArtifactReadFailure;
+  if (!known) {
+    report(error);
   }
+  const { code, message } = known
+    ? error
+    : { code: 'UNAVAILABLE', message: '本机 Studio II 服务暂时不可用，请重新连接。' };
 
-  report(error);
-
-  const message = '本机 Studio II 服务暂时不可用，请重新连接。';
   return {
     isError: true,
     content: [{ type: 'text' as const, text: message }],
-    structuredContent: { ok: false, error: { code: 'UNAVAILABLE', message } },
+    structuredContent: { ok: false, error: { code, message } },
   };
+}
+
+export function success<Data>(data: Data) {
+  return { content: [], structuredContent: { ok: true, data } };
+}
+
+export function modelTool<Input>(
+  options: ModelToolOptions,
+  run: (input: Input, signal: AbortSignal) => Promise<CallToolResult>,
+  failure: (
+    error: unknown,
+    report: ModelToolOptions['onError'],
+  ) => CallToolResult = modelToolFailure,
+) {
+  return async (input: Input, { signal }: { signal: AbortSignal }) => {
+    try {
+      return await run(input, signal);
+    } catch (error) {
+      return failure(error, options.onError);
+    }
+  };
+}
+
+export function dataTool<Input, Data>(
+  options: ModelToolOptions,
+  run: (input: Input, signal: AbortSignal) => Promise<Data>,
+) {
+  return modelTool<Input>(options, async (input, signal) => success(await run(input, signal)));
+}
+
+export function parseOperation<T>(schema: ZodType<T>, input: unknown, message: string) {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    throw invalidArgument(message);
+  }
+
+  return result.data;
 }

@@ -160,6 +160,20 @@ describe('ActionMenu', () => {
     expect(document.activeElement).toBe(first);
   });
 
+  it('navigates from the menu itself when actions arrive after opening', () => {
+    renderMenu({ items: [] });
+    const menu = getMenu(fixture.host);
+    expect(document.activeElement).toBe(menu);
+    expect(press(menu, 'ArrowUp').defaultPrevented).toBe(false);
+
+    renderMenu();
+    expect(press(menu, 'ArrowUp').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(getItem(menu, '删除'));
+    act(() => menu.focus());
+    press(menu, 'ArrowDown');
+    expect(document.activeElement).toBe(getItem(menu, '复制'));
+  });
+
   it('renders a separator and a visual shortcut without adding navigation targets', () => {
     renderMenu({
       items: [

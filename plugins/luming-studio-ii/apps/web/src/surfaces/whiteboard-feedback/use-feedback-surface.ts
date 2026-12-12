@@ -7,10 +7,9 @@ import type {
   FeedbackThread,
 } from '../../data/feedback/index.js';
 import type { WhiteboardFeedbackSurfaceProps } from './contracts.js';
-import type { CreateDraft } from './FeedbackPanelContent.js';
 import { locateDraft, selectionTarget, targetAt } from './geometry.js';
 import { describeFeedbackTarget, feedbackDraftExcerpt } from './target-description.js';
-import { useFeedbackDrafts } from './thread-draft.js';
+import { useFeedbackDrafts, type CreateDraft } from './thread-draft.js';
 import { useFeedbackAttachment } from './use-feedback-attachment.js';
 import { useFeedbackCommand } from './use-feedback-command.js';
 import { useFeedbackContentLocations } from './use-feedback-content-locations.js';

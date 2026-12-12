@@ -1,5 +1,5 @@
 import { FileCode2, FileText, Share2, Table2 } from 'lucide-react';
-import { catalogWorkKey, type CatalogWork } from '../../data/catalog/index.js';
+import { catalogWorkLabels } from '../../data/catalog/index.js';
 
 export const workKindIcons = {
   board: Share2,
@@ -8,8 +8,27 @@ export const workKindIcons = {
   document: FileText,
 };
 
-export function workKey(work: CatalogWork) {
-  return catalogWorkKey(work);
+type CreateWork = (folderId?: string) => void;
+export interface WorkCreators {
+  readonly board: CreateWork;
+  readonly htmlPage?: CreateWork;
+  readonly workbook?: CreateWork;
+  readonly document?: CreateWork;
+}
+
+export function creationOptions(creators: WorkCreators, folderId?: string) {
+  const kinds = ['board', 'htmlPage', 'workbook', 'document'] as const;
+
+  return kinds.flatMap((kind) => {
+    const create = creators[kind];
+    if (!create) {
+      return [];
+    }
+
+    const title = catalogWorkLabels[kind];
+    const label = kind === 'htmlPage' ? '新建 ' + title : '新建' + title;
+    return [{ kind, title, label, Icon: workKindIcons[kind], create: () => create(folderId) }];
+  });
 }
 
 export function ambiguousProjectNames(

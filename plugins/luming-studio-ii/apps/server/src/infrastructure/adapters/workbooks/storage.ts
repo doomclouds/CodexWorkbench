@@ -202,15 +202,6 @@ export function readTrashedFolderWorkbooks(
   }));
 }
 
-export function folderExists(db: SqliteConnection, actorId: string, folderId: string | undefined) {
-  return (
-    folderId === undefined ||
-    db
-      .prepare('SELECT 1 FROM catalog_active_folders WHERE actor_id=? AND folder_id=?')
-      .get(actorId, folderId) !== undefined
-  );
-}
-
 export function replayWorkbook(
   db: SqliteConnection,
   actorId: string,

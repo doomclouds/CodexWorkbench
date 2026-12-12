@@ -5,7 +5,7 @@ import type {
   CatalogFolderPage,
   CatalogFolderService,
 } from '../../data/catalog/index.js';
-import { workKey } from './work.js';
+import { catalogWorkKey } from '../../data/catalog/index.js';
 
 type FolderId = string | undefined;
 type ReadMode = 'refresh' | 'append';
@@ -32,7 +32,7 @@ const loadingPage: FolderLibraryPage = { loading: true, loadingMore: false };
 export const workbenchLibraryName = '作品库';
 
 function itemKey(item: CatalogFolderItem) {
-  return item.kind === 'folder' ? 'folder:' + item.folder.folderId : workKey(item);
+  return item.kind === 'folder' ? 'folder:' + item.folder.folderId : catalogWorkKey(item);
 }
 
 function appendPage(prior: CatalogFolderPage | undefined, page: CatalogFolderPage) {

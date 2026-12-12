@@ -2,6 +2,7 @@ import type { DocumentBlock, DocumentDraft } from './contracts.js';
 import {
   blockText,
   documentCellSpan,
+  documentHeaderRows,
   documentHeadingLevel,
   documentListStart,
   inlineText,
@@ -95,7 +96,7 @@ function tableMarkdown(block: DocumentBlock, htmlTable: HtmlTable) {
   const hasSpans = rows.some((row) =>
     row.some((cell) => documentCellSpan(cell, 'colspan') || documentCellSpan(cell, 'rowspan')),
   );
-  const headerRows = isRecord(block.content) ? Number(block.content.headerRows) || 0 : 0;
+  const headerRows = documentHeaderRows(block.content);
   if (hasSpans || headerRows > 1) {
     return htmlTable(block);
   }

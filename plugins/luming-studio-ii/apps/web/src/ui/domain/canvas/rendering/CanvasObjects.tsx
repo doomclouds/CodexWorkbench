@@ -29,7 +29,22 @@ interface CanvasDraftView {
   readonly connectorRoute?: ResolvedConnection;
 }
 
-interface CanvasObjectsProps {
+interface CanvasObjectBindings {
+  downloadFile?: CanvasProps['downloadFile'];
+  onOpenNativeSource?: CanvasProps['onOpenNativeSource'];
+  nativeSourceLabel?: CanvasProps['nativeSourceLabel'];
+  nativeSourceRequest?: CanvasProps['nativeSourceRequest'];
+  annotationActive?: CanvasProps['annotationActive'];
+  onAnnotateContent?: CanvasProps['onAnnotateContent'];
+  onObjectIntent?: CanvasProps['onObjectIntent'];
+  onOpenPresentation?: CanvasProps['onOpenPresentation'];
+  onClosePresentation?: CanvasProps['onClosePresentation'];
+  onObjectNavigation?: (id: string, event: CanvasObjectNavigation) => void;
+  onObjectRetentionChange?: (id: string, retain: boolean) => void;
+  onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
+}
+
+interface CanvasObjectsProps extends CanvasObjectBindings {
   objects: readonly ProjectedCanvasObject[];
   movePreview: CanvasObjectStore<ProjectedCanvasObject>;
   registry: CanvasObjectRegistry;
@@ -39,7 +54,7 @@ interface CanvasObjectsProps {
   payloads: CanvasObjectStore<CanvasObjectPayload>;
   paintedPayloads?: CanvasProps['payloadById'];
   projectedMove?: ReadonlyMap<string, ProjectedCanvasObject>;
-  nativeGeometryScene?: boolean;
+  rasterEnabled: boolean;
   drafts?: readonly CanvasDraftView[];
   zoom?: number;
   sectionCaptions?: ReadonlyMap<string, SectionCaptionLayout>;
@@ -54,25 +69,13 @@ interface CanvasObjectsProps {
   focusObjectId?: string;
   expandedObjectId?: string;
   canEditExpandedObject?: boolean;
-  downloadFile?: CanvasProps['downloadFile'];
-  onOpenNativeSource?: CanvasProps['onOpenNativeSource'];
-  nativeSourceLabel?: CanvasProps['nativeSourceLabel'];
-  nativeSourceRequest?: CanvasProps['nativeSourceRequest'];
-  annotationActive?: CanvasProps['annotationActive'];
   hasContentEditPermission?: CanvasProps['hasContentEditPermission'];
-  onAnnotateContent?: CanvasProps['onAnnotateContent'];
   contentTracking?: CanvasProps['contentTracking'];
   isLocked?: (id: string) => boolean;
   canWriteObject?: CanvasProps['canWriteObject'];
-  onObjectIntent?: CanvasProps['onObjectIntent'];
-  onOpenPresentation?: CanvasProps['onOpenPresentation'];
-  onClosePresentation?: CanvasProps['onClosePresentation'];
-  onObjectNavigation?: (id: string, event: CanvasObjectNavigation) => void;
-  onObjectRetentionChange?: (id: string, retain: boolean) => void;
-  onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
 }
 
-interface CanvasRenderedObjectProps {
+interface CanvasRenderedObjectProps extends CanvasObjectBindings {
   object: CanvasObjectDraft;
   id?: string;
   geometry: CanvasGeometry;
@@ -95,19 +98,7 @@ interface CanvasRenderedObjectProps {
   viewing?: boolean;
   focusedReading?: boolean;
   expanded?: boolean;
-  downloadFile?: CanvasObjectsProps['downloadFile'];
-  onOpenNativeSource?: CanvasObjectsProps['onOpenNativeSource'];
-  nativeSourceLabel?: CanvasObjectsProps['nativeSourceLabel'];
-  nativeSourceRequest?: CanvasObjectsProps['nativeSourceRequest'];
-  annotationActive?: CanvasObjectsProps['annotationActive'];
-  onAnnotateContent?: CanvasObjectsProps['onAnnotateContent'];
   contentTracking?: CanvasObjectViewProps['contentTracking'];
-  onObjectIntent?: CanvasObjectsProps['onObjectIntent'];
-  onOpenPresentation?: CanvasObjectsProps['onOpenPresentation'];
-  onClosePresentation?: CanvasObjectsProps['onClosePresentation'];
-  onObjectNavigation?: CanvasObjectsProps['onObjectNavigation'];
-  onObjectRetentionChange?: CanvasObjectsProps['onObjectRetentionChange'];
-  onObjectEditingChange?: CanvasObjectsProps['onObjectEditingChange'];
   zoom: number;
 }
 
@@ -148,46 +139,6 @@ const RasterHitTargets = memo(
       return <RasterHitTarget key={id} entry={entry} locked={Boolean(locked || isLocked?.(id))} />;
     }),
 );
-
-function renderProjectedObjects({
-  objects,
-  rasterBatches,
-  renderObject,
-  zoom,
-  disableRaster,
-  isLocked,
-}: {
-  objects: readonly ProjectedCanvasObject[];
-  rasterBatches: ReadonlyMap<number, readonly ProjectedCanvasObject[]>;
-  renderObject: (entry: ProjectedCanvasObject) => ReactNode;
-  zoom: number;
-  disableRaster: () => void;
-  isLocked?: CanvasObjectsProps['isLocked'];
-}) {
-  const projected: ReactNode[] = [];
-  for (let index = 0; index < objects.length; index++) {
-    const entry = objects[index];
-    const batch = rasterBatches.get(index);
-    if (batch && entry) {
-      const rasterZoom =
-        entry.object.kind === 'shape' ? Math.max(minimumRasterZoomQuality, zoom) : zoom;
-      projected.push(
-        <RasterGeometryBatch
-          key={'raster-' + entry.object.id}
-          entries={batch}
-          zoom={rasterZoom}
-          onUnavailable={disableRaster}
-        />,
-        <RasterHitTargets key={'hits-' + entry.object.id} entries={batch} isLocked={isLocked} />,
-      );
-      index += batch.length - 1;
-    } else if (entry) {
-      projected.push(renderObject(entry));
-    }
-  }
-
-  return projected;
-}
 
 interface CanvasObjectStyle extends CSSProperties {
   '--studio-ui-canvas-object-fill'?: string;
@@ -532,32 +483,6 @@ function allowedFormatRequest(
   return request;
 }
 
-function objectPresentation(
-  id: string,
-  {
-    presentationIds,
-    backgroundZoom,
-    zoom = 1,
-    viewing,
-    activeEmbedId,
-    annotateEmbeds,
-  }: Pick<
-    CanvasObjectsProps,
-    'presentationIds' | 'backgroundZoom' | 'zoom' | 'viewing' | 'activeEmbedId'
-  > & {
-    annotateEmbeds: boolean;
-  },
-) {
-  const hidden = presentationIds?.has(id) === false;
-
-  return {
-    hidden,
-    viewing: Boolean(viewing && !hidden),
-    embedActive: !hidden && (viewing || id === activeEmbedId || annotateEmbeds),
-    zoom: hidden ? (backgroundZoom ?? zoom) : zoom,
-  };
-}
-
 function canCloseObjectPresentation(
   expanded: boolean,
   focused: boolean,
@@ -578,7 +503,7 @@ export const CanvasObjects = memo(
     payloads,
     paintedPayloads,
     projectedMove,
-    nativeGeometryScene,
+    rasterEnabled,
     drafts,
     zoom = 1,
     sectionCaptions,
@@ -613,14 +538,12 @@ export const CanvasObjects = memo(
     const [rasterAvailable, setRasterAvailable] = useState(true);
     const disableRaster = useCallback(() => setRasterAvailable(false), []);
     const selectedIds = useMemo(() => new Set(selection), [selection]);
-    const standardView = !viewing && !annotationActive;
-    const rasterEnabled = rasterAvailable && Boolean(nativeGeometryScene) && standardView;
     const editId = editRequest?.id;
     const nativeSourceId = nativeSourceRequest?.source.elementId;
     const rasterBatches = useMemo(
       () =>
         planRasterBatches({
-          enabled: rasterEnabled,
+          enabled: rasterEnabled && rasterAvailable,
           objects,
           registry,
           zoom,
@@ -635,6 +558,7 @@ export const CanvasObjects = memo(
         }),
       [
         rasterEnabled,
+        rasterAvailable,
         objects,
         registry,
         zoom,
@@ -649,14 +573,6 @@ export const CanvasObjects = memo(
       ],
     );
     const annotateEmbeds = Boolean(annotationActive && onAnnotateContent);
-    const presentation = {
-      presentationIds,
-      backgroundZoom,
-      zoom,
-      viewing,
-      activeEmbedId,
-      annotateEmbeds,
-    };
     const editPermissions = { canEdit, canEditExpandedObject };
     const allowManagedAnnotation = Boolean(annotationActive && hasContentEditPermission);
     const single = selection.length === 1;
@@ -664,11 +580,22 @@ export const CanvasObjects = memo(
       selection.length === 1 && selectedIds.has(formatObjectRequest?.id ?? '')
         ? formatObjectRequest
         : undefined;
+    function objectPresentation(id: string) {
+      const hidden = presentationIds?.has(id) === false;
+
+      return {
+        hidden,
+        viewing: Boolean(viewing && !hidden),
+        embedActive: !hidden && (viewing || id === activeEmbedId || annotateEmbeds),
+        zoom: hidden ? (backgroundZoom ?? zoom) : zoom,
+      };
+    }
+
     const renderObject = ({ object, geometry, connectorRoute }: ProjectedCanvasObject) => {
       const { id, kind, locked } = object;
       const extension = registry.get(kind);
       const frame = builtInFrame(kind);
-      const objectView = objectPresentation(id, presentation);
+      const objectView = objectPresentation(id);
       const expanded = id === expandedObjectId;
       const focused = id === focusObjectId;
       const selected = selectedIds.has(id);
@@ -729,14 +656,37 @@ export const CanvasObjects = memo(
         />
       );
     };
-    const projected = renderProjectedObjects({
-      objects,
-      rasterBatches,
-      renderObject,
-      zoom,
-      disableRaster,
-      isLocked,
-    });
+    function renderProjectedObjects() {
+      const projected: ReactNode[] = [];
+      for (let index = 0; index < objects.length; index++) {
+        const entry = objects[index];
+        const batch = rasterBatches.get(index);
+        if (batch && entry) {
+          const rasterZoom =
+            entry.object.kind === 'shape' ? Math.max(minimumRasterZoomQuality, zoom) : zoom;
+          projected.push(
+            <RasterGeometryBatch
+              key={'raster-' + entry.object.id}
+              entries={batch}
+              zoom={rasterZoom}
+              onUnavailable={disableRaster}
+            />,
+            <RasterHitTargets
+              key={'hits-' + entry.object.id}
+              entries={batch}
+              isLocked={isLocked}
+            />,
+          );
+          index += batch.length - 1;
+        } else if (entry) {
+          projected.push(renderObject(entry));
+        }
+      }
+
+      return projected;
+    }
+
+    const projected = renderProjectedObjects();
     const previews = drafts?.map(({ key, object, connectorRoute }) => {
       const extension = registry.get(object.kind);
       const frame = builtInFrame(object.kind);

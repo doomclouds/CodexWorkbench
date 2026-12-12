@@ -2,6 +2,7 @@ import type {
   BoardEditApplied,
   PayloadRecord,
   StoredBoardEditReceipt,
+  StoredReceipt,
 } from '../../../modules/whiteboard/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import { decodeBoardCustomColors } from './board-custom-colors.js';
@@ -14,13 +15,12 @@ import { decodeReceiptObject } from './board-object-storage.js';
 import { detachRetiredObjects, isRetiredObject } from './retired-objects.js';
 import {
   decodeJson,
-  decodePayload,
+  decodePayloadRow,
   storedArray,
   storedBool,
   storedDecimalVersion,
   storedRecord,
   storedText,
-  storedVersion,
 } from './stored-values.js';
 
 interface PayloadReference {
@@ -75,12 +75,9 @@ function readMatchingCurrentPayloads(
   `);
   query.setReadBigInts(true);
 
-  return query.all(JSON.stringify(references.map(serializedReference)), boardId).map((row) => ({
-    objectId: storedText(row.object_id, 'object_id'),
-    payloadVersion: storedVersion(row.payload_version, 'payload_version'),
-    bodyKind: storedText(row.body_kind, 'body_kind'),
-    data: decodePayload(row.body_json),
-  }));
+  return query
+    .all(JSON.stringify(references.map(serializedReference)), boardId)
+    .map(decodePayloadRow);
 }
 
 function readReceiptDetails(
@@ -131,15 +128,16 @@ function optionalCustomColors(raw: unknown) {
   return raw === undefined ? undefined : decodeBoardCustomColors(raw);
 }
 
-export function readEditReceipt(
+function readStoredReceipt(
   connection: SqliteConnection,
   boardId: string,
   actorId: string,
   commandId: string,
-): StoredBoardEditReceipt | undefined {
+  table: 'command_receipts' | 'board_edit_receipts',
+) {
   const row = connection
     .prepare(`
-    SELECT signature, receipt_json FROM board_edit_receipts
+    SELECT signature, receipt_json FROM ${table}
     WHERE board_id = ? AND actor_id = ? AND command_id = ?
   `)
     .get(boardId, actorId, commandId);
@@ -154,19 +152,52 @@ export function readEditReceipt(
     .map(decodeReceiptObject)
     .filter((object) => !isRetiredObject(object));
 
+  const signature = storedText(row.signature, 'signature');
+  const objects = detachRetiredObjects(restoredObjects, () =>
+    readRetiredVersionIds(connection, boardId, boardRevision),
+  );
+
+  return { signature, value, outcome: { kind: 'applied' as const, boardRevision, objects } };
+}
+
+export function readReceipt(
+  connection: SqliteConnection,
+  boardId: string,
+  actorId: string,
+  commandId: string,
+): StoredReceipt | undefined {
+  const stored = readStoredReceipt(connection, boardId, actorId, commandId, 'command_receipts');
+
+  return (
+    stored && {
+      signature: stored.signature,
+      receipt: { boardId, commandId, outcome: stored.outcome },
+    }
+  );
+}
+
+export function readEditReceipt(
+  connection: SqliteConnection,
+  boardId: string,
+  actorId: string,
+  commandId: string,
+): StoredBoardEditReceipt | undefined {
+  const stored = readStoredReceipt(connection, boardId, actorId, commandId, 'board_edit_receipts');
+  if (!stored) {
+    return undefined;
+  }
+
+  const { signature, value, outcome } = stored;
+
   return {
-    signature: storedText(row.signature, 'signature'),
+    signature,
     advancedRevision: value.advancedRevision === true || undefined,
     receipt: {
       boardId,
       commandId,
       outcome: {
-        kind: 'applied',
-        boardRevision,
-        objects: detachRetiredObjects(restoredObjects, () =>
-          readRetiredVersionIds(connection, boardId, boardRevision),
-        ),
-        ...readReceiptDetails(connection, boardId, boardRevision, value),
+        ...outcome,
+        ...readReceiptDetails(connection, boardId, outcome.boardRevision, value),
         customColors: optionalCustomColors(value.customColors),
         previousCustomColors: optionalCustomColors(value.previousCustomColors),
         removedObjectIds: storedIds(value.removedObjectIds, 'removedObjectIds'),
@@ -183,6 +214,37 @@ export function readEditReceipt(
   };
 }
 
+function receiptSnapshot(outcome: Pick<BoardEditApplied, 'boardRevision' | 'objects'>) {
+  return {
+    boardRevision: outcome.boardRevision.toString(),
+    objects: outcome.objects.map((object) => ({
+      ...object,
+      geometryVersion: object.geometryVersion.toString(),
+      payloadVersion: object.payloadVersion?.toString(),
+    })),
+  };
+}
+
+export function saveReceipt(
+  connection: SqliteConnection,
+  actorId: string,
+  stored: StoredReceipt,
+): void {
+  const { boardId, commandId, outcome } = stored.receipt;
+  if (outcome.kind !== 'applied') {
+    throw new Error('Only applied commands have a durable receipt.');
+  }
+
+  const receiptJson = JSON.stringify(receiptSnapshot(outcome));
+
+  connection
+    .prepare(`
+    INSERT INTO command_receipts (board_id, actor_id, command_id, signature, receipt_json)
+    VALUES (?, ?, ?, ?, ?)
+  `)
+    .run(boardId, actorId, commandId, stored.signature, receiptJson);
+}
+
 export function saveEditReceipt(
   connection: SqliteConnection,
   actorId: string,
@@ -195,12 +257,7 @@ export function saveEditReceipt(
 
   const snapshot = JSON.stringify({
     advancedRevision,
-    boardRevision: outcome.boardRevision.toString(),
-    objects: outcome.objects.map((object) => ({
-      ...object,
-      geometryVersion: object.geometryVersion.toString(),
-      payloadVersion: object.payloadVersion?.toString(),
-    })),
+    ...receiptSnapshot(outcome),
     payloads: outcome.payloads.map(serializedReference),
     removedObjectIds: outcome.removedObjectIds,
     removedPayloadObjectIds: outcome.removedPayloadObjectIds ?? [],

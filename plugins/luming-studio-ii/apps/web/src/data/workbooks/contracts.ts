@@ -1,3 +1,5 @@
+import type { UnaryPost } from '../rpc/unary.js';
+
 export type WorkbookScalar = string | number | boolean | null;
 
 export type WorkbookCell =
@@ -201,8 +203,4 @@ export interface WorkbookService {
   ): Promise<WorkbookDownload>;
 }
 
-export type WorkbookPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type WorkbookPost = UnaryPost;

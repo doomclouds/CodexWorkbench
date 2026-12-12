@@ -9,7 +9,7 @@ export const maxSeconds = 5_999;
 const endGraceMs = 2400;
 const tickMs = 250;
 
-export function digitPair(value: number) {
+function digitPair(value: number) {
   return String(value).padStart(2, '0');
 }
 

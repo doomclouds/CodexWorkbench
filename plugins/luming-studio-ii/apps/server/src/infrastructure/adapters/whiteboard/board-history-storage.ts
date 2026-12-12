@@ -14,7 +14,7 @@ import {
 } from './board-backup-metadata.js';
 import { detachRetiredObjects, retiredKinds } from './retired-objects.js';
 import { decodeSceneObject } from './board-object-storage.js';
-import { decodePayload, storedText, storedVersion } from './stored-values.js';
+import { decodePayloadRow, storedText, storedVersion } from './stored-values.js';
 
 const retainedVersions = 200;
 const defaultPageSize = 50;
@@ -532,12 +532,7 @@ export function readVersionPayloads(
   `);
   query.setReadBigInts(true);
 
-  return query.all(boardId, revision, JSON.stringify(objectIds)).map((row) => ({
-    objectId: storedText(row.object_id, 'object_id'),
-    payloadVersion: storedVersion(row.payload_version, 'payload_version'),
-    bodyKind: storedText(row.body_kind, 'body_kind'),
-    data: decodePayload(row.body_json),
-  }));
+  return query.all(boardId, revision, JSON.stringify(objectIds)).map(decodePayloadRow);
 }
 
 export function readVersionPayloadByteSize(

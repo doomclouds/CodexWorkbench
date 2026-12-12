@@ -3,19 +3,29 @@ import { geometryInWorld, hasValidConnectorGeometry } from './geometry-edits.js'
 import type { BoardObject, ConnectorEndpoint, MoveDelta, Point } from './model.js';
 import { translateObject } from './movement.js';
 
-export interface ClipboardGeometryScope {
+interface ObjectCopy {
   readonly ids: ReadonlyMap<string, string>;
   readonly groups: ReadonlyMap<string, string>;
-  readonly geometry: ReadonlyMap<string, BoardObject>;
   readonly delta: MoveDelta;
+}
+
+export interface DuplicateGeometryScope extends ObjectCopy {
+  readonly kind: 'duplicate';
+}
+
+export interface ClipboardGeometryScope extends ObjectCopy {
+  readonly kind: 'paste';
+  readonly geometry: ReadonlyMap<string, BoardObject>;
   readonly attachableObjects: ReadonlySet<string>;
 }
+
+type CopyScope = DuplicateGeometryScope | ClipboardGeometryScope;
 
 function copiedEndpoint(
   source: ConnectorEndpoint,
   translated: ConnectorEndpoint,
   resolved: Point | undefined,
-  scope: ClipboardGeometryScope,
+  scope: CopyScope,
 ): ConnectorEndpoint {
   const { attachment } = source;
   if (!attachment) {
@@ -29,13 +39,15 @@ function copiedEndpoint(
     return { point, attachment: { ...attachment, objectId: copy } };
   }
 
-  return scope.attachableObjects.has(attachment.objectId) ? source : { point };
+  const keep = scope.kind === 'duplicate' || scope.attachableObjects.has(attachment.objectId);
+
+  return keep ? source : { point };
 }
 
-export function clipboardObject(
+export function copyBoardObject(
   source: BoardObject,
   objectId: string,
-  scope: ClipboardGeometryScope,
+  scope: CopyScope,
 ): BoardObject | undefined {
   const moved = translateObject({ ...source, geometryVersion: 0n }, scope.delta);
   if (!moved || !geometryInWorld(moved.geometry)) {
@@ -55,7 +67,8 @@ export function clipboardObject(
     return copy;
   }
 
-  const connector = exportConnector(source.detail, scope.geometry);
+  const connector =
+    scope.kind === 'paste' ? exportConnector(source.detail, scope.geometry) : undefined;
   const start = copiedEndpoint(source.detail.start, detail.start, connector?.points[0], scope);
   const end = copiedEndpoint(source.detail.end, detail.end, connector?.points.at(-1), scope);
   const next = { ...detail, start, end };

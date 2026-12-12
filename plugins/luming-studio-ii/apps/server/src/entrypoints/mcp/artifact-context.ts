@@ -40,17 +40,19 @@ import {
   hasDocumentSelection,
   readDocumentContext,
 } from './document-tool-context.js';
+import { loadBoardScene, sceneBytes } from './artifact-read-data.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import {
   callModelRpc,
-  modelToolFailure,
+  modelTool,
+  parseOperation,
+  success,
   withAgentRead,
   type ModelToolOptions,
 } from './model-tool.js';
 
 const sceneMethods = WhiteboardService.method;
 const historyMethods = BoardHistoryService.method;
-const maxSceneBytes = 8 * 1024 * 1024;
 const maxPreviewBytes = 2 * 1024 * 1024;
 const maxVisualObjects = 48;
 const emptyScope = { kind: 'objects' as const, objectIds: [] };
@@ -181,17 +183,7 @@ async function readScene(
   revision: bigint | undefined,
   signal: AbortSignal,
 ) {
-  const result =
-    revision === undefined
-      ? await callModelRpc(options, sceneMethods.getBoardScene, { boardId }, signal, maxSceneBytes)
-      : await callModelRpc(
-          options,
-          historyMethods.getBoardVersionScene,
-          { boardId, revision },
-          signal,
-          maxSceneBytes,
-        );
-  const { scene } = result;
+  const { scene } = await loadBoardScene(options, boardId, signal, revision, sceneBytes);
   if (!scene || scene.boardRevision === undefined || scene.boardId !== boardId) {
     throw new BridgeError('NOT_FOUND', '这块白板或指定的保存版次已不可读取。');
   }
@@ -654,47 +646,40 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        if (input.documentId !== undefined) {
-          const request = documentContextSchema.safeParse(input);
-          if (!request.success) {
-            throw invalidArgument('文档上下文只接受 documentId、revision 和文档选区参数。');
-          }
-
-          return await readDocumentContext(request.data, options, signal);
-        }
-        if (hasDocumentSelection(input)) {
-          throw invalidArgument('读取正文块、章节或任务时请提供 documentId。');
-        }
-
-        if (input.workbookId !== undefined) {
-          const request = workbookContextSchema.safeParse(input);
-          if (!request.success) {
-            throw invalidArgument('工作簿上下文只接受 workbookId、sheetId、address 和 revision。');
-          }
-          if (request.data.address && !request.data.sheetId) {
-            throw invalidArgument('指定工作簿地址时请提供对应的 sheetId。');
-          }
-
-          const data = await readWorkbookContext(request.data, options, signal);
-          return { content: [], structuredContent: { ok: true, data } };
-        }
-        if (input.sheetId || input.address) {
-          throw invalidArgument('读取工作表或单元格范围时请提供 workbookId。');
-        }
-
-        const boardId = input.sourceRef?.boardId ?? input.boardId;
-
-        return await withAgentRead(
-          options,
-          boardId,
-          () => artifactContext(options, input, signal),
-          signal,
+    modelTool(options, async (input, signal) => {
+      if (input.documentId !== undefined) {
+        const request = parseOperation(
+          documentContextSchema,
+          input,
+          '文档上下文只接受 documentId、revision 和文档选区参数。',
         );
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
+
+        return readDocumentContext(request, options, signal);
       }
-    },
+      if (hasDocumentSelection(input)) {
+        throw invalidArgument('读取正文块、章节或任务时请提供 documentId。');
+      }
+
+      if (input.workbookId !== undefined) {
+        const request = parseOperation(
+          workbookContextSchema,
+          input,
+          '工作簿上下文只接受 workbookId、sheetId、address 和 revision。',
+        );
+
+        if (request.address && !request.sheetId) {
+          throw invalidArgument('指定工作簿地址时请提供对应的 sheetId。');
+        }
+
+        return success(await readWorkbookContext(request, options, signal));
+      }
+      if (input.sheetId || input.address) {
+        throw invalidArgument('读取工作表或单元格范围时请提供 workbookId。');
+      }
+
+      const boardId = input.sourceRef?.boardId ?? input.boardId;
+
+      return withAgentRead(options, boardId, () => artifactContext(options, input, signal), signal);
+    }),
   );
 }

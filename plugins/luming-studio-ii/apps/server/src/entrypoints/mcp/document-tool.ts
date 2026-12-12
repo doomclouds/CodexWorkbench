@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { hostReference } from './catalog/project.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
+import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
 
 const methods = DocumentService.method;
 const inputBlock = z.looseObject({ id: artifactIdentifier });
@@ -260,27 +260,23 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        const request = readOperations.safeParse(input);
-        if (!request.success) {
-          throw invalidArgument('请按文档读取方式提供 ID、保存版次或正文块。');
-        }
-
-        const data = await readDocument(request.data, options, signal);
-        const structuredContent = { ok: true, data };
-        if (
-          request.data.action !== 'svg' &&
-          encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes
-        ) {
-          throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
-        }
-
-        return { content: [], structuredContent };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
+    dataTool(options, async (input, signal) => {
+      const request = parseOperation(
+        readOperations,
+        input,
+        '请按文档读取方式提供 ID、保存版次或正文块。',
+      );
+      const data = await readDocument(request, options, signal);
+      const structuredContent = { ok: true, data };
+      if (
+        request.action !== 'svg' &&
+        encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes
+      ) {
+        throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
       }
-    },
+
+      return data;
+    }),
   );
   server.registerTool(
     'document_write',
@@ -291,18 +287,14 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        const request = writeOperations.safeParse(input);
-        if (!request.success) {
-          throw invalidArgument('请按文档写入方式提供参数；保存需要正文块和预期保存版次。');
-        }
+    dataTool(options, (input, signal) => {
+      const request = parseOperation(
+        writeOperations,
+        input,
+        '请按文档写入方式提供参数；保存需要正文块和预期保存版次。',
+      );
 
-        const data = await writeDocument(request.data, options, signal);
-        return { content: [], structuredContent: { ok: true, data } };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return writeDocument(request, options, signal);
+    }),
   );
 }

@@ -36,7 +36,7 @@ import { canPlanRasterBatches } from './rendering/raster-batches.js';
 import { isObjectLocked, projectObject, sceneObjectBounds } from './scene/index.js';
 import type { ProjectedCanvasObject } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
-import { expandSelectionIds } from './selection/index.js';
+import { expandSelectionIds, sameIds } from './selection/index.js';
 import {
   fitViewport,
   getViewportBounds,
@@ -52,26 +52,18 @@ import './Canvas.css';
 const fitPadding = 72;
 const presentationPadding = 48;
 
-function sameIds(previous: readonly string[] | undefined, next: readonly string[]) {
-  if (!previous || previous.length !== next.length) {
-    return false;
-  }
+function selectionState(props: CanvasProps, input: ReturnType<typeof useCanvasInput>) {
+  const selecting = input.toolKind === 'select';
+  const selectionReady = selecting && !input.temporaryPan;
+  const showActions = selectionReady && !input.pointerActive && !props.presentation;
+  const allowFormat = props.canEdit && showActions && !props.annotationActive;
 
-  return previous.every((id, index) => id === next[index]);
-}
-
-function selectionActionSlot(props: CanvasProps, input: ReturnType<typeof useCanvasInput>) {
-  const selecting = input.toolKind === 'select' && !input.temporaryPan;
-  const visible = selecting && !input.pointerActive && !props.presentation;
-
-  return visible ? props.selectionActions : undefined;
-}
-
-function availableFormatRequest(props: CanvasProps, input: ReturnType<typeof useCanvasInput>) {
-  const selecting = input.toolKind === 'select' && !input.temporaryPan;
-  const blocked = props.presentation || props.annotationActive || input.pointerActive;
-
-  return props.canEdit && selecting && !blocked ? props.formatObjectRequest : undefined;
+  return {
+    selecting,
+    selectionReady,
+    actions: showActions ? props.selectionActions : undefined,
+    formatRequest: allowFormat ? props.formatObjectRequest : undefined,
+  };
 }
 
 function activeSelectionViews(
@@ -292,9 +284,14 @@ function CanvasSession(props: CanvasProps) {
   const actions = useCanvasRenderActions(props, input.handleObjectNavigation);
   const localDraft = input.draftForFrame(frame);
   const drafts = useCanvasDrafts(props.pendingEdits, localDraft, { index, pending });
-  const selecting = input.toolKind === 'select';
+  const {
+    selecting,
+    selectionReady,
+    actions: selectionActions,
+    formatRequest,
+  } = selectionState(props, input);
   const controls = selectionControls(
-    selecting && !input.temporaryPan ? selected : [],
+    selectionReady ? selected : [],
     index,
     pending,
     registry,
@@ -496,25 +493,19 @@ function CanvasSession(props: CanvasProps) {
       ),
     [props.scene.objects],
   );
-  const rasterInputs = useMemo(() => {
-    const standardView = !presentation && !props.annotationActive;
-    const rasterView =
-      nativeGeometryScene && standardView && canPlanRasterBatches(painted.length, detailZoom);
+  function rasterInputs() {
+    const rasterEnabled =
+      nativeGeometryScene &&
+      !presentation &&
+      !props.annotationActive &&
+      canPlanRasterBatches(painted.length, detailZoom);
 
     return {
-      paintedPayloads: rasterView ? props.payloadById : undefined,
-      projectedMove: rasterView ? projectedMove : undefined,
-      nativeGeometryScene: rasterView,
+      rasterEnabled,
+      paintedPayloads: rasterEnabled ? props.payloadById : undefined,
+      projectedMove: rasterEnabled ? projectedMove : undefined,
     };
-  }, [
-    detailZoom,
-    nativeGeometryScene,
-    painted.length,
-    presentation,
-    projectedMove,
-    props.annotationActive,
-    props.payloadById,
-  ]);
+  }
 
   return (
     <div
@@ -527,17 +518,7 @@ function CanvasSession(props: CanvasProps) {
       data-tool={input.toolKind}
       data-canvas-annotating={props.annotationActive}
       data-canvas-presentation={presentation ? '' : undefined}
-      onPointerDownCapture={input.handlePointerDownCapture}
-      onPointerDown={input.handlePointerDown}
-      onDoubleClick={input.handleDoubleClick}
-      onContextMenu={input.handleContextMenu}
-      onPointerMove={input.handlePointerMove}
-      onPointerLeave={input.handlePointerLeave}
-      onPointerUp={input.handlePointerUp}
-      onPointerCancel={input.handlePointerCancel}
-      onLostPointerCapture={input.handlePointerCancel}
-      onKeyDown={input.handleKeyDown}
-      onKeyUp={input.handleKeyUp}
+      {...input.events}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
@@ -568,7 +549,7 @@ function CanvasSession(props: CanvasProps) {
             activeEmbedId={activeEmbedId}
             registry={registry}
             payloads={payloads}
-            {...rasterInputs}
+            {...rasterInputs()}
             selection={props.selection}
             viewing={Boolean(presentation)}
             presentationIds={presentationIds}
@@ -578,30 +559,23 @@ function CanvasSession(props: CanvasProps) {
             canEdit={canEdit}
             canEditExpandedObject={props.canEditExpandedObject}
             editRequest={editRequest}
-            formatObjectRequest={availableFormatRequest(props, input)}
+            formatObjectRequest={formatRequest}
             downloadFile={props.downloadFile}
-            onOpenNativeSource={actions.onOpenNativeSource}
+            {...actions}
             nativeSourceLabel={props.nativeSourceLabel}
             nativeSourceRequest={props.nativeSourceRequest}
             annotationActive={props.annotationActive}
             hasContentEditPermission={props.hasContentEditPermission}
-            onAnnotateContent={actions.onAnnotateContent}
             contentTracking={props.contentTracking}
             isLocked={isLocked}
-            canWriteObject={actions.canWriteObject}
-            onObjectIntent={actions.onObjectIntent}
-            onOpenPresentation={actions.onOpenPresentation}
-            onClosePresentation={actions.onClosePresentation}
-            onObjectNavigation={actions.onObjectNavigation}
             onObjectRetentionChange={handleRetention}
-            onObjectEditingChange={actions.onObjectEditingChange}
           />
         </div>
       </div>
       <CanvasOverlays
         viewport={frame.viewport}
         viewportSize={size}
-        selectionActions={selectionActionSlot(props, input)}
+        selectionActions={selectionActions}
         selected={selecting ? selected : []}
         marquee={frame.marquee}
         guides={canEdit ? frame.guides : undefined}

@@ -14,10 +14,14 @@ import { composerMentions, registerComposerMentions } from './catalog/composer-m
 import { registerFolderList } from './catalog/folder-list.js';
 import { registerFolderManage } from './catalog/folder-manage.js';
 import { registerProjectCatalog } from './catalog/project.js';
-import { registerPurposeManage } from './catalog/purpose-manage.js';
 import { registerTagManage } from './catalog/tag-manage.js';
+import { suggestionOptions } from './artifact-feedback-input.js';
+import { studioId } from './artifact-tool-input.js';
 import { registerArtifactRead } from './artifact-read.js';
-import { registerArtifactTools } from './artifact-tools.js';
+import { registerArtifactExportTool } from './artifact-export-tool.js';
+import { registerArtifactFeedbackTool } from './artifact-feedback-tool.js';
+import { registerArtifactManageTool } from './artifact-manage-tool.js';
+import { registerArtifactShareTool } from './artifact-share-tool.js';
 import { registerDocumentTools } from './document-tool.js';
 import { registerHtmlPageTools } from './html-page-tool.js';
 import { registerWorkbookTools } from './workbook-tool.js';
@@ -25,7 +29,7 @@ import { studioMcpIcon } from './branding.js';
 import { createAppBridge, type AppBridgeOptions } from './bridge.js';
 import type { LocalRequest } from './local-request.js';
 import { BridgeError } from './errors.js';
-import type { ModelToolOptions } from './model-tool.js';
+import { modelTool, success, type ModelToolOptions } from './model-tool.js';
 import { bridgeSchema, openSchema } from './schema.js';
 
 export type { AppBridgeOptions } from './bridge.js';
@@ -39,30 +43,13 @@ const appTitle = '鹿鸣 · Luming Studio II';
 const name = 'luming-studio-ii';
 const maxAgentSuggestionBytes = 128 * 1024;
 
-const suggestionId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-const commandObject = z.record(z.string(), z.json());
-const suggestionOperationSchema = z.union([
-  z.object({ geometry: commandObject }).strict(),
-  z.object({ content: commandObject }).strict(),
-]);
-const suggestionOption = z.object({
-  optionId: suggestionId,
-  label: z.string().trim().min(1).max(100),
-  description: z.string().trim().max(1000).optional(),
-});
-const suggestionOptionSchema = z.union([
-  suggestionOption.extend({ edit: suggestionOperationSchema }).strict(),
-  suggestionOption
-    .extend({ operations: z.array(suggestionOperationSchema).min(1).max(60) })
-    .strict(),
-]);
 const suggestionSchema = z
   .object({
-    boardId: suggestionId,
-    sourceId: suggestionId,
-    commandId: suggestionId,
+    boardId: studioId,
+    sourceId: studioId,
+    commandId: studioId,
     observation: z.string().trim().min(1).max(2000),
-    options: z.array(suggestionOptionSchema).min(2).max(4),
+    options: suggestionOptions(studioId),
   })
   .strict();
 
@@ -70,45 +57,35 @@ type SuggestionInput = z.infer<typeof suggestionSchema>;
 type SuggestionResult = { readonly ok: boolean } & Readonly<Record<string, unknown>>;
 type SubmitSuggestion = (input: SuggestionInput, signal: AbortSignal) => Promise<SuggestionResult>;
 
+type AgentDispatch = (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
+type AgentRequest = (
+  agentId: string,
+  request: LocalRequest,
+  signal: AbortSignal,
+) => Promise<Response>;
+
 interface StudioMcpOptions extends AppBridgeOptions, ModelToolOptions {
   readonly html: string;
   readonly pluginVersion: string;
   readonly submitSuggestion?: SubmitSuggestion;
-  readonly dispatchAgentActivity?: (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
-  readonly dispatchAgentWrite?: (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
-  readonly dispatchAgentReceipt?: (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
-  readonly dispatchAgentChoice?: (body: Uint8Array, signal: AbortSignal) => Promise<Response>;
-  readonly dispatchAgentCreateBoard?: (
-    agentId: string,
-    request: LocalRequest,
-    signal: AbortSignal,
-  ) => Promise<Response>;
-  readonly dispatchAgentFeedback?: (
-    agentId: string,
-    request: LocalRequest,
-    signal: AbortSignal,
-  ) => Promise<Response>;
+  readonly dispatchAgentActivity?: AgentDispatch;
+  readonly dispatchAgentWrite?: AgentDispatch;
+  readonly dispatchAgentReceipt?: AgentDispatch;
+  readonly dispatchAgentChoice?: AgentDispatch;
+  readonly dispatchAgentCreateBoard?: AgentRequest;
+  readonly dispatchAgentFeedback?: AgentRequest;
 }
 
 function appError(error: unknown, report: StudioMcpOptions['onError']) {
-  if (error instanceof BridgeError) {
-    return {
-      isError: true,
-      content: [],
-      structuredContent: { ok: false, error: { code: error.code, message: error.message } },
-    };
+  const known = error instanceof BridgeError;
+  if (!known) {
+    report(error);
   }
+  const { code, message } = known
+    ? error
+    : { code: 'UNAVAILABLE', message: '本机白板服务暂时不可用，请重新连接。' };
 
-  report(error);
-
-  return {
-    isError: true,
-    content: [],
-    structuredContent: {
-      ok: false,
-      error: { code: 'UNAVAILABLE', message: '本机白板服务暂时不可用，请重新连接。' },
-    },
-  };
+  return { isError: true, content: [], structuredContent: { ok: false, error: { code, message } } };
 }
 
 function registerSuggestions(server: McpServer, options: StudioMcpOptions): void {
@@ -126,8 +103,9 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
       inputSchema: suggestionSchema,
       annotations: { openWorldHint: false, destructiveHint: false },
     },
-    async (input, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async (input, signal) => {
         if (Buffer.byteLength(JSON.stringify(input), 'utf8') > maxAgentSuggestionBytes) {
           throw new BridgeError('TOO_LARGE', '建议内容超过单次提交限制。');
         }
@@ -135,10 +113,9 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
         const result = await submit(input, signal);
 
         return { content: [], structuredContent: result, isError: !result.ok };
-      } catch (error) {
-        return appError(error, options.onError);
-      }
-    },
+      },
+      appError,
+    ),
   );
 }
 
@@ -189,8 +166,9 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
         'openai/ui': { entrypoints: [{ type: 'thread' }] },
       },
     },
-    async ({ boardId, projectId }, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async ({ boardId, projectId }, signal) => {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId, signal);
 
@@ -199,10 +177,9 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
           structuredContent: { ok: true, data: { boardId, projectId } },
           _meta: { session },
         };
-      } catch (error) {
-        return appError(error, options.onError);
-      }
-    },
+      },
+      appError,
+    ),
   );
 
   server.registerTool(
@@ -214,16 +191,16 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
       annotations: { openWorldHint: false },
       _meta: { ui: { visibility: ['app'] } },
     },
-    async (input, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async (input, signal) => {
         signal.throwIfAborted();
         const result = await bridge.execute(input, signal);
 
         return { content: [], structuredContent: { ok: true }, _meta: result };
-      } catch (error) {
-        return appError(error, options.onError);
-      }
-    },
+      },
+      appError,
+    ),
   );
 
   server.registerTool(
@@ -235,20 +212,14 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await listArtifacts(options, input, signal) },
-        };
-      } catch (error) {
-        return appError(error, options.onError);
-      }
-    },
+    modelTool(
+      options,
+      async (input, signal) => success(await listArtifacts(options, input, signal)),
+      appError,
+    ),
   );
   registerArtifactTagList(server, options);
   registerProjectCatalog(server, options);
-  registerPurposeManage(server, options);
   registerTagManage(server, options);
   registerFolderList(server, options);
   registerFolderManage(server, options);
@@ -266,7 +237,11 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
       ? (request: LocalRequest, signal: AbortSignal) =>
           dispatchAgentCreateBoard(agentId, request, signal)
       : undefined;
-  registerArtifactTools(server, { ...options, agentId, dispatchCreateBoard });
+  const toolOptions = { ...options, agentId, dispatchCreateBoard };
+  registerArtifactManageTool(server, toolOptions);
+  registerArtifactFeedbackTool(server, toolOptions);
+  registerArtifactShareTool(server, toolOptions);
+  registerArtifactExportTool(server, toolOptions);
   if (dispatchAgentWrite && agentId) {
     registerArtifactApply(server, { agentId, dispatch: dispatchAgentWrite, onError });
   }

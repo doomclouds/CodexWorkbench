@@ -1,8 +1,6 @@
-export type SharingPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+import type { UnaryPost } from '../rpc/unary.js';
+
+export type SharingPost = UnaryPost;
 
 export type SharingRole = 'owner' | 'editor' | 'commenter' | 'viewer';
 export type InvitationRole = Exclude<SharingRole, 'owner'>;

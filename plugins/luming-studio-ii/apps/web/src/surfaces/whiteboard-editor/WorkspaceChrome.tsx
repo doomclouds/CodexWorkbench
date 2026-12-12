@@ -3,24 +3,17 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { BoardEditReceipt } from '../../data/whiteboard/index.js';
 import { OperationNotice } from '../../ui/base/index.js';
-import {
-  Canvas,
-  type CanvasObject,
-  type CanvasProps,
-  type CanvasViewport,
-} from '../../ui/domain/canvas/index.js';
+import { Canvas, type CanvasProps, type CanvasViewport } from '../../ui/domain/canvas/index.js';
 import {
   BoardDocumentChrome,
   BoardHeader,
-  BoardSelectionViewing,
-  BoardToolbar,
+  type BoardHeaderProps,
   type BoardHeaderStatus,
-  type BoardTool,
 } from './BoardChrome.js';
-import { MoveNotice } from './MoveFeedback.js';
+import { EditNotice } from './WorkspaceNotices.js';
+import { GeometryToolbar, type GeometryToolbarProps } from './GeometryToolbar.js';
 import type {
   BoardFeedbackFrame,
-  BoardExportContext,
   BoardHistoryFrame,
   BoardMediaAction,
   BoardMediaUpload,
@@ -28,15 +21,8 @@ import type {
   BoardSuggestionListFrame,
   WhiteboardEditorFeatures,
 } from './board-features.js';
-import {
-  GeometryNotice,
-  GeometrySelectionActions,
-  GeometrySelectionObjectControls,
-} from './geometry-controls.js';
-import type { GeometryActionContext } from './GeometryBoardMenu.js';
 import type { useGeometryEdits } from './geometry-session.js';
 import type { useMoveSession } from './move-session.js';
-import type { BoardTitleEditor } from './use-board-title.js';
 import type { useContentEdits } from './use-content-edits.js';
 import { useViewportFeed } from './viewport-feed.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
@@ -149,102 +135,14 @@ export function WorkspaceCanvas({ viewOnly, annotating, input }: WorkspaceCanvas
   );
 }
 
-interface WorkspaceSelectionBarProps {
-  readonly selection: readonly CanvasObject[];
-  readonly locks: GeometryActionContext['locks'];
-  readonly editAvailable: boolean;
-  readonly formatAvailable: boolean;
-  readonly inlineEditing?: boolean;
-  readonly canEdit: boolean;
-  readonly moreOpen: boolean;
-  readonly onOpenViewing: BoardAnchorAction;
-  readonly onEditObject: (id: string) => void;
-  readonly svgSourcePending?: boolean;
-  readonly onAction: WorkspaceGeometry['handleSelectionAction'];
-  readonly onOpenMore: BoardAnchorAction;
-  readonly onSelectAll: () => void;
-  readonly onAnnotate?: () => void;
-  readonly onCreateSection: NonNullable<GeometryActionContext['onCreateSection']>;
-  readonly onRenameSection?: GeometryActionContext['onRenameSection'];
-  readonly clipboard?: GeometryActionContext['clipboard'];
-  readonly textStyleById?: Parameters<typeof GeometrySelectionObjectControls>[0]['textStyleById'];
-  readonly customColors?: readonly string[];
-  readonly onFormatObject?: Parameters<typeof GeometrySelectionObjectControls>[0]['onFormatObject'];
-}
-
-export function WorkspaceSelectionBar({
-  selection,
-  locks,
-  editAvailable,
-  formatAvailable,
-  inlineEditing,
-  canEdit,
-  moreOpen,
-  onOpenViewing,
-  onEditObject,
-  svgSourcePending,
-  onAction,
-  onOpenMore,
-  onSelectAll,
-  onAnnotate,
-  onCreateSection,
-  onRenameSection,
-  clipboard,
-  textStyleById,
-  customColors,
-  onFormatObject,
-}: WorkspaceSelectionBarProps) {
-  return (
-    <>
-      <BoardSelectionViewing onOpen={onOpenViewing} />
-      {editAvailable && (
-        <>
-          <GeometrySelectionObjectControls
-            selection={selection.map((object) =>
-              locks.ids.has(object.id) && !object.locked ? { ...object, locked: true } : object,
-            )}
-            canEdit={formatAvailable}
-            disabled={!canEdit}
-            inlineEditing={inlineEditing}
-            onEditObject={onEditObject}
-            svgSourcePending={svgSourcePending}
-            onAction={onAction}
-            textStyleById={textStyleById}
-            customColors={customColors}
-            onFormatObject={onFormatObject}
-          />
-          <GeometrySelectionActions
-            selection={selection}
-            locks={locks}
-            canEdit={canEdit}
-            onAction={onAction}
-            onOpenMore={onOpenMore}
-            moreOpen={moreOpen}
-            onSelectAll={onSelectAll}
-            onAnnotate={onAnnotate}
-            onCreateSection={onCreateSection}
-            onRenameSection={onRenameSection}
-            clipboard={clipboard}
-          />
-        </>
-      )}
-    </>
-  );
-}
-
-interface WorkspaceHeaderProps {
-  readonly title: string;
+interface WorkspaceHeaderProps extends Omit<
+  BoardHeaderProps,
+  'status' | 'participants' | 'canManage'
+> {
   readonly watching: boolean;
   readonly documentReading: boolean;
   readonly historyPreview: boolean;
-  readonly historyOpen: boolean;
-  readonly feedbackOpen: boolean;
   readonly suggestionsOpen: boolean;
-  readonly shareOpen: boolean;
-  readonly lanSharing: boolean;
-  readonly consumeShareEntry?: () => boolean;
-  readonly annotationActive: boolean;
-  readonly unresolvedFeedback: boolean;
   readonly writeAccess: boolean;
   readonly room?: {
     readonly connection?: 'connecting' | 'reconnecting';
@@ -257,14 +155,7 @@ interface WorkspaceHeaderProps {
   readonly notice: ContentNotice;
   readonly readNotices: ReactNode;
   readonly suggestionTrigger: Ref<HTMLButtonElement>;
-  readonly onBack?: () => void;
-  readonly titleEditor?: BoardTitleEditor;
-  readonly theme?: WhiteboardEditorFeatures['theme'];
-  readonly onOpenShare?: BoardAnchorAction;
-  readonly onOpenHistory?: BoardAnchorAction;
-  readonly onToggleFeedback?: BoardAnchorAction;
   readonly onOpenSuggestions?: BoardAnchorAction;
-  readonly onToggleAnnotation?: () => void;
 }
 
 function boardStatus({
@@ -325,66 +216,44 @@ function headerParticipants({
 }
 
 export function WorkspaceHeader(props: WorkspaceHeaderProps) {
-  const {
-    title,
-    watching,
-    documentReading,
-    historyPreview,
-    historyOpen,
-    feedbackOpen,
-    shareOpen,
-    lanSharing,
-    annotationActive,
-    unresolvedFeedback,
-    move,
-    geometry,
-    notice,
-    readNotices,
-    onBack,
-    titleEditor,
-    onOpenShare,
-    onOpenHistory,
-    onToggleFeedback,
-    onToggleAnnotation,
-  } = props;
+  const { watching, documentReading, historyPreview, move, geometry, notice, readNotices } = props;
+
+  const feedback = {
+    onToggleFeedback: props.onToggleFeedback,
+    feedbackOpen: props.feedbackOpen,
+    annotationActive: props.annotationActive,
+    unresolvedFeedback: props.unresolvedFeedback,
+    onToggleAnnotation: props.onToggleAnnotation,
+  };
 
   if (documentReading) {
-    return (
-      <BoardDocumentChrome
-        onToggleFeedback={onToggleFeedback}
-        feedbackOpen={feedbackOpen}
-        annotationActive={annotationActive}
-        unresolvedFeedback={unresolvedFeedback}
-        onToggleAnnotation={onToggleAnnotation}
-      />
-    );
+    return <BoardDocumentChrome {...feedback} />;
   }
 
   return (
     <div hidden={watching}>
       <BoardHeader
-        title={title}
-        canManage={(props.trashed || props.writeAccess) && Boolean(onBack || titleEditor)}
-        onBack={onBack}
-        titleEditor={historyPreview ? undefined : titleEditor}
+        {...feedback}
+        title={props.title}
+        onBack={props.onBack}
         theme={props.theme}
+        onOpenHistory={props.onOpenHistory}
+        historyOpen={props.historyOpen}
+        shareOpen={props.shareOpen}
+        lanSharing={props.lanSharing}
+        consumeShareEntry={props.consumeShareEntry}
+        canManage={
+          (props.trashed || props.writeAccess) && Boolean(props.onBack || props.titleEditor)
+        }
+        titleEditor={historyPreview ? undefined : props.titleEditor}
         status={boardStatus(props)}
         participants={headerParticipants(props)}
-        onOpenShare={historyPreview ? undefined : onOpenShare}
-        shareOpen={shareOpen}
-        lanSharing={lanSharing}
-        consumeShareEntry={props.consumeShareEntry}
-        onOpenHistory={onOpenHistory}
-        historyOpen={historyOpen}
-        onToggleFeedback={onToggleFeedback}
-        feedbackOpen={feedbackOpen}
-        annotationActive={annotationActive}
-        unresolvedFeedback={unresolvedFeedback}
-        onToggleAnnotation={historyPreview ? undefined : onToggleAnnotation}
+        onOpenShare={historyPreview ? undefined : props.onOpenShare}
+        onToggleAnnotation={historyPreview ? undefined : props.onToggleAnnotation}
       />
       <div className="whiteboard-editor__notices" role="region" aria-label="操作通知">
-        <MoveNotice controls={move} />
-        <GeometryNotice controls={geometry} />
+        <EditNotice controls={move} />
+        <EditNotice controls={geometry} />
         {notice && (
           <OperationNotice
             id="whiteboard-content-unknown"
@@ -399,76 +268,44 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
   );
 }
 
-interface WorkspaceToolbarProps {
+interface WorkspaceToolbarProps extends Omit<GeometryToolbarProps, 'mediaAction'> {
   readonly boardId: string;
-  readonly tool: BoardTool;
   readonly viewport: CanvasViewport;
   readonly viewportFeed?: WorkspaceViewportFeed;
-  readonly visible: boolean;
-  readonly canInsertImage: boolean;
+  readonly writeAccess: boolean;
   readonly mediaPaused: boolean;
-  readonly canEditGeometry: boolean;
   readonly renderMedia?: WhiteboardEditorFeatures['renderMedia'];
   readonly onApplied: (receipt: AppliedEdit, ids?: readonly string[]) => void;
-  readonly onToolChange: (tool: BoardTool) => void;
-  readonly onCanvasFocus: () => void;
-  readonly singleKeys: boolean;
-  readonly penColor: string;
-  readonly onPenColorChange: (color: string) => void;
-  readonly onAddSvg?: () => void;
-  readonly onAddLink?: () => void;
   readonly placementPoint: () => { readonly x: number; readonly y: number } | undefined;
   readonly onUploadReady: (upload: BoardMediaUpload | undefined) => void;
 }
 
 export function WorkspaceToolbar({
   boardId,
-  tool,
   viewport,
   viewportFeed,
-  visible,
-  canInsertImage,
+  writeAccess,
   mediaPaused,
-  canEditGeometry,
   renderMedia,
   onApplied,
-  onToolChange,
-  onCanvasFocus,
-  singleKeys,
-  penColor,
-  onPenColorChange,
-  onAddSvg,
-  onAddLink,
   placementPoint,
   onUploadReady,
+  ...tools
 }: WorkspaceToolbarProps) {
   const presentedViewport = useViewportFeed(viewport, renderMedia ? viewportFeed : undefined);
-  if (!visible && !renderMedia) {
+  if (!writeAccess && !renderMedia) {
     return null;
   }
 
   function renderTools(mediaAction?: BoardMediaAction) {
-    return (
-      <BoardToolbar
-        tool={tool}
-        onToolChange={onToolChange}
-        canEditGeometry={canEditGeometry}
-        onCanvasFocus={onCanvasFocus}
-        mediaAction={mediaAction}
-        singleKeys={singleKeys}
-        penColor={penColor}
-        onPenColorChange={onPenColorChange}
-        onAddSvg={onAddSvg}
-        onAddLink={onAddLink}
-      />
-    );
+    return <GeometryToolbar {...tools} mediaAction={mediaAction} />;
   }
 
   return renderMedia
     ? renderMedia({
         boardId,
-        canEdit: canInsertImage,
-        paused: mediaPaused || !visible,
+        canEdit: writeAccess,
+        paused: mediaPaused || !writeAccess,
         viewport: presentedViewport,
         placementPoint,
         onUploadReady,
@@ -478,7 +315,7 @@ export function WorkspaceToolbar({
             receipt,
             receipt.objects.map(({ id }) => id),
           ),
-        onExitPlacement: () => onToolChange('select'),
+        onExitPlacement: () => tools.onToolChange('select'),
       })
     : renderTools();
 }
@@ -524,32 +361,4 @@ export function WorkspacePanels({
       {renderHistory?.(history)}
     </>
   );
-}
-
-interface WorkspaceExportProps {
-  readonly anchor?: HTMLButtonElement;
-  readonly context: BoardExportContext;
-  readonly render?: WhiteboardEditorFeatures['renderExport'];
-  readonly onClose: () => void;
-  readonly onLanSharingChange: (active: boolean) => void;
-}
-
-export function WorkspaceExport({
-  anchor,
-  context,
-  render,
-  onClose,
-  onLanSharingChange,
-}: WorkspaceExportProps) {
-  if (!render) {
-    return null;
-  }
-
-  return render({
-    anchor: anchor ?? null,
-    context,
-    onLanSharingChange,
-    onRequestClose: onClose,
-    restoreFocus: () => anchor?.focus({ preventScroll: true }),
-  });
 }

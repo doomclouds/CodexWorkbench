@@ -4,31 +4,16 @@ import { MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { ActionMenu, type ActionMenuItem } from '../../ui/base/index.js';
 import type { RecycleTarget } from './recycle-bin-commands.js';
 
-const fullDate = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const shortDate = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit' });
-const shortDateTime = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const calendarDay = { month: '2-digit', day: '2-digit' } as const;
+const minutes = { ...calendarDay, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+const datedMinutes = { year: 'numeric', ...minutes } as const;
+const shortDate = new Intl.DateTimeFormat('zh-CN', calendarDay);
+const shortDateTime = new Intl.DateTimeFormat('zh-CN', minutes);
+const fullDate = new Intl.DateTimeFormat('zh-CN', datedMinutes);
 const workDateTime = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
+  ...datedMinutes,
   second: '2-digit',
   fractionalSecondDigits: 3,
-  hourCycle: 'h23',
 });
 
 export function recycleDate(timestamp?: bigint) {

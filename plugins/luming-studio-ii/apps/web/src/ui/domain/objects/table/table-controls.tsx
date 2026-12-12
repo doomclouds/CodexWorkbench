@@ -30,16 +30,20 @@ interface MenuAction extends ActionMenuItem {
   readonly offset?: number;
 }
 
-interface TableMenuProps {
-  readonly tableId: string;
+interface TableMenuProps extends Pick<
+  TableControlsProps,
+  'tableId' | 'model' | 'saving' | 'onRemove'
+> {
   readonly menu: TableMenu;
-  readonly model: TableModel;
-  readonly saving: boolean;
   readonly onInsert: (axis: TableAxis, index: number) => void;
-  readonly onRemove: (axis: TableAxis, cell: CellAddress) => void;
   readonly onClose: () => void;
   readonly onReturnFocus: () => void;
 }
+
+const axes = [
+  { axis: 'row', label: '行' },
+  { axis: 'column', label: '列' },
+] as const;
 
 const menuActions: readonly MenuAction[] = [
   { id: 'above', label: '在上方插入行', axis: 'row', operation: 'insert', offset: 0 },
@@ -86,20 +90,16 @@ export function TableControls({
       onKeyDown={handleControlsKey}
     >
       <Toolbar label="表格操作">
-        <Button
-          label="添加表格行"
-          iconOnly
-          icon="＋行"
-          disabled={saving}
-          onActivate={() => onInsert('row')}
-        />
-        <Button
-          label="添加表格列"
-          iconOnly
-          icon="＋列"
-          disabled={saving}
-          onActivate={() => onInsert('column')}
-        />
+        {axes.map(({ axis, label }) => (
+          <Button
+            key={axis}
+            label={'添加表格' + label}
+            iconOnly
+            icon={'＋' + label}
+            disabled={saving}
+            onActivate={() => onInsert(axis)}
+          />
+        ))}
         <button
           type="button"
           aria-label="切换表头"
@@ -109,26 +109,18 @@ export function TableControls({
         >
           表头
         </button>
-        {active && (
-          <>
+        {active &&
+          axes.map(({ axis, label }) => (
             <Button
-              label="删除当前行"
+              key={axis}
+              label={'删除当前' + label}
               tone="danger"
               iconOnly
-              icon="删除行"
-              disabled={saving || cannotRemove('row', model)}
-              onActivate={() => onRemove('row', active)}
+              icon={'删除' + label}
+              disabled={saving || cannotRemove(axis, model)}
+              onActivate={() => onRemove(axis, active)}
             />
-            <Button
-              label="删除当前列"
-              tone="danger"
-              iconOnly
-              icon="删除列"
-              disabled={saving || cannotRemove('column', model)}
-              onActivate={() => onRemove('column', active)}
-            />
-          </>
-        )}
+          ))}
       </Toolbar>
       {error && (
         <OperationNotice
@@ -173,7 +165,7 @@ export function TableCellMenu({
       return;
     }
 
-    const index = action.axis === 'row' ? menu.cell.row : menu.cell.column;
+    const index = menu.cell[action.axis];
     onInsert(action.axis, index + (action.offset ?? 0));
   }
 

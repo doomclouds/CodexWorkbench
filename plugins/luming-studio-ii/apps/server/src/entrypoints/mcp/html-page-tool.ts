@@ -7,13 +7,13 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { ArtifactReadFailure, readPageForScope, sourcePage } from './artifact-read-page.js';
+import { readPageForScope, sourcePage } from './artifact-read-page.js';
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { describeHtmlPage } from './catalog/artifact-list.js';
 import { folderIdSchema } from './catalog/folder-list.js';
 import { projectCreateFields } from './catalog/project.js';
-import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
+import { BridgeError } from './errors.js';
+import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from './model-tool.js';
 
 const cursor = z.string().min(1).max(4096).optional();
 const pageSize = z.number().int().min(1).max(20).optional();
@@ -236,85 +236,49 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (args, { signal }) => {
-      try {
-        const operation = readOperations.safeParse(args);
-        if (!operation.success) {
-          throw invalidArgument('请按 HTML 读取方式填写页 ID、备注或版本参数。');
+    dataTool(options, async (args, signal) => {
+      const input = parseOperation(
+        readOperations,
+        args,
+        '请按 HTML 读取方式填写页 ID、备注或版本参数。',
+      );
+
+      if (input.action === 'note') {
+        const { note } = await callModelRpc(
+          options,
+          HtmlPageService.method.getHtmlPageNote,
+          { pageId: input.pageId, noteId: input.noteId },
+          signal,
+        );
+
+        if (note?.revision === undefined) {
+          throw new Error('Missing HTML note revision.');
         }
 
-        const input = operation.data;
-        if (input.action === 'note') {
-          const { note } = await callModelRpc(
-            options,
-            HtmlPageService.method.getHtmlPageNote,
-            { pageId: input.pageId, noteId: input.noteId },
-            signal,
-          );
-
-          if (note?.revision === undefined) {
-            throw new Error('Missing HTML note revision.');
-          }
-
-          const {
-            pageId,
-            noteId,
-            text,
-            steps,
-            viewportWidth,
-            viewportHeight,
-            x,
-            y,
-            width,
-            height,
-            resolved,
-            targets,
-          } = note;
-
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: {
-                pageId,
-                noteId,
-                revision: note.revision.toString(),
-                text,
-                steps,
-                viewportWidth,
-                viewportHeight,
-                ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
-                x,
-                y,
-                width,
-                height,
-                resolved,
-                targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
-                  nodeId,
-                  selector,
-                  tag,
-                  excerpt,
-                })),
-              },
-            },
-          };
-        }
         return {
-          content: [],
-          structuredContent: { ok: true, data: await readHtmlPage(input, options, signal) },
+          pageId: note.pageId,
+          noteId: note.noteId,
+          revision: note.revision.toString(),
+          text: note.text,
+          steps: note.steps,
+          viewportWidth: note.viewportWidth,
+          viewportHeight: note.viewportHeight,
+          ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
+          x: note.x,
+          y: note.y,
+          width: note.width,
+          height: note.height,
+          resolved: note.resolved,
+          targets: note.targets.map(({ nodeId, selector, tag, excerpt }) => ({
+            nodeId,
+            selector,
+            tag,
+            excerpt,
+          })),
         };
-      } catch (error) {
-        if (error instanceof ArtifactReadFailure) {
-          return {
-            isError: true,
-            content: [{ type: 'text', text: error.message }],
-            structuredContent: { ok: false, error: { code: error.code, message: error.message } },
-          };
-        }
-
-        return modelToolFailure(error, options.onError);
       }
-    },
+      return readHtmlPage(input, options, signal);
+    }),
   );
   server.registerTool(
     'html_page_manage',
@@ -325,23 +289,14 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        const operation = writeOperations.safeParse(input);
-        if (!operation.success) {
-          throw invalidArgument('请按 HTML 写入动作填写内容、目标或版本参数。');
-        }
+    dataTool(options, (input, signal) => {
+      const request = parseOperation(
+        writeOperations,
+        input,
+        '请按 HTML 写入动作填写内容、目标或版本参数。',
+      );
 
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: await writeHtmlPage(operation.data, options, signal),
-          },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return writeHtmlPage(request, options, signal);
+    }),
   );
 }

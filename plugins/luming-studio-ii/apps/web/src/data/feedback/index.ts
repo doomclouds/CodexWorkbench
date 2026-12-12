@@ -1,5 +1,4 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import { createRequest } from '../rpc/unary.js';
 import {
   FeedbackService,
   FeedbackThreadStatus,
@@ -37,20 +36,8 @@ const threadStatus = {
   resolved: FeedbackThreadStatus.RESOLVED,
 };
 
-async function request<Input extends DescMessage, Output extends DescMessage>(
-  post: FeedbackPost,
-  method: DescMethodUnary<Input, Output>,
-  input: MessageInitShape<Input>,
-  signal?: AbortSignal,
-) {
-  const path = '/' + method.parent.typeName + '/' + method.name;
-  const body = toBinary(method.input, create(method.input, input));
-  const response = await post(path, body, signal);
-
-  return fromBinary(method.output, response, { readUnknownFields: false });
-}
-
 export function createBoardFeedbackService(post: FeedbackPost): BoardFeedbackService {
+  const request = createRequest(post);
   const { listThreads, getThread, applyFeedback, getFeedbackReceipt } = FeedbackService.method;
 
   return {
@@ -59,7 +46,6 @@ export function createBoardFeedbackService(post: FeedbackPost): BoardFeedbackSer
       signal,
     ) {
       const response = await request(
-        post,
         listThreads,
         {
           boardId,
@@ -80,7 +66,7 @@ export function createBoardFeedbackService(post: FeedbackPost): BoardFeedbackSer
       };
     },
     async getThread(query, signal) {
-      const response = await request(post, getThread, query, signal);
+      const response = await request(getThread, query, signal);
       if (response.thread?.threadId !== query.threadId) {
         throw new Error('备注服务返回了不同的讨论。');
       }
@@ -93,12 +79,12 @@ export function createBoardFeedbackService(post: FeedbackPost): BoardFeedbackSer
       };
     },
     async apply(command, signal) {
-      const response = await request(post, applyFeedback, encodeFeedbackCommand(command), signal);
+      const response = await request(applyFeedback, encodeFeedbackCommand(command), signal);
 
       return readFeedbackReceipt(response.receipt, command.boardId, command.commandId);
     },
     async getReceipt(boardId, commandId, signal) {
-      const { result } = await request(post, getFeedbackReceipt, { boardId, commandId }, signal);
+      const { result } = await request(getFeedbackReceipt, { boardId, commandId }, signal);
       if (result.case === 'receipt') {
         return readFeedbackReceipt(result.value, boardId, commandId);
       }

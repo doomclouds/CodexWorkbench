@@ -1,3 +1,4 @@
+import type { RememberRestoredFolder } from '../library-placement/index.js';
 import { DocumentError, type DocumentEntry } from '../../../modules/documents/domain/index.js';
 import type {
   CreateDocument,
@@ -8,12 +9,7 @@ import type {
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { migrateDocuments } from './schema.js';
 import { activeDocument, listRevisions, readRevision } from './storage.js';
-import {
-  createDocument,
-  manageDocument,
-  updateDocument,
-  type RememberRestoredFolder,
-} from './writes.js';
+import { createDocument, manageDocument, updateDocument } from './writes.js';
 
 export { readTrashedFolderDocuments } from './storage.js';
 export { changeFolderDocument, purgeDocument } from './writes.js';

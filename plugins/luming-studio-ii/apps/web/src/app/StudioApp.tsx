@@ -80,6 +80,8 @@ interface DocumentRasterImage {
   readonly base64: string;
 }
 
+type AttachContext = (id: string, title: string, text: string) => Promise<void>;
+
 export interface StudioAppProps {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
@@ -90,15 +92,9 @@ export interface StudioAppProps {
     file: File,
     maximumBytes: number,
   ) => Promise<DocumentRasterImage>;
-  readonly attachDocumentContext?: (
-    documentId: string,
-    title: string,
-    text: string,
-  ) => Promise<void>;
-  readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
-  readonly attachWorkbookContext?:
-    | ((workbookId: string, title: string, text: string) => Promise<void>)
-    | undefined;
+  readonly attachDocumentContext?: AttachContext;
+  readonly attachHtmlDraft?: AttachContext;
+  readonly attachWorkbookContext?: AttachContext;
   readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
   readonly preferences: StudioPreferences;
@@ -590,25 +586,33 @@ export function StudioApp({
   const theme = { resolvedTheme, onThemeChange: changeTheme };
   const searchExpansion = { expanded: searchExpanded, onExpandedChange: setSearchExpanded };
 
+  function boardView() {
+    return {
+      createCommandId,
+      fitOnMount: true,
+      initialBoardView: navigation.readBoardView?.(),
+      onViewContext,
+      downloadExport,
+      downloadObjectFile,
+      clipboard,
+      localDrafts,
+      readDocumentAsset,
+      prepareSvgPreview,
+      copyShareLink,
+      theme,
+    };
+  }
+
   function renderPage() {
     if (location.kind === 'whiteboard') {
       return (
         <RoomWhiteboard
           boardId={location.boardId}
+          {...boardView()}
           service={service}
-          createCommandId={createCommandId}
           createRoomSession={createRoomSession}
-          fitOnMount
-          initialBoardView={navigation.readBoardView?.()}
-          onViewContext={onViewContext}
           onBack={handleReturnFromBoard}
           exportBoard={exportBoard}
-          downloadExport={downloadExport}
-          downloadObjectFile={downloadObjectFile}
-          clipboard={clipboard}
-          localDrafts={localDrafts}
-          readDocumentAsset={readDocumentAsset}
-          prepareSvgPreview={prepareSvgPreview}
           readDocumentImageFile={readDocumentImageFile}
           editService={editService}
           historyService={historyService}
@@ -619,8 +623,6 @@ export function StudioApp({
           prepareVideo={prepareVideo}
           renameBoard={renameBoard}
           sharingService={sharingService}
-          copyShareLink={copyShareLink}
-          theme={theme}
           consumeShareEntry={() => consumeShareEntry(location.boardId)}
         />
       );
@@ -680,41 +682,40 @@ export function StudioApp({
       onLayoutChange: changeLayout,
     };
 
+    const library = {
+      management: catalogManagement,
+      htmlPages,
+      workbooks,
+      documents,
+      renderThumbnail,
+      createCommandId,
+      searchExpansion,
+    };
+
     if (location.kind === 'recycle-bin') {
       return (
         <RecycleBinPage
+          {...library}
           folderLifecycle={catalog.folderLifecycle}
-          management={catalogManagement}
-          htmlPages={htmlPages}
-          workbooks={workbooks}
-          documents={documents}
-          renderThumbnail={renderThumbnail}
-          createCommandId={createCommandId}
           onBack={handleReturnFromRecycleBin}
           preferences={pagePreferences}
           initialQuery={directory.getSnapshot().query}
           onQueryChange={directory.setQuery}
-          searchExpansion={searchExpansion}
         />
       );
     }
 
     return (
       <WorkbenchPage
+        {...library}
         currentProjectId={currentProject}
         catalog={catalog}
         directory={directory}
-        renderThumbnail={renderThumbnail}
-        management={catalogManagement}
-        htmlPages={htmlPages}
-        createCommandId={createCommandId}
         onOpenBoard={handleOpenBoard}
         renderHtmlThumbnail={renderHtmlThumbnail}
         onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
         createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
-        workbooks={workbooks}
         onOpenWorkbook={workbooks ? handleOpenWorkbook : undefined}
-        documents={documents}
         onOpenDocument={documents ? handleOpenDocument : undefined}
         createDocument={documents ? createWorkbenchDocument : undefined}
         createWorkbook={workbooks ? createWorkbenchWorkbook : undefined}
@@ -724,7 +725,6 @@ export function StudioApp({
         onOpenTrash={catalogManagement ? openRecycleBin : undefined}
         archiveImport={importFlow.workbench}
         preferences={{ ...pagePreferences, onPinnedOnlyChange: preferences.rememberPinnedOnly }}
-        searchExpansion={searchExpansion}
         folderNavigation={folderNavigation}
         onFolderNavigationChange={(selection) => setFolderView({ host: currentProject, selection })}
       />
@@ -739,23 +739,14 @@ export function StudioApp({
     return (
       <GuestWhiteboard
         key={boardId}
+        {...boardView()}
         access={access}
         boardId={boardId}
         service={guest.service}
-        createCommandId={createCommandId}
         createRoomSession={guest.createRoomSession}
         onRoomAccessLost={onAccessLost}
         onConnected={onConnected}
-        fitOnMount
-        initialBoardView={navigation.readBoardView?.()}
-        onViewContext={onViewContext}
         exportBoard={guest.exportBoard}
-        downloadExport={downloadExport}
-        downloadObjectFile={downloadObjectFile}
-        clipboard={clipboard}
-        localDrafts={localDrafts}
-        readDocumentAsset={readDocumentAsset}
-        prepareSvgPreview={prepareSvgPreview}
         readDocumentImageFile={access.canEdit ? readDocumentImageFile : undefined}
         editService={access.canEdit ? guest.editService : undefined}
         historyService={guest.historyService}
@@ -763,8 +754,6 @@ export function StudioApp({
         prepareImage={access.canEdit ? prepareImage : undefined}
         prepareVideo={access.canEdit ? prepareVideo : undefined}
         sharingService={guest.sharingService}
-        copyShareLink={copyShareLink}
-        theme={theme}
         lanSharing={access.scope === 'lan'}
       />
     );

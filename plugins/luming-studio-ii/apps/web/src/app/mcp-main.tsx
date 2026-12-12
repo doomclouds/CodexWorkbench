@@ -1,21 +1,10 @@
 import { createRoot } from 'react-dom/client';
-import { createArchiveImportService } from '../data/archive-import/index.js';
-import {
-  createBoardCatalogService,
-  createCatalogManagementService,
-  createWorkbenchPreferencesService,
-} from '../data/catalog/index.js';
-import { createBoardFeedbackService } from '../data/feedback/index.js';
-import { createDocumentService } from '../data/documents/index.js';
-import { createHtmlPageService } from '../data/html-pages/index.js';
-import { createWorkbookService } from '../data/workbooks/index.js';
-import { createBoardRoomService, createBoardRoomSession } from '../data/rooms/index.js';
-import { createBoardSharingService } from '../data/sharing/index.js';
+import { createWorkbenchPreferencesService } from '../data/catalog/index.js';
+import { createBoardServices, createLibraryServices } from './services.js';
 import { createSuggestionService, type SuggestionService } from '../data/suggestions/index.js';
 import {
   createBoardHistoryService,
   createWhiteboardEditService,
-  createWhiteboardExportService,
   createWhiteboardService,
 } from '../data/whiteboard/index.js';
 import type {
@@ -23,20 +12,7 @@ import type {
   WhiteboardDocumentContent,
   WhiteboardPayloadResult,
 } from '../data/whiteboard/index.js';
-import {
-  boardRoomClock,
-  copyShareLink,
-  createBoardDraftStorage,
-  downloadBoardFile,
-  observeBoardRoomVisibility,
-  prepareBoardImage,
-  prepareSvgPreview,
-  prepareBoardVideo,
-  readCanvasClipboard,
-  readDocumentImageFile,
-  readDocumentRasterImage,
-  renderBrowserVectorExport,
-} from '../platform/browser/index.js';
+import { createBoardDraftStorage, renderBrowserVectorExport } from '../platform/browser/index.js';
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
 import { StudioApp, withMcpPayloadAssets } from './index.js';
 import type { StudioAppProps } from './index.js';
@@ -171,44 +147,17 @@ async function mount(bridge: Bridge) {
     return;
   }
 
-  const room = createBoardRoomService(postProtobuf, { waitForEvents: observeMcpRoomEvents });
-
-  function createRoomSession(boardId: string) {
-    return createBoardRoomSession({
-      boardId,
-      viewId: createMcpCommandId(),
-      service: room,
-      clock: boardRoomClock,
-      visibility: observeBoardRoomVisibility,
-      observation: 'snapshot',
-    });
-  }
+  const events = { waitForEvents: observeMcpRoomEvents };
 
   root.render(
     <StudioApp
       {...services(bridge)}
-      catalog={createBoardCatalogService(postProtobuf, observeBoardRoomVisibility)}
-      catalogManagement={createCatalogManagementService(postProtobuf)}
-      htmlPages={createHtmlPageService(postProtobuf, bridge.assets.readBoardAsset)}
-      workbooks={createWorkbookService(postProtobuf)}
-      documents={createDocumentService(postProtobuf)}
-      readDocumentRasterImage={readDocumentRasterImage}
-      feedbackService={createBoardFeedbackService(postProtobuf)}
-      createRoomSession={createRoomSession}
-      archiveImport={createArchiveImportService(bridge.postArchive, postProtobuf)}
-      sharingService={createBoardSharingService(postProtobuf)}
-      copyShareLink={copyShareLink}
-      exportBoard={createWhiteboardExportService(postProtobuf, renderBrowserVectorExport)}
+      {...createLibraryServices(postProtobuf, bridge.postArchive, bridge.assets.readBoardAsset)}
+      {...createBoardServices(postProtobuf, events, createMcpCommandId, 'snapshot')}
       downloadExport={bridge.downloadFile}
-      downloadObjectFile={downloadBoardFile}
-      clipboard={{ writeText: copyShareLink, readText: readCanvasClipboard }}
       readDocumentAsset={(boardId, source, signal) =>
         bridge.assets.readImage(boardId, source, signal)
       }
-      prepareSvgPreview={prepareSvgPreview}
-      readDocumentImageFile={readDocumentImageFile}
-      prepareImage={prepareBoardImage}
-      prepareVideo={prepareBoardVideo}
       createCommandId={createMcpCommandId}
       navigation={navigation}
       preferences={{ ...preferences, ...preferences.read() }}

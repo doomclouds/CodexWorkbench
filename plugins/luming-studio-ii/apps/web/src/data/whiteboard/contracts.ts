@@ -1,3 +1,5 @@
+import type { UnaryPost } from '../rpc/unary.js';
+
 export interface WhiteboardPoint {
   readonly x: number;
   readonly y: number;
@@ -146,11 +148,7 @@ export type WhiteboardMoveReceipt =
   | WhiteboardMoveConflict
   | WhiteboardMoveRejected;
 
-export type WhiteboardPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type WhiteboardPost = UnaryPost;
 
 export type SvgPreviewEdge = 256 | 640 | 1024;
 

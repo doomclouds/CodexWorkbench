@@ -1,12 +1,5 @@
-import {
-  create,
-  fromBinary,
-  fromJsonString,
-  toBinary,
-  type DescMessage,
-  type DescMethodUnary,
-  type MessageInitShape,
-} from '@bufbuild/protobuf';
+import { createRequest } from '../rpc/unary.js';
+import { fromJsonString, type MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardRoomEventSchema,
   BoardRoomService as roomService,
@@ -42,22 +35,6 @@ interface WaitObserver {
   ) => void;
 }
 
-async function request<Input extends DescMessage, Output extends DescMessage>(
-  post: BoardRoomPost,
-  method: DescMethodUnary<Input, Output>,
-  input: MessageInitShape<Input>,
-  signal?: AbortSignal,
-  keepalive?: boolean,
-) {
-  const path = '/' + method.parent.typeName + '/' + method.name;
-  const body = toBinary(method.input, create(method.input, input));
-  const response = keepalive
-    ? await post(path, body, signal, true)
-    : await post(path, body, signal);
-
-  return fromBinary(method.output, response, { readUnknownFields: false });
-}
-
 function writeTimerAction(
   action: BoardRoomTimerAction,
 ): MessageInitShape<typeof ChangeBoardTimerRequestSchema>['action'] {
@@ -78,10 +55,12 @@ export function createBoardRoomService(
   post: BoardRoomPost,
   events: BoardRoomEventPort | WaitObserver | Pick<BoardRoomService, 'subscribe'>,
 ): BoardRoomService {
+  const request = createRequest(post);
   const methods = roomService.method;
+  const leave = createRequest((path, body, signal) => post(path, body, signal, true));
 
   async function getRoom(boardId: string, signal?: AbortSignal) {
-    const response = await request(post, methods.getBoardRoom, { boardId }, signal);
+    const response = await request(methods.getBoardRoom, { boardId }, signal);
 
     return readRoomEvent(response.event, boardId);
   }
@@ -101,7 +80,6 @@ export function createBoardRoomService(
       events.waitForEvents(
         async (cursor, scope) => {
           const result = await request(
-            post,
             methods.waitBoardRoomEvents,
             {
               boardId,
@@ -154,7 +132,6 @@ export function createBoardRoomService(
     getRoom,
     async updatePresence(boardId, viewId, sequence, presence, signal) {
       const result = await request(
-        post,
         methods.updateBoardPresence,
         {
           boardId,
@@ -170,19 +147,12 @@ export function createBoardRoomService(
       return result.accepted;
     },
     async leavePresence(boardId, viewId, sequence, signal) {
-      const result = await request(
-        post,
-        methods.leaveBoardPresence,
-        { boardId, viewId, sequence },
-        signal,
-        true,
-      );
+      const result = await leave(methods.leaveBoardPresence, { boardId, viewId, sequence }, signal);
 
       return result.accepted;
     },
     async changeTimer(boardId, { commandId, expectedVersion, action }, signal) {
       const { receipt, serverTimeUnixMs } = await request(
-        post,
         methods.changeBoardTimer,
         { boardId, commandId, expectedVersion, action: writeTimerAction(action) },
         signal,
@@ -195,7 +165,6 @@ export function createBoardRoomService(
     },
     async getTimerReceipt(boardId, commandId, signal) {
       const { receipt, serverTimeUnixMs } = await request(
-        post,
         methods.getBoardTimerReceipt,
         { boardId, commandId },
         signal,
@@ -208,7 +177,6 @@ export function createBoardRoomService(
     },
     async releaseAgentWorkspace(boardId, { agentId, taskId, generation }, signal) {
       const result = await request(
-        post,
         methods.changeAgentActivity,
         {
           boardId,

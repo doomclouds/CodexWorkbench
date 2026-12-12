@@ -27,7 +27,7 @@ import {
 import { canvasDocumentPaper } from './document-paper.js';
 import { DocumentCanvasAppearance } from './document-presentation.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
-import { DocumentReadIcon } from './DocumentToolbar.js';
+import { documentIcons } from './DocumentToolbar.js';
 import { documentTreeDepth, isRecord } from './model.js';
 import './document-object.css';
 
@@ -269,7 +269,7 @@ function DocumentCanvasView({ geometry, zoom, ...props }: CanvasObjectViewProps)
         style={{ fontSize: Math.max(14, 11 / zoom) }}
         aria-hidden="true"
       >
-        <DocumentReadIcon />
+        {documentIcons.read}
         {props.object.label}
       </div>
     );

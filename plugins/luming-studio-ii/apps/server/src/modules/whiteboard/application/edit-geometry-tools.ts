@@ -11,12 +11,13 @@ import {
   type BoardHeader,
   type BoardObject,
   type GeometryOperation,
-  type MoveTarget,
 } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
+import { geometryLocked } from './geometry-lock.js';
 import { createMoveScope } from './move-scope.js';
+import { byObjectId, objectIds } from './object-index.js';
 
-type Grouping = Extract<GeometryOperation, { kind: 'group' | 'ungroup' }>;
+type GroupOrLock = Extract<GeometryOperation, { kind: 'group' | 'ungroup' | 'lock' }>;
 type Section = Extract<GeometryOperation, { kind: 'createSection' }>;
 type Arrange = Extract<GeometryOperation, { kind: 'arrange' }>;
 
@@ -29,11 +30,49 @@ export interface GeometryToolsScope {
 
 const maximumDerivedObjects = 2048;
 
-export function updateObjectGroups(
+function updateMetadata(
+  touched: readonly BoardObject[],
+  patch: Pick<BoardObject, 'locked'> | Pick<BoardObject, 'groupId'>,
+  locked: GeometryToolsScope['locked'],
+): BoardEditDecision {
+  if (!touched.length) {
+    return { kind: 'rejected', reason: 'invalidEdit' };
+  }
+  if (touched.some(locked)) {
+    return { kind: 'rejected', reason: 'geometryLocked' };
+  }
+  if (touched.some(({ geometryVersion }) => !canAdvanceVersion(geometryVersion))) {
+    return { kind: 'rejected', reason: 'versionUnavailable' };
+  }
+
+  return {
+    kind: 'changes',
+    objects: touched.map((object) => ({
+      ...object,
+      ...patch,
+      geometryVersion: object.geometryVersion + 1n,
+    })),
+  };
+}
+
+export function updateGroupOrLock(
   scope: GeometryToolsScope,
   selected: readonly BoardObject[],
-  operation: Grouping,
+  operation: GroupOrLock,
 ): BoardEditDecision {
+  if (operation.kind === 'lock') {
+    const { locked } = operation;
+    const touched = selected.filter((object) => object.locked !== locked);
+    const unlocking = locked ? undefined : new Set(objectIds(touched));
+
+    return updateMetadata(
+      touched,
+      { locked },
+      ({ parentId }) =>
+        parentId !== undefined && geometryLocked(scope.object(parentId), scope.object, unlocking),
+    );
+  }
+
   const groupId = operation.kind === 'group' ? operation.groupId : undefined;
   if (groupId !== undefined) {
     if (selected.length < 2 || !validNewObjectId(groupId)) {
@@ -45,24 +84,8 @@ export function updateObjectGroups(
   }
 
   const touched = selected.filter((object) => object.groupId !== groupId);
-  if (!touched.length) {
-    return { kind: 'rejected', reason: 'invalidEdit' };
-  }
-  if (touched.some(scope.locked)) {
-    return { kind: 'rejected', reason: 'geometryLocked' };
-  }
-  if (touched.some(({ geometryVersion }) => !canAdvanceVersion(geometryVersion))) {
-    return { kind: 'rejected', reason: 'versionUnavailable' };
-  }
 
-  return {
-    kind: 'changes',
-    objects: touched.map((object) => ({
-      ...object,
-      groupId,
-      geometryVersion: object.geometryVersion + 1n,
-    })),
-  };
+  return updateMetadata(touched, { groupId }, scope.locked);
 }
 
 function selectedAncestor(
@@ -95,7 +118,7 @@ function orderWithSection(
   selected: ReadonlySet<string>,
   sectionId: string,
 ): readonly string[] {
-  const ids = objects.map(({ objectId }) => objectId);
+  const ids = objectIds(objects);
   const before = ids.findIndex((id) => selected.has(id));
   ids.splice(before < 0 ? 0 : before, 0, sectionId);
 
@@ -116,7 +139,7 @@ export function createSelectionSection(
     return { kind: 'rejected', reason: 'invalidEdit' };
   }
 
-  const ids = new Set(selected.map(({ objectId }) => objectId));
+  const ids = new Set(objectIds(selected));
   const roots = selected.filter(({ parentId }) => !selectedAncestor(scope, parentId, ids));
   const writable = roots.filter((object) => !scope.locked(object));
   if (
@@ -127,7 +150,7 @@ export function createSelectionSection(
   }
 
   const ordered = scope.writer.listObjects(boardId);
-  const scene = new Map(ordered.map((object) => [object.objectId, object]));
+  const scene = byObjectId(ordered);
   const geometry = selectionFrame({ scene, selected }, true);
   const parentId = commonParent(writable);
   const section: BoardObject = {
@@ -163,16 +186,6 @@ export function createSelectionSection(
   };
 }
 
-function requiredLayoutObjects(
-  scope: GeometryToolsScope,
-  targets: readonly MoveTarget[],
-  movable: readonly BoardObject[],
-) {
-  const moves = createMoveScope(scope.writer, scope.board.boardId, targets);
-
-  return moves.requiredObjects(movable);
-}
-
 export function arrangeGeometry(
   scope: GeometryToolsScope,
   selected: readonly BoardObject[],
@@ -184,19 +197,20 @@ export function arrangeGeometry(
     return { kind: 'rejected', reason: 'invalidEdit' };
   }
 
-  const required = requiredLayoutObjects(scope, operation.targets, movable);
+  const required = createMoveScope(scope.writer, boardId, operation.targets).requiredObjects(
+    movable,
+  );
+
   if (required.length > maximumDerivedObjects) {
     return { kind: 'rejected', reason: 'tooLarge' };
   }
 
-  const ids = new Set(selected.map(({ objectId }) => objectId));
+  const ids = new Set(objectIds(selected));
   if (required.some(({ objectId }) => !ids.has(objectId))) {
     return { kind: 'conflict', boardRevision: revision, objects: required };
   }
 
-  const scene = new Map(
-    scope.writer.listObjects(boardId).map((object) => [object.objectId, object]),
-  );
+  const scene = byObjectId(scope.writer.listObjects(boardId));
   const offsets = arrangeSelection({ scene, selected }, movable, operation.preset);
   if (!offsets.size) {
     return { kind: 'rejected', reason: 'invalidEdit' };

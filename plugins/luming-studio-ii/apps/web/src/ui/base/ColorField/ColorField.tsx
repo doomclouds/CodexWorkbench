@@ -3,7 +3,6 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
-  type ChangeEvent,
   type KeyboardEvent,
   type SyntheticEvent,
 } from 'react';
@@ -61,7 +60,16 @@ export function ColorField({
     }
   }, [disabled, value]);
 
-  function publishPreview(color: string) {
+  function previewColor(draft: string, peer: HTMLInputElement | null) {
+    const color = normalizeColor(draft);
+    if (disabled || !color) {
+      return;
+    }
+
+    if (peer) {
+      peer.value = color;
+    }
+
     const pending = preview.current;
     const original = pending ? pending.original : normalizeColor(value);
     if (color === (pending?.color ?? original)) {
@@ -114,19 +122,6 @@ export function ColorField({
     return () => input.removeEventListener('change', handlePickerChange);
   }, []);
 
-  function handleHexChange(event: ChangeEvent<HTMLInputElement>) {
-    const color = normalizeColor(event.currentTarget.value);
-    if (disabled || !color) {
-      return;
-    }
-
-    if (picker.current) {
-      picker.current.value = color;
-    }
-
-    publishPreview(color);
-  }
-
   function handleHexBlur(event: SyntheticEvent<HTMLInputElement>) {
     if (disabled) {
       return;
@@ -159,19 +154,6 @@ export function ColorField({
     }
   }
 
-  function handlePickerInput(event: SyntheticEvent<HTMLInputElement>) {
-    const color = normalizeColor(event.currentTarget.value);
-    if (disabled || !color) {
-      return;
-    }
-
-    if (hex.current) {
-      hex.current.value = color;
-    }
-
-    publishPreview(color);
-  }
-
   function handlePickerKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (!disabled && event.key === 'Escape') {
       handleCancel();
@@ -192,7 +174,7 @@ export function ColorField({
             aria-describedby={binding.describedBy}
             placeholder="#RRGGBB"
             spellCheck={false}
-            onChange={handleHexChange}
+            onChange={(event) => previewColor(event.currentTarget.value, picker.current)}
             onBlur={handleHexBlur}
             onKeyDown={handleHexKeyDown}
           />
@@ -203,7 +185,7 @@ export function ColorField({
             defaultValue={normalizeColor(value) ?? '#000000'}
             disabled={disabled}
             aria-label={label + '选色'}
-            onInput={handlePickerInput}
+            onInput={(event) => previewColor(event.currentTarget.value, hex.current)}
             onKeyDown={handlePickerKeyDown}
             onBlur={handleCancel}
           />

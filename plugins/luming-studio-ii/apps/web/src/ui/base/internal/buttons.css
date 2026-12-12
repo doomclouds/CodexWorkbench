@@ -1,9 +1,9 @@
-.studio-ui-button {
+.studio-ui-button,
+.studio-ui-toggle-button {
   display: inline-flex;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
   min-block-size: 2.25rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--studio-ui-border, ButtonBorder);
@@ -14,7 +14,12 @@
   cursor: pointer;
 }
 
-.studio-ui-button[data-variant='primary'] {
+.studio-ui-button {
+  gap: 0.375rem;
+}
+
+.studio-ui-button[data-variant='primary'],
+.studio-ui-toggle-button[aria-pressed='true'] {
   border-color: var(--studio-ui-accent, Highlight);
   background: var(--studio-ui-accent, Highlight);
   color: var(--studio-ui-accent-text, HighlightText);
@@ -56,12 +61,14 @@
   flex: none;
 }
 
-.studio-ui-button:not(:disabled, [aria-disabled='true'], :focus-visible):hover {
+.studio-ui-button:not(:disabled, [aria-disabled='true'], :focus-visible):hover,
+.studio-ui-toggle-button:not(:disabled, :focus-visible):hover {
   outline: 1px solid currentColor;
   outline-offset: -2px;
 }
 
-.studio-ui-button:focus-visible {
+.studio-ui-button:focus-visible,
+.studio-ui-toggle-button:focus-visible {
   outline: 2px solid var(--studio-ui-focus-ring, Highlight);
   outline-offset: 2px;
 }
@@ -71,7 +78,8 @@
   cursor: progress;
 }
 
-.studio-ui-button:disabled {
+.studio-ui-button:disabled,
+.studio-ui-toggle-button:disabled {
   opacity: var(--studio-ui-disabled-opacity, 0.55);
   cursor: default;
 }

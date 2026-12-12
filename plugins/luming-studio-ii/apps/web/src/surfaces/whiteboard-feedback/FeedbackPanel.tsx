@@ -2,16 +2,10 @@ import { MessageSquare, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 import { Button, NotePanelHeading, StatusText } from '../../ui/base/index.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
-
-type SaveProgress =
-  | { readonly kind: 'saving' }
-  | { readonly kind: 'unknown'; readonly message: string }
-  | { readonly kind: 'error'; readonly message: string };
+import type { useFeedbackCommand } from './use-feedback-command.js';
 
 interface FeedbackSaveNoticeProps {
-  readonly progress?: SaveProgress;
-  readonly onRetry: () => void;
-  readonly onCheck: () => void;
+  readonly command: Pick<ReturnType<typeof useFeedbackCommand>, 'progress' | 'retry' | 'check'>;
 }
 
 interface FeedbackPanelProps extends FeedbackSaveNoticeProps {
@@ -22,7 +16,8 @@ interface FeedbackPanelProps extends FeedbackSaveNoticeProps {
   readonly children: ReactNode;
 }
 
-export function FeedbackSaveNotice({ progress, onRetry, onCheck }: FeedbackSaveNoticeProps) {
+export function FeedbackSaveNotice({ command }: FeedbackSaveNoticeProps) {
+  const { progress, retry, check } = command;
   switch (progress?.kind) {
     case undefined:
       return null;
@@ -39,41 +34,25 @@ export function FeedbackSaveNotice({ progress, onRetry, onCheck }: FeedbackSaveN
             announcement="assertive"
           />
           <div className="whiteboard-feedback__actions">
-            <Button label="查询原回执" onActivate={onCheck} />
-            <Button label="重试本次保存" onActivate={onRetry} />
+            <Button label="查询原回执" onActivate={check} />
+            <Button label="重试本次保存" onActivate={retry} />
           </div>
         </div>
       );
   }
 }
 
-export function FeedbackPanel({
-  anchor,
-  canvas,
-  onClose,
-  restoreFocus,
-  progress,
-  onRetry,
-  onCheck,
-  children,
-}: FeedbackPanelProps) {
+export function FeedbackPanel({ command, children, ...popup }: FeedbackPanelProps) {
   return (
-    <FeedbackPopup
-      kind="list"
-      label="所有备注"
-      anchor={anchor}
-      canvas={canvas}
-      onClose={onClose}
-      restoreFocus={restoreFocus}
-    >
+    <FeedbackPopup kind="list" label="所有备注" {...popup}>
       <section className="whiteboard-feedback__panel" aria-label="备注列表面板">
         <NotePanelHeading
           icon={<MessageSquare size={16} />}
           title="所有备注"
           closeIcon={<X size={18} />}
-          onClose={onClose}
+          onClose={popup.onClose}
         />
-        <FeedbackSaveNotice progress={progress} onRetry={onRetry} onCheck={onCheck} />
+        <FeedbackSaveNotice command={command} />
         {children}
       </section>
     </FeedbackPopup>

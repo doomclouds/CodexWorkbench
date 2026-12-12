@@ -99,12 +99,6 @@ export function RecycleSelection({
   );
 }
 
-const workOpenLabels = {
-  board: '打开白板：',
-  htmlPage: '打开 HTML 页面：',
-  workbook: '打开表格工作簿：',
-  document: '打开文档：',
-};
 const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, document: FileText };
 
 function RecyclePreview({
@@ -113,25 +107,19 @@ function RecyclePreview({
 }: Pick<RecycleCardProps, 'item' | 'renderThumbnail'>) {
   if (item.kind === 'document') {
     return (
-      <div className="studio-recycle-preview" aria-hidden="true">
-        <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
-      </div>
+      <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
     );
   }
 
   if (item.kind !== 'board') {
     const Icon = workIcons[item.kind];
-    return (
-      <div className="studio-recycle-preview" aria-hidden="true">
-        <Icon size={28} />
-      </div>
-    );
+    return <Icon size={28} />;
   }
 
   const { boardId, previewRevision } = item.board;
 
   return (
-    <div className="studio-recycle-preview" aria-hidden="true">
+    <>
       <div className="studio-recycle-preview-paper">
         <span />
         <span />
@@ -140,7 +128,7 @@ function RecyclePreview({
       <span>暂无预览</span>
       {previewRevision !== undefined &&
         renderThumbnail?.({ boardId, revision: previewRevision, trashed: true })}
-    </div>
+    </>
   );
 }
 
@@ -157,7 +145,8 @@ function RecycleCard({
   renderThumbnail,
 }: RecycleCardProps) {
   const { title, projectName, canManage } = target;
-  const openLabel = workOpenLabels[item.kind];
+  const prefix = item.kind === 'htmlPage' ? '打开 ' : '打开';
+  const openLabel = prefix + catalogWorkLabels[item.kind] + '：';
   const Icon = workIcons[item.kind];
   const date = recycleDate(target.trashedAtMillis);
   const when = date && recycleWorkTime(date);
@@ -189,7 +178,9 @@ function RecycleCard({
         disabled
       >
         {layout === 'grid' && (
-          <RecyclePreview item={item} renderThumbnail={canManage ? renderThumbnail : undefined} />
+          <div className="studio-recycle-preview" aria-hidden="true">
+            <RecyclePreview item={item} renderThumbnail={canManage ? renderThumbnail : undefined} />
+          </div>
         )}
         <div className="studio-recycle-card-details">
           <span className="studio-recycle-card-icon" aria-hidden="true">
@@ -237,15 +228,10 @@ export function RecycleBinCards({
   works,
   matchingDetails,
   selected,
-  layout,
-  busy,
-  onSelect,
-  onRestore,
-  onDelete,
-  renderThumbnail,
+  ...cardProps
 }: RecycleCardsProps) {
   return (
-    <div className="studio-recycle-cards" data-layout={layout}>
+    <div className="studio-recycle-cards" data-layout={cardProps.layout}>
       {works.map((item) => {
         const target = toRecycleTarget(item);
         return (
@@ -255,12 +241,7 @@ export function RecycleBinCards({
             target={target}
             showId={matchingDetails.has(target.key)}
             checked={selected.has(target.key)}
-            layout={layout}
-            busy={busy}
-            onSelect={onSelect}
-            onRestore={onRestore}
-            onDelete={onDelete}
-            renderThumbnail={renderThumbnail}
+            {...cardProps}
           />
         );
       })}

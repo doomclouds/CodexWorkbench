@@ -7,11 +7,11 @@ import {
   type FolderContentCounts,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
-import { artifactIdentifier } from '../artifact-tool-input.js';
+import { artifactIdentifier, studioId } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
+import { callModelRpc, dataTool, type ModelToolOptions } from '../model-tool.js';
 
-export const folderIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+export const folderIdSchema = studioId;
 
 const folderListSchema = z.strictObject({
   folderId: folderIdSchema.optional(),
@@ -90,21 +90,22 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (
-      {
-        folderId,
-        pageSize = 10,
-        offset,
-        cursor,
-        includeHtmlPages,
-        includeWorkbooks,
-        includeDocuments,
-        projectId,
-        trashed,
-      },
-      { signal },
-    ) => {
-      try {
+    dataTool(
+      options,
+      async (
+        {
+          folderId,
+          pageSize = 10,
+          offset,
+          cursor,
+          includeHtmlPages,
+          includeWorkbooks,
+          includeDocuments,
+          projectId,
+          trashed,
+        },
+        signal,
+      ) => {
         if (trashed) {
           const filters = [includeHtmlPages, includeWorkbooks, includeDocuments];
           if (folderId || filters.some((value) => value !== undefined)) {
@@ -121,13 +122,7 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
             signal,
           );
 
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: { batches: batches.map(describeBatch), nextOffset, nextCursor },
-            },
-          };
+          return { batches: batches.map(describeBatch), nextOffset, nextCursor };
         }
         if (cursor !== undefined) {
           throw invalidArgument('cursor 用于读取文件夹回收批次。普通文件夹列表使用 offset。');
@@ -148,16 +143,8 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
           signal,
         );
 
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: { path: path.map(describeFolder), items: items.map(describeItem), nextOffset },
-          },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+        return { path: path.map(describeFolder), items: items.map(describeItem), nextOffset };
+      },
+    ),
   );
 }

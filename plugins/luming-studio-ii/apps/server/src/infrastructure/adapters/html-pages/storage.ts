@@ -107,19 +107,6 @@ export function findPage(
   };
 }
 
-export function folderExists(
-  connection: SqliteConnection,
-  actorId: string,
-  folderId: string | undefined,
-): boolean {
-  return (
-    folderId === undefined ||
-    connection
-      .prepare('SELECT 1 FROM catalog_active_folders WHERE actor_id = ? AND folder_id = ?')
-      .get(actorId, folderId) !== undefined
-  );
-}
-
 export function readRevision(
   connection: SqliteConnection,
   pageId: string,

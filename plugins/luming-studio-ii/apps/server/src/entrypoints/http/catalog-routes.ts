@@ -9,6 +9,9 @@ import {
   type CatalogCommandReceipt,
   type CatalogTagFilter,
   type GetCatalogCommandReceiptResponseSchema,
+  type ListBoardsRequest,
+  type ListTrashedBoardsRequest,
+  type ListWorksRequest,
   type ManageBoardRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type {
@@ -81,12 +84,24 @@ function toSortOrder(order: BoardSortOrder): 'recent' | 'title' {
   }
 }
 
+function listOptions(request: ListBoardsRequest | ListTrashedBoardsRequest | ListWorksRequest) {
+  const { query, order, pageSize, cursor, pinnedOnly, offset, maxPurposesPerWork } = request;
+  return {
+    query,
+    order: toSortOrder(order),
+    pageSize,
+    cursor,
+    pinnedOnly,
+    offset,
+    maxPurposesPerWork,
+  };
+}
+
 function toReceiptOutcome(receipt: CatalogReceipt): ReceiptOutcomeInit {
   switch (receipt.kind) {
     case 'created':
-      return { case: 'created', value: toBoardSummary(receipt.board) };
     case 'changed':
-      return { case: 'changed', value: toBoardSummary(receipt.board) };
+      return { case: receipt.kind, value: toBoardSummary(receipt.board) };
     case 'purged':
       return {
         case: 'purged',
@@ -175,16 +190,7 @@ export function createCatalogRoutes(
     ...createFolderLifecycleRoutes(application),
     ...createCatalogPreferenceRoutes(application),
     unaryRoute(listBoards, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset, maxPurposesPerWork } = request;
-      const result = application.listBoards(actor, {
-        query,
-        order: toSortOrder(order),
-        pageSize,
-        cursor,
-        pinnedOnly,
-        offset,
-        maxPurposesPerWork,
-      });
+      const result = application.listBoards(actor, listOptions(request));
 
       return {
         boards: result.boards.map(toBoardSummary),
@@ -193,16 +199,7 @@ export function createCatalogRoutes(
       };
     }),
     unaryRoute(listTrashedBoards, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset, maxPurposesPerWork } = request;
-      const result = application.listTrashedBoards(actor, {
-        query,
-        order: toSortOrder(order),
-        pageSize,
-        cursor,
-        pinnedOnly,
-        offset,
-        maxPurposesPerWork,
-      });
+      const result = application.listTrashedBoards(actor, listOptions(request));
 
       return {
         boards: result.boards.map(({ board, trashedAtMillis }) => ({
@@ -214,17 +211,9 @@ export function createCatalogRoutes(
     }),
     unaryRoute(listWorks, (actor, request) => {
       requireLocalCatalogActor(actor);
-      const { query, order, pageSize, cursor, pinnedOnly, offset, trashed, maxPurposesPerWork } =
-        request;
       const result = application.listWorks(actor, {
-        query,
-        order: toSortOrder(order),
-        pageSize,
-        cursor,
-        pinnedOnly,
-        offset,
-        trashed,
-        maxPurposesPerWork,
+        ...listOptions(request),
+        trashed: request.trashed,
         projectId: request.projectId,
         unassignedOnly: request.unassignedOnly,
         kinds: request.kinds.map(catalogWorkKind),

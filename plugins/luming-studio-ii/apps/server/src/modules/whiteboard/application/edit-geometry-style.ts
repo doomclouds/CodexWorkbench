@@ -17,6 +17,7 @@ import {
   type PayloadRecord,
 } from '../domain/index.js';
 import type { GeometryToolsScope } from './edit-geometry-tools.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type Style = Extract<GeometryOperation, { kind: 'style' }>;
 
@@ -49,9 +50,9 @@ function textPayloads(
   objects: readonly BoardObject[],
   { targets, patch }: Style,
 ): readonly PayloadRecord[] | BoardEditDecision {
-  const ids = objects.map(({ objectId }) => objectId);
+  const ids = objectIds(objects);
   const current = scope.writer.getPayloads(scope.board.boardId, ids);
-  const bodies = new Map(current.map((payload) => [payload.objectId, payload]));
+  const bodies = byObjectId(current);
   const versions = new Map(
     targets.map(({ target, expectedPayloadVersion }) => [target.objectId, expectedPayloadVersion]),
   );

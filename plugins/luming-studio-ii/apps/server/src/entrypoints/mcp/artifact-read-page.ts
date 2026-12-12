@@ -7,7 +7,7 @@ import {
   modelBoardId,
   modelVersion,
 } from './artifact-tool-input.js';
-import { invalidArgument, tooLarge } from './errors.js';
+import { ArtifactReadFailure, invalidArgument, tooLarge } from './errors.js';
 
 const maxIds = 10;
 const maxRows = 20;
@@ -224,16 +224,6 @@ export function readOriginalEdit(args: ReadArguments) {
 
 export function parseRevision(value: string | number | undefined): bigint | undefined {
   return modelVersion(typeof value === 'string' ? value.replace(/^revision-/u, '') : value);
-}
-
-export class ArtifactReadFailure extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options);
-  }
 }
 
 const cursorSchema = z.tuple([

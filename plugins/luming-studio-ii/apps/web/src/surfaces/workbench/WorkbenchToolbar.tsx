@@ -10,8 +10,6 @@ import {
 import {
   Check,
   Clock3,
-  FileCode2,
-  FileText,
   Folder,
   Import,
   LayoutGrid,
@@ -21,9 +19,7 @@ import {
   Pin,
   Plus,
   Search,
-  Share2,
   SlidersHorizontal,
-  Table2,
   Sun,
   Trash2,
   X,
@@ -32,7 +28,7 @@ import type { CatalogWork } from '../../data/catalog/index.js';
 import { WorkbenchTagMenu, type WorkbenchTagOptions } from './WorkbenchFilters.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchPreferences } from './preferences.js';
-import { workKindIcons } from './work.js';
+import { creationOptions, workKindIcons, type WorkCreators } from './work.js';
 
 export type WorkbenchScope = 'all' | 'recent' | 'pinned';
 
@@ -59,10 +55,8 @@ interface WorkbenchToolbarProps {
   readonly createBlocked: boolean;
   readonly onQueryChange: (query: string) => void;
   readonly onScopeChange: (scope: WorkbenchScope) => void;
-  readonly onCreate: () => void;
-  readonly onCreateHtml?: () => void;
-  readonly onCreateBook?: () => void;
-  readonly onCreateDoc?: () => void;
+  readonly creators: WorkCreators;
+  readonly folderId?: string;
   readonly onImport?: () => void;
   readonly onUnassigned?: () => void;
   readonly onGlobal?: () => void;
@@ -122,10 +116,8 @@ export function WorkbenchToolbar({
   createBlocked,
   onQueryChange,
   onScopeChange,
-  onCreate,
-  onCreateHtml,
-  onCreateBook,
-  onCreateDoc,
+  creators,
+  folderId,
   onImport,
   onOpenTrash,
   onUnassigned,
@@ -213,26 +205,6 @@ export function WorkbenchToolbar({
     finishMenuAction();
   }
 
-  function handleCreateBoard() {
-    finishMenuAction();
-    onCreate();
-  }
-
-  function handleCreateHtmlPage() {
-    finishMenuAction();
-    onCreateHtml?.();
-  }
-
-  function handleCreateWorkbook() {
-    finishMenuAction();
-    onCreateBook?.();
-  }
-
-  function handleCreateDocument() {
-    closeMenu();
-    onCreateDoc?.();
-  }
-
   function handleImport() {
     onImport?.();
     finishMenuAction();
@@ -288,8 +260,8 @@ export function WorkbenchToolbar({
       <div role="group" aria-label="作品形式">
         <div className="studio-workbench-menu-rule" role="separator" />
         {formatOptions
-          .filter((option) => option.kind !== 'workbook' || onCreateBook)
-          .filter((option) => option.kind !== 'document' || onCreateDoc)
+          .filter((option) => option.kind !== 'workbook' || creators.workbook)
+          .filter((option) => option.kind !== 'document' || creators.document)
           .map(({ kind, label }) => {
             const checked = format.kind === kind;
             const Icon = kind ? workKindIcons[kind] : Folder;
@@ -461,52 +433,26 @@ export function WorkbenchToolbar({
       {menu?.kind === 'filter' && renderFilterMenu(menu)}
       {menu?.kind === 'create' && (
         <WorkbenchMenu anchor={menu.anchor} label="新建作品" onClose={closeMenu}>
-          <button
-            type="button"
-            role="menuitem"
-            data-work-kind="board"
-            disabled={createBlocked}
-            onClick={handleCreateBoard}
-          >
-            <Share2 className="studio-work-type-icon" size={16} aria-hidden="true" />
-            <span>白板</span>
-          </button>
-          {onCreateHtml && (
+          {creationOptions(creators, folderId).map(({ kind, title, Icon, create }) => (
             <button
               type="button"
+              key={kind}
               role="menuitem"
-              data-work-kind="htmlPage"
+              data-work-kind={kind}
               disabled={createBlocked}
-              onClick={handleCreateHtmlPage}
+              onClick={() => {
+                if (kind === 'document') {
+                  closeMenu();
+                } else {
+                  finishMenuAction();
+                }
+                create();
+              }}
             >
-              <FileCode2 className="studio-work-type-icon" size={16} aria-hidden="true" />
-              <span>HTML 页面</span>
+              <Icon className="studio-work-type-icon" size={16} aria-hidden="true" />
+              <span>{title}</span>
             </button>
-          )}
-          {onCreateBook && (
-            <button
-              type="button"
-              role="menuitem"
-              data-work-kind="workbook"
-              disabled={createBlocked}
-              onClick={handleCreateWorkbook}
-            >
-              <Table2 className="studio-work-type-icon" size={16} aria-hidden="true" />
-              <span>表格工作簿</span>
-            </button>
-          )}
-          {onCreateDoc && (
-            <button
-              type="button"
-              role="menuitem"
-              data-work-kind="document"
-              disabled={createBlocked}
-              onClick={handleCreateDocument}
-            >
-              <FileText className="studio-work-type-icon" size={16} aria-hidden="true" />
-              <span>文档</span>
-            </button>
-          )}
+          ))}
           <div className="studio-workbench-menu-rule" role="separator" />
           <button
             type="button"

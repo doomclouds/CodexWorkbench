@@ -7,7 +7,7 @@ import type {
 } from '../../data/feedback/index.js';
 import type { CanvasContentLocationRequest } from '../../ui/domain/canvas/index.js';
 import type { FeedbackCanvasObject, WhiteboardFeedbackSurfaceProps } from './contracts.js';
-import type { CreateDraft } from './FeedbackPanelContent.js';
+import type { CreateDraft } from './thread-draft.js';
 import { locateAnchor, locateDraft } from './geometry.js';
 
 interface AnchorSelection {

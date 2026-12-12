@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 import type { WhiteboardReadyState } from '../../data/whiteboard/index.js';
 import { OperationNotice } from '../../ui/base/index.js';
 import type { TextSaveIssue } from '../../ui/domain/objects/text/index.js';
+import type { useGeometryEdits } from './geometry-session.js';
+import type { useMoveSession } from './move-session.js';
 import type { useBoardTitle } from './use-board-title.js';
 import type { useBoardUndo } from './use-board-undo.js';
 
@@ -166,5 +168,55 @@ export function WorkspaceNotices({
         />
       )}
     </>
+  );
+}
+
+type EditControls = ReturnType<typeof useMoveSession> | ReturnType<typeof useGeometryEdits>;
+
+export function EditNotice({ controls }: { readonly controls: EditControls }) {
+  const { state, checkReceipt, canRetry } = controls;
+  if (!('detail' in state)) {
+    return null;
+  }
+  if (state.kind === 'unsupported') {
+    return <OperationNotice id="whiteboard-edit-unsupported" level="info" message={state.detail} />;
+  }
+
+  const move = 'retryMove' in controls;
+  const id = (move ? 'whiteboard-move-' : 'whiteboard-geometry-') + state.kind;
+  if (state.kind === 'unknown') {
+    return (
+      <OperationNotice
+        id={id}
+        level="warning"
+        message={'保存结果未知。' + state.detail}
+        actions={[
+          {
+            id: move ? 'check-receipt' : 'check-geometry',
+            label: '查询回执',
+            onActivate: checkReceipt,
+          },
+          {
+            id: move ? 'retry-move' : 'retry-geometry',
+            label: move ? '重试原移动' : '重试原编辑',
+            disabled: !canRetry,
+            onActivate: move ? controls.retryMove : controls.retryEdit,
+          },
+        ]}
+      />
+    );
+  }
+
+  const rejected = state.kind === 'rejected';
+  const prefixes = move
+    ? { rejected: '移动未保存。', conflict: '移动冲突。' }
+    : { rejected: '编辑未保存。', conflict: '' };
+
+  return (
+    <OperationNotice
+      id={id}
+      level={rejected ? 'error' : 'warning'}
+      message={prefixes[state.kind] + state.detail}
+    />
   );
 }

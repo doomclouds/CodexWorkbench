@@ -18,6 +18,7 @@ import {
   samePayloadContent,
 } from './reverse-board-fields.js';
 import { planReverseOrder } from './reverse-board-order.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 export interface BoardReverseSource {
   readonly kind: 'move' | 'edit';
@@ -58,10 +59,6 @@ type MutableChanges = {
 const maxTargets = 500;
 const maxSceneObjects = 20_000;
 
-function byId<T extends { readonly objectId: string }>(items: readonly T[]) {
-  return new Map(items.map((item) => [item.objectId, item]));
-}
-
 function confirmedChange(
   reader: BoardEditReader,
   boardId: string,
@@ -73,7 +70,7 @@ function confirmedChange(
     if (result?.kind === 'applied') {
       return {
         revision: result.boardRevision,
-        targets: result.objects.map(({ objectId }) => objectId),
+        targets: objectIds(result.objects),
         ordered: false,
       };
     }
@@ -94,9 +91,7 @@ function confirmedChange(
 
   return {
     revision: result.boardRevision,
-    targets: [
-      ...new Set([...result.objects.map(({ objectId }) => objectId), ...result.removedObjectIds]),
-    ],
+    targets: [...new Set([...objectIds(result.objects), ...result.removedObjectIds])],
     ordered: result.order !== undefined,
     layerTargets: result.layerChangedObjectIds,
     palette: after && before ? { before, after } : undefined,
@@ -127,9 +122,9 @@ function readPayloadStates(
     return undefined;
   }
 
-  const before = byId(reader.getVersionPayloads(boardId, prior, ids));
-  const after = byId(reader.getVersionPayloads(boardId, revision, ids));
-  const current = byId(reader.getPayloads(boardId, ids));
+  const before = byObjectId(reader.getVersionPayloads(boardId, prior, ids));
+  const after = byObjectId(reader.getVersionPayloads(boardId, revision, ids));
+  const current = byObjectId(reader.getPayloads(boardId, ids));
 
   return new Map(
     ids.map((id) => [
@@ -261,7 +256,7 @@ function reverseScene(
     return { kind: 'rejected', reason: 'tooLarge' };
   }
 
-  const current = byId(live);
+  const current = byObjectId(live);
   const next = new Map(current);
   for (const id of delta.removedObjectIds) {
     next.delete(id);
@@ -277,10 +272,7 @@ function reverseScene(
     return { kind: 'conflict', boardRevision: revision };
   }
 
-  const payloadIds = [
-    ...delta.payloads.map(({ objectId }) => objectId),
-    ...delta.removedPayloadObjectIds,
-  ];
+  const payloadIds = [...objectIds(delta.payloads), ...delta.removedPayloadObjectIds];
   const invalid = validateReversedScene(current, next, targets, order, payloadIds);
   if (invalid) {
     return invalid;
@@ -305,16 +297,9 @@ function reverseTranslation(
   live: readonly BoardObject[],
   changes: MutableChanges,
 ): BoardEditDecision {
-  const targets = live.map(({ objectId, geometryVersion }) => ({
-    objectId,
-    expectedGeometryVersion: geometryVersion,
-  }));
   const { boardId, revision } = board;
-  const scope = createMoveScope(writer, boardId, targets);
-  const related = writer.listRelatedConnectors(
-    boardId,
-    targets.map(({ objectId }) => objectId),
-  );
+  const scope = createMoveScope(writer, boardId, live);
+  const related = writer.listRelatedConnectors(boardId, objectIds(live));
 
   if ([...live, ...related].some((object) => scope.isLocked(object))) {
     return { kind: 'rejected', reason: 'geometryLocked' };
@@ -333,8 +318,7 @@ function readReverseOrder(
   current: ReadonlyMap<string, BoardObject>,
   next: ReadonlyMap<string, BoardObject>,
 ) {
-  const idsAt = (revision: bigint) =>
-    reader.listVersionObjects(boardId, revision).map(({ objectId }) => objectId);
+  const idsAt = (revision: bigint) => objectIds(reader.listVersionObjects(boardId, revision));
   const desired = idsAt(source.revision - 1n);
   const expected = source.ordered ? idsAt(source.revision) : undefined;
   const order = planReverseOrder({
@@ -399,16 +383,16 @@ export function planBoardReverse(
     return { kind: 'changes', customColors: palette.before };
   }
 
-  const before = byId(reader.listVersionObjects(boardId, prior, source.targets));
-  const after = byId(reader.listVersionObjects(boardId, source.revision, source.targets));
-  const live = byId(reader.getObjects(boardId, source.targets));
+  const before = byObjectId(reader.listVersionObjects(boardId, prior, source.targets));
+  const after = byObjectId(reader.listVersionObjects(boardId, source.revision, source.targets));
+  const live = byObjectId(reader.getObjects(boardId, source.targets));
   const targets = source.targets.map((objectId) => ({
     objectId,
     before: before.get(objectId),
     after: after.get(objectId),
     current: live.get(objectId),
   }));
-  const ids = targets.filter(needsPayload).map(({ objectId }) => objectId);
+  const ids = objectIds(targets.filter(needsPayload));
   const payloads = readPayloadStates(reader, boardId, source.revision, ids);
   if (!payloads) {
     return { kind: 'rejected', reason: 'tooLarge' };

@@ -18,10 +18,13 @@ import type { BoardEditPlanningReader, BoardSuggestionReader } from '../ports/in
 import { createSuggestionOverlay } from './board-suggestion-overlay.js';
 import {
   changeFingerprint,
+  lexicalJson,
   planSuggestionOption,
   suggestionWrittenIds,
   type SuggestionChangeGuard,
 } from './board-suggestion-plans.js';
+import { geometryLocked } from './geometry-lock.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type Digest = (input: string) => string;
 
@@ -51,15 +54,9 @@ const unavailableVersion: SuggestionDecisionPlan = {
   decision: { kind: 'rejected', reason: 'versionUnavailable' },
 };
 
-function lexicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, child: unknown) =>
-    typeof child === 'bigint' ? child.toString() : child,
-  );
-}
-
 export function suggestionFootprint(changes: BoardChanges): BoardSuggestionFootprint {
   const payloadIds = [
-    ...(changes.payloads?.map(({ objectId }) => objectId) ?? []),
+    ...objectIds(changes.payloads ?? []),
     ...(changes.removedPayloadObjectIds ?? []),
     ...(changes.removedObjectIds ?? []),
   ];
@@ -77,10 +74,10 @@ function readSnapshot(
   footprint: BoardSuggestionFootprint,
 ): BoardChanges {
   const objects = reader.getObjects(boardId, footprint.objectIds);
-  const found = new Set(objects.map(({ objectId }) => objectId));
+  const found = new Set(objectIds(objects));
   const payloadIds = footprint.payloadIds ?? [];
   const payloads = reader.getPayloads(boardId, payloadIds);
-  const loadedPayloads = new Set(payloads.map(({ objectId }) => objectId));
+  const loadedPayloads = new Set(objectIds(payloads));
 
   return {
     kind: 'changes',
@@ -88,9 +85,7 @@ function readSnapshot(
     payloads,
     removedObjectIds: footprint.objectIds.filter((id) => !found.has(id)),
     removedPayloadObjectIds: payloadIds.filter((id) => found.has(id) && !loadedPayloads.has(id)),
-    order: footprint.editsOrder
-      ? reader.listObjects(boardId).map(({ objectId }) => objectId)
-      : undefined,
+    order: footprint.editsOrder ? objectIds(reader.listObjects(boardId)) : undefined,
   };
 }
 
@@ -113,7 +108,7 @@ function aliasedReader(
   boardId: string,
   state: BoardSuggestionReviewState,
 ): BoardEditPlanningReader {
-  const aliases = new Map(state.objectClocks.map((clock) => [clock.objectId, clock]));
+  const aliases = byObjectId(state.objectClocks);
 
   function withClocks(id: string, objects: readonly BoardObject[]): readonly BoardObject[] {
     if (id !== boardId) {
@@ -186,16 +181,8 @@ function materialize(
   board: BoardHeader,
   changes: BoardChanges,
 ): BoardEditDecision {
-  const objects = reader.getObjects(
-    board.boardId,
-    changes.objects?.map(({ objectId }) => objectId) ?? [],
-  );
-  const payloads = reader.getPayloads(
-    board.boardId,
-    changes.payloads?.map(({ objectId }) => objectId) ?? [],
-  );
-  const metadata = new Map(objects.map((object) => [object.objectId, object]));
-  const bodies = new Map(payloads.map((payload) => [payload.objectId, payload]));
+  const metadata = byObjectId(reader.getObjects(board.boardId, objectIds(changes.objects ?? [])));
+  const bodies = byObjectId(reader.getPayloads(board.boardId, objectIds(changes.payloads ?? [])));
   const exhaustedPayload = changes.payloads?.some(
     (payload) =>
       !canAdvanceVersion(
@@ -267,27 +254,6 @@ function stillOwnsUndo(
   return changeFingerprint(now, digest) === application.afterFingerprint;
 }
 
-function lockedThroughParents(
-  reader: BoardEditPlanningReader,
-  boardId: string,
-  object: BoardObject,
-  restoredUnlocks: ReadonlySet<string>,
-): boolean {
-  const visited = new Set<string>();
-  let current: BoardObject | undefined = object;
-  while (current) {
-    const protectedLock = current.locked && !restoredUnlocks.has(current.objectId);
-    if (protectedLock || visited.has(current.objectId)) {
-      return true;
-    }
-
-    visited.add(current.objectId);
-    current = current.parentId ? reader.getObjects(boardId, [current.parentId])[0] : undefined;
-  }
-
-  return false;
-}
-
 function protectedGeometry(object: BoardObject) {
   const { locked: _locked, ...changed } = comparableGeometry(object);
 
@@ -300,14 +266,8 @@ function undoChangesLockedGeometry(
   application: BoardSuggestionApplicationState,
 ): boolean {
   const saved = application.inverse.objects ?? [];
-  const current = reader.getObjects(
-    boardId,
-    saved.map(({ objectId }) => objectId),
-  );
-  const byId = new Map(current.map((object) => [object.objectId, object]));
-  const restoredUnlocks = new Set(
-    saved.filter(({ locked }) => !locked).map(({ objectId }) => objectId),
-  );
+  const byId = byObjectId(reader.getObjects(boardId, objectIds(saved)));
+  const restoredUnlocks = new Set(objectIds(saved.filter(({ locked }) => !locked)));
 
   return saved.some((object) => {
     const live = byId.get(object.objectId);
@@ -315,7 +275,11 @@ function undoChangesLockedGeometry(
       return false;
     }
 
-    return lockedThroughParents(reader, boardId, live, restoredUnlocks);
+    return geometryLocked(
+      live,
+      (id) => (id ? reader.getObjects(boardId, [id])[0] : undefined),
+      restoredUnlocks,
+    );
   });
 }
 
@@ -528,15 +492,8 @@ function restoredClocks(
   boardId: string,
   draft: SuggestionReviewDraft,
 ): readonly BoardSuggestionObjectClocks[] {
-  const clocks = new Map(draft.previous.objectClocks.map((clock) => [clock.objectId, clock]));
-  const objects = new Map(
-    reader
-      .getObjects(
-        boardId,
-        draft.restoredObjects.map(({ objectId }) => objectId),
-      )
-      .map((object) => [object.objectId, object]),
-  );
+  const clocks = byObjectId(draft.previous.objectClocks);
+  const objects = byObjectId(reader.getObjects(boardId, objectIds(draft.restoredObjects)));
 
   for (const { objectId, geometryVersion } of draft.restoredObjects) {
     const live = objects.get(objectId)?.geometryVersion;
@@ -549,14 +506,7 @@ function restoredClocks(
     }
   }
 
-  const payloads = new Map(
-    reader
-      .getPayloads(
-        boardId,
-        draft.restoredPayloads.map(({ objectId }) => objectId),
-      )
-      .map((payload) => [payload.objectId, payload]),
-  );
+  const payloads = byObjectId(reader.getPayloads(boardId, objectIds(draft.restoredPayloads)));
 
   for (const { objectId, payloadVersion } of draft.restoredPayloads) {
     const live = payloads.get(objectId)?.payloadVersion;

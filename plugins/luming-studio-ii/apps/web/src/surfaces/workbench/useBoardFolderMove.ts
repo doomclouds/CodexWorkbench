@@ -1,7 +1,6 @@
-import { catalogWorkSummary } from '../../data/catalog/index.js';
+import { catalogWorkKey, catalogWorkSummary } from '../../data/catalog/index.js';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { CatalogFolderService, CatalogWork } from '../../data/catalog/index.js';
-import { workKey } from './work.js';
 
 type FolderId = string | undefined;
 
@@ -85,7 +84,7 @@ export function useWorkFolderDrag(
       return;
     }
 
-    const key = workKey(work);
+    const key = catalogWorkKey(work);
     event.dataTransfer.setData(workDragType, key);
     event.dataTransfer.effectAllowed = 'move';
     active.current = { work, sourceFolderId: folderId, projectId: entry.projectId };

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { invalidArgument } from './errors.js';
 
+export const studioId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+
 export const artifactIdentifier = z
   .string()
   .trim()

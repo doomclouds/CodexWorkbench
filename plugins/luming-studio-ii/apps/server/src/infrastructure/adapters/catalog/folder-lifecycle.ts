@@ -6,19 +6,21 @@ import type {
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
 import {
   folderImpact,
+  readFolderCounts,
   folderWorkKind,
   optionalString,
   storedString,
   type FolderWorkKind,
 } from './folder-impact.js';
 import { placeBoard, readFolder } from './folder-storage.js';
-import { folderAfterPurge } from '../library-placement/index.js';
+import { folderAfterPurge, type FolderChange } from '../library-placement/index.js';
 import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
 import {
   differentFolderCommand,
   folderPurgeImpact,
   purgedFolderCommandUsed,
   purgeFolderBatch,
+  removeBatchMembers,
   replayPurgedFolderDelete,
   type PurgeFolderWork,
   type ReadTrashedFolderDocuments,
@@ -32,15 +34,11 @@ type BoardLifecycle = (
   now: number,
 ) => void;
 
-type DocumentFolderChange =
-  | { readonly kind: 'move'; readonly folderId?: string }
-  | { readonly kind: 'trash' | 'restore' };
-
 export type ChangeFolderDocument = (
   db: SqliteConnection,
   actor: string,
   id: string,
-  change: DocumentFolderChange,
+  change: FolderChange,
   now: bigint,
 ) => boolean;
 
@@ -54,13 +52,7 @@ function readBatch(row: SqliteRow): DeletedCatalogFolder {
     folder: { folderId: storedString(row.folder_id), name: storedString(row.name) },
     parentFolderId: optionalString(row.parent_folder_id),
     recursive: row.recursive === 1,
-    counts: {
-      folders: Number(row.folder_count),
-      boards: Number(row.board_count),
-      htmlPages: Number(row.html_count),
-      workbooks: Number(row.workbook_count),
-      ...(Number(row.document_count) > 0 && { documents: Number(row.document_count) }),
-    },
+    counts: readFolderCounts(row),
     trashedAtMillis: BigInt(Number(row.at_millis)),
     originalProjectId: optionalString(row.project_id),
     originalProjectName: optionalString(row.project_name),
@@ -430,14 +422,7 @@ export function createFolderLifecycleRepository(
             parent,
           );
         }
-        db.prepare('DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?').run(
-          actor,
-          batch.batchId,
-        );
-        db.prepare('DELETE FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=?').run(
-          actor,
-          batch.batchId,
-        );
+        removeBatchMembers(db, actor, batch.batchId);
         db.prepare(
           'DELETE FROM catalog_folder_lift_destinations WHERE actor_id=? AND batch_id=?',
         ).run(actor, batch.batchId);

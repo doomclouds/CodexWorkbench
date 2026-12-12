@@ -19,6 +19,8 @@ export { Disclosure } from './Disclosure/Disclosure.js';
 export type { DisclosureProps } from './Disclosure/Disclosure.js';
 export { DocumentCover } from './DocumentCover/DocumentCover.js';
 export type { DocumentCoverLine, DocumentCoverProps } from './DocumentCover/DocumentCover.js';
+export { DurationInput } from './DurationInput/DurationInput.js';
+export type { DurationInputProps } from './DurationInput/DurationInput.js';
 export { Field } from './Field/Field.js';
 export type { FieldBinding, FieldProps } from './Field/Field.js';
 export { FileDropZone } from './FileDropZone/FileDropZone.js';

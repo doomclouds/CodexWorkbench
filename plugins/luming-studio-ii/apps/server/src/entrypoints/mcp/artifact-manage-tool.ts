@@ -17,10 +17,13 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { studioId as id } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import {
   callModelRpc,
+  modelTool,
   modelToolFailure,
+  success,
   readModelBytes,
   type ModelToolOptions,
 } from './model-tool.js';
@@ -28,7 +31,6 @@ import { archiveMediaType, protobufMediaType } from './media-types.js';
 
 import { describePurpose, describeTag, projectCreateFields } from './catalog/project.js';
 
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const version = z.union([
   z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   z.string().regex(/^(?:0|[1-9]\d{0,19})$/u),
@@ -241,10 +243,6 @@ function operation(input: Input): ManagementOperation {
     case 'asset-delete':
       throw invalidArgument('请选择可用的目录项更新操作。');
   }
-}
-
-function success(data: ToolFrame) {
-  return { content: [], structuredContent: { ok: true, data } };
 }
 
 function failure(code: string, message: string, data?: ToolFrame) {
@@ -782,12 +780,6 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
       },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        return await manageArtifact(options, input, signal);
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    modelTool(options, (input, signal) => manageArtifact(options, input, signal)),
   );
 }

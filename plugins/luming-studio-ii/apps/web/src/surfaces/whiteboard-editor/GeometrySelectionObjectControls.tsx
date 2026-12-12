@@ -30,6 +30,7 @@ import {
 } from '../../ui/domain/canvas/index.js';
 import { FormatPalette, FormatPopover } from './GeometryFormatPanels.js';
 import type { GeometrySelectionAction } from './geometry-commands.js';
+import { shapeOptions } from './shape-options.js';
 import './geometry-format.css';
 
 export interface SelectionTextStyle {
@@ -82,21 +83,7 @@ const connectorHeads = [
   { value: 'arrow', label: '箭头' },
   { value: 'circle', label: '圆点' },
 ] as const;
-const shapes = [
-  ['text', '文字'],
-  ['rounded', '圆角矩形'],
-  ['rect', '矩形'],
-  ['ellipse', '椭圆'],
-  ['diamond', '菱形'],
-  ['pill', '胶囊'],
-  ['hexagon', '六边形'],
-  ['parallelogram', '平行四边形'],
-  ['database', '数据库'],
-  ['queue', '队列'],
-  ['document', '文档'],
-  ['cloud', '云'],
-  ['person', '人物'],
-] as const;
+const shapes = [['text', '文字'], ...shapeOptions] as const;
 
 const fontSizes = [
   [14, '小'],
@@ -109,11 +96,11 @@ const inlineOptions = [
   { action: 'link', label: '文字链接', title: '文字链接', Icon: Link },
   { action: 'bullets', label: '切换列表', title: '无序列表', Icon: List },
 ] as const;
-const cellOptions = [
+const emphasisOptions = [
   { action: 'bold', label: '加粗', title: '加粗（Ctrl/⌘ B）', Icon: Bold },
   { action: 'italic', label: '斜体', title: '斜体（Ctrl/⌘ I）', Icon: Italic },
-  ...inlineOptions,
 ] as const;
+const cellOptions = [...emphasisOptions, ...inlineOptions];
 const alignments = [
   ['left', '左对齐', AlignLeft],
   ['center', '居中', AlignCenter],
@@ -256,8 +243,6 @@ function TextControls({
   const fontSize = sharedValue(styles.map((style) => style?.fontSize ?? defaultFontSize));
   const alignment = sharedValue(styles.map((style) => style?.textAlign ?? 'left'));
   const color = sharedValue(styles.map((style) => style?.textColor));
-  const bold = styles.every((style) => style?.bold === true);
-  const italic = styles.every((style) => style?.italic === true);
   const Icon = alignments.find(([kind]) => kind === alignment)?.[2] ?? AlignLeft;
   const hasCustomSize = fontSize !== undefined && !fontSizes.some(([size]) => size === fontSize);
 
@@ -280,28 +265,24 @@ function TextControls({
         ))}
         {hasCustomSize && <option value={fontSize}>{fontSize}px</option>}
       </select>
-      <button
-        type="button"
-        className="whiteboard-editor__selection-icon geometry-format-trigger"
-        aria-label="加粗"
-        title="加粗（Ctrl/⌘ B）"
-        aria-pressed={bold}
-        disabled={disabled}
-        onClick={() => onStyle({ bold: !bold })}
-      >
-        <Bold size={17} />
-      </button>
-      <button
-        type="button"
-        className="whiteboard-editor__selection-icon geometry-format-trigger"
-        aria-label="斜体"
-        title="斜体（Ctrl/⌘ I）"
-        aria-pressed={italic}
-        disabled={disabled}
-        onClick={() => onStyle({ italic: !italic })}
-      >
-        <Italic size={17} />
-      </button>
+      {emphasisOptions.map(({ action, label, title, Icon: Emphasis }) => {
+        const active = styles.every((style) => style?.[action] === true);
+
+        return (
+          <button
+            key={action}
+            type="button"
+            className="whiteboard-editor__selection-icon geometry-format-trigger"
+            aria-label={label}
+            title={title}
+            aria-pressed={active}
+            disabled={disabled}
+            onClick={() => onStyle({ [action]: !active })}
+          >
+            <Emphasis size={17} />
+          </button>
+        );
+      })}
       {inlineControls}
       <FormatPopover label="文字对齐" icon={<Icon size={17} />} disabled={disabled}>
         {(close) => (
@@ -627,17 +608,21 @@ function ObjectControls({
   }
 
   const { id, kind, label, locked } = selected;
-  if (kind === 'svg' && canEdit && onEditObject) {
+  const editableMedia = kind === 'svg' || kind === 'image';
+  if (editableMedia && canEdit && onEditObject) {
+    const svg = kind === 'svg';
+    const title = svg ? '编辑 SVG 源码' : '裁剪图片';
+
     return (
       <button
         type="button"
         className="whiteboard-editor__selection-icon"
-        aria-label="编辑 SVG 源码"
-        title="编辑 SVG 源码"
-        disabled={locked || disabled || svgSourcePending}
+        aria-label={title}
+        title={title}
+        disabled={locked || disabled || (svg && svgSourcePending)}
         onClick={() => onEditObject(id)}
       >
-        <Braces size={18} />
+        {svg ? <Braces size={18} /> : <Crop size={17} />}
       </button>
     );
   }
@@ -654,20 +639,6 @@ function ObjectControls({
   }
   if (kind === 'connector' && canEdit) {
     return <ConnectorControls object={selected} disabled={Boolean(disabled)} onAction={onAction} />;
-  }
-  if (kind === 'image' && canEdit && onEditObject) {
-    return (
-      <button
-        type="button"
-        className="whiteboard-editor__selection-icon"
-        aria-label="裁剪图片"
-        title="裁剪图片"
-        disabled={locked || disabled}
-        onClick={() => onEditObject(id)}
-      >
-        <Crop size={17} />
-      </button>
-    );
   }
 
   return null;

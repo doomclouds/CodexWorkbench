@@ -1,3 +1,4 @@
+import { createRequest } from '../rpc/unary.js';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import type { WhiteboardPost } from './contracts.js';
 import type {
@@ -5,7 +6,6 @@ import type {
   UploadBoardDocumentImageResult,
 } from './edits-types.js';
 import { readBoardEditReceipt } from './protocol/edit-receipt.js';
-import { request } from './protocol/index.js';
 
 const archiveAssets = '/studio-archive-assets/';
 const documentAsset = /^document-image-[0-9a-f]{64}$/u;
@@ -20,13 +20,13 @@ function validatedAssetUrl(url: string, boardId: string): string {
 }
 
 export function createDocumentImageUpload(post: WhiteboardPost) {
+  const request = createRequest(post);
   return async (
     command: UploadBoardDocumentImageCommand,
     signal?: AbortSignal,
   ): Promise<UploadBoardDocumentImageResult> => {
     const { boardId, commandId } = command;
     const response = await request(
-      post,
       BoardEditService.method.uploadBoardDocumentImage,
       command,
       signal,

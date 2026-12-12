@@ -1,4 +1,8 @@
-import { BoardEditService as wireService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { createRequest } from '../rpc/unary.js';
+import {
+  BoardEditService as wireService,
+  type BoardEditReceipt as WireReceipt,
+} from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import type { WhiteboardPayloadBody, WhiteboardPost } from './contracts.js';
 import { createDocumentImageUpload } from './document-images.js';
 import type {
@@ -10,40 +14,6 @@ import type {
 import { writeContent } from './protocol/edit-content.js';
 import { writeGeometry } from './protocol/edit-geometry.js';
 import { readBoardEditReceipt } from './protocol/edit-receipt.js';
-import { request } from './protocol/index.js';
-
-export type {
-  AttachBoardImageCommand,
-  AttachBoardVideoCommand,
-  BoardEditReceipt,
-  BoardEditRejection,
-  BoardVideoType,
-  EditBoardGeometryCommand,
-  EditBoardGeometryOperation,
-  EditObjectContentCommand,
-  EditObjectContentOperation,
-  UploadBoardDocumentImageCommand,
-  UploadBoardDocumentImageResult,
-  ReverseBoardEditCommand,
-  WhiteboardArrangePreset,
-  WhiteboardDocumentBlock,
-  WhiteboardDocumentContent,
-  WhiteboardEditService,
-  WhiteboardInitialPayload,
-  WhiteboardJson,
-  WhiteboardLayerDirection,
-  WhiteboardLinkContent,
-  WhiteboardObjectDraft,
-  WhiteboardPasteTarget,
-  WhiteboardStylePatch,
-  WhiteboardStyleTarget,
-  WhiteboardTableContent,
-  WhiteboardTextContent,
-  WhiteboardTodoChange,
-  WhiteboardTodoItem,
-  WhiteboardTodoSource,
-  WhiteboardTransformKind,
-} from './edits-types.js';
 
 const confirmedPayloadKinds = {
   document: 'document',
@@ -109,6 +79,7 @@ export function createWhiteboardEditService(
   post: WhiteboardPost,
   resolveArchiveAsset: (source: string) => string = (source) => source,
 ): WhiteboardEditService {
+  const request = createRequest(post);
   const {
     editBoardGeometry,
     editObjectContent,
@@ -118,11 +89,21 @@ export function createWhiteboardEditService(
     getBoardEditReceipt,
   } = wireService.method;
 
+  function readReceipt(response: { receipt?: WireReceipt }, boardId: string, commandId: string) {
+    return readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset);
+  }
+
+  function confirmAttachment(receipt: BoardEditReceipt, objectId: string, kind: 'image' | 'video') {
+    confirmCreated(receipt, [objectId]);
+    confirmContent(receipt, objectId, kind);
+
+    return receipt;
+  }
+
   return {
     uploadDocumentImage: createDocumentImageUpload(post),
     async reverseEdit({ boardId, commandId, source }, signal) {
       const response = await request(
-        post,
         reverseBoardEdit,
         {
           boardId,
@@ -135,22 +116,16 @@ export function createWhiteboardEditService(
         signal,
       );
 
-      return readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset);
+      return readReceipt(response, boardId, commandId);
     },
     async editGeometry(command, signal) {
       const { boardId, commandId, operation } = command;
       const response = await request(
-        post,
         editBoardGeometry,
         writeGeometry(command, resolveArchiveAsset),
         signal,
       );
-      const receipt = readBoardEditReceipt(
-        response.receipt,
-        boardId,
-        commandId,
-        resolveArchiveAsset,
-      );
+      const receipt = readReceipt(response, boardId, commandId);
       confirmGeometry(receipt, operation);
 
       return receipt;
@@ -158,56 +133,29 @@ export function createWhiteboardEditService(
     async editContent(command, signal) {
       const { boardId, commandId, objectId, edit } = command;
       const response = await request(
-        post,
         editObjectContent,
         writeContent(command, resolveArchiveAsset),
         signal,
       );
-      const receipt = readBoardEditReceipt(
-        response.receipt,
-        boardId,
-        commandId,
-        resolveArchiveAsset,
-      );
+      const receipt = readReceipt(response, boardId, commandId);
       confirmContent(receipt, objectId, confirmedPayloadKinds[edit.kind]);
 
       return receipt;
     },
     async attachImage(command, signal) {
       const { boardId, commandId, objectId } = command;
-      const response = await request(post, attachBoardImage, command, signal);
-      const receipt = readBoardEditReceipt(
-        response.receipt,
-        boardId,
-        commandId,
-        resolveArchiveAsset,
-      );
-      confirmCreated(receipt, [objectId]);
-      confirmContent(receipt, objectId, 'image');
-
-      return receipt;
+      const response = await request(attachBoardImage, command, signal);
+      return confirmAttachment(readReceipt(response, boardId, commandId), objectId, 'image');
     },
     async attachVideo(command, signal) {
       const { boardId, commandId, objectId } = command;
-      const response = await request(post, attachBoardVideo, command, signal);
-      const receipt = readBoardEditReceipt(
-        response.receipt,
-        boardId,
-        commandId,
-        resolveArchiveAsset,
-      );
-      confirmCreated(receipt, [objectId]);
-      confirmContent(receipt, objectId, 'video');
-
-      return receipt;
+      const response = await request(attachBoardVideo, command, signal);
+      return confirmAttachment(readReceipt(response, boardId, commandId), objectId, 'video');
     },
     async getReceipt(boardId, commandId, signal) {
-      const response = await request(post, getBoardEditReceipt, { boardId, commandId }, signal);
+      const response = await request(getBoardEditReceipt, { boardId, commandId }, signal);
 
-      return (
-        response.receipt &&
-        readBoardEditReceipt(response.receipt, boardId, commandId, resolveArchiveAsset)
-      );
+      return response.receipt && readReceipt(response, boardId, commandId);
     },
   };
 }

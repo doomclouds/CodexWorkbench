@@ -1,6 +1,5 @@
+import { createRequest } from '../rpc/unary.js';
 import { catalogWorkKey } from './work-identities.js';
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardCatalogService as wireService,
   BoardSortOrder,
@@ -41,11 +40,14 @@ import type {
   CatalogRejectionReason as RejectionReason,
   CatalogSortOrder,
   CatalogTagFilter,
+  CatalogWork,
   CatalogWorkItem,
   ObserveCatalogVisibility,
 } from './contracts.js';
 import { defaultCatalogTagColor } from './contracts.js';
 import { watchCatalogChanges } from './directory-watch.js';
+
+type CatalogRequest = ReturnType<typeof createRequest>;
 
 const orders: Readonly<Record<CatalogSortOrder, BoardSortOrder>> = {
   recent: BoardSortOrder.RECENT,
@@ -65,27 +67,9 @@ export function readCatalogRejection(reason: CatalogRejectionReason): RejectionR
   return reasons.get(reason) ?? 'unknown';
 }
 
-export async function request<Input extends DescMessage, Output extends DescMessage>(
-  post: CatalogPost,
-  method: DescMethodUnary<Input, Output>,
-  input: MessageInitShape<Input>,
-  signal?: AbortSignal,
-) {
-  const path = '/' + method.parent.typeName + '/' + method.name;
-  const bytes = toBinary(method.input, create(method.input, input));
-  const response = await post(path, bytes, signal);
+function readPurpose(purpose: WirePurpose): CatalogPurpose {
+  const { purposeId, name, retired, version, color, affectedWorks } = purpose;
 
-  return fromBinary(method.output, response, { readUnknownFields: false });
-}
-
-function readPurpose({
-  purposeId,
-  name,
-  retired,
-  version,
-  color,
-  affectedWorks,
-}: WirePurpose): CatalogPurpose {
   return {
     purposeId,
     name,
@@ -96,19 +80,25 @@ function readPurpose({
   };
 }
 
-export function readBoard({
-  boardId,
-  title,
-  updatedAtMillis,
-  pinned,
-  entryVersion,
-  canManage,
-  previewRevision,
-  folderId,
-  projectId,
-  projectName,
-  purposes,
-}: BoardSummary): CatalogBoardSummary {
+type WireEntry = WireHtmlPageSummary | WireDocumentSummary | WireWorkbookSummary;
+
+function readSummary(value: BoardSummary | WireEntry, entryVersion: bigint) {
+  const { title, updatedAtMillis, pinned, canManage, folderId, projectId, projectName, purposes } =
+    value;
+
+  return {
+    title,
+    updatedAtMillis,
+    pinned,
+    entryVersion,
+    canManage,
+    ...('boardId' in value && !folderId ? {} : { folderId }),
+    ...(projectId && { projectId, projectName, purposes: purposes.map(readPurpose) }),
+  };
+}
+
+export function readBoard(value: BoardSummary): CatalogBoardSummary {
+  const { boardId, entryVersion, previewRevision } = value;
   if (!boardId.trim()) {
     throw new Error('Catalog response is missing a board ID.');
   }
@@ -118,13 +108,7 @@ export function readBoard({
 
   return {
     boardId,
-    title,
-    updatedAtMillis,
-    pinned,
-    entryVersion,
-    canManage,
-    ...(folderId && { folderId }),
-    ...(projectId && { projectId, projectName, purposes: purposes.map(readPurpose) }),
+    ...readSummary(value, entryVersion),
     ...(previewRevision === undefined ? {} : { previewRevision }),
   };
 }
@@ -133,39 +117,23 @@ export function listInput(input: CatalogListRequest) {
   return { ...input, order: orders[input.order] };
 }
 
-function readHtmlPage({
-  headRevision,
-  pageId,
-  title,
-  updatedAtMillis,
-  pinned,
-  entryVersion,
-  canManage,
-  folderId,
-  projectId,
-  projectName,
-  purposes,
-}: Omit<WireHtmlPageSummary, '$typeName'>): CatalogHtmlPageSummary {
-  if (!pageId.trim() || entryVersion === undefined) {
+function readEntry(value: WireEntry, id: string) {
+  const { entryVersion } = value;
+  if (!id.trim() || entryVersion === undefined) {
     throw new Error('目录响应缺少 HTML 页面资料。');
   }
 
-  return {
-    headRevision,
-    pageId,
-    title,
-    updatedAtMillis,
-    pinned,
-    entryVersion,
-    canManage,
-    folderId,
-    ...(projectId && { projectId, projectName, purposes: purposes.map(readPurpose) }),
-  };
+  return readSummary(value, entryVersion);
 }
 
-function readWorkbook({ workbookId, preview, ...value }: WireWorkbookSummary) {
-  const { pageId, ...summary } = readHtmlPage({ ...value, pageId: workbookId });
-  return { ...summary, workbookId: pageId, ...(preview && { preview }) };
+function readHtmlPage(value: WireHtmlPageSummary): CatalogHtmlPageSummary {
+  const { headRevision, pageId } = value;
+  return { headRevision, pageId, ...readEntry(value, pageId) };
+}
+
+function readWorkbook(value: WireWorkbookSummary) {
+  const { headRevision, workbookId, preview } = value;
+  return { headRevision, ...readEntry(value, workbookId), workbookId, ...(preview && { preview }) };
 }
 
 const documentCoverKinds = new Map<number, CatalogDocumentPreviewLine['kind']>([
@@ -175,33 +143,30 @@ const documentCoverKinds = new Map<number, CatalogDocumentPreviewLine['kind']>([
   [CatalogDocumentPreviewLineKind.FIGURE, 'figure'],
 ]);
 
-function readDocument({
-  documentId,
-  preview,
-  ...value
-}: WireDocumentSummary): CatalogDocumentSummary {
-  const { pageId, ...summary } = readHtmlPage({ ...value, pageId: documentId });
+function readDocument(value: WireDocumentSummary): CatalogDocumentSummary {
+  const { headRevision, documentId, preview } = value;
+  const summary = readEntry(value, documentId);
   const lines = preview?.lines.flatMap(({ kind, text }) => {
     const lineKind = documentCoverKinds.get(kind);
 
     return lineKind && text.trim() ? [{ kind: lineKind, text }] : [];
   });
 
-  return { ...summary, documentId: pageId, ...(lines?.length ? { preview: { lines } } : {}) };
+  return { headRevision, ...summary, documentId, ...(lines?.length ? { preview: { lines } } : {}) };
 }
 
-function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {
+function readWork(item: WireWorkItem['item'], missing: string): CatalogWork {
   switch (item.case) {
     case 'board':
-      return { kind: 'board', board: readBoard(item.value), trashedAtMillis };
+      return { kind: 'board', board: readBoard(item.value) };
     case 'htmlPage':
-      return { kind: 'htmlPage', page: readHtmlPage(item.value), trashedAtMillis };
+      return { kind: 'htmlPage', page: readHtmlPage(item.value) };
     case 'workbook':
-      return { kind: 'workbook', workbook: readWorkbook(item.value), trashedAtMillis };
+      return { kind: 'workbook', workbook: readWorkbook(item.value) };
     case 'document':
-      return { kind: 'document', documentEntry: readDocument(item.value), trashedAtMillis };
+      return { kind: 'document', documentEntry: readDocument(item.value) };
     case undefined:
-      throw new Error('目录响应缺少作品资料。');
+      throw new Error(missing);
   }
 }
 
@@ -214,14 +179,13 @@ function writeTagFilter(filter: CatalogTagFilter) {
 }
 
 export async function listCatalogWorks(
-  post: CatalogPost,
+  request: CatalogRequest,
   input: CatalogListRequest,
   trashed: boolean,
   signal?: AbortSignal,
 ) {
   const { tagFilter, ...scope } = input;
   const { items, nextCursor, catalogCursor } = await request(
-    post,
     wireService.method.listWorks,
     {
       ...listInput(scope),
@@ -233,8 +197,8 @@ export async function listCatalogWorks(
     signal,
   );
   const seen = new Set<string>();
-  const works = items.map((record) => {
-    const work = readWorkItem(record);
+  const works = items.map(({ item, trashedAtMillis }): CatalogWorkItem => {
+    const work = { ...readWork(item, '目录响应缺少作品资料。'), trashedAtMillis };
     const key = catalogWorkKey(work);
     if (seen.has(key) || (work.trashedAtMillis !== undefined) !== trashed) {
       throw new Error('目录响应包含重复或状态不符的作品。');
@@ -363,20 +327,9 @@ function readFolder(folder: WireFolder | undefined, expectedId?: string): Catalo
 }
 
 function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolderItem {
-  switch (item.case) {
-    case 'folder':
-      return { kind: 'folder', folder: readFolder(item.value), hasChildFolders };
-    case 'board':
-      return { kind: 'board', board: readBoard(item.value) };
-    case 'htmlPage':
-      return { kind: 'htmlPage', page: readHtmlPage(item.value) };
-    case 'workbook':
-      return { kind: 'workbook', workbook: readWorkbook(item.value) };
-    case 'document':
-      return { kind: 'document', documentEntry: readDocument(item.value) };
-    case undefined:
-      throw new Error('目录响应缺少目录项。');
-  }
+  return item.case === 'folder'
+    ? { kind: 'folder', folder: readFolder(item.value), hasChildFolders }
+    : readWork(item, '目录响应缺少目录项。');
 }
 
 function readDeletedFolder(value: WireDeletedFolder | undefined) {
@@ -397,7 +350,7 @@ function readDeletedFolder(value: WireDeletedFolder | undefined) {
   };
 }
 
-function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
+function createFolderLifecycle(request: CatalogRequest): CatalogFolderLifecycle {
   const {
     previewFolderDelete,
     deleteFolder,
@@ -409,7 +362,7 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
 
   return {
     async preview(folderId, signal) {
-      const { preview } = await request(post, previewFolderDelete, { folderId }, signal);
+      const { preview } = await request(previewFolderDelete, { folderId }, signal);
       if (!preview?.version || !preview.direct || !preview.recursive) {
         throw new Error('缺少文件夹删除范围。');
       }
@@ -424,7 +377,7 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
       };
     },
     async delete(input, signal) {
-      const { batch, purgedBatchId } = await request(post, deleteFolder, input, signal);
+      const { batch, purgedBatchId } = await request(deleteFolder, input, signal);
       if (purgedBatchId !== undefined) {
         if (purgedBatchId !== input.commandId || batch !== undefined) {
           throw new Error('永久删除回执与原回收命令不符。');
@@ -441,11 +394,11 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
       return result;
     },
     async restore(input, signal) {
-      const { folder } = await request(post, restoreFolder, input, signal);
+      const { folder } = await request(restoreFolder, input, signal);
       return readFolder(folder);
     },
     async previewPurge(input, signal) {
-      const { preview } = await request(post, previewFolderPurge, input, signal);
+      const { preview } = await request(previewFolderPurge, input, signal);
       if (preview?.batchId !== input.batchId || !preview.counts || !preview.version) {
         throw new Error('缺少该文件夹的永久删除范围。');
       }
@@ -453,7 +406,7 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
       return { batchId: preview.batchId, counts: preview.counts, version: preview.version };
     },
     async purge(input, signal) {
-      const { receipt } = await request(post, purgeFolder, input, signal);
+      const { receipt } = await request(purgeFolder, input, signal);
       if (receipt?.batchId !== input.batchId || !receipt.counts) {
         throw new Error('未确认文件夹永久删除结果。');
       }
@@ -461,25 +414,19 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
       return { batchId: receipt.batchId, counts: receipt.counts };
     },
     async list(input, signal) {
-      const { batches, nextCursor, nextOffset } = await request(
-        post,
-        listDeletedFolders,
-        input,
-        signal,
-      );
+      const { batches, nextCursor, nextOffset } = await request(listDeletedFolders, input, signal);
 
       return { batches: batches.map(readDeletedFolder), nextCursor, nextOffset };
     },
   };
 }
 
-function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
+function createCatalogFolderService(request: CatalogRequest): CatalogFolderService {
   const { listFolder, createFolder, renameFolder, moveBoardToFolder } = wireService.method;
 
   return {
     async listFolder(input, signal) {
       const { path, items, nextOffset } = await request(
-        post,
         listFolder,
         { ...input, includeWorkbookPreviews: input.includeWorkbooks },
         signal,
@@ -492,17 +439,17 @@ function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
       };
     },
     async createFolder(input, signal) {
-      const { folder } = await request(post, createFolder, input, signal);
+      const { folder } = await request(createFolder, input, signal);
 
       return readFolder(folder, input.folderId);
     },
     async renameFolder(input, signal) {
-      const { folder } = await request(post, renameFolder, input, signal);
+      const { folder } = await request(renameFolder, input, signal);
 
       return readFolder(folder, input.folderId);
     },
     async moveBoardToFolder(input, signal) {
-      await request(post, moveBoardToFolder, input, signal);
+      await request(moveBoardToFolder, input, signal);
     },
   };
 }
@@ -523,11 +470,10 @@ const workKinds = {
   document: CatalogWorkKind.DOCUMENT,
 };
 
-function createProjectService(post: CatalogPost): CatalogProjectService {
+function createProjectService(request: CatalogRequest): CatalogProjectService {
   return {
     async resolve(projectId, signal) {
       const { project, purposes } = await request(
-        post,
         wireService.method.resolveProject,
         { projectId },
         signal,
@@ -535,10 +481,9 @@ function createProjectService(post: CatalogPost): CatalogProjectService {
 
       return { project, purposes: purposes.map(readPurpose) };
     },
-    list: (input, signal) => request(post, wireService.method.listProjects, input, signal),
+    list: (input, signal) => request(wireService.method.listProjects, input, signal),
     async managePurpose(input, signal) {
       const { purpose, purposes, affectedWorks, created, catalogCursor } = await request(
-        post,
         wireService.method.managePurpose,
         {
           ...input,
@@ -563,6 +508,7 @@ export function createBoardCatalogService(
   post: CatalogPost,
   observeVisibility?: ObserveCatalogVisibility,
 ) {
+  const request = createRequest(post);
   const {
     listBoards,
     waitForBoardCatalogChange,
@@ -573,15 +519,14 @@ export function createBoardCatalogService(
   } = wireService.method;
 
   return {
-    projects: createProjectService(post),
-    folders: createCatalogFolderService(post),
-    folderLifecycle: createFolderLifecycle(post),
+    projects: createProjectService(request),
+    folders: createCatalogFolderService(request),
+    folderLifecycle: createFolderLifecycle(request),
     listWorks(input, signal?: AbortSignal) {
-      return listCatalogWorks(post, input, false, signal);
+      return listCatalogWorks(request, input, false, signal);
     },
     async listBoards(input, signal?: AbortSignal) {
       const { boards, nextCursor, catalogCursor } = await request(
-        post,
         listBoards,
         listInput(input),
         signal,
@@ -597,7 +542,6 @@ export function createBoardCatalogService(
       watchCatalogChanges(
         async (afterCursor, scope) => {
           const { catalogCursor } = await request(
-            post,
             waitForBoardCatalogChange,
             { afterCursor },
             scope,
@@ -613,7 +557,7 @@ export function createBoardCatalogService(
     },
     async getBoardThumbnail(input, signal?: AbortSignal) {
       signal?.throwIfAborted();
-      const response = await request(post, getBoardThumbnail, input, signal);
+      const response = await request(getBoardThumbnail, input, signal);
       signal?.throwIfAborted();
       return readThumbnail(response, input.revision);
     },
@@ -621,7 +565,6 @@ export function createBoardCatalogService(
       requireCommandId(commandId);
 
       const response = await request(
-        post,
         createBoard,
         { ...input, commandId, tagIds: tagIds && [...tagIds] },
         signal,
@@ -635,7 +578,7 @@ export function createBoardCatalogService(
         throw new Error('Catalog source board ID is required.');
       }
 
-      const response = await request(post, duplicateBoard, { sourceBoardId, commandId }, signal);
+      const response = await request(duplicateBoard, { sourceBoardId, commandId }, signal);
       const receipt = readReceipt(response.receipt, commandId);
       if (receipt.kind === 'created' && receipt.board.boardId === sourceBoardId) {
         throw new Error('Catalog duplicate receipt returned the source board ID.');
@@ -646,7 +589,7 @@ export function createBoardCatalogService(
     async getReceipt(commandId, signal?: AbortSignal) {
       requireCommandId(commandId);
 
-      const response = await request(post, getCatalogCommandReceipt, { commandId }, signal);
+      const response = await request(getCatalogCommandReceipt, { commandId }, signal);
 
       return readReceiptLookup(response, commandId, readReceipt);
     },

@@ -1,5 +1,5 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import { createRequest } from '../rpc/unary.js';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   ManageWorkbookRequestSchema,
   UpdateWorkbookRequestSchema,
@@ -177,21 +177,8 @@ function wireLifecycle(
 }
 
 export function createWorkbookService(post: WorkbookPost): WorkbookService {
+  const request = createRequest(post);
   const method = wireService.method;
-
-  async function request<Input extends DescMessage, Output extends DescMessage>(
-    rpc: DescMethodUnary<Input, Output>,
-    input: MessageInitShape<Input>,
-    signal?: AbortSignal,
-  ) {
-    const response = await post(
-      '/' + rpc.parent.typeName + '/' + rpc.name,
-      toBinary(rpc.input, create(rpc.input, input)),
-      signal,
-    );
-
-    return fromBinary(rpc.output, response, { readUnknownFields: false });
-  }
 
   return {
     async create({ sheets, tagIds, ...input }, signal) {

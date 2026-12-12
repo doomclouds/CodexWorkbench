@@ -1,6 +1,7 @@
-import type { BoardObject, MoveTarget } from '../domain/index.js';
+import type { BoardObject } from '../domain/index.js';
 import { canTranslate, sectionContains } from '../domain/index.js';
 import type { WhiteboardWriter } from '../ports/index.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type MoveReader = Pick<
   WhiteboardWriter,
@@ -33,7 +34,7 @@ function collectObjects(
   getRelated: (object: BoardObject) => readonly BoardObject[],
   isLocked: (object: BoardObject) => boolean,
 ): readonly BoardObject[] {
-  const pending = new Map(initial.map((object) => [object.objectId, object]));
+  const pending = byObjectId(initial);
   for (const object of pending.values()) {
     for (const candidate of getRelated(object)) {
       if (!pending.has(candidate.objectId) && !isLocked(candidate)) {
@@ -48,13 +49,11 @@ function collectObjects(
 export function createMoveScope(
   writer: MoveReader,
   boardId: string,
-  targets: readonly MoveTarget[],
+  targets: readonly Pick<BoardObject, 'objectId'>[],
 ): MoveScope {
-  const objectIds = targets.map(({ objectId }) => objectId);
-  const cachedObjects = new Map<string, BoardObject | undefined>(
-    objectIds.map((id) => [id, undefined]),
-  );
-  remember(writer.getObjects(boardId, objectIds));
+  const ids = objectIds(targets);
+  const cachedObjects = new Map<string, BoardObject | undefined>(ids.map((id) => [id, undefined]));
+  remember(writer.getObjects(boardId, ids));
   const visitedGroups = new Set<string>();
   let scene: readonly BoardObject[] | undefined;
 
@@ -105,7 +104,7 @@ export function createMoveScope(
   }
 
   return {
-    targets: new Map(objectIds.map((id) => [id, getObject(id)])),
+    targets: new Map(ids.map((id) => [id, getObject(id)])),
     isLocked,
     requiredObjects: (objects) => collectObjects(objects, getRelated, isLocked),
   };

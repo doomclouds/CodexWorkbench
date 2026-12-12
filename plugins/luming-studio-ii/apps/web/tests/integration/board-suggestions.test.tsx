@@ -411,3 +411,25 @@ test('rejects an encoded source reply that adds an object beyond the explicit se
     }),
   ).rejects.toThrow('冻结来源与原选区不匹配。');
 });
+
+test('cancels suggestion reads before decoding a late response or sending a new request', async () => {
+  const controller = new AbortController();
+  const query = { boardId: sampleBoardId };
+  let calls = 0;
+  const post: SuggestionPost = async (_path, _body, signal) => {
+    expect(signal).toBe(controller.signal);
+    calls += 1;
+    controller.abort();
+
+    return new Uint8Array([0xff]);
+  };
+  const service = createSuggestionService(post, createWhiteboardEditService(post));
+
+  await expect(service.listSuggestions(query, controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  await expect(service.listSuggestions(query, controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  expect(calls).toBe(1);
+});

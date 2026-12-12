@@ -275,12 +275,7 @@ function eventWaitRoute(
   }
 }
 
-function handleError(
-  response: ServerResponse,
-  error: unknown,
-  onError: WhiteboardHttpOptions['onError'],
-): void {
-  const canRespond = !response.destroyed && !response.headersSent;
+function errorStatus(error: unknown) {
   const invalidRequest =
     error instanceof CatalogQueryError ||
     error instanceof ArchiveRequestError ||
@@ -290,12 +285,11 @@ function handleError(
     error instanceof BoardSuggestionError ||
     isCatalogLibraryError(error);
 
-  if (routeError || invalidRequest || error instanceof RoomInputError) {
-    if (canRespond) {
-      sendStatus(response, routeError ? error.status : 400);
-    }
-
-    return;
+  if (routeError) {
+    return error.status;
+  }
+  if (invalidRequest || error instanceof RoomInputError) {
+    return 400;
   }
 
   const forbidden = [
@@ -307,34 +301,28 @@ function handleError(
   ].some((AccessError) => error instanceof AccessError);
 
   if (forbidden) {
-    if (canRespond) {
-      sendStatus(response, 403);
-    }
-
-    return;
+    return 403;
   }
-
   if (error instanceof RoomCapacityError) {
-    if (canRespond) {
-      sendStatus(response, 503);
-    }
-
-    return;
+    return 503;
   }
-
   if (error instanceof FeedbackThreadNotFoundError) {
-    if (canRespond) {
-      sendStatus(response, 404);
-    }
-
-    return;
+    return 404;
   }
+}
 
-  if (canRespond) {
-    sendStatus(response, 500);
+function handleError(
+  response: ServerResponse,
+  error: unknown,
+  onError: WhiteboardHttpOptions['onError'],
+): void {
+  const status = errorStatus(error);
+  if (!response.destroyed && !response.headersSent) {
+    sendStatus(response, status ?? 500);
   }
-
-  onError(error);
+  if (status === undefined) {
+    onError(error);
+  }
 }
 
 async function handleGuestRequest(

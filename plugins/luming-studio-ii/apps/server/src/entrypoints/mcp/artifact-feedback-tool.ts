@@ -9,7 +9,11 @@ import {
 import { BoardSuggestionService } from '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { feedbackAnchor, modelFeedbackTarget } from './artifact-feedback-input.js';
+import {
+  feedbackAnchor,
+  modelFeedbackTarget,
+  suggestionOptions,
+} from './artifact-feedback-input.js';
 import {
   artifactIdentifier,
   artifactVersion,
@@ -19,22 +23,7 @@ import {
 } from './artifact-tool-input.js';
 import type { LocalRequest } from './local-request.js';
 import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
-
-const wireObject = z.record(z.string(), z.json());
-const suggestionEdit = z.union([
-  z.object({ geometry: wireObject }).strict(),
-  z.object({ content: wireObject }).strict(),
-]);
-const suggestionOption = z.object({
-  optionId: artifactIdentifier,
-  label: z.string().trim().min(1).max(100),
-  description: z.string().trim().max(1000).optional(),
-});
-const option = z.union([
-  suggestionOption.extend({ edit: suggestionEdit }).strict(),
-  suggestionOption.extend({ operations: z.array(suggestionEdit).min(1).max(60) }).strict(),
-]);
+import { callModelRpc, modelTool, success, type ModelToolOptions } from './model-tool.js';
 
 const feedbackSchema = z
   .object({
@@ -80,20 +69,19 @@ const feedbackSchema = z
     taskId: artifactIdentifier.optional(),
     generation: artifactIdentifier.optional(),
     expectedProposalVersion: artifactVersion.optional(),
-    options: z.array(option).min(2).max(4).optional(),
+    options: suggestionOptions(artifactIdentifier).optional(),
   })
   .strict();
 
 type FeedbackInput = z.infer<typeof feedbackSchema>;
 type FeedbackOperation = MessageInitShape<typeof ApplyFeedbackRequestSchema>['operation'];
-type SuggestionOption = z.infer<typeof option>;
 
 interface FeedbackSuggestionInput {
   readonly boardId: string;
   readonly sourceId: string;
   readonly commandId: string;
   readonly observation: string;
-  readonly options: SuggestionOption[];
+  readonly options: NonNullable<FeedbackInput['options']>;
 }
 
 export interface FeedbackToolOptions extends ModelToolOptions {
@@ -136,10 +124,6 @@ const rejections = new Map<FeedbackRejectionReason, [string, string]>([
   ],
   [FeedbackRejectionReason.COMMAND_ID_REUSE, ['CONFLICT', '同一操作 ID 已用于不同的请求。']],
 ]);
-
-function success(data: unknown) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
 
 function feedbackError(code: string, message: string, data?: object) {
   return {
@@ -532,6 +516,9 @@ async function runFeedback(
   signal: AbortSignal,
 ) {
   const boardId = modelBoardId(input);
+  const mutate = (operation: FeedbackOperation) =>
+    mutateFeedback(options, boardId, input, operation, signal);
+
   switch (input.action) {
     case 'list':
       return listFeedback(options, boardId, input, signal);
@@ -549,40 +536,22 @@ async function runFeedback(
         signal,
       );
 
-      return mutateFeedback(
-        options,
-        boardId,
-        input,
-        { case: 'create', value: { text, anchor } },
-        signal,
-      );
+      return mutate({ case: 'create', value: { text, anchor } });
     }
     case 'reply':
-      return mutateFeedback(
-        options,
-        boardId,
-        input,
-        { case: 'reply', value: { threadId: threadId(input), text: actionText(input) } },
-        signal,
-      );
-    case 'edit': {
-      const operation = await messageEdit(options, boardId, input, signal);
-
-      return mutateFeedback(options, boardId, input, operation, signal);
-    }
+      return mutate({
+        case: 'reply',
+        value: { threadId: threadId(input), text: actionText(input) },
+      });
+    case 'edit':
+      return mutate(await messageEdit(options, boardId, input, signal));
     case 'resolve':
     case 'reopen':
     case 'delete':
-      return mutateFeedback(
-        options,
-        boardId,
-        input,
-        {
-          case: input.action,
-          value: { threadId: threadId(input), expectedThreadVersion: requireThreadVersion(input) },
-        },
-        signal,
-      );
+      return mutate({
+        case: input.action,
+        value: { threadId: threadId(input), expectedThreadVersion: requireThreadVersion(input) },
+      });
     case 'suggest':
       return submitSuggestion(options, boardId, input, signal);
     case 'preview':
@@ -613,12 +582,6 @@ export function registerArtifactFeedbackTool(server: McpServer, options: Feedbac
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        return await runFeedback(options, input, signal);
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    modelTool(options, (input, signal) => runFeedback(options, input, signal)),
   );
 }

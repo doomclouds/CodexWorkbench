@@ -7,13 +7,13 @@ import {
   type BoardSuggestionOptionDraft,
   type BoardSuggestionOptionRecord,
   type DecodeBoardSuggestionEdit,
-  type GeometryOperation,
   type StoredBoardSuggestion,
 } from '../domain/index.js';
 import type { BoardEditPlanningReader, BoardSuggestionReader } from '../ports/index.js';
 import { createSuggestionOverlay } from './board-suggestion-overlay.js';
 import { planContentEdit } from './edit-content.js';
-import { planGeometryEdit } from './edit-geometry.js';
+import { geometryTargets, planGeometryEdit } from './edit-geometry.js';
+import { objectIds } from './object-index.js';
 
 export type SuggestionChangeGuard = (
   reader: BoardEditPlanningReader,
@@ -80,30 +80,6 @@ export function normalizeOptions(
   }));
 }
 
-function geometryTargets(operation: GeometryOperation): readonly string[] {
-  switch (operation.kind) {
-    case 'create':
-      return operation.attachment ? [operation.attachment.source.objectId] : [];
-    case 'paste':
-    case 'removeCustomColor':
-      return [];
-    case 'transform':
-      return operation.objects.map(({ target }) => target.objectId);
-    case 'duplicate':
-      return operation.targets.map(({ source }) => source.objectId);
-    case 'style':
-      return operation.targets.map(({ target }) => target.objectId);
-    case 'lock':
-    case 'delete':
-    case 'reorder':
-    case 'group':
-    case 'ungroup':
-    case 'arrange':
-    case 'createSection':
-      return operation.targets.map(({ objectId }) => objectId);
-  }
-}
-
 export function operationFitsSource(
   request: BoardSuggestionOperation,
   sourceIds: ReadonlySet<string>,
@@ -126,8 +102,11 @@ export function scopedOperationTargets(
   if (operation.kind === 'paste' || writesPalette) {
     return undefined;
   }
+  if (operation.kind === 'create') {
+    return operation.attachment ? [operation.attachment.source.objectId] : [];
+  }
 
-  return geometryTargets(operation);
+  return objectIds(geometryTargets(operation));
 }
 
 export function planSuggestion(
@@ -143,9 +122,9 @@ export function planSuggestion(
 export function suggestionWrittenIds(changes: BoardChanges): readonly string[] {
   return [
     ...new Set([
-      ...(changes.objects?.map(({ objectId }) => objectId) ?? []),
+      ...objectIds(changes.objects ?? []),
       ...(changes.removedObjectIds ?? []),
-      ...(changes.payloads?.map(({ objectId }) => objectId) ?? []),
+      ...objectIds(changes.payloads ?? []),
       ...(changes.removedPayloadObjectIds ?? []),
       ...(changes.layerPlacement?.objectIds ?? []),
     ]),
@@ -181,12 +160,14 @@ function planScopedSuggestion(
   return decision;
 }
 
-export function changeFingerprint(changes: BoardChanges, digest: (input: string) => string) {
-  return digest(
-    JSON.stringify(changes, (_key, value: unknown) =>
-      typeof value === 'bigint' ? value.toString() : value,
-    ),
+export function lexicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, child: unknown) =>
+    typeof child === 'bigint' ? child.toString() : child,
   );
+}
+
+export function changeFingerprint(changes: BoardChanges, digest: (input: string) => string) {
+  return digest(lexicalJson(changes));
 }
 
 export function planSuggestionOption(

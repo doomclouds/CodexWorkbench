@@ -1,10 +1,7 @@
+import type { UnaryPost } from '../rpc/unary.js';
 import type { BoardEditReceipt } from '../whiteboard/index.js';
 
-export type SuggestionPost = (
-  path: string,
-  body: Uint8Array,
-  signal?: AbortSignal,
-) => Promise<Uint8Array>;
+export type SuggestionPost = UnaryPost;
 
 export type ReviewSourceOrigin =
   | { readonly kind: 'selection'; readonly objectIds: readonly string[] }

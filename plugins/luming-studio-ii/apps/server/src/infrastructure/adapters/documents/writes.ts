@@ -10,6 +10,11 @@ import type {
 } from '../../../modules/documents/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import {
+  type FolderChange,
+  type RememberRestoredFolder,
+  folderExists,
+  inheritedTrash,
+  allowsEntryChange,
   folderAfterPurge,
   moveTarget,
   preparePlacement,
@@ -18,28 +23,8 @@ import {
 import { activeDocument, findDocument, requireDocument } from './storage.js';
 import { documentPreviewJson } from './preview.js';
 
-type FolderChange =
-  | { readonly kind: 'move'; readonly folderId?: string }
-  | { readonly kind: 'trash' | 'restore' };
-
-export type RememberRestoredFolder = (
-  db: SqliteConnection,
-  actorId: string,
-  documentId: string,
-  original: string,
-  destination: string | undefined,
-) => void;
-
 function requireFolder(db: SqliteConnection, actorId: string, folderId?: string) {
-  if (folderId === undefined) {
-    return;
-  }
-
-  const exists = db
-    .prepare('SELECT 1 FROM catalog_active_folders WHERE actor_id=? AND folder_id=?')
-    .get(actorId, folderId);
-
-  if (!exists) {
+  if (!folderExists(db, actorId, folderId)) {
     throw new DocumentError('notFound', '找不到指定的作品文件夹。');
   }
 }
@@ -122,7 +107,7 @@ export function changeFolderDocument(
   at: bigint,
 ) {
   const current = findDocument(db, actorId, documentId);
-  if (!current || (change.kind !== 'move' && current.trashed === (change.kind === 'trash'))) {
+  if (!current || (change.kind !== 'move' && !allowsEntryChange(change.kind, current.trashed))) {
     return false;
   }
 
@@ -161,13 +146,6 @@ export function purgeDocument(
   return true;
 }
 
-function inheritedTrash(db: SqliteConnection, actorId: string, documentId: string) {
-  return db
-    .prepare(`SELECT 1 FROM catalog_folder_batch_works
-    WHERE actor_id=? AND kind='document' AND work_id=? AND inherited=1`)
-    .get(actorId, documentId);
-}
-
 function targetFolder(
   db: SqliteConnection,
   actorId: string,
@@ -200,9 +178,10 @@ export function manageDocument(
   if (entry.entryVersion !== expectedEntryVersion) {
     throw new DocumentError('versionConflict', '文档目录信息已经更新，请重新读取。');
   }
-
-  const requiresTrash = change.kind === 'restore' || change.kind === 'purge';
-  if (requiresTrash !== trashed || (trashed && inheritedTrash(db, actorId, documentId))) {
+  if (
+    !allowsEntryChange(change.kind, trashed) ||
+    (trashed && inheritedTrash(db, actorId, 'document', documentId))
+  ) {
     throw new DocumentError('invalidLifecycle', '文档当前状态不允许该操作，请检查所在文件夹。');
   }
 

@@ -52,7 +52,7 @@ export type {
   WhiteboardTodoItem,
   WhiteboardTodoSource,
   WhiteboardTransformKind,
-} from './edits.js';
+} from './edits-types.js';
 export { createWhiteboardExportService } from './export.js';
 export type {
   ExportBoard,

@@ -1,14 +1,12 @@
 import { Ellipsis, Layers, Lock, LockOpen, MessageSquare } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ActionMenu, OperationNotice } from '../../ui/base/index.js';
+import { ActionMenu } from '../../ui/base/index.js';
 import type {
   WhiteboardArrangePreset,
   WhiteboardLayerDirection,
 } from '../../data/whiteboard/index.js';
 import type { GeometrySelectionAction } from './geometry-commands.js';
-import type { useGeometryEdits } from './geometry-session.js';
 import {
-  GeometryBoardMenu,
   geometryLayerRows,
   layerDirection,
   type GeometryActionContext,
@@ -16,20 +14,14 @@ import {
 import type { SelectionLocks } from './organization-selection.js';
 import './geometry-controls.css';
 
-export { GeometryBoardMenu } from './GeometryBoardMenu.js';
-export { GeometrySelectionObjectControls } from './GeometrySelectionObjectControls.js';
-
-type SelectionMenu = 'layers' | 'more';
-
-interface SelectionMenuState {
-  readonly kind: SelectionMenu;
-  readonly anchor: HTMLButtonElement;
-}
-
-interface SelectionActionsProps extends GeometryActionContext {
-  readonly onOpenMore?: (trigger: HTMLButtonElement) => void;
+interface SelectionActionsProps extends Pick<
+  GeometryActionContext,
+  'selection' | 'locks' | 'canEdit' | 'onAction' | 'onRenameSection'
+> {
+  readonly onOpenMore: (trigger: HTMLButtonElement) => void;
+  readonly onSelectAll: () => void;
   readonly onAnnotate?: () => void;
-  readonly moreOpen?: boolean;
+  readonly moreOpen: boolean;
 }
 
 const alignmentKeys = new Map<string, WhiteboardArrangePreset>([
@@ -133,19 +125,16 @@ export function GeometrySelectionActions({
   locks,
   canEdit,
   onAction,
-  onFit,
   onSelectAll,
-  onCreateSection,
   onRenameSection,
-  clipboard,
   onOpenMore,
   onAnnotate,
-  moreOpen = false,
+  moreOpen,
 }: SelectionActionsProps) {
-  const [menu, setMenu] = useState<SelectionMenuState>();
+  const [layerAnchor, setLayerAnchor] = useState<HTMLButtonElement>();
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
-  if (moreOpen && menu) {
-    setMenu(undefined);
+  if (moreOpen && layerAnchor) {
+    setLayerAnchor(undefined);
   }
 
   const ids = selection.map(({ id }) => id);
@@ -160,10 +149,10 @@ export function GeometrySelectionActions({
     }
 
     const command = event.ctrlKey || event.metaKey;
-    const selectAll = command && !event.altKey && event.key.toLowerCase() === 'a' && onSelectAll;
+    const selectAll = command && !event.altKey && event.key.toLowerCase() === 'a';
     if (selectAll) {
       event.preventDefault();
-      selectAll();
+      onSelectAll();
       return;
     }
 
@@ -191,7 +180,7 @@ export function GeometrySelectionActions({
     }
 
     function closeSelectionMenu() {
-      setMenu(undefined);
+      setLayerAnchor(undefined);
     }
 
     canvas.addEventListener('keydown', handleShortcut);
@@ -202,22 +191,13 @@ export function GeometrySelectionActions({
     };
   }, [controls]);
 
-  function handleLayerMenu(anchor: HTMLButtonElement) {
-    setMenu(menu?.kind === 'layers' ? undefined : { kind: 'layers', anchor });
-  }
-
   function handleMoreMenu(anchor: HTMLButtonElement) {
-    if (onOpenMore) {
-      setMenu(undefined);
-      onOpenMore(anchor);
-      return;
-    }
-
-    setMenu(menu?.kind === 'more' ? undefined : { kind: 'more', anchor });
+    setLayerAnchor(undefined);
+    onOpenMore(anchor);
   }
 
   function handleLayerAction(id: string) {
-    setMenu(undefined);
+    setLayerAnchor(undefined);
     const direction = layerDirection(id);
     if (direction) {
       onAction({ kind: 'reorder', direction }, ids);
@@ -262,9 +242,9 @@ export function GeometrySelectionActions({
         aria-label="图层顺序"
         title="图层顺序"
         aria-haspopup="menu"
-        aria-expanded={canChangeLayer && menu?.kind === 'layers'}
+        aria-expanded={canChangeLayer && Boolean(layerAnchor)}
         disabled={!canChangeLayer}
-        onClick={(event) => handleLayerMenu(event.currentTarget)}
+        onClick={(event) => setLayerAnchor(layerAnchor ? undefined : event.currentTarget)}
       >
         <Layers size={18} />
       </button>
@@ -275,80 +255,21 @@ export function GeometrySelectionActions({
         data-canvas-toolbar-primary-action=""
         title="更多操作"
         aria-haspopup="menu"
-        aria-expanded={moreOpen || menu?.kind === 'more'}
+        aria-expanded={moreOpen}
         onClick={(event) => handleMoreMenu(event.currentTarget)}
       >
         <Ellipsis size={19} />
       </button>
-      {menu?.kind === 'layers' && (
+      {layerAnchor && (
         <ActionMenu
           open={canChangeLayer && !moreOpen}
-          anchor={menu.anchor}
+          anchor={layerAnchor}
           label="图层顺序"
           items={geometryLayerRows}
-          onRequestClose={() => setMenu(undefined)}
+          onRequestClose={() => setLayerAnchor(undefined)}
           onAction={handleLayerAction}
-        />
-      )}
-      {menu?.kind === 'more' && (
-        <GeometryBoardMenu
-          anchor={menu.anchor}
-          selection={selection}
-          locks={locks}
-          canEdit={canEdit}
-          onAction={onAction}
-          onFit={onFit}
-          onSelectAll={onSelectAll}
-          onCreateSection={onCreateSection}
-          onRenameSection={onRenameSection}
-          clipboard={clipboard}
-          onRequestClose={() => setMenu(undefined)}
         />
       )}
     </div>
   );
-}
-
-interface GeometryFeedbackProps {
-  readonly controls: ReturnType<typeof useGeometryEdits>;
-}
-
-export function GeometryNotice({ controls }: GeometryFeedbackProps) {
-  const { state, checkReceipt, retryEdit, canRetry } = controls;
-  switch (state.kind) {
-    case 'unknown':
-      return (
-        <OperationNotice
-          id="whiteboard-geometry-unknown"
-          level="warning"
-          message={'保存结果未知。' + state.detail}
-          actions={[
-            { id: 'check-geometry', label: '查询回执', onActivate: checkReceipt },
-            {
-              id: 'retry-geometry',
-              label: '重试原编辑',
-              disabled: !canRetry,
-              onActivate: retryEdit,
-            },
-          ]}
-        />
-      );
-    case 'conflict':
-      return (
-        <OperationNotice id="whiteboard-geometry-conflict" level="warning" message={state.detail} />
-      );
-    case 'rejected':
-      return (
-        <OperationNotice
-          id="whiteboard-geometry-rejected"
-          level="error"
-          message={'编辑未保存。' + state.detail}
-        />
-      );
-    case 'idle':
-    case 'saved':
-    case 'saving':
-    case 'checking':
-      return null;
-  }
 }

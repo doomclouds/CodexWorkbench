@@ -12,6 +12,10 @@ import {
 import { containsPoint, rectsIntersect } from '../viewport/index.js';
 import { crossesSectionEdge, hitsSectionEdge, withinSection } from './geometry.js';
 
+export function sameIds(previous: readonly string[] | undefined, next: readonly string[]) {
+  return previous?.length === next.length && previous.every((id, index) => id === next[index]);
+}
+
 export function canvasHitBounds(point: CanvasPoint, zoom: number): CanvasRect {
   const radius = connectionHitRadius(zoom);
 

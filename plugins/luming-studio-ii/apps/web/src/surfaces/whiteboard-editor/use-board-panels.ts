@@ -1,68 +1,54 @@
 import { useRef, useState } from 'react';
 import type { WhiteboardEditorFeatures } from './board-features.js';
 
-export function useBoardPanels() {
+type Panel = 'export' | 'history' | 'suggestions';
+interface OpenPanel {
+  readonly kind: Panel;
+  readonly anchor: HTMLButtonElement;
+}
+
+export function useBoardPanels(features: WhiteboardEditorFeatures) {
   const suggestionTrigger = useRef<HTMLButtonElement>(null);
   const [lanSharing, setLanSharing] = useState(false);
-  const [exportAnchor, setExportAnchor] = useState<HTMLButtonElement>();
-  const [historyAnchor, setHistoryAnchor] = useState<HTMLButtonElement | null>(null);
+  const [panel, setPanel] = useState<OpenPanel>();
   const [historyPreview, setHistoryPreview] = useState(false);
   const [feedbackAnchor, setFeedbackAnchor] = useState<HTMLButtonElement | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [suggestionAnchor, setSuggestionAnchor] = useState<HTMLButtonElement | null>(null);
   const [suggestionPreview, setSuggestionPreview] = useState(false);
   const [participantsOpen, setParticipantsOpen] = useState(false);
 
-  function closeSuggestions() {
-    setSuggestionAnchor(null);
-    setSuggestionPreview(false);
+  function close(kind: Panel) {
+    setPanel((current) => (current?.kind === kind ? undefined : current));
+    if (kind === 'suggestions') {
+      setSuggestionPreview(false);
+    }
   }
 
-  function openSuggestions(anchor: HTMLButtonElement) {
-    setParticipantsOpen(false);
-    setExportAnchor(undefined);
-    setHistoryAnchor(null);
-    setFeedbackOpen(false);
-    setSuggestionAnchor((current) => (current === anchor ? null : anchor));
-  }
+  function toggle(kind: Panel) {
+    return (anchor: HTMLButtonElement) => {
+      setParticipantsOpen(false);
+      setFeedbackOpen(false);
+      if (kind !== 'suggestions') {
+        setSuggestionPreview(false);
+      }
 
-  function openHistory(anchor: HTMLButtonElement) {
-    setParticipantsOpen(false);
-    closeSuggestions();
-    setExportAnchor(undefined);
-    setFeedbackOpen(false);
-    setHistoryAnchor((current) => (current === anchor ? null : anchor));
+      setPanel((current) =>
+        current?.kind === kind && current.anchor === anchor ? undefined : { kind, anchor },
+      );
+    };
   }
 
   function toggleFeedback(anchor: HTMLButtonElement) {
     setParticipantsOpen(false);
-    closeSuggestions();
-    setExportAnchor(undefined);
-    setHistoryAnchor(null);
+    setPanel(undefined);
+    setSuggestionPreview(false);
     setFeedbackAnchor(anchor);
     setFeedbackOpen((open) => !open);
   }
 
-  function openExport(anchor: HTMLButtonElement) {
-    setParticipantsOpen(false);
-    closeSuggestions();
-    setHistoryAnchor(null);
-    setFeedbackOpen(false);
-    setExportAnchor((current) => (current === anchor ? undefined : anchor));
-  }
-
-  function closeExport() {
-    setExportAnchor(undefined);
-  }
-
-  function closeHistory() {
-    setHistoryAnchor(null);
-  }
-
   function closeAll() {
-    closeExport();
-    closeHistory();
-    closeSuggestions();
+    setPanel(undefined);
+    setSuggestionPreview(false);
     setFeedbackOpen(false);
     setParticipantsOpen(false);
   }
@@ -79,43 +65,33 @@ export function useBoardPanels() {
     suggestionTrigger.current?.focus({ preventScroll: true });
   }
 
+  const standaloneSuggestions = features.renderSuggestions && !features.renderFeedback;
   return {
+    actions: {
+      onOpenShare: features.renderExport ? toggle('export') : undefined,
+      onOpenHistory: features.renderHistory ? toggle('history') : undefined,
+      onToggleFeedback: features.renderFeedback ? toggleFeedback : undefined,
+      onOpenSuggestions: standaloneSuggestions ? toggle('suggestions') : undefined,
+    },
     suggestionTrigger,
     restoreSuggestionsFocus,
     lanSharing,
     setLanSharing,
-    exportAnchor,
-    historyAnchor,
+    exportAnchor: panel?.kind === 'export' ? panel.anchor : undefined,
+    historyAnchor: panel?.kind === 'history' ? panel.anchor : null,
     historyPreview,
     feedbackAnchor,
     feedbackOpen,
-    suggestionAnchor,
+    suggestionAnchor: panel?.kind === 'suggestions' ? panel.anchor : null,
     suggestionPreview,
     participantsOpen,
     changeParticipantsOpen,
-    openSuggestions,
-    closeSuggestions,
+    closeSuggestions: () => close('suggestions'),
     setSuggestionPreview,
-    openHistory,
-    toggleFeedback,
-    openExport,
-    closeExport,
-    closeHistory,
+    closeExport: () => close('export'),
+    closeHistory: () => close('history'),
     closeAll,
     setHistoryPreview,
     setFeedbackOpen,
-  };
-}
-
-export function boardPanelActions(
-  features: WhiteboardEditorFeatures,
-  panels: ReturnType<typeof useBoardPanels>,
-) {
-  const standaloneSuggestions = features.renderSuggestions && !features.renderFeedback;
-  return {
-    onOpenShare: features.renderExport ? panels.openExport : undefined,
-    onOpenHistory: features.renderHistory ? panels.openHistory : undefined,
-    onToggleFeedback: features.renderFeedback ? panels.toggleFeedback : undefined,
-    onOpenSuggestions: standaloneSuggestions ? panels.openSuggestions : undefined,
   };
 }

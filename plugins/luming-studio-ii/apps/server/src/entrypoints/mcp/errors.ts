@@ -18,6 +18,16 @@ export class BridgeError extends Error {
   }
 }
 
+export class ArtifactReadFailure extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
 export function invalidArgument(message: string): BridgeError {
   return new BridgeError('INVALID_ARGUMENT', message);
 }

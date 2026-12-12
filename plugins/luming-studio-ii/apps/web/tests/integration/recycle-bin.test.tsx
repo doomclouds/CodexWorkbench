@@ -95,6 +95,7 @@ function recycleApp(entries: readonly TrashedBoardSummary[]) {
   const active = new Map<string, CatalogBoardSummary>();
   const purgeRequests: CatalogPurgeRequest[] = [];
   const listRequests: CatalogListRequest[] = [];
+  const listSignals: (AbortSignal | undefined)[] = [];
   const receiptRequests: string[] = [];
   const receipts = new Map<string, CatalogManagementReceipt>();
   const rejectIds = new Set<string>();
@@ -123,7 +124,8 @@ function recycleApp(entries: readonly TrashedBoardSummary[]) {
   }
 
   const management: CatalogManagementService = {
-    async listTrashedBoards(request) {
+    async listTrashedBoards(request, signal) {
+      listSignals.push(signal);
       listRequests.push(request);
       if (nextRead) {
         const waiting = nextRead;
@@ -249,6 +251,7 @@ function recycleApp(entries: readonly TrashedBoardSummary[]) {
     trash,
     active,
     listRequests,
+    listSignals,
     purgeRequests,
     rejectIds,
     locations,
@@ -493,6 +496,24 @@ describe('recycle bin through the Studio app', () => {
     } finally {
       app.dispose();
     }
+  });
+
+  it('cancels a pending clear-all snapshot when leaving the recycle bin', async () => {
+    const app = recycleApp([trashBoard('keep', '保留作品')]);
+    let resume: (() => void) | undefined;
+    try {
+      await app.mount();
+      resume = app.pauseNextRead();
+      await click(app.host, '清空回收站');
+      expect(app.listRequests.at(-1)?.pageSize).toBe(100);
+      expect(app.listSignals.at(-1)?.aborted).toBe(false);
+    } finally {
+      app.dispose();
+      await act(async () => resume?.());
+    }
+
+    expect(app.listSignals.at(-1)?.aborted).toBe(true);
+    expect(app.purgeRequests).toEqual([]);
   });
 
   it('confirms the whole unfiltered 105-item snapshot and excludes later arrivals', async () => {

@@ -2,8 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
-import { BridgeError, invalidArgument } from '../errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
+import { BridgeError } from '../errors.js';
+import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
 import { describeBatch, describeCounts, describeFolder, folderIdSchema } from './folder-list.js';
 
 const folderId = folderIdSchema;
@@ -58,7 +58,7 @@ async function deletePreview(options: ModelToolOptions, folderId: string, signal
   const { preview } = await callModelRpc(
     options,
     methods.previewFolderDelete,
-    { folderId: folderId },
+    { folderId },
     signal,
   );
   const direct = preview?.direct;
@@ -216,22 +216,14 @@ export function registerFolderManage(server: McpServer, options: ModelToolOption
       inputSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        const operation = operations.safeParse(input);
-        if (!operation.success) {
-          throw invalidArgument(
-            '请按文件夹操作填写所需参数。移入回收站须明确 recursive，永久删除须传入预览版本和命令 ID。',
-          );
-        }
+    dataTool(options, (input, signal) => {
+      const request = parseOperation(
+        operations,
+        input,
+        '请按文件夹操作填写所需参数。移入回收站须明确 recursive，永久删除须传入预览版本和命令 ID。',
+      );
 
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await manage(options, operation.data, signal) },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return manage(options, request, signal);
+    }),
   );
 }

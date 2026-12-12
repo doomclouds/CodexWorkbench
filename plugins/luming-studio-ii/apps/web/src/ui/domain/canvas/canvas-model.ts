@@ -73,15 +73,16 @@ export function selectionControls(
   }
 
   const object = selected.length === 1 ? selected[0] : undefined;
-  const single =
-    enabled && object && editableTarget(index, pending, object.object.id) ? object : undefined;
   const allEditable =
     enabled && selected.every(({ object }) => editableTarget(index, pending, object.id));
-  const pendingResize =
-    object &&
-    object.object.id === pendingResizeObjectId &&
-    editableTarget(index, pending, object.object.id);
-  const resizable = Boolean(allEditable || pendingResize);
+  const single = allEditable ? object : undefined;
+  const resizable =
+    allEditable ||
+    Boolean(
+      object &&
+      object.object.id === pendingResizeObjectId &&
+      editableTarget(index, pending, object.object.id),
+    );
   const allowResize =
     resizable && selected.every(({ object }) => registry.get(object.kind)?.capabilities.resize);
   const allowRotate =
@@ -118,24 +119,6 @@ function projectedChanges(
   return changes;
 }
 
-function hasCachedBody(
-  id: string,
-  index: SceneIndex,
-  registry: CanvasObjectRegistry,
-  payloadById: CanvasProps['payloadById'],
-) {
-  const kind = index.get(id)?.kind;
-  const payload = payloadById?.get(id);
-  if (!kind || !payload) {
-    return false;
-  }
-  if (!visitedBodyKinds.has(kind) || !registry.get(kind)?.View) {
-    return false;
-  }
-
-  return true;
-}
-
 function useVisitedBodies(
   windowed: readonly ProjectedCanvasObject[],
   index: SceneIndex,
@@ -144,7 +127,12 @@ function useVisitedBodies(
 ) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
   const cached = useCallback(
-    (id: string) => hasCachedBody(id, index, registry, payloadById),
+    (id: string) => {
+      const kind = index.get(id)?.kind;
+      return Boolean(
+        kind && payloadById?.get(id) && visitedBodyKinds.has(kind) && registry.get(kind)?.View,
+      );
+    },
     [index, registry, payloadById],
   );
   const retained = useMemo(() => [...seen].filter(cached), [seen, cached]);
@@ -239,6 +227,18 @@ function mergeWindows(
   return inLayerOrder(index, [...objects.values()]);
 }
 
+function projectObjects(
+  index: SceneIndex,
+  changes: ReadonlyMap<string, CanvasObjectChange>,
+  ids: readonly string[],
+) {
+  return ids.flatMap((id) => {
+    const projected = projectObject(index, changes, id);
+
+    return projected ? [projected] : [];
+  });
+}
+
 export function useCanvasModel(
   {
     scene,
@@ -331,12 +331,7 @@ export function useCanvasModel(
     return ids;
   }, [index, visibleBounds, windowChanges, windowed, foreground]);
   const selected = useMemo(
-    () =>
-      selection.flatMap((id) => {
-        const projected = projectObject(index, changes, id);
-
-        return projected ? [projected] : [];
-      }),
+    () => projectObjects(index, changes, selection),
     [selection, index, changes],
   );
   const painted = useMemo(() => {
@@ -359,12 +354,7 @@ export function useCanvasModel(
       ids.add(id);
     }
 
-    const additions = [...ids].flatMap((id) => {
-      const projected = projectObject(index, displayChanges, id);
-
-      return projected ? [projected] : [];
-    });
-
+    const additions = projectObjects(index, displayChanges, [...ids]);
     if (additions.length === 0) {
       return displayWindow;
     }

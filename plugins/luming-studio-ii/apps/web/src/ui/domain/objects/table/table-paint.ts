@@ -11,56 +11,25 @@ interface ThemeColor {
 
 const paper = { light: '#fffdf9', dark: '#2d2621', css: 'var(--board-float, Canvas)' };
 const ink = { light: '#2c2622', dark: '#f6eee8', css: 'var(--board-chrome-text, CanvasText)' };
-const secondary = {
-  light: '#f2ece6',
-  dark: '#342b25',
-  css: 'var(--studio-ui-canvas-paper-secondary, light-dark(#f2ece6, #342b25))',
-};
 
+function themeColor(token: string, light: string, dark: string): ThemeColor {
+  return {
+    light,
+    dark,
+    css: `var(--studio-ui-${token}, light-dark(${light}, ${dark}))`,
+  };
+}
+
+const secondary = themeColor('canvas-paper-secondary', '#f2ece6', '#342b25');
 const semanticColors = new Map<string, ThemeColor>([
   ['paper', paper],
   ['paper-2', secondary],
   ['ink', ink],
-  [
-    'muted',
-    {
-      light: '#655a53',
-      dark: '#c7b5a9',
-      css: 'var(--studio-ui-canvas-muted, light-dark(#655a53, #c7b5a9))',
-    },
-  ],
-  [
-    'accent',
-    {
-      light: '#96482f',
-      dark: '#ebaa92',
-      css: 'var(--studio-ui-accent, light-dark(#96482f, #ebaa92))',
-    },
-  ],
-  [
-    'link',
-    {
-      light: '#3f6351',
-      dark: '#a9cdb4',
-      css: 'var(--studio-ui-canvas-link, light-dark(#3f6351, #a9cdb4))',
-    },
-  ],
-  [
-    'soft',
-    {
-      light: '#655a53',
-      dark: '#c7b5a9',
-      css: 'var(--studio-ui-canvas-soft, light-dark(#655a53, #c7b5a9))',
-    },
-  ],
-  [
-    'rule',
-    {
-      light: '#c9b7a9',
-      dark: '#79675b',
-      css: 'var(--studio-ui-canvas-rule, light-dark(#c9b7a9, #79675b))',
-    },
-  ],
+  ['muted', themeColor('canvas-muted', '#655a53', '#c7b5a9')],
+  ['accent', themeColor('accent', '#96482f', '#ebaa92')],
+  ['link', themeColor('canvas-link', '#3f6351', '#a9cdb4')],
+  ['soft', themeColor('canvas-soft', '#655a53', '#c7b5a9')],
+  ['rule', themeColor('canvas-rule', '#c9b7a9', '#79675b')],
 ]);
 
 const namedColors = new Map([
@@ -78,8 +47,6 @@ const namedColors = new Map([
   ['terracotta', '#b64e2a'],
 ]);
 
-const fallbackLight = '#2c2622';
-const fallbackDark = '#f6eee8';
 const minimumContrast = 4.5;
 
 function readHex(input: string): RGBA | undefined {
@@ -88,13 +55,7 @@ function readHex(input: string): RGBA | undefined {
     return undefined;
   }
 
-  const expanded =
-    hex.length <= 4
-      ? hex
-          .split('')
-          .map((digit) => digit + digit)
-          .join('')
-      : hex;
+  const expanded = hex.length <= 4 ? hex.replace(/./gu, '$&$&') : hex;
   const channel = (offset: number) => Number.parseInt(expanded.slice(offset, offset + 2), 16);
 
   return [channel(0), channel(2), channel(4), expanded.length === 8 ? channel(6) / 255 : 1];
@@ -126,13 +87,13 @@ function readColor(input: string): RGBA | undefined {
   return rgba.every(Number.isFinite) ? rgba : undefined;
 }
 
-function composite([red, green, blue, alpha]: RGBA, backdrop: RGB): RGB {
+function composite([red, green, blue, alpha]: RGBA, backdrop: RGBA): RGB {
   const blend = (channel: number, base: number) => channel * alpha + base * (1 - alpha);
 
   return [blend(red, backdrop[0]), blend(green, backdrop[1]), blend(blue, backdrop[2])];
 }
 
-function luminance([red, green, blue]: RGB) {
+function luminance([red, green, blue]: RGB | RGBA) {
   const linear = (channel: number) => {
     const level = channel / 255;
 
@@ -146,6 +107,9 @@ function contrast(inkLevel: number, surfaceLevel: number) {
   return (Math.max(inkLevel, surfaceLevel) + 0.05) / (Math.min(inkLevel, surfaceLevel) + 0.05);
 }
 
+const lightInk = luminance(readHex(ink.light)!);
+const darkInk = luminance(readHex(ink.dark)!);
+
 function paintedInk(fill: string, currentInk: string, base: string) {
   const surface = readColor(fill);
   const backdrop = readColor(base);
@@ -154,16 +118,13 @@ function paintedInk(fill: string, currentInk: string, base: string) {
     return currentInk;
   }
 
-  const light = luminance(composite(surface, [backdrop[0], backdrop[1], backdrop[2]]));
-  const foregroundLight = luminance([foreground[0], foreground[1], foreground[2]]);
+  const light = luminance(composite(surface, backdrop));
+  const foregroundLight = luminance(foreground);
   if (contrast(foregroundLight, light) >= minimumContrast) {
     return currentInk;
   }
 
-  const lightInk = luminance([44, 38, 34]);
-  const darkInk = luminance([246, 238, 232]);
-
-  return contrast(lightInk, light) >= contrast(darkInk, light) ? fallbackLight : fallbackDark;
+  return contrast(lightInk, light) >= contrast(darkInk, light) ? ink.light : ink.dark;
 }
 
 function fixedPaint(value: string): ThemeColor {

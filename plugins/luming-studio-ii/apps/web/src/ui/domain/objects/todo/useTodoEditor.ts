@@ -97,10 +97,7 @@ export function useTodoEditor({
   const writable = editable && canCommit;
   const reconciled = !busy && canReconcile(current, pending);
   if (reconciled) {
-    setPending(undefined);
-    setDraft(undefined);
-    setError(undefined);
-    setConflicted(false);
+    clearEdit();
   }
   if (editRequest !== undefined && editRequest !== lastRequest && writable) {
     const first = current.items[0];
@@ -276,15 +273,19 @@ export function useTodoEditor({
     }
   }
 
+  function clearEdit() {
+    setPending(undefined);
+    setDraft(undefined);
+    setError(undefined);
+    setConflicted(false);
+  }
+
   function discardConflict() {
     if (!conflicted || saving.current) {
       return;
     }
 
-    setPending(undefined);
-    setDraft(undefined);
-    setError(undefined);
-    setConflicted(false);
+    clearEdit();
   }
 
   const projection = draft ? current : (pending?.preview ?? current);

@@ -306,7 +306,6 @@ function useTodoOverview(
 function TodoSession(props: TodoObjectProps) {
   const {
     value,
-    onEdit,
     expanded,
     focusedReading,
     annotationActive,
@@ -314,31 +313,15 @@ function TodoSession(props: TodoObjectProps) {
     locked = false,
     overview,
     overviewRows,
-    editRequest,
-    onEditingChange,
     onRequestExpand,
     appearance,
     renderOutsideRows,
-    onOpenSource,
-    sourceLabel,
-    sourceRequest,
-    onAnnotateContent,
-    onAnnotateItem,
-    renderItemAdornment,
   } = props;
   const [dragging, setDragging] = useState(false);
   const region = useRef<HTMLElement>(null);
   const small = useTodoOverview(region, overview, expanded);
   const { active, canSave, editable, showsEditControls, canExpand, annotating } = todoAccess(props);
-  const session = useTodoEditor({
-    value,
-    onEdit,
-    canSave,
-    editable,
-    dragging,
-    editRequest,
-    onEditingChange,
-  });
+  const session = useTodoEditor({ ...props, canSave, editable, dragging });
   const editingLayout = Boolean(session.draft || dragging);
   const inProgress = editingLayout || Boolean(session.pending);
   const compact = (overview ?? small) && !expanded && !editingLayout;
@@ -402,17 +385,12 @@ function TodoSession(props: TodoObjectProps) {
         </>
       ) : (
         <TodoRows
+          {...props}
           session={session}
           active={active}
           showsEditControls={showsEditControls}
           annotating={annotating}
           editsPaused={annotationActive}
-          onOpenSource={onOpenSource}
-          sourceLabel={sourceLabel}
-          sourceRequest={sourceRequest}
-          onAnnotateContent={onAnnotateContent}
-          onAnnotateItem={onAnnotateItem}
-          renderItemAdornment={renderItemAdornment}
           onDraggingChange={setDragging}
         />
       )}

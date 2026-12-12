@@ -74,6 +74,34 @@ export function tableRows(content: DocumentJson | undefined) {
   return content.rows.filter(isRecord).map((row) => (Array.isArray(row.cells) ? row.cells : []));
 }
 
+export function documentHeaderRows(content: DocumentJson | undefined) {
+  return isRecord(content) ? Number(content.headerRows) || 0 : 0;
+}
+
+const alignments = ['left', 'right', 'center', 'justify'] as const;
+
+export function documentAlignment(block: DocumentBlock) {
+  return alignments.find((alignment) => alignment === block.props.textAlignment);
+}
+
+const inlineColors = {
+  gray: '#62666d',
+  brown: '#825747',
+  red: '#9e303b',
+  orange: '#ac571c',
+  yellow: '#805d13',
+  green: '#22674c',
+  blue: '#31687f',
+  purple: '#634997',
+  pink: '#9b497a',
+} as const;
+
+export function documentColor(value: unknown) {
+  if (typeof value === 'string' && Object.hasOwn(inlineColors, value)) {
+    return inlineColors[value as keyof typeof inlineColors];
+  }
+}
+
 export function documentHeadingLevel(block: DocumentBlock): number {
   const level = Number(block.props.level);
 

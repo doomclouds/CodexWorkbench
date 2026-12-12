@@ -3,7 +3,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
 import { Button } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
-import { DocumentOutlineSelect, DocumentReaderTools } from './DocumentToolbar.js';
+import { documentIcons, DocumentOutlineSelect, DocumentReaderTools } from './DocumentToolbar.js';
 import { DocumentViewportHeading } from './document-presentation.js';
 import { blockText, untitledDocument } from './model.js';
 import type { useDocumentViewport } from './useDocumentViewport.js';
@@ -23,41 +23,11 @@ interface DocumentReadingLayoutProps {
   readonly children: ReactNode;
 }
 
-type DocumentFocusedReadingProps = Pick<
-  DocumentReadingLayoutProps,
-  | 'onBack'
-  | 'closingDisabled'
-  | 'viewport'
-  | 'searchField'
-  | 'heading'
-  | 'renderActions'
-  | 'children'
-  | 'comparison'
->;
-
 function headingPadding(block: DocumentBlock) {
   const { level } = block.props;
   const depth = typeof level === 'number' && Number.isInteger(level) ? level : 1;
 
   return 10 + Math.min(6, Math.max(1, depth)) * 8;
-}
-
-function DocumentBackIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m12 19-7-7 7-7M5 12h14" />
-    </svg>
-  );
 }
 
 function DocumentFocusedReading({
@@ -69,7 +39,7 @@ function DocumentFocusedReading({
   renderActions,
   comparison,
   children,
-}: DocumentFocusedReadingProps) {
+}: DocumentReadingLayoutProps) {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const outlineButton = useRef<HTMLButtonElement>(null);
   const hasHeadings = viewport.headings.length > 0;
@@ -119,7 +89,7 @@ function DocumentFocusedReading({
             <div className="studio-document-focused-back" data-canvas-presentation-exit="">
               <Button
                 label="返回画板"
-                icon={<DocumentBackIcon />}
+                icon={documentIcons.back}
                 variant="ghost"
                 disabled={closingDisabled}
                 onActivate={onBack}
@@ -166,35 +136,22 @@ function DocumentFocusedReading({
   );
 }
 
-export function DocumentReadingLayout({
-  focused,
-  onBack,
-  closingDisabled,
-  viewport,
-  searchField,
-  expanded,
-  interactive,
-  headingStyle,
-  heading,
-  renderActions,
-  comparison,
-  children,
-}: DocumentReadingLayoutProps) {
-  if (focused) {
-    return (
-      <DocumentFocusedReading
-        onBack={onBack}
-        closingDisabled={closingDisabled}
-        viewport={viewport}
-        searchField={searchField}
-        heading={heading}
-        renderActions={renderActions}
-        comparison={comparison}
-      >
-        {children}
-      </DocumentFocusedReading>
-    );
+export function DocumentReadingLayout(props: DocumentReadingLayoutProps) {
+  if (props.focused) {
+    return <DocumentFocusedReading {...props} />;
   }
+
+  const {
+    viewport,
+    searchField,
+    expanded,
+    interactive,
+    headingStyle,
+    heading,
+    renderActions,
+    comparison,
+    children,
+  } = props;
 
   return (
     <>

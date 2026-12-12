@@ -2,16 +2,15 @@ import {
   DocumentExportFormat,
   DocumentLifecycleAction,
   DocumentService,
-  type ManageDocumentRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import {
   isDocumentError,
   maxDocumentBytes,
   type DocumentApplication,
-  type DocumentChange,
   type DocumentFormat,
 } from '../../modules/documents/application/index.js';
 import { HttpRequestError } from './request.js';
+import { readEntryChange } from './work-entry.js';
 import { asyncUnaryRoute, unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
 
 const methods = DocumentService.method;
@@ -52,39 +51,6 @@ function reply<T>(work: () => T): T {
   } catch (error) {
     return handleError(error);
   }
-}
-
-const lifecycle = new Map<DocumentLifecycleAction, 'trash' | 'restore' | 'purge'>([
-  [DocumentLifecycleAction.TRASH, 'trash'],
-  [DocumentLifecycleAction.RESTORE, 'restore'],
-  [DocumentLifecycleAction.PURGE, 'purge'],
-]);
-
-function decodeDocumentChange(operation: ManageDocumentRequest['operation']): DocumentChange {
-  switch (operation.case) {
-    case 'title':
-      return { kind: 'title', title: operation.value };
-    case 'pinned':
-      return { kind: 'pinned', pinned: operation.value };
-    case 'move':
-      return {
-        kind: 'move',
-        folderId: operation.value.folderId,
-        projectId: operation.value.projectId,
-      };
-    case 'lifecycle': {
-      const kind = lifecycle.get(operation.value);
-      if (kind) {
-        return { kind };
-      }
-
-      break;
-    }
-    case undefined:
-      break;
-  }
-
-  throw new HttpRequestError(400, '请选择有效的文档操作。');
 }
 
 const formats = new Map<DocumentExportFormat, DocumentFormat>([
@@ -133,7 +99,11 @@ export function createDocumentRoutes(application: DocumentApplication): RouteEnt
     unaryRoute(
       methods.manageDocument,
       (actor, { documentId, commandId, expectedEntryVersion, operation }) => {
-        const change = decodeDocumentChange(operation);
+        const change = readEntryChange(
+          operation,
+          DocumentLifecycleAction,
+          '请选择有效的文档操作。',
+        );
         const entry = reply(() =>
           application.manage(
             documentOwner(actor),

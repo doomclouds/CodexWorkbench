@@ -15906,10 +15906,10 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id5 = "", normalize) {
+    function getFullPath(resolver, id3 = "", normalize) {
       if (normalize !== false)
-        id5 = normalizeId(id5);
-      const p = resolver.parse(id5);
+        id3 = normalizeId(id3);
+      const p = resolver.parse(id3);
       return _getFullPath(resolver, p);
     }
     exports.getFullPath = getFullPath;
@@ -15919,13 +15919,13 @@ var require_resolve = __commonJS({
     }
     exports._getFullPath = _getFullPath;
     var TRAILING_SLASH_HASH = /#\/?$/;
-    function normalizeId(id5) {
-      return id5 ? id5.replace(TRAILING_SLASH_HASH, "") : "";
+    function normalizeId(id3) {
+      return id3 ? id3.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id5) {
-      id5 = normalizeId(id5);
-      return resolver.resolve(baseId, id5);
+    function resolveUrl(resolver, baseId, id3) {
+      id3 = normalizeId(id3);
+      return resolver.resolve(baseId, id3);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -16695,8 +16695,8 @@ var require_compile = __commonJS({
       if (Object.keys(root2.schema).length > 0 && refPath === baseId) {
         return getJsonPointer.call(this, p, root2);
       }
-      const id5 = (0, resolve_1.normalizeId)(refPath);
-      const schOrRef = this.refs[id5] || this.schemas[id5];
+      const id3 = (0, resolve_1.normalizeId)(refPath);
+      const schOrRef = this.refs[id3] || this.schemas[id3];
       if (typeof schOrRef == "string") {
         const sch = resolveSchema.call(this, root2, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
@@ -16707,7 +16707,7 @@ var require_compile = __commonJS({
         return;
       if (!schOrRef.validate)
         compileSchema.call(this, schOrRef);
-      if (id5 === (0, resolve_1.normalizeId)(ref)) {
+      if (id3 === (0, resolve_1.normalizeId)(ref)) {
         const { schema } = schOrRef;
         const { schemaId } = this.opts;
         const schId = schema[schemaId];
@@ -18190,15 +18190,15 @@ var require_core = __commonJS({
             this.addSchema(sch, void 0, _meta, _validateSchema);
           return this;
         }
-        let id5;
+        let id3;
         if (typeof schema === "object") {
           const { schemaId } = this.opts;
-          id5 = schema[schemaId];
-          if (id5 !== void 0 && typeof id5 != "string") {
+          id3 = schema[schemaId];
+          if (id3 !== void 0 && typeof id3 != "string") {
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id5);
+        key = (0, resolve_1.normalizeId)(key || id3);
         this._checkUnique(key);
         this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
         return this;
@@ -18277,11 +18277,11 @@ var require_core = __commonJS({
           case "object": {
             const cacheKey = schemaKeyRef;
             this._cache.delete(cacheKey);
-            let id5 = schemaKeyRef[this.opts.schemaId];
-            if (id5) {
-              id5 = (0, resolve_1.normalizeId)(id5);
-              delete this.schemas[id5];
-              delete this.refs[id5];
+            let id3 = schemaKeyRef[this.opts.schemaId];
+            if (id3) {
+              id3 = (0, resolve_1.normalizeId)(id3);
+              delete this.schemas[id3];
+              delete this.refs[id3];
             }
             return this;
           }
@@ -18388,10 +18388,10 @@ var require_core = __commonJS({
         }
       }
       _addSchema(schema, meta3, baseId, validateSchema = this.opts.validateSchema, addSchema = this.opts.addUsedSchema) {
-        let id5;
+        let id3;
         const { schemaId } = this.opts;
         if (typeof schema == "object") {
-          id5 = schema[schemaId];
+          id3 = schema[schemaId];
         } else {
           if (this.opts.jtd)
             throw new Error("schema must be object");
@@ -18401,7 +18401,7 @@ var require_core = __commonJS({
         let sch = this._cache.get(schema);
         if (sch !== void 0)
           return sch;
-        baseId = (0, resolve_1.normalizeId)(id5 || baseId);
+        baseId = (0, resolve_1.normalizeId)(id3 || baseId);
         const localRefs = resolve_1.getSchemaRefs.call(this, schema, baseId);
         sch = new compile_1.SchemaEnv({ schema, schemaId, meta: meta3, baseId, localRefs });
         this._cache.set(sch.schema, sch);
@@ -18414,9 +18414,9 @@ var require_core = __commonJS({
           this.validateSchema(schema, true);
         return sch;
       }
-      _checkUnique(id5) {
-        if (this.schemas[id5] || this.refs[id5]) {
-          throw new Error(`schema with key or id "${id5}" already exists`);
+      _checkUnique(id3) {
+        if (this.schemas[id3] || this.refs[id3]) {
+          throw new Error(`schema with key or id "${id3}" already exists`);
         }
       }
       _compileSchemaEnv(sch) {
@@ -22531,8 +22531,8 @@ function circle(cx, cy, r, fill) {
 function rect(x, y, width, height, fill, rx = 1) {
   return { kind: "rect", x, y, width, height, rx, fill };
 }
-function sticker(id5, label, keywords, ...graphics) {
-  return { id: id5, label, keywords, graphics };
+function sticker(id3, label, keywords, ...graphics) {
+  return { id: id3, label, keywords, graphics };
 }
 var definitions = [
   sticker(
@@ -22832,8 +22832,8 @@ var definitions = [
 ];
 var byId = new Map(definitions.map((definition) => [definition.id, definition]));
 var stickerCatalog = definitions.map(
-  ({ id: id5, label, keywords }) => ({
-    id: id5,
+  ({ id: id3, label, keywords }) => ({
+    id: id3,
     label,
     keywords
   })
@@ -23743,8 +23743,8 @@ function varint32read() {
 var protoInt64 = /* @__PURE__ */ makeInt64Support();
 function makeInt64Support() {
   const dv = new DataView(new ArrayBuffer(8));
-  const ok2 = typeof BigInt === "function" && typeof dv.getBigInt64 === "function" && typeof dv.getBigUint64 === "function" && typeof dv.setBigInt64 === "function" && typeof dv.setBigUint64 === "function" && (!!globalThis.Deno || !!globalThis.Bun || typeof process != "object" || typeof process.env != "object" || process.env.BUF_BIGINT_DISABLE !== "1");
-  if (ok2) {
+  const ok = typeof BigInt === "function" && typeof dv.getBigInt64 === "function" && typeof dv.getBigUint64 === "function" && typeof dv.setBigInt64 === "function" && typeof dv.setBigUint64 === "function" && (!!globalThis.Deno || !!globalThis.Bun || typeof process != "object" || typeof process.env != "object" || process.env.BUF_BIGINT_DISABLE !== "1");
+  if (ok) {
     const MIN = BigInt("-9223372036854775808");
     const MAX = BigInt("9223372036854775807");
     const UMIN = BigInt("0");
@@ -29570,8 +29570,6 @@ var joinPath = path2(joinBoardInvitation);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/document_service_pb.js
 var file_luming_studio_v1_document_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2RvY3VtZW50X3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEihAEKEERvY3VtZW50U25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dEb2N1bWVudFN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARITCgtibG9ja3NfanNvbhgDIAEoCUILCglfcmV2aXNpb24i7QEKFUNyZWF0ZURvY3VtZW50UmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhgKC2Jsb2Nrc19qc29uGAYgASgJSAKIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZEIOCgxfYmxvY2tzX2pzb24iTgoWQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRI0Cghkb2N1bWVudBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRTbmFwc2hvdCJOChNSZWFkRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkwKFFJlYWREb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IosBChVVcGRhdGVEb2N1bWVudFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgAiAEBEhMKC2Jsb2Nrc19qc29uGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJOChZVcGRhdGVEb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IlwKDE1vdmVEb2N1bWVudBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKgAgoVTWFuYWdlRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZURvY3VtZW50SAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VEb2N1bWVudFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRTdW1tYXJ5IngKHExpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24iiAEKFUV4cG9ydERvY3VtZW50UmVxdWVzdBITCgtkb2N1bWVudF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEjYKBmZvcm1hdBgDIAEoDjImLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRFeHBvcnRGb3JtYXRCCwoJX3JldmlzaW9uIlEKFkV4cG9ydERvY3VtZW50UmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIUCgxjb250ZW50X3R5cGUYAyABKAkqtQEKF0RvY3VtZW50TGlmZWN5Y2xlQWN0aW9uEikKJURPQ1VNRU5UX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9ET0NVTUVOVF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJQohRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISIwofRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADKqUBChREb2N1bWVudEV4cG9ydEZvcm1hdBImCiJET0NVTUVOVF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHwobRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9ET0NYEAESIwofRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9NQVJLRE9XThACEh8KG0RPQ1VNRU5UX0VYUE9SVF9GT1JNQVRfSFRNTBADMv4ECg9Eb2N1bWVudFNlcnZpY2USYwoOQ3JlYXRlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRJdCgxSZWFkRG9jdW1lbnQSJS5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlc3BvbnNlEmMKDlVwZGF0ZURvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5VcGRhdGVEb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZURvY3VtZW50UmVzcG9uc2USYwoOTWFuYWdlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlRG9jdW1lbnRSZXNwb25zZRJ4ChVMaXN0RG9jdW1lbnRSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEmMKDkV4cG9ydERvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5FeHBvcnREb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydERvY3VtZW50UmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_board_catalog_service]);
-var DocumentLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 0);
-var DocumentLifecycleAction = /* @__PURE__ */ tsEnum(DocumentLifecycleActionSchema);
 var DocumentExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 1);
 var DocumentExportFormat = /* @__PURE__ */ tsEnum(DocumentExportFormatSchema);
 var DocumentService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_document_service, 0);
@@ -29709,14 +29707,14 @@ function parseSource(input2) {
       throw new Error("Invalid document reference source kind");
   }
 }
-function parseHeading(id5, value) {
+function parseHeading(id3, value) {
   const level = value.level;
   if (level !== 1 && level !== 2 && level !== 3) {
     throw new Error("Invalid document heading level");
   }
-  return { id: id5, kind: "heading", level, text: stringValue(value.text, "heading text") };
+  return { id: id3, kind: "heading", level, text: stringValue(value.text, "heading text") };
 }
-function parseTable(id5, value) {
+function parseTable(id3, value) {
   const headers = items(value.headers, "table headers").map((cell) => stringValue(cell, "table header"));
   const rows = items(value.rows, "table rows").map(
     (row) => items(row, "table row").map((cell) => stringValue(cell, "table cell"))
@@ -29724,14 +29722,14 @@ function parseTable(id5, value) {
   if (!headers.length || rows.some((row) => row.length !== headers.length)) {
     throw new Error("Document table data must match its columns");
   }
-  return { id: id5, kind: "table", headers, rows };
+  return { id: id3, kind: "table", headers, rows };
 }
-function parseFigure(id5, value) {
+function parseFigure(id3, value) {
   const svg = stringValue(value.svg, "figure SVG");
   if (!readSafeSvgImage(encoder5.encode(svg))) {
     throw new Error("Invalid document SVG figure");
   }
-  return { id: id5, kind: "figure", svg, caption: stringValue(value.caption, "figure caption") };
+  return { id: id3, kind: "figure", svg, caption: stringValue(value.caption, "figure caption") };
 }
 function decodeDocumentImage(image) {
   if (image.base64.length > maxDocumentImageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(image.base64)) {
@@ -29748,13 +29746,13 @@ function decodeDocumentImage(image) {
   }
   return { data, ...raster.size };
 }
-function parseImage(id5, value) {
+function parseImage(id3, value) {
   const mimeType = value.mimeType;
   if (mimeType !== "image/png" && mimeType !== "image/jpeg") {
     throw new Error("Invalid document image format");
   }
   const image = {
-    id: id5,
+    id: id3,
     kind: "image",
     mimeType,
     caption: stringValue(value.caption, "image caption"),
@@ -29763,10 +29761,10 @@ function parseImage(id5, value) {
   decodeDocumentImage(image);
   return image;
 }
-function parseTask(id5, value) {
+function parseTask(id3, value) {
   const relatedBlockIds = value.relatedBlockIds;
   return {
-    id: id5,
+    id: id3,
     kind: "task",
     title: stringValue(value.title, "task title"),
     markdown: stringValue(value.markdown, "task Markdown"),
@@ -29775,22 +29773,22 @@ function parseTask(id5, value) {
 }
 function parseBlock(input2) {
   const value = fields(input2, "block");
-  const id5 = identifier(value.id);
+  const id3 = identifier(value.id);
   switch (value.kind) {
     case "heading":
-      return parseHeading(id5, value);
+      return parseHeading(id3, value);
     case "text":
-      return { id: id5, kind: value.kind, markdown: stringValue(value.markdown, "Markdown") };
+      return { id: id3, kind: value.kind, markdown: stringValue(value.markdown, "Markdown") };
     case "table":
-      return parseTable(id5, value);
+      return parseTable(id3, value);
     case "figure":
-      return parseFigure(id5, value);
+      return parseFigure(id3, value);
     case "image":
-      return parseImage(id5, value);
+      return parseImage(id3, value);
     case "reference":
-      return { id: id5, kind: value.kind, label: stringValue(value.label, "reference label"), source: parseSource(value.source) };
+      return { id: id3, kind: value.kind, label: stringValue(value.label, "reference label"), source: parseSource(value.source) };
     case "task":
-      return parseTask(id5, value);
+      return parseTask(id3, value);
     default:
       throw new Error("Invalid document block kind");
   }
@@ -29808,7 +29806,7 @@ function validateBlockLinks(blocks) {
     if (relatedIds.size !== block.relatedBlockIds.length || relatedIds.has(block.id)) {
       throw new Error(`Invalid related block identifiers for task ${block.id}`);
     }
-    if (block.relatedBlockIds.some((id5) => !blockIds.has(id5))) {
+    if (block.relatedBlockIds.some((id3) => !blockIds.has(id3))) {
       throw new Error(`Missing related block for task ${block.id}`);
     }
   }
@@ -29821,18 +29819,18 @@ function parseDocumentContent(input2) {
 }
 var DocumentSelectionError = class extends Error {
 };
-function blockIndex(blocks, id5) {
-  const index = blocks.findIndex((block) => block.id === id5);
+function blockIndex(blocks, id3) {
+  const index = blocks.findIndex((block) => block.id === id3);
   if (index < 0) {
-    throw new DocumentSelectionError(`Document block ${id5} was not found`);
+    throw new DocumentSelectionError(`Document block ${id3} was not found`);
   }
   return index;
 }
-function sectionBlocks(blocks, id5) {
-  const index = blockIndex(blocks, id5);
+function sectionBlocks(blocks, id3) {
+  const index = blockIndex(blocks, id3);
   const heading = blocks[index];
   if (heading?.kind !== "heading") {
-    throw new DocumentSelectionError(`Document block ${id5} is not a heading`);
+    throw new DocumentSelectionError(`Document block ${id3} is not a heading`);
   }
   const nextHeading = blocks.findIndex(
     (block, position3) => position3 > index && block.kind === "heading" && block.level <= heading.level
@@ -29980,11 +29978,6 @@ var methods = DocumentService.method;
 var documentCreatePath = "/" + DocumentService.typeName + "/" + methods.createDocument.name;
 var documentUpdatePath = "/" + DocumentService.typeName + "/" + methods.updateDocument.name;
 var documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
-var lifecycle = /* @__PURE__ */ new Map([
-  [DocumentLifecycleAction.TRASH, "trash"],
-  [DocumentLifecycleAction.RESTORE, "restore"],
-  [DocumentLifecycleAction.PURGE, "purge"]
-]);
 var formats = /* @__PURE__ */ new Map([
   [DocumentExportFormat.DOCX, "docx"],
   [DocumentExportFormat.MARKDOWN, "markdown"],
@@ -30149,14 +30142,14 @@ function responseFailure(status) {
   }
   return refusal("INVALID_ARGUMENT", "\u5EFA\u8BAE\u4E0E\u5F53\u524D\u51BB\u7ED3\u6765\u6E90\u6216\u652F\u6301\u7684\u64CD\u4F5C\u4E0D\u5339\u914D\u3002");
 }
-function modelOption(option2) {
-  const { optionId, label, description, edit, operations: operations7 } = option2;
+function modelOption(option) {
+  const { optionId, label, description, edit, operations: operations5 } = option;
   const metadata2 = { optionId, label, ...description === void 0 ? {} : { description } };
-  if (edit && operations7 === void 0) {
+  if (edit && operations5 === void 0) {
     return { ...metadata2, ...edit };
   }
-  if (!edit && operations7?.length && operations7.length <= 60) {
-    return { ...metadata2, operations: operations7.map((item) => ({ ...item })) };
+  if (!edit && operations5?.length && operations5.length <= 60) {
+    return { ...metadata2, operations: operations5.map((item) => ({ ...item })) };
   }
   throw new TypeError("A model suggestion option requires one edit or a bounded list of edits.");
 }
@@ -30994,8 +30987,8 @@ var ZodType = class {
   promise() {
     return ZodPromise.create(this, this._def);
   }
-  or(option2) {
-    return ZodUnion.create([this, option2], this._def);
+  or(option) {
+    return ZodUnion.create([this, option], this._def);
   }
   and(incoming) {
     return ZodIntersection.create(this, incoming, this._def);
@@ -32845,7 +32838,7 @@ var ZodUnion = class extends ZodType {
       return INVALID;
     }
     if (ctx.common.async) {
-      return Promise.all(options.map(async (option2) => {
+      return Promise.all(options.map(async (option) => {
         const childCtx = {
           ...ctx,
           common: {
@@ -32855,7 +32848,7 @@ var ZodUnion = class extends ZodType {
           parent: null
         };
         return {
-          result: await option2._parseAsync({
+          result: await option._parseAsync({
             data: ctx.data,
             path: ctx.path,
             parent: childCtx
@@ -32866,7 +32859,7 @@ var ZodUnion = class extends ZodType {
     } else {
       let dirty = void 0;
       const issues = [];
-      for (const option2 of options) {
+      for (const option of options) {
         const childCtx = {
           ...ctx,
           common: {
@@ -32875,7 +32868,7 @@ var ZodUnion = class extends ZodType {
           },
           parent: null
         };
-        const result = option2._parseSync({
+        const result = option._parseSync({
           data: ctx.data,
           path: ctx.path,
           parent: childCtx
@@ -32956,8 +32949,8 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
     }
     const discriminator = this.discriminator;
     const discriminatorValue = ctx.data[discriminator];
-    const option2 = this.optionsMap.get(discriminatorValue);
-    if (!option2) {
+    const option = this.optionsMap.get(discriminatorValue);
+    if (!option) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_union_discriminator,
         options: Array.from(this.optionsMap.keys()),
@@ -32966,13 +32959,13 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
       return INVALID;
     }
     if (ctx.common.async) {
-      return option2._parseAsync({
+      return option._parseAsync({
         data: ctx.data,
         path: ctx.path,
         parent: ctx
       });
     } else {
-      return option2._parseSync({
+      return option._parseSync({
         data: ctx.data,
         path: ctx.path,
         parent: ctx
@@ -37470,15 +37463,15 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     const syms = normalized3.symbolKeys;
     const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
-    const prefixStr = (id5, k) => `
-          let ${id5}_ab = false;
-          for (let i = 0; i < ${id5}.issues.length; i++) {
-            const iss = ${id5}.issues[i];
+    const prefixStr = (id3, k) => `
+          let ${id3}_ab = false;
+          for (let i = 0; i < ${id3}.issues.length; i++) {
+            const iss = ${id3}.issues[i];
             iss.path = iss.path ? [${k}, ...iss.path] : [${k}];
             payload.issues.push(iss);
-            if (iss.continue !== true) ${id5}_ab = true;
+            if (iss.continue !== true) ${id3}_ab = true;
           }
-          if (${id5}_ab && ctx && ctx.abortEarly) {
+          if (${id3}_ab && ctx && ctx.abortEarly) {
             payload.value = newResult;
             return payload;
           }`;
@@ -37492,34 +37485,34 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     for (const key of normalized3.allKeys) {
       if (key === "__proto__")
         continue;
-      const id5 = ids[key];
+      const id3 = ids[key];
       const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
       const isPresent = `${k} in input`;
       const schema = shape[key];
       const optin = schema?._zod?.optin;
       const isOptionalIn = optin !== void 0;
       const isOptionalOut = schema?._zod?.optout === "optional";
-      doc.write(`const ${id5} = ${parseStr(k)};`);
+      doc.write(`const ${id3} = ${parseStr(k)};`);
       if (isOptionalIn && isOptionalOut) {
-        const assign = optin === "optional" ? `${id5}_present` : `${id5}.value !== undefined || ${id5}_present`;
+        const assign = optin === "optional" ? `${id3}_present` : `${id3}.value !== undefined || ${id3}_present`;
         doc.write(`
-        const ${id5}_present = ${isPresent};
-        if (!${id5}.issues.length || ${id5}_present) {
-          if (${id5}.issues.length) {${prefixStr(id5, k)}
+        const ${id3}_present = ${isPresent};
+        if (!${id3}.issues.length || ${id3}_present) {
+          if (${id3}.issues.length) {${prefixStr(id3, k)}
           }
 
           if (${assign}) {
-            newResult[${k}] = ${id5}.value;
+            newResult[${k}] = ${id3}.value;
           }
         }
 
       `);
       } else if (!isOptionalIn) {
         doc.write(`
-        const ${id5}_present = ${isPresent};
-        if (${id5}.issues.length) {${prefixStr(id5, k)}
+        const ${id3}_present = ${isPresent};
+        if (${id3}.issues.length) {${prefixStr(id3, k)}
         }
-        if (!${id5}_present && !${id5}.issues.length) {
+        if (!${id3}_present && !${id3}.issues.length) {
           payload.issues.push({
             code: "invalid_type",
             expected: "nonoptional",
@@ -37532,22 +37525,22 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
           }
         }
 
-        if (${id5}_present) {
-          newResult[${k}] = ${id5}.value;
+        if (${id3}_present) {
+          newResult[${k}] = ${id3}.value;
         }
 
       `);
       } else {
         doc.write(`
-        if (${id5}.issues.length) {${prefixStr(id5, k)}
+        if (${id3}.issues.length) {${prefixStr(id3, k)}
         }
       `);
         if (optin === "defaulted") {
-          doc.write(`newResult[${k}] = ${id5}.value;`);
+          doc.write(`newResult[${k}] = ${id3}.value;`);
         } else {
           doc.write(`
-        if (${id5}.value !== undefined || ${isPresent}) {
-          newResult[${k}] = ${id5}.value;
+        if (${id3}.value !== undefined || ${isPresent}) {
+          newResult[${k}] = ${id3}.value;
         }
       `);
         }
@@ -37613,7 +37606,7 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   defineLazyInternal(inst, "optout", (zod) => zod.def.options.some((o) => o._zod.optout === "optional") ? "optional" : void 0);
   defineLazyInternal(inst, "values", (zod) => {
     if (zod.def.options.every((o) => o._zod.values)) {
-      return new Set(zod.def.options.flatMap((option2) => Array.from(option2._zod.values)));
+      return new Set(zod.def.options.flatMap((option) => Array.from(option._zod.values)));
     }
     return void 0;
   });
@@ -37631,8 +37624,8 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
     }
     let async = false;
     const results = [];
-    for (const option2 of def.options) {
-      const result = option2._zod.run({
+    for (const option of def.options) {
+      const result = option._zod.run({
         value: payload.value,
         issues: []
       }, ctx);
@@ -37691,8 +37684,8 @@ var $ZodXor = /* @__PURE__ */ $constructor("$ZodXor", (inst, def) => {
     }
     let async = false;
     const results = [];
-    for (const option2 of def.options) {
-      const result = option2._zod.run({
+    for (const option of def.options) {
+      const result = option._zod.run({
         value: payload.value,
         issues: []
       }, ctx);
@@ -37717,24 +37710,24 @@ function getDiscriminatedOption(union2, value) {
     map2 = discriminatorMap(internals.def);
     internals.bag.optionsMap = map2;
   }
-  const option2 = map2.get(value);
-  if (option2 === null)
+  const option = map2.get(value);
+  if (option === null)
     throw new Error(`Ambiguous discriminator value "${String(value)}"`);
-  return option2;
+  return option;
 }
 function discriminatorMap(def) {
   const map2 = /* @__PURE__ */ new Map();
-  for (const option2 of def.options) {
-    const values = option2._zod.propValues?.[def.discriminator];
+  for (const option of def.options) {
+    const values = option._zod.propValues?.[def.discriminator];
     if (!values || values.size === 0)
-      throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option2)}"`);
+      throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option)}"`);
     for (const value of values) {
       if (map2.has(value)) {
         if (value !== void 0)
           throw new Error(`Duplicate discriminator value "${String(value)}"`);
         map2.set(value, null);
       } else {
-        map2.set(value, option2);
+        map2.set(value, option);
       }
     }
   }
@@ -37747,10 +37740,10 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
   defineLazyInternal(inst, "propValues", (zod) => {
     const propValues = {};
     let undefinedCount = 0;
-    for (const option2 of zod.def.options) {
-      const pv = option2._zod.propValues;
+    for (const option of zod.def.options) {
+      const pv = option._zod.propValues;
       if (!pv || Object.keys(pv).length === 0)
-        throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option2)}"`);
+        throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option)}"`);
       if (pv[zod.def.discriminator]?.has(void 0))
         undefinedCount++;
       for (const [k, v] of Object.entries(pv)) {
@@ -37766,8 +37759,8 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
-  def.options.forEach((option2, i) => {
-    const propShape = rawShape(option2._zod.def);
+  def.options.forEach((option, i) => {
+    const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
       throw new Error(`Invalid discriminated union option at index "${i}"`);
     }
@@ -48078,8 +48071,8 @@ function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
   doc.write(`let ${outputVar};`);
   let firstBranch = true;
   const claimed = /* @__PURE__ */ new Set();
-  for (const option2 of def.options) {
-    const values = option2._zod.propValues?.[def.discriminator];
+  for (const option of def.options) {
+    const values = option._zod.propValues?.[def.discriminator];
     if (!values || values.size === 0) {
       throw new ZodCompileUnsupportedError("discriminated union option without static discriminator values");
     }
@@ -48093,7 +48086,7 @@ function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
     const prefix = firstBranch ? "if" : "else if";
     doc.write(`${prefix} (${conditions.join(" || ")}) {`);
     doc.indented((d) => {
-      const branchOutput = generateCheck(d, ctx, option2, accessor);
+      const branchOutput = generateCheck(d, ctx, option, accessor);
       d.write(`${outputVar} = ${branchOutput};`);
     });
     doc.write(`}`);
@@ -49575,26 +49568,26 @@ function extractDefs(ctx, schema) {
     return;
   const idToSchema = /* @__PURE__ */ new Map();
   for (const entry of ctx.seen.entries()) {
-    const id5 = ctx.metadataRegistry.get(entry[0])?.id;
-    if (id5) {
-      const existing = idToSchema.get(id5);
+    const id3 = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id3) {
+      const existing = idToSchema.get(id3);
       if (existing && existing !== entry[0]) {
-        throw new Error(`Duplicate schema id "${id5}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
+        throw new Error(`Duplicate schema id "${id3}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
       }
-      idToSchema.set(id5, entry[0]);
+      idToSchema.set(id3, entry[0]);
     }
   }
   const makeURI = (entry) => {
     const defsSegment = ctx.target === "draft-2020-12" ? "$defs" : "definitions";
     if (ctx.external) {
       const externalId = ctx.external.registry.get(entry[0])?.id;
-      const uriGenerator = ctx.external.uri ?? ((id6) => id6);
+      const uriGenerator = ctx.external.uri ?? ((id4) => id4);
       if (externalId) {
         return { ref: uriGenerator(externalId) };
       }
-      const id5 = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
-      entry[1].defId = id5;
-      return { defId: id5, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id5)}` };
+      const id3 = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
+      entry[1].defId = id3;
+      return { defId: id3, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id3)}` };
     }
     const uriPrefix = `#`;
     const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
@@ -49642,8 +49635,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         continue;
       }
     }
-    const id5 = ctx.metadataRegistry.get(entry[0])?.id;
-    if (id5) {
+    const id3 = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id3) {
       extractToDef(entry);
       continue;
     }
@@ -49665,14 +49658,14 @@ function compactTypeUnion(schema) {
   if (!Array.isArray(options) || options.length === 0 || schema.type !== void 0)
     return;
   const types = [];
-  for (const option2 of options) {
-    if (!option2 || typeof option2 !== "object")
+  for (const option of options) {
+    if (!option || typeof option !== "object")
       return;
-    compactTypeUnion(option2);
-    const keys = Object.keys(option2);
+    compactTypeUnion(option);
+    const keys = Object.keys(option);
     if (keys.length !== 1 || keys[0] !== "type")
       return;
-    const type = option2.type;
+    const type = option.type;
     for (const member of Array.isArray(type) ? type : [type]) {
       if (typeof member !== "string")
         return;
@@ -49876,10 +49869,10 @@ function finalize(ctx, schema) {
   } else {
   }
   if (ctx.external?.uri) {
-    const id5 = ctx.external.registry.get(schema)?.id;
-    if (!id5)
+    const id3 = ctx.external.registry.get(schema)?.id;
+    if (!id3)
       throw new Error("Schema is missing an `id` property");
-    result.$id = ctx.external.uri(id5);
+    result.$id = ctx.external.uri(id3);
   }
   assignProps(result, root2.defId ? root2.schema : root2.def ?? root2.schema);
   const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
@@ -49962,8 +49955,8 @@ function isTransforming(_schema, _ctx) {
     return false;
   }
   if (def.type === "union") {
-    for (const option2 of def.options) {
-      if (isTransforming(option2, ctx))
+    for (const option of def.options) {
+      if (isTransforming(option, ctx))
         return true;
     }
     return false;
@@ -50485,7 +50478,7 @@ function stringifyKeyNames(bySchema, json2, visited) {
   const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
     return json2;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format: format2, id: id5, ...rest } = json2;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format: format2, id: id3, ...rest } = json2;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -58053,7 +58046,7 @@ var ExperimentalServerTasks = class {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id5) => toolResultIds.has(id5))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id3) => toolResultIds.has(id3))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -58478,7 +58471,7 @@ var Server = class extends Protocol {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id5) => toolResultIds.has(id5))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id3) => toolResultIds.has(id3))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -59496,12 +59489,12 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name3, title4, description, inputSchema8, outputSchema, annotations, execution, _meta, handler) {
+  _createRegisteredTool(name3, title4, description, inputSchema6, outputSchema, annotations, execution, _meta, handler) {
     validateAndWarnToolName(name3);
     const registeredTool = {
       title: title4,
       description,
-      inputSchema: getZodSchemaObject(inputSchema8),
+      inputSchema: getZodSchemaObject(inputSchema6),
       outputSchema: getZodSchemaObject(outputSchema),
       annotations,
       execution,
@@ -59552,7 +59545,7 @@ var McpServer = class {
       throw new Error(`Tool ${name3} is already registered`);
     }
     let description;
-    let inputSchema8;
+    let inputSchema6;
     let outputSchema;
     let annotations;
     if (typeof rest[0] === "string") {
@@ -59561,7 +59554,7 @@ var McpServer = class {
     if (rest.length > 1) {
       const firstArg = rest[0];
       if (isZodRawShapeCompat(firstArg)) {
-        inputSchema8 = rest.shift();
+        inputSchema6 = rest.shift();
         if (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null && !isZodRawShapeCompat(rest[0])) {
           annotations = rest.shift();
         }
@@ -59573,7 +59566,7 @@ var McpServer = class {
       }
     }
     const callback = rest[0];
-    return this._createRegisteredTool(name3, void 0, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
+    return this._createRegisteredTool(name3, void 0, description, inputSchema6, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
   }
   /**
    * Registers a tool with a config object and callback.
@@ -59582,8 +59575,8 @@ var McpServer = class {
     if (this._registeredTools[name3]) {
       throw new Error(`Tool ${name3} is already registered`);
     }
-    const { title: title4, description, inputSchema: inputSchema8, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name3, title4, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title: title4, description, inputSchema: inputSchema6, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name3, title4, description, inputSchema6, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
   prompt(name3, ...rest) {
     if (this._registeredPrompts[name3]) {
@@ -59876,6 +59869,13 @@ var BridgeError = class extends Error {
   }
   code;
 };
+var ArtifactReadFailure = class extends Error {
+  constructor(code, message, options) {
+    super(message, options);
+    this.code = code;
+  }
+  code;
+};
 function invalidArgument(message) {
   return new BridgeError("INVALID_ARGUMENT", message);
 }
@@ -59892,10 +59892,10 @@ var boardId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var identifier2 = external_exports.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
 var coordinates = external_exports.number().min(-coordinateLimit).max(coordinateLimit);
 var length = external_exports.number().positive().max(coordinateLimit);
-var objectIds = external_exports.array(identifier2).max(32);
+var objectIds2 = external_exports.array(identifier2).max(32);
 var bounds = external_exports.strictObject({ x: coordinates, y: coordinates, width: length, height: length });
 var scope = external_exports.union([
-  external_exports.strictObject({ objectIds: objectIds.min(1) }),
+  external_exports.strictObject({ objectIds: objectIds2.min(1) }),
   external_exports.strictObject({ bounds })
 ]);
 var phase = external_exports.enum(["preparing", "writing", "verifying"]);
@@ -59905,7 +59905,7 @@ var begin = {
   label: external_exports.string().trim().min(1).max(80).optional(),
   previousGeneration: identifier2.optional()
 };
-var update = { generation: identifier2, phase, activeObjectIds: objectIds };
+var update = { generation: identifier2, phase, activeObjectIds: objectIds2 };
 var operations = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ ...task, action: external_exports.literal("begin"), ...begin }),
   external_exports.strictObject({ ...task, action: external_exports.literal("update"), ...update }),
@@ -59921,7 +59921,7 @@ var inputSchema = external_exports.strictObject({
   previousGeneration: begin.previousGeneration.describe("\u540C\u4E00\u4EFB\u52A1\u91CD\u5F00\u65F6\u643A\u5E26\u4E0A\u4E00\u4EE3"),
   generation: identifier2.optional().describe("\u4EC5 update \u548C end \u4F7F\u7528\uFF0C\u4E14\u5FC5\u987B\u643A\u5E26\u5F53\u524D\u5DE5\u4F5C\u533A\u4EE3\u6B21"),
   phase: phase.optional().describe("update \u5FC5\u586B\u3002\u51C6\u5907\u3001\u5904\u7406\u6216\u9A8C\u8BC1\u9636\u6BB5"),
-  activeObjectIds: objectIds.optional().describe("update \u5FC5\u586B\u3002\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u6B63\u5728\u5904\u7406\u7684\u5BF9\u8C61\uFF0C\u53EF\u4E3A\u7A7A")
+  activeObjectIds: objectIds2.optional().describe("update \u5FC5\u586B\u3002\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u6B63\u5728\u5904\u7406\u7684\u5BF9\u8C61\uFF0C\u53EF\u4E3A\u7A7A")
 });
 var wirePhases = {
   preparing: AgentActivityPhase.PREPARING,
@@ -60143,12 +60143,12 @@ function registerAgentActivity(server2, options) {
       return;
     }
     joined = true;
-    const id5 = allocateId();
-    const started = publishRead(boardId3, id5, true);
+    const id3 = allocateId();
+    const started = publishRead(boardId3, id3, true);
     return () => {
       started.then(async (accepted) => {
         if (accepted) {
-          await publishRead(boardId3, id5, false);
+          await publishRead(boardId3, id3, false);
         }
       }).catch(reportError);
     };
@@ -60240,20 +60240,38 @@ async function callModelRpc(options, method5, input2, signal, maxBytes) {
   return fromBinary(method5.output, bytes, { readUnknownFields: false });
 }
 function modelToolFailure(error62, report) {
-  if (error62 instanceof BridgeError) {
-    return {
-      isError: true,
-      content: [{ type: "text", text: error62.message }],
-      structuredContent: { ok: false, error: { code: error62.code, message: error62.message } }
-    };
+  const known = error62 instanceof BridgeError || error62 instanceof ArtifactReadFailure;
+  if (!known) {
+    report(error62);
   }
-  report(error62);
-  const message = "\u672C\u673A Studio II \u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+  const { code, message } = known ? error62 : { code: "UNAVAILABLE", message: "\u672C\u673A Studio II \u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
   return {
     isError: true,
     content: [{ type: "text", text: message }],
-    structuredContent: { ok: false, error: { code: "UNAVAILABLE", message } }
+    structuredContent: { ok: false, error: { code, message } }
   };
+}
+function success2(data) {
+  return { content: [], structuredContent: { ok: true, data } };
+}
+function modelTool(options, run, failure3 = modelToolFailure) {
+  return async (input2, { signal }) => {
+    try {
+      return await run(input2, signal);
+    } catch (error62) {
+      return failure3(error62, options.onError);
+    }
+  };
+}
+function dataTool(options, run) {
+  return modelTool(options, async (input2, signal) => success2(await run(input2, signal)));
+}
+function parseOperation(schema, input2, message) {
+  const result = schema.safeParse(input2);
+  if (!result.success) {
+    throw invalidArgument(message);
+  }
+  return result.data;
 }
 
 // src/entrypoints/mcp/artifact-apply.ts
@@ -60286,8 +60304,8 @@ function editRequest(input2, agentId) {
     });
   }
 }
-function requireSectionCreationDetail({ operations: operations7 }) {
-  for (const [index, { edit }] of operations7.entries()) {
+function requireSectionCreationDetail({ operations: operations5 }) {
+  for (const [index, { edit }] of operations5.entries()) {
     if (edit.case !== "geometry" || edit.value.operation.case !== "create") {
       continue;
     }
@@ -60362,11 +60380,11 @@ function registerArtifactApply(server2, options) {
         if (receipt?.boardId !== input2.boardId || receipt.commandId !== input2.commandId) {
           throw new BridgeError("UNAVAILABLE", "\u767D\u677F\u8FD4\u56DE\u4E86\u65E0\u6CD5\u6838\u5BF9\u7684\u5199\u5165\u56DE\u6267\u3002");
         }
-        const ok2 = receipt.outcome.case === "applied";
+        const ok = receipt.outcome.case === "applied";
         return {
           content: [],
-          structuredContent: { ok: ok2, data: toJson(method5.output, result) },
-          isError: !ok2
+          structuredContent: { ok, data: toJson(method5.output, result) },
+          isError: !ok
         };
       } catch (error62) {
         if (!(error62 instanceof BridgeError)) {
@@ -66636,9 +66654,9 @@ var Parser2 = class {
   }
   //Special elements
   /** @protected */
-  _isSpecialElement(element, id5) {
+  _isSpecialElement(element, id3) {
     const ns = this.treeAdapter.getNamespaceURI(element);
-    return SPECIAL_ELEMENTS[ns].has(id5);
+    return SPECIAL_ELEMENTS[ns].has(id3);
   }
   /** @internal */
   onCharacter(token) {
@@ -69487,6 +69505,7 @@ var workbookAddress2 = external_exports.string().trim().max(30).refine((value) =
 var workbookSingleCell = workbookAddress2.refine((value) => !value.includes(":"));
 
 // src/entrypoints/mcp/artifact-tool-input.ts
+var studioId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var artifactIdentifier = external_exports.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u);
 var artifactVersion = external_exports.union([
   external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -69608,55 +69627,39 @@ function registerProjectCatalog(server2, options) {
       inputSchema: inputSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        const operation4 = operations2.safeParse(input2);
-        if (!operation4.success) {
-          throw invalidArgument("\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002");
-        }
-        const request = operation4.data;
-        if (request.action === "list") {
-          const { projects, nextOffset } = await callModelRpc(
-            options,
-            BoardCatalogService.method.listProjects,
-            {
-              includeArchived: request.includeArchived,
-              pageSize: request.pageSize ?? 10,
-              offset: request.offset
-            },
-            signal
-          );
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: { projects: projects.map(describeProject), nextOffset }
-            }
-          };
-        }
-        const { project: project3, purposes, hostMetadataChanged } = await callModelRpc(
+    dataTool(options, async (input2, signal) => {
+      const request = parseOperation(
+        operations2,
+        input2,
+        "\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002"
+      );
+      if (request.action === "list") {
+        const { projects, nextOffset } = await callModelRpc(
           options,
-          BoardCatalogService.method.resolveProject,
-          { projectId: request.projectId, hostRef: request.hostRef },
+          BoardCatalogService.method.listProjects,
+          {
+            includeArchived: request.includeArchived,
+            pageSize: request.pageSize ?? 10,
+            offset: request.offset
+          },
           signal
         );
-        const binding = project3?.archived ? "archived" : "bound";
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              status: project3 ? binding : "unbound",
-              project: project3 && describeProject(project3),
-              purposes: purposes.map(describePurpose),
-              ...hostMetadataChanged !== void 0 && { hostMetadataChanged }
-            }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+        return { projects: projects.map(describeProject), nextOffset };
       }
-    }
+      const { project: project2, purposes, hostMetadataChanged } = await callModelRpc(
+        options,
+        BoardCatalogService.method.resolveProject,
+        { projectId: request.projectId, hostRef: request.hostRef },
+        signal
+      );
+      const binding = project2?.archived ? "archived" : "bound";
+      return {
+        status: project2 ? binding : "unbound",
+        project: project2 && describeProject(project2),
+        purposes: purposes.map(describePurpose),
+        ...hostMetadataChanged !== void 0 && { hostMetadataChanged }
+      };
+    })
   );
   server2.registerTool(
     "project_sync",
@@ -69666,22 +69669,15 @@ function registerProjectCatalog(server2, options) {
       inputSchema: external_exports.strictObject({ hostRef: hostReference }),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
     },
-    async ({ hostRef }, { signal }) => {
-      try {
-        const { project: project3 } = await callModelRpc(
-          options,
-          BoardCatalogService.method.syncProject,
-          { hostRef },
-          signal
-        );
-        return {
-          content: [],
-          structuredContent: { ok: true, data: { project: project3 && describeProject(project3) } }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, async ({ hostRef }, signal) => {
+      const { project: project2 } = await callModelRpc(
+        options,
+        BoardCatalogService.method.syncProject,
+        { hostRef },
+        signal
+      );
+      return { project: project2 && describeProject(project2) };
+    })
   );
 }
 
@@ -69831,7 +69827,7 @@ async function readDocument(input2, options, signal) {
     return { ...entry, blockId: figure.id, caption: figure.caption, svg: figure.svg };
   }
   const outline = documentOutline(content.blocks);
-  const blockIndex2 = content.blocks.map(({ id: id5, kind }) => ({ id: id5, kind }));
+  const blockIndex2 = content.blocks.map(({ id: id3, kind }) => ({ id: id3, kind }));
   return { ...entry, outline, blockIndex: blockIndex2 };
 }
 function inputContent(blocks) {
@@ -69887,22 +69883,19 @@ function registerDocumentTools(server2, options) {
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        const request = readOperations.safeParse(input2);
-        if (!request.success) {
-          throw invalidArgument("\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002");
-        }
-        const data = await readDocument(request.data, options, signal);
-        const structuredContent = { ok: true, data };
-        if (request.data.action !== "svg" && encoder6.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes) {
-          throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
-        }
-        return { content: [], structuredContent };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+    dataTool(options, async (input2, signal) => {
+      const request = parseOperation(
+        readOperations,
+        input2,
+        "\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002"
+      );
+      const data = await readDocument(request, options, signal);
+      const structuredContent = { ok: true, data };
+      if (request.action !== "svg" && encoder6.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes) {
+        throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
       }
-    }
+      return data;
+    })
   );
   server2.registerTool(
     "document_write",
@@ -69912,18 +69905,14 @@ function registerDocumentTools(server2, options) {
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        const request = writeOperations.safeParse(input2);
-        if (!request.success) {
-          throw invalidArgument("\u8BF7\u6309\u6587\u6863\u5199\u5165\u65B9\u5F0F\u63D0\u4F9B\u53C2\u6570\uFF1B\u4FDD\u5B58\u9700\u8981\u6B63\u6587\u5757\u548C\u9884\u671F\u4FDD\u5B58\u7248\u6B21\u3002");
-        }
-        const data = await writeDocument(request.data, options, signal);
-        return { content: [], structuredContent: { ok: true, data } };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (input2, signal) => {
+      const request = parseOperation(
+        writeOperations,
+        input2,
+        "\u8BF7\u6309\u6587\u6863\u5199\u5165\u65B9\u5F0F\u63D0\u4F9B\u53C2\u6570\uFF1B\u4FDD\u5B58\u9700\u8981\u6B63\u6587\u5757\u548C\u9884\u671F\u4FDD\u5B58\u7248\u6B21\u3002"
+      );
+      return writeDocument(request, options, signal);
+    })
   );
 }
 
@@ -70156,7 +70145,7 @@ function escapeMarkdown(text) {
 }
 function outlineMarkdown(title4, blocks) {
   const outline = documentOutline(blocks).map(
-    ({ id: id5, level, text }) => "  ".repeat(level - 1) + "- " + escapeMarkdown(text) + " (`" + id5 + "`)"
+    ({ id: id3, level, text }) => "  ".repeat(level - 1) + "- " + escapeMarkdown(text) + " (`" + id3 + "`)"
   );
   const tasks = blocks.flatMap(
     (block) => block.kind === "task" ? ["- " + escapeMarkdown(block.title) + " (`" + block.id + "`)"] : []
@@ -70252,7 +70241,7 @@ async function readDocumentContext(input2, options, signal) {
         kind: "document",
         format: "markdown",
         ...metadata2,
-        ...blocks && { blockIds: blocks.map(({ id: id5 }) => id5) }
+        ...blocks && { blockIds: blocks.map(({ id: id3 }) => id3) }
       }
     }
   };
@@ -70379,10 +70368,502 @@ function selectContextObjects(objects, scope3) {
   }
 }
 
+// src/entrypoints/mcp/artifact-read-page.ts
+import { Buffer as Buffer6 } from "node:buffer";
+var maxIds = 10;
+var maxRows = 20;
+var defaultRows = 10;
+var maxSourceChars = 16384;
+var scopeLimit = 1e7;
+var boardId2 = artifactIdentifier;
+var identifier4 = artifactIdentifier;
+var identifiers = external_exports.array(identifier4).min(1).max(maxIds);
+var revision2 = artifactVersion;
+var versionId = external_exports.union([revision2, external_exports.string().regex(/^revision-(0|[1-9]\d{0,19})$/u)]);
+var coordinate3 = external_exports.number().min(-scopeLimit).max(scopeLimit);
+var dimension2 = external_exports.number().positive().max(scopeLimit);
+var rect2 = external_exports.strictObject({ x: coordinate3, y: coordinate3, w: dimension2, h: dimension2 });
+var modes = [
+  "summary",
+  "search",
+  "region",
+  "objects",
+  "units",
+  "blocks",
+  "tasks",
+  "source",
+  "context",
+  "history",
+  "diff",
+  "assets",
+  "resource",
+  "operation-receipt"
+];
+var receiptFields = artifactApplySchema.pick({ taskId: true, generation: true, commandId: true, operations: true }).partial().shape;
+var artifactReadSchema = external_exports.strictObject({
+  ...receiptFields,
+  operationId: receiptFields.commandId,
+  boardId: boardId2.optional().describe("\u767D\u677F ID"),
+  artifactId: boardId2.optional().describe("\u540C\u4E00\u767D\u677F\u7684\u4F5C\u54C1 ID"),
+  mode: external_exports.enum(modes).optional().describe("\u9ED8\u8BA4 summary\u3002source \u7528 elementId \u6216 regionId\uFF0Cobjects \u7528 ids\u3002"),
+  ids: identifiers.optional().describe(
+    "\u6279\u91CF\u8BFB\u53D6\u7528 mode: objects\uFF0C\u6700\u591A 10 \u4E2A\u7A33\u5B9A\u5BF9\u8C61 ID\u3002source \u4F7F\u7528 elementId \u6216 regionId\u3002"
+  ),
+  elementId: identifier4.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
+  regionId: identifier4.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
+  blockIds: identifiers.optional(),
+  itemIds: identifiers.optional(),
+  checked: external_exports.boolean().optional(),
+  query: external_exports.string().trim().min(1).max(200).optional(),
+  rect: rect2.optional().describe("\u767D\u677F\u4E16\u754C\u5750\u6807\u4E0E\u5C3A\u5BF8\uFF0C\u4E0D\u662F\u5C4F\u5E55\u50CF\u7D20"),
+  type: identifier4.optional(),
+  parentId: identifier4.optional(),
+  atRevision: revision2.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
+  sourceRevision: revision2.optional(),
+  feedbackId: identifier4.optional(),
+  contextId: identifier4.optional(),
+  viewId: identifier4.optional(),
+  fromVersionId: versionId.optional(),
+  toVersionId: versionId.optional(),
+  versionId: versionId.optional(),
+  adjacent: external_exports.literal(true).optional(),
+  assetId: external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u).optional(),
+  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
+  limit: external_exports.number().int().min(1).max(maxRows).optional()
+});
+var elementIdHint = "\u6B64\u6A21\u5F0F\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002";
+var elementModes = /* @__PURE__ */ new Map([
+  ["blocks", elementIdHint],
+  ["tasks", elementIdHint],
+  ["source", '\u6E90\u7801\u8BFB\u53D6\u8BF7\u4F20 elementId \u6216 regionId\u3002\u6279\u91CF\u8BFB\u53D6\u5BF9\u8C61\u8BF7\u4F7F\u7528 mode: "objects" \u548C ids\u3002']
+]);
+var explicitModes = /* @__PURE__ */ new Set(["objects", "units", "diff"]);
+var frozenModes = /* @__PURE__ */ new Set(["context", "blocks", "tasks", "source"]);
+var discoveryModes = /* @__PURE__ */ new Set(["summary", "search", "region"]);
+function agreed(first, alias, label) {
+  if (first && alias && first !== alias) {
+    throw invalidArgument(label + "\u4E0E\u522B\u540D\u4E0D\u4E00\u81F4\u3002");
+  }
+  return first ?? alias;
+}
+function validateTargets(args) {
+  const { mode, elementId, ids, query, rect: area, feedbackId, viewId, assetId } = args;
+  const elementHint = elementModes.get(mode);
+  if (elementHint && !elementId) {
+    throw invalidArgument(elementHint);
+  }
+  if (explicitModes.has(mode) && !ids?.length) {
+    throw invalidArgument("\u6B64\u6A21\u5F0F\u9700\u8981\u660E\u786E\u7684 ids\u3002");
+  }
+  const invalidSearch = mode === "search" && !query;
+  const invalidRegion = mode === "region" && !area;
+  if (invalidSearch || invalidRegion) {
+    throw invalidArgument("\u641C\u7D22\u9700\u8981 query\uFF0C\u533A\u57DF\u8BFB\u53D6\u9700\u8981 rect\u3002");
+  }
+  if (mode === "resource" && !assetId) {
+    throw invalidArgument("\u8D44\u6E90\u8BFB\u53D6\u9700\u8981\u660E\u786E\u7684 assetId\u3002");
+  }
+  if (feedbackId && !frozenModes.has(mode)) {
+    throw invalidArgument("\u53CD\u9988\u51BB\u7ED3\u6765\u6E90\u8BF7\u901A\u8FC7 context\u3001blocks\u3001tasks \u6216 source \u8BFB\u53D6\u3002");
+  }
+  if (viewId && (mode !== "context" || feedbackId)) {
+    throw invalidArgument("\u6D3B\u89C6\u56FE\u5FC5\u987B\u662F\u72EC\u7ACB\u7684\u660E\u786E context \u8BF7\u6C42\u3002");
+  }
+  if (mode === "context" && !feedbackId && !viewId) {
+    throw invalidArgument("\u5FC5\u987B\u63D0\u4F9B\u660E\u786E\u7684\u53CD\u9988\u5F15\u7528\u6216\u5BBF\u4E3B viewId\u3002");
+  }
+}
+function rejectExtra(args) {
+  const { mode } = args;
+  const fields3 = [
+    [elementModes.has(mode), ["elementId"]],
+    [explicitModes.has(mode) || discoveryModes.has(mode), ["ids"]],
+    [mode === "blocks", ["blockIds"]],
+    [mode === "tasks", ["itemIds", "checked"]],
+    [mode === "diff", ["adjacent", "fromVersionId", "toVersionId", "versionId"]],
+    [mode === "source", ["sourceRevision"]],
+    [mode === "search", ["query"]],
+    [discoveryModes.has(mode), ["rect", "type", "parentId"]],
+    [mode === "resource", ["assetId"]],
+    [
+      mode === "operation-receipt",
+      ["taskId", "generation", "commandId", "operationId", "operations"]
+    ],
+    [
+      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "operation-receipt",
+      ["atRevision"]
+    ]
+  ];
+  for (const [allowed, group] of fields3) {
+    if (!allowed && group.some((key) => args[key] !== void 0)) {
+      throw invalidArgument("\u6240\u9009\u6A21\u5F0F\u4E0D\u652F\u6301\u6B64\u76EE\u6807\u7EA6\u675F\u3002");
+    }
+  }
+}
+function readArguments(input2) {
+  const {
+    boardId: _board,
+    artifactId: _artifact,
+    elementId: object3,
+    regionId,
+    feedbackId: feedback,
+    contextId,
+    mode = "summary",
+    limit = defaultRows,
+    ...fields3
+  } = input2;
+  const args = {
+    ...fields3,
+    boardId: modelBoardId(input2),
+    elementId: agreed(object3, regionId, "\u5BF9\u8C61 ID"),
+    feedbackId: agreed(feedback, contextId, "\u53CD\u9988 ID"),
+    mode,
+    limit
+  };
+  validateTargets(args);
+  rejectExtra(args);
+  return args;
+}
+function readOriginalEdit(args) {
+  const original = artifactApplySchema.safeParse({
+    boardId: args.boardId,
+    taskId: args.taskId,
+    generation: args.generation,
+    commandId: agreed(args.commandId, args.operationId, "\u547D\u4EE4 ID"),
+    operations: args.operations
+  });
+  if (!original.success || args.cursor) {
+    throw invalidArgument("\u67E5\u8BE2\u56DE\u6267\u9700\u8981\u539F\u5199\u5165\u547D\u4EE4\u7684 ID\u3001\u5DE5\u4F5C\u533A\u4EE3\u6B21\u548C\u5B8C\u6574 operations\u3002");
+  }
+  return original.data;
+}
+function parseRevision(value) {
+  return modelVersion(typeof value === "string" ? value.replace(/^revision-/u, "") : value);
+}
+var cursorSchema2 = external_exports.tuple([
+  external_exports.string(),
+  external_exports.string(),
+  external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+]);
+function cursorFields({ cursor: _cursor, ...fields3 }) {
+  return JSON.stringify(Object.entries(fields3).sort(([a], [b]) => a.localeCompare(b)));
+}
+function decodeCursor(cursor2) {
+  try {
+    return cursorSchema2.parse(JSON.parse(Buffer6.from(cursor2, "base64url").toString("utf8")));
+  } catch (error62) {
+    throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u65E0\u6548\u3002", { cause: error62 });
+  }
+}
+function readPage(args, revision4, bytes) {
+  return readPageForScope(cursorFields(args), revision4, bytes, args.limit, args.cursor);
+}
+function readPageForScope(scope3, revision4, bytes, limit, cursor2) {
+  const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision4, offset2, inner]), "utf8").toString("base64url");
+  let position3 = { offset: 0 };
+  if (cursor2) {
+    const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor2);
+    if (scope3 !== previousScope) {
+      throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u76EE\u6807\u6216\u67E5\u8BE2\u8303\u56F4\u3002");
+    }
+    if (revision4 !== previousRevision) {
+      throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
+    }
+    position3 = { offset: offset2, inner };
+  }
+  return { position: position3, limit, bytes, next: encode3 };
+}
+function readBytes(value) {
+  return Buffer6.byteLength(JSON.stringify(value), "utf8");
+}
+function requireReadBudget(data, max) {
+  if (readBytes(data) > max) {
+    throw tooLarge("\u8BFB\u53D6\u8D85\u8FC7\u5355\u9875\u5927\u5C0F\uFF0C\u8BF7\u7F29\u5C0F\u76EE\u6807\u8303\u56F4\u6216\u901A\u8FC7 source \u5206\u9875\u8BFB\u53D6\u539F\u59CB\u5185\u5BB9\u3002");
+  }
+  return data;
+}
+function rowPage(rows, key, base, page) {
+  const {
+    position: { offset: offset2 },
+    limit,
+    bytes,
+    next
+  } = page;
+  if (offset2 > rows.length) {
+    throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u8D85\u8FC7\u5F53\u524D\u7ED3\u679C\u8303\u56F4\u3002");
+  }
+  for (let end = Math.min(rows.length, offset2 + limit); end >= offset2; end--) {
+    const suffix = end < rows.length ? { nextCursor: next(end) } : {};
+    const result = { ...base, [key]: rows.slice(offset2, end), totalCount: rows.length, ...suffix };
+    if ((end > offset2 || offset2 === rows.length) && readBytes(result) <= bytes) {
+      return result;
+    }
+  }
+  throw tooLarge("\u5355\u9879\u5185\u5BB9\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\uFF0C\u8BF7\u901A\u8FC7 source \u6309\u539F\u6587\u5206\u9875\u8BFB\u53D6\u3002");
+}
+function sourcePage(input2, key, metadata2, page) {
+  const {
+    position: { offset: offset2 },
+    bytes,
+    next
+  } = page;
+  const invalidBase64 = key === "base64" && offset2 % 4 !== 0;
+  if (offset2 > input2.length || splitSurrogate(input2, offset2) || invalidBase64) {
+    throw new ArtifactReadFailure("INVALID_CURSOR", "\u6E90\u7801\u6E38\u6807\u4F4D\u7F6E\u65E0\u6548\u3002");
+  }
+  let low = offset2;
+  let high = Math.min(input2.length, offset2 + maxSourceChars);
+  let best = offset2;
+  const response = (end) => ({
+    ...metadata2,
+    [key]: input2.slice(offset2, end),
+    offset: offset2,
+    length: input2.length,
+    ...end < input2.length ? { nextCursor: next(end) } : {}
+  });
+  while (low <= high) {
+    const end = Math.floor((low + high) / 2);
+    if (readBytes(response(end)) <= bytes) {
+      best = end;
+      low = end + 1;
+    } else {
+      high = end - 1;
+    }
+  }
+  if (splitSurrogate(input2, best)) {
+    best--;
+  }
+  if (key === "base64" && best < input2.length) {
+    best -= best % 4;
+  }
+  if (best <= offset2 && offset2 < input2.length) {
+    throw tooLarge("\u5355\u9875\u8FD4\u56DE\u9884\u7B97\u4E0D\u8DB3\u3002");
+  }
+  return requireReadBudget(response(best), bytes);
+}
+function splitSurrogate(text, position3) {
+  const high = text.charCodeAt(position3 - 1);
+  const low = text.charCodeAt(position3);
+  const lead = high >= 55296 && high <= 56319;
+  return lead && low >= 56320 && low <= 57343;
+}
+
+// src/entrypoints/mcp/artifact-read-data.ts
+var sceneBytes = 8 * 1024 * 1024;
+var payloadBytes = 24 * 1024 * 1024;
+var replyBytes = 128 * 1024;
+var jsonOptions = { alwaysEmitImplicit: true };
+var { getBoardScene } = WhiteboardService.method;
+var { getThread: getThread2 } = FeedbackService.method;
+var { listBoardAssets } = BoardArchiveService.method;
+var { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
+function loadBoardScene(options, boardId3, signal, revision4, limit) {
+  return revision4 === void 0 ? callModelRpc(options, getBoardScene, { boardId: boardId3 }, signal, limit) : callModelRpc(options, getBoardVersionScene, { boardId: boardId3, revision: revision4 }, signal, limit);
+}
+var ArtifactReadData = class {
+  constructor(options, boardId3, signal) {
+    this.options = options;
+    this.boardId = boardId3;
+    this.signal = signal;
+  }
+  options;
+  boardId;
+  signal;
+  async scene(revision4) {
+    const { boardId: boardId3, options, signal } = this;
+    const { scene } = await loadBoardScene(options, boardId3, signal, revision4, sceneBytes);
+    if (!scene) {
+      throw new ArtifactReadFailure(
+        revision4 === void 0 ? "NOT_FOUND" : "VERSION_NOT_FOUND",
+        revision4 === void 0 ? "\u767D\u677F\u4E0D\u53EF\u8BFB\u53D6\u3002" : "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002"
+      );
+    }
+    if (scene.boardId !== boardId3 || scene.boardRevision === void 0) {
+      throw unusableReply();
+    }
+    if (revision4 !== void 0 && scene.boardRevision !== revision4) {
+      throw unusableReply();
+    }
+    const objects = new Map(scene.objects.map((object3) => [object3.objectId, object3]));
+    return { boardId: boardId3, revision: scene.boardRevision, scene, objects };
+  }
+  async payloads(snapshot, ids) {
+    const requested = ids.filter((id3) => snapshot.objects.get(id3)?.payloadVersion !== void 0);
+    if (!requested.length) {
+      return /* @__PURE__ */ new Map();
+    }
+    const { boardId: boardId3, options, signal } = this;
+    const { revision: revision4 } = snapshot;
+    const result = await callModelRpc(
+      options,
+      getBoardVersionPayloads,
+      { boardId: boardId3, revision: revision4, objectIds: requested },
+      signal,
+      payloadBytes
+    );
+    if (result.boardId !== boardId3 || result.revision !== revision4) {
+      throw unusableReply();
+    }
+    if (result.unavailable) {
+      throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002");
+    }
+    const byId2 = new Map(result.results.map((item) => [item.objectId, item.result]));
+    const payloads = /* @__PURE__ */ new Map();
+    for (const id3 of requested) {
+      const item = byId2.get(id3);
+      if (item?.case !== "payload") {
+        throw new ArtifactReadFailure("PAYLOAD_UNAVAILABLE", "\u65E0\u6CD5\u8BFB\u53D6\u76EE\u6807\u5BF9\u8C61\u5728\u6B64\u4FEE\u8BA2\u7684\u6B63\u6587\u3002");
+      }
+      const expected = snapshot.objects.get(id3)?.payloadVersion;
+      if (item.value.payloadVersion !== expected || item.value.body.case === void 0) {
+        throw unusableReply();
+      }
+      payloads.set(id3, item.value);
+    }
+    return payloads;
+  }
+  async frozen(id3) {
+    const { boardId: boardId3, options, signal } = this;
+    const { thread } = await callModelRpc(
+      options,
+      getThread2,
+      { boardId: boardId3, threadId: id3, pageSize: 1 },
+      signal,
+      replyBytes
+    );
+    if (!thread?.anchor || thread.threadId !== id3) {
+      throw new ArtifactReadFailure("NOT_FOUND", "\u5F53\u524D\u767D\u677F\u4E0A\u7684\u53CD\u9988\u5F15\u7528\u4E0D\u53EF\u8BFB\u53D6\u3002");
+    }
+    return { id: id3, anchor: thread.anchor };
+  }
+  async versions(beforeRevision, limit) {
+    const { boardId: boardId3, options, signal } = this;
+    const page = await callModelRpc(
+      options,
+      listBoardVersions,
+      { boardId: boardId3, beforeRevision, limit },
+      signal,
+      replyBytes
+    );
+    if (page.currentRevision === void 0) {
+      throw unusableReply();
+    }
+    return page;
+  }
+  async assets(cursor2, limit) {
+    const { boardId: boardId3, options, signal } = this;
+    const { assets, nextCursor } = await callModelRpc(
+      options,
+      listBoardAssets,
+      { boardId: boardId3, cursor: cursor2, limit },
+      signal,
+      replyBytes
+    );
+    return {
+      assets: assets.map(({ assetId, src, mediaType: mediaType2, byteLength }) => ({
+        assetId,
+        src,
+        mediaType: mediaType2,
+        byteLength
+      })),
+      nextCursor
+    };
+  }
+};
+function unusableReply() {
+  return new BridgeError("UNAVAILABLE", "\u670D\u52A1\u8FD4\u56DE\u7684\u767D\u677F\u3001\u5BF9\u8C61\u6216\u7248\u672C\u65E0\u6CD5\u6838\u5BF9\u3002");
+}
+function snapshotSummary({ boardId: boardId3, revision: revision4, scene }) {
+  return {
+    id: boardId3,
+    title: scene.title,
+    revision: revision4.toString(),
+    canEdit: scene.access?.canEdit === true,
+    trashed: scene.access?.trashed === true
+  };
+}
+function metadataJson(object3) {
+  return toJson(ObjectMetadataSchema, object3, jsonOptions);
+}
+function payloadJson(payload) {
+  return toJson(ObjectPayloadSchema, payload, jsonOptions);
+}
+function versionJson(version4) {
+  const {
+    revision: revision4,
+    title: title4,
+    savedAtMillis,
+    actorId,
+    actorKind,
+    actorName,
+    kind,
+    changedObjectCount,
+    sourceRevision: sourceRevision2
+  } = version4;
+  return {
+    id: "revision-" + String(revision4),
+    revision: revision4?.toString(),
+    title: title4,
+    savedAtMillis: savedAtMillis?.toString(),
+    actorId,
+    actorKind: actorKind === BoardVersionActorKind.AGENT ? "agent" : void 0,
+    actorName: actorName || void 0,
+    kind: BoardVersionKind[kind],
+    changedObjectCount,
+    sourceRevision: sourceRevision2?.toString()
+  };
+}
+function frozenContext(frozen) {
+  return {
+    feedbackId: frozen.id,
+    atRevision: frozen.anchor.sourceBoardRevision.toString(),
+    anchor: toJson(FeedbackAnchorSchema, frozen.anchor, jsonOptions)
+  };
+}
+function sourceBoardRevision(args, frozen) {
+  const revision4 = parseRevision(args.atRevision);
+  if (!frozen) {
+    return revision4;
+  }
+  const source2 = frozen.anchor.sourceBoardRevision;
+  if (revision4 !== void 0 && revision4 !== source2) {
+    throw invalidArgument("\u8BF7\u6C42\u4FEE\u8BA2\u4E0E\u53CD\u9988\u51BB\u7ED3\u4FEE\u8BA2\u4E0D\u540C\u3002");
+  }
+  return source2;
+}
+function requireFrozenTarget(frozen, object3) {
+  const target3 = frozen.anchor.target?.target;
+  if (target3?.case === "selection") {
+    const reference2 = target3.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
+    if (!reference2) {
+      throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
+    }
+    verifyFrozenVersions(object3, reference2.geometryVersion, reference2.payloadVersion);
+    return;
+  }
+  if (target3?.case !== "objectPoint" && target3?.case !== "contentPoint") {
+    throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u8BE5\u53CD\u9988\u672A\u7ED1\u5B9A\u53EF\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
+  }
+  const { objectId, geometryVersion } = target3.value;
+  if (objectId !== object3.objectId) {
+    throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
+  }
+  const payloadVersion = target3.case === "contentPoint" ? target3.value.payloadVersion : void 0;
+  verifyFrozenVersions(object3, geometryVersion, payloadVersion);
+  return target3.case === "contentPoint" ? target3.value.content : void 0;
+}
+function verifyFrozenVersions(object3, geometryVersion, payloadVersion) {
+  const geometryMismatch = geometryVersion !== void 0 && geometryVersion !== object3.geometryVersion;
+  const payloadMismatch = payloadVersion !== void 0 && payloadVersion !== object3.payloadVersion;
+  if (geometryMismatch || payloadMismatch) {
+    throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u53CD\u9988\u51BB\u7ED3\u7684\u5BF9\u8C61\u7248\u672C\u5DF2\u65E0\u6CD5\u6838\u5BF9\u3002");
+  }
+}
+
 // src/entrypoints/mcp/artifact-context.ts
 var sceneMethods = WhiteboardService.method;
 var historyMethods = BoardHistoryService.method;
-var maxSceneBytes = 8 * 1024 * 1024;
 var maxPreviewBytes = 2 * 1024 * 1024;
 var maxVisualObjects = 48;
 var emptyScope = { kind: "objects", objectIds: [] };
@@ -70460,14 +70941,7 @@ async function locate(options, input2, signal) {
   };
 }
 async function readScene(options, boardId3, revision4, signal) {
-  const result = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getBoardScene, { boardId: boardId3 }, signal, maxSceneBytes) : await callModelRpc(
-    options,
-    historyMethods.getBoardVersionScene,
-    { boardId: boardId3, revision: revision4 },
-    signal,
-    maxSceneBytes
-  );
-  const { scene } = result;
+  const { scene } = await loadBoardScene(options, boardId3, signal, revision4, sceneBytes);
   if (!scene || scene.boardRevision === void 0 || scene.boardId !== boardId3) {
     throw new BridgeError("NOT_FOUND", "\u8FD9\u5757\u767D\u677F\u6216\u6307\u5B9A\u7684\u4FDD\u5B58\u7248\u6B21\u5DF2\u4E0D\u53EF\u8BFB\u53D6\u3002");
   }
@@ -70485,12 +70959,12 @@ async function readPayloads(options, location, page, signal) {
   if (!versions.size) {
     return { payloads, missing: [] };
   }
-  const objectIds2 = [...versions.keys()];
+  const objectIds3 = [...versions.keys()];
   const revision4 = location.revision;
-  const reply2 = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds2 }, signal) : await callModelRpc(
+  const reply2 = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds3 }, signal) : await callModelRpc(
     options,
     historyMethods.getBoardVersionPayloads,
-    { boardId: boardId3, objectIds: objectIds2, revision: revision4 },
+    { boardId: boardId3, objectIds: objectIds3, revision: revision4 },
     signal
   );
   if (reply2.boardId !== boardId3 || "revision" in reply2 && reply2.revision !== revision4) {
@@ -70684,7 +71158,7 @@ function categoryCounts(objects) {
   }
   return Object.fromEntries(counts);
 }
-function readPage(input2, location) {
+function readPage2(input2, location) {
   const requested = contextRepresentations.filter(
     (name3) => (input2.include ?? ["overview"]).includes(name3)
   );
@@ -70702,7 +71176,7 @@ function readPage(input2, location) {
 }
 async function artifactContext(options, input2, signal) {
   const location = await locate(options, input2, signal);
-  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize4 } = readPage(input2, location);
+  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize4 } = readPage2(input2, location);
   const source2 = { ...location, revision: pinned };
   const snapshot = await retainedScene(options, source2, signal);
   if (!snapshot) {
@@ -70819,43 +71293,35 @@ function registerArtifactContext(server2, options) {
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        if (input2.documentId !== void 0) {
-          const request = documentContextSchema.safeParse(input2);
-          if (!request.success) {
-            throw invalidArgument("\u6587\u6863\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 documentId\u3001revision \u548C\u6587\u6863\u9009\u533A\u53C2\u6570\u3002");
-          }
-          return await readDocumentContext(request.data, options, signal);
-        }
-        if (hasDocumentSelection(input2)) {
-          throw invalidArgument("\u8BFB\u53D6\u6B63\u6587\u5757\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u65F6\u8BF7\u63D0\u4F9B documentId\u3002");
-        }
-        if (input2.workbookId !== void 0) {
-          const request = workbookContextSchema.safeParse(input2);
-          if (!request.success) {
-            throw invalidArgument("\u5DE5\u4F5C\u7C3F\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 workbookId\u3001sheetId\u3001address \u548C revision\u3002");
-          }
-          if (request.data.address && !request.data.sheetId) {
-            throw invalidArgument("\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u5730\u5740\u65F6\u8BF7\u63D0\u4F9B\u5BF9\u5E94\u7684 sheetId\u3002");
-          }
-          const data = await readWorkbookContext(request.data, options, signal);
-          return { content: [], structuredContent: { ok: true, data } };
-        }
-        if (input2.sheetId || input2.address) {
-          throw invalidArgument("\u8BFB\u53D6\u5DE5\u4F5C\u8868\u6216\u5355\u5143\u683C\u8303\u56F4\u65F6\u8BF7\u63D0\u4F9B workbookId\u3002");
-        }
-        const boardId3 = input2.sourceRef?.boardId ?? input2.boardId;
-        return await withAgentRead(
-          options,
-          boardId3,
-          () => artifactContext(options, input2, signal),
-          signal
+    modelTool(options, async (input2, signal) => {
+      if (input2.documentId !== void 0) {
+        const request = parseOperation(
+          documentContextSchema,
+          input2,
+          "\u6587\u6863\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 documentId\u3001revision \u548C\u6587\u6863\u9009\u533A\u53C2\u6570\u3002"
         );
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+        return readDocumentContext(request, options, signal);
       }
-    }
+      if (hasDocumentSelection(input2)) {
+        throw invalidArgument("\u8BFB\u53D6\u6B63\u6587\u5757\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u65F6\u8BF7\u63D0\u4F9B documentId\u3002");
+      }
+      if (input2.workbookId !== void 0) {
+        const request = parseOperation(
+          workbookContextSchema,
+          input2,
+          "\u5DE5\u4F5C\u7C3F\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 workbookId\u3001sheetId\u3001address \u548C revision\u3002"
+        );
+        if (request.address && !request.sheetId) {
+          throw invalidArgument("\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u5730\u5740\u65F6\u8BF7\u63D0\u4F9B\u5BF9\u5E94\u7684 sheetId\u3002");
+        }
+        return success2(await readWorkbookContext(request, options, signal));
+      }
+      if (input2.sheetId || input2.address) {
+        throw invalidArgument("\u8BFB\u53D6\u5DE5\u4F5C\u8868\u6216\u5355\u5143\u683C\u8303\u56F4\u65F6\u8BF7\u63D0\u4F9B workbookId\u3002");
+      }
+      const boardId3 = input2.sourceRef?.boardId ?? input2.boardId;
+      return withAgentRead(options, boardId3, () => artifactContext(options, input2, signal), signal);
+    })
   );
 }
 
@@ -70894,28 +71360,14 @@ function describeArtifact(board, trashedAtMillis) {
   if (!board) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
   }
-  const { boardId: boardId3, title: title4, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
   return {
-    id: boardId3,
-    folderId: board.folderId,
-    projectId: board.projectId,
-    projectName: board.projectName,
-    ...board.projectId && {
-      purposes: board.purposes.map(describePurpose),
-      tags: board.purposes.map(describeTag),
-      nextTagOffset: board.nextTagOffset
-    },
+    id: board.boardId,
     type: "whiteboard",
-    title: title4,
-    pinned,
-    canManage,
-    entryVersion: entryVersion?.toString(),
-    revision: previewRevision?.toString(),
-    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
-    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
+    ...describeSummary(board, trashedAtMillis),
+    revision: board.previewRevision?.toString()
   };
 }
-function describeStandalone(work2, trashedAtMillis) {
+function describeSummary(work2, trashedAtMillis) {
   const { title: title4, pinned, canManage, entryVersion, updatedAtMillis, folderId: folderId2 } = work2;
   return {
     projectId: work2.projectId,
@@ -70935,14 +71387,14 @@ function describeStandalone(work2, trashedAtMillis) {
   };
 }
 function describeHtmlPage(page, trashedAtMillis) {
-  return { id: page.pageId, type: "html-page", ...describeStandalone(page, trashedAtMillis) };
+  return { id: page.pageId, type: "html-page", ...describeSummary(page, trashedAtMillis) };
 }
 function describeWorkbook(workbook, trashedAtMillis) {
   return {
     id: workbook.workbookId,
     type: "workbook",
     revision: workbook.headRevision?.toString(),
-    ...describeStandalone(workbook, trashedAtMillis)
+    ...describeSummary(workbook, trashedAtMillis)
   };
 }
 function describeDocument(document, trashedAtMillis) {
@@ -70950,7 +71402,7 @@ function describeDocument(document, trashedAtMillis) {
     id: document.documentId,
     type: "document",
     revision: document.headRevision?.toString(),
-    ...describeStandalone(document, trashedAtMillis)
+    ...describeSummary(document, trashedAtMillis)
   };
 }
 function describeWork({ item, trashedAtMillis }) {
@@ -71102,8 +71554,9 @@ function registerArtifactTagList(server2, options) {
       inputSchema: artifactTagListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ projectId, workKind, workId, pageSize: pageSize4 = defaultPageSize, offset: offset2 }, { signal }) => {
-      try {
+    dataTool(
+      options,
+      async ({ projectId, workKind, workId, pageSize: pageSize4 = defaultPageSize, offset: offset2 }, signal) => {
         const { tags, nextOffset } = await callModelRpc(
           options,
           BoardCatalogService.method.listWorkTags,
@@ -71111,17 +71564,9 @@ function registerArtifactTagList(server2, options) {
           signal,
           maxResponseBytes2
         );
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+        return { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset };
       }
-    }
+    )
   );
 }
 
@@ -71138,20 +71583,20 @@ var referenceSchema = external_exports.object({
   revision: artifactVersion
 });
 var composerMentions = { searchTool };
-function readInstructions(kind, id5, revision4) {
-  const identity = { [kind === "document" ? "documentId" : "workbookId"]: id5, revision: revision4 };
+function readInstructions(kind, id3, revision4) {
+  const identity = { [kind === "document" ? "documentId" : "workbookId"]: id3, revision: revision4 };
   const locator = JSON.stringify(identity);
   if (kind === "document") {
     return `Studio II \u6587\u6863\u3002\u7528 artifact_context(${locator}) \u83B7\u53D6\u7AE0\u8282\u548C\u4EFB\u52A1\u76EE\u5F55\uFF0C\u518D\u6309\u7528\u6237\u6307\u5B9A\u7684\u6BB5\u843D\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u8BFB\u53D6 Markdown\u3002`;
   }
   return `Studio II \u5DE5\u4F5C\u7C3F\u3002\u7528 workbook_read(${JSON.stringify({ action: "info", ...identity })}) \u786E\u8BA4\u5DE5\u4F5C\u8868 ID\uFF0C\u518D\u7528 artifact_context \u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3001\u7248\u6B21\u3001\u5DE5\u4F5C\u8868\u53CA A1 \u8303\u56F4\u8BFB\u53D6\u7528\u6237\u8981\u6C42\u7684\u6570\u636E\u3002`;
 }
-async function referenceExists(kind, id5, revision4, options, signal) {
+async function referenceExists(kind, id3, revision4, options, signal) {
   if (kind === "document") {
     const { document } = await callModelRpc(
       options,
       DocumentService.method.readDocument,
-      { documentId: id5, revision: revision4 },
+      { documentId: id3, revision: revision4 },
       signal
     );
     return document?.revision === revision4;
@@ -71159,15 +71604,15 @@ async function referenceExists(kind, id5, revision4, options, signal) {
   const { workbook } = await callModelRpc(
     options,
     WorkbookService.method.getWorkbook,
-    { workbookId: id5, revision: revision4 },
+    { workbookId: id3, revision: revision4 },
     signal
   );
   return workbook?.revision === revision4;
 }
 async function readReference(uri, variables, options, signal) {
-  const { kind, id: id5, revision: revision4 } = readReferenceIdentity(variables);
+  const { kind, id: id3, revision: revision4 } = readReferenceIdentity(variables);
   try {
-    if (!await referenceExists(kind, id5, revision4, options, signal)) {
+    if (!await referenceExists(kind, id3, revision4, options, signal)) {
       throw new McpError(resourceNotFound, "\u627E\u4E0D\u5230\u6240\u5F15\u7528\u7684\u4F5C\u54C1\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
     }
   } catch (error62) {
@@ -71184,7 +71629,7 @@ async function readReference(uri, variables, options, signal) {
       {
         uri: uri.toString(),
         mimeType: resourceType,
-        text: readInstructions(kind, id5, String(revision4))
+        text: readInstructions(kind, id3, String(revision4))
       }
     ]
   };
@@ -71207,7 +71652,7 @@ function readReferenceIdentity(variables) {
   }
   throw new McpError(ErrorCode.InvalidParams, "\u4F5C\u54C1\u5F15\u7528\u7F3A\u5C11\u4FDD\u5B58\u7248\u6B21\u3002");
 }
-async function findProject(project3, options, signal) {
+async function findProject(project2, options, signal) {
   const matches2 = /* @__PURE__ */ new Set();
   let offset2;
   do {
@@ -71218,10 +71663,10 @@ async function findProject(project3, options, signal) {
       signal
     );
     for (const item of page.projects) {
-      if (item.projectId === project3) {
+      if (item.projectId === project2) {
         return item.projectId;
       }
-      if (item.name === project3) {
+      if (item.name === project2) {
         matches2.add(item.projectId);
       }
     }
@@ -71260,7 +71705,7 @@ async function mentionCandidate(item, options, signal) {
   if (!checked.success) {
     return void 0;
   }
-  const { kind, id: id5, revision: revision4 } = checked.data;
+  const { kind, id: id3, revision: revision4 } = checked.data;
   const location = [
     item.projectName ?? item.projectId ?? "\u672A\u5F52\u5C5E",
     ...await folderPath(item, options, signal)
@@ -71269,9 +71714,9 @@ async function mentionCandidate(item, options, signal) {
   return {
     type: "resource_link",
     name: `${item.title} \xB7 ${kindLabel} \xB7 ${location.join(" / ")}`,
-    uri: `${workUri}${kind}/${encodeURIComponent(id5)}/${revision4}`,
+    uri: `${workUri}${kind}/${encodeURIComponent(id3)}/${revision4}`,
     mimeType: resourceType,
-    description: readInstructions(kind, id5, String(revision4))
+    description: readInstructions(kind, id3, String(revision4))
   };
 }
 function distinguishTitles(candidates) {
@@ -71283,8 +71728,8 @@ function distinguishTitles(candidates) {
     if (labels.get(candidate.name) === 1) {
       return candidate;
     }
-    const id5 = new URL(candidate.uri).pathname.split("/")[2];
-    return { ...candidate, name: `${candidate.name} \xB7 ${id5}` };
+    const id3 = new URL(candidate.uri).pathname.split("/")[2];
+    return { ...candidate, name: `${candidate.name} \xB7 ${id3}` };
   });
 }
 async function searchMentions(query, options, signal) {
@@ -71333,7 +71778,7 @@ function registerComposerMentions(server2, options) {
 }
 
 // src/entrypoints/mcp/catalog/folder-list.ts
-var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var folderIdSchema = studioId;
 var folderListSchema = external_exports.strictObject({
   folderId: folderIdSchema.optional(),
   pageSize: external_exports.number().int().min(1).max(20).optional(),
@@ -71405,18 +71850,19 @@ function registerFolderList(server2, options) {
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({
-      folderId: folderId2,
-      pageSize: pageSize4 = 10,
-      offset: offset2,
-      cursor: cursor2,
-      includeHtmlPages,
-      includeWorkbooks,
-      includeDocuments,
-      projectId,
-      trashed
-    }, { signal }) => {
-      try {
+    dataTool(
+      options,
+      async ({
+        folderId: folderId2,
+        pageSize: pageSize4 = 10,
+        offset: offset2,
+        cursor: cursor2,
+        includeHtmlPages,
+        includeWorkbooks,
+        includeDocuments,
+        projectId,
+        trashed
+      }, signal) => {
         if (trashed) {
           const filters = [includeHtmlPages, includeWorkbooks, includeDocuments];
           if (folderId2 || filters.some((value) => value !== void 0)) {
@@ -71431,13 +71877,7 @@ function registerFolderList(server2, options) {
             { projectId, pageSize: pageSize4, offset: offset2, cursor: cursor2 },
             signal
           );
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: { batches: batches.map(describeBatch), nextOffset: nextOffset2, nextCursor }
-            }
-          };
+          return { batches: batches.map(describeBatch), nextOffset: nextOffset2, nextCursor };
         }
         if (cursor2 !== void 0) {
           throw invalidArgument("cursor \u7528\u4E8E\u8BFB\u53D6\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u3002\u666E\u901A\u6587\u4EF6\u5939\u5217\u8868\u4F7F\u7528 offset\u3002");
@@ -71456,17 +71896,9 @@ function registerFolderList(server2, options) {
           },
           signal
         );
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: { path: path3.map(describeFolder), items: items2.map(describeItem), nextOffset }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+        return { path: path3.map(describeFolder), items: items2.map(describeItem), nextOffset };
       }
-    }
+    )
   );
 }
 
@@ -71645,120 +72077,19 @@ function registerFolderManage(server2, options) {
       inputSchema: inputSchema3,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        const operation4 = operations3.safeParse(input2);
-        if (!operation4.success) {
-          throw invalidArgument(
-            "\u8BF7\u6309\u6587\u4EF6\u5939\u64CD\u4F5C\u586B\u5199\u6240\u9700\u53C2\u6570\u3002\u79FB\u5165\u56DE\u6536\u7AD9\u987B\u660E\u786E recursive\uFF0C\u6C38\u4E45\u5220\u9664\u987B\u4F20\u5165\u9884\u89C8\u7248\u672C\u548C\u547D\u4EE4 ID\u3002"
-          );
-        }
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await manage(options, operation4.data, signal) }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
-  );
-}
-
-// src/entrypoints/mcp/catalog/purpose-manage.ts
-var project = { projectId: artifactIdentifier };
-var purpose = { ...project, purposeId: artifactIdentifier };
-var mutation = { commandId: artifactIdentifier };
-var operations4 = external_exports.discriminatedUnion("action", [
-  external_exports.strictObject({ action: external_exports.literal("list"), ...project }),
-  external_exports.strictObject({ action: external_exports.literal("enable"), ...project, ...mutation, name: purposeName }),
-  external_exports.strictObject({
-    action: external_exports.enum(["attach", "detach"]),
-    ...purpose,
-    ...mutation,
-    workId: artifactIdentifier,
-    workKind: workKindSchema
-  }),
-  external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...purpose }),
-  external_exports.strictObject({
-    action: external_exports.enum(["retire", "undo_retire"]),
-    ...purpose,
-    ...mutation,
-    expectedVersion: artifactVersion
-  })
-]);
-var actions2 = {
-  list: CatalogPurposeAction.LIST,
-  enable: CatalogPurposeAction.ENABLE,
-  attach: CatalogPurposeAction.ATTACH,
-  detach: CatalogPurposeAction.DETACH,
-  preview_retire: CatalogPurposeAction.PREVIEW_RETIRE,
-  retire: CatalogPurposeAction.RETIRE,
-  undo_retire: CatalogPurposeAction.UNDO_RETIRE
-};
-var inputSchema4 = external_exports.strictObject({
-  action: external_exports.enum(["list", "enable", "attach", "detach", "preview_retire", "retire", "undo_retire"]),
-  ...project,
-  purposeId: artifactIdentifier.optional(),
-  commandId: artifactIdentifier.optional(),
-  name: purposeName.optional(),
-  workId: artifactIdentifier.optional(),
-  workKind: workKindSchema.optional(),
-  expectedVersion: artifactVersion.optional()
-});
-function registerPurposeManage(server2, options) {
-  server2.registerTool(
-    "purpose_manage",
-    {
-      title: "\u7BA1\u7406\u9879\u76EE\u5185\u7684\u4F5C\u54C1\u7528\u9014",
-      description: "list \u67E5\u770B\u9879\u76EE\u7528\u9014\uFF0Cenable \u6309\u540D\u79F0\u542F\u7528\u7528\u9014\uFF0Cattach \u548C detach \u53EA\u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u64A4\u6389\u6574\u4E2A\u9879\u76EE\u7684\u67D0\u4E00\u7528\u9014\u65F6\uFF0C\u5148\u7528 preview_retire \u6838\u5BF9\u7528\u9014\u53CA\u53D7\u5F71\u54CD\u4F5C\u54C1\u6570\uFF0C\u518D\u7528 retire \u548C\u8FD4\u56DE\u7684\u7528\u9014\u7248\u672C\u505C\u7528\u3002undo_retire \u6062\u590D\u8BE5\u6B21\u505C\u7528\u7684\u5173\u8054\u3002\u5199\u5165\u91CD\u8BD5\u6CBF\u7528\u76F8\u540C commandId\u3002",
-      inputSchema: inputSchema4,
-      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-    },
-    async (input2, { signal }) => {
-      try {
-        if (!operations4.safeParse(input2).success) {
-          throw invalidArgument("\u8BF7\u6309\u7528\u9014\u64CD\u4F5C\u586B\u5199\u4F5C\u54C1\u3001\u7528\u9014\u548C\u7248\u672C\u53C2\u6570\uFF0C\u5199\u5165\u65F6\u987B\u63D0\u4F9B commandId\u3002");
-        }
-        const {
-          purposes,
-          purpose: updated,
-          affectedWorks
-        } = await callModelRpc(
-          options,
-          BoardCatalogService.method.managePurpose,
-          {
-            action: actions2[input2.action],
-            projectId: input2.projectId,
-            commandId: input2.commandId,
-            purposeId: input2.purposeId,
-            name: input2.name,
-            workId: input2.workId,
-            workKind: input2.workKind && workKinds[input2.workKind],
-            expectedVersion: modelVersion(input2.expectedVersion)
-          },
-          signal
-        );
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              projectId: input2.projectId,
-              purposes: purposes.map(describePurpose),
-              purpose: updated && describePurpose(updated),
-              affectedWorks
-            }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (input2, signal) => {
+      const request = parseOperation(
+        operations3,
+        input2,
+        "\u8BF7\u6309\u6587\u4EF6\u5939\u64CD\u4F5C\u586B\u5199\u6240\u9700\u53C2\u6570\u3002\u79FB\u5165\u56DE\u6536\u7AD9\u987B\u660E\u786E recursive\uFF0C\u6C38\u4E45\u5220\u9664\u987B\u4F20\u5165\u9884\u89C8\u7248\u672C\u548C\u547D\u4EE4 ID\u3002"
+      );
+      return manage(options, request, signal);
+    })
   );
 }
 
 // src/entrypoints/mcp/catalog/tag-manage.ts
-var actions3 = {
+var tagActions = {
   list: CatalogPurposeAction.LIST,
   create: CatalogPurposeAction.CREATE,
   update: CatalogPurposeAction.UPDATE,
@@ -71768,31 +72099,54 @@ var actions3 = {
   retire: CatalogPurposeAction.RETIRE,
   undo_retire: CatalogPurposeAction.UNDO_RETIRE
 };
-var project2 = { projectId: artifactIdentifier };
-var tag = { ...project2, tagId: artifactIdentifier };
-var mutation2 = { commandId: artifactIdentifier };
-var versionedMutation = { ...mutation2, expectedVersion: artifactVersion };
+var actions2 = { ...tagActions, enable: CatalogPurposeAction.ENABLE };
+var project = { projectId: artifactIdentifier };
+var purpose = { ...project, purposeId: artifactIdentifier };
+var tag = { ...project, tagId: artifactIdentifier };
+var mutation = { commandId: artifactIdentifier };
+var versionedMutation = { ...mutation, expectedVersion: artifactVersion };
 var work = { workId: artifactIdentifier, workKind: workKindSchema };
 var optionalWork = { workId: work.workId.optional(), workKind: work.workKind.optional() };
 var color = external_exports.string().regex(/^#[0-9A-Fa-f]{6}$/u);
 var optionalEdits = { name: purposeName.optional(), color: color.optional() };
-var inputSchema5 = external_exports.strictObject({
-  action: external_exports.enum(Object.keys(actions3)),
-  ...project2,
+var tagSchema = external_exports.strictObject({
+  action: external_exports.enum(Object.keys(tagActions)),
+  ...project,
   tagId: tag.tagId.optional().describe("\u672C\u9879\u76EE\u7684\u6807\u7B7E ID\u3002\u9664 list \u548C create \u5916\u5FC5\u586B\u3002"),
-  commandId: mutation2.commandId.optional().describe("\u5199\u5165\u5FC5\u586B\u3002\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C ID \u548C\u53C2\u6570\u3002"),
+  commandId: mutation.commandId.optional().describe("\u5199\u5165\u5FC5\u586B\u3002\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C ID \u548C\u53C2\u6570\u3002"),
   name: optionalEdits.name.describe("create \u5FC5\u586B\u3002update \u53EF\u6539\u540D\u3002"),
   color: optionalEdits.color.describe("create \u6216 update \u4F7F\u7528\u7684\u989C\u8272\uFF0C\u683C\u5F0F\u4E3A #RRGGBB\u3002"),
   workId: optionalWork.workId.describe("\u4F5C\u54C1 ID\u3002attach \u548C detach \u5FC5\u586B\uFF0Ccreate \u53EF\u6307\u5B9A\u3002"),
   workKind: optionalWork.workKind.describe("\u4F5C\u54C1\u5F62\u5F0F\u3002\u4E0E workId \u540C\u65F6\u63D0\u4F9B\u3002"),
   expectedVersion: versionedMutation.expectedVersion.optional().describe("update\u3001retire \u6216 undo_retire \u5FC5\u586B\uFF0C\u4F7F\u7528\u6807\u7B7E\u5F53\u524D version\u3002")
 });
-var operations5 = external_exports.discriminatedUnion("action", [
-  external_exports.strictObject({ action: external_exports.literal("list"), ...project2 }),
+var purposeSchema = external_exports.strictObject({
+  action: external_exports.enum(["list", "enable", "attach", "detach", "preview_retire", "retire", "undo_retire"]),
+  ...project,
+  purposeId: artifactIdentifier.optional(),
+  commandId: artifactIdentifier.optional(),
+  name: optionalEdits.name,
+  ...optionalWork,
+  expectedVersion: artifactVersion.optional()
+});
+function associations(target3) {
+  return [
+    external_exports.strictObject({ action: external_exports.enum(["attach", "detach"]), ...target3, ...work, ...mutation }),
+    external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...target3 }),
+    external_exports.strictObject({ action: external_exports.enum(["retire", "undo_retire"]), ...target3, ...versionedMutation })
+  ];
+}
+var purposeOperations = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("list"), ...project }),
+  external_exports.strictObject({ action: external_exports.literal("enable"), ...project, ...mutation, name: purposeName }),
+  ...associations(purpose)
+]);
+var tagOperations = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("list"), ...project }),
   external_exports.strictObject({
     action: external_exports.literal("create"),
-    ...project2,
-    ...mutation2,
+    ...project,
+    ...mutation,
     name: purposeName,
     color: optionalEdits.color,
     ...optionalWork
@@ -71803,568 +72157,252 @@ var operations5 = external_exports.discriminatedUnion("action", [
     ...versionedMutation,
     ...optionalEdits
   }).refine(({ name: name3, color: color3 }) => name3 !== void 0 || color3 !== void 0),
-  external_exports.strictObject({ action: external_exports.enum(["attach", "detach"]), ...tag, ...work, ...mutation2 }),
-  external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...tag }),
-  external_exports.strictObject({ action: external_exports.enum(["retire", "undo_retire"]), ...tag, ...versionedMutation })
+  ...associations(tag)
 ]);
+function manage2(options, { action, workKind, expectedVersion: expectedVersion2, ...fields3 }, signal) {
+  return callModelRpc(
+    options,
+    BoardCatalogService.method.managePurpose,
+    {
+      ...fields3,
+      action: actions2[action],
+      workKind: workKind && workKinds[workKind],
+      expectedVersion: modelVersion(expectedVersion2)
+    },
+    signal
+  );
+}
 function registerTagManage(server2, options) {
+  server2.registerTool(
+    "purpose_manage",
+    {
+      title: "\u7BA1\u7406\u9879\u76EE\u5185\u7684\u4F5C\u54C1\u7528\u9014",
+      description: "list \u67E5\u770B\u9879\u76EE\u7528\u9014\uFF0Cenable \u6309\u540D\u79F0\u542F\u7528\u7528\u9014\uFF0Cattach \u548C detach \u53EA\u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u64A4\u6389\u6574\u4E2A\u9879\u76EE\u7684\u67D0\u4E00\u7528\u9014\u65F6\uFF0C\u5148\u7528 preview_retire \u6838\u5BF9\u7528\u9014\u53CA\u53D7\u5F71\u54CD\u4F5C\u54C1\u6570\uFF0C\u518D\u7528 retire \u548C\u8FD4\u56DE\u7684\u7528\u9014\u7248\u672C\u505C\u7528\u3002undo_retire \u6062\u590D\u8BE5\u6B21\u505C\u7528\u7684\u5173\u8054\u3002\u5199\u5165\u91CD\u8BD5\u6CBF\u7528\u76F8\u540C commandId\u3002",
+      inputSchema: purposeSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+    },
+    dataTool(options, async (input2, signal) => {
+      if (!purposeOperations.safeParse(input2).success) {
+        throw invalidArgument("\u8BF7\u6309\u7528\u9014\u64CD\u4F5C\u586B\u5199\u4F5C\u54C1\u3001\u7528\u9014\u548C\u7248\u672C\u53C2\u6570\uFF0C\u5199\u5165\u65F6\u987B\u63D0\u4F9B commandId\u3002");
+      }
+      const { purposes, purpose: updated, affectedWorks } = await manage2(options, input2, signal);
+      return {
+        projectId: input2.projectId,
+        purposes: purposes.map(describePurpose),
+        purpose: updated && describePurpose(updated),
+        affectedWorks
+      };
+    })
+  );
   server2.registerTool(
     "tag_manage",
     {
       title: "\u7BA1\u7406\u9879\u76EE\u4F5C\u54C1\u6807\u7B7E",
       description: "list \u67E5\u770B\u9879\u76EE\u6807\u7B7E\u3002create \u6309\u540D\u79F0\u65B0\u5EFA\u6216\u590D\u7528\u6D3B\u8DC3\u6807\u7B7E\uFF0C\u53EF\u540C\u65F6\u7ED9\u4E00\u4EF6\u4F5C\u54C1\u52A0\u4E0A\u6807\u7B7E\u3002update \u4FEE\u6539\u6807\u7B7E\u540D\u79F0\u6216\u989C\u8272\u3002attach \u548C detach \u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u505C\u7528\u524D\u5148\u7528 preview_retire \u6838\u5BF9\u5F71\u54CD\u4EF6\u6570\u548C\u7248\u672C\uFF0C\u518D\u7528 retire\uFF0Cundo_retire \u53EF\u64A4\u9500\u8FD9\u6B21\u505C\u7528\u3002\u5199\u5165\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C commandId \u548C\u53C2\u6570\u3002",
-      inputSchema: inputSchema5,
+      inputSchema: tagSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        if (!operations5.safeParse(input2).success) {
-          throw invalidArgument("\u8BF7\u6309\u6807\u7B7E\u64CD\u4F5C\u586B\u5199\u6807\u7B7E\u3001\u4F5C\u54C1\u548C\u7248\u672C\u53C2\u6570\u3002\u5199\u5165\u987B\u63D0\u4F9B commandId\u3002");
-        }
-        const { purposes, purpose: purpose2, affectedWorks, created } = await callModelRpc(
-          options,
-          BoardCatalogService.method.managePurpose,
-          {
-            action: actions3[input2.action],
-            projectId: input2.projectId,
-            commandId: input2.commandId,
-            purposeId: input2.tagId,
-            name: input2.name,
-            color: input2.color,
-            workId: input2.workId,
-            workKind: input2.workKind && workKinds[input2.workKind],
-            expectedVersion: modelVersion(input2.expectedVersion)
-          },
-          signal
-        );
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              projectId: input2.projectId,
-              tags: purposes.map(describeTag),
-              tag: purpose2 && describeTag(purpose2),
-              workId: input2.workId,
-              workKind: input2.workKind,
-              affectedWorks,
-              created
-            }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+    dataTool(options, async (input2, signal) => {
+      if (!tagOperations.safeParse(input2).success) {
+        throw invalidArgument("\u8BF7\u6309\u6807\u7B7E\u64CD\u4F5C\u586B\u5199\u6807\u7B7E\u3001\u4F5C\u54C1\u548C\u7248\u672C\u53C2\u6570\u3002\u5199\u5165\u987B\u63D0\u4F9B commandId\u3002");
       }
-    }
+      const { tagId, ...request } = input2;
+      const { purposes, purpose: purpose2, affectedWorks, created } = await manage2(
+        options,
+        { ...request, purposeId: tagId },
+        signal
+      );
+      return {
+        projectId: input2.projectId,
+        tags: purposes.map(describeTag),
+        tag: purpose2 && describeTag(purpose2),
+        workId: input2.workId,
+        workKind: input2.workKind,
+        affectedWorks,
+        created
+      };
+    })
   );
+}
+
+// src/entrypoints/mcp/artifact-feedback-input.ts
+function suggestionOptions(optionId) {
+  const command2 = external_exports.record(external_exports.string(), external_exports.json());
+  const operation4 = external_exports.union([
+    external_exports.object({ geometry: command2 }).strict(),
+    external_exports.object({ content: command2 }).strict()
+  ]);
+  const option = external_exports.object({
+    optionId,
+    label: external_exports.string().trim().min(1).max(100),
+    description: external_exports.string().trim().max(1e3).optional()
+  });
+  return external_exports.array(
+    external_exports.union([
+      option.extend({ edit: operation4 }).strict(),
+      option.extend({ operations: external_exports.array(operation4).min(1).max(60) }).strict()
+    ])
+  ).min(2).max(4);
+}
+var normalized = external_exports.number().min(0).max(1);
+var coordinate4 = external_exports.number().min(-1e7).max(1e7);
+var feedbackAnchor = external_exports.object({
+  coordinateSpace: external_exports.enum(["board", "element", "document", "todo", "selection"]).optional(),
+  objectId: artifactIdentifier.optional(),
+  elementIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
+  regionId: artifactIdentifier.optional(),
+  geometryVersion: artifactVersion.optional(),
+  payloadVersion: artifactVersion.optional(),
+  sourceVersion: artifactVersion.optional(),
+  expectedBoardRevision: artifactVersion.optional(),
+  x: coordinate4.optional(),
+  y: coordinate4.optional(),
+  width: external_exports.number().positive().max(1e7).optional(),
+  height: external_exports.number().positive().max(1e7).optional(),
+  u: normalized.optional(),
+  v: normalized.optional(),
+  blockIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
+  itemId: artifactIdentifier.optional()
+}).strict();
+function anchorObject(anchor2) {
+  const ids = [anchor2.objectId, anchor2.regionId, ...anchor2.elementIds ?? []].filter(Boolean);
+  const [objectId] = new Set(ids);
+  if (objectId && ids.some((id3) => id3 !== objectId)) {
+    throw invalidArgument("\u5907\u6CE8\u53EA\u80FD\u5B9A\u4F4D\u4E00\u4E2A\u5BF9\u8C61\u3002\u591A\u4E2A\u5BF9\u8C61\u53EF\u5148\u521B\u5EFA\u5EFA\u8BAE\u7684\u5BA1\u9605\u6765\u6E90\u3002");
+  }
+  return objectId;
+}
+async function readObject(options, boardId3, objectId, signal) {
+  const { scene } = await loadBoardScene(options, boardId3, signal);
+  return scene?.objects.find((object3) => object3.objectId === objectId);
+}
+function normalizedPoint(anchor2) {
+  if (anchor2.u !== void 0 && anchor2.v !== void 0) {
+    return { u: anchor2.u, v: anchor2.v };
+  }
+  const u = anchor2.u ?? anchor2.x ?? 0.5;
+  const v = anchor2.v ?? anchor2.y ?? 0.5;
+  if (!normalized.safeParse(u).success || !normalized.safeParse(v).success) {
+    throw invalidArgument("\u8BF7\u6307\u5B9A\u5BF9\u8C61\u5185\u6709\u6548\u7684 u/v \u76F8\u5BF9\u4F4D\u7F6E\u3002");
+  }
+  return { u, v };
+}
+function contentTarget(anchor2) {
+  switch (anchor2.coordinateSpace) {
+    case "document":
+      if (!anchor2.blockIds) {
+        throw invalidArgument("\u6587\u6863\u5907\u6CE8\u9700\u8981 blockIds\u3002");
+      }
+      return { case: "document", value: { blockIds: anchor2.blockIds } };
+    case "todo":
+      if (!anchor2.itemId) {
+        throw invalidArgument("\u5F85\u529E\u5907\u6CE8\u9700\u8981 itemId\u3002");
+      }
+      return { case: "todoItemId", value: anchor2.itemId };
+    case "board":
+    case "element":
+    case "selection":
+    case void 0:
+      return void 0;
+  }
+}
+function groupPoint(anchor2, primary) {
+  if (anchor2.coordinateSpace && anchor2.coordinateSpace !== "element") {
+    return { x: anchor2.x ?? 0, y: anchor2.y ?? 0 };
+  }
+  const geometry = primary?.geometry;
+  if (!geometry) {
+    throw invalidArgument("\u7F3A\u5C11\u5206\u7EC4\u9996\u4E2A\u5BF9\u8C61\u7684\u4F4D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9009\u533A\u3002");
+  }
+  const { u, v } = normalizedPoint(anchor2);
+  const horizontal3 = (u - 0.5) * geometry.width;
+  const vertical3 = (v - 0.5) * geometry.height;
+  const rotation = geometry.rotation * Math.PI / 180;
+  return {
+    x: geometry.x + geometry.width / 2 + horizontal3 * Math.cos(rotation) - vertical3 * Math.sin(rotation),
+    y: geometry.y + geometry.height / 2 + horizontal3 * Math.sin(rotation) + vertical3 * Math.cos(rotation)
+  };
+}
+async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal) {
+  const { scene } = await loadBoardScene(options, boardId3, signal);
+  const expectedBoardRevision = modelVersion(anchor2.expectedBoardRevision) ?? scene?.boardRevision;
+  const objectIds3 = anchor2.elementIds ?? [];
+  const metadata2 = new Map(scene?.objects.map((object3) => [object3.objectId, object3]));
+  if (expectedBoardRevision === void 0 || objectIds3.length !== new Set(objectIds3).size) {
+    throw invalidArgument("\u65E0\u6CD5\u6838\u5BF9\u9009\u533A\u7248\u6B21\uFF0C\u6216\u9009\u533A\u5B58\u5728\u91CD\u590D\u5BF9\u8C61\u3002");
+  }
+  const objects = objectIds3.map((objectId) => {
+    const source2 = metadata2.get(objectId);
+    if (source2?.geometryVersion === void 0) {
+      throw invalidArgument("\u9009\u533A\u5305\u542B\u65E0\u6CD5\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
+    }
+    return {
+      objectId,
+      geometryVersion: modelVersion(versions?.[objectId]) ?? source2.geometryVersion,
+      payloadVersion: source2.payloadVersion
+    };
+  });
+  const point = groupPoint(anchor2, metadata2.get(objectIds3[0] ?? ""));
+  const bounds3 = anchor2.width && anchor2.height ? {
+    x: anchor2.x ?? point.x,
+    y: anchor2.y ?? point.y,
+    width: anchor2.width,
+    height: anchor2.height
+  } : void 0;
+  return {
+    target: { case: "selection", value: { bounds: bounds3, point, objects, expectedBoardRevision } }
+  };
+}
+function needsObservation(geometryVersion, payloadVersion, content) {
+  return geometryVersion === void 0 || content !== void 0 && payloadVersion === void 0;
+}
+async function objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal) {
+  const geometryVersion = modelVersion(anchor2.geometryVersion ?? versions?.[objectId]);
+  const payloadVersion = modelVersion(anchor2.payloadVersion ?? anchor2.sourceVersion);
+  const observed = needsObservation(geometryVersion, payloadVersion, content) ? await readObject(options, boardId3, objectId, signal) : void 0;
+  const point = {
+    ...normalizedPoint(anchor2),
+    objectId,
+    geometryVersion: geometryVersion ?? observed?.geometryVersion
+  };
+  if (point.geometryVersion === void 0) {
+    throw invalidArgument("\u65E0\u6CD5\u786E\u8BA4\u5BF9\u8C61\u7684\u51E0\u4F55\u7248\u672C\u3002\u8BF7\u5148\u8BFB\u53D6\u76EE\u6807\u5BF9\u8C61\u3002");
+  }
+  if (!content) {
+    return { target: { case: "objectPoint", value: point } };
+  }
+  const version4 = payloadVersion ?? observed?.payloadVersion;
+  if (version4 === void 0) {
+    throw invalidArgument("\u65E0\u6CD5\u786E\u8BA4\u5907\u6CE8\u5BF9\u5E94\u7684\u6B63\u6587\u7248\u672C\u3002\u8BF7\u5148\u8BFB\u53D6\u6E90\u5185\u5BB9\u3002");
+  }
+  return {
+    target: { case: "contentPoint", value: { ...point, payloadVersion: version4, content } }
+  };
+}
+function boardFeedbackTarget(anchor2) {
+  return { target: { case: "boardPoint", value: { x: anchor2.x ?? 0, y: anchor2.y ?? 0 } } };
+}
+async function modelFeedbackTarget(options, boardId3, anchor2, versions, signal) {
+  const content = contentTarget(anchor2);
+  const isGroup = (anchor2.elementIds?.length ?? 0) > 1;
+  if (anchor2.coordinateSpace === "selection" || isGroup && !content) {
+    return groupFeedbackTarget(options, boardId3, anchor2, versions, signal);
+  }
+  if (anchor2.coordinateSpace === "board") {
+    return boardFeedbackTarget(anchor2);
+  }
+  const objectId = anchorObject(anchor2);
+  if (!objectId) {
+    if (content || anchor2.coordinateSpace === "element") {
+      throw invalidArgument("\u5BF9\u8C61\u5907\u6CE8\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002");
+    }
+    return boardFeedbackTarget(anchor2);
+  }
+  return objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal);
 }
 
 // src/entrypoints/mcp/artifact-read.ts
 import { Buffer as Buffer7 } from "node:buffer";
-
-// src/entrypoints/mcp/artifact-read-page.ts
-import { Buffer as Buffer6 } from "node:buffer";
-var maxIds = 10;
-var maxRows = 20;
-var defaultRows = 10;
-var maxSourceChars = 16384;
-var scopeLimit = 1e7;
-var boardId2 = artifactIdentifier;
-var identifier4 = artifactIdentifier;
-var identifiers = external_exports.array(identifier4).min(1).max(maxIds);
-var revision2 = artifactVersion;
-var versionId = external_exports.union([revision2, external_exports.string().regex(/^revision-(0|[1-9]\d{0,19})$/u)]);
-var coordinate3 = external_exports.number().min(-scopeLimit).max(scopeLimit);
-var dimension2 = external_exports.number().positive().max(scopeLimit);
-var rect2 = external_exports.strictObject({ x: coordinate3, y: coordinate3, w: dimension2, h: dimension2 });
-var modes = [
-  "summary",
-  "search",
-  "region",
-  "objects",
-  "units",
-  "blocks",
-  "tasks",
-  "source",
-  "context",
-  "history",
-  "diff",
-  "assets",
-  "resource",
-  "operation-receipt"
-];
-var receiptFields = artifactApplySchema.pick({ taskId: true, generation: true, commandId: true, operations: true }).partial().shape;
-var artifactReadSchema = external_exports.strictObject({
-  ...receiptFields,
-  operationId: receiptFields.commandId,
-  boardId: boardId2.optional().describe("\u767D\u677F ID"),
-  artifactId: boardId2.optional().describe("\u540C\u4E00\u767D\u677F\u7684\u4F5C\u54C1 ID"),
-  mode: external_exports.enum(modes).optional().describe("\u9ED8\u8BA4 summary\u3002source \u7528 elementId \u6216 regionId\uFF0Cobjects \u7528 ids\u3002"),
-  ids: identifiers.optional().describe(
-    "\u6279\u91CF\u8BFB\u53D6\u7528 mode: objects\uFF0C\u6700\u591A 10 \u4E2A\u7A33\u5B9A\u5BF9\u8C61 ID\u3002source \u4F7F\u7528 elementId \u6216 regionId\u3002"
-  ),
-  elementId: identifier4.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
-  regionId: identifier4.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
-  blockIds: identifiers.optional(),
-  itemIds: identifiers.optional(),
-  checked: external_exports.boolean().optional(),
-  query: external_exports.string().trim().min(1).max(200).optional(),
-  rect: rect2.optional().describe("\u767D\u677F\u4E16\u754C\u5750\u6807\u4E0E\u5C3A\u5BF8\uFF0C\u4E0D\u662F\u5C4F\u5E55\u50CF\u7D20"),
-  type: identifier4.optional(),
-  parentId: identifier4.optional(),
-  atRevision: revision2.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
-  sourceRevision: revision2.optional(),
-  feedbackId: identifier4.optional(),
-  contextId: identifier4.optional(),
-  viewId: identifier4.optional(),
-  fromVersionId: versionId.optional(),
-  toVersionId: versionId.optional(),
-  versionId: versionId.optional(),
-  adjacent: external_exports.literal(true).optional(),
-  assetId: external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u).optional(),
-  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
-  limit: external_exports.number().int().min(1).max(maxRows).optional()
-});
-var elementIdHint = "\u6B64\u6A21\u5F0F\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002";
-var elementModes = /* @__PURE__ */ new Map([
-  ["blocks", elementIdHint],
-  ["tasks", elementIdHint],
-  ["source", '\u6E90\u7801\u8BFB\u53D6\u8BF7\u4F20 elementId \u6216 regionId\u3002\u6279\u91CF\u8BFB\u53D6\u5BF9\u8C61\u8BF7\u4F7F\u7528 mode: "objects" \u548C ids\u3002']
-]);
-var explicitModes = /* @__PURE__ */ new Set(["objects", "units", "diff"]);
-var frozenModes = /* @__PURE__ */ new Set(["context", "blocks", "tasks", "source"]);
-var discoveryModes = /* @__PURE__ */ new Set(["summary", "search", "region"]);
-function agreed(first, alias, label) {
-  if (first && alias && first !== alias) {
-    throw invalidArgument(label + "\u4E0E\u522B\u540D\u4E0D\u4E00\u81F4\u3002");
-  }
-  return first ?? alias;
-}
-function validateTargets(args) {
-  const { mode, elementId, ids, query, rect: area, feedbackId, viewId, assetId } = args;
-  const elementHint = elementModes.get(mode);
-  if (elementHint && !elementId) {
-    throw invalidArgument(elementHint);
-  }
-  if (explicitModes.has(mode) && !ids?.length) {
-    throw invalidArgument("\u6B64\u6A21\u5F0F\u9700\u8981\u660E\u786E\u7684 ids\u3002");
-  }
-  const invalidSearch = mode === "search" && !query;
-  const invalidRegion = mode === "region" && !area;
-  if (invalidSearch || invalidRegion) {
-    throw invalidArgument("\u641C\u7D22\u9700\u8981 query\uFF0C\u533A\u57DF\u8BFB\u53D6\u9700\u8981 rect\u3002");
-  }
-  if (mode === "resource" && !assetId) {
-    throw invalidArgument("\u8D44\u6E90\u8BFB\u53D6\u9700\u8981\u660E\u786E\u7684 assetId\u3002");
-  }
-  if (feedbackId && !frozenModes.has(mode)) {
-    throw invalidArgument("\u53CD\u9988\u51BB\u7ED3\u6765\u6E90\u8BF7\u901A\u8FC7 context\u3001blocks\u3001tasks \u6216 source \u8BFB\u53D6\u3002");
-  }
-  if (viewId && (mode !== "context" || feedbackId)) {
-    throw invalidArgument("\u6D3B\u89C6\u56FE\u5FC5\u987B\u662F\u72EC\u7ACB\u7684\u660E\u786E context \u8BF7\u6C42\u3002");
-  }
-  if (mode === "context" && !feedbackId && !viewId) {
-    throw invalidArgument("\u5FC5\u987B\u63D0\u4F9B\u660E\u786E\u7684\u53CD\u9988\u5F15\u7528\u6216\u5BBF\u4E3B viewId\u3002");
-  }
-}
-function rejectExtra(args) {
-  const { mode } = args;
-  const fields3 = [
-    [elementModes.has(mode), ["elementId"]],
-    [explicitModes.has(mode) || discoveryModes.has(mode), ["ids"]],
-    [mode === "blocks", ["blockIds"]],
-    [mode === "tasks", ["itemIds", "checked"]],
-    [mode === "diff", ["adjacent", "fromVersionId", "toVersionId", "versionId"]],
-    [mode === "source", ["sourceRevision"]],
-    [mode === "search", ["query"]],
-    [discoveryModes.has(mode), ["rect", "type", "parentId"]],
-    [mode === "resource", ["assetId"]],
-    [
-      mode === "operation-receipt",
-      ["taskId", "generation", "commandId", "operationId", "operations"]
-    ],
-    [
-      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "operation-receipt",
-      ["atRevision"]
-    ]
-  ];
-  for (const [allowed, group] of fields3) {
-    if (!allowed && group.some((key) => args[key] !== void 0)) {
-      throw invalidArgument("\u6240\u9009\u6A21\u5F0F\u4E0D\u652F\u6301\u6B64\u76EE\u6807\u7EA6\u675F\u3002");
-    }
-  }
-}
-function readArguments(input2) {
-  const {
-    boardId: _board,
-    artifactId: _artifact,
-    elementId: object3,
-    regionId,
-    feedbackId: feedback,
-    contextId,
-    mode = "summary",
-    limit = defaultRows,
-    ...fields3
-  } = input2;
-  const args = {
-    ...fields3,
-    boardId: modelBoardId(input2),
-    elementId: agreed(object3, regionId, "\u5BF9\u8C61 ID"),
-    feedbackId: agreed(feedback, contextId, "\u53CD\u9988 ID"),
-    mode,
-    limit
-  };
-  validateTargets(args);
-  rejectExtra(args);
-  return args;
-}
-function readOriginalEdit(args) {
-  const original = artifactApplySchema.safeParse({
-    boardId: args.boardId,
-    taskId: args.taskId,
-    generation: args.generation,
-    commandId: agreed(args.commandId, args.operationId, "\u547D\u4EE4 ID"),
-    operations: args.operations
-  });
-  if (!original.success || args.cursor) {
-    throw invalidArgument("\u67E5\u8BE2\u56DE\u6267\u9700\u8981\u539F\u5199\u5165\u547D\u4EE4\u7684 ID\u3001\u5DE5\u4F5C\u533A\u4EE3\u6B21\u548C\u5B8C\u6574 operations\u3002");
-  }
-  return original.data;
-}
-function parseRevision(value) {
-  return modelVersion(typeof value === "string" ? value.replace(/^revision-/u, "") : value);
-}
-var ArtifactReadFailure = class extends Error {
-  constructor(code, message, options) {
-    super(message, options);
-    this.code = code;
-  }
-  code;
-};
-var cursorSchema2 = external_exports.tuple([
-  external_exports.string(),
-  external_exports.string(),
-  external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-]);
-function cursorFields({ cursor: _cursor, ...fields3 }) {
-  return JSON.stringify(Object.entries(fields3).sort(([a], [b]) => a.localeCompare(b)));
-}
-function decodeCursor(cursor2) {
-  try {
-    return cursorSchema2.parse(JSON.parse(Buffer6.from(cursor2, "base64url").toString("utf8")));
-  } catch (error62) {
-    throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u65E0\u6548\u3002", { cause: error62 });
-  }
-}
-function readPage2(args, revision4, bytes) {
-  return readPageForScope(cursorFields(args), revision4, bytes, args.limit, args.cursor);
-}
-function readPageForScope(scope3, revision4, bytes, limit, cursor2) {
-  const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision4, offset2, inner]), "utf8").toString("base64url");
-  let position3 = { offset: 0 };
-  if (cursor2) {
-    const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor2);
-    if (scope3 !== previousScope) {
-      throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u76EE\u6807\u6216\u67E5\u8BE2\u8303\u56F4\u3002");
-    }
-    if (revision4 !== previousRevision) {
-      throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
-    }
-    position3 = { offset: offset2, inner };
-  }
-  return { position: position3, limit, bytes, next: encode3 };
-}
-function readBytes(value) {
-  return Buffer6.byteLength(JSON.stringify(value), "utf8");
-}
-function requireReadBudget(data, max) {
-  if (readBytes(data) > max) {
-    throw tooLarge("\u8BFB\u53D6\u8D85\u8FC7\u5355\u9875\u5927\u5C0F\uFF0C\u8BF7\u7F29\u5C0F\u76EE\u6807\u8303\u56F4\u6216\u901A\u8FC7 source \u5206\u9875\u8BFB\u53D6\u539F\u59CB\u5185\u5BB9\u3002");
-  }
-  return data;
-}
-function rowPage(rows, key, base, page) {
-  const {
-    position: { offset: offset2 },
-    limit,
-    bytes,
-    next
-  } = page;
-  if (offset2 > rows.length) {
-    throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u8D85\u8FC7\u5F53\u524D\u7ED3\u679C\u8303\u56F4\u3002");
-  }
-  for (let end = Math.min(rows.length, offset2 + limit); end >= offset2; end--) {
-    const suffix = end < rows.length ? { nextCursor: next(end) } : {};
-    const result = { ...base, [key]: rows.slice(offset2, end), totalCount: rows.length, ...suffix };
-    if ((end > offset2 || offset2 === rows.length) && readBytes(result) <= bytes) {
-      return result;
-    }
-  }
-  throw tooLarge("\u5355\u9879\u5185\u5BB9\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\uFF0C\u8BF7\u901A\u8FC7 source \u6309\u539F\u6587\u5206\u9875\u8BFB\u53D6\u3002");
-}
-function sourcePage(input2, key, metadata2, page) {
-  const {
-    position: { offset: offset2 },
-    bytes,
-    next
-  } = page;
-  const invalidBase64 = key === "base64" && offset2 % 4 !== 0;
-  if (offset2 > input2.length || splitSurrogate(input2, offset2) || invalidBase64) {
-    throw new ArtifactReadFailure("INVALID_CURSOR", "\u6E90\u7801\u6E38\u6807\u4F4D\u7F6E\u65E0\u6548\u3002");
-  }
-  let low = offset2;
-  let high = Math.min(input2.length, offset2 + maxSourceChars);
-  let best = offset2;
-  const response = (end) => ({
-    ...metadata2,
-    [key]: input2.slice(offset2, end),
-    offset: offset2,
-    length: input2.length,
-    ...end < input2.length ? { nextCursor: next(end) } : {}
-  });
-  while (low <= high) {
-    const end = Math.floor((low + high) / 2);
-    if (readBytes(response(end)) <= bytes) {
-      best = end;
-      low = end + 1;
-    } else {
-      high = end - 1;
-    }
-  }
-  if (splitSurrogate(input2, best)) {
-    best--;
-  }
-  if (key === "base64" && best < input2.length) {
-    best -= best % 4;
-  }
-  if (best <= offset2 && offset2 < input2.length) {
-    throw tooLarge("\u5355\u9875\u8FD4\u56DE\u9884\u7B97\u4E0D\u8DB3\u3002");
-  }
-  return requireReadBudget(response(best), bytes);
-}
-function splitSurrogate(text, position3) {
-  const high = text.charCodeAt(position3 - 1);
-  const low = text.charCodeAt(position3);
-  const lead = high >= 55296 && high <= 56319;
-  return lead && low >= 56320 && low <= 57343;
-}
-
-// src/entrypoints/mcp/artifact-read-data.ts
-var sceneBytes = 8 * 1024 * 1024;
-var payloadBytes = 24 * 1024 * 1024;
-var replyBytes = 128 * 1024;
-var jsonOptions = { alwaysEmitImplicit: true };
-var { getBoardScene } = WhiteboardService.method;
-var { getThread: getThread2 } = FeedbackService.method;
-var { listBoardAssets } = BoardArchiveService.method;
-var { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
-var ArtifactReadData = class {
-  constructor(options, boardId3, signal) {
-    this.options = options;
-    this.boardId = boardId3;
-    this.signal = signal;
-  }
-  options;
-  boardId;
-  signal;
-  async scene(revision4) {
-    const { boardId: boardId3, options, signal } = this;
-    const response = revision4 === void 0 ? await callModelRpc(options, getBoardScene, { boardId: boardId3 }, signal, sceneBytes) : await callModelRpc(
-      options,
-      getBoardVersionScene,
-      { boardId: boardId3, revision: revision4 },
-      signal,
-      sceneBytes
-    );
-    const { scene } = response;
-    if (!scene) {
-      throw new ArtifactReadFailure(
-        revision4 === void 0 ? "NOT_FOUND" : "VERSION_NOT_FOUND",
-        revision4 === void 0 ? "\u767D\u677F\u4E0D\u53EF\u8BFB\u53D6\u3002" : "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002"
-      );
-    }
-    if (scene.boardId !== boardId3 || scene.boardRevision === void 0) {
-      throw unusableReply();
-    }
-    if (revision4 !== void 0 && scene.boardRevision !== revision4) {
-      throw unusableReply();
-    }
-    const objects = new Map(scene.objects.map((object3) => [object3.objectId, object3]));
-    return { boardId: boardId3, revision: scene.boardRevision, scene, objects };
-  }
-  async payloads(snapshot, ids) {
-    const requested = ids.filter((id5) => snapshot.objects.get(id5)?.payloadVersion !== void 0);
-    if (!requested.length) {
-      return /* @__PURE__ */ new Map();
-    }
-    const { boardId: boardId3, options, signal } = this;
-    const { revision: revision4 } = snapshot;
-    const result = await callModelRpc(
-      options,
-      getBoardVersionPayloads,
-      { boardId: boardId3, revision: revision4, objectIds: requested },
-      signal,
-      payloadBytes
-    );
-    if (result.boardId !== boardId3 || result.revision !== revision4) {
-      throw unusableReply();
-    }
-    if (result.unavailable) {
-      throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002");
-    }
-    const byId2 = new Map(result.results.map((item) => [item.objectId, item.result]));
-    const payloads = /* @__PURE__ */ new Map();
-    for (const id5 of requested) {
-      const item = byId2.get(id5);
-      if (item?.case !== "payload") {
-        throw new ArtifactReadFailure("PAYLOAD_UNAVAILABLE", "\u65E0\u6CD5\u8BFB\u53D6\u76EE\u6807\u5BF9\u8C61\u5728\u6B64\u4FEE\u8BA2\u7684\u6B63\u6587\u3002");
-      }
-      const expected = snapshot.objects.get(id5)?.payloadVersion;
-      if (item.value.payloadVersion !== expected || item.value.body.case === void 0) {
-        throw unusableReply();
-      }
-      payloads.set(id5, item.value);
-    }
-    return payloads;
-  }
-  async frozen(id5) {
-    const { boardId: boardId3, options, signal } = this;
-    const { thread } = await callModelRpc(
-      options,
-      getThread2,
-      { boardId: boardId3, threadId: id5, pageSize: 1 },
-      signal,
-      replyBytes
-    );
-    if (!thread?.anchor || thread.threadId !== id5) {
-      throw new ArtifactReadFailure("NOT_FOUND", "\u5F53\u524D\u767D\u677F\u4E0A\u7684\u53CD\u9988\u5F15\u7528\u4E0D\u53EF\u8BFB\u53D6\u3002");
-    }
-    return { id: id5, anchor: thread.anchor };
-  }
-  async versions(beforeRevision, limit) {
-    const { boardId: boardId3, options, signal } = this;
-    const page = await callModelRpc(
-      options,
-      listBoardVersions,
-      { boardId: boardId3, beforeRevision, limit },
-      signal,
-      replyBytes
-    );
-    if (page.currentRevision === void 0) {
-      throw unusableReply();
-    }
-    return page;
-  }
-  async assets(cursor2, limit) {
-    const { boardId: boardId3, options, signal } = this;
-    const { assets, nextCursor } = await callModelRpc(
-      options,
-      listBoardAssets,
-      { boardId: boardId3, cursor: cursor2, limit },
-      signal,
-      replyBytes
-    );
-    return {
-      assets: assets.map(({ assetId, src, mediaType: mediaType2, byteLength }) => ({
-        assetId,
-        src,
-        mediaType: mediaType2,
-        byteLength
-      })),
-      nextCursor
-    };
-  }
-};
-function unusableReply() {
-  return new BridgeError("UNAVAILABLE", "\u670D\u52A1\u8FD4\u56DE\u7684\u767D\u677F\u3001\u5BF9\u8C61\u6216\u7248\u672C\u65E0\u6CD5\u6838\u5BF9\u3002");
-}
-function snapshotSummary({ boardId: boardId3, revision: revision4, scene }) {
-  return {
-    id: boardId3,
-    title: scene.title,
-    revision: revision4.toString(),
-    canEdit: scene.access?.canEdit === true,
-    trashed: scene.access?.trashed === true
-  };
-}
-function metadataJson(object3) {
-  return toJson(ObjectMetadataSchema, object3, jsonOptions);
-}
-function payloadJson(payload) {
-  return toJson(ObjectPayloadSchema, payload, jsonOptions);
-}
-function versionJson(version4) {
-  const {
-    revision: revision4,
-    title: title4,
-    savedAtMillis,
-    actorId,
-    actorKind,
-    actorName,
-    kind,
-    changedObjectCount,
-    sourceRevision: sourceRevision2
-  } = version4;
-  return {
-    id: "revision-" + String(revision4),
-    revision: revision4?.toString(),
-    title: title4,
-    savedAtMillis: savedAtMillis?.toString(),
-    actorId,
-    actorKind: actorKind === BoardVersionActorKind.AGENT ? "agent" : void 0,
-    actorName: actorName || void 0,
-    kind: BoardVersionKind[kind],
-    changedObjectCount,
-    sourceRevision: sourceRevision2?.toString()
-  };
-}
-function frozenContext(frozen) {
-  return {
-    feedbackId: frozen.id,
-    atRevision: frozen.anchor.sourceBoardRevision.toString(),
-    anchor: toJson(FeedbackAnchorSchema, frozen.anchor, jsonOptions)
-  };
-}
-function sourceBoardRevision(args, frozen) {
-  const revision4 = parseRevision(args.atRevision);
-  if (!frozen) {
-    return revision4;
-  }
-  const source2 = frozen.anchor.sourceBoardRevision;
-  if (revision4 !== void 0 && revision4 !== source2) {
-    throw invalidArgument("\u8BF7\u6C42\u4FEE\u8BA2\u4E0E\u53CD\u9988\u51BB\u7ED3\u4FEE\u8BA2\u4E0D\u540C\u3002");
-  }
-  return source2;
-}
-function requireFrozenTarget(frozen, object3) {
-  const target3 = frozen.anchor.target?.target;
-  if (target3?.case === "selection") {
-    const reference2 = target3.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
-    if (!reference2) {
-      throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
-    }
-    verifyFrozenVersions(object3, reference2.geometryVersion, reference2.payloadVersion);
-    return;
-  }
-  if (target3?.case !== "objectPoint" && target3?.case !== "contentPoint") {
-    throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u8BE5\u53CD\u9988\u672A\u7ED1\u5B9A\u53EF\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
-  }
-  const { objectId, geometryVersion } = target3.value;
-  if (objectId !== object3.objectId) {
-    throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
-  }
-  const payloadVersion = target3.case === "contentPoint" ? target3.value.payloadVersion : void 0;
-  verifyFrozenVersions(object3, geometryVersion, payloadVersion);
-  return target3.case === "contentPoint" ? target3.value.content : void 0;
-}
-function verifyFrozenVersions(object3, geometryVersion, payloadVersion) {
-  const geometryMismatch = geometryVersion !== void 0 && geometryVersion !== object3.geometryVersion;
-  const payloadMismatch = payloadVersion !== void 0 && payloadVersion !== object3.payloadVersion;
-  if (geometryMismatch || payloadMismatch) {
-    throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u53CD\u9988\u51BB\u7ED3\u7684\u5BF9\u8C61\u7248\u672C\u5DF2\u65E0\u6CD5\u6838\u5BF9\u3002");
-  }
-}
 
 // src/entrypoints/mcp/artifact-read-content.ts
 var contentBytes = 32 * 1024;
@@ -72387,21 +72425,21 @@ function readItem(object3, payload) {
 }
 async function readUnits(data, snapshot, ids) {
   const payloads = snapshot && await data.payloads(snapshot, ids);
-  return ids.map((id5) => {
-    const object3 = snapshot?.objects.get(id5);
-    return { id: id5, after: object3 ? readItem(object3, payloads?.get(id5)) : null };
+  return ids.map((id3) => {
+    const object3 = snapshot?.objects.get(id3);
+    return { id: id3, after: object3 ? readItem(object3, payloads?.get(id3)) : null };
   });
 }
 async function readObjects(data, snapshot, args) {
   const ids = [...new Set(args.ids)];
   const units = await readUnits(data, snapshot, ids);
   const base = { artifact: snapshotSummary(snapshot) };
-  const page = readPage2(args, snapshot.revision.toString(), contentBytes);
+  const page = readPage(args, snapshot.revision.toString(), contentBytes);
   if (args.mode === "units") {
     return rowPage(units, "units", base, page);
   }
   const items2 = units.flatMap(({ after }) => after ? [after] : []);
-  const missingIds = units.filter(({ after }) => !after).map(({ id: id5 }) => id5);
+  const missingIds = units.filter(({ after }) => !after).map(({ id: id3 }) => id3);
   return rowPage(items2, "items", { ...base, missingIds }, page);
 }
 function* flattenBlocks(blocks) {
@@ -72411,7 +72449,7 @@ function* flattenBlocks(blocks) {
   }
 }
 function scopedIds(requested, allowed) {
-  if (allowed && requested?.some((id5) => !allowed.includes(id5))) {
+  if (allowed && requested?.some((id3) => !allowed.includes(id3))) {
     throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u6B63\u6587\u5355\u5143\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
   }
   return requested ?? allowed;
@@ -72428,7 +72466,7 @@ function documentRows(target3, args) {
   return {
     blocks: blocks.map((block) => toJson(DocumentBlockSchema, block, jsonOptions2)),
     schemaVersion: body.value.schemaVersion,
-    missingBlockIds: ids?.filter((id5) => blocks.every(({ blockId: blockId2 }) => blockId2 !== id5))
+    missingBlockIds: ids?.filter((id3) => blocks.every(({ blockId: blockId2 }) => blockId2 !== id3))
   };
 }
 function taskRows(target3, args) {
@@ -72446,7 +72484,7 @@ function taskRows(target3, args) {
   });
   return {
     items: tasks.map(todoJson),
-    missingItemIds: ids?.filter((id5) => body.value.items.every(({ itemId }) => itemId !== id5))
+    missingItemIds: ids?.filter((id3) => body.value.items.every(({ itemId }) => itemId !== id3))
   };
 }
 function todoJson(item) {
@@ -72465,7 +72503,7 @@ function targetBase(snapshot, target3, frozen) {
 function readSource(snapshot, target3, args, frozen) {
   const { anchor: anchor2, object: object3, payload } = target3;
   const base = targetBase(snapshot, target3, frozen);
-  const page = readPage2(args, snapshot.revision.toString(), contentBytes);
+  const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
   if (payload?.body.case === "svg") {
     const revision4 = payload.payloadVersion ?? object3.payloadVersion ?? 0n;
@@ -72501,7 +72539,7 @@ async function readContent(data, snapshot, args, frozen) {
     return readSource(snapshot, target3, args, frozen);
   }
   const base = targetBase(snapshot, target3, frozen);
-  const page = readPage2(args, snapshot.revision.toString(), contentBytes);
+  const page = readPage(args, snapshot.revision.toString(), contentBytes);
   if (args.mode === "blocks") {
     const { blocks, ...structure2 } = documentRows(target3, args);
     return rowPage(blocks, "blocks", { ...base, ...structure2 }, page);
@@ -72670,7 +72708,7 @@ function boardCandidates(snapshot, args) {
 function descendants(objects, parentId) {
   const parent = objects.find((object3) => object3.objectId === parentId);
   if (parent?.kind === "section") {
-    return selectContextObjects(objects, { kind: "section", sectionId: parentId }).objects.map(({ objectId }) => objectId).filter((id5) => id5 !== parentId);
+    return selectContextObjects(objects, { kind: "section", sectionId: parentId }).objects.map(({ objectId }) => objectId).filter((id3) => id3 !== parentId);
   }
   return objects.filter((object3) => object3.parentId === parentId).map(({ objectId }) => objectId);
 }
@@ -72704,11 +72742,11 @@ function summaryItem(object3) {
     groupId
   };
 }
-function normalized(text) {
+function normalized2(text) {
   return text.normalize("NFC").replace(/\s+/gu, " ").trim();
 }
 function matched(raw, query) {
-  const text = normalized(raw);
+  const text = normalized2(raw);
   const index = text.toLowerCase().indexOf(query);
   if (index < 0) {
     return;
@@ -72759,11 +72797,11 @@ async function* searchRows(data, snapshot, objects, query) {
   }
 }
 async function search(data, snapshot, objects, args) {
-  const query = normalized(args.query ?? "").toLowerCase();
+  const query = normalized2(args.query ?? "").toLowerCase();
   if (!query) {
     throw invalidArgument("\u8BF7\u8F93\u5165\u8981\u67E5\u627E\u7684\u6587\u5B57\u3002");
   }
-  const page = readPage2(args, snapshot.revision.toString(), searchBytes);
+  const page = readPage(args, snapshot.revision.toString(), searchBytes);
   const scoped = candidatesInPage(objects, page.position);
   const artifact2 = snapshotSummary(snapshot);
   const items2 = [];
@@ -72792,7 +72830,7 @@ function readDiscovery(data, snapshot, args) {
   if (args.mode === "search") {
     return search(data, snapshot, objects, args);
   }
-  const page = readPage2(args, snapshot.revision.toString(), overviewBytes2);
+  const page = readPage(args, snapshot.revision.toString(), overviewBytes2);
   return rowPage(objects.map(summaryItem), "items", { artifact: snapshotSummary(snapshot) }, page);
 }
 
@@ -72955,9 +72993,9 @@ async function readDiff(data, args) {
     readUnits(data, left, ids),
     readUnits(data, right, ids)
   ]);
-  const changes = beforeUnits.flatMap(({ id: id5, after: previous }, index) => {
+  const changes = beforeUnits.flatMap(({ id: id3, after: previous }, index) => {
     const current = afterUnits[index]?.after ?? null;
-    return JSON.stringify(previous) === JSON.stringify(current) ? [] : [{ id: id5, before: previous, after: current }];
+    return JSON.stringify(previous) === JSON.stringify(current) ? [] : [{ id: id3, before: previous, after: current }];
   });
   const base = {
     boardId: args.boardId,
@@ -72965,7 +73003,7 @@ async function readDiff(data, args) {
     toRevision: right.revision.toString()
   };
   const key = String(base.fromRevision) + ":" + base.toRevision;
-  return rowPage(changes, "units", base, readPage2(args, key, contentBytes));
+  return rowPage(changes, "units", base, readPage(args, key, contentBytes));
 }
 async function readResource(options, data, args, signal) {
   const { boardId: boardId3, assetId } = args;
@@ -72973,7 +73011,7 @@ async function readResource(options, data, args, signal) {
     throw invalidArgument("\u8D44\u6E90\u9700\u8981\u6709\u6548\u7684\u767D\u677F ID \u548C\u7D20\u6750 ID\u3002");
   }
   const snapshot = await data.scene(void 0);
-  const page = readPage2(args, snapshot.revision.toString(), contentBytes);
+  const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const src = "/studio-archive-assets/" + boardId3 + "/" + assetId;
   const response = await options.dispatch({ route: src, method: "GET" }, signal);
   const bytes = await readModelBytes(response, maximumAssetBytes);
@@ -73059,27 +73097,15 @@ function registerArtifactRead(server2, options, lookupReceipt) {
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        const args = readArguments(input2);
-        const data = await withAgentRead(
-          options,
-          args.boardId,
-          () => readArtifact(options, args, signal, lookupReceipt),
-          signal
-        );
-        return { content: [], structuredContent: { ok: true, data } };
-      } catch (error62) {
-        if (error62 instanceof ArtifactReadFailure) {
-          return {
-            isError: true,
-            content: [{ type: "text", text: error62.message }],
-            structuredContent: { ok: false, error: { code: error62.code, message: error62.message } }
-          };
-        }
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (input2, signal) => {
+      const args = readArguments(input2);
+      return withAgentRead(
+        options,
+        args.boardId,
+        () => readArtifact(options, args, signal, lookupReceipt),
+        signal
+      );
+    })
   );
 }
 
@@ -73201,14 +73227,14 @@ var allowedPanelOperations = [
     maximumBytes: panelMaximumBytes
   }
 ];
-var operations6 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
+var operations4 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
 function panelOperation(route) {
-  return operations6.get(route);
+  return operations4.get(route);
 }
 
 // src/entrypoints/mcp/artifact-export-tool.ts
 import { Buffer as Buffer8 } from "node:buffer";
-var coordinate4 = external_exports.number().min(-1e7).max(1e7);
+var coordinate5 = external_exports.number().min(-1e7).max(1e7);
 var extent = external_exports.number().positive().max(1e7);
 var exportSchema = external_exports.object({
   artifactId: artifactIdentifier.optional(),
@@ -73218,7 +73244,7 @@ var exportSchema = external_exports.object({
   ids: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
   atRevision: artifactVersion.optional(),
   expectedRevision: artifactVersion.optional(),
-  rect: external_exports.object({ x: coordinate4, y: coordinate4, w: extent, h: extent }).strict().optional(),
+  rect: external_exports.object({ x: coordinate5, y: coordinate5, w: extent, h: extent }).strict().optional(),
   viewId: artifactIdentifier.optional(),
   includeImage: external_exports.boolean().optional(),
   scale: external_exports.number().min(0.1).max(4).optional()
@@ -73242,41 +73268,29 @@ function exportScope(input2) {
   if (format2 !== "png" && (rect3 || customScale)) {
     throw invalidArgument("\u77E9\u5F62\u88C1\u5207\u548C\u81EA\u5B9A\u50CF\u7D20\u500D\u7387\u4EC5\u7528\u4E8E PNG \u5BFC\u51FA\u3002");
   }
-  const objectIds2 = ids ?? (regionId ? [regionId] : []);
-  if (objectIds2.length !== new Set(objectIds2).size) {
+  const objectIds3 = ids ?? (regionId ? [regionId] : []);
+  if (objectIds3.length !== new Set(objectIds3).size) {
     throw invalidArgument("\u9009\u533A\u4E0D\u80FD\u5305\u542B\u91CD\u590D\u7684\u5BF9\u8C61 ID\u3002");
   }
-  if (format2 === "zip" && (objectIds2.length || atRevision !== void 0)) {
+  if (format2 === "zip" && (objectIds3.length || atRevision !== void 0)) {
     throw invalidArgument("\u5B8C\u6574 ZIP \u5907\u4EFD\u9002\u7528\u4E8E\u5F53\u524D\u6574\u677F\uFF0C\u53EF\u4EE5\u53E6\u884C\u5BFC\u51FA\u67D0\u4E2A\u5386\u53F2\u7248\u3002");
   }
-  return objectIds2.length ? { case: "selection", value: { objectIds: objectIds2 } } : { case: "whole", value: {} };
+  return objectIds3.length ? { case: "selection", value: { objectIds: objectIds3 } } : { case: "whole", value: {} };
 }
 function browserResult(boardId3, input2, plan) {
-  return {
-    content: [],
-    structuredContent: {
-      ok: true,
-      data: {
-        kind: "browserRenderRequired",
-        artifactId: boardId3,
-        format: input2.format,
-        revision: plan?.revision.toString(),
-        width: plan?.width,
-        height: plan?.height,
-        ...plan && input2.rect && { bounds: input2.rect },
-        message: "\u8FD9\u4E2A\u5BFC\u51FA\u9700\u8981\u5728 Studio \u767D\u677F\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u6E32\u67D3\uFF0C\u8BF7\u4ECE\u767D\u677F\u7684\u5BFC\u51FA\u5165\u53E3\u4E0B\u8F7D\u6587\u4EF6\u3002"
-      }
-    }
-  };
+  return success2({
+    kind: "browserRenderRequired",
+    artifactId: boardId3,
+    format: input2.format,
+    revision: plan?.revision.toString(),
+    width: plan?.width,
+    height: plan?.height,
+    ...plan && input2.rect && { bounds: input2.rect },
+    message: "\u8FD9\u4E2A\u5BFC\u51FA\u9700\u8981\u5728 Studio \u767D\u677F\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u6E32\u67D3\uFF0C\u8BF7\u4ECE\u767D\u677F\u7684\u5BFC\u51FA\u5165\u53E3\u4E0B\u8F7D\u6587\u4EF6\u3002"
+  });
 }
 async function getRevision(options, boardId3, signal) {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId: boardId3 },
-    signal,
-    4 * 1024 * 1024
-  );
+  const { scene } = await loadBoardScene(options, boardId3, signal);
   if (scene?.boardRevision === void 0 || scene.boardId !== boardId3) {
     throw new BridgeError("UNAVAILABLE", "\u65E0\u6CD5\u786E\u8BA4\u8BE5\u767D\u677F\u5DF2\u4FDD\u5B58\u7684\u7248\u672C\u3002");
   }
@@ -73413,201 +73427,11 @@ function registerArtifactExportTool(server2, options) {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        return await exportArtifact(options, input2, signal);
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    modelTool(options, (input2, signal) => exportArtifact(options, input2, signal))
   );
-}
-
-// src/entrypoints/mcp/artifact-feedback-input.ts
-var normalized2 = external_exports.number().min(0).max(1);
-var coordinate5 = external_exports.number().min(-1e7).max(1e7);
-var feedbackAnchor = external_exports.object({
-  coordinateSpace: external_exports.enum(["board", "element", "document", "todo", "selection"]).optional(),
-  objectId: artifactIdentifier.optional(),
-  elementIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
-  regionId: artifactIdentifier.optional(),
-  geometryVersion: artifactVersion.optional(),
-  payloadVersion: artifactVersion.optional(),
-  sourceVersion: artifactVersion.optional(),
-  expectedBoardRevision: artifactVersion.optional(),
-  x: coordinate5.optional(),
-  y: coordinate5.optional(),
-  width: external_exports.number().positive().max(1e7).optional(),
-  height: external_exports.number().positive().max(1e7).optional(),
-  u: normalized2.optional(),
-  v: normalized2.optional(),
-  blockIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
-  itemId: artifactIdentifier.optional()
-}).strict();
-function anchorObject(anchor2) {
-  const ids = [anchor2.objectId, anchor2.regionId, ...anchor2.elementIds ?? []].filter(Boolean);
-  const [objectId] = new Set(ids);
-  if (objectId && ids.some((id5) => id5 !== objectId)) {
-    throw invalidArgument("\u5907\u6CE8\u53EA\u80FD\u5B9A\u4F4D\u4E00\u4E2A\u5BF9\u8C61\u3002\u591A\u4E2A\u5BF9\u8C61\u53EF\u5148\u521B\u5EFA\u5EFA\u8BAE\u7684\u5BA1\u9605\u6765\u6E90\u3002");
-  }
-  return objectId;
-}
-async function readObject(options, boardId3, objectId, signal) {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId: boardId3 },
-    signal,
-    4 * 1024 * 1024
-  );
-  return scene?.objects.find((object3) => object3.objectId === objectId);
-}
-function normalizedPoint(anchor2) {
-  if (anchor2.u !== void 0 && anchor2.v !== void 0) {
-    return { u: anchor2.u, v: anchor2.v };
-  }
-  const u = anchor2.u ?? anchor2.x ?? 0.5;
-  const v = anchor2.v ?? anchor2.y ?? 0.5;
-  if (!normalized2.safeParse(u).success || !normalized2.safeParse(v).success) {
-    throw invalidArgument("\u8BF7\u6307\u5B9A\u5BF9\u8C61\u5185\u6709\u6548\u7684 u/v \u76F8\u5BF9\u4F4D\u7F6E\u3002");
-  }
-  return { u, v };
-}
-function contentTarget(anchor2) {
-  switch (anchor2.coordinateSpace) {
-    case "document":
-      if (!anchor2.blockIds) {
-        throw invalidArgument("\u6587\u6863\u5907\u6CE8\u9700\u8981 blockIds\u3002");
-      }
-      return { case: "document", value: { blockIds: anchor2.blockIds } };
-    case "todo":
-      if (!anchor2.itemId) {
-        throw invalidArgument("\u5F85\u529E\u5907\u6CE8\u9700\u8981 itemId\u3002");
-      }
-      return { case: "todoItemId", value: anchor2.itemId };
-    case "board":
-    case "element":
-    case "selection":
-    case void 0:
-      return void 0;
-  }
-}
-function groupPoint(anchor2, primary) {
-  if (anchor2.coordinateSpace && anchor2.coordinateSpace !== "element") {
-    return { x: anchor2.x ?? 0, y: anchor2.y ?? 0 };
-  }
-  const geometry = primary?.geometry;
-  if (!geometry) {
-    throw invalidArgument("\u7F3A\u5C11\u5206\u7EC4\u9996\u4E2A\u5BF9\u8C61\u7684\u4F4D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9009\u533A\u3002");
-  }
-  const { u, v } = normalizedPoint(anchor2);
-  const horizontal3 = (u - 0.5) * geometry.width;
-  const vertical3 = (v - 0.5) * geometry.height;
-  const rotation = geometry.rotation * Math.PI / 180;
-  return {
-    x: geometry.x + geometry.width / 2 + horizontal3 * Math.cos(rotation) - vertical3 * Math.sin(rotation),
-    y: geometry.y + geometry.height / 2 + horizontal3 * Math.sin(rotation) + vertical3 * Math.cos(rotation)
-  };
-}
-async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal) {
-  const { scene } = await callModelRpc(
-    options,
-    WhiteboardService.method.getBoardScene,
-    { boardId: boardId3 },
-    signal,
-    4 * 1024 * 1024
-  );
-  const expectedBoardRevision = modelVersion(anchor2.expectedBoardRevision) ?? scene?.boardRevision;
-  const objectIds2 = anchor2.elementIds ?? [];
-  const metadata2 = new Map(scene?.objects.map((object3) => [object3.objectId, object3]));
-  if (expectedBoardRevision === void 0 || objectIds2.length !== new Set(objectIds2).size) {
-    throw invalidArgument("\u65E0\u6CD5\u6838\u5BF9\u9009\u533A\u7248\u6B21\uFF0C\u6216\u9009\u533A\u5B58\u5728\u91CD\u590D\u5BF9\u8C61\u3002");
-  }
-  const objects = objectIds2.map((objectId) => {
-    const source2 = metadata2.get(objectId);
-    if (source2?.geometryVersion === void 0) {
-      throw invalidArgument("\u9009\u533A\u5305\u542B\u65E0\u6CD5\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
-    }
-    return {
-      objectId,
-      geometryVersion: modelVersion(versions?.[objectId]) ?? source2.geometryVersion,
-      payloadVersion: source2.payloadVersion
-    };
-  });
-  const point = groupPoint(anchor2, metadata2.get(objectIds2[0] ?? ""));
-  const bounds3 = anchor2.width && anchor2.height ? {
-    x: anchor2.x ?? point.x,
-    y: anchor2.y ?? point.y,
-    width: anchor2.width,
-    height: anchor2.height
-  } : void 0;
-  return {
-    target: { case: "selection", value: { bounds: bounds3, point, objects, expectedBoardRevision } }
-  };
-}
-function needsObservation(geometryVersion, payloadVersion, content) {
-  return geometryVersion === void 0 || content !== void 0 && payloadVersion === void 0;
-}
-async function objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal) {
-  const geometryVersion = modelVersion(anchor2.geometryVersion ?? versions?.[objectId]);
-  const payloadVersion = modelVersion(anchor2.payloadVersion ?? anchor2.sourceVersion);
-  const observed = needsObservation(geometryVersion, payloadVersion, content) ? await readObject(options, boardId3, objectId, signal) : void 0;
-  const point = {
-    ...normalizedPoint(anchor2),
-    objectId,
-    geometryVersion: geometryVersion ?? observed?.geometryVersion
-  };
-  if (point.geometryVersion === void 0) {
-    throw invalidArgument("\u65E0\u6CD5\u786E\u8BA4\u5BF9\u8C61\u7684\u51E0\u4F55\u7248\u672C\u3002\u8BF7\u5148\u8BFB\u53D6\u76EE\u6807\u5BF9\u8C61\u3002");
-  }
-  if (!content) {
-    return { target: { case: "objectPoint", value: point } };
-  }
-  const version4 = payloadVersion ?? observed?.payloadVersion;
-  if (version4 === void 0) {
-    throw invalidArgument("\u65E0\u6CD5\u786E\u8BA4\u5907\u6CE8\u5BF9\u5E94\u7684\u6B63\u6587\u7248\u672C\u3002\u8BF7\u5148\u8BFB\u53D6\u6E90\u5185\u5BB9\u3002");
-  }
-  return {
-    target: { case: "contentPoint", value: { ...point, payloadVersion: version4, content } }
-  };
-}
-function boardFeedbackTarget(anchor2) {
-  return { target: { case: "boardPoint", value: { x: anchor2.x ?? 0, y: anchor2.y ?? 0 } } };
-}
-async function modelFeedbackTarget(options, boardId3, anchor2, versions, signal) {
-  const content = contentTarget(anchor2);
-  const isGroup = (anchor2.elementIds?.length ?? 0) > 1;
-  if (anchor2.coordinateSpace === "selection" || isGroup && !content) {
-    return groupFeedbackTarget(options, boardId3, anchor2, versions, signal);
-  }
-  if (anchor2.coordinateSpace === "board") {
-    return boardFeedbackTarget(anchor2);
-  }
-  const objectId = anchorObject(anchor2);
-  if (!objectId) {
-    if (content || anchor2.coordinateSpace === "element") {
-      throw invalidArgument("\u5BF9\u8C61\u5907\u6CE8\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002");
-    }
-    return boardFeedbackTarget(anchor2);
-  }
-  return objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal);
 }
 
 // src/entrypoints/mcp/artifact-feedback-tool.ts
-var wireObject = external_exports.record(external_exports.string(), external_exports.json());
-var suggestionEdit = external_exports.union([
-  external_exports.object({ geometry: wireObject }).strict(),
-  external_exports.object({ content: wireObject }).strict()
-]);
-var suggestionOption = external_exports.object({
-  optionId: artifactIdentifier,
-  label: external_exports.string().trim().min(1).max(100),
-  description: external_exports.string().trim().max(1e3).optional()
-});
-var option = external_exports.union([
-  suggestionOption.extend({ edit: suggestionEdit }).strict(),
-  suggestionOption.extend({ operations: external_exports.array(suggestionEdit).min(1).max(60) }).strict()
-]);
 var feedbackSchema = external_exports.object({
   artifactId: artifactIdentifier.optional(),
   boardId: artifactIdentifier.optional(),
@@ -73651,7 +73475,7 @@ var feedbackSchema = external_exports.object({
   taskId: artifactIdentifier.optional(),
   generation: artifactIdentifier.optional(),
   expectedProposalVersion: artifactVersion.optional(),
-  options: external_exports.array(option).min(2).max(4).optional()
+  options: suggestionOptions(artifactIdentifier).optional()
 }).strict();
 function feedbackRpcOptions(options) {
   const { agentId, dispatchAgentFeedback } = options;
@@ -73677,9 +73501,6 @@ var rejections5 = /* @__PURE__ */ new Map([
   ],
   [FeedbackRejectionReason.COMMAND_ID_REUSE, ["CONFLICT", "\u540C\u4E00\u64CD\u4F5C ID \u5DF2\u7528\u4E8E\u4E0D\u540C\u7684\u8BF7\u6C42\u3002"]]
 ]);
-function success2(data) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
 function feedbackError(code, message, data) {
   return {
     content: [],
@@ -73723,7 +73544,7 @@ function requireThreadVersion(input2) {
   );
 }
 async function messageEdit(options, boardId3, input2, signal) {
-  const id5 = threadId(input2);
+  const id3 = threadId(input2);
   if (input2.messageId && input2.replyId && input2.messageId !== input2.replyId) {
     throw invalidArgument("messageId \u548C replyId \u5E94\u6307\u5411\u540C\u4E00\u6761\u56DE\u590D\u3002");
   }
@@ -73733,7 +73554,7 @@ async function messageEdit(options, boardId3, input2, signal) {
   if (messageId && expected !== void 0 && input2.expectedText === void 0) {
     return {
       case: "edit",
-      value: { threadId: id5, messageId, expectedMessageVersion: expected, text }
+      value: { threadId: id3, messageId, expectedMessageVersion: expected, text }
     };
   }
   const { thread, replies } = await readThread(options, boardId3, input2, signal);
@@ -73750,7 +73571,7 @@ async function messageEdit(options, boardId3, input2, signal) {
   return {
     case: "edit",
     value: {
-      threadId: id5,
+      threadId: id3,
       messageId: message.messageId,
       expectedMessageVersion: expected ?? message.version,
       text
@@ -73965,6 +73786,7 @@ async function readFeedback(options, boardId3, input2, signal) {
 }
 async function runFeedback(options, input2, signal) {
   const boardId3 = modelBoardId(input2);
+  const mutate = (operation4) => mutateFeedback(options, boardId3, input2, operation4, signal);
   switch (input2.action) {
     case "list":
       return listFeedback(options, boardId3, input2, signal);
@@ -73981,39 +73803,22 @@ async function runFeedback(options, input2, signal) {
         input2.versions,
         signal
       );
-      return mutateFeedback(
-        options,
-        boardId3,
-        input2,
-        { case: "create", value: { text, anchor: anchor2 } },
-        signal
-      );
+      return mutate({ case: "create", value: { text, anchor: anchor2 } });
     }
     case "reply":
-      return mutateFeedback(
-        options,
-        boardId3,
-        input2,
-        { case: "reply", value: { threadId: threadId(input2), text: actionText(input2) } },
-        signal
-      );
-    case "edit": {
-      const operation4 = await messageEdit(options, boardId3, input2, signal);
-      return mutateFeedback(options, boardId3, input2, operation4, signal);
-    }
+      return mutate({
+        case: "reply",
+        value: { threadId: threadId(input2), text: actionText(input2) }
+      });
+    case "edit":
+      return mutate(await messageEdit(options, boardId3, input2, signal));
     case "resolve":
     case "reopen":
     case "delete":
-      return mutateFeedback(
-        options,
-        boardId3,
-        input2,
-        {
-          case: input2.action,
-          value: { threadId: threadId(input2), expectedThreadVersion: requireThreadVersion(input2) }
-        },
-        signal
-      );
+      return mutate({
+        case: input2.action,
+        value: { threadId: threadId(input2), expectedThreadVersion: requireThreadVersion(input2) }
+      });
     case "suggest":
       return submitSuggestion(options, boardId3, input2, signal);
     case "preview":
@@ -74042,23 +73847,16 @@ function registerArtifactFeedbackTool(server2, options) {
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        return await runFeedback(options, input2, signal);
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    modelTool(options, (input2, signal) => runFeedback(options, input2, signal))
   );
 }
 
 // src/entrypoints/mcp/artifact-manage-tool.ts
-var id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var version2 = external_exports.union([
   external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   external_exports.string().regex(/^(?:0|[1-9]\d{0,19})$/u)
 ]);
-var inputSchema6 = external_exports.strictObject({
+var inputSchema4 = external_exports.strictObject({
   action: external_exports.enum([
     "create",
     "move",
@@ -74074,24 +73872,24 @@ var inputSchema6 = external_exports.strictObject({
     "asset-list",
     "asset-delete"
   ]),
-  artifactId: id2.optional(),
-  boardId: id2.optional(),
-  folderId: id2.optional(),
+  artifactId: studioId.optional(),
+  boardId: studioId.optional(),
+  folderId: studioId.optional(),
   ...projectCreateFields,
-  artifactIds: external_exports.array(id2).min(1).max(100).optional(),
+  artifactIds: external_exports.array(studioId).min(1).max(100).optional(),
   type: external_exports.literal("whiteboard").optional(),
   title: external_exports.string().trim().max(200).optional(),
   pinned: external_exports.boolean().optional(),
-  commandId: id2.optional().describe("\u7A33\u5B9A\u547D\u4EE4 ID\u3002\u5199\u5165\u548C receipt \u67E5\u8BE2\u4F7F\u7528\u540C\u4E00\u4E2A ID\u3002"),
-  operationId: id2.optional().describe("commandId \u7684\u521D\u4EE3\u522B\u540D\u3002"),
+  commandId: studioId.optional().describe("\u7A33\u5B9A\u547D\u4EE4 ID\u3002\u5199\u5165\u548C receipt \u67E5\u8BE2\u4F7F\u7528\u540C\u4E00\u4E2A ID\u3002"),
+  operationId: studioId.optional().describe("commandId \u7684\u521D\u4EE3\u522B\u540D\u3002"),
   expectedEntryVersion: version2.optional().describe("\u76EE\u6807\u76EE\u5F55\u9879\u7684 entryVersion\u3002"),
   entryVersion: version2.optional(),
-  expectedEntryVersions: external_exports.record(id2, version2).optional().describe("\u6279\u91CF purge \u7684\u5404\u76EE\u6807\u76EE\u5F55\u9879\u7248\u672C\u3002"),
+  expectedEntryVersions: external_exports.record(studioId, version2).optional().describe("\u6279\u91CF purge \u7684\u5404\u76EE\u6807\u76EE\u5F55\u9879\u7248\u672C\u3002"),
   archivePath: external_exports.string().max(4096).optional(),
   receiptKind: external_exports.enum(["catalog", "archive"]).optional(),
   assetPath: external_exports.string().max(4096).optional(),
-  assetId: id2.optional(),
-  assetCursor: id2.optional(),
+  assetId: studioId.optional(),
+  assetCursor: studioId.optional(),
   assetLimit: external_exports.number().int().min(1).max(100).optional()
 });
 var routes = BoardCatalogService.method;
@@ -74238,9 +74036,6 @@ function operation2(input2) {
       throw invalidArgument("\u8BF7\u9009\u62E9\u53EF\u7528\u7684\u76EE\u5F55\u9879\u66F4\u65B0\u64CD\u4F5C\u3002");
   }
 }
-function success3(data) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
 function failure2(code, message, data) {
   return {
     content: [{ type: "text", text: message }],
@@ -74281,7 +74076,7 @@ function purged(outcome, commandId2) {
       failures.push({ artifactId: item.boardId, ...issue2(item.outcome.value.reason) });
     }
   }
-  return success3({ commandId: commandId2, status: "purged", deletedIds, failures });
+  return success2({ commandId: commandId2, status: "purged", deletedIds, failures });
 }
 function reply(value, commandId2) {
   if (!value || value.commandId !== commandId2) {
@@ -74292,14 +74087,14 @@ function reply(value, commandId2) {
   const outcome = value.outcome;
   switch (outcome.case) {
     case "created":
-      return success3({
+      return success2({
         commandId: commandId2,
         status: "created",
         artifact: artifact(outcome.value),
         folderId: value.folderId ?? null
       });
     case "changed":
-      return success3({ commandId: commandId2, status: outcome.case, artifact: artifact(outcome.value) });
+      return success2({ commandId: commandId2, status: outcome.case, artifact: artifact(outcome.value) });
     case "rejected": {
       const reason = issue2(outcome.value.reason);
       return failure2(reason.code, reason.message, { commandId: commandId2, status: "rejected" });
@@ -74321,7 +74116,7 @@ async function readReceipt(options, commandId2, signal) {
     maximumCatalogResponse
   );
   if (result.case === "notRecorded" && result.value.commandId === commandId2) {
-    return success3({ commandId: commandId2, status: "not_recorded" });
+    return success2({ commandId: commandId2, status: "not_recorded" });
   }
   return reply(result.case === "receipt" ? result.value : void 0, commandId2);
 }
@@ -74352,7 +74147,7 @@ function archiveReply(value, commandId2) {
   const outcome = value.outcome;
   switch (outcome.case) {
     case "imported":
-      return success3({
+      return success2({
         ...detail,
         status: "imported",
         artifact: {
@@ -74386,7 +74181,7 @@ async function readArchiveReceipt(options, commandId2, signal) {
     maximumCatalogResponse
   );
   if (result.case === "notRecorded" && result.value.commandId === commandId2) {
-    return success3({ commandId: commandId2, receiptKind: "archive", status: "not_recorded" });
+    return success2({ commandId: commandId2, receiptKind: "archive", status: "not_recorded" });
   }
   return archiveReply(result.case === "receipt" ? result.value : void 0, commandId2);
 }
@@ -74491,7 +74286,7 @@ async function importAsset(options, input2, boardId3, signal) {
       maximumCatalogResponse
     );
     if (result.case === "asset") {
-      return success3({
+      return success2({
         boardId: boardId3,
         commandId: commandId2,
         status: "imported",
@@ -74525,7 +74320,7 @@ async function deleteAsset(options, boardId3, assetId, signal) {
       maximumCatalogResponse
     );
     if (result.case === "removed" && result.value === assetId) {
-      return success3({ boardId: boardId3, assetId, status: "removed" });
+      return success2({ boardId: boardId3, assetId, status: "removed" });
     }
     if (result.case === "rejected") {
       return assetRejection(boardId3, result.value);
@@ -74549,7 +74344,7 @@ async function manageAsset(options, input2, signal) {
       signal,
       maximumCatalogResponse
     );
-    return success3({ boardId: boardId3, assets: assets.map(assetReference), nextCursor });
+    return success2({ boardId: boardId3, assets: assets.map(assetReference), nextCursor });
   }
   if (!input2.assetId) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B\u8D44\u4EA7\u5217\u8868\u4E2D\u7684 assetId\u3002");
@@ -74625,7 +74420,7 @@ async function moveBoard(options, input2, signal) {
     if (moved.boardId !== boardId3 || wrongProject || wrongFolder) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u767D\u677F\u7684\u76EE\u6807\u5F52\u5C5E\u3002");
     }
-    return success3({ boardId: boardId3, folderId: moved.folderId ?? null, projectId: moved.projectId });
+    return success2({ boardId: boardId3, folderId: moved.folderId ?? null, projectId: moved.projectId });
   } catch (error62) {
     if (error62 instanceof BridgeError && error62.code !== "UNAVAILABLE") {
       throw error62;
@@ -74666,7 +74461,7 @@ function registerArtifactManageTool(server2, options) {
     {
       title: "\u7BA1\u7406\u767D\u677F\u53CA\u56DE\u6536\u7AD9",
       description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002create \u53EF\u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u6309\u9700\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u56DE\u6267\u8FD4\u56DE\u5B9E\u9645\u5F52\u5C5E\u3002move \u6309 boardId \u548C\u76EE\u6807 projectId \u6216\u5DF2\u6838\u5B9E\u7684 hostRef \u8BBE\u7F6E\u5F52\u5C5E\uFF0C\u53EF\u6307\u5B9A\u76EE\u6807\u9879\u76EE\u5185\u7684 folderId\uFF0C\u7701\u7565\u65F6\u79FB\u5230\u76EE\u6807\u6839\u3002\u9996\u6B21\u4F7F\u7528\u5DF2\u6838\u5B9E\u7684 hostRef \u65F6\uFF0C\u5EFA\u6863\u548C\u79FB\u52A8\u4E00\u8D77\u63D0\u4EA4\u3002\u7ED3\u679C\u672A\u77E5\u65F6\u5148\u7528 project_catalog \u548C folder_list \u6838\u5BF9\u3002\u5176\u4ED6\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u5404\u76EE\u6807\u7248\u672C\u3002\u9664 move \u5916\u7684\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF0C\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002",
-      inputSchema: inputSchema6,
+      inputSchema: inputSchema4,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -74675,21 +74470,14 @@ function registerArtifactManageTool(server2, options) {
       },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        return await manageArtifact(options, input2, signal);
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    modelTool(options, (input2, signal) => manageArtifact(options, input2, signal))
   );
 }
 
 // src/entrypoints/mcp/artifact-share-tool.ts
-var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var inputSchema7 = external_exports.object({
-  artifactId: id3.optional(),
-  boardId: id3.optional(),
+var inputSchema5 = external_exports.object({
+  artifactId: studioId.optional(),
+  boardId: studioId.optional(),
   action: external_exports.enum([
     "status",
     "start",
@@ -74705,9 +74493,9 @@ var inputSchema7 = external_exports.object({
   access: external_exports.enum(["local", "lan"]).optional().describe("\u5F00\u59CB\u5206\u4EAB\u65F6\u7701\u7565\u4E3A\u4EC5\u672C\u673A\u3002\u663E\u5F0F\u9009\u62E9 lan \u624D\u5141\u8BB8\u5C40\u57DF\u7F51\u3002"),
   role: external_exports.enum(["editor", "commenter", "viewer", "all"]).optional(),
   on: external_exports.boolean().optional(),
-  memberId: id3.optional(),
-  commandId: id3.optional(),
-  operationId: id3.optional(),
+  memberId: studioId.optional(),
+  commandId: studioId.optional(),
+  operationId: studioId.optional(),
   expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
 }).strict();
 var methods5 = BoardSharingService.method;
@@ -74907,9 +74695,6 @@ async function submit(options, command2, signal) {
     (error62) => missingConfirmation(options, error62)
   );
 }
-function ok(data) {
-  return { content: [], structuredContent: { ok: true, data } };
-}
 function fail(code, message, details) {
   return {
     content: [{ type: "text", text: message }],
@@ -74925,7 +74710,11 @@ function showOutcome(receipt, details) {
     ];
     return fail(code, message, details);
   }
-  return ok({ ...details, version: receipt.outcome.value?.version?.toString(), state: "applied" });
+  return success2({
+    ...details,
+    version: receipt.outcome.value?.version?.toString(),
+    state: "applied"
+  });
 }
 function invitationFor(input2) {
   const { action, role, on } = input2;
@@ -74937,13 +74726,13 @@ async function share(input2, options, signal) {
   const boardId3 = modelBoardId(input2);
   const invite = invitationFor(input2);
   if (input2.action === "status") {
-    return ok(presentState(await readState(options, boardId3, signal), invite));
+    return success2(presentState(await readState(options, boardId3, signal), invite));
   }
   if (input2.action === "receipt") {
     const commandId3 = modelCommandId(input2);
     const receipt2 = await readReceipt2(options, boardId3, commandId3, signal);
     const details2 = { boardId: boardId3, commandId: commandId3, recorded: Boolean(receipt2) };
-    return receipt2 ? showOutcome(receipt2, details2) : ok(details2);
+    return receipt2 ? showOutcome(receipt2, details2) : success2(details2);
   }
   const operation4 = change(input2);
   const supplied = input2.commandId || input2.operationId ? modelCommandId(input2) : void 0;
@@ -74971,7 +74760,7 @@ async function share(input2, options, signal) {
   );
   const appliedVersion = receipt.outcome.value.version;
   const matchingInvitation = current?.version === appliedVersion ? invite : void 0;
-  return ok({
+  return success2({
     ...details,
     version: appliedVersion?.toString(),
     state: "applied",
@@ -74984,7 +74773,7 @@ function registerArtifactShareTool(server2, options) {
     {
       title: "\u7BA1\u7406\u767D\u677F\u5206\u4EAB",
       description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002\u82E5\u8FD4\u56DE listenerFailure\uFF0C\u6392\u9664\u6545\u969C\u540E\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
-      inputSchema: inputSchema7,
+      inputSchema: inputSchema5,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -74993,22 +74782,8 @@ function registerArtifactShareTool(server2, options) {
       },
       _meta: { ui: { visibility: ["model"] } }
     },
-    async (input2, { signal }) => {
-      try {
-        return await share(input2, options, signal);
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    modelTool(options, (input2, signal) => share(input2, options, signal))
   );
-}
-
-// src/entrypoints/mcp/artifact-tools.ts
-function registerArtifactTools(server2, options) {
-  registerArtifactManageTool(server2, options);
-  registerArtifactFeedbackTool(server2, options);
-  registerArtifactShareTool(server2, options);
-  registerArtifactExportTool(server2, options);
 }
 
 // src/entrypoints/mcp/html-page-tool.ts
@@ -75083,7 +74858,7 @@ var writeOperations2 = external_exports.discriminatedUnion("action", [
   }),
   external_exports.strictObject({ action: external_exports.enum(["trash", "restore", "purge"]), ...entryTarget })
 ]);
-var lifecycle2 = {
+var lifecycle = {
   trash: HtmlPageLifecycleAction.TRASH,
   restore: HtmlPageLifecycleAction.RESTORE,
   purge: HtmlPageLifecycleAction.PURGE
@@ -75109,7 +74884,7 @@ function operation3(input2) {
     case "trash":
     case "restore":
     case "purge":
-      return { case: "lifecycle", value: lifecycle2[input2.action] };
+      return { case: "lifecycle", value: lifecycle[input2.action] };
   }
 }
 async function readHtmlPage(input2, options, signal) {
@@ -75204,80 +74979,46 @@ function registerHtmlPageTools(server2, options) {
       inputSchema: readSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (args, { signal }) => {
-      try {
-        const operation4 = readOperations2.safeParse(args);
-        if (!operation4.success) {
-          throw invalidArgument("\u8BF7\u6309 HTML \u8BFB\u53D6\u65B9\u5F0F\u586B\u5199\u9875 ID\u3001\u5907\u6CE8\u6216\u7248\u672C\u53C2\u6570\u3002");
-        }
-        const input2 = operation4.data;
-        if (input2.action === "note") {
-          const { note } = await callModelRpc(
-            options,
-            HtmlPageService.method.getHtmlPageNote,
-            { pageId: input2.pageId, noteId: input2.noteId },
-            signal
-          );
-          if (note?.revision === void 0) {
-            throw new Error("Missing HTML note revision.");
-          }
-          const {
-            pageId,
-            noteId,
-            text,
-            steps,
-            viewportWidth,
-            viewportHeight,
-            x,
-            y,
-            width,
-            height,
-            resolved,
-            targets
-          } = note;
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: {
-                pageId,
-                noteId,
-                revision: note.revision.toString(),
-                text,
-                steps,
-                viewportWidth,
-                viewportHeight,
-                ...note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } },
-                x,
-                y,
-                width,
-                height,
-                resolved,
-                targets: targets.map(({ nodeId, selector, tag: tag2, excerpt }) => ({
-                  nodeId,
-                  selector,
-                  tag: tag2,
-                  excerpt
-                }))
-              }
-            }
-          };
+    dataTool(options, async (args, signal) => {
+      const input2 = parseOperation(
+        readOperations2,
+        args,
+        "\u8BF7\u6309 HTML \u8BFB\u53D6\u65B9\u5F0F\u586B\u5199\u9875 ID\u3001\u5907\u6CE8\u6216\u7248\u672C\u53C2\u6570\u3002"
+      );
+      if (input2.action === "note") {
+        const { note } = await callModelRpc(
+          options,
+          HtmlPageService.method.getHtmlPageNote,
+          { pageId: input2.pageId, noteId: input2.noteId },
+          signal
+        );
+        if (note?.revision === void 0) {
+          throw new Error("Missing HTML note revision.");
         }
         return {
-          content: [],
-          structuredContent: { ok: true, data: await readHtmlPage(input2, options, signal) }
+          pageId: note.pageId,
+          noteId: note.noteId,
+          revision: note.revision.toString(),
+          text: note.text,
+          steps: note.steps,
+          viewportWidth: note.viewportWidth,
+          viewportHeight: note.viewportHeight,
+          ...note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } },
+          x: note.x,
+          y: note.y,
+          width: note.width,
+          height: note.height,
+          resolved: note.resolved,
+          targets: note.targets.map(({ nodeId, selector, tag: tag2, excerpt }) => ({
+            nodeId,
+            selector,
+            tag: tag2,
+            excerpt
+          }))
         };
-      } catch (error62) {
-        if (error62 instanceof ArtifactReadFailure) {
-          return {
-            isError: true,
-            content: [{ type: "text", text: error62.message }],
-            structuredContent: { ok: false, error: { code: error62.code, message: error62.message } }
-          };
-        }
-        return modelToolFailure(error62, options.onError);
       }
-    }
+      return readHtmlPage(input2, options, signal);
+    })
   );
   server2.registerTool(
     "html_page_manage",
@@ -75287,23 +75028,14 @@ function registerHtmlPageTools(server2, options) {
       inputSchema: writeSchema2,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        const operation4 = writeOperations2.safeParse(input2);
-        if (!operation4.success) {
-          throw invalidArgument("\u8BF7\u6309 HTML \u5199\u5165\u52A8\u4F5C\u586B\u5199\u5185\u5BB9\u3001\u76EE\u6807\u6216\u7248\u672C\u53C2\u6570\u3002");
-        }
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: await writeHtmlPage(operation4.data, options, signal)
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (input2, signal) => {
+      const request = parseOperation(
+        writeOperations2,
+        input2,
+        "\u8BF7\u6309 HTML \u5199\u5165\u52A8\u4F5C\u586B\u5199\u5185\u5BB9\u3001\u76EE\u6807\u6216\u7248\u672C\u53C2\u6570\u3002"
+      );
+      return writeHtmlPage(request, options, signal);
+    })
   );
 }
 
@@ -75676,13 +75408,13 @@ function validation(rect3, address, input2) {
   const choices = type === "dropdown" && value1 ? value1.split(",") : void 0;
   return [{ address: cellAddress(r, c), type, choices, rejectInvalid: prohibitInput }];
 }
-function chartEntry({ id: id5, title: title4, type, source: source2, position: position3 }) {
+function chartEntry({ id: id3, title: title4, type, source: source2, position: position3 }) {
   if (!source2 || !position3) {
     return [];
   }
   return [
     {
-      chartId: id5,
+      chartId: id3,
       title: title4,
       type: workbookChartTypeName(type),
       source: rangeAddress(source2),
@@ -76145,49 +75877,36 @@ function registerWorkbookExport(server2, options) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     },
-    async ({ workbookId, revision: revision4, format: format2 = "xlsx" }, { signal }) => {
-      try {
-        if (!options.writeExportFile) {
-          throw new BridgeError(
-            "UNAVAILABLE",
-            "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE\u5DE5\u4F5C\u7C3F\u5206\u4EAB\u83DC\u5355\u4E0B\u8F7D\u3002"
-          );
-        }
-        const savedRevision = modelVersion(revision4);
-        const file2 = await callModelRpc(
-          options,
-          WorkbookService.method.exportWorkbook,
-          {
-            workbookId,
-            revision: savedRevision,
-            format: format2 === "html" ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX
-          },
-          signal,
-          panelMaximumResponseBytes
-        );
-        if (!file2.content.length || !file2.fileName.endsWith("." + format2)) {
-          throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u6240\u9009\u683C\u5F0F\u7684\u5DE5\u4F5C\u7C3F\u6587\u4EF6\u3002");
-        }
-        const downloadPath = await options.writeExportFile(file2.fileName, file2.content, signal);
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              kind: "file",
-              workbookId,
-              revision: String(savedRevision),
-              filename: file2.fileName,
-              mimeType: format2 === "html" ? "text/html" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-              size: file2.content.byteLength,
-              downloadPath
-            }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
+    dataTool(options, async ({ workbookId, revision: revision4, format: format2 = "xlsx" }, signal) => {
+      if (!options.writeExportFile) {
+        throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE\u5DE5\u4F5C\u7C3F\u5206\u4EAB\u83DC\u5355\u4E0B\u8F7D\u3002");
       }
-    }
+      const savedRevision = modelVersion(revision4);
+      const file2 = await callModelRpc(
+        options,
+        WorkbookService.method.exportWorkbook,
+        {
+          workbookId,
+          revision: savedRevision,
+          format: format2 === "html" ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX
+        },
+        signal,
+        panelMaximumResponseBytes
+      );
+      if (!file2.content.length || !file2.fileName.endsWith("." + format2)) {
+        throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u6240\u9009\u683C\u5F0F\u7684\u5DE5\u4F5C\u7C3F\u6587\u4EF6\u3002");
+      }
+      const downloadPath = await options.writeExportFile(file2.fileName, file2.content, signal);
+      return {
+        kind: "file",
+        workbookId,
+        revision: String(savedRevision),
+        filename: file2.fileName,
+        mimeType: format2 === "html" ? "text/html" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        size: file2.content.byteLength,
+        downloadPath
+      };
+    })
   );
 }
 function registerWorkbookTools(server2, options) {
@@ -76200,22 +75919,14 @@ function registerWorkbookTools(server2, options) {
       inputSchema: readSchema3,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (args, { signal }) => {
-      try {
-        const parsed = readOperations3.safeParse(args);
-        if (!parsed.success) {
-          throw invalidArgument(
-            "\u8BF7\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3002\u8BFB\u53D6\u8303\u56F4\u65F6\u8FD8\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u53CA\u6709\u6548\u7684\u884C\u5217\u8303\u56F4\u3002\u8BFB\u53D6\u5907\u6CE8\u65F6\u8BF7\u63D0\u4F9B noteId\u3002"
-          );
-        }
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await readWorkbook(parsed.data, options, signal) }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (args, signal) => {
+      const request = parseOperation(
+        readOperations3,
+        args,
+        "\u8BF7\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3002\u8BFB\u53D6\u8303\u56F4\u65F6\u8FD8\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u53CA\u6709\u6548\u7684\u884C\u5217\u8303\u56F4\u3002\u8BFB\u53D6\u5907\u6CE8\u65F6\u8BF7\u63D0\u4F9B noteId\u3002"
+      );
+      return readWorkbook(request, options, signal);
+    })
   );
   server2.registerTool(
     "workbook_manage",
@@ -76225,20 +75936,14 @@ function registerWorkbookTools(server2, options) {
       inputSchema: writeSchema3,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
-    async (args, { signal }) => {
-      try {
-        const parsed = writeOperations3.safeParse(args);
-        if (!parsed.success) {
-          throw invalidArgument("\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002");
-        }
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await writeWorkbook(parsed.data, options, signal) }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
+    dataTool(options, (args, signal) => {
+      const request = parseOperation(
+        writeOperations3,
+        args,
+        "\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002"
+      );
+      return writeWorkbook(request, options, signal);
+    })
   );
 }
 
@@ -76283,10 +75988,10 @@ function createTransfers(allocateId, createFile) {
     if (records.size >= maxTransfers || reserved + capacity > maxBudget) {
       throw tooLarge("\u6587\u4EF6\u4F20\u8F93\u5E76\u53D1\u6216\u7F13\u5B58\u9884\u7B97\u5DF2\u7528\u5C3D\u3002");
     }
-    const id5 = allocateId();
+    const id3 = allocateId();
     const file2 = createFile();
     const transfer = {
-      id: id5,
+      id: id3,
       sessionId: sessionId2,
       kind,
       file: file2,
@@ -76295,7 +76000,7 @@ function createTransfers(allocateId, createFile) {
       active: false,
       removed: false
     };
-    records.set(id5, transfer);
+    records.set(id3, transfer);
     reserved += capacity;
     return transfer;
   }
@@ -76332,8 +76037,8 @@ function createTransfers(allocateId, createFile) {
       }
     }
   }
-  function lookup(sessionId2, id5, kind) {
-    const transfer = records.get(id5);
+  function lookup(sessionId2, id3, kind) {
+    const transfer = records.get(id3);
     if (!transfer || transfer.removed || transfer.sessionId !== sessionId2) {
       throw invalidArgument("\u6587\u4EF6\u5206\u5757\u4E0D\u5C5E\u4E8E\u5F53\u524D\u9762\u677F\u3002");
     }
@@ -76367,8 +76072,8 @@ function createTransfers(allocateId, createFile) {
       throw error62;
     }
   }
-  async function withUpload(sessionId2, id5, maximum, work2) {
-    const transfer = lookup(sessionId2, id5, "upload");
+  async function withUpload(sessionId2, id3, maximum, work2) {
+    const transfer = lookup(sessionId2, id3, "upload");
     if (transfer.offset !== transfer.capacity) {
       throw invalidArgument("\u6587\u4EF6\u8FD8\u672A\u5B8C\u6574\u4E0A\u4F20\u3002");
     }
@@ -76502,38 +76207,38 @@ function createAppBridge(options) {
   const sessions = /* @__PURE__ */ new Map();
   const transfers = createTransfers(options.allocateId, options.createFile);
   const panelViews = createPanelViewBridge(options);
-  async function closeSession(id5) {
-    sessions.delete(id5);
+  async function closeSession(id3) {
+    sessions.delete(id3);
     try {
-      await Promise.all([transfers.closeSession(id5), panelViews.close(id5)]);
+      await Promise.all([transfers.closeSession(id3), panelViews.close(id3)]);
     } finally {
-      await options.closePanelSession?.(id5);
+      await options.closePanelSession?.(id3);
     }
   }
   async function connect(boardId3, signal) {
     const now = options.now();
     const expired = [...sessions.values()].filter((session) => session.expiresAtMillis <= now);
-    await Promise.all(expired.map(({ id: id6 }) => closeSession(id6)));
+    await Promise.all(expired.map(({ id: id4 }) => closeSession(id4)));
     if (sessions.size >= maximumSessions) {
       throw tooLarge("\u6253\u5F00\u7684 Studio \u9762\u677F\u6570\u5DF2\u8FBE\u5230\u4E0A\u9650\u3002");
     }
-    const id5 = options.allocateId();
+    const id3 = options.allocateId();
     const expiresAtMillis = now + sessionLifetimeMillis;
-    sessions.set(id5, { id: id5, expiresAtMillis, boardId: boardId3 });
+    sessions.set(id3, { id: id3, expiresAtMillis, boardId: boardId3 });
     try {
-      await options.openPanelSession?.(id5, expiresAtMillis, signal);
+      await options.openPanelSession?.(id3, expiresAtMillis, signal);
       signal.throwIfAborted();
-      await readSession(id5);
+      await readSession(id3);
     } catch (error62) {
-      await closeSession(id5);
+      await closeSession(id3);
       throw error62;
     }
-    return { id: id5, expiresAtMillis };
+    return { id: id3, expiresAtMillis };
   }
-  async function readSession(id5) {
-    const session = sessions.get(id5);
+  async function readSession(id3) {
+    const session = sessions.get(id3);
     if (!session || session.expiresAtMillis <= options.now()) {
-      await closeSession(id5);
+      await closeSession(id3);
       throw new BridgeError("SESSION_EXPIRED", "Studio \u9762\u677F\u4F1A\u8BDD\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002");
     }
     return session;
@@ -76607,13 +76312,13 @@ function createAppBridge(options) {
     }
   }
   async function close() {
-    await Promise.all([...sessions.keys()].map((id5) => closeSession(id5)));
+    await Promise.all([...sessions.keys()].map((id3) => closeSession(id3)));
   }
   return { connect, execute, close };
 }
 
 // src/entrypoints/mcp/schema.ts
-var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var base64Chunk = external_exports.string().max(Math.ceil(panelChunkBytes / 3) * 4);
 var offset = external_exports.number().int().min(0);
 var version3 = external_exports.literal(panelProtocolVersion);
@@ -76625,21 +76330,21 @@ var panelCamera = external_exports.strictObject({
   zoom: external_exports.number().min(0.05).max(8)
 });
 var panelState = external_exports.strictObject({
-  boardId: id4,
-  selectedIds: external_exports.array(id4).max(40),
+  boardId: id2,
+  selectedIds: external_exports.array(id2).max(40),
   selectedCount: external_exports.number().int().min(0).max(4294967295),
   viewport: panelCamera,
-  focusedObjectId: id4.optional(),
+  focusedObjectId: id2.optional(),
   returnViewport: panelCamera.optional()
 });
-var openSchema = external_exports.object({ boardId: id4.optional(), projectId: id4.optional() }).strict();
+var openSchema = external_exports.object({ boardId: id2.optional(), projectId: id2.optional() }).strict();
 var bridgeSchema = external_exports.discriminatedUnion("action", [
-  external_exports.object({ version: version3, action: external_exports.literal("connect"), boardId: id4.optional() }).strict(),
+  external_exports.object({ version: version3, action: external_exports.literal("connect"), boardId: id2.optional() }).strict(),
   external_exports.strictObject({
     version: version3,
     action: external_exports.literal("view"),
     sessionId,
-    viewId: id4,
+    viewId: id2,
     sequence: external_exports.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     state: panelState.optional()
   }),
@@ -76651,14 +76356,14 @@ var bridgeSchema = external_exports.discriminatedUnion("action", [
     method: external_exports.string().max(50),
     body: base64Chunk.optional(),
     uploadId: external_exports.uuid().optional(),
-    commandId: id4.optional()
+    commandId: id2.optional()
   }).strict(),
   external_exports.object({
     version: version3,
     action: external_exports.literal("asset"),
     sessionId,
-    boardId: id4,
-    assetId: id4
+    boardId: id2,
+    assetId: id2
   }).strict(),
   external_exports.object({
     version: version3,
@@ -76691,45 +76396,20 @@ var appMimeType = "text/html;profile=mcp-app";
 var appTitle = "\u9E7F\u9E23 \xB7 Luming Studio II";
 var name2 = "luming-studio-ii";
 var maxAgentSuggestionBytes = 128 * 1024;
-var suggestionId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var commandObject = external_exports.record(external_exports.string(), external_exports.json());
-var suggestionOperationSchema = external_exports.union([
-  external_exports.object({ geometry: commandObject }).strict(),
-  external_exports.object({ content: commandObject }).strict()
-]);
-var suggestionOption2 = external_exports.object({
-  optionId: suggestionId,
-  label: external_exports.string().trim().min(1).max(100),
-  description: external_exports.string().trim().max(1e3).optional()
-});
-var suggestionOptionSchema = external_exports.union([
-  suggestionOption2.extend({ edit: suggestionOperationSchema }).strict(),
-  suggestionOption2.extend({ operations: external_exports.array(suggestionOperationSchema).min(1).max(60) }).strict()
-]);
 var suggestionSchema = external_exports.object({
-  boardId: suggestionId,
-  sourceId: suggestionId,
-  commandId: suggestionId,
+  boardId: studioId,
+  sourceId: studioId,
+  commandId: studioId,
   observation: external_exports.string().trim().min(1).max(2e3),
-  options: external_exports.array(suggestionOptionSchema).min(2).max(4)
+  options: suggestionOptions(studioId)
 }).strict();
 function appError(error62, report) {
-  if (error62 instanceof BridgeError) {
-    return {
-      isError: true,
-      content: [],
-      structuredContent: { ok: false, error: { code: error62.code, message: error62.message } }
-    };
+  const known = error62 instanceof BridgeError;
+  if (!known) {
+    report(error62);
   }
-  report(error62);
-  return {
-    isError: true,
-    content: [],
-    structuredContent: {
-      ok: false,
-      error: { code: "UNAVAILABLE", message: "\u672C\u673A\u767D\u677F\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" }
-    }
-  };
+  const { code, message } = known ? error62 : { code: "UNAVAILABLE", message: "\u672C\u673A\u767D\u677F\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002" };
+  return { isError: true, content: [], structuredContent: { ok: false, error: { code, message } } };
 }
 function registerSuggestions(server2, options) {
   const submit2 = options.submitSuggestion;
@@ -76744,17 +76424,17 @@ function registerSuggestions(server2, options) {
       inputSchema: suggestionSchema,
       annotations: { openWorldHint: false, destructiveHint: false }
     },
-    async (input2, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async (input2, signal) => {
         if (Buffer10.byteLength(JSON.stringify(input2), "utf8") > maxAgentSuggestionBytes) {
           throw new BridgeError("TOO_LARGE", "\u5EFA\u8BAE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u63D0\u4EA4\u9650\u5236\u3002");
         }
         const result = await submit2(input2, signal);
         return { content: [], structuredContent: result, isError: !result.ok };
-      } catch (error62) {
-        return appError(error62, options.onError);
-      }
-    }
+      },
+      appError
+    )
   );
 }
 function createStudioMcpServer(options) {
@@ -76796,8 +76476,9 @@ function createStudioMcpServer(options) {
         "openai/ui": { entrypoints: [{ type: "thread" }] }
       }
     },
-    async ({ boardId: boardId3, projectId }, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async ({ boardId: boardId3, projectId }, signal) => {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId3, signal);
         return {
@@ -76805,10 +76486,9 @@ function createStudioMcpServer(options) {
           structuredContent: { ok: true, data: { boardId: boardId3, projectId } },
           _meta: { session }
         };
-      } catch (error62) {
-        return appError(error62, options.onError);
-      }
-    }
+      },
+      appError
+    )
   );
   server2.registerTool(
     "studio_app_request",
@@ -76819,15 +76499,15 @@ function createStudioMcpServer(options) {
       annotations: { openWorldHint: false },
       _meta: { ui: { visibility: ["app"] } }
     },
-    async (input2, { signal }) => {
-      try {
+    modelTool(
+      options,
+      async (input2, signal) => {
         signal.throwIfAborted();
         const result = await bridge.execute(input2, signal);
         return { content: [], structuredContent: { ok: true }, _meta: result };
-      } catch (error62) {
-        return appError(error62, options.onError);
-      }
-    }
+      },
+      appError
+    )
   );
   server2.registerTool(
     "artifact_list",
@@ -76837,20 +76517,14 @@ function createStudioMcpServer(options) {
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
-      try {
-        return {
-          content: [],
-          structuredContent: { ok: true, data: await listArtifacts(options, input2, signal) }
-        };
-      } catch (error62) {
-        return appError(error62, options.onError);
-      }
-    }
+    modelTool(
+      options,
+      async (input2, signal) => success2(await listArtifacts(options, input2, signal)),
+      appError
+    )
   );
   registerArtifactTagList(server2, options);
   registerProjectCatalog(server2, options);
-  registerPurposeManage(server2, options);
   registerTagManage(server2, options);
   registerFolderList(server2, options);
   registerFolderManage(server2, options);
@@ -76863,7 +76537,11 @@ function createStudioMcpServer(options) {
   const lookupReceipt = agentId && dispatchAgentReceipt && createAgentReceiptLookup(agentId, dispatchAgentReceipt);
   registerArtifactRead(server2, readOptions, lookupReceipt || void 0);
   const dispatchCreateBoard = agentId && dispatchAgentCreateBoard ? (request, signal) => dispatchAgentCreateBoard(agentId, request, signal) : void 0;
-  registerArtifactTools(server2, { ...options, agentId, dispatchCreateBoard });
+  const toolOptions = { ...options, agentId, dispatchCreateBoard };
+  registerArtifactManageTool(server2, toolOptions);
+  registerArtifactFeedbackTool(server2, toolOptions);
+  registerArtifactShareTool(server2, toolOptions);
+  registerArtifactExportTool(server2, toolOptions);
   if (dispatchAgentWrite && agentId) {
     registerArtifactApply(server2, { agentId, dispatch: dispatchAgentWrite, onError });
   }
@@ -77432,7 +77110,7 @@ async function loadMcpRuntime(input2) {
       pending = void 0;
     }
   }
-  async function openPanelSession(id5, expiresAtMillis, signal) {
+  async function openPanelSession(id3, expiresAtMillis, signal) {
     signal.throwIfAborted();
     const acquisition = localService();
     let service;
@@ -77444,7 +77122,7 @@ async function loadMcpRuntime(input2) {
         panelRoute,
         "POST",
         {
-          [panelHeader]: id5,
+          [panelHeader]: id3,
           [expiresHeader]: String(expiresAtMillis)
         },
         signal
@@ -77456,7 +77134,7 @@ async function loadMcpRuntime(input2) {
     };
     const registration = registering();
     panelLeases.set(
-      id5,
+      id3,
       registration.then(
         () => service,
         (error62) => {
@@ -77476,16 +77154,16 @@ async function loadMcpRuntime(input2) {
       throw error62;
     }
   }
-  async function closePanelSession(id5) {
-    const lease = panelLeases.get(id5);
-    panelLeases.delete(id5);
+  async function closePanelSession(id3) {
+    const lease = panelLeases.get(id3);
+    panelLeases.delete(id3);
     const service = await lease;
     if (!service) {
       return;
     }
     try {
       const response = await managementRequest(service, panelRoute, "DELETE", {
-        [panelHeader]: id5
+        [panelHeader]: id3
       });
       await response.body?.cancel();
     } catch (error62) {

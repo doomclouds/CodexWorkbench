@@ -101,7 +101,12 @@ const actualPages = [
   'export const studioPages = { workbench: WorkbenchPage, whiteboard: WhiteboardPage };',
 ].join('\n');
 
+const unary = 'src/data/rpc/unary.ts';
+const importUnary = "import { createRequest } from '../rpc/unary.js';";
+
 const accepted = [
+  [workbookData, importUnary],
+  [unary, "import { fromBinary } from '@bufbuild/protobuf';"],
   [
     routes,
     "import { DocumentPage } from '../pages/document/index.js';\n" +
@@ -438,6 +443,35 @@ const accepted = [
 ];
 
 const rejected = [
+  [
+    'unary transport accessing the catalog',
+    unary,
+    "import { createBoardCatalogService } from '../catalog/index.js';",
+  ],
+  [
+    'unary transport accessing a business schema',
+    unary,
+    `import { WhiteboardService } from '${protocol}';`,
+  ],
+  ['direct fetch from the unary transport', unary, 'fetch(url);', 'no-restricted-globals'],
+  [
+    'unary transport in a surface',
+    surface,
+    "import { createRequest } from '../../data/rpc/unary.js';",
+  ],
+  [
+    'unary transport in the app',
+    'src/app/main.tsx',
+    "import { createRequest } from '../data/rpc/unary.js';",
+  ],
+  ['unary namespace', workbookData, "import * as rpc from '../rpc/unary.js';"],
+  ['unknown unary binding', workbookData, "import { send } from '../rpc/unary.js';"],
+  ['publishing the unary transport', workbookData, importUnary + '\nexport { createRequest };'],
+  [
+    'another business client instead of the unary transport',
+    workbookData,
+    "import { createRequest } from '../catalog/index.js';",
+  ],
   [
     'document adapter cannot pull in other download operations',
     'src/data/documents/contracts.ts',

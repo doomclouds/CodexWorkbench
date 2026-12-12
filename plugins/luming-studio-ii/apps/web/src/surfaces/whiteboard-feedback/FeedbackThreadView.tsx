@@ -2,11 +2,10 @@ import { ArrowUp, Check, Ellipsis, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type {
-  FeedbackMessage,
   FeedbackAnchor,
+  FeedbackMessage,
   FeedbackOperation,
   FeedbackThread,
-  FeedbackThreadPage,
 } from '../../data/feedback/index.js';
 import {
   WorkNoteComposer,
@@ -18,30 +17,20 @@ import {
   type ActionMenuItem,
   type ButtonHandle,
 } from '../../ui/base/index.js';
+import type { FeedbackCanvasObject } from './contracts.js';
+import { describeFeedbackTarget } from './target-description.js';
+import type { useFeedbackQueries } from './use-feedback-queries.js';
 import { FeedbackPager } from './FeedbackPager.js';
 import { FeedbackAvatar, feedbackAuthorName } from './feedback-author.js';
 import { hasDraftChanges, type ThreadDraft } from './thread-draft.js';
 import type { FeedbackAttachment } from './use-feedback-attachment.js';
 
-interface FeedbackThreadViewProps {
-  readonly page?: FeedbackThreadPage;
-  readonly replies: readonly FeedbackMessage[];
-  readonly draft?: ThreadDraft;
-  readonly setDraft: (draft: ThreadDraft | undefined) => void;
+interface FeedbackThreadViewProps extends Omit<ThreadComposerProps, 'thread' | 'canWrite'> {
+  readonly queries: ReturnType<typeof useFeedbackQueries>;
+  readonly objects: ReadonlyMap<string, FeedbackCanvasObject>;
   readonly canEdit: boolean;
-  readonly blocked: boolean;
-  readonly pending: boolean;
-  readonly error?: string;
-  readonly targetLabel?: string;
-  readonly targetMissing: boolean;
-  readonly contentAnchor?: FeedbackAnchor;
-  readonly hasMore: boolean;
-  readonly loadMore: () => void;
-  readonly onRefresh: () => void;
-  readonly onBack: () => void;
+  readonly onClose: () => void;
   readonly onLocate: () => void;
-  readonly onSubmit: (operation: FeedbackOperation, attach?: boolean) => void;
-  readonly attachment: FeedbackAttachment;
 }
 
 interface MenuAction extends ActionMenuItem {
@@ -456,26 +445,53 @@ function ChangeEditDialog({ onKeep, onDiscard }: ChangeEditDialogProps) {
   );
 }
 
-export function FeedbackThreadView({
-  page,
-  replies,
-  draft,
-  setDraft,
-  canEdit,
-  blocked,
-  pending,
-  error,
-  targetLabel,
-  targetMissing,
-  contentAnchor,
-  hasMore,
-  loadMore,
-  onRefresh,
-  onBack,
-  onLocate,
-  onSubmit,
-  attachment,
-}: FeedbackThreadViewProps) {
+function ThreadTarget({
+  anchor,
+  objects,
+}: {
+  readonly anchor?: FeedbackAnchor;
+  readonly objects: ReadonlyMap<string, FeedbackCanvasObject>;
+}) {
+  const target = anchor?.target;
+  const object = target && 'objectId' in target ? objects.get(target.objectId) : undefined;
+  const targetMissing =
+    target && 'objectId' in target && (anchor?.targetMissing === true || !object);
+  const targetLabel =
+    anchor && describeFeedbackTarget(anchor.target, anchor.frozenObject ?? object);
+  const contentAnchor = target?.kind === 'content' ? anchor : undefined;
+
+  return (
+    <>
+      {targetLabel && (
+        <div className="whiteboard-feedback__target whiteboard-feedback__thread-target">
+          <span className="whiteboard-feedback__target-label" title={targetLabel}>
+            {targetLabel}
+          </span>
+        </div>
+      )}
+      {targetMissing && (
+        <StatusText
+          message={
+            contentAnchor
+              ? '原内容已不可用，显示留下备注时的位置。'
+              : '原对象已删除，显示留下备注时的位置。'
+          }
+          tone="warning"
+        />
+      )}
+      {contentAnchor?.frozenExcerpt && (
+        <blockquote className="whiteboard-feedback__frozen-excerpt">
+          {contentAnchor.frozenExcerpt}
+        </blockquote>
+      )}
+    </>
+  );
+}
+
+export function FeedbackThreadView({ queries, objects, ...actions }: FeedbackThreadViewProps) {
+  const { draft, setDraft, canEdit, blocked } = actions;
+  const { page, items: replies, error, pending, loadMore } = queries.detail;
+  const anchor = page?.thread.anchor;
   const [replacement, setReplacement] = useState<FeedbackMessage>();
   const thread = page?.thread;
   const canWrite = canEdit && page?.canWrite === true && !blocked;
@@ -516,49 +532,21 @@ export function FeedbackThreadView({
       {error && (
         <div className="whiteboard-feedback__actions">
           <StatusText message={error} tone="error" announcement="assertive" />
-          <Button label="重新加载" onActivate={onRefresh} />
+          <Button label="重新加载" onActivate={queries.refresh} />
         </div>
       )}
-      {targetLabel && (
-        <div className="whiteboard-feedback__target whiteboard-feedback__thread-target">
-          <span className="whiteboard-feedback__target-label" title={targetLabel}>
-            {targetLabel}
-          </span>
-        </div>
-      )}
-      {targetMissing && (
-        <StatusText
-          message={
-            contentAnchor
-              ? '原内容已不可用，显示留下备注时的位置。'
-              : '原对象已删除，显示留下备注时的位置。'
-          }
-          tone="warning"
-        />
-      )}
-      {contentAnchor?.frozenExcerpt && (
-        <blockquote className="whiteboard-feedback__frozen-excerpt">
-          {contentAnchor.frozenExcerpt}
-        </blockquote>
-      )}
+      <ThreadTarget anchor={anchor} objects={objects} />
       {thread && (
         <ThreadContents
+          {...actions}
           versionReady={!pending && !error}
-          draft={draft}
           thread={thread}
           replies={replies}
-          canEdit={canEdit}
           canWrite={canWrite}
-          blocked={blocked}
-          setDraft={setDraft}
-          onSubmit={onSubmit}
-          hasMore={hasMore}
+          hasMore={Boolean(page?.nextCursor)}
           pending={pending}
           loadMore={loadMore}
           onEdit={handleEditMessage}
-          onLocate={onLocate}
-          onClose={onBack}
-          attachment={attachment}
         />
       )}
       {replacement && canWrite && (

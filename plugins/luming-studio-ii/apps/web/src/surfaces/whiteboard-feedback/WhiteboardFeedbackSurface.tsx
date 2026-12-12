@@ -6,7 +6,7 @@ import type { FeedbackViewport, WhiteboardFeedbackSurfaceProps } from './contrac
 import { FeedbackAttachmentNotice } from './FeedbackAttachmentNotice.js';
 import { FeedbackList } from './FeedbackList.js';
 import { FeedbackPanel, FeedbackSaveNotice } from './FeedbackPanel.js';
-import { FeedbackDetails } from './FeedbackPanelContent.js';
+import { FeedbackThreadView } from './FeedbackThreadView.js';
 import { FeedbackPins } from './FeedbackPins.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
 import { constrainCommentPin } from './feedback-layer-position.js';
@@ -72,8 +72,8 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
   const threadPoint = layerPoint(surface.threadPoint, viewport, readingBounds);
   const draftPoint = layerPoint(surface.draftPoint, viewport, readingBounds);
   const details = activeThreadId && (
-    <FeedbackDetails
-      threadId={activeThreadId}
+    <FeedbackThreadView
+      key={activeThreadId}
       queries={queries}
       objects={objectsById}
       draft={surface.threadDraft}
@@ -120,30 +120,15 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             canvas={stage}
             onClose={surface.handleClosePanel}
             restoreFocus={surface.restoreListFocus}
-            progress={command.progress}
-            onRetry={command.retry}
-            onCheck={command.check}
+            command={command}
           >
             <FeedbackAttachmentNotice attachment={attachment} />
             <FeedbackList
-              threads={queries.list.items}
-              authorId={queries.authorId}
-              authors={queries.authors}
-              scope={queries.scope}
-              showResolved={queries.showResolved}
-              onAuthorChange={queries.setAuthorId}
-              onScopeChange={queries.setScope}
-              onShowResolvedChange={queries.setShowResolved}
+              queries={queries}
               expandedId={surface.expandedId}
               expanded={details}
               onThread={surface.handleOpenThread}
               draftThreadIds={surface.draftThreadIds}
-              pending={queries.list.pending}
-              initialLoading={queries.list.pending && !queries.list.page}
-              hasMore={Boolean(queries.list.page?.nextCursor)}
-              loadMore={queries.list.loadMore}
-              error={queries.list.error}
-              onRefresh={queries.refresh}
               suggestionsOutlet={suggestions.outletRef}
               hasVisibleSuggestions={suggestions.hasVisibleSuggestions}
             />
@@ -161,11 +146,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             onOutside={surface.handleCloseThread}
             restoreFocus={surface.restoreCanvasFocus}
           >
-            <FeedbackSaveNotice
-              progress={command.progress}
-              onRetry={command.retry}
-              onCheck={command.check}
-            />
+            <FeedbackSaveNotice command={command} />
             <FeedbackAttachmentNotice attachment={attachment} />
             {details}
           </FeedbackPopup>
@@ -198,11 +179,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
                       announcement="polite"
                     />
                   )}
-                  <FeedbackSaveNotice
-                    progress={command.progress}
-                    onRetry={command.retry}
-                    onCheck={command.check}
-                  />
+                  <FeedbackSaveNotice command={command} />
                 </>
               }
               label="批注内容"

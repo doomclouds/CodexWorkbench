@@ -9,6 +9,7 @@ import {
   type PayloadRecord,
 } from '../domain/index.js';
 import type { BoardEditReader } from '../ports/index.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type ObjectsById = ReadonlyMap<string, BoardObject>;
 type PayloadsById = ReadonlyMap<string, PayloadRecord>;
@@ -44,10 +45,6 @@ interface RestoredPayload {
 const maxRestoreObjects = 20000;
 const maxRestoreSelection = 500;
 const maxRestorePayloadBytes = 32n * 1024n * 1024n;
-
-function byObjectId<T extends { readonly objectId: string }>(objects: readonly T[]) {
-  return new Map(objects.map((object) => [object.objectId, object]));
-}
 
 function same(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -120,7 +117,7 @@ function planScope(
   scope: ExportBoardCommand['scope'],
 ): RestoreScope | BoardEditRejected {
   if (scope.kind === 'whole') {
-    return { objects: historical, targets: new Set(historical.map(({ objectId }) => objectId)) };
+    return { objects: historical, targets: new Set(objectIds(historical)) };
   }
 
   const targets = new Set(scope.objectIds);
@@ -131,7 +128,7 @@ function planScope(
     return { kind: 'rejected', reason: 'tooLarge' };
   }
 
-  const historicalIds = new Set(historical.map(({ objectId }) => objectId));
+  const historicalIds = new Set(objectIds(historical));
   if (scope.objectIds.some((id) => !historicalIds.has(id))) {
     return { kind: 'rejected', reason: 'objectNotFound' };
   }

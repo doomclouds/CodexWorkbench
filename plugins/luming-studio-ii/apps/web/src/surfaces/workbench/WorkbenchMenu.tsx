@@ -1,10 +1,14 @@
 import {
+  useState,
+  useId,
+  type MouseEvent,
   useEffectEvent,
   useLayoutEffect,
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 interface WorkbenchMenuProps {
@@ -15,6 +19,88 @@ interface WorkbenchMenuProps {
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly toolbar?: boolean;
+}
+
+type ActionAnchor = { readonly button: HTMLButtonElement; readonly focus: 'first' | 'last' };
+
+const unsupported = '当前阶段暂不支持';
+
+export function useActionMenu(
+  blocked: boolean,
+  {
+    editorOpen = false,
+    actionsEnabled = true,
+  }: {
+    readonly editorOpen?: boolean;
+    readonly actionsEnabled?: boolean;
+  } = {},
+) {
+  const id = useId();
+  const [anchor, setAnchor] = useState<ActionAnchor>();
+
+  function close() {
+    setAnchor(undefined);
+  }
+
+  function activate(action?: (button: HTMLButtonElement) => void) {
+    if (anchor && !blocked && action) {
+      close();
+      anchor.button.focus();
+      action(anchor.button);
+    }
+  }
+
+  function item(
+    text: string,
+    Icon: LucideIcon,
+    action?: (button: HTMLButtonElement) => void,
+    danger = false,
+  ) {
+    const supported = actionsEnabled ? action : undefined;
+
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        key={text}
+        data-tone={danger ? 'danger' : undefined}
+        title={supported ? undefined : unsupported}
+        disabled={!supported || blocked}
+        onClick={() => activate(supported)}
+      >
+        <Icon size={16} />
+        {text}
+      </button>
+    );
+  }
+
+  function onClick(event: MouseEvent<HTMLButtonElement>) {
+    if (!editorOpen) {
+      const button = event.currentTarget;
+      setAnchor((current) => (current ? undefined : { button, focus: 'first' }));
+    }
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!editorOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      setAnchor({ button: event.currentTarget, focus: event.key === 'ArrowUp' ? 'last' : 'first' });
+    }
+  }
+
+  return {
+    trigger: {
+      'aria-haspopup': 'menu' as const,
+      'aria-expanded': anchor !== undefined || editorOpen,
+      'aria-controls': anchor ? id : undefined,
+      disabled: blocked,
+      onClick,
+      onKeyDown,
+    },
+    menu: anchor && { id, anchor: anchor.button, initialFocus: anchor.focus, onClose: close },
+    activate,
+    item,
+  };
 }
 
 const menuInset = 8;

@@ -5,12 +5,9 @@ import {
   boardWritePayloadLimit,
   canAdvanceVersion,
   connectorAttachmentIds,
-  geometryInWorld,
-  hasValidConnectorGeometry,
   initialGeometryPayload,
   normalizeBoardCustomColor,
   supportsGeometryCreation,
-  translateObject,
   validateCreatedObject,
   validNewObjectId,
   type BoardChanges,
@@ -20,10 +17,8 @@ import {
   type BoardEditRejection,
   type BoardHeader,
   type BoardObject,
-  type ConnectorEndpoint,
   type GeometryLayerDirection,
   type GeometryOperation,
-  type MoveDelta,
   type MoveTarget,
   type PayloadRecord,
 } from '../domain/index.js';
@@ -32,24 +27,20 @@ import { applyBoardStyle } from './edit-geometry-style.js';
 import {
   arrangeGeometry,
   createSelectionSection,
-  updateObjectGroups,
+  updateGroupOrLock,
   type GeometryToolsScope,
 } from './edit-geometry-tools.js';
+import { copyObjects, destinationGroups, destinationIds } from './copy-objects.js';
+import { geometryLocked } from './geometry-lock.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 type Create = Extract<GeometryOperation, { kind: 'create' }>;
 type Transform = Extract<GeometryOperation, { kind: 'transform' }>;
-type Lock = Extract<GeometryOperation, { kind: 'lock' }>;
 type Reorder = Extract<GeometryOperation, { kind: 'reorder' }>;
 type Duplicate = Extract<GeometryOperation, { kind: 'duplicate' }>;
-type SelectionEdit = Extract<
-  GeometryOperation,
-  { kind: 'group' | 'ungroup' | 'createSection' | 'arrange' | 'style' }
->;
+type TargetedEdit = Exclude<GeometryOperation, { kind: 'create' | 'removeCustomColor' | 'paste' }>;
 
-interface GeometryScope {
-  readonly board: BoardHeader;
-  readonly writer: BoardEditPlanningReader;
-  readonly object: (objectId: string) => BoardObject | undefined;
+interface GeometryScope extends GeometryToolsScope {
   readonly objects: (objectIds: readonly string[]) => readonly BoardObject[];
 }
 
@@ -87,35 +78,13 @@ function createGeometryScope(writer: BoardEditPlanningReader, board: BoardHeader
     return cache.get(objectId);
   }
 
-  return { board, writer, object, objects };
-}
-
-function isLocked(
-  scope: GeometryScope,
-  object: BoardObject | undefined,
-  unlocking?: ReadonlySet<string>,
-): boolean {
-  const visited = new Set<string>();
-  let current = object;
-  while (current) {
-    const remainsLocked = current.locked && !unlocking?.has(current.objectId);
-    if (remainsLocked || visited.has(current.objectId)) {
-      return true;
-    }
-
-    visited.add(current.objectId);
-    current = current.parentId === undefined ? undefined : scope.object(current.parentId);
-  }
-
-  return false;
-}
-
-function lockedParent(
-  scope: GeometryScope,
-  object: BoardObject,
-  unlocking?: ReadonlySet<string>,
-): boolean {
-  return object.parentId !== undefined && isLocked(scope, scope.object(object.parentId), unlocking);
+  return {
+    board,
+    writer,
+    object,
+    objects,
+    locked: (candidate) => geometryLocked(candidate, object),
+  };
 }
 
 function conflict(scope: GeometryScope, objects: readonly BoardObject[]): BoardEditConflict {
@@ -127,9 +96,12 @@ function readTargets(scope: GeometryScope, targets: readonly MoveTarget[]): Targ
     return reject(targets.length > targetLimit ? 'tooLarge' : 'invalidEdit');
   }
 
-  const ids = new Set(targets.map(({ objectId }) => objectId));
+  const versions = new Map(
+    targets.map(({ objectId, expectedGeometryVersion }) => [objectId, expectedGeometryVersion]),
+  );
+
   if (
-    ids.size !== targets.length ||
+    versions.size !== targets.length ||
     targets.some(
       ({ objectId, expectedGeometryVersion }) => !objectId.trim() || expectedGeometryVersion < 0n,
     )
@@ -137,16 +109,11 @@ function readTargets(scope: GeometryScope, targets: readonly MoveTarget[]): Targ
     return reject('invalidEdit');
   }
 
-  const objects = scope.objects([...ids]);
-  if (objects.length !== ids.size) {
-    return conflict(scope, objects);
-  }
-
-  const versions = new Map(
-    targets.map((target) => [target.objectId, target.expectedGeometryVersion]),
-  );
-
-  if (objects.some((object) => object.geometryVersion !== versions.get(object.objectId))) {
+  const objects = scope.objects([...versions.keys()]);
+  if (
+    objects.length !== versions.size ||
+    objects.some((object) => object.geometryVersion !== versions.get(object.objectId))
+  ) {
     return conflict(scope, objects);
   }
 
@@ -198,7 +165,7 @@ function linkedCreation(
   if (!source) {
     return reject('objectNotFound');
   }
-  if (isLocked(scope, source)) {
+  if (scope.locked(source)) {
     return reject('geometryLocked');
   }
 
@@ -254,7 +221,7 @@ function createObject(
   if (object.parentId !== undefined && parent?.kind !== 'section') {
     return reject('objectNotFound');
   }
-  if (isLocked(scope, parent)) {
+  if (parent && scope.locked(parent)) {
     return reject('geometryLocked');
   }
 
@@ -278,17 +245,26 @@ function createObject(
   };
 }
 
-function changeTransforms(
+function transformObjects(
   scope: GeometryScope,
-  operation: Transform,
   objects: readonly BoardObject[],
+  operation: Transform,
 ): BoardEditDecision {
   const { transform } = operation;
-  if (objects.some((object) => isLocked(scope, object))) {
+  const singleConnector = objects.length === 1 && objects[0]?.kind === 'connector';
+  if (transform === 'rotate' && singleConnector) {
+    return reject('invalidEdit');
+  }
+
+  const { writer, board } = scope;
+  const ids = objectIds(objects);
+  const related = transform === 'connect' ? [] : writer.listRelatedConnectors(board.boardId, ids);
+
+  if (related.some(scope.locked) || objects.some(scope.locked)) {
     return reject('geometryLocked');
   }
 
-  const existing = new Map(objects.map((object) => [object.objectId, object]));
+  const existing = byObjectId(objects);
   const changed: BoardObject[] = [];
   for (const change of operation.objects) {
     const object = existing.get(change.target.objectId);
@@ -315,68 +291,12 @@ function changeTransforms(
   return { kind: 'changes', objects: changed };
 }
 
-function transformObjects(scope: GeometryScope, operation: Transform): BoardEditDecision {
-  const targets = readTargets(
-    scope,
-    operation.objects.map(({ target }) => target),
-  );
-
-  if (targets.kind !== 'targets') {
-    return targets;
-  }
-
-  const singleConnector = targets.objects.length === 1 && targets.objects[0]?.kind === 'connector';
-  if (operation.transform === 'rotate' && singleConnector) {
-    return reject('invalidEdit');
-  }
-
-  const { writer, board } = scope;
-  const ids = targets.objects.map(({ objectId }) => objectId);
-  const related =
-    operation.transform === 'connect' ? [] : writer.listRelatedConnectors(board.boardId, ids);
-
-  if (related.some((object) => isLocked(scope, object))) {
-    return reject('geometryLocked');
-  }
-
-  return changeTransforms(scope, operation, targets.objects);
-}
-
-function changeLock(scope: GeometryScope, operation: Lock): BoardEditDecision {
-  const targets = readTargets(scope, operation.targets);
-  if (targets.kind !== 'targets') {
-    return targets;
-  }
-
-  const objects = targets.objects.filter(({ locked }) => locked !== operation.locked);
-  if (objects.length === 0) {
-    return reject('invalidEdit');
-  }
-
-  const unlocking = operation.locked ? undefined : new Set(objects.map(({ objectId }) => objectId));
-  if (objects.some((object) => lockedParent(scope, object, unlocking))) {
-    return reject('geometryLocked');
-  }
-  if (objects.some(({ geometryVersion }) => !canAdvanceVersion(geometryVersion))) {
-    return reject('versionUnavailable');
-  }
-
-  return {
-    kind: 'changes',
-    objects: objects.map((object) => ({
-      ...object,
-      locked: operation.locked,
-      geometryVersion: object.geometryVersion + 1n,
-    })),
-  };
-}
-
 function objectsRemovedByDeletion(
   scope: GeometryScope,
   targets: readonly BoardObject[],
 ): ReadonlyMap<string, BoardObject> | undefined {
   const { writer, board } = scope;
-  const removed = new Map(targets.map((object) => [object.objectId, object]));
+  const removed = byObjectId(targets);
   let batch = [...removed.keys()];
   while (batch.length > 0) {
     const related = writer.listRelatedConnectors(board.boardId, batch);
@@ -411,13 +331,8 @@ function detachedChildren(
   return children;
 }
 
-function deleteObjects(scope: GeometryScope, operation: readonly MoveTarget[]): BoardEditDecision {
-  const targets = readTargets(scope, operation);
-  if (targets.kind !== 'targets') {
-    return targets;
-  }
-
-  const removed = objectsRemovedByDeletion(scope, targets.objects);
+function deleteObjects(scope: GeometryScope, objects: readonly BoardObject[]): BoardEditDecision {
+  const removed = objectsRemovedByDeletion(scope, objects);
   if (!removed) {
     return reject('tooLarge');
   }
@@ -426,7 +341,7 @@ function deleteObjects(scope: GeometryScope, operation: readonly MoveTarget[]): 
   if (children.length + removed.size > derivedLimit) {
     return reject('tooLarge');
   }
-  if ([...removed.values(), ...children].some((object) => isLocked(scope, object))) {
+  if ([...removed.values(), ...children].some(scope.locked)) {
     return reject('geometryLocked');
   }
   if (children.some(({ geometryVersion }) => !canAdvanceVersion(geometryVersion))) {
@@ -486,20 +401,20 @@ function reorder(
   };
 }
 
-function reorderObjects(scope: GeometryScope, operation: Reorder): BoardEditDecision {
-  const targets = readTargets(scope, operation.targets);
-  if (targets.kind !== 'targets') {
-    return targets;
-  }
+function reorderObjects(
+  scope: GeometryScope,
+  objects: readonly BoardObject[],
+  operation: Reorder,
+): BoardEditDecision {
   if (scope.board.revision !== operation.expectedBoardRevision) {
-    return conflict(scope, targets.objects);
+    return conflict(scope, objects);
   }
-  if (targets.objects.some((object) => isLocked(scope, object))) {
+  if (objects.some(scope.locked)) {
     return reject('geometryLocked');
   }
 
-  const order = scope.writer.listObjects(scope.board.boardId).map(({ objectId }) => objectId);
-  const selected = new Set(targets.objects.map(({ objectId }) => objectId));
+  const order = objectIds(scope.writer.listObjects(scope.board.boardId));
+  const selected = new Set(objectIds(objects));
   const next = reorder(order, selected, operation.direction);
 
   return next.order.some((id, index) => order[index] !== id)
@@ -507,95 +422,12 @@ function reorderObjects(scope: GeometryScope, operation: Reorder): BoardEditDeci
     : { kind: 'changes' };
 }
 
-interface Duplication {
-  readonly ids: ReadonlyMap<string, string>;
-  readonly groups: ReadonlyMap<string, string>;
-  readonly delta: MoveDelta;
-}
-
-function copiedEndpoint(
-  endpoint: ConnectorEndpoint,
-  { ids, delta }: Duplication,
-): ConnectorEndpoint {
-  if (!endpoint.attachment) {
-    return endpoint;
-  }
-
-  const objectId = ids.get(endpoint.attachment.objectId);
-  if (!objectId) {
-    return endpoint;
-  }
-
-  return {
-    point: { x: endpoint.point.x + delta.dx, y: endpoint.point.y + delta.dy },
-    attachment: { ...endpoint.attachment, objectId },
-  };
-}
-
-function duplicateObject(
-  source: BoardObject,
-  objectId: string,
-  duplicate: Duplication,
-): BoardObject | undefined {
-  const moved = translateObject({ ...source, geometryVersion: 0n }, duplicate.delta);
-  if (!moved || !geometryInWorld(moved.geometry)) {
-    return undefined;
-  }
-
-  const { detail } = moved;
-  const copy = {
-    ...moved,
-    objectId,
-    geometryVersion: 0n,
-    payloadVersion: source.payloadVersion === undefined ? undefined : 0n,
-    parentId: source.parentId === undefined ? undefined : duplicate.ids.get(source.parentId),
-    groupId: source.groupId === undefined ? undefined : duplicate.groups.get(source.groupId),
-  };
-
-  if (detail?.kind !== 'connector') {
-    return copy;
-  }
-
-  const start = copiedEndpoint(detail.start, duplicate);
-  const end = copiedEndpoint(detail.end, duplicate);
-  const nextDetail = { ...detail, start, end };
-
-  return hasValidConnectorGeometry(nextDetail) ? { ...copy, detail: nextDetail } : undefined;
-}
-
-function duplicateGroups(
-  scope: GeometryScope,
-  sources: readonly BoardObject[],
-  ids: ReadonlyMap<string, string>,
-): ReadonlyMap<string, string> | undefined {
-  const groups = new Map<string, string>();
-  for (const { objectId, groupId } of sources) {
-    const replacement = ids.get(objectId);
-    if (groupId === undefined || !replacement || groups.has(groupId)) {
-      continue;
-    }
-
-    const newGroupId = 'group:' + replacement;
-    if (scope.writer.listGroupObjects(scope.board.boardId, newGroupId).length > 0) {
-      return undefined;
-    }
-
-    groups.set(groupId, newGroupId);
-  }
-
-  return groups;
-}
-
 function duplicatePayloads(
   scope: GeometryScope,
   sources: readonly BoardObject[],
   ids: ReadonlyMap<string, string>,
 ): readonly PayloadRecord[] | undefined {
-  const bodies = scope.writer.getPayloads(
-    scope.board.boardId,
-    sources.map(({ objectId }) => objectId),
-  );
-  const byId = new Map(bodies.map((body) => [body.objectId, body]));
+  const byId = byObjectId(scope.writer.getPayloads(scope.board.boardId, objectIds(sources)));
   const copied: PayloadRecord[] = [];
   for (const source of sources) {
     const body = byId.get(source.objectId);
@@ -610,104 +442,63 @@ function duplicatePayloads(
   return copied;
 }
 
-function duplicateChanges(
+function duplicateObjects(
   scope: GeometryScope,
   sources: readonly BoardObject[],
-  duplicate: Duplication,
-): BoardChanges | BoardEditRejected {
-  const newIds = new Set(duplicate.ids.values());
-  const objects: BoardObject[] = [];
-  for (const source of sources) {
-    const objectId = duplicate.ids.get(source.objectId);
-    const next = objectId && duplicateObject(source, objectId, duplicate);
-    if (!next) {
-      return reject('invalidEdit');
-    }
-
-    const invalidAttachment = checkAttachments(scope, next, newIds);
-    if (invalidAttachment) {
-      return invalidAttachment;
-    }
-
-    objects.push(next);
-  }
-
-  const sourcesWithPayload = sources.filter(({ payloadVersion }) => payloadVersion !== undefined);
-  const payloadBytes = scope.writer.payloadByteSize?.(
-    scope.board.boardId,
-    sourcesWithPayload.map(({ objectId }) => objectId),
-  );
-
-  if (payloadBytes !== undefined && payloadBytes > boardWritePayloadLimit) {
-    return reject('tooLarge');
-  }
-
-  const payloads = duplicatePayloads(scope, sourcesWithPayload, duplicate.ids);
-
-  if (!payloads) {
-    return reject('objectNotFound');
-  }
-
-  return { kind: 'changes', objects, payloads };
-}
-
-function duplicateObjects(scope: GeometryScope, operation: Duplicate): BoardEditDecision {
-  const targets = readTargets(
-    scope,
-    operation.targets.map(({ source }) => source),
-  );
-
-  if (targets.kind !== 'targets') {
-    return targets;
-  }
-
-  const ids = new Map(
+  operation: Duplicate,
+): BoardEditDecision {
+  const { writer, board } = scope;
+  const ids = destinationIds(
+    writer,
+    board.boardId,
     operation.targets.map(({ source, newObjectId }) => [source.objectId, newObjectId]),
   );
-  const newIds = new Set(ids.values());
-  if (
-    newIds.size !== ids.size ||
-    [...newIds].some(
-      (id) => !validNewObjectId(id) || scope.writer.hasUsedObjectId(scope.board.boardId, id),
-    )
-  ) {
+
+  if (!ids) {
     return reject('invalidEdit');
   }
 
-  const groups = duplicateGroups(scope, targets.objects, ids);
+  const groups = destinationGroups(writer, board.boardId, sources, ids);
   if (!groups) {
     return reject('invalidEdit');
   }
 
-  return duplicateChanges(scope, targets.objects, { ids, groups, delta: operation.delta });
+  const newIds = new Set(ids.values());
+  const objects = copyObjects(sources, {
+    kind: 'duplicate',
+    ids,
+    groups,
+    delta: operation.delta,
+    check: (object) => checkAttachments(scope, object, newIds),
+  });
+
+  if ('kind' in objects) {
+    return objects;
+  }
+
+  const required = sources.filter(({ payloadVersion }) => payloadVersion !== undefined);
+  const payloadBytes = writer.payloadByteSize?.(board.boardId, objectIds(required));
+  if (payloadBytes !== undefined && payloadBytes > boardWritePayloadLimit) {
+    return reject('tooLarge');
+  }
+
+  const payloads = duplicatePayloads(scope, required, ids);
+
+  return payloads ? { kind: 'changes', objects, payloads } : reject('objectNotFound');
 }
 
-function planSelectionEdit(scope: GeometryScope, operation: SelectionEdit): BoardEditDecision {
-  const requested =
-    operation.kind === 'style' ? operation.targets.map(({ target }) => target) : operation.targets;
-  const targets = readTargets(scope, requested);
-  if (targets.kind !== 'targets') {
-    return targets;
+export function geometryTargets(operation: TargetedEdit): readonly MoveTarget[] {
+  if (operation.kind === 'transform') {
+    return operation.objects.map(({ target }) => target);
+  }
+  if (operation.kind === 'duplicate') {
+    return operation.targets.map(({ source }) => source);
+  }
+  if (operation.kind === 'style') {
+    return operation.targets.map(({ target }) => target);
   }
 
-  const tools: GeometryToolsScope = {
-    board: scope.board,
-    writer: scope.writer,
-    object: scope.object,
-    locked: (object) => isLocked(scope, object),
-  };
-
-  switch (operation.kind) {
-    case 'group':
-    case 'ungroup':
-      return updateObjectGroups(tools, targets.objects, operation);
-    case 'createSection':
-      return createSelectionSection(tools, targets.objects, operation);
-    case 'arrange':
-      return arrangeGeometry(tools, targets.objects, operation);
-    case 'style':
-      return applyBoardStyle(tools, targets.objects, operation);
-  }
+  return operation.targets;
 }
 
 export function planGeometryEdit(
@@ -716,40 +507,51 @@ export function planGeometryEdit(
   operation: GeometryOperation,
 ): BoardEditDecision {
   const scope = createGeometryScope(writer, board);
+  if (operation.kind === 'create') {
+    return createObject(scope, operation);
+  }
+  if (operation.kind === 'paste') {
+    return reject('unsupportedKind');
+  }
 
+  if (operation.kind === 'removeCustomColor') {
+    const color = normalizeBoardCustomColor(operation.color);
+    if (!color) {
+      return reject('invalidEdit');
+    }
+
+    const current = writer.getBoardCustomColors(board.boardId);
+    const customColors = current.includes(color)
+      ? current.filter((entry) => entry !== color)
+      : undefined;
+
+    return { kind: 'changes', customColors };
+  }
+
+  const targets = readTargets(scope, geometryTargets(operation));
+  if (targets.kind !== 'targets') {
+    return targets;
+  }
+
+  const { objects } = targets;
   switch (operation.kind) {
-    case 'create':
-      return createObject(scope, operation);
     case 'transform':
-      return transformObjects(scope, operation);
-    case 'lock':
-      return changeLock(scope, operation);
+      return transformObjects(scope, objects, operation);
     case 'delete':
-      return deleteObjects(scope, operation.targets);
+      return deleteObjects(scope, objects);
     case 'reorder':
-      return reorderObjects(scope, operation);
+      return reorderObjects(scope, objects, operation);
     case 'duplicate':
-      return duplicateObjects(scope, operation);
+      return duplicateObjects(scope, objects, operation);
+    case 'lock':
     case 'group':
     case 'ungroup':
+      return updateGroupOrLock(scope, objects, operation);
     case 'createSection':
+      return createSelectionSection(scope, objects, operation);
     case 'arrange':
+      return arrangeGeometry(scope, objects, operation);
     case 'style':
-      return planSelectionEdit(scope, operation);
-    case 'removeCustomColor': {
-      const color = normalizeBoardCustomColor(operation.color);
-      if (!color) {
-        return reject('invalidEdit');
-      }
-
-      const current = writer.getBoardCustomColors(board.boardId);
-      const customColors = current.includes(color)
-        ? current.filter((entry) => entry !== color)
-        : undefined;
-
-      return { kind: 'changes', customColors };
-    }
-    case 'paste':
-      return reject('unsupportedKind');
+      return applyBoardStyle(scope, objects, operation);
   }
 }

@@ -1,3 +1,4 @@
+import { createRequest } from '../rpc/unary.js';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import {
   BoardHistoryService as wireService,
@@ -22,7 +23,6 @@ import {
   type RenderBrowserVectorExport,
 } from './export.js';
 import { readBoardEditReceipt } from './protocol/edit-receipt.js';
-import { request } from './protocol/index.js';
 import { readPayloads } from './protocol/payload.js';
 import { readScene } from './protocol/scene.js';
 import { matchIdentity, requireField } from './protocol/values.js';
@@ -200,12 +200,12 @@ export function createBoardHistoryService(
   resolveArchiveAsset: (source: string) => string = (source) => source,
   render?: RenderBrowserVectorExport,
 ): BoardHistoryService {
+  const request = createRequest(post);
   const methods = wireService.method;
 
   return {
     async listVersions(boardId, beforeRevision, signal) {
       const response = await request(
-        post,
         methods.listBoardVersions,
         { boardId, beforeRevision, limit: pageSize },
         signal,
@@ -214,12 +214,7 @@ export function createBoardHistoryService(
       return readHistoryPage(response, beforeRevision);
     },
     async getVersionScene(boardId, revision, signal) {
-      const response = await request(
-        post,
-        methods.getBoardVersionScene,
-        { boardId, revision },
-        signal,
-      );
+      const response = await request(methods.getBoardVersionScene, { boardId, revision }, signal);
 
       if (!response.scene) {
         return;
@@ -239,7 +234,6 @@ export function createBoardHistoryService(
       }
 
       const response = await request(
-        post,
         methods.getBoardVersionPayloads,
         { boardId, revision, objectIds },
         signal,
@@ -256,7 +250,6 @@ export function createBoardHistoryService(
     },
     async restoreVersion({ scope, ...command }, signal) {
       const response = await request(
-        post,
         methods.restoreBoardVersion,
         { ...command, scope: writeExportScope(scope) },
         signal,
@@ -271,7 +264,6 @@ export function createBoardHistoryService(
     },
     async getRestoreReceipt(boardId, commandId, signal) {
       const response = await request(
-        post,
         BoardEditService.method.getBoardEditReceipt,
         { boardId, commandId },
         signal,
@@ -284,7 +276,6 @@ export function createBoardHistoryService(
     async exportVersion(command, signal) {
       const { format, scope, ...source } = command;
       const response = await request(
-        post,
         methods.exportBoardVersion,
         { ...source, format: wireFormats[format], scope: writeExportScope(scope) },
         signal,

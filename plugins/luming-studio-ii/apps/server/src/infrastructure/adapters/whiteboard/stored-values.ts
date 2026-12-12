@@ -1,4 +1,6 @@
-import type { JsonObject } from '../../../modules/whiteboard/ports/index.js';
+import type { JsonObject, PayloadRecord } from '../../../modules/whiteboard/ports/index.js';
+
+import type { SqliteRow } from '../../platform/index.js';
 
 const maxSqliteInteger = 9_223_372_036_854_775_807n;
 const versionPattern = /^(?:0|[1-9][0-9]{0,18})$/u;
@@ -76,4 +78,13 @@ export function decodeJson(text: unknown, field: string): unknown {
 
 export function decodePayload(text: unknown): JsonObject {
   return storedRecord(decodeJson(text, 'body_json'), 'body_json') as JsonObject;
+}
+
+export function decodePayloadRow(row: SqliteRow): PayloadRecord {
+  return {
+    objectId: storedText(row.object_id, 'object_id'),
+    payloadVersion: storedVersion(row.payload_version, 'payload_version'),
+    bodyKind: storedText(row.body_kind, 'body_kind'),
+    data: decodePayload(row.body_json),
+  };
 }

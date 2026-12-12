@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { catalogWorkId, catalogWorkLabels, catalogWorkSummary } from '../../data/catalog/index.js';
 import type {
   CatalogDocumentActions,
   CatalogHtmlPageActions,
@@ -158,53 +159,38 @@ export function useWorkbenchWorkActions({
     operation: CatalogHtmlPageOperation,
     onSaved?: () => void,
   ) {
-    if (work.kind === 'workbook') {
-      const { workbookId, entryVersion, canManage } = work.workbook;
-      if (workbooks && canManage) {
-        run(
-          JSON.stringify(['manageWorkbook', workbookId, entryVersion.toString(), operation]),
-          (commandId, signal) =>
-            workbooks.manage(
-              { workbookId, commandId, expectedEntryVersion: entryVersion, operation },
-              signal,
-            ),
-          () => onSaved?.(),
-          '表格工作簿操作失败。',
-        );
-      }
-
+    const { canManage, entryVersion: expectedEntryVersion } = catalogWorkSummary(work);
+    if (!canManage) {
       return;
     }
 
-    if (work.kind === 'document') {
-      const { documentId, entryVersion, canManage } = work.documentEntry;
-      if (documents && canManage) {
-        run(
-          JSON.stringify(['manageDocument', documentId, entryVersion.toString(), operation]),
-          (commandId, signal) =>
-            documents.manage(
-              { documentId, commandId, expectedEntryVersion: entryVersion, operation },
-              signal,
-            ),
-          () => onSaved?.(),
-          '文档操作失败。',
-        );
-      }
+    const id = catalogWorkId(work);
+    const failure = catalogWorkLabels[work.kind] + '操作失败。';
+    const saved = () => onSaved?.();
+    const request = (commandId: string) => ({ commandId, expectedEntryVersion, operation });
+    const key = (name: string) =>
+      JSON.stringify([name, id, expectedEntryVersion.toString(), operation]);
 
-      return;
-    }
-
-    if (service && work.page.canManage) {
-      const { pageId, entryVersion } = work.page;
+    if (work.kind === 'workbook' && workbooks) {
       run(
-        JSON.stringify(['manage', pageId, entryVersion.toString(), operation]),
-        (commandId, signal) =>
-          service.manage(
-            { pageId, commandId, expectedEntryVersion: entryVersion, operation },
-            signal,
-          ),
-        () => onSaved?.(),
-        'HTML 页面操作失败。',
+        key('manageWorkbook'),
+        (commandId, signal) => workbooks.manage({ workbookId: id, ...request(commandId) }, signal),
+        saved,
+        failure,
+      );
+    } else if (work.kind === 'document' && documents) {
+      run(
+        key('manageDocument'),
+        (commandId, signal) => documents.manage({ documentId: id, ...request(commandId) }, signal),
+        saved,
+        failure,
+      );
+    } else if (work.kind === 'htmlPage' && service) {
+      run(
+        key('manage'),
+        (commandId, signal) => service.manage({ pageId: id, ...request(commandId) }, signal),
+        saved,
+        failure,
       );
     }
   }

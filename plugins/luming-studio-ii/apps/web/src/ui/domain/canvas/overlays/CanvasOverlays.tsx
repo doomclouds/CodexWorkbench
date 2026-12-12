@@ -74,11 +74,8 @@ interface CanvasOverlaysProps {
 }
 
 function screenRect(rect: CanvasRect, viewport: CanvasViewport) {
-  const { x, y } = boardToScreen(rect, viewport);
-
   return {
-    left: x,
-    top: y,
+    ...screenPosition(rect, viewport),
     width: rect.width * viewport.zoom,
     height: rect.height * viewport.zoom,
   };
@@ -165,19 +162,6 @@ function connectorHandles(points: readonly CanvasPoint[]) {
   ];
 }
 
-interface SelectionOutlineProps extends Pick<
-  CanvasOverlaysProps,
-  | 'selected'
-  | 'viewport'
-  | 'allowResize'
-  | 'allowRotate'
-  | 'cornerResizeOnly'
-  | 'lockedSelection'
-  | 'onHandlePointerDown'
-> {
-  readonly transformBox: CanvasGeometry;
-}
-
 function SelectionOutline({
   selected,
   viewport,
@@ -187,7 +171,7 @@ function SelectionOutline({
   lockedSelection,
   onHandlePointerDown,
   transformBox,
-}: SelectionOutlineProps) {
+}: CanvasOverlaysProps & { transformBox: CanvasGeometry }) {
   const resizeHandles = [...cornerHandles, ...selectedResizeEdges(selected, cornerResizeOnly)];
   const singleKind = selected.length === 1 ? selected[0]?.object.kind : undefined;
   const outsideResize = singleKind === 'document' || singleKind === 'todo';
@@ -256,13 +240,8 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
     ports,
     activePort,
     transformBox,
-    allowResize,
-    allowRotate,
-    cornerResizeOnly,
     selectedConnector,
     portSource: source,
-    lockedSelection,
-    onHandlePointerDown,
     onPortPointerDown,
     onConnectorPointerDown,
   } = props;
@@ -278,18 +257,7 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
 
   return (
     <div className="studio-ui-canvas-overlays">
-      {transformBox && (
-        <SelectionOutline
-          transformBox={transformBox}
-          viewport={view}
-          selected={selected}
-          allowResize={allowResize}
-          allowRotate={allowRotate}
-          cornerResizeOnly={cornerResizeOnly}
-          lockedSelection={lockedSelection}
-          onHandlePointerDown={onHandlePointerDown}
-        />
-      )}
+      {transformBox && <SelectionOutline {...props} transformBox={transformBox} viewport={view} />}
       {portSource &&
         connectionPorts.map((port) => (
           <button

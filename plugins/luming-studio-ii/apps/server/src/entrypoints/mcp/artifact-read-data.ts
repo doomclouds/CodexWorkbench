@@ -21,11 +21,11 @@ import {
   type ObjectMetadata,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
-import { ArtifactReadFailure, parseRevision, type ReadArguments } from './artifact-read-page.js';
-import { BridgeError, invalidArgument } from './errors.js';
+import { parseRevision, type ReadArguments } from './artifact-read-page.js';
+import { ArtifactReadFailure, BridgeError, invalidArgument } from './errors.js';
 import { callModelRpc, type ModelToolOptions } from './model-tool.js';
 
-const sceneBytes = 8 * 1024 * 1024;
+export const sceneBytes = 8 * 1024 * 1024;
 const payloadBytes = 24 * 1024 * 1024;
 const replyBytes = 128 * 1024;
 const jsonOptions = { alwaysEmitImplicit: true } as const;
@@ -34,6 +34,18 @@ const { getThread } = FeedbackService.method;
 const { listBoardAssets } = BoardArchiveService.method;
 const { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } =
   BoardHistoryService.method;
+
+export function loadBoardScene(
+  options: ModelToolOptions,
+  boardId: string,
+  signal: AbortSignal,
+  revision?: bigint,
+  limit?: number,
+) {
+  return revision === undefined
+    ? callModelRpc(options, getBoardScene, { boardId }, signal, limit)
+    : callModelRpc(options, getBoardVersionScene, { boardId, revision }, signal, limit);
+}
 
 export interface ReadSnapshot {
   readonly boardId: string;
@@ -56,17 +68,7 @@ export class ArtifactReadData {
 
   async scene(revision: bigint | undefined): Promise<ReadSnapshot> {
     const { boardId, options, signal } = this;
-    const response =
-      revision === undefined
-        ? await callModelRpc(options, getBoardScene, { boardId }, signal, sceneBytes)
-        : await callModelRpc(
-            options,
-            getBoardVersionScene,
-            { boardId, revision },
-            signal,
-            sceneBytes,
-          );
-    const { scene } = response;
+    const { scene } = await loadBoardScene(options, boardId, signal, revision, sceneBytes);
     if (!scene) {
       throw new ArtifactReadFailure(
         revision === undefined ? 'NOT_FOUND' : 'VERSION_NOT_FOUND',

@@ -2,6 +2,12 @@ import {
   preparePlacement,
   assignInitialPurposes,
   moveTarget,
+  type FolderChange,
+  type RememberRestoredFolder,
+  folderExists,
+  inheritedTrash,
+  allowsEntryChange,
+  trashTimestamp,
   folderAfterPurge,
   readPlacement,
   removeWorkPurposes,
@@ -14,28 +20,11 @@ import type {
 } from '../../../modules/html-pages/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import { forgetPurgedSnapshots, recordReceipt, rejected, replay } from './receipts.js';
-import {
-  findPage,
-  findStoredPage,
-  folderExists,
-  writeRevision,
-  type StoredPage,
-} from './storage.js';
+import { findPage, findStoredPage, writeRevision, type StoredPage } from './storage.js';
 
 type CreatePage = Extract<HtmlPageWrite, { kind: 'create' }>;
 type SavePage = Extract<HtmlPageWrite, { kind: 'save' }>;
 type ManagePage = Extract<HtmlPageWrite, { kind: 'manage' }>;
-type FolderChange =
-  | { readonly kind: 'move'; readonly folderId?: string }
-  | { readonly kind: 'trash' | 'restore' };
-
-export type RememberRestoredPageFolder = (
-  connection: SqliteConnection,
-  actorId: string,
-  pageId: string,
-  original: string,
-  destination: string | undefined,
-) => void;
 
 function insertPage(connection: SqliteConnection, command: CreatePage): HtmlPageWriteResult {
   if (!folderExists(connection, command.actorId, command.folderId)) {
@@ -109,20 +98,17 @@ function savePage(connection: SqliteConnection, command: SavePage): HtmlPageWrit
   };
 }
 
-function updatesEntry(change: HtmlPageChange, isTrashed: boolean): boolean {
-  return change.kind === 'restore' || change.kind === 'purge' ? isTrashed : !isTrashed;
-}
-
 function changedEntry(
   entry: HtmlPageEntry,
   change: HtmlPageChange,
   atMillis: bigint,
+  folderId: string | undefined,
 ): HtmlPageEntry {
   return {
     pageId: entry.pageId,
     title: change.kind === 'title' ? change.title : entry.title,
     pinned: change.kind === 'pinned' ? change.pinned : entry.pinned,
-    folderId: change.kind === 'move' ? change.folderId : entry.folderId,
+    folderId,
     updatedAtMillis: atMillis,
     entryVersion: entry.entryVersion + 1n,
   };
@@ -134,15 +120,10 @@ function updateEntry(
   current: StoredPage,
   change: HtmlPageChange,
   atMillis: bigint,
+  folderId: string | undefined,
 ): HtmlPageEntry | undefined {
-  const entry = changedEntry(current.entry, change, atMillis);
-  let trashedAtMillis = current.trashedAtMillis;
-  if (change.kind === 'trash') {
-    trashedAtMillis = atMillis;
-  } else if (change.kind === 'restore') {
-    trashedAtMillis = null;
-  }
-
+  const entry = changedEntry(current.entry, change, atMillis, folderId);
+  const trashedAtMillis = trashTimestamp(change.kind, current.trashedAtMillis, atMillis);
   const updated = connection
     .prepare(
       `UPDATE html_pages SET title = ?, pinned = ?, folder_id = ?, updated_at_millis = ?,
@@ -175,11 +156,13 @@ export function changeHtmlPageInFolder(
   if (!current) {
     return false;
   }
-  if (change.kind !== 'move' && !updatesEntry(change, current.trashedAtMillis !== null)) {
+  if (change.kind !== 'move' && !allowsEntryChange(change.kind, current.trashedAtMillis !== null)) {
     return false;
   }
 
-  return updateEntry(connection, actorId, current, change, atMillis) !== undefined;
+  const folderId = change.kind === 'move' ? change.folderId : current.entry.folderId;
+
+  return updateEntry(connection, actorId, current, change, atMillis, folderId) !== undefined;
 }
 
 export function purgeHtmlPage(
@@ -207,9 +190,10 @@ export function purgeHtmlPage(
 function managePage(
   connection: SqliteConnection,
   command: ManagePage,
-  rememberRestoredFolder: RememberRestoredPageFolder,
+  rememberRestoredFolder: RememberRestoredFolder,
 ): HtmlPageWriteResult {
-  const current = findStoredPage(connection, command.actorId, command.pageId);
+  const { actorId, pageId, change, atMillis } = command;
+  const current = findStoredPage(connection, actorId, pageId);
   if (!current) {
     return rejected('notFound');
   }
@@ -217,73 +201,49 @@ function managePage(
     return rejected('versionConflict');
   }
 
-  const { change } = command;
   const originalFolder = current.entry.folderId;
   const folderId =
     change.kind === 'restore'
-      ? folderAfterPurge(connection, command.actorId, originalFolder)
+      ? folderAfterPurge(connection, actorId, originalFolder)
       : originalFolder;
 
   if (current.trashedAtMillis !== null) {
-    const inherited = connection
-      .prepare(
-        "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='htmlPage' AND work_id=? AND inherited=1",
-      )
-      .get(command.actorId, command.pageId);
+    const inherited = inheritedTrash(connection, actorId, 'htmlPage', pageId);
 
-    if (
-      inherited ||
-      (change.kind === 'restore' && !folderExists(connection, command.actorId, folderId))
-    ) {
+    if (inherited || (change.kind === 'restore' && !folderExists(connection, actorId, folderId))) {
       return rejected('invalidLifecycle');
     }
   }
-  if (!updatesEntry(change, current.trashedAtMillis !== null)) {
+  if (!allowsEntryChange(change.kind, current.trashedAtMillis !== null)) {
     return rejected('invalidLifecycle');
   }
-  if (change.kind === 'move' && !folderExists(connection, command.actorId, change.folderId)) {
+  if (change.kind === 'move' && !folderExists(connection, actorId, change.folderId)) {
     return rejected('folderNotFound');
   }
 
   if (change.kind === 'purge') {
-    if (!purgeHtmlPage(connection, command.actorId, command.pageId, command.expectedEntryVersion)) {
+    if (!purgeHtmlPage(connection, actorId, pageId, command.expectedEntryVersion)) {
       return rejected('versionConflict');
     }
 
     return {
       kind: 'committed',
       entry: {
-        ...changedEntry(current.entry, change, command.atMillis),
+        ...changedEntry(current.entry, change, atMillis, undefined),
         title: '',
         pinned: false,
-        folderId: undefined,
       },
     };
   }
 
-  const resolvedChange: HtmlPageChange =
+  const destination =
     change.kind === 'move'
-      ? {
-          kind: 'move',
-          folderId: moveTarget(
-            connection,
-            command.actorId,
-            current.entry.folderId,
-            change.folderId,
-            change.projectId,
-          ).folderId,
-        }
-      : change;
-  const entry = updateEntry(
-    connection,
-    command.actorId,
-    { ...current, entry: { ...current.entry, folderId } },
-    resolvedChange,
-    command.atMillis,
-  );
+      ? moveTarget(connection, actorId, originalFolder, change.folderId, change.projectId).folderId
+      : folderId;
+  const entry = updateEntry(connection, actorId, current, change, atMillis, destination);
 
   if (entry && originalFolder && originalFolder !== folderId) {
-    rememberRestoredFolder(connection, command.actorId, command.pageId, originalFolder, folderId);
+    rememberRestoredFolder(connection, actorId, pageId, originalFolder, folderId);
   }
 
   return entry
@@ -291,7 +251,7 @@ function managePage(
         kind: 'committed',
         entry: {
           ...entry,
-          ...readPlacement(connection, command.actorId, 'htmlPage', command.pageId, entry.folderId),
+          ...readPlacement(connection, actorId, 'htmlPage', pageId, entry.folderId),
         },
       }
     : rejected('versionConflict');
@@ -300,7 +260,7 @@ function managePage(
 function applyWrite(
   connection: SqliteConnection,
   command: HtmlPageWrite,
-  rememberRestoredFolder: RememberRestoredPageFolder,
+  rememberRestoredFolder: RememberRestoredFolder,
 ): HtmlPageWriteResult {
   switch (command.kind) {
     case 'create':
@@ -315,7 +275,7 @@ function applyWrite(
 export function writeHtmlPage(
   connection: SqliteConnection,
   command: HtmlPageWrite,
-  rememberRestoredFolder: RememberRestoredPageFolder,
+  rememberRestoredFolder: RememberRestoredFolder,
 ): HtmlPageWriteResult {
   const prior = replay(connection, command);
   if (prior) {

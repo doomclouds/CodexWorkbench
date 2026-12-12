@@ -1,4 +1,4 @@
-import './ToggleButton.css';
+import '../internal/buttons.css';
 
 export interface ToggleButtonProps {
   label: string;

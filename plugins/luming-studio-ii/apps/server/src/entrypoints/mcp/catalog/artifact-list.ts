@@ -11,7 +11,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { BridgeError, invalidArgument } from '../errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
+import { callModelRpc, dataTool, type ModelToolOptions } from '../model-tool.js';
 
 import { artifactIdentifier } from '../artifact-tool-input.js';
 import { describePurpose, describeTag, workKindSchema, workKinds } from './project.js';
@@ -57,34 +57,16 @@ function describeArtifact(board: BoardSummary | undefined, trashedAtMillis?: big
     throw new BridgeError('UNAVAILABLE', '本机目录未返回白板摘要。');
   }
 
-  const { boardId, title, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } =
-    board;
-
   return {
-    id: boardId,
-    folderId: board.folderId,
-    projectId: board.projectId,
-    projectName: board.projectName,
-    ...(board.projectId && {
-      purposes: board.purposes.map(describePurpose),
-      tags: board.purposes.map(describeTag),
-      nextTagOffset: board.nextTagOffset,
-    }),
+    id: board.boardId,
     type: 'whiteboard',
-    title,
-    pinned,
-    canManage,
-    entryVersion: entryVersion?.toString(),
-    revision: previewRevision?.toString(),
-    updatedAt:
-      updatedAtMillis === undefined ? undefined : new Date(Number(updatedAtMillis)).toISOString(),
-    trashedAt:
-      trashedAtMillis === undefined ? undefined : new Date(Number(trashedAtMillis)).toISOString(),
+    ...describeSummary(board, trashedAtMillis),
+    revision: board.previewRevision?.toString(),
   };
 }
 
-function describeStandalone(
-  work: CatalogHtmlPageSummary | CatalogWorkbookSummary | CatalogDocumentSummary,
+function describeSummary(
+  work: BoardSummary | CatalogHtmlPageSummary | CatalogWorkbookSummary | CatalogDocumentSummary,
   trashedAtMillis?: bigint,
 ) {
   const { title, pinned, canManage, entryVersion, updatedAtMillis, folderId } = work;
@@ -109,7 +91,7 @@ function describeStandalone(
 }
 
 export function describeHtmlPage(page: CatalogHtmlPageSummary, trashedAtMillis?: bigint) {
-  return { id: page.pageId, type: 'html-page', ...describeStandalone(page, trashedAtMillis) };
+  return { id: page.pageId, type: 'html-page', ...describeSummary(page, trashedAtMillis) };
 }
 
 function describeWorkbook(workbook: CatalogWorkbookSummary, trashedAtMillis?: bigint) {
@@ -117,7 +99,7 @@ function describeWorkbook(workbook: CatalogWorkbookSummary, trashedAtMillis?: bi
     id: workbook.workbookId,
     type: 'workbook',
     revision: workbook.headRevision?.toString(),
-    ...describeStandalone(workbook, trashedAtMillis),
+    ...describeSummary(workbook, trashedAtMillis),
   };
 }
 
@@ -126,7 +108,7 @@ export function describeDocument(document: CatalogDocumentSummary, trashedAtMill
     id: document.documentId,
     type: 'document',
     revision: document.headRevision?.toString(),
-    ...describeStandalone(document, trashedAtMillis),
+    ...describeSummary(document, trashedAtMillis),
   };
 }
 
@@ -314,8 +296,9 @@ export function registerArtifactTagList(server: McpServer, options: ModelToolOpt
       inputSchema: artifactTagListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ projectId, workKind, workId, pageSize = defaultPageSize, offset }, { signal }) => {
-      try {
+    dataTool(
+      options,
+      async ({ projectId, workKind, workId, pageSize = defaultPageSize, offset }, signal) => {
         const { tags, nextOffset } = await callModelRpc(
           options,
           BoardCatalogService.method.listWorkTags,
@@ -324,16 +307,8 @@ export function registerArtifactTagList(server: McpServer, options: ModelToolOpt
           maxResponseBytes,
         );
 
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset },
-          },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+        return { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset };
+      },
+    ),
   );
 }

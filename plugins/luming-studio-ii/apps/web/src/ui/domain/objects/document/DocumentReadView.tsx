@@ -4,7 +4,10 @@ import type { DocumentBlock, DocumentContent, DocumentObjectProps } from './cont
 import { DocumentImage } from './DocumentImage.js';
 import {
   blockText,
+  documentAlignment,
   documentCellSpan,
+  documentColor,
+  documentHeaderRows,
   documentHeadingLevel,
   documentListStart,
   isRecord,
@@ -30,22 +33,10 @@ const markTags = [
   ['underline', 'u'],
   ['strike', 's'],
 ] as const;
-const textAlignments = new Set(['left', 'center', 'right', 'justify']);
 const listTypes = new Set(['bulletListItem', 'numberedListItem']);
-const inlineColors = new Set([
-  'gray',
-  'brown',
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'blue',
-  'purple',
-  'pink',
-]);
 
 function ink(value: unknown, role: 'text' | 'background') {
-  if (typeof value === 'string' && inlineColors.has(value)) {
+  if (documentColor(value)) {
     return 'var(--studio-document-' + role + '-' + value + ')';
   }
 }
@@ -101,7 +92,7 @@ function tableCell(cell: unknown) {
 
 function ReadTable({ block }: { readonly block: DocumentBlock }) {
   const rows = tableRows(block.content);
-  const headerRows = isRecord(block.content) ? Number(block.content.headerRows) || 0 : 0;
+  const headerRows = documentHeaderRows(block.content);
 
   return (
     <table>
@@ -174,11 +165,7 @@ function blockAttributes(
   block: DocumentBlock,
   { selectedId, matchingIds, annotation }: ChildViewOptions,
 ) {
-  const textAlignment = block.props.textAlignment;
-  const align =
-    typeof textAlignment === 'string' && textAlignments.has(textAlignment)
-      ? (textAlignment as 'left' | 'center' | 'right' | 'justify')
-      : undefined;
+  const align = documentAlignment(block);
 
   return {
     'data-document-read-block': block.id,

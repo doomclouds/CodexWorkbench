@@ -22,6 +22,7 @@ import {
   type CatalogFolderService,
   type CatalogHtmlPageActions,
   type CatalogWorkbookActions,
+  catalogWorkKey,
   catalogWorkSummary,
   catalogWorkLabels,
   type CatalogManagementService,
@@ -67,7 +68,7 @@ import {
   useWorkbenchFilters,
   useWorkbenchProject,
 } from './useWorkbenchProject.js';
-import { ambiguousProjectNames, projectDisplayName, workKey } from './work.js';
+import { ambiguousProjectNames, projectDisplayName } from './work.js';
 import './workbench.css';
 
 interface WorkbenchArchiveImport {
@@ -135,7 +136,7 @@ interface CatalogResultsProps {
   readonly renderWork: (work: CatalogWork, projectLabel?: string) => ReactNode;
 }
 
-interface RenameTarget {
+interface WorkTarget {
   readonly work: CatalogWork;
   readonly trigger: HTMLButtonElement;
 }
@@ -143,11 +144,6 @@ interface RenameTarget {
 interface FolderNameTarget {
   readonly folder?: CatalogFolder;
   readonly parentFolderId?: string;
-  readonly trigger: HTMLButtonElement;
-}
-
-interface MoveTarget {
-  readonly work: CatalogWork;
   readonly trigger: HTMLButtonElement;
 }
 
@@ -509,6 +505,25 @@ function WorkbenchTitle({
   );
 }
 
+function renderActionError(
+  { error, dismiss }: { error?: string; dismiss: () => void },
+  hidden = false,
+) {
+  if (hidden || !error) {
+    return null;
+  }
+
+  return (
+    <div className="studio-workbench-error" role="alert">
+      <AlertCircle size={16} />
+      <span>{error}</span>
+      <button type="button" onClick={dismiss}>
+        关闭提示
+      </button>
+    </div>
+  );
+}
+
 export function WorkbenchSurface({
   currentProjectId,
   catalog,
@@ -555,14 +570,14 @@ export function WorkbenchSurface({
     template: 'blank' | 'plan';
   }>();
   const [workbookTarget, setWorkbookTarget] = useState<{ folderId?: string }>();
-  const [rename, setRename] = useState<RenameTarget>();
+  const [rename, setRename] = useState<WorkTarget>();
   const [deleteTarget, setDeleteTarget] = useState<{
     folder: CatalogFolder;
     trigger: HTMLButtonElement;
   }>();
   const [deletedFolder, setDeletedFolder] = useState<FolderDeleteResult>();
   const [folderNameTarget, setFolderNameTarget] = useState<FolderNameTarget>();
-  const [moveTarget, setMoveTarget] = useState<MoveTarget>();
+  const [moveTarget, setMoveTarget] = useState<WorkTarget>();
   const folderService = catalog.folders;
   const browser = useFolderBrowser(
     folderService,
@@ -609,9 +624,13 @@ export function WorkbenchSurface({
     creation.blocked || archiveImport?.busy === true || controls.blocked || pageActions.busy;
   const createBlocked = catalogBusy || moves.busy;
   const createHereBlocked = !canCreateInFolder(selectedFolderId);
-  const onCreateHtml = createPage && onOpenHtmlPage ? handleCreateHtmlPage : undefined;
-  const onCreateDocument = documents ? handleCreateDocument : undefined;
-  const onCreateBook = createWorkbook && onOpenWorkbook ? handleCreateWorkbook : undefined;
+  const creators = {
+    board: handleCreateInFolder,
+    htmlPage: createPage && onOpenHtmlPage ? handleCreateHtmlPage : undefined,
+    workbook: createWorkbook && onOpenWorkbook ? handleCreateWorkbook : undefined,
+    document: documents ? handleCreateDocument : undefined,
+  };
+  const createHere = { ...creators, board: handleCreateHere };
   const drag = useWorkFolderDrag(createBlocked, moveWork, (folderId) =>
     browser.library?.projectFor(folderId),
   );
@@ -884,7 +903,7 @@ export function WorkbenchSurface({
       document: Boolean(documents),
     };
     const canManage = services[work.kind];
-    const key = workKey(work);
+    const key = catalogWorkKey(work);
 
     return (
       <WorkCard
@@ -926,14 +945,11 @@ export function WorkbenchSurface({
   }
 
   function renderCatalog() {
-    const createHtmlHere = onCreateHtml && (() => onCreateHtml(selectedFolderId));
     const newWorks = (
       <NewWorkCards
         disabled={createHereBlocked}
-        onCreateBoard={handleCreateHere}
-        onCreateHtml={createHtmlHere}
-        onCreateBook={onCreateBook && (() => onCreateBook(selectedFolderId))}
-        onCreateDoc={onCreateDocument && (() => onCreateDocument(selectedFolderId))}
+        creators={createHere}
+        folderId={selectedFolderId}
       />
     );
 
@@ -958,10 +974,7 @@ export function WorkbenchSurface({
           actions={{
             select: handleFolderSelection,
             toggle: browser.toggle,
-            createBoard: handleCreateInFolder,
-            createHtmlPage: onCreateHtml,
-            createWorkbook: onCreateBook,
-            createDocument: onCreateDocument,
+            creators,
             manageTags: catalog.projects
               ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
               : undefined,
@@ -1107,7 +1120,7 @@ export function WorkbenchSurface({
         initialTitle=""
         blocked={createBlocked}
         busy={pageActions.busy}
-        status={htmlPageError()}
+        status={renderActionError(pageActions)}
         dismissStatus={pageActions.dismiss}
         onClose={() => setDocumentTarget(undefined)}
         onSave={handleSaveDocument}
@@ -1143,7 +1156,7 @@ export function WorkbenchSurface({
           initialTitle=""
           blocked={createBlocked}
           busy={pageActions.busy}
-          status={htmlPageError()}
+          status={renderActionError(pageActions)}
           dismissStatus={pageActions.dismiss}
           onClose={() => setWorkbookTarget(undefined)}
           onSave={handleSaveWorkbook}
@@ -1153,7 +1166,7 @@ export function WorkbenchSurface({
     );
   }
 
-  function renderWorkRename(target: RenameTarget) {
+  function renderWorkRename(target: WorkTarget) {
     if (target.work.kind !== 'board') {
       const work = target.work;
 
@@ -1176,7 +1189,7 @@ export function WorkbenchSurface({
           initialTitle={catalogWorkSummary(work).title}
           blocked={createBlocked}
           busy={pageActions.busy}
-          status={htmlPageError()}
+          status={renderActionError(pageActions)}
           dismissStatus={pageActions.dismiss}
           onClose={closeRename}
           onSave={saveTitle}
@@ -1328,44 +1341,12 @@ export function WorkbenchSurface({
     return null;
   }
 
-  function renderMoveError() {
-    if (!moves.error || moveTarget) {
-      return null;
-    }
-
-    return (
-      <div className="studio-workbench-error" role="alert">
-        <AlertCircle size={16} />
-        <span>{moves.error}</span>
-        <button type="button" onClick={moves.dismiss}>
-          关闭提示
-        </button>
-      </div>
-    );
-  }
-
   function renderWorkActionError() {
     if (workbookTarget || (rename && rename.work.kind !== 'board')) {
       return null;
     }
 
-    return moveTarget && moveTarget.work.kind !== 'board' ? null : htmlPageError();
-  }
-
-  function htmlPageError() {
-    if (!pageActions.error) {
-      return null;
-    }
-
-    return (
-      <div className="studio-workbench-error" role="alert">
-        <AlertCircle size={16} />
-        <span>{pageActions.error}</span>
-        <button type="button" onClick={pageActions.dismiss}>
-          关闭提示
-        </button>
-      </div>
-    );
+    return moveTarget && moveTarget.work.kind !== 'board' ? null : renderActionError(pageActions);
   }
 
   function renderHeader() {
@@ -1432,10 +1413,8 @@ export function WorkbenchSurface({
               : undefined
           }
           onScopeChange={handleScopeChange}
-          onCreate={handleCreateHere}
-          onCreateHtml={onCreateHtml && (() => onCreateHtml(selectedFolderId))}
-          onCreateBook={onCreateBook && (() => onCreateBook(selectedFolderId))}
-          onCreateDoc={onCreateDocument && (() => onCreateDocument(selectedFolderId))}
+          creators={createHere}
+          folderId={selectedFolderId}
           onImport={archiveImport ? openArchivePicker : undefined}
           onOpenTrash={onOpenTrash}
           filterButton={filterButton}
@@ -1451,7 +1430,7 @@ export function WorkbenchSurface({
       {!rename && <ManagementStatus management={controls} />}
       <LinkCopyStatus notice={linkCopy.notice} dismiss={linkCopy.dismiss} />
       {renderWorkActionError()}
-      {renderMoveError()}
+      {renderActionError(moves, Boolean(moveTarget))}
       <WorkbenchScrollArea>
         <main className="studio-workbench-main" aria-label="Luming Studio II">
           {archiveImport && (

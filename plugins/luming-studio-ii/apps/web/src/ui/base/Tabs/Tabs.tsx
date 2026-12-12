@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { navigationTarget } from '../internal/navigation-target.js';
 import './Tabs.css';
 
 export interface TabsItem {
@@ -37,21 +38,6 @@ function tabId(groupId: string, id: string): string {
 
 function panelId(groupId: string, id: string): string {
   return groupId + '-panel-' + encodeURIComponent(id);
-}
-
-function navigationTarget(ids: readonly string[], index: number, key: string): string | undefined {
-  switch (key) {
-    case 'ArrowLeft':
-      return ids[(index - 1 + ids.length) % ids.length];
-    case 'ArrowRight':
-      return ids[(index + 1) % ids.length];
-    case 'Home':
-      return ids[0];
-    case 'End':
-      return ids.at(-1);
-    default:
-      return;
-  }
 }
 
 export function Tabs({

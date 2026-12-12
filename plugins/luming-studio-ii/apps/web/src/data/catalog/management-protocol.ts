@@ -1,3 +1,4 @@
+import { createRequest } from '../rpc/unary.js';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardCatalogService,
@@ -23,7 +24,6 @@ import {
   readCatalogRejection,
   readCommandOutcome,
   readReceiptLookup,
-  request,
   requireCommandId,
 } from './protocol.js';
 
@@ -113,27 +113,22 @@ function checkPurgeTargets(items: readonly CatalogPurgeItemResult[], input: Cata
 }
 
 export function createCatalogManagementService(post: CatalogPost): CatalogManagementService {
+  const request = createRequest(post);
   const { listTrashedBoards, manageBoard, purgeBoards, getCatalogCommandReceipt } =
     BoardCatalogService.method;
 
   return {
     listTrashedWorks(input, signal) {
-      return listCatalogWorks(post, input, true, signal);
+      return listCatalogWorks(request, input, true, signal);
     },
     async listTrashedBoards(input, signal) {
-      const { boards, nextCursor } = await request(
-        post,
-        listTrashedBoards,
-        listInput(input),
-        signal,
-      );
+      const { boards, nextCursor } = await request(listTrashedBoards, listInput(input), signal);
 
       return { boards: readTrashedBoards(boards), nextCursor };
     },
     async manageBoard({ commandId, boardId, expectedEntryVersion, operation }, signal) {
       requireCommandId(commandId);
       const { receipt } = await request(
-        post,
         manageBoard,
         { commandId, boardId, expectedEntryVersion, operation: manageOperation(operation) },
         signal,
@@ -151,12 +146,7 @@ export function createCatalogManagementService(post: CatalogPost): CatalogManage
     async purgeBoards(input, signal) {
       const { commandId, targets } = input;
       requireCommandId(commandId);
-      const { receipt } = await request(
-        post,
-        purgeBoards,
-        { commandId, targets: [...targets] },
-        signal,
-      );
+      const { receipt } = await request(purgeBoards, { commandId, targets: [...targets] }, signal);
       const result = readManagementReceipt(receipt, commandId);
       if (result.kind === 'changed') {
         throw new Error('Catalog receipt does not match the purge request.');
@@ -170,7 +160,7 @@ export function createCatalogManagementService(post: CatalogPost): CatalogManage
     },
     async getReceipt(commandId, signal) {
       requireCommandId(commandId);
-      const response = await request(post, getCatalogCommandReceipt, { commandId }, signal);
+      const response = await request(getCatalogCommandReceipt, { commandId }, signal);
 
       return readReceiptLookup(response, commandId, readManagementReceipt);
     },

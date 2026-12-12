@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Button, StatusText } from '../../../base/index.js';
 import type {
   CanvasObjectExtension,
@@ -117,52 +117,30 @@ function resolveSource(incoming: TextSource | undefined, receipt: TextSource | u
   return newer ? receipt : incoming;
 }
 
-function canWriteText(id: string | undefined, readOnly: boolean, source: TextSource | undefined) {
-  return Boolean(id) && !readOnly && Boolean(source);
-}
+function useTextActivity(active: boolean, onChange?: (active: boolean) => void) {
+  const start = useEffectEvent(() => {
+    onChange?.(true);
 
-function useTextRetention(
-  editing: boolean,
-  draft: TextDraft | undefined,
-  failure: SaveFailure | undefined,
-  saving: boolean,
-  onRetentionChange: CanvasObjectViewProps['onRetentionChange'],
-) {
-  const retained = editing || saving || Boolean(draft ?? failure);
-  const observesRetention = onRetentionChange !== undefined;
-  const retain = useEffectEvent(() => {
-    onRetentionChange?.(true);
-
-    return () => onRetentionChange?.(false);
+    return () => onChange?.(false);
   });
-
   useLayoutEffect(() => {
-    if (retained && observesRetention) {
-      return retain();
+    if (active) {
+      return start();
     }
-  }, [retained, observesRetention]);
+  }, [active]);
 }
 
-interface TextSaveNoticeProps {
-  readonly failure?: SaveFailure;
-  readonly selected: boolean;
-  readonly writable: boolean;
-  readonly onRetry: () => void;
-  readonly onDiscard: () => void;
-}
-
-function TextSaveNotice({ failure, selected, writable, onRetry, onDiscard }: TextSaveNoticeProps) {
-  if (!failure || !selected) {
-    return null;
-  }
-
+function TextNotice({
+  message,
+  children,
+}: {
+  readonly message: string;
+  readonly children: ReactNode;
+}) {
   return (
     <div className="studio-ui-canvas-text-failure" data-canvas-native="" data-canvas-controls="">
-      <StatusText message={failure.message} tone="error" announcement="assertive" />
-      {writable && !failure.conflict && <Button label="重试保存文字" onActivate={onRetry} />}
-      {writable && (
-        <Button label="放弃文字修改" variant="ghost" tone="danger" onActivate={onDiscard} />
-      )}
+      <StatusText message={message} tone="error" announcement="assertive" />
+      {children}
     </div>
   );
 }
@@ -218,36 +196,6 @@ function displayText(kind: TextKind, text: string, label: string) {
   return text;
 }
 
-function displayedDraft(
-  kind: TextKind,
-  editing: boolean,
-  draft: string | undefined,
-  saved: string,
-) {
-  return editing || kind !== 'section' ? (draft ?? saved) : saved;
-}
-
-function SectionTitleNotice({
-  editing,
-  missingTitle,
-  onCancel,
-}: {
-  readonly editing: boolean;
-  readonly missingTitle: boolean;
-  readonly onCancel: () => void;
-}) {
-  if (!editing || !missingTitle) {
-    return null;
-  }
-
-  return (
-    <div className="studio-ui-canvas-text-failure" data-canvas-native="" data-canvas-controls="">
-      <StatusText message="请输入分区名称。" tone="error" announcement="assertive" />
-      <Button label="取消更名" variant="ghost" onActivate={onCancel} />
-    </div>
-  );
-}
-
 function automaticText(draft: TextDraft | undefined, kind: TextKind, allowed: boolean) {
   if (!allowed || !draft) {
     return undefined;
@@ -261,15 +209,6 @@ function automaticText(draft: TextDraft | undefined, kind: TextKind, allowed: bo
 
 function activeRequest(sequence: number | undefined, closed: number | undefined) {
   return sequence !== undefined && sequence !== closed;
-}
-
-function editorControls(kind: TextKind, selected: boolean, canMutate: boolean) {
-  return {
-    writable: selected && canMutate,
-    directlyEditable: kind === 'text' || kind === 'note',
-    singleLine: kind === 'section' || kind === 'connector',
-    label: kind === 'connector' ? '连接线文字' : '编辑文字',
-  };
 }
 
 function removedText(value: unknown): boolean {
@@ -333,23 +272,35 @@ function canvasLabelState(
   }
 }
 
-function CanvasTextBody({
-  id,
-  object,
-  geometry,
-  zoom,
-  payload,
-  selected,
-  expanded,
-  focusedReading,
-  readOnly,
-  editRequest,
-  formatRequest,
-  request,
-  content,
-  onRetentionChange,
-  onEditingChange,
-}: CanvasObjectViewProps) {
+function editorControls(
+  { id, object: { kind }, readOnly, selected }: CanvasObjectViewProps,
+  source?: TextSource,
+) {
+  const canMutate = Boolean(id) && !readOnly && Boolean(source);
+  const writable = selected && canMutate;
+
+  return {
+    canMutate,
+    writable,
+    canRequestDirectly: writable && (kind === 'text' || kind === 'note'),
+    singleLine: kind === 'section' || kind === 'connector',
+    label: kind === 'connector' ? '连接线文字' : '编辑文字',
+  };
+}
+
+function CanvasTextBody(props: CanvasObjectViewProps) {
+  const {
+    id,
+    object,
+    payload,
+    selected,
+    editRequest,
+    formatRequest,
+    request,
+    content,
+    onRetentionChange,
+    onEditingChange,
+  } = props;
   const [receiptSource, setReceiptSource] = useState<TextSource>();
   const [draft, setDraft] = useState<TextDraft>();
   const [localEdit, setLocalEdit] = useState(false);
@@ -366,34 +317,59 @@ function CanvasTextBody({
   const source = resolveSource(readTextSource(payload, object.label), receiptSource);
   const body = source?.body ?? { text: object.label };
   const savedText = displayText(object.kind, body.text, object.label);
-  const canMutate = canWriteText(id, readOnly, source);
-  const {
-    directlyEditable,
-    singleLine,
-    label: editorLabel,
-    writable,
-  } = editorControls(object.kind, selected, canMutate);
+  const { canMutate, writable, canRequestDirectly, singleLine, label } = editorControls(
+    props,
+    source,
+  );
   const requested = activeRequest(editRequest, closedRequest);
   const formatSequence = formatRequest?.sequence;
   const formatting = activeRequest(formatSequence, closedFormatRequest);
   const editingRequested = requested || formatting || localEdit;
   const editing = writable && editingRequested;
   const bodyRef = useSectionEditorViewport(object.kind, editing);
-  useTextRetention(editing, draft, failure, saving !== undefined, onRetentionChange);
-  const reportEditing = useEffectEvent(() => {
-    onEditingChange?.(true);
-
-    return () => onEditingChange?.(false);
-  });
-  useLayoutEffect(() => {
-    if (editing) {
-      return reportEditing();
-    }
-  }, [editing]);
+  useTextActivity(shouldRetain(), onRetentionChange);
+  useTextActivity(editing, onEditingChange);
 
   useLayoutEffect(() => {
     canWrite.current = canMutate;
   }, [canMutate]);
+
+  function displayedText() {
+    const showDraft = editing || object.kind !== 'section';
+    return showDraft ? (draft?.text ?? savedText) : savedText;
+  }
+
+  function shouldRetain() {
+    const retained = editing || saving !== undefined || Boolean(draft ?? failure);
+    return retained && onRetentionChange !== undefined;
+  }
+
+  function renderNotices() {
+    return (
+      <>
+        {editing && missingTitle && (
+          <TextNotice message="请输入分区名称。">
+            <Button label="取消更名" variant="ghost" onActivate={handleCloseEditor} />
+          </TextNotice>
+        )}
+        {!publishNotice && failure && selected && (
+          <TextNotice message={failure.message}>
+            {writable && !failure.conflict && (
+              <Button label="重试保存文字" onActivate={handleRetry} />
+            )}
+            {writable && (
+              <Button
+                label="放弃文字修改"
+                variant="ghost"
+                tone="danger"
+                onActivate={handleCloseEditor}
+              />
+            )}
+          </TextNotice>
+        )}
+      </>
+    );
+  }
 
   function applyDraft(value: TextDraft | undefined) {
     latestDraft.current = value;
@@ -584,13 +560,8 @@ function CanvasTextBody({
     return content;
   }
 
-  const canRequestDirectly = writable && directlyEditable;
   const finishing = saving !== undefined && saving !== 'autosave';
-  const captionState = canvasLabelState(
-    { object, geometry, zoom, expanded, focusedReading },
-    body.fontSize,
-    { editing, saving, failure },
-  );
+  const captionState = canvasLabelState(props, body.fontSize, { editing, saving, failure });
 
   if (captionState === 'concealed') {
     return null;
@@ -605,52 +576,30 @@ function CanvasTextBody({
     >
       <div inert={finishing}>
         <TextObject
-          text={displayedDraft(object.kind, editing, draft?.text, savedText)}
-          label={editorLabel}
+          {...body}
+          text={displayedText()}
+          label={label}
           editing={editing}
           readOnly={!writable}
           singleLine={singleLine}
-          color={body.color}
-          fontFamily={body.fontFamily}
-          fontSize={body.fontSize}
-          align={body.align}
-          bold={body.bold}
-          italic={body.italic}
           formatRequest={formatting ? formatRequest : undefined}
           onTextChange={handleTextChange}
           onCommit={handleCommit}
           onRequestEdit={canRequestDirectly ? () => setLocalEdit(true) : undefined}
         />
       </div>
-      <SectionTitleNotice
-        editing={editing}
-        missingTitle={missingTitle}
-        onCancel={handleCloseEditor}
-      />
-      {!publishNotice && (
-        <TextSaveNotice
-          failure={failure}
-          selected={selected}
-          writable={writable}
-          onRetry={handleRetry}
-          onDiscard={handleCloseEditor}
-        />
-      )}
+      {renderNotices()}
     </div>
   );
 }
 
-const labelCapabilities: CanvasObjectExtension['capabilities'] = {
+const richLabelCapabilities: CanvasObjectExtension['capabilities'] = {
   content: 'passive',
   editOnlyWhenSelected: true,
   move: true,
   resize: true,
   rotate: true,
   connect: true,
-};
-
-const richLabelCapabilities: CanvasObjectExtension['capabilities'] = {
-  ...labelCapabilities,
   inlineFormats: ['link', 'bullets'],
 };
 

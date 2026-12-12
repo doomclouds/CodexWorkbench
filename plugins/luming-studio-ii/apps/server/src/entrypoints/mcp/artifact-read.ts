@@ -9,7 +9,6 @@ import {
   versionJson,
 } from './artifact-read-data.js';
 import {
-  ArtifactReadFailure,
   artifactReadSchema,
   parseRevision,
   readArguments,
@@ -21,14 +20,9 @@ import {
   type ReadArguments,
 } from './artifact-read-page.js';
 import { readDiscovery } from './artifact-read-search.js';
-import { invalidArgument } from './errors.js';
+import { ArtifactReadFailure, invalidArgument } from './errors.js';
 import { readActivePanelView } from './panel-view.js';
-import {
-  modelToolFailure,
-  readModelBytes,
-  withAgentRead,
-  type ModelToolOptions,
-} from './model-tool.js';
+import { dataTool, readModelBytes, withAgentRead, type ModelToolOptions } from './model-tool.js';
 
 const overviewBytes = 16 * 1024;
 const maximumAssetBytes = 20 * 1024 * 1024;
@@ -258,28 +252,14 @@ export function registerArtifactRead(
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    async (input, { signal }) => {
-      try {
-        const args = readArguments(input);
-        const data = await withAgentRead(
-          options,
-          args.boardId,
-          () => readArtifact(options, args, signal, lookupReceipt),
-          signal,
-        );
-
-        return { content: [], structuredContent: { ok: true, data } };
-      } catch (error) {
-        if (error instanceof ArtifactReadFailure) {
-          return {
-            isError: true,
-            content: [{ type: 'text' as const, text: error.message }],
-            structuredContent: { ok: false, error: { code: error.code, message: error.message } },
-          };
-        }
-
-        return modelToolFailure(error, options.onError);
-      }
-    },
+    dataTool(options, (input, signal) => {
+      const args = readArguments(input);
+      return withAgentRead(
+        options,
+        args.boardId,
+        () => readArtifact(options, args, signal, lookupReceipt),
+        signal,
+      );
+    }),
   );
 }

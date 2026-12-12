@@ -1,6 +1,7 @@
 import type { BoardChanges, BoardObject, Geometry } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
 import { suggestionWrittenIds } from './board-suggestion-plans.js';
+import { byObjectId, objectIds } from './object-index.js';
 
 export type AgentWriteBounds = Omit<Geometry, 'rotation'>;
 
@@ -8,10 +9,13 @@ export type AgentWriteScope =
   | { readonly kind: 'objects'; readonly objectIds: readonly string[] }
   | { readonly kind: 'area'; readonly bounds: AgentWriteBounds };
 
-export interface AgentWriteWorkspace {
+export interface AgentWorkspaceIdentity {
   readonly agentId: string;
   readonly taskId: string;
   readonly generation: string;
+}
+
+export interface AgentWriteWorkspace extends AgentWorkspaceIdentity {
   readonly scope: AgentWriteScope;
 }
 
@@ -90,6 +94,21 @@ export function agentWorkspacesDisjoint(
   });
 }
 
+export function activeWorkspace(
+  reader: BoardEditPlanningReader,
+  boardId: string,
+  { agentId, taskId, generation }: AgentWorkspaceIdentity,
+  workspaces: readonly AgentWriteWorkspace[],
+) {
+  const target = workspaces.find(
+    (task) => task.agentId === agentId && task.taskId === taskId && task.generation === generation,
+  );
+
+  return target && agentWorkspacesDisjoint(reader, boardId, target, workspaces)
+    ? target
+    : undefined;
+}
+
 function ownsObject(scope: AgentWriteScope, object: BoardObject): boolean {
   return scope.kind === 'objects'
     ? scope.objectIds.includes(object.objectId)
@@ -117,7 +136,7 @@ function reorderedIds(reader: BoardEditPlanningReader, boardId: string, order?: 
     return [];
   }
 
-  const current = reader.listObjects(boardId).map(({ objectId }) => objectId);
+  const current = objectIds(reader.listObjects(boardId));
   const currentSet = new Set(current);
   const incomingSet = new Set(order);
   const before = current.filter((id) => incomingSet.has(id));
@@ -186,10 +205,8 @@ export function agentOwnsChanges(
     ...suggestionWrittenIds(changes),
     ...reorderedIds(reader, boardId, changes.order),
   ];
-  const current = new Map(
-    reader.getObjects(boardId, affected).map((object) => [object.objectId, object]),
-  );
-  const changed = new Map((changes.objects ?? []).map((object) => [object.objectId, object]));
+  const current = byObjectId(reader.getObjects(boardId, affected));
+  const changed = byObjectId(changes.objects ?? []);
   const removed = new Set(changes.removedObjectIds);
   const moved = [...current.keys()].filter((id) =>
     changedPosition(

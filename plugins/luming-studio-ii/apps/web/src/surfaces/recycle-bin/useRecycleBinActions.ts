@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  CatalogHtmlPageActions,
-  CatalogDocumentActions,
-  CatalogWorkbookActions,
-  CatalogManagementService,
-  CatalogWorkItem,
-} from '../../data/catalog/index.js';
+import type { CatalogWorkItem } from '../../data/catalog/index.js';
 import {
   collectPurgeScope,
   describePurgeRejection,
@@ -16,6 +10,7 @@ import {
   toRecycleTarget,
   type PurgeFailure,
   type PurgeScope,
+  type RecycleServices,
   type RecycleTarget,
 } from './recycle-bin-commands.js';
 
@@ -28,10 +23,7 @@ interface RecycleNotice {
 
 interface RecycleActionsOptions {
   readonly works: readonly CatalogWorkItem[];
-  readonly management: CatalogManagementService;
-  readonly htmlPages?: CatalogHtmlPageActions;
-  readonly workbooks?: CatalogWorkbookActions;
-  readonly documents?: CatalogDocumentActions;
+  readonly services: RecycleServices;
   readonly createCommandId: () => string;
   readonly refresh: (removedIds?: readonly string[]) => void;
 }
@@ -49,13 +41,11 @@ function selectionWithin(
 
 export function useRecycleBinActions({
   works,
-  management,
-  htmlPages,
-  workbooks,
-  documents,
+  services,
   createCommandId,
   refresh,
 }: RecycleActionsOptions) {
+  const { management, htmlPages, workbooks, documents } = services;
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [previousWorks, setPreviousWorks] = useState(works);
   const [confirmation, setConfirmation] = useState<PurgeScope>();
@@ -138,13 +128,7 @@ export function useRecycleBinActions({
 
   function prepareEmpty() {
     run('preparing', async (signal) => {
-      const targets = await collectPurgeScope(
-        management,
-        Boolean(htmlPages),
-        signal,
-        Boolean(workbooks),
-        Boolean(documents),
-      );
+      const targets = await collectPurgeScope(services, signal);
       signal.throwIfAborted();
 
       if (targets.length) {
@@ -163,13 +147,10 @@ export function useRecycleBinActions({
     const { targets } = confirmation;
     run('purging', async (signal) => {
       const { deleted, failures: nextFailures } = await purgeRecycleTargets(
-        management,
-        htmlPages,
+        services,
         targets,
         createCommandId,
         signal,
-        workbooks,
-        documents,
       );
       signal.throwIfAborted();
 
@@ -196,15 +177,7 @@ export function useRecycleBinActions({
 
   async function restoreWork(target: RecycleTarget, commandId: string, signal: AbortSignal) {
     if (target.kind !== 'board') {
-      await manageRecycledDocument(
-        htmlPages,
-        target,
-        commandId,
-        'restore',
-        signal,
-        workbooks,
-        documents,
-      );
+      await manageRecycledDocument(services, target, commandId, 'restore', signal);
 
       return;
     }

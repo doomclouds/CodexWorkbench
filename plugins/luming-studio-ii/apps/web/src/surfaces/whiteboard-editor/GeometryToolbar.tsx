@@ -26,6 +26,7 @@ import {
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
 import { StickerPalette, stickerCatalog } from '../../ui/domain/objects/sticker/index.js';
 import { GeometryDrawChoices, type DrawTool } from './GeometryDrawChoices.js';
+import { shapeOptions } from './shape-options.js';
 import './geometry-controls.css';
 
 export interface GeometryToolbarProps {
@@ -45,58 +46,38 @@ type PaletteKind = 'draw' | 'shape' | 'sticker';
 type InsertPalette = Exclude<PaletteKind, 'draw'>;
 type InsertKind = 'table' | 'document' | 'todo';
 type ShapeTool = CanvasShape | 'table';
-type PlacementKind = 'text' | 'section' | 'note' | 'shape' | 'sticker' | InsertKind;
 
-const directTools = [
-  { id: 'select', label: '选择', key: '1', Icon: MousePointer2 },
-  { id: 'pan', label: '平移', key: '2', Icon: Hand },
+const tools = [
+  { mode: 'direct', id: 'select', label: '选择', key: '1', Icon: MousePointer2 },
+  { mode: 'direct', id: 'pan', label: '平移', key: '2', Icon: Hand },
+  { mode: 'place', id: 'text', label: '文字', key: '3', Icon: Type },
+  { mode: 'place', id: 'section', label: '分区', key: '4', Icon: Frame },
+  { mode: 'place', id: 'note', label: '便签', key: '5', Icon: StickyNote },
+  { mode: 'palette', id: 'draw', label: '画笔', key: '6', panel: '绘图工具', caret: true },
+  { mode: 'palette', id: 'shape', label: '形状', key: '7', panel: '插入对象', caret: true },
+  { mode: 'palette', id: 'sticker', label: '贴纸', key: '8', panel: '添加贴纸', caret: false },
 ] as const;
-const simplePlacements = [
-  { kind: 'text', label: '文字', key: '3', Icon: Type },
-  { kind: 'section', label: '分区', key: '4', Icon: Frame },
-  { kind: 'note', label: '便签', key: '5', Icon: StickyNote },
-] as const;
-const palettes = [
-  { kind: 'draw', label: '画笔', key: '6', caret: true },
-  { kind: 'shape', label: '形状', key: '7', caret: true },
-  { kind: 'sticker', label: '贴纸', key: '8', caret: false },
-] as const;
-const shapes = [
-  { id: 'rounded', label: '圆角矩形' },
-  { id: 'rect', label: '矩形' },
-  { id: 'ellipse', label: '椭圆' },
-  { id: 'diamond', label: '菱形' },
-  { id: 'pill', label: '胶囊' },
-  { id: 'hexagon', label: '六边形' },
-  { id: 'parallelogram', label: '平行四边形' },
-  { id: 'database', label: '数据库' },
-  { id: 'queue', label: '队列' },
-  { id: 'document', label: '文档' },
-  { id: 'cloud', label: '云' },
-  { id: 'person', label: '人物' },
-] satisfies readonly { id: CanvasShape; label: string }[];
+
+type ToolbarTool = (typeof tools)[number];
+
 const placementExtensions = new Map(
   studioObjectExtensions.map(({ kind, placement }) => [kind, placement]),
 );
 const firstSticker = stickerCatalog.find(({ id }) => id === 'smile')?.id ?? stickerCatalog[0]?.id;
 const unavailable = '当前白板服务暂未提供此操作';
 
-function simplePlacement(kind: PlacementKind): CanvasPlacement | undefined {
-  return placementExtensions.get(kind);
-}
-
 function shapePlacement(shape: ShapeTool): CanvasPlacement | undefined {
   if (shape === 'table') {
-    return simplePlacement('table');
+    return placementExtensions.get('table');
   }
 
-  const outline = simplePlacement('shape');
+  const outline = placementExtensions.get('shape');
 
   return outline ? { ...outline, kind: 'shape', shape } : undefined;
 }
 
 function stickerPlacement(id?: string): CanvasPlacement | undefined {
-  const sticker = simplePlacement('sticker');
+  const sticker = placementExtensions.get('sticker');
 
   return sticker && id ? { ...sticker, metadata: { stickerId: id } } : undefined;
 }
@@ -181,7 +162,7 @@ function ShapeChoices({
   return (
     <div className="whiteboard-editor__shape-options">
       <div className="whiteboard-editor__shape-grid" role="group" aria-label="形状选项">
-        {shapes.map(({ id, label }) => (
+        {shapeOptions.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -229,19 +210,6 @@ function ShapeChoices({
   );
 }
 
-function paletteLabel(kind: PaletteKind | undefined) {
-  switch (kind) {
-    case 'draw':
-      return '绘图工具';
-    case 'shape':
-      return '插入对象';
-    case 'sticker':
-      return '添加贴纸';
-    case undefined:
-      return undefined;
-  }
-}
-
 export function GeometryToolbar({
   tool,
   onToolChange,
@@ -262,6 +230,7 @@ export function GeometryToolbar({
   const [drawTool, setDrawTool] = useState<DrawTool>('pen');
   const placement = typeof tool === 'string' ? undefined : tool.object.kind;
   const open = visiblePalette(tool, palette, canEditGeometry);
+  const panel = tools.find(({ id }) => id === open);
 
   function selectTool(next: CanvasTool) {
     onToolChange(next);
@@ -318,7 +287,7 @@ export function GeometryToolbar({
       setShape(kind);
     }
 
-    activatePlacement(simplePlacement(kind));
+    activatePlacement(placementExtensions.get(kind));
     closePalette();
   }
 
@@ -328,7 +297,7 @@ export function GeometryToolbar({
     closePalette();
   }
 
-  function handleActivatePalette(kind: PaletteKind, showChoices = true) {
+  function handleActivatePalette(kind: PaletteKind, showChoices: boolean) {
     if (kind === 'draw') {
       onToolChange(drawTool);
       closePalette();
@@ -342,29 +311,22 @@ export function GeometryToolbar({
     }
   }
 
-  function applyToolShortcut(key: string) {
-    const direct = directTools.find((option) => option.key === key);
-    if (direct) {
-      selectTool(direct.id);
-      return true;
-    }
-    if (!canEditGeometry) {
-      return false;
-    }
+  function available(option: ToolbarTool) {
+    return option.mode === 'direct' || canEditGeometry;
+  }
 
-    const insertion = simplePlacements.find((option) => option.key === key);
-    if (insertion) {
-      activatePlacement(simplePlacement(insertion.kind));
-      return true;
+  function activate(option: ToolbarTool, showChoices: boolean) {
+    switch (option.mode) {
+      case 'direct':
+        selectTool(option.id);
+        break;
+      case 'place':
+        activatePlacement(placementExtensions.get(option.id));
+        break;
+      case 'palette':
+        handleActivatePalette(option.id, showChoices);
+        break;
     }
-
-    const picker = palettes.find((option) => option.key === key);
-    if (picker) {
-      handleActivatePalette(picker.kind, false);
-      return true;
-    }
-
-    return false;
   }
 
   function handlePaletteDismiss(reason: AnchoredPopoverCloseReason) {
@@ -385,7 +347,9 @@ export function GeometryToolbar({
       return;
     }
 
-    if (applyToolShortcut(event.key)) {
+    const option = tools.find(({ key }) => key === event.key);
+    if (option && available(option)) {
+      activate(option, false);
       event.preventDefault();
     }
   });
@@ -414,56 +378,38 @@ export function GeometryToolbar({
         role="toolbar"
         aria-label="白板工具"
       >
-        {directTools.map(({ id, label, key, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={label}
-            aria-keyshortcuts={key}
-            title={label + '（' + key + '）'}
-            aria-pressed={tool === id}
-            onClick={() => selectTool(id)}
-          >
-            <Icon size={20} />
-          </button>
-        ))}
-        {simplePlacements.map(({ kind, label, key, Icon }) => (
-          <button
-            key={kind}
-            type="button"
-            aria-label={label}
-            aria-keyshortcuts={key}
-            title={canEditGeometry ? label + '（' + key + '）' : unavailable}
-            aria-pressed={placement === kind}
-            disabled={!canEditGeometry}
-            onClick={() => activatePlacement(simplePlacement(kind))}
-          >
-            <Icon size={20} />
-          </button>
-        ))}
-        {palettes.map(({ kind, label, key, caret }) => (
-          <button
-            key={kind}
-            type="button"
-            aria-label={label}
-            aria-keyshortcuts={key}
-            title={canEditGeometry ? label + '（' + key + '）' : unavailable}
-            aria-pressed={toolMatchesPalette(tool, kind)}
-            aria-haspopup="dialog"
-            aria-expanded={open === kind}
-            disabled={!canEditGeometry}
-            onClick={() => handleActivatePalette(kind)}
-          >
-            {pickerGlyph(kind, shape, drawTool)}
-            {caret && <ChevronDown size={9} className="whiteboard-editor__tool-caret" />}
-          </button>
-        ))}
+        {tools.map((option) => {
+          const { id, label, key, mode } = option;
+          const picker = mode === 'palette';
+          const enabled = available(option);
+          const pressed = picker ? toolMatchesPalette(tool, id) : tool === id || placement === id;
+
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              aria-keyshortcuts={key}
+              title={enabled ? label + '（' + key + '）' : unavailable}
+              aria-pressed={pressed}
+              aria-haspopup={picker ? 'dialog' : undefined}
+              aria-expanded={picker ? open === id : undefined}
+              disabled={!enabled}
+              onClick={() => activate(option, true)}
+            >
+              {picker ? pickerGlyph(id, shape, drawTool) : <option.Icon size={20} />}
+              {picker && option.caret && (
+                <ChevronDown size={9} className="whiteboard-editor__tool-caret" />
+              )}
+            </button>
+          );
+        })}
       </div>
       <div className="whiteboard-editor__tool-palette" data-palette={open}>
         <AnchoredPopover
           open={Boolean(open)}
           anchor={anchor}
-          label={paletteLabel(open)}
+          label={panel?.mode === 'palette' ? panel.panel : undefined}
           placement="top"
           onRequestClose={handlePaletteDismiss}
         >

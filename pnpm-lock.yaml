@@ -182,9 +182,6 @@ importers:
       '@connectrpc/connect-node':
         specifier: 2.3.0
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
-      '@csstools/css-tokenizer':
-        specifier: 4.0.2
-        version: 4.0.2
       '@fortune-sheet/formula-parser':
         specifier: 0.2.13
         version: 0.2.13(patch_hash=b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3)

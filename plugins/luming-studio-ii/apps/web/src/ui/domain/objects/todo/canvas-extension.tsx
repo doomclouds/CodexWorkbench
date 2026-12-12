@@ -95,26 +95,11 @@ function TodoPlacementView(props: CanvasObjectViewProps) {
   return <TodoCanvasBody {...props} />;
 }
 
-interface TodoCanvasActivity extends Pick<
-  CanvasObjectViewProps,
-  'onRetentionChange' | 'onEditingChange'
-> {
-  readonly hasSnapshot: boolean;
-  readonly readOnly: boolean;
-  readonly editing: boolean;
-  readonly retaining: boolean;
-}
-
-function useTodoCanvasActivity({
-  hasSnapshot,
-  readOnly,
-  editing,
-  retaining,
-  onRetentionChange,
-  onEditingChange,
-}: TodoCanvasActivity) {
-  const active = hasSnapshot && !readOnly && editing;
-  const retained = hasSnapshot && retaining;
+function useTodoCanvasActivity(
+  { onRetentionChange, onEditingChange }: CanvasObjectViewProps,
+  active: boolean,
+  retained: boolean,
+) {
   const report = useEffectEvent((editing: boolean, retained: boolean) => {
     onEditingChange?.(editing);
     onRetentionChange?.(retained);
@@ -123,29 +108,28 @@ function useTodoCanvasActivity({
   useEffect(() => () => report(false, false), []);
 }
 
-function TodoCanvasBody({
-  id,
-  payload,
-  content,
-  interactive,
-  readOnly,
-  editRequest,
-  focusedReading = false,
-  expanded: expandedOnBoard = false,
-  locked,
-  onOpenPresentation,
-  onOpenNativeSource,
-  nativeSourceLabel,
-  nativeSourceRequest,
-  annotationActive,
-  onAnnotateContent,
-  object,
-  geometry,
-  zoom,
-  request,
-  onRetentionChange,
-  onEditingChange,
-}: CanvasObjectViewProps) {
+function TodoCanvasBody(props: CanvasObjectViewProps) {
+  const {
+    id,
+    payload,
+    content,
+    interactive,
+    readOnly,
+    editRequest,
+    focusedReading = false,
+    expanded: expandedOnBoard = false,
+    locked,
+    onOpenPresentation,
+    onOpenNativeSource,
+    nativeSourceLabel,
+    nativeSourceRequest,
+    annotationActive,
+    onAnnotateContent,
+    object,
+    geometry,
+    zoom,
+    request,
+  } = props;
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [expandedEditing, setExpandedEditing] = useState(false);
@@ -156,14 +140,7 @@ function TodoCanvasBody({
   const retaining = nativeExpanded || editing || keepExpanded;
   const value = useLoadedTodoSnapshot(current, retaining);
   const bodyReadOnly = readOnly || current === undefined;
-  useTodoCanvasActivity({
-    hasSnapshot: value !== undefined,
-    readOnly: bodyReadOnly,
-    editing: editingContent,
-    retaining,
-    onEditingChange,
-    onRetentionChange,
-  });
+  useTodoCanvasActivity(props, !bodyReadOnly && editingContent, value !== undefined && retaining);
 
   const width = geometry.width * zoom;
   const height = geometry.height * zoom;
@@ -212,7 +189,11 @@ function TodoCanvasBody({
   }
 
   const open = onOpenPresentation ?? (() => setExpanded(true));
-  const nativeControls = {
+  const shared = {
+    value,
+    readOnly: bodyReadOnly,
+    appearance,
+    onEdit: handleEdit,
     onOpenSource: onOpenNativeSource,
     sourceLabel: nativeSourceLabel,
     sourceRequest: nativeSourceRequest,
@@ -223,19 +204,15 @@ function TodoCanvasBody({
   return (
     <>
       <TodoObject
-        {...nativeControls}
-        value={value}
+        {...shared}
         interactive={interactive}
-        readOnly={bodyReadOnly}
         editRequest={editRequest}
         focusedReading={focusedReading}
         expanded={nativeExpanded}
         movable={!nativeExpanded && !bodyReadOnly}
         locked={locked}
-        appearance={appearance}
         overview={overview}
         overviewRows={overview ? visibleTodoOverviewRows(width, height) : undefined}
-        onEdit={handleEdit}
         onEditingChange={setEditing}
         onRequestExpand={open}
       />
@@ -246,17 +223,7 @@ function TodoCanvasBody({
           closeLabel="关闭待办"
           onRequestClose={() => setExpanded(false)}
         >
-          {keepExpanded && (
-            <TodoObject
-              {...nativeControls}
-              value={value}
-              readOnly={bodyReadOnly}
-              appearance={appearance}
-              expanded
-              onEdit={handleEdit}
-              onEditingChange={setExpandedEditing}
-            />
-          )}
+          {keepExpanded && <TodoObject {...shared} expanded onEditingChange={setExpandedEditing} />}
         </Dialog>
       )}
     </>

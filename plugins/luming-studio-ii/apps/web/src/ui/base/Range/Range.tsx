@@ -122,17 +122,10 @@ export function Range({
     }
   }
 
-  function handlePointerUp(event: PointerEvent<HTMLInputElement>) {
+  function handlePointerEnd(event: PointerEvent<HTMLInputElement>, canceled = false) {
     const gesture = adjustment.current.gesture;
     if (gesture?.kind === 'pointer' && gesture.id === event.pointerId) {
-      finishAdjustment(event.currentTarget);
-    }
-  }
-
-  function handlePointerCancel(event: PointerEvent<HTMLInputElement>) {
-    const gesture = adjustment.current.gesture;
-    if (gesture?.kind === 'pointer' && gesture.id === event.pointerId) {
-      finishAdjustment(event.currentTarget, true);
+      finishAdjustment(event.currentTarget, canceled);
     }
   }
 
@@ -179,9 +172,9 @@ export function Range({
             aria-valuetext={unit ? valueText : undefined}
             onInput={handleInput}
             onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerCancel}
-            onLostPointerCapture={handlePointerCancel}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={(event) => handlePointerEnd(event, true)}
+            onLostPointerCapture={(event) => handlePointerEnd(event, true)}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
             onBlur={(event) => {

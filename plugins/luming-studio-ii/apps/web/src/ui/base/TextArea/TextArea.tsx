@@ -1,7 +1,8 @@
 import { useImperativeHandle, useRef, type Ref } from 'react';
 
 import { Field } from '../Field/Field.js';
-import './TextArea.css';
+import { enabledTextControl } from '../internal/text-control.js';
+import '../internal/field-controls.css';
 
 export interface TextAreaHandle {
   focus(): void;
@@ -46,16 +47,8 @@ export function TextArea({
   useImperativeHandle(
     ref,
     () => ({
-      focus() {
-        if (area.current?.disabled === false) {
-          area.current.focus();
-        }
-      },
-      select() {
-        if (area.current?.disabled === false) {
-          area.current.select();
-        }
-      },
+      focus: () => enabledTextControl(area.current)?.focus(),
+      select: () => enabledTextControl(area.current)?.select(),
     }),
     [],
   );

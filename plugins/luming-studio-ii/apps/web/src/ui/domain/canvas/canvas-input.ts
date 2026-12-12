@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import type {
+  DOMAttributes,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -21,11 +22,10 @@ import {
   wheelZoomFactor,
 } from './canvas-events.js';
 import type { CanvasFrame, CanvasFrameController } from './canvas-frame.js';
-import { gestureFrame } from './canvas-gesture-frame.js';
+import { changeGeometry, gestureFrame } from './canvas-gesture-frame.js';
 import type { PointerAction, PointerSession } from './canvas-gesture-frame.js';
 import { editableTarget, isCurrentEdit } from './canvas-model.js';
 import { useObjectNavigation } from './canvas-object-navigation.js';
-import { translateConnection } from './connectors/geometry.js';
 import { connectionHandleBends } from './connectors/handles.js';
 import type {
   CanvasConnectionEndpoint,
@@ -49,6 +49,7 @@ import {
   expandMoveIds,
   hitTest,
   marqueeSelection,
+  sameIds,
   selectObject,
 } from './selection/index.js';
 import { panViewport, screenToBoard, zoomViewport } from './viewport/index.js';
@@ -63,10 +64,6 @@ type EditChanges = ReadonlyMap<string, CanvasObjectChange>;
 interface QueuedNudges extends CanvasNudgeScope {
   readonly steps: CanvasPoint[];
   lastSubmittedAt?: number;
-}
-
-function sameIds(first: readonly string[], second: readonly string[]) {
-  return first.length === second.length && first.every((id, index) => id === second[index]);
 }
 
 interface CapturedPointerSession extends PointerSession {
@@ -698,11 +695,17 @@ export function useCanvasInput({
     }
   }
 
-  function sampleGesture(
-    session: CapturedPointerSession,
-    event: ReactPointerEvent<HTMLDivElement>,
-    final: boolean,
-  ) {
+  function sampleGesture(event: ReactPointerEvent<HTMLDivElement>, final: boolean) {
+    const session = active.current;
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    if (!currentSession(session)) {
+      cancel();
+      return;
+    }
+
     const screen = relativePoint(event, session.origin);
     const modifiers = { altKey: event.altKey, shiftKey: event.shiftKey };
     const { action, viewport } = session;
@@ -737,21 +740,11 @@ export function useCanvasInput({
       props.onWorldPointerChange(screenToBoard(screen, read().viewport));
     }
 
-    const session = active.current;
-    if (!session) {
+    if (active.current) {
+      sampleGesture(event, false);
+    } else {
       hoverTool(event);
-      return;
     }
-    if (session.pointerId !== event.pointerId) {
-      return;
-    }
-
-    if (!currentSession(session)) {
-      cancel();
-      return;
-    }
-
-    sampleGesture(session, event, false);
   }
 
   function availablePlacement(tool: CanvasTool) {
@@ -819,21 +812,9 @@ export function useCanvasInput({
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    const session = active.current;
-    if (
-      !session ||
-      session.pointerId !== event.pointerId ||
-      !ownsEvent(event.target, event.currentTarget)
-    ) {
-      return;
+    if (ownsEvent(event.target, event.currentTarget)) {
+      sampleGesture(event, true);
     }
-
-    if (!currentSession(session)) {
-      cancel();
-      return;
-    }
-
-    sampleGesture(session, event, true);
   }
 
   function handlePointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
@@ -961,12 +942,7 @@ export function useCanvasInput({
       return false;
     }
 
-    const changes = intent.changes.map((change) => {
-      const object = index.get(change.id);
-      return object?.kind === 'connector'
-        ? { ...change, connection: translateConnection(object.connection, intent.delta) }
-        : change;
-    });
+    const changes = intent.changes.map((change) => changeGeometry(change, intent, index));
     onEditIntent({ ...intent, changes, ...(props.nudgeSave && { nudgeSelection: selection }) });
     return true;
   }
@@ -1193,19 +1169,22 @@ export function useCanvasInput({
     temporaryPan: spaceActive || pointerAction === 'pan' || objectNavigation.panning,
     cancel,
     clearSpace,
-    handlePointerDownCapture,
-    handlePointerDown,
-    handleDoubleClick,
-    handleContextMenu,
     handleObjectNavigation,
     handleHandlePointerDown,
     handlePortPointerDown,
     handleConnectorPointerDown,
-    handlePointerMove,
-    handlePointerLeave,
-    handlePointerUp,
-    handlePointerCancel,
-    handleKeyDown,
-    handleKeyUp,
+    events: {
+      onPointerDownCapture: handlePointerDownCapture,
+      onPointerDown: handlePointerDown,
+      onDoubleClick: handleDoubleClick,
+      onContextMenu: handleContextMenu,
+      onPointerMove: handlePointerMove,
+      onPointerLeave: handlePointerLeave,
+      onPointerUp: handlePointerUp,
+      onPointerCancel: handlePointerCancel,
+      onLostPointerCapture: handlePointerCancel,
+      onKeyDown: handleKeyDown,
+      onKeyUp: handleKeyUp,
+    } satisfies DOMAttributes<HTMLDivElement>,
   };
 }

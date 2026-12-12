@@ -23,6 +23,7 @@ import {
 } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
 import { planGeometryEdit } from './edit-geometry.js';
+import { geometryLocked } from './geometry-lock.js';
 
 const stableId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
 const sourceVersionPattern = /^(?:0|[1-9]\d{0,18})$/u;
@@ -116,24 +117,12 @@ function validTodoSource(
   return resolveSourceLocation(writer, boardId, source);
 }
 
-function contentKinds(kind: ContentOperation['kind']) {
-  switch (kind) {
-    case 'svgSource':
-      return { objectKind: 'svg', bodyKind: 'svg' };
-    case 'crop':
-      return { objectKind: 'image', bodyKind: 'image' };
-    case 'document':
-    case 'link':
-    case 'sticker':
-    case 'table':
-    case 'text':
-    case 'todo':
-      return { objectKind: kind, bodyKind: kind };
+function contentKind(kind: ContentOperation['kind']) {
+  if (kind === 'svgSource') {
+    return 'svg';
   }
-}
 
-function objectTakesContent(kind: string, expected: string) {
-  return kind === expected || (expected === 'text' && textObjects.has(kind));
+  return kind === 'crop' ? 'image' : kind;
 }
 
 const textObjects = new Set(['note', 'shape', 'section', 'connector']);
@@ -143,19 +132,7 @@ function contentGeometryLocked(
   boardId: string,
   object: BoardObject,
 ) {
-  const visited = new Set<string>();
-  let candidate: BoardObject | undefined = object;
-  while (candidate) {
-    if (candidate.locked || visited.has(candidate.objectId)) {
-      return true;
-    }
-
-    visited.add(candidate.objectId);
-    const parentId: string | undefined = candidate.parentId;
-    candidate = parentId === undefined ? undefined : writer.getObjects(boardId, [parentId])[0];
-  }
-
-  return false;
+  return geometryLocked(object, (id) => writer.getObjects(boardId, [id])[0]);
 }
 
 function assetLookup(writer: BoardEditPlanningReader, boardId: string) {
@@ -346,8 +323,9 @@ export function planContentEdit(
     return { kind: 'rejected', reason: 'objectNotFound' };
   }
 
-  const { objectKind, bodyKind } = contentKinds(operation.kind);
-  if (!objectTakesContent(object.kind, objectKind)) {
+  const bodyKind = contentKind(operation.kind);
+  const acceptsText = bodyKind === 'text' && textObjects.has(object.kind);
+  if (object.kind !== bodyKind && !acceptsText) {
     return { kind: 'rejected', reason: 'unsupportedKind' };
   }
 

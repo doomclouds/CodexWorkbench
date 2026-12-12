@@ -10,14 +10,13 @@ import { selectContextObjects } from './artifact-context-scope.js';
 import { flattenBlocks } from './artifact-read-content.js';
 import { snapshotSummary, type ArtifactReadData, type ReadSnapshot } from './artifact-read-data.js';
 import {
-  ArtifactReadFailure,
   readBytes,
   readPage,
   rowPage,
   type ReadArguments,
   type ReadPosition,
 } from './artifact-read-page.js';
-import { invalidArgument, tooLarge } from './errors.js';
+import { ArtifactReadFailure, invalidArgument, tooLarge } from './errors.js';
 
 const overviewBytes = 16 * 1024;
 const searchBytes = 8 * 1024;

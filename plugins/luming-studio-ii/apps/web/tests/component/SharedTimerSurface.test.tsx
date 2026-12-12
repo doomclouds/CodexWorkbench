@@ -339,6 +339,8 @@ test('commits a typed duration then starts at the confirmed state version', asyn
   });
   await press('共享计时器');
   pasteDuration('01:21');
+  act(() => findButton('开始')?.focus());
+  expect(room.changeTimer).not.toHaveBeenCalled();
   await press('开始');
 
   expect(room.changeTimer.mock.calls.map(([command]) => command)).toEqual([

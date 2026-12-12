@@ -8,8 +8,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
-import { invalidArgument } from '../errors.js';
-import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
+import { callModelRpc, dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
 
 const withoutControlCharacters = /^[^\p{Cc}]*$/u;
 const hostIdentity = z.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
@@ -105,57 +104,41 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
       inputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
-      try {
-        const operation = operations.safeParse(input);
-        if (!operation.success) {
-          throw invalidArgument('查询项目时请指定 Studio 项目 ID 或已确认的宿主项目。');
-        }
+    dataTool(options, async (input, signal) => {
+      const request = parseOperation(
+        operations,
+        input,
+        '查询项目时请指定 Studio 项目 ID 或已确认的宿主项目。',
+      );
 
-        const request = operation.data;
-        if (request.action === 'list') {
-          const { projects, nextOffset } = await callModelRpc(
-            options,
-            BoardCatalogService.method.listProjects,
-            {
-              includeArchived: request.includeArchived,
-              pageSize: request.pageSize ?? 10,
-              offset: request.offset,
-            },
-            signal,
-          );
-
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: { projects: projects.map(describeProject), nextOffset },
-            },
-          };
-        }
-        const { project, purposes, hostMetadataChanged } = await callModelRpc(
+      if (request.action === 'list') {
+        const { projects, nextOffset } = await callModelRpc(
           options,
-          BoardCatalogService.method.resolveProject,
-          { projectId: request.projectId, hostRef: request.hostRef },
+          BoardCatalogService.method.listProjects,
+          {
+            includeArchived: request.includeArchived,
+            pageSize: request.pageSize ?? 10,
+            offset: request.offset,
+          },
           signal,
         );
-        const binding = project?.archived ? 'archived' : 'bound';
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              status: project ? binding : 'unbound',
-              project: project && describeProject(project),
-              purposes: purposes.map(describePurpose),
-              ...(hostMetadataChanged !== undefined && { hostMetadataChanged }),
-            },
-          },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
+
+        return { projects: projects.map(describeProject), nextOffset };
       }
-    },
+      const { project, purposes, hostMetadataChanged } = await callModelRpc(
+        options,
+        BoardCatalogService.method.resolveProject,
+        { projectId: request.projectId, hostRef: request.hostRef },
+        signal,
+      );
+      const binding = project?.archived ? 'archived' : 'bound';
+      return {
+        status: project ? binding : 'unbound',
+        project: project && describeProject(project),
+        purposes: purposes.map(describePurpose),
+        ...(hostMetadataChanged !== undefined && { hostMetadataChanged }),
+      };
+    }),
   );
 
   server.registerTool(
@@ -167,22 +150,15 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
       inputSchema: z.strictObject({ hostRef: hostReference }),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ hostRef }, { signal }) => {
-      try {
-        const { project } = await callModelRpc(
-          options,
-          BoardCatalogService.method.syncProject,
-          { hostRef },
-          signal,
-        );
+    dataTool(options, async ({ hostRef }, signal) => {
+      const { project } = await callModelRpc(
+        options,
+        BoardCatalogService.method.syncProject,
+        { hostRef },
+        signal,
+      );
 
-        return {
-          content: [],
-          structuredContent: { ok: true, data: { project: project && describeProject(project) } },
-        };
-      } catch (error) {
-        return modelToolFailure(error, options.onError);
-      }
-    },
+      return { project: project && describeProject(project) };
+    }),
   );
 }
