@@ -23,6 +23,8 @@ codex plugin add luming-skills@codex-workbench
 
 有几个可行做法、需要决定选哪个时，用 `$luming-compare-options`。想判断一项职责该放在哪里时，用「像架构大师一样思考」（`$luming-think-like-an-architect`）从真实场景推演模块边界、代价和验收方法。
 
+设计接口时，让 `$luming-think-like-an-architect` 写一小段调用示例。已有实现可以用 `$luming-architecture-review` 单独审查命名。两者按同一套[见名知意](skills/luming-architecture-review/references/naming.md)原则，检查调用方能否看懂一条数据代表什么、哪一步会对外生效、返回时完成了什么。
+
 代码写好后，用 `$luming-code-review` 审查过度设计、过度工程化、过重的防御、为假想业务设的护栏和多余的兼容设计。每条发现给出归类、证据、最小改法和验证方法。准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。两者都只给出审查意见。
 
 「设计工程护栏」从一条明确的工程约定出发。用户想设计或检验这条约束，或已授权的实施任务按项目约定需要配套检查时，Codex 可以选用它。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
