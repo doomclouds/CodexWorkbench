@@ -52,6 +52,8 @@ export interface DocumentTask extends BlockIdentity {
   readonly title: string;
   readonly markdown: string;
   readonly relatedBlockIds?: readonly string[];
+  readonly dependsOn?: readonly string[];
+  readonly acceptanceSummary?: string;
 }
 
 export type DocumentBlock =
@@ -85,6 +87,7 @@ const revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u;
 const maxRevision = 18446744073709551615n;
 const encoder = new TextEncoder();
 export const maxDocumentImageBytes = 768 * 1024;
+export const maxTaskAcceptanceLength = 240;
 const maxDocumentImageBase64 = Math.ceil(maxDocumentImageBytes / 3) * 4;
 
 function fields(value: unknown, label: string): Record<string, unknown> {
@@ -242,7 +245,13 @@ function parseImage(id: string, value: Record<string, unknown>): DocumentImage {
 }
 
 function parseTask(id: string, value: Record<string, unknown>): DocumentTask {
-  const relatedBlockIds = value.relatedBlockIds;
+  const { relatedBlockIds, dependsOn, acceptanceSummary } = value;
+  const summary = acceptanceSummary === undefined
+    ? undefined
+    : matchingString(acceptanceSummary, 'task acceptance summary', /\S/u);
+  if (summary !== undefined && summary.length > maxTaskAcceptanceLength) {
+    throw new Error(`任务 ${id} 的验收摘要不能超过 ${maxTaskAcceptanceLength} 个字符。`);
+  }
   return {
     id,
     kind: 'task',
@@ -251,6 +260,8 @@ function parseTask(id: string, value: Record<string, unknown>): DocumentTask {
     ...(relatedBlockIds === undefined
       ? {}
       : { relatedBlockIds: items(relatedBlockIds, 'related blocks').map(identifier) }),
+    ...(dependsOn === undefined ? {} : { dependsOn: items(dependsOn, 'task prerequisites').map(identifier) }),
+    ...(summary === undefined ? {} : { acceptanceSummary: summary }),
   };
 }
 
@@ -277,14 +288,81 @@ function parseBlock(input: unknown): DocumentBlock {
   }
 }
 
+function indexDependents(tasks: readonly DocumentTask[]) {
+  const dependents = new Map<string, string[]>();
+  for (const task of tasks) {
+    for (const id of task.dependsOn ?? []) {
+      const list = dependents.get(id);
+      if (list) {
+        list.push(task.id);
+      } else {
+        dependents.set(id, [task.id]);
+      }
+    }
+  }
+
+  return dependents;
+}
+
+export function documentTaskDependents(blocks: readonly DocumentBlock[], taskId: string): ReadonlySet<string> {
+  const dependents = indexDependents(blocks.filter((block) => block.kind === 'task'));
+  const result = new Set(dependents.get(taskId));
+  for (const id of result) {
+    for (const next of dependents.get(id) ?? []) {
+      result.add(next);
+    }
+  }
+
+  return result;
+}
+
+function validateTaskDependencies(tasks: readonly DocumentTask[]): void {
+  if (!tasks.some((task) => task.dependsOn?.length)) {
+    return;
+  }
+
+  const remaining = new Map(tasks.map((task) => [task.id, task.dependsOn?.length ?? 0]));
+  const ready: string[] = [];
+  for (const { id, dependsOn } of tasks) {
+    if (!dependsOn?.length) {
+      ready.push(id);
+      continue;
+    }
+    if (dependsOn.includes(id) || new Set(dependsOn).size !== dependsOn.length) {
+      throw new Error(`任务 ${id} 的前置任务不能重复或包含自身。`);
+    }
+    for (const prerequisite of dependsOn) {
+      if (!remaining.has(prerequisite)) {
+        throw new Error(`任务 ${id} 的前置任务 ${prerequisite} 必须是本文档中的任务。`);
+      }
+    }
+  }
+
+  const dependents = indexDependents(tasks);
+  for (const id of ready) {
+    for (const next of dependents.get(id) ?? []) {
+      const count = remaining.get(next)! - 1;
+      remaining.set(next, count);
+      if (count === 0) {
+        ready.push(next);
+      }
+    }
+  }
+  if (ready.length !== tasks.length) {
+    throw new Error('前置任务之间存在循环依赖。');
+  }
+}
+
 function validateBlockLinks(blocks: readonly DocumentBlock[]): void {
   const blockIds = new Set(blocks.map((block) => block.id));
   if (blockIds.size !== blocks.length) {
     throw new Error('Document block identifiers must be unique');
   }
 
-  for (const block of blocks) {
-    if (block.kind !== 'task' || !block.relatedBlockIds) {
+  const tasks = blocks.filter((block) => block.kind === 'task');
+  validateTaskDependencies(tasks);
+  for (const block of tasks) {
+    if (!block.relatedBlockIds) {
       continue;
     }
     const relatedIds = new Set(block.relatedBlockIds);
@@ -464,6 +542,19 @@ interface DocumentMarkdownOptions {
   readonly imagePath?: (image: DocumentImage) => string;
 }
 
+export function documentTaskBodyMarkdown(task: DocumentTask): string {
+  const parts: string[] = [];
+  if (task.dependsOn !== undefined) {
+    parts.push('前置任务：' + (task.dependsOn.map(markdownText).join('、') || '无'));
+  }
+  if (task.acceptanceSummary !== undefined) {
+    parts.push('验收摘要：' + markdownText(task.acceptanceSummary));
+  }
+  parts.push(task.markdown);
+
+  return parts.join('\n\n');
+}
+
 function blockMarkdown(block: DocumentBlock, options: DocumentMarkdownOptions): string {
   switch (block.kind) {
     case 'heading':
@@ -489,7 +580,7 @@ function blockMarkdown(block: DocumentBlock, options: DocumentMarkdownOptions): 
     case 'reference':
       return markdownReference(block);
     case 'task':
-      return `**${markdownText(block.id)} ${markdownText(block.title)}**\n\n${block.markdown.trimEnd()}`.trimEnd();
+      return `**${markdownText(block.id)} ${markdownText(block.title)}**\n\n${documentTaskBodyMarkdown(block)}`.trimEnd();
   }
 }
 

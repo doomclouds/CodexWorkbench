@@ -4,38 +4,32 @@ import { WorkbookService } from '@codexworkbench/luming-studio-ii-contracts/work
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
-import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
+import { modelVersion } from '../artifact-tool-input.js';
 import { BridgeError, invalidArgument } from '../errors.js';
 import { ModelRequest, modelTool, type ModelToolOptions } from '../model-tool.js';
 import { listArtifacts } from './artifact-list.js';
+import { workReferenceSchema, workUriPrefix } from './work-reference.js';
 
 const searchTool = 'studio_mentions';
-const workUri = 'studio://works/';
 const resourceType = 'text/plain';
 const resourceNotFound = -32002;
-const mentionKind = z.enum(['document', 'workbook']);
 const querySchema = z.strictObject({ query: z.string().trim().max(512) });
-const referenceSchema = z.object({
-  kind: mentionKind,
-  id: artifactIdentifier,
-  revision: artifactVersion,
-});
 
 export const composerMentions = { searchTool };
 
-type MentionKind = z.infer<typeof mentionKind>;
+type MentionKind = z.infer<typeof workReferenceSchema>['kind'];
 type ArtifactPage = Awaited<ReturnType<typeof listArtifacts>>;
 type WorkSummary = NonNullable<ArtifactPage['artifacts'][number]>;
 
-function readInstructions(kind: MentionKind, id: string, revision: string) {
+function readInstructions(kind: MentionKind, id: string, revision: string, workUri: string) {
   const identity = { [kind === 'document' ? 'documentId' : 'workbookId']: id, revision };
-  const locator = JSON.stringify(identity);
+  const locator = JSON.stringify({ workUri });
 
   if (kind === 'document') {
-    return `Studio II 文档。用 artifact_context(${locator}) 获取章节和任务目录，再按用户指定的段落、章节或任务读取 Markdown。`;
+    return `Studio II 文档。用 artifact_context(${locator}) 获取任务或章节索引，按返回的参数读取指定任务或章节。也可用 ${JSON.stringify(identity)} 指定同一保存版次。`;
   }
 
-  return `Studio II 工作簿。用 workbook_read(${JSON.stringify({ action: 'info', ...identity })}) 确认工作表 ID，再用 artifact_context 指定工作簿、版次、工作表及 A1 范围读取用户要求的数据。`;
+  return `Studio II 工作簿。用 artifact_context(${locator}) 获取预览，指定 sheetId 和 A1 范围 address 读取选区。用 workbook_read(${JSON.stringify({ action: 'info', ...identity })}) 核对工作表 ID。`;
 }
 
 async function referenceExists(
@@ -87,7 +81,7 @@ async function readReference(
       {
         uri: uri.toString(),
         mimeType: resourceType,
-        text: readInstructions(kind, id, String(revision)),
+        text: readInstructions(kind, id, String(revision), uri.toString()),
       },
     ],
   };
@@ -95,7 +89,7 @@ async function readReference(
 
 function readReferenceIdentity(variables: Record<string, string | string[]>) {
   try {
-    const reference = referenceSchema.parse({
+    const reference = workReferenceSchema.parse({
       ...variables,
       id: typeof variables.id === 'string' ? decodeURIComponent(variables.id) : variables.id,
     });
@@ -171,7 +165,7 @@ async function folderPath(item: WorkSummary, client: ModelRequest) {
 }
 
 async function mentionCandidate(item: WorkSummary, client: ModelRequest) {
-  const checked = referenceSchema.safeParse({ ...item, kind: item.type });
+  const checked = workReferenceSchema.safeParse({ ...item, kind: item.type });
   if (!checked.success) {
     return undefined;
   }
@@ -182,12 +176,13 @@ async function mentionCandidate(item: WorkSummary, client: ModelRequest) {
     ...(await folderPath(item, client)),
   ];
   const kindLabel = kind === 'document' ? '文档' : '工作簿';
+  const uri = `${workUriPrefix}${kind}/${encodeURIComponent(id)}/${revision}`;
   return {
     type: 'resource_link' as const,
     name: `${item.title} · ${kindLabel} · ${location.join(' / ')}`,
-    uri: `${workUri}${kind}/${encodeURIComponent(id)}/${revision}`,
+    uri,
     mimeType: resourceType,
-    description: readInstructions(kind, id, String(revision)),
+    description: readInstructions(kind, id, String(revision), uri),
   };
 }
 
@@ -247,7 +242,7 @@ export function registerComposerMentions(server: McpServer, options: ModelToolOp
 
   server.registerResource(
     'studio_work_reference',
-    new ResourceTemplate(workUri + '{kind}/{id}/{revision}', { list: undefined }),
+    new ResourceTemplate(workUriPrefix + '{kind}/{id}/{revision}', { list: undefined }),
     { mimeType: resourceType, description: '文档或工作簿的保存版本，以及按需读取的方法。' },
     (uri, variables, { signal }) =>
       readReference(uri, variables, new ModelRequest(options, signal)),

@@ -77,6 +77,11 @@ export const workbookContextSchema = z.strictObject({
   revision: revision.optional(),
 });
 export const artifactContextSchema = contextSchema.extend({
+  workUri: z
+    .string()
+    .max(256)
+    .optional()
+    .describe('Studio 文档或工作簿链接，已含作品 ID 和保存版次。与显式 ID、revision 二选一。'),
   ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
   documentId: documentContextSchema.shape.documentId.optional(),
   workbookId: workbookContextSchema.shape.workbookId.optional(),

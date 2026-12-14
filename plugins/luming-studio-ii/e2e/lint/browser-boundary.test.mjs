@@ -93,7 +93,12 @@ const workbenchFixtures = [
   ["display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
   [
     "document-work",
-    ["dragDocumentSource", "readDocumentWorkDownload", "writeAndSelectDocumentParagraph"],
+    [
+      "dragDocumentSource",
+      "readControlPresentation",
+      "readDocumentWorkDownload",
+      "writeAndSelectDocumentParagraph",
+    ],
   ],
   ["folders", ["failNextFolderMove"]],
   ["html-context", ["htmlPageFrame", "openWorkbenchMcpHost"]],
@@ -126,13 +131,14 @@ test("limits shared MCP calls to the workbook user-flow scenario", async () => {
 
 test("limits document MCP fixture calls to the document user flow", async () => {
   const text = scenario(
-    "  const work = await studio.seedDocumentWork({ title: 'Manual', blocks: [] });\n" +
+    "  await studio.seedDocumentBoardSource();\n" +
+      "  const work = await studio.seedDocumentWork({ title: 'Manual', blocks: [] });\n" +
       "  await studio.readDocumentContext({ documentId: work.documentId });",
   );
   assert.deepEqual(await messages(text, "workbench/document-work.spec.mjs"), []);
   assert.deepEqual(
     (await messages(text, "workbench/other.spec.mjs")).map(({ messageId }) => messageId),
-    ["fixtureMethod", "fixtureMethod"],
+    ["fixtureMethod", "fixtureMethod", "fixtureMethod"],
   );
 });
 

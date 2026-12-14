@@ -123,19 +123,34 @@ test('publishes app-only mention search and resolves selected documents and work
       name: 'studio_mentions',
       arguments: { query: '通讯项目 / 通讯协议' },
     });
-    const documentUri = `studio://works/document/${document.id}/${document.revision}`;
-    const workbookUri = `studio://works/workbook/${workbook.workbookId}/${workbook.revision}`;
+    const result = search.structuredContent;
+    assert(result && typeof result === 'object' && 'items' in result);
+    const mentions = result.items;
+    assert(Array.isArray(mentions));
+    const documentUri = mentions.find((item) =>
+      item.uri.startsWith('studio://works/document/'),
+    )?.uri;
+    const workbookUri = mentions.find((item) =>
+      item.uri.startsWith('studio://works/workbook/'),
+    )?.uri;
+    assert.equal(documentUri, `studio://works/document/${document.id}/${document.revision}`);
+    assert.equal(
+      workbookUri,
+      `studio://works/workbook/${workbook.workbookId}/${workbook.revision}`,
+    );
     expect(search.content).toEqual([]);
     expect(search.structuredContent).toEqual({
       items: expect.arrayContaining([
         expect.objectContaining({
           type: 'resource_link',
           uri: documentUri,
+          description: expect.stringContaining(JSON.stringify({ workUri: documentUri })),
           name: '通讯协议验收 · 文档 · 通讯项目 / 接收流程',
         }),
         expect.objectContaining({
           type: 'resource_link',
           uri: workbookUri,
+          description: expect.stringContaining(JSON.stringify({ workUri: workbookUri })),
           name: '通讯协议验收 · 工作簿 · 通讯项目',
         }),
       ]),
@@ -152,6 +167,20 @@ test('publishes app-only mention search and resolves selected documents and work
         ],
       }),
     });
+    const index = await client.callTool({
+      name: 'artifact_context',
+      arguments: { workUri: documentUri },
+    });
+    expect(index.structuredContent).toMatchObject({
+      ok: true,
+      data: {
+        documentId: document.id,
+        revision: document.revision,
+        headRevision: String(BigInt(document.revision) + 1n),
+      },
+    });
+    expect(JSON.stringify(index)).toContain('本次无关');
+    expect(JSON.stringify(index)).not.toMatch(/继续解析|无关正文|新版草稿/u);
     const resources = await Promise.all([
       client.readResource({ uri: documentUri }),
       client.readResource({ uri: workbookUri }),
@@ -173,6 +202,12 @@ test('publishes app-only mention search and resolves selected documents and work
     await expect(client.readResource({ uri: unknownRevision })).rejects.toMatchObject({
       code: -32002,
     });
+    await expect(
+      client.callTool({ name: 'artifact_context', arguments: { workUri: unknownRevision } }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { ok: false, error: { code: 'NOT_FOUND' } },
+    });
     await expect(client.readResource({ uri: documentUri + 'word' })).rejects.toMatchObject({
       code: -32602,
     });
@@ -184,6 +219,11 @@ test('publishes app-only mention search and resolves selected documents and work
       expect.objectContaining({ type: 'text', text: expect.stringContaining('继续解析') }),
     ]);
     expect(JSON.stringify(selection.content)).not.toMatch(/无关正文|新版草稿/u);
+    const linkedSelection = await client.callTool({
+      name: 'artifact_context',
+      arguments: { workUri: documentUri, sectionId: 'checksum' },
+    });
+    expect(linkedSelection).toEqual(selection);
     const data = await client.callTool({
       name: 'artifact_context',
       arguments: {
@@ -195,6 +235,11 @@ test('publishes app-only mention search and resolves selected documents and work
     });
     expect(data.isError).not.toBe(true);
     expect(JSON.stringify(data.structuredContent)).toContain('V07 校验失败');
+    const linkedData = await client.callTool({
+      name: 'artifact_context',
+      arguments: { workUri: workbookUri, sheetId: workbook.sheets[0]?.sheetId, address: 'A2' },
+    });
+    expect(linkedData).toEqual(data);
   } finally {
     await client.close();
   }
@@ -202,6 +247,7 @@ test('publishes app-only mention search and resolves selected documents and work
 
 test('does not select a project by similarity or show works outside the catalog actor', async () => {
   const chosen = await project('受限项目', '/example/private');
+  const document = await createDocument(chosen, 'private-folder');
   const workbook = await createWorkbook(chosen, 'private-workbook');
   const ownClient = await connect();
   const otherClient = await connect('composer-mention-reader');
@@ -214,9 +260,56 @@ test('does not select a project by similarity or show works outside the catalog 
         client.callTool({ name: 'studio_mentions', arguments: { query } }),
       ).resolves.toMatchObject({ content: [], structuredContent: { items: [] } });
     }
-    const uri = `studio://works/workbook/${workbook.workbookId}/${workbook.revision}`;
-    await expect(otherClient.readResource({ uri })).rejects.toThrow(/找不到所引用|无权读取/u);
+    for (const uri of [
+      `studio://works/document/${document.id}/${document.revision}`,
+      `studio://works/workbook/${workbook.workbookId}/${workbook.revision}`,
+    ]) {
+      await expect(otherClient.readResource({ uri })).rejects.toThrow(/找不到所引用|无权读取/u);
+      const result = await otherClient.callTool({
+        name: 'artifact_context',
+        arguments: { workUri: uri },
+      });
+      expect(result).toMatchObject({
+        isError: true,
+        structuredContent: {
+          ok: false,
+          error: { code: expect.stringMatching(/^(NOT_FOUND|FORBIDDEN)$/u) },
+        },
+      });
+      expect(JSON.stringify(result)).not.toMatch(/通讯协议验收|校验失败|继续解析/u);
+    }
   } finally {
     await Promise.all([ownClient.close(), otherClient.close()]);
+  }
+});
+
+test('rejects ambiguous, noncanonical and out-of-range work links', async () => {
+  const client = await connect();
+  try {
+    const uri = 'studio://works/document/doc/1';
+    for (const input of [
+      { workUri: 'https://works/document/doc/1' },
+      { workUri: 'studio://works@elsewhere/document/doc/1' },
+      { workUri: 'studio://works/board/doc/1' },
+      { workUri: 'studio://works/document/../document/doc/1' },
+      { workUri: 'studio://works/document/d%2Foc/1' },
+      { workUri: 'studio://works/document/doc/18446744073709551616' },
+      { workUri: 'studio://works/document/doc/01' },
+      { workUri: uri + '?revision=2' },
+      { workUri: uri + '#task' },
+      { workUri: uri + '/extra' },
+      { workUri: uri, documentId: 'doc' },
+      { workUri: uri, workbookId: 'book' },
+      { workUri: uri, boardId: 'board' },
+      { workUri: uri, revision: '2' },
+    ]) {
+      const result = await client.callTool({ name: 'artifact_context', arguments: input });
+      expect(result, JSON.stringify(input)).toMatchObject({
+        isError: true,
+        structuredContent: { ok: false, error: { code: 'INVALID_ARGUMENT' } },
+      });
+    }
+  } finally {
+    await client.close();
   }
 });

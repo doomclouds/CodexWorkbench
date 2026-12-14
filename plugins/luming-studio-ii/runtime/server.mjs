@@ -28765,7 +28765,8 @@ var readOperations = discriminatedUnion("action", [
   action("info", target),
   action("versions", versions),
   action("blocks", { ...target, blockIds: blockIdsInput }),
-  action("svg", { ...target, blockId: artifactIdentifier })
+  action("svg", { ...target, blockId: artifactIdentifier }),
+  action("image", { ...target, blockId: artifactIdentifier })
 ]);
 var readSchema = strictObject({
   action: actionNames(readOperations),
@@ -28887,6 +28888,18 @@ async function readDocument(input, client) {
   const blockIndex = content.blocks.map(({ id, kind }) => ({ id, kind }));
   return { ...entry, outline, blockIndex };
 }
+async function readImage(input, client) {
+  const { metadata: entry, content } = await readDocumentSnapshot(input, client);
+  const [image] = getBlocks(content, [input.blockId]);
+  if (image?.kind !== "image") {
+    throw invalidArgument("\u8BF7\u63D0\u4F9B PNG \u6216 JPEG \u56FE\u7247\u5757\u7684 ID\u3002");
+  }
+  const { id, caption, mimeType, base64 } = image;
+  return {
+    content: [{ type: "image", mimeType, data: base64 }],
+    structuredContent: { ok: true, data: { ...entry, blockId: id, caption, mimeType } }
+  };
+}
 function inputContent(blocks) {
   try {
     return parseDocumentContent({ blocks });
@@ -28933,29 +28946,31 @@ function registerDocumentTools(server2, options) {
     "document_read",
     {
       title: "\u5B9A\u4F4D\u6216\u7CBE\u8BFB\u6587\u6863",
-      description: "info \u67E5\u770B\u7AE0\u8282\u548C\u6B63\u6587\u5757 ID\uFF0Cversions \u67E5\u770B\u4FDD\u5B58\u7248\u6B21\uFF0Cblocks \u6309 blockIds \u8FD4\u56DE\u539F\u59CB\u5757\uFF0Csvg \u8BFB\u53D6\u5355\u5F20\u56FE\u3002\u4EFB\u52A1\u4E0A\u4E0B\u6587\u7684 Markdown \u4F7F\u7528 artifact_context\u3002",
+      description: "\u5206\u6D3E\u4EFB\u52A1\u3001\u9605\u8BFB\u6B63\u6587\u5148\u7528 artifact_context\u3002\u7CBE\u8BFB\u539F\u59CB\u5757\u6216\u4FEE\u6539\u524D\u7528 blocks \u4F20 blockIds\u3002\u7528 blockId \u6307\u5B9A\u5355\u5F20\u56FE\uFF0Csvg \u53D6\u63D2\u56FE\u6E90\u7801\uFF0Cimage \u53D6 PNG \u6216 JPEG \u539F\u56FE\u3002info \u67E5\u770B\u7AE0\u8282\u548C\u6B63\u6587\u5757 ID\uFF0Cversions \u67E5\u770B\u4FDD\u5B58\u7248\u6B21\u3002",
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    operationTool(
-      options,
-      readOperations,
-      "\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002",
-      async (request, client) => {
-        const data = await readDocument(request, client);
-        const structuredContent = { ok: true, data };
-        if (request.action !== "svg" && encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes) {
-          throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
-        }
-        return data;
+    modelTool(options, async (input, client) => {
+      const request = parseOperation(
+        readOperations,
+        input,
+        "\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002"
+      );
+      if (request.action === "image") {
+        return readImage(request, client);
       }
-    )
+      const result = success(await readDocument(request, client));
+      if (request.action !== "svg" && encoder.encode(JSON.stringify(result.structuredContent)).byteLength > maximumToolBytes) {
+        throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
+      }
+      return result;
+    })
   );
   server2.registerTool(
     "document_write",
     {
       title: "\u521B\u5EFA\u6216\u4FDD\u5B58\u6587\u6863",
-      description: "create \u521B\u5EFA\u6587\u6863\uFF0Creplace_blocks \u6309\u73B0\u6709 ID \u66FF\u6362\u6307\u5B9A\u6B63\u6587\u5757\uFF0Csave \u7528 blocks \u4FDD\u5B58\u6574\u4EFD\u6B63\u6587\u3002\u66F4\u65B0\u9700\u8981 expectedRevision\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002\u7528 document_read \u67E5\u770B\u539F\u59CB\u5757\u3002",
+      description: "create \u521B\u5EFA\u6587\u6863\uFF0Creplace_blocks \u6309\u73B0\u6709 ID \u66FF\u6362\u6307\u5B9A\u6B63\u6587\u5757\uFF0Csave \u7528 blocks \u4FDD\u5B58\u6574\u4EFD\u6B63\u6587\u3002\u4EFB\u52A1\u5757\u53EF\u7528 dependsOn \u6807\u660E\u672C\u6587\u6863\u7684\u524D\u7F6E\u4EFB\u52A1 ID\uFF0C\u7A7A\u6570\u7EC4\u8868\u793A\u65E0\u524D\u7F6E\uFF0CacceptanceSummary \u586B\u9A8C\u6536\u6458\u8981\u3002relatedBlockIds \u5173\u8054\u6240\u9700\u4F9D\u636E\u3002\u66F4\u65B0\u9700\u8981 expectedRevision\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002\u7528 document_read \u67E5\u770B\u539F\u59CB\u5757\u3002",
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
@@ -29126,6 +29141,12 @@ async function readWorkbookContext(input, client) {
 
 // src/entrypoints/mcp/document-tool-context.ts
 var blockId = string().regex(/^[\p{L}\p{N}_-]{1,128}$/u);
+var taskIds = array(blockId).min(1).max(50);
+var knownBlocks = strictObject({
+  documentId: studioId,
+  revision: decimalRevision,
+  blockIds: array(blockId).min(1).max(500)
+});
 var characterOffset = number().int().min(0);
 var markdownBytes = 32 * 1024;
 var encoder3 = new TextEncoder();
@@ -29135,28 +29156,77 @@ var documentContextSchema = strictObject({
   blockIds: array(blockId).min(1).max(50).optional().describe("\u6307\u5B9A\u4E00\u4E2A\u6216\u591A\u4E2A\u5B8C\u6574\u6B63\u6587\u5757\u3002"),
   sectionId: blockId.optional().describe("\u8BFB\u53D6\u6307\u5B9A\u6807\u9898\u53CA\u5176\u4E0B\u5C5E\u5185\u5BB9\uFF0C\u81F3\u4E0B\u4E00\u4E2A\u540C\u7EA7\u6216\u4E0A\u7EA7\u6807\u9898\u524D\u3002"),
   taskId: blockId.optional().describe("\u8BFB\u53D6\u6307\u5B9A\u4EFB\u52A1\u53CA\u8BE5\u4EFB\u52A1\u5F15\u7528\u7684\u6B63\u6587\u5757\u3002"),
+  taskIds: taskIds.optional().describe("\u540C\u4E00\u6267\u884C\u8005\u6279\u91CF\u8BFB\u53D6 1\u201350 \u4E2A\u4EFB\u52A1\uFF0C\u5171\u7528\u6B63\u6587\u6309\u5757\u8FD4\u56DE\u4E00\u6B21\u3002"),
+  knownBlocks: knownBlocks.optional().describe(
+    "\u4EC5\u5728\u5F53\u524D\u4F1A\u8BDD\u5DF2\u6709\u540C\u4E00\u6587\u6863\u540C\u7248\u5B8C\u6574\u5757\u65F6\uFF0C\u4F20 documentId\u3001revision\u3001blockIds \u7701\u7565\u5DF2\u8BFB\u5757\u3002\u72EC\u7ACB\u6267\u884C\u8005\u8BF7\u7701\u7565\u6B64\u9879\u3002"
+  ),
   startBlockId: blockId.optional().describe("\u8FDE\u7EED\u9009\u533A\u7684\u8D77\u59CB\u5757\u3002\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B endBlockId\u3002"),
   endBlockId: blockId.optional().describe("\u8FDE\u7EED\u9009\u533A\u7684\u7ED3\u675F\u5757\u3002\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B startBlockId\u3002"),
   startOffset: characterOffset.optional().describe("\u8D77\u59CB\u5757\u539F\u6587\u7684 UTF-16 \u504F\u79FB\uFF0C\u5305\u542B\u8BE5\u4F4D\u7F6E\u3002"),
   endOffset: characterOffset.optional().describe("\u7ED3\u675F\u5757\u539F\u6587\u7684 UTF-16 \u504F\u79FB\uFF0C\u4E0D\u542B\u8BE5\u4F4D\u7F6E\u3002")
 });
-function selectBlocks(content, input) {
-  const { blockIds, sectionId, taskId, startBlockId, endBlockId, startOffset, endOffset } = input;
+function selectTasks(content, ids, known) {
+  if (new Set(ids).size !== ids.length) {
+    throw invalidArgument("\u6279\u91CF\u8BFB\u53D6\u65F6\uFF0C\u8BF7\u52FF\u91CD\u590D\u6307\u5B9A\u540C\u4E00\u4E2A\u4EFB\u52A1\u3002");
+  }
+  if (ids.length === 1 && !known) {
+    return { blocks: selectDocumentTaskBlocks(content, ids[0]) };
+  }
+  const taskBlocks = ids.map((taskId) => ({
+    taskId,
+    blockIds: selectDocumentTaskBlocks(content, taskId).map(({ id }) => id)
+  }));
+  const selected = new Set(taskBlocks.flatMap((task2) => task2.blockIds));
+  const seen = new Set(known?.blockIds);
+  const skippedBlockIds = [];
+  const blocks = content.blocks.filter(({ id }) => {
+    if (!selected.has(id)) {
+      return false;
+    }
+    if (seen.has(id)) {
+      skippedBlockIds.push(id);
+      return false;
+    }
+    return true;
+  });
+  return {
+    blocks,
+    ...ids.length > 1 && { taskBlocks },
+    ...skippedBlockIds.length && { skippedBlockIds }
+  };
+}
+function selectBlocks(content, input, revision3) {
+  const {
+    blockIds,
+    sectionId,
+    taskId,
+    taskIds: taskIds2,
+    knownBlocks: knownBlocks2,
+    startBlockId,
+    endBlockId,
+    startOffset,
+    endOffset
+  } = input;
   const hasRange = [startBlockId, endBlockId, startOffset, endOffset].some(
     (part) => part !== void 0
   );
-  const selections = [blockIds, sectionId, taskId, hasRange || void 0].filter(Boolean);
+  const selections = [blockIds, sectionId, taskId, taskIds2, hasRange || void 0].filter(Boolean);
   if (selections.length > 1) {
     throw invalidArgument("\u6BCF\u6B21\u53EA\u6307\u5B9A\u4E00\u79CD\u6587\u6863\u9009\u533A\u3002");
   }
+  const requestedTasks = taskId ? [taskId] : taskIds2;
+  const sameSnapshot = knownBlocks2?.documentId === input.documentId && knownBlocks2.revision === revision3;
+  if (knownBlocks2 && (!requestedTasks || !sameSnapshot)) {
+    throw invalidArgument("\u5DF2\u8BFB\u5757\u53EA\u80FD\u7528\u4E8E\u540C\u4E00\u6587\u6863\u3001\u540C\u4E00\u4FDD\u5B58\u7248\u6B21\u7684\u4EFB\u52A1\u8BFB\u53D6\u3002");
+  }
+  if (requestedTasks) {
+    return selectTasks(content, requestedTasks, knownBlocks2);
+  }
   if (blockIds) {
-    return selectDocumentBlocks(content, { blockIds });
+    return { blocks: selectDocumentBlocks(content, { blockIds }) };
   }
   if (sectionId) {
-    return selectDocumentBlocks(content, { sectionId });
-  }
-  if (taskId) {
-    return selectDocumentTaskBlocks(content, taskId);
+    return { blocks: selectDocumentBlocks(content, { sectionId }) };
   }
   if (!hasRange) {
     return;
@@ -29164,18 +29234,20 @@ function selectBlocks(content, input) {
   if (!startBlockId || !endBlockId) {
     throw invalidArgument("\u8FDE\u7EED\u9009\u533A\u9700\u8981\u540C\u65F6\u63D0\u4F9B\u8D77\u59CB\u5757\u548C\u7ED3\u675F\u5757 ID\u3002");
   }
-  return selectDocumentBlocks(content, {
-    range: {
-      startBlockId,
-      endBlockId,
-      ...startOffset !== void 0 && { startOffset },
-      ...endOffset !== void 0 && { endOffset }
-    }
-  });
+  return {
+    blocks: selectDocumentBlocks(content, {
+      range: {
+        startBlockId,
+        endBlockId,
+        ...startOffset !== void 0 && { startOffset },
+        ...endOffset !== void 0 && { endOffset }
+      }
+    })
+  };
 }
-function contextBlocks(content, input) {
+function contextBlocks(content, input, revision3) {
   try {
-    return selectBlocks(content, input);
+    return selectBlocks(content, input, revision3);
   } catch (error) {
     if (error instanceof DocumentSelectionError) {
       throw new BridgeError("INVALID_ARGUMENT", error.message, { cause: error });
@@ -29186,21 +29258,54 @@ function contextBlocks(content, input) {
 function escapeMarkdown(text) {
   return text.replace(/[\\`*_{}[\]()<>#.!|~]/gu, "\\$&").replace(/\s+/gu, " ");
 }
-function outlineMarkdown(title4, blocks) {
-  const outline = documentOutline(blocks).map(
+function documentIndex(title4, blocks, target3, preferTasks) {
+  const tasks = blocks.filter((block) => block.kind === "task").map(({ id, title: title5, dependsOn, acceptanceSummary }) => ({
+    taskId: id,
+    title: title5,
+    ...dependsOn && { dependsOn },
+    ...acceptanceSummary && { acceptanceSummary },
+    read: { ...target3, taskId: id }
+  }));
+  const outline = preferTasks && tasks.length ? [] : documentOutline(blocks).map(
     ({ id, level, text }) => "  ".repeat(level - 1) + "- " + escapeMarkdown(text) + " (`" + id + "`)"
   );
-  const tasks = blocks.flatMap(
-    (block) => block.kind === "task" ? ["- " + escapeMarkdown(block.title) + " (`" + block.id + "`)"] : []
+  const taskNames = tasks.map(
+    ({ taskId, title: title5 }) => "- " + escapeMarkdown(title5) + " (`" + taskId + "`)"
   );
+  const taskLines = tasks.map(({ dependsOn, acceptanceSummary }, index) => {
+    const prerequisites = dependsOn === void 0 ? "\u672A\u58F0\u660E" : dependsOn.join("\u3001") || "\u65E0";
+    const summary = acceptanceSummary ? " \xB7 \u9A8C\u6536\u6458\u8981 " + escapeMarkdown(acceptanceSummary) : "";
+    return taskNames[index] + " \xB7 \u524D\u7F6E " + prerequisites + summary;
+  });
   const preface = "# " + escapeMarkdown(title4);
-  return [
+  const markdown = [
     preface,
-    "## \u76EE\u5F55",
+    ...outline.length ? ["## \u76EE\u5F55"] : [],
     ...outline,
-    ...tasks.length ? ["## \u4EFB\u52A1", ...tasks] : [],
-    "\u7528 sectionId\u3001taskId \u6216 blockIds \u8BFB\u53D6\u6B63\u6587\u3002\u7528 document_read \u7684 info \u67E5\u770B\u6B63\u6587\u5757 ID\u3002"
+    ...tasks.length ? ["## \u4EFB\u52A1", ...taskLines] : [],
+    ...outline.length || tasks.length ? [] : blocks.map(({ id, kind }) => "- " + kind + " (`" + id + "`)"),
+    "\u7528 artifact_context " + JSON.stringify(target3) + " \u52A0 sectionId\u3001taskId \u6216 blockIds \u8BFB\u53D6\u6B63\u6587\u3002"
   ].join("\n");
+  if (encoder3.encode(markdown).byteLength > markdownBytes) {
+    const compact = [
+      preface,
+      "## \u76EE\u5F55",
+      ...outline,
+      ...tasks.length ? ["## \u4EFB\u52A1", ...taskNames] : [],
+      "\u8BE6\u7EC6\u7D22\u5F15\u8FC7\u5927\u3002\u7528 sectionId\u3001taskId \u6216 blockIds \u8BFB\u53D6\u6B63\u6587\u3002\u7528 document_read \u7684 info \u67E5\u770B\u6B63\u6587\u5757 ID\u3002"
+    ].join("\n");
+    return { markdown: compact, details: { indexNotice: "\u4EC5\u8FD4\u56DE\u76EE\u5F55\u548C\u4EFB\u52A1\u540D\u79F0\u3002" } };
+  }
+  const details = fitsDetails({ tasks }) ? { tasks } : { indexNotice: "\u8BF7\u5C06\u76EE\u5F55\u4E2D\u7684\u4EFB\u52A1 ID \u4E0E\u672C\u6B21\u6587\u6863 ID \u548C\u7248\u6B21\u4E00\u540C\u4F20\u7ED9 artifact_context\u3002" };
+  return { markdown, details };
+}
+function fitsDetails(details) {
+  return encoder3.encode(JSON.stringify(details)).byteLength <= markdownBytes;
+}
+function mediaReads(blocks, target3) {
+  return blocks.filter(({ kind }) => kind === "figure" || kind === "image").map(
+    ({ id, kind }) => kind === "figure" ? { ...target3, action: "svg", blockId: id } : { ...target3, action: "image", blockId: id }
+  );
 }
 function fencedCsv(csv) {
   const fence = "~".repeat(
@@ -29236,8 +29341,14 @@ function requireMarkdownBudget(markdown) {
     throw tooLarge("\u6587\u6863\u9009\u533A\u548C\u5F15\u7528\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u6240\u9009\u8303\u56F4\u3002");
   }
 }
-async function selectedMarkdown(blocks, client) {
-  let markdown = documentMarkdown(blocks);
+async function selectedMarkdown(blocks, client, batch) {
+  let markdown = batch ? blocks.map((block) => {
+    const body = documentMarkdown([block]);
+    if (block.kind === "figure" || block.kind === "image" || block.kind === "task") {
+      return body;
+    }
+    return "`" + block.id + "`\n\n" + body;
+  }).join("\n\n") : documentMarkdown(blocks);
   requireMarkdownBudget(markdown);
   for (const block of blocks) {
     if (block.kind !== "reference") {
@@ -29245,7 +29356,7 @@ async function selectedMarkdown(blocks, client) {
     }
     const excerpt = await workbookExcerpt(block, client);
     if (excerpt) {
-      markdown += "\n\n" + excerpt;
+      markdown += "\n\n" + (batch ? "`" + block.id + "` " : "") + excerpt;
       requireMarkdownBudget(markdown);
     }
   }
@@ -29256,17 +29367,45 @@ function hasDocumentSelection(input) {
     input.blockIds,
     input.sectionId,
     input.taskId,
+    input.taskIds,
+    input.knownBlocks,
     input.startBlockId,
     input.endBlockId,
     input.startOffset,
     input.endOffset
   ].some((part) => part !== void 0);
 }
-async function readDocumentContext(input, client) {
+async function selectionContext(selection, target3, client) {
+  const { blocks, ...mapping } = selection;
+  const media = mediaReads(blocks, target3);
+  const markdown = blocks.length ? await selectedMarkdown(blocks, client, "taskBlocks" in mapping) : "\u6240\u9009\u4EFB\u52A1\u7684\u6B63\u6587\u5757\u5747\u5DF2\u8BFB\u3002";
+  const details = { blockIds: blocks.map(({ id }) => id), ...mapping };
+  if ("taskBlocks" in mapping && !fitsDetails(details)) {
+    throw tooLarge("\u4EFB\u52A1\u5173\u8054\u4FE1\u606F\u8D85\u51FA\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u4EFB\u52A1\u6570\u91CF\u3002");
+  }
+  if (media.length && !fitsDetails({ ...details, media })) {
+    return {
+      markdown,
+      details: {
+        ...details,
+        mediaNotice: "\u7528\u672C\u6B21 documentId\u3001revision \u548C\u56FE\u65C1\u7684 blockId \u8C03\u7528 document_read\uFF0C\u63D2\u56FE\u7528 svg\uFF0C\u622A\u56FE\u7528 image\u3002"
+      }
+    };
+  }
+  return {
+    markdown,
+    details: { ...details, ...media.length && { media } }
+  };
+}
+async function readDocumentContext(input, client, preferTasks) {
   const { documentId, revision: revision3 } = input;
   const { metadata: metadata2, content } = await readDocumentSnapshot({ documentId, revision: revision3 }, client);
-  const blocks = contextBlocks(content, input);
-  const markdown = blocks ? await selectedMarkdown(blocks, client) : outlineMarkdown(metadata2.title, content.blocks);
+  const target3 = { documentId, revision: metadata2.revision };
+  const selection = contextBlocks(content, input, target3.revision);
+  const result = selection ? await selectionContext(selection, target3, client) : documentIndex(metadata2.title, content.blocks, target3, preferTasks);
+  const notice = metadata2.headRevision && metadata2.headRevision !== metadata2.revision ? `\u8BFB\u53D6\u7684\u662F\u6307\u5B9A\u4FDD\u5B58\u7248 r${metadata2.revision}\uFF0C\u5F53\u524D\u6700\u65B0\u4E3A r${metadata2.headRevision}\u3002` : void 0;
+  const taskOrIndex = !selection || input.taskId || input.taskIds;
+  const markdown = notice && taskOrIndex ? notice + "\n\n" + result.markdown : result.markdown;
   requireMarkdownBudget(markdown);
   return {
     content: [{ type: "text", text: markdown }],
@@ -29276,7 +29415,8 @@ async function readDocumentContext(input, client) {
         kind: "document",
         format: "markdown",
         ...metadata2,
-        ...blocks && { blockIds: blocks.map(({ id }) => id) }
+        ...result.details,
+        ...notice && { revisionNotice: notice }
       }
     }
   };
@@ -29326,6 +29466,7 @@ var workbookContextSchema = strictObject({
   revision: revision.optional()
 });
 var artifactContextSchema = contextSchema.extend({
+  workUri: string().max(256).optional().describe("Studio \u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u94FE\u63A5\uFF0C\u5DF2\u542B\u4F5C\u54C1 ID \u548C\u4FDD\u5B58\u7248\u6B21\u3002\u4E0E\u663E\u5F0F ID\u3001revision \u4E8C\u9009\u4E00\u3002"),
   ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
   documentId: documentContextSchema.shape.documentId.optional(),
   workbookId: workbookContextSchema.shape.workbookId.optional(),
@@ -29404,6 +29545,25 @@ function selectContextObjects(objects, scope3) {
       return { objects: sectionObjects(objects, scope3.sectionId), missing: [] };
     }
   }
+}
+
+// src/entrypoints/mcp/catalog/work-reference.ts
+var workUriPrefix = "studio://works/";
+var workReferenceSchema = object({
+  kind: _enum(["document", "workbook"]),
+  id: artifactIdentifier,
+  revision: artifactVersion
+});
+var contextPath = tuple([workReferenceSchema.shape.kind, studioId, decimalRevision]);
+function parseWorkUri(uri) {
+  const path = uri.startsWith(workUriPrefix) && uri.slice(workUriPrefix.length).split("/");
+  const result = contextPath.safeParse(path);
+  if (!result.success) {
+    throw invalidArgument("\u8BF7\u63D0\u4F9B\u5305\u542B\u4F5C\u54C1\u7C7B\u578B\u3001ID \u548C\u4FDD\u5B58\u7248\u6B21\u7684 Studio \u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u94FE\u63A5\u3002");
+  }
+  const [kind, id, revision3] = result.data;
+  modelVersion(revision3);
+  return kind === "document" ? { documentId: id, revision: revision3 } : { workbookId: id, revision: revision3 };
 }
 
 // src/entrypoints/mcp/artifact-read-page.ts
@@ -30293,19 +30453,26 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u4F5C\u54C1\u4EFB\u52A1\u4E0A\u4E0B\u6587",
-      description: "\u83B7\u53D6\u4EFB\u52A1\u6240\u9700\u7684\u4FDD\u5B58\u5185\u5BB9\u3002\u4F20 documentId \u8FD4\u56DE Markdown \u76EE\u5F55\uFF1B\u6309 blockIds\u3001sectionId\u3001taskId \u6216 startBlockId \u548C endBlockId \u8BFB\u53D6\u9009\u533A Markdown\u3002\u53EF\u9644 startOffset\u3001endOffset \u9009\u62E9\u5757\u5185\u539F\u6587\u3002\u4F20 workbookId \u53EF\u8BFB\u53D6\u7CBE\u7B80\u5143\u4FE1\u606F\u548C CSV \u6570\u636E\uFF1B\u53EF\u7528 sheetId\u3001address\u3001revision \u7F29\u5C0F\u8303\u56F4\u3002\u767D\u677F\u4F20 boardId \u6216\u5907\u6CE8 sourceRef\uFF0C\u6309\u9700\u52A0 scope\u3001include\u3002\u767D\u677F pageSize \u9ED8\u8BA4 8\uFF0C\u53EF\u4F20 1\u201312\uFF1B\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
+      description: "\u6587\u6863\u94FE\u63A5\u4F20 workUri \u53D6\u4EFB\u52A1\u7D22\u5F15\uFF0C\u65E0\u4EFB\u52A1\u65F6\u53D6\u76EE\u5F55\u3002\u4E5F\u53EF\u4F20 documentId\u3001revision \u67E5\u770B\u7AE0\u8282\u548C\u4EFB\u52A1\u3002\u5C06 tasks \u4E2D\u7684 read \u4EA4\u7ED9\u72EC\u7ACB\u6267\u884C\u8005\u3002\u5DF2\u77E5\u4EFB\u52A1\u4F20 taskId\uFF0C\u540C\u4E00\u4F1A\u8BDD\u7528 taskIds \u5408\u5E76\u53BB\u91CD\u3002\u6309 sectionId\u3001blockIds \u6216 startBlockId \u548C endBlockId \u8BFB Markdown\uFF0C\u53EF\u9644 startOffset\u3001endOffset\u3002\u6309\u9700\u5C06 media \u4E2D\u7684\u53C2\u6570\u4F20\u7ED9 document_read\u3002\u5DE5\u4F5C\u7C3F\u4F20\u94FE\u63A5\u6216 workbookId\uFF0C\u53EF\u7528 sheetId\u3001address\u3001revision \u7F29\u5C0F CSV \u8303\u56F4\u3002\u767D\u677F\u4F20 boardId \u6216\u5907\u6CE8 sourceRef\uFF0C\u6309\u9700\u52A0 scope\u3001include\u3002\u767D\u677F pageSize \u9ED8\u8BA4 8\uFF0C\u53EF\u4F20 1\u201312\uFF1B\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
       inputSchema: artifactContextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
-    modelTool(options, async (input, client) => {
+    modelTool(options, async ({ workUri, ...target3 }, client) => {
+      const hasExplicitTarget = [target3.documentId, target3.workbookId, target3.revision].some(
+        (value) => value !== void 0
+      );
+      if (workUri !== void 0 && hasExplicitTarget) {
+        throw invalidArgument("\u4F5C\u54C1\u94FE\u63A5\u5DF2\u5305\u542B\u4F5C\u54C1 ID \u548C\u7248\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u6307\u5B9A\u3002");
+      }
+      const input = workUri === void 0 ? target3 : { ...target3, ...parseWorkUri(workUri) };
       if (input.documentId !== void 0) {
         const request = parseOperation(
           documentContextSchema,
           input,
           "\u6587\u6863\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 documentId\u3001revision \u548C\u6587\u6863\u9009\u533A\u53C2\u6570\u3002"
         );
-        return readDocumentContext(request, client);
+        return readDocumentContext(request, client, workUri !== void 0);
       }
       if (hasDocumentSelection(input)) {
         throw invalidArgument("\u8BFB\u53D6\u6B63\u6587\u5757\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u65F6\u8BF7\u63D0\u4F9B documentId\u3002");
@@ -30561,24 +30728,17 @@ function registerArtifactTagList(server2, options) {
 
 // src/entrypoints/mcp/catalog/composer-mentions.ts
 var searchTool = "studio_mentions";
-var workUri = "studio://works/";
 var resourceType = "text/plain";
 var resourceNotFound = -32002;
-var mentionKind = _enum(["document", "workbook"]);
 var querySchema = strictObject({ query: string().trim().max(512) });
-var referenceSchema = object({
-  kind: mentionKind,
-  id: artifactIdentifier,
-  revision: artifactVersion
-});
 var composerMentions = { searchTool };
-function readInstructions(kind, id, revision3) {
+function readInstructions(kind, id, revision3, workUri) {
   const identity = { [kind === "document" ? "documentId" : "workbookId"]: id, revision: revision3 };
-  const locator = JSON.stringify(identity);
+  const locator = JSON.stringify({ workUri });
   if (kind === "document") {
-    return `Studio II \u6587\u6863\u3002\u7528 artifact_context(${locator}) \u83B7\u53D6\u7AE0\u8282\u548C\u4EFB\u52A1\u76EE\u5F55\uFF0C\u518D\u6309\u7528\u6237\u6307\u5B9A\u7684\u6BB5\u843D\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u8BFB\u53D6 Markdown\u3002`;
+    return `Studio II \u6587\u6863\u3002\u7528 artifact_context(${locator}) \u83B7\u53D6\u4EFB\u52A1\u6216\u7AE0\u8282\u7D22\u5F15\uFF0C\u6309\u8FD4\u56DE\u7684\u53C2\u6570\u8BFB\u53D6\u6307\u5B9A\u4EFB\u52A1\u6216\u7AE0\u8282\u3002\u4E5F\u53EF\u7528 ${JSON.stringify(identity)} \u6307\u5B9A\u540C\u4E00\u4FDD\u5B58\u7248\u6B21\u3002`;
   }
-  return `Studio II \u5DE5\u4F5C\u7C3F\u3002\u7528 workbook_read(${JSON.stringify({ action: "info", ...identity })}) \u786E\u8BA4\u5DE5\u4F5C\u8868 ID\uFF0C\u518D\u7528 artifact_context \u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3001\u7248\u6B21\u3001\u5DE5\u4F5C\u8868\u53CA A1 \u8303\u56F4\u8BFB\u53D6\u7528\u6237\u8981\u6C42\u7684\u6570\u636E\u3002`;
+  return `Studio II \u5DE5\u4F5C\u7C3F\u3002\u7528 artifact_context(${locator}) \u83B7\u53D6\u9884\u89C8\uFF0C\u6307\u5B9A sheetId \u548C A1 \u8303\u56F4 address \u8BFB\u53D6\u9009\u533A\u3002\u7528 workbook_read(${JSON.stringify({ action: "info", ...identity })}) \u6838\u5BF9\u5DE5\u4F5C\u8868 ID\u3002`;
 }
 async function referenceExists(kind, id, revision3, client) {
   if (kind === "document") {
@@ -30614,14 +30774,14 @@ async function readReference(uri, variables, client) {
       {
         uri: uri.toString(),
         mimeType: resourceType,
-        text: readInstructions(kind, id, String(revision3))
+        text: readInstructions(kind, id, String(revision3), uri.toString())
       }
     ]
   };
 }
 function readReferenceIdentity(variables) {
   try {
-    const reference = referenceSchema.parse({
+    const reference = workReferenceSchema.parse({
       ...variables,
       id: typeof variables.id === "string" ? decodeURIComponent(variables.id) : variables.id
     });
@@ -30683,7 +30843,7 @@ async function folderPath(item, client) {
   return path.filter((folder) => folder.folderId !== item.projectId).map((folder) => folder.name);
 }
 async function mentionCandidate(item, client) {
-  const checked = referenceSchema.safeParse({ ...item, kind: item.type });
+  const checked = workReferenceSchema.safeParse({ ...item, kind: item.type });
   if (!checked.success) {
     return void 0;
   }
@@ -30693,12 +30853,13 @@ async function mentionCandidate(item, client) {
     ...await folderPath(item, client)
   ];
   const kindLabel = kind === "document" ? "\u6587\u6863" : "\u5DE5\u4F5C\u7C3F";
+  const uri = `${workUriPrefix}${kind}/${encodeURIComponent(id)}/${revision3}`;
   return {
     type: "resource_link",
     name: `${item.title} \xB7 ${kindLabel} \xB7 ${location.join(" / ")}`,
-    uri: `${workUri}${kind}/${encodeURIComponent(id)}/${revision3}`,
+    uri,
     mimeType: resourceType,
-    description: readInstructions(kind, id, String(revision3))
+    description: readInstructions(kind, id, String(revision3), uri)
   };
 }
 function distinguishTitles(candidates) {
@@ -30748,7 +30909,7 @@ function registerComposerMentions(server2, options) {
   );
   server2.registerResource(
     "studio_work_reference",
-    new ResourceTemplate(workUri + "{kind}/{id}/{revision}", { list: void 0 }),
+    new ResourceTemplate(workUriPrefix + "{kind}/{id}/{revision}", { list: void 0 }),
     { mimeType: resourceType, description: "\u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u7684\u4FDD\u5B58\u7248\u672C\uFF0C\u4EE5\u53CA\u6309\u9700\u8BFB\u53D6\u7684\u65B9\u6CD5\u3002" },
     (uri, variables, { signal }) => readReference(uri, variables, new ModelRequest(options, signal))
   );

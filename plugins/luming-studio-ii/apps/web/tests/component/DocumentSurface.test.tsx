@@ -58,9 +58,13 @@ function click(root: ParentNode, name: string) {
   return button!;
 }
 
-function setInput(field: HTMLInputElement, value: string) {
+function setInput(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+    const prototype =
+      field instanceof HTMLInputElement
+        ? HTMLInputElement.prototype
+        : HTMLTextAreaElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(field, value);
     field.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
   });
 }
@@ -209,6 +213,113 @@ test('clicking a task in selection mode chooses the whole numbered task', async 
 });
 
 type SaveCommand = Parameters<DocumentService['save']>[0];
+
+test('a task saves prerequisites separately from its design references and shows its summary in selection mode', async () => {
+  const { host, render, dispose } = createControlFixture();
+  let saved: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      { kind: 'heading', id: 'scope', level: 1, text: '范围' },
+      { kind: 'task', id: 'T1', title: '接口', markdown: '' },
+      { kind: 'task', id: 'T2', title: '实现', markdown: '保留说明' },
+      { kind: 'task', id: 'T3', title: '联调', markdown: '', dependsOn: ['T2'] },
+    ],
+  };
+  const service = {
+    ...serviceStub(async (input) => {
+      saved = { ...saved, revision: saved.revision + 1n, blocks: input.blocks };
+      return saved;
+    }),
+    get: async () => saved,
+  };
+  const surface = (
+    <DocumentSurface
+      documentId={saved.documentId}
+      createCommandId={() => 'edit-' + saved.revision}
+      onBack={() => undefined}
+      service={service}
+    />
+  );
+  function task(id: string) {
+    return host.querySelector<HTMLElement>('[data-document-block-id="' + id + '"]')!;
+  }
+  function option(id: string, label: string) {
+    const item = Array.from(task(id).querySelectorAll('label')).find((row) =>
+      row.textContent?.startsWith(label),
+    );
+
+    return item?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  }
+  function summary() {
+    return task('T2').querySelector<HTMLTextAreaElement>('textarea[aria-label="验收摘要"]')!;
+  }
+  function expand(id: string) {
+    const details = task(id).querySelector<HTMLDetailsElement>('details')!;
+    act(() => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+  }
+
+  try {
+    await act(async () => render(surface));
+    await act(async () => vi.dynamicImportSettled());
+    expect(task('T2').textContent).toContain('未指定');
+    expect(task('T2').querySelector('[aria-label="任务说明与验收"]')).not.toBeNull();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    expand('T1');
+    expand('T2');
+    expect(option('T2', 'T2 实现')).toBeUndefined();
+    expect(option('T2', 'T3 联调')?.disabled).toBe(true);
+    act(() => option('T2', 'T1 接口')!.click());
+    expect(option('T1', 'T3 联调')?.disabled).toBe(true);
+    act(() => option('T2', '范围')!.click());
+    expect(summary().maxLength).toBe(240);
+    setInput(summary(), '重复写入仅保留一条记录。');
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(saved.blocks[2]).toEqual({
+      kind: 'task',
+      id: 'T2',
+      title: '实现',
+      markdown: '保留说明',
+      dependsOn: ['T1'],
+      relatedBlockIds: ['scope'],
+      acceptanceSummary: '重复写入仅保留一条记录。',
+    });
+    await act(async () => render(<></>));
+    await act(async () => render(surface));
+    expand('T2');
+    expect(option('T2', 'T1 接口')?.checked).toBe(true);
+    expect(summary().value).toBe('重复写入仅保留一条记录。');
+    const trigger = click(host, '附加到 Codex');
+    expect(summary()).toBeNull();
+    expect(task('T2').textContent).toContain('T1');
+    expect(task('T2').textContent).toContain('重复写入仅保留一条记录。');
+    act(() => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    click(host, '删除 T1 接口');
+    expand('T2');
+    setInput(summary(), '');
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(saved.blocks[1]).toEqual({
+      kind: 'task',
+      id: 'T2',
+      title: '实现',
+      markdown: '保留说明',
+      relatedBlockIds: ['scope'],
+      dependsOn: [],
+    });
+    expect(option('T2', '无前置任务')?.checked).toBe(true);
+    act(() => option('T2', '无前置任务')!.click());
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(saved.blocks[1]).not.toHaveProperty('dependsOn');
+    expect(saved.blocks[1]).not.toHaveProperty('acceptanceSummary');
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});
 
 test('leaving waits for save and a lost reply retries the same write command', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

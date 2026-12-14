@@ -45,6 +45,7 @@ const whiteboardFixtureSpecs = new Set(
 const scopedFixtureMethods = new Map(
   [
     ["seedDocumentWork", ["workbench/document-work", "workbench/kind-colors"]],
+    ["seedDocumentBoardSource", ["workbench/document-work"]],
     ["readDocumentContext", ["workbench/document-work"]],
     ["seedSvgBoard", ["whiteboard-editing/svg"]],
     ["readPreparedSvgPreviews", ["whiteboard-editing/svg"]],
@@ -126,6 +127,7 @@ const scopedFixtureImports = new Map(
         "imageLoaded",
         "openOfflineHtml",
         "openWorkbenchMcpHost",
+        "readControlPresentation",
         "readDocumentCover",
         "readDocumentWorkDownload",
         "readDocumentContextFeedback",

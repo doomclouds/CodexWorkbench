@@ -4,6 +4,7 @@ import {
   decodeDocumentImage,
   documentMarkdown,
   documentOutline,
+  documentTaskDependents,
   DocumentSelectionError,
   parseDocumentContent,
   selectDocumentBlocks,
@@ -70,6 +71,60 @@ test('returns only the selected section, ordered explicit blocks, and task evide
   assert.throws(() => selectDocumentBlocks(content, { blockIds: ['missing'] }), DocumentSelectionError);
   assert.throws(() => selectDocumentBlocks(content, { sectionId: 'rule' }), DocumentSelectionError);
   assert.throws(() => selectDocumentBlocks(content, { blockIds: [] }), DocumentSelectionError);
+});
+
+const task = (id, options = {}) => ({ id, kind: 'task', title: id, markdown: '实现要求', ...options });
+
+test('keeps undeclared, empty and explicit prerequisites distinct from task evidence', () => {
+  const blocks = [
+    task('T3', { dependsOn: ['T1', 'T2'], acceptanceSummary: '耗时 < 2s，保留 *号*。', relatedBlockIds: ['rule'] }),
+    task('T1', { dependsOn: [] }),
+    task('T2'),
+    body('rule', '公共约束'),
+  ];
+  const content = parseDocumentContent(JSON.parse(JSON.stringify({ blocks })));
+  assert.deepEqual(content.blocks, blocks);
+  assert.equal(documentMarkdown([blocks[2]]), '**T2 T2**\n\n实现要求');
+  assert.match(documentMarkdown([blocks[1]]), /前置任务：无/u);
+  const selected = selectDocumentTaskBlocks(content, 'T3');
+  assert.deepEqual(selected.map(({ id }) => id), ['T3', 'rule']);
+  const markdown = documentMarkdown(selected);
+  assert.match(markdown, /前置任务：T1、T2/u);
+  assert.ok(markdown.includes('验收摘要：耗时 &lt; 2s，保留 \\*号\\*。'));
+  assert.match(markdown, /实现要求[\s\S]+公共约束/u);
+});
+
+test('rejects unknown, non-task, duplicate, self and circular prerequisites', () => {
+  const dependent = (id, ...dependsOn) => task(id, { dependsOn });
+  for (const blocks of [
+    [dependent('A', 'B')],
+    [dependent('A', 'B'), body('B', '正文')],
+    [dependent('A', 'B', 'B'), task('B')],
+    [dependent('A', 'A')],
+    [dependent('A', 'B'), dependent('B', 'C'), dependent('C', 'A'), task('D')],
+    [task('A', { dependsOn: 'B' }), task('B')],
+    [task('A', { dependsOn: [null] })],
+  ]) {
+    assert.throws(() => parseDocumentContent({ blocks }), Error, JSON.stringify(blocks));
+  }
+});
+
+test('finds direct and indirect dependents once across branches, ignoring evidence links', () => {
+  const { blocks } = parseDocumentContent({ blocks: [
+    task('A'), task('B', { dependsOn: ['A'] }), task('C', { dependsOn: ['A'] }),
+    task('D', { dependsOn: ['B', 'C'] }), task('E', { relatedBlockIds: ['A'] }),
+  ] });
+  assert.deepEqual(documentTaskDependents(blocks, 'A'), new Set(['B', 'C', 'D']));
+  assert.deepEqual(documentTaskDependents(blocks, 'B'), new Set(['D']));
+  assert.deepEqual(documentTaskDependents(blocks, 'D'), new Set());
+});
+
+test('checks acceptance summaries without imposing the same limit on the task body', () => {
+  for (const acceptanceSummary of [null, 42, '', '   ', 'a\u0000b', '测'.repeat(241)]) {
+    assert.throws(() => parseDocumentContent({ blocks: [task('A', { acceptanceSummary })] }));
+  }
+  const blocks = [task('A', { acceptanceSummary: '测'.repeat(240), markdown: '正文'.repeat(240) })];
+  assert.deepEqual(parseDocumentContent({ blocks }), { blocks });
 });
 
 test('slices only the selected UTF-16 range and rejects an offset inside a Unicode character', () => {

@@ -93,6 +93,7 @@ import {
   createSvgPreviewCache,
   decodeDocumentImage,
   documentMarkdown,
+  documentTaskBodyMarkdown,
   encodeSafeSvgImage,
   fileDesc,
   file_google_protobuf_any,
@@ -63813,7 +63814,7 @@ async function wordBlock(block2, definitions2) {
   }
   if (block2.kind === "task") {
     const content2 = markdownWords(
-      tokenizeExportMarkdown(block2.markdown),
+      tokenizeExportMarkdown(documentTaskBodyMarkdown(block2)),
       definitions2,
       0,
       taskBodyStyle

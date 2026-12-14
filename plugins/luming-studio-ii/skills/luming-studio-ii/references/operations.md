@@ -72,6 +72,11 @@
 
 ## 独立文档
 
+- 从作品链接分派任务时，直接用 `artifact_context({workUri: "studio://works/document/<文档ID>/<保存版次>"})`。链接已经指定了作品和版次，也可以改用 `{documentId, revision}`。返回的 `tasks` 包含编号、标题、已声明的前置任务和验收摘要。按 `dependsOn` 安排顺序，缺少该字段表示未指定，空数组表示明确无前置。没有任务时按目录中的章节或块 ID 读取。
+- 独立执行者把索引中对应的 `read` 原样传给 `artifact_context`，获取任务正文及其关联依据。大型目录只返回简表时，按 `indexNotice` 指引，用同一文档 ID、版次及任务编号读取。若有新版提示，保持所选版次阅读，切换前重新核对目标与差异。
+- 需要图源时将 `media` 中对应的参数传给 `document_read`，也可用图旁的块 ID 和返回的保存版次。用 `{action: "image", documentId, revision, blockId}` 取单张 PNG 或 JPEG 原图，用 `{action: "svg", documentId, revision, blockId}` 取单张插图的 SVG。目录和任务正文只提供图注与定位信息。
+- 同一会话可传 `{documentId, revision, taskIds: ["T1", "T2"]}`，共用块只返回一次。`taskBlocks` 标明各任务对应的块。需要继续读时，只把自己完整读过的同版正文块通过 `knownBlocks: {documentId, revision, blockIds}` 传入。`skippedBlockIds` 列出本次跳过的块。选区片段、未取得的依据和其他会话读过的内容都不能算作已读。超过单次限制时按同版次分批读取。
+- 创建或替换任务块时，`dependsOn` 只填本文档的其他任务 ID，避免循环依赖。`acceptanceSummary` 可填写简短的验收条件，最多 240 个 UTF-16 单元。用 `relatedBlockIds` 关联执行该任务所需的共同约束、接口、图表和用例。前置关系只说明执行顺序，需要一并阅读的依据要明确关联。
 - 用户附加的选区带有已保存的版次。将附件指定的参数传给 `artifact_context`，直接使用返回的 Markdown。章节用 `sectionId`，任务用 `taskId`，指定块用 `blockIds`。精确文字范围要保留起止块、`startOffset`、`endOffset`，沿用附件给出的 UTF-16 偏移。
 - `@` 作品引用中的文档 ID、工作簿 ID 和保存版次可以分别用于定位两份材料。例如取「异常处理」任务的规则，再取「测试向量」中 V07 和 V08 的预期值。需要核对 SVG 源码时，用 `document_read({action:"svg",documentId,revision,blockId})`。源版读取失败时，报告缺少的依据。
 - 完整撰写新文档用 `document_write` 的 `create`。已有文档的局部修改先用 `document_read` 的 `blocks` 取得目标块，再用 `replace_blocks` 更新这些 ID。写入带上读到的 `expectedRevision` 和命令 ID；版本冲突时重读相应块。只有用户要求替换全篇时才传完整正文调用 `save`。保存后按同一位置回读。

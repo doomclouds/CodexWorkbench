@@ -169,6 +169,31 @@ test('offline HTML contains document navigation and images with no remote depend
   expect(html).not.toMatch(/(?:src="https?:|href="javascript:)/u);
 });
 
+test('saved task prerequisites and acceptance summaries appear in all document exports', async () => {
+  const content = {
+    blocks: [
+      { id: 'T1', kind: 'task', title: '设计协议', markdown: '定义接口。', dependsOn: [] },
+      {
+        id: 'T2',
+        kind: 'task',
+        title: '实现接口',
+        markdown: '实现协议。',
+        dependsOn: ['T1'],
+        acceptanceSummary: '坏帧后继续接收。',
+      },
+    ],
+  } as const;
+
+  for (const format of ['docx', 'html', 'markdown'] as const) {
+    const file = await exportDocument('交接', content, format);
+    const source = format === 'docx' ? unzipSync(file.content)['word/document.xml']! : file.content;
+    const text = strFromU8(source);
+    expect(text).toContain('前置任务：无');
+    expect(text).toContain('前置任务：T1');
+    expect(text).toContain('验收摘要：坏帧后继续接收。');
+  }
+});
+
 test('an embedded screenshot survives each export as the original PNG', async () => {
   const base64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j+VsAAAAASUVORK5CYII=';

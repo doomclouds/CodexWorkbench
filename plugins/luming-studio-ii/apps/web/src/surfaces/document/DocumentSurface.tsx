@@ -102,12 +102,21 @@ function documentBlock(paper: HTMLElement | null, id: string) {
   );
 }
 
-function relatedTo(block: DocumentBlock, removed: string): DocumentBlock {
-  if (block.kind === 'task' && block.relatedBlockIds?.includes(removed)) {
-    return { ...block, relatedBlockIds: block.relatedBlockIds.filter((id) => id !== removed) };
+function removeBlockReferences(block: DocumentBlock, removed: string): DocumentBlock {
+  if (block.kind !== 'task') {
+    return block;
   }
 
-  return block;
+  const { relatedBlockIds, dependsOn } = block;
+  if (!relatedBlockIds?.includes(removed) && !dependsOn?.includes(removed)) {
+    return block;
+  }
+
+  return {
+    ...block,
+    ...(relatedBlockIds && { relatedBlockIds: relatedBlockIds.filter((id) => id !== removed) }),
+    ...(dependsOn && { dependsOn: dependsOn.filter((id) => id !== removed) }),
+  };
 }
 
 function selectedBlocks(
@@ -228,7 +237,7 @@ function DocumentSession({
 
   function handleBlockDelete(id: string) {
     setBlocks((previous) =>
-      previous.filter((item) => item.id !== id).map((item) => relatedTo(item, id)),
+      previous.filter((item) => item.id !== id).map((item) => removeBlockReferences(item, id)),
     );
 
     if (editingBlock === id) {

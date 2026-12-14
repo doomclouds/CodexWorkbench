@@ -104,6 +104,27 @@ function saveFixture(studio: Studio, content: readonly object[] = blocks) {
   });
 }
 
+const tasks = [
+  {
+    kind: 'task',
+    id: 'T1',
+    title: '接收',
+    markdown: '实现接收端。',
+    dependsOn: [],
+    relatedBlockIds: ['first', 'diagram'],
+  },
+  {
+    kind: 'task',
+    id: 'T2',
+    title: '验证',
+    markdown: '运行校验。',
+    dependsOn: ['T1'],
+    acceptanceSummary: '丢弃后可继续接收。',
+    relatedBlockIds: ['first', 'last', 'diagram'],
+  },
+  { kind: 'task', id: 'legacy', title: '旧任务', markdown: hiddenBody },
+];
+
 async function readRange(
   studio: Studio,
   document: DocumentSummary,
@@ -115,6 +136,149 @@ async function readRange(
     ...range,
   });
 }
+
+test('dispatches from a pinned work link and gives a fresh worker only its own context', async () => {
+  const studio = await connect();
+  const worker = await connect();
+  try {
+    const { documentId, revision } = data<DocumentSummary>(
+      await saveFixture(studio, [...blocks, ...tasks]),
+    );
+    const workUri = `studio://works/document/${documentId}/${revision}`;
+    const index = await studio.call('artifact_context', { workUri });
+    const read = { documentId, revision, taskId: 'T2' };
+    const result = data<{ tasks: { read: typeof read }[] }>(index);
+    expect(result.tasks).toMatchObject([
+      { taskId: 'T1', title: '接收', dependsOn: [] },
+      {
+        taskId: 'T2',
+        title: '验证',
+        dependsOn: ['T1'],
+        acceptanceSummary: '丢弃后可继续接收。',
+        read,
+      },
+      { taskId: 'legacy', title: '旧任务' },
+    ]);
+    expect(result.tasks[2]).not.toHaveProperty('dependsOn');
+    expect(markdown(index)).toContain('丢弃后可继续接收');
+    expect(markdown(index)).not.toContain('接收流程');
+    expect(markdown(await readRange(studio, { documentId, revision }, {}))).toContain('接收流程');
+    expect(JSON.stringify(index)).not.toMatch(/<svg|实现接收端|运行校验|只属于超时处理/u);
+    const reply = await worker.call('artifact_context', result.tasks[1]!.read);
+    expect(markdown(reply)).toContain(savedFirst);
+    expect(markdown(reply)).toContain('运行校验');
+    expect(markdown(reply)).toContain('丢弃后可继续接收');
+    expect(JSON.stringify(reply)).not.toMatch(/<svg|实现接收端|只属于超时处理/u);
+    const figure = data<{ media: Record<string, unknown>[] }>(reply).media[0]!;
+    expect(figure).toEqual({ action: 'svg', documentId, revision, blockId: 'diagram' });
+    expect(data(await worker.call('document_read', figure))).toMatchObject({ svg });
+    const edited = data<DocumentSummary>(
+      await studio.call('document_write', {
+        action: 'replace_blocks',
+        commandId: 'change-first-after-index',
+        documentId,
+        expectedRevision: revision,
+        blocks: [{ kind: 'text', id: 'first', markdown: '变更后正文' }],
+      }),
+    );
+    const original = await worker.call('artifact_context', { workUri, taskId: 'T2' });
+    expect(markdown(original)).toContain(savedFirst);
+    expect(markdown(original)).toContain('当前最新');
+    expect(markdown(original)).not.toContain('变更后正文');
+    expect(data(original)).toMatchObject({ revision, headRevision: edited.revision });
+    expect(
+      (await studio.call('artifact_context', { workUri, revision: edited.revision })).isError,
+    ).toBe(true);
+    expect((await studio.call('artifact_context', { workUri, documentId })).isError).toBe(true);
+  } finally {
+    await worker.close();
+    await studio.close();
+  }
+});
+
+test('combines related blocks once in document order and never carries read state across versions', async () => {
+  const studio = await connect();
+  try {
+    const { documentId, revision } = data<DocumentSummary>(
+      await saveFixture(studio, [...blocks, ...tasks]),
+    );
+    const target = { documentId, revision };
+    const taskIds = ['T2', 'T1'];
+    const combined = await readRange(studio, target, { taskIds });
+    expect(data(combined)).toMatchObject({
+      blockIds: ['first', 'last', 'diagram', 'T1', 'T2'],
+      taskBlocks: [
+        { taskId: 'T2', blockIds: ['first', 'last', 'diagram', 'T2'] },
+        { taskId: 'T1', blockIds: ['first', 'diagram', 'T1'] },
+      ],
+    });
+    expect(markdown(combined).split(savedFirst)).toHaveLength(2);
+    expect(markdown(combined).split('接收流程图')).toHaveLength(2);
+    expect(markdown(combined)).toContain('`first`\n\n' + savedFirst);
+    expect(markdown(combined)).toContain('`last`\n\n' + savedLast);
+    const knownBlocks = { ...target, blockIds: ['first', 'diagram', 'T1'] };
+    const partial = await readRange(studio, target, { taskId: 'T2', knownBlocks });
+    expect(data(partial)).toMatchObject({
+      blockIds: ['last', 'T2'],
+      skippedBlockIds: ['first', 'diagram'],
+    });
+    expect(markdown(partial)).not.toContain(savedFirst);
+    expect(markdown(partial)).toContain(savedLast);
+    expect(data(partial)).not.toHaveProperty('media');
+    const complete = await readRange(studio, target, { taskId: 'T1', knownBlocks });
+    expect(data(complete)).toMatchObject({ blockIds: [], skippedBlockIds: knownBlocks.blockIds });
+    expect(markdown(complete)).toContain('已读');
+    expect(markdown(await readRange(studio, target, { taskId: 'T2' }))).toContain(savedFirst);
+    for (const input of [
+      { taskIds, taskId: 'T1' },
+      { taskIds, sectionId: 'checksum' },
+      { taskIds: ['T1', 'T1'] },
+      { taskIds: ['T1', 'first'] },
+      { taskIds: ['missing'] },
+      { knownBlocks },
+      { taskIds, knownBlocks: { ...knownBlocks, revision: '999' } },
+      { taskIds, knownBlocks: { ...knownBlocks, documentId: 'other' } },
+    ]) {
+      const rejected = await readRange(studio, target, input);
+      expect(rejected.structuredContent).toMatchObject({ error: { code: 'INVALID_ARGUMENT' } });
+    }
+  } finally {
+    await studio.close();
+  }
+});
+
+test('keeps a readable legacy outline and section when repeated read parameters would overflow', async () => {
+  const studio = await connect();
+  try {
+    const document = data<DocumentSummary>(
+      await saveFixture(studio, [
+        ...Array.from({ length: 300 }, (_, i) => ({
+          kind: 'task',
+          id: 'T' + i,
+          title: '功能' + i,
+          markdown: hiddenBody,
+        })),
+        { kind: 'heading', id: 'pictures', level: 1, text: '流程示意' },
+        ...Array.from({ length: 320 }, (_, i) => ({
+          kind: 'figure',
+          id: 'F' + i,
+          caption: '图' + i,
+          svg,
+        })),
+      ]),
+    );
+    const index = await readRange(studio, document, {});
+    expect(markdown(index)).toContain('T299');
+    expect(markdown(index)).not.toContain(hiddenBody);
+    expect(JSON.stringify(data(index)).length).toBeLessThan(32768);
+    const section = await readRange(studio, document, { sectionId: 'pictures' });
+    expect(markdown(section)).toContain('F319');
+    expect(markdown(section)).not.toContain('<svg');
+    expect(JSON.stringify(data(section)).length).toBeLessThan(32768);
+  } finally {
+    await studio.close();
+  }
+});
 
 test('returns outline, scoped Markdown, precise Unicode ranges and separately addressable SVG', async () => {
   const studio = await connect();
@@ -299,5 +463,85 @@ test('task Markdown includes the saved workbook rows and reports an unavailable 
     expect(text).not.toContain(hiddenBody);
   } finally {
     await studio.close();
+  }
+});
+
+async function largeDocumentPng() {
+  const { pngImage } = await import('../fixtures/board-image-bytes.js');
+  const comment = Buffer.from('Comment\0' + 'X'.repeat(32 * 1024));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(comment.length);
+  const commentCrc = Buffer.from('1f2d8455', 'hex');
+  return Buffer.concat([
+    pngImage.subarray(0, -12),
+    length,
+    Buffer.from('tEXt'),
+    comment,
+    commentCrc,
+    pngImage.subarray(-12),
+  ]);
+}
+
+test('reads a single saved image outside the raw block budget without duplicating its bytes', async () => {
+  const studio = await connect();
+  const outsider = await connect('document-image-outsider');
+  try {
+    const png = await largeDocumentPng();
+    expect(png.byteLength).toBeGreaterThan(32 * 1024);
+    const image = {
+      kind: 'image',
+      id: 'capture',
+      caption: '接收窗口',
+      mimeType: 'image/png',
+      base64: png.toString('base64'),
+    };
+    const { documentId, revision } = data<DocumentSummary>(
+      await saveFixture(studio, [...blocks, image]),
+    );
+    const target = { documentId, revision };
+    const context = await readRange(studio, target, { blockIds: [image.id] });
+    expect(JSON.stringify(context)).not.toContain(image.base64);
+    const request = data<{ media: Record<string, unknown>[] }>(context).media[0]!;
+    expect(request).toEqual({ ...target, action: 'image', blockId: image.id });
+    const raw = await studio.call('document_read', {
+      ...target,
+      action: 'blocks',
+      blockIds: [image.id],
+    });
+    expect(raw.structuredContent).toMatchObject({ error: { code: 'TOO_LARGE' } });
+    const head = data<DocumentSummary>(
+      await studio.call('document_write', {
+        action: 'replace_blocks',
+        commandId: 'remove-image-after-handoff',
+        documentId,
+        expectedRevision: revision,
+        blocks: [{ id: image.id, kind: 'text', markdown: '新版本已移除截图' }],
+      }),
+    );
+    const result = await studio.call('document_read', request);
+    expect(result.content).toEqual([
+      { type: 'image', mimeType: image.mimeType, data: image.base64 },
+    ]);
+    expect(data(result)).toMatchObject({
+      ...target,
+      headRevision: head.revision,
+      blockId: image.id,
+      caption: image.caption,
+      mimeType: image.mimeType,
+    });
+    expect(JSON.stringify(result.structuredContent)).not.toContain(image.base64);
+    for (const invalid of [
+      { ...request, revision: head.revision },
+      { ...request, blockId: 'diagram' },
+      { ...request, blockIds: [image.id] },
+    ]) {
+      const rejected = await studio.call('document_read', invalid);
+      expect(rejected.structuredContent).toMatchObject({ error: { code: 'INVALID_ARGUMENT' } });
+    }
+    const denied = await outsider.call('document_read', request);
+    expect(denied.isError).toBe(true);
+    expect(JSON.stringify(denied)).not.toContain(image.base64);
+  } finally {
+    await Promise.all([studio.close(), outsider.close()]);
   }
 });

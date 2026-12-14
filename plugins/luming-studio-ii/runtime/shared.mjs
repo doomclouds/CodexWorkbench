@@ -14700,6 +14700,7 @@ var revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u;
 var maxRevision = 18446744073709551615n;
 var encoder = new TextEncoder();
 var maxDocumentImageBytes = 768 * 1024;
+var maxTaskAcceptanceLength = 240;
 var maxDocumentImageBase64 = Math.ceil(maxDocumentImageBytes / 3) * 4;
 function fields(value, label) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -14829,13 +14830,19 @@ function parseImage(id, value) {
   return image;
 }
 function parseTask(id, value) {
-  const relatedBlockIds = value.relatedBlockIds;
+  const { relatedBlockIds, dependsOn, acceptanceSummary } = value;
+  const summary = acceptanceSummary === void 0 ? void 0 : matchingString(acceptanceSummary, "task acceptance summary", /\S/u);
+  if (summary !== void 0 && summary.length > maxTaskAcceptanceLength) {
+    throw new Error(`\u4EFB\u52A1 ${id} \u7684\u9A8C\u6536\u6458\u8981\u4E0D\u80FD\u8D85\u8FC7 ${maxTaskAcceptanceLength} \u4E2A\u5B57\u7B26\u3002`);
+  }
   return {
     id,
     kind: "task",
     title: stringValue(value.title, "task title"),
     markdown: stringValue(value.markdown, "task Markdown"),
-    ...relatedBlockIds === void 0 ? {} : { relatedBlockIds: items(relatedBlockIds, "related blocks").map(identifier) }
+    ...relatedBlockIds === void 0 ? {} : { relatedBlockIds: items(relatedBlockIds, "related blocks").map(identifier) },
+    ...dependsOn === void 0 ? {} : { dependsOn: items(dependsOn, "task prerequisites").map(identifier) },
+    ...summary === void 0 ? {} : { acceptanceSummary: summary }
   };
 }
 function parseBlock(input) {
@@ -14860,13 +14867,63 @@ function parseBlock(input) {
       throw new Error("Invalid document block kind");
   }
 }
+function indexDependents(tasks) {
+  const dependents = /* @__PURE__ */ new Map();
+  for (const task of tasks) {
+    for (const id of task.dependsOn ?? []) {
+      const list = dependents.get(id);
+      if (list) {
+        list.push(task.id);
+      } else {
+        dependents.set(id, [task.id]);
+      }
+    }
+  }
+  return dependents;
+}
+function validateTaskDependencies(tasks) {
+  if (!tasks.some((task) => task.dependsOn?.length)) {
+    return;
+  }
+  const remaining = new Map(tasks.map((task) => [task.id, task.dependsOn?.length ?? 0]));
+  const ready = [];
+  for (const { id, dependsOn } of tasks) {
+    if (!dependsOn?.length) {
+      ready.push(id);
+      continue;
+    }
+    if (dependsOn.includes(id) || new Set(dependsOn).size !== dependsOn.length) {
+      throw new Error(`\u4EFB\u52A1 ${id} \u7684\u524D\u7F6E\u4EFB\u52A1\u4E0D\u80FD\u91CD\u590D\u6216\u5305\u542B\u81EA\u8EAB\u3002`);
+    }
+    for (const prerequisite of dependsOn) {
+      if (!remaining.has(prerequisite)) {
+        throw new Error(`\u4EFB\u52A1 ${id} \u7684\u524D\u7F6E\u4EFB\u52A1 ${prerequisite} \u5FC5\u987B\u662F\u672C\u6587\u6863\u4E2D\u7684\u4EFB\u52A1\u3002`);
+      }
+    }
+  }
+  const dependents = indexDependents(tasks);
+  for (const id of ready) {
+    for (const next of dependents.get(id) ?? []) {
+      const count = remaining.get(next) - 1;
+      remaining.set(next, count);
+      if (count === 0) {
+        ready.push(next);
+      }
+    }
+  }
+  if (ready.length !== tasks.length) {
+    throw new Error("\u524D\u7F6E\u4EFB\u52A1\u4E4B\u95F4\u5B58\u5728\u5FAA\u73AF\u4F9D\u8D56\u3002");
+  }
+}
 function validateBlockLinks(blocks) {
   const blockIds = new Set(blocks.map((block) => block.id));
   if (blockIds.size !== blocks.length) {
     throw new Error("Document block identifiers must be unique");
   }
-  for (const block of blocks) {
-    if (block.kind !== "task" || !block.relatedBlockIds) {
+  const tasks = blocks.filter((block) => block.kind === "task");
+  validateTaskDependencies(tasks);
+  for (const block of tasks) {
+    if (!block.relatedBlockIds) {
       continue;
     }
     const relatedIds = new Set(block.relatedBlockIds);
@@ -15007,6 +15064,17 @@ function markdownReference(reference2) {
     }
   }
 }
+function documentTaskBodyMarkdown(task) {
+  const parts = [];
+  if (task.dependsOn !== void 0) {
+    parts.push("\u524D\u7F6E\u4EFB\u52A1\uFF1A" + (task.dependsOn.map(markdownText).join("\u3001") || "\u65E0"));
+  }
+  if (task.acceptanceSummary !== void 0) {
+    parts.push("\u9A8C\u6536\u6458\u8981\uFF1A" + markdownText(task.acceptanceSummary));
+  }
+  parts.push(task.markdown);
+  return parts.join("\n\n");
+}
 function blockMarkdown(block, options) {
   switch (block.kind) {
     case "heading":
@@ -15028,7 +15096,7 @@ function blockMarkdown(block, options) {
     case "task":
       return `**${markdownText(block.id)} ${markdownText(block.title)}**
 
-${block.markdown.trimEnd()}`.trimEnd();
+${documentTaskBodyMarkdown(block)}`.trimEnd();
   }
 }
 function documentMarkdown(blocks, options = {}) {
@@ -15398,6 +15466,7 @@ export {
   selectDocumentBlocks,
   selectDocumentTaskBlocks,
   documentOutline,
+  documentTaskBodyMarkdown,
   documentMarkdown,
   CatalogCommandReceiptSchema,
   BoardSortOrder,

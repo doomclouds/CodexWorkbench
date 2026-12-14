@@ -6,6 +6,7 @@ import {
   observe,
   openOfflineHtml,
   openWorkbenchMcpHost,
+  readControlPresentation,
   readDocumentCover,
   readDocumentContextFeedback,
   readDocumentWorkDownload,
@@ -235,7 +236,12 @@ test("[WB-DOCUMENT-03] 气泡选中文字按版次回读 Markdown，并将指令
   await observe(info, "document-context-draft-and-markdown", { attached, result });
   await attachTask(page, studio, host, draft, work, info);
   await attachAcrossBlocks(page, studio, host, draft, work, info);
-  await button(frame, "查看来源").click();
+  const reference = button(frame, "查看来源");
+  await button(frame, "附加到 Codex").hover();
+  await reference.scrollIntoViewIfNeeded();
+  await expect(reference).toBeInViewport();
+  await captureSourceButton(page, info, reference, "document-workbook-reference-panel");
+  await reference.click();
   const savedCells = frame.getByRole("table", { name: "保存版单元格", exact: true });
   await expect(savedCells.getByRole("cell", { name: "BAD-CRC", exact: true })).toBeVisible();
   await expect(savedCells.getByRole("cell", { name: "VALID", exact: true })).toBeVisible();
@@ -632,3 +638,135 @@ test("[WB-DOCUMENT-08] 作品库封面显示保存内容并随文档更新", asy
   await expect(recycleCard).toContainText(changedHeading);
   await screenshot(page, info, "document-cover-recycle");
 });
+
+async function captureSourceButton(page, info, trigger, scene) {
+  await screenshot(page, info, scene);
+  const paint = await readControlPresentation(trigger, { textContrast: true });
+  await observe(info, scene, paint);
+  expect.soft(paint.contrast, scene).toBeGreaterThanOrEqual(4.5);
+}
+
+for (const colorScheme of ["dark", "light"]) {
+  test(
+    "[WB-DOCUMENT-09] 白板分区引用在白纸上可读，键盘可预览并返回 · " + colorScheme,
+    async ({ page, studio }, info) => {
+      const source = await studio.seedDocumentBoardSource();
+      const label = "接收端校验流程";
+      await studio.seedDocumentWork({
+        title,
+        blocks: [
+          { id: "checks", kind: "heading", level: 1, text: "校验失败处理" },
+          { id: "rule", kind: "text", markdown: rule },
+          { id: "flow", kind: "reference", label, source },
+        ],
+      });
+      await page.emulateMedia({ colorScheme });
+      await page.goto(studio.url);
+      await button(page, "打开文档：" + title).click();
+      await expect(page.getByRole("main")).toHaveAttribute("data-document-theme", colorScheme);
+      const trigger = button(page, "查看来源");
+      await expect(trigger).toBeInViewport();
+      const scene = "document-board-reference-" + colorScheme;
+      await outline(page).hover();
+      await captureSourceButton(page, info, trigger, scene);
+      await trigger.hover();
+      await captureSourceButton(page, info, trigger, scene + "-hover");
+      await outline(page).hover();
+      await trigger.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(trigger).toBeFocused();
+      await captureSourceButton(page, info, trigger, scene + "-focus");
+      await expect(trigger).toHaveCSS("outline-style", "solid");
+      await expect(trigger).toHaveCSS("outline-width", "2px");
+      await page.keyboard.press("Enter");
+      const preview = page.getByRole("dialog", { name: label, exact: true });
+      await expect(preview).toContainText("保存版 r" + source.revision);
+      await expect(preview).toContainText("接收端设计白板");
+      const image = preview.getByRole("img", { name: "报文校验分区", exact: true });
+      await expect.poll(() => imageLoaded(image)).toBe(true);
+      await screenshot(page, info, scene + "-preview");
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await expect(trigger).toBeFocused();
+    },
+  );
+
+  test(
+    "[WB-DOCUMENT-10] 编辑任务前置和验收摘要，重新打开后按任务读取 · " + colorScheme,
+    async ({ page, studio }, info) => {
+      const work = await studio.seedDocumentWork({
+        title,
+        blocks: [
+          { id: "scope", kind: "heading", level: 1, text: "接收端实施任务" },
+          { id: "rule", kind: "text", markdown: rule },
+          {
+            id: "T-06",
+            kind: "task",
+            title: "定义校验接口",
+            markdown: "返回校验结果和下一帧位置。",
+            relatedBlockIds: ["rule"],
+          },
+          {
+            id: "T-07",
+            kind: "task",
+            title: taskTitle,
+            markdown: "根据校验结果继续解析。",
+            relatedBlockIds: ["rule"],
+          },
+        ],
+      });
+      await page.emulateMedia({ colorScheme });
+      await page.goto(studio.url);
+      await button(page, "打开文档：" + title).click();
+      await expect(page.getByRole("main")).toHaveAttribute("data-document-theme", colorScheme);
+      const task = page.getByRole("region", { name: "T-07", exact: true });
+      await expect(task.getByRole("textbox", { name: "任务标题" })).toHaveValue(taskTitle);
+      const scene = "document-task-handoff-" + colorScheme;
+      await screenshot(page, info, scene + "-editor");
+      const summary = task.getByRole("textbox", { name: "验收摘要", exact: true });
+      await expect(summary).toBeEmpty();
+      const acceptance = "连续输入坏帧和有效帧，只输出有效帧。";
+      await task.getByText(/^前置任务/u).click();
+      const dependency = task.getByRole("checkbox", { name: "T-06 定义校验接口" });
+      await expect(dependency).toBeVisible();
+      await dependency.check();
+      await summary.fill(acceptance);
+      await summary.press("Tab");
+      await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+      await button(page, "返回工作台").click();
+      await button(page, "打开文档：" + title).click();
+      await expect(summary).toHaveValue(acceptance);
+      await task.getByText(/^前置任务/u).click();
+      await expect(dependency).toBeChecked();
+      await screenshot(page, info, scene + "-saved");
+      const prerequisite = page.getByRole("region", { name: "T-06", exact: true });
+      await prerequisite.getByText(/^前置任务/u).click();
+      await expect(
+        prerequisite.getByRole("checkbox", { name: "T-07 " + taskTitle }),
+      ).toBeDisabled();
+      const { documentId } = work;
+      const index = await studio.readDocumentContext({ documentId });
+      await observe(info, scene + "-index", index);
+      expect(exactMarkdown(index)).toContain(acceptance);
+      const { tasks, revision } = index.structuredContent.data;
+      expect(tasks).toMatchObject([
+        { taskId: "T-06", title: "定义校验接口" },
+        {
+          taskId: "T-07",
+          dependsOn: ["T-06"],
+          acceptanceSummary: acceptance,
+          read: { documentId, revision, taskId: "T-07" },
+        },
+      ]);
+      expect(tasks[0]).not.toHaveProperty("dependsOn");
+      expect(tasks[0]).not.toHaveProperty("acceptanceSummary");
+      const context = await studio.readDocumentContext(tasks[1].read);
+      const markdown = exactMarkdown(context);
+      expect(markdown).toContain("T-06");
+      expect(markdown).toContain(acceptance);
+      expect(markdown).toContain(rule);
+      expect(markdown).not.toContain("返回校验结果和下一帧位置。");
+      await observe(info, scene + "-context", context);
+    },
+  );
+}

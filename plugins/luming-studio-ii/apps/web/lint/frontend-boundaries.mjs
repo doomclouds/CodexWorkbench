@@ -158,6 +158,10 @@ const surfaceDataValues = new Map([
   [workbookSave, ['replaceFromNativeWorkbook']],
   [workbookEditor, ['readNativeCellValue', 'renameFormulaSheetReferences']],
   [resolve(documentSurface, 'DocumentInsert.tsx'), ['parseDocumentContent']],
+  [
+    resolve(documentSurface, 'DocumentBlocks.tsx'),
+    ['documentTaskDependents', 'maxTaskAcceptanceLength'],
+  ],
 ]);
 const catalogIdentityValues = new Set([
   'catalogWorkId',

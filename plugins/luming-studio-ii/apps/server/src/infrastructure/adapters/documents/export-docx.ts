@@ -1,6 +1,7 @@
 import {
   decodeDocumentImage,
   documentMarkdown,
+  documentTaskBodyMarkdown,
   type DocumentBlock,
 } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import {
@@ -339,7 +340,7 @@ async function wordBlock(block: DocumentBlock, definitions: Numbering[]): Promis
 
   if (block.kind === 'task') {
     const content = markdownWords(
-      tokenizeExportMarkdown(block.markdown),
+      tokenizeExportMarkdown(documentTaskBodyMarkdown(block)),
       definitions,
       0,
       taskBodyStyle,

@@ -1,6 +1,11 @@
 import { Link2, Trash2 } from 'lucide-react';
-import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react';
-import type { DocumentBlock, ReadDocumentSource } from '../../data/documents/index.js';
+import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  documentTaskDependents,
+  maxTaskAcceptanceLength,
+  type DocumentBlock,
+  type ReadDocumentSource,
+} from '../../data/documents/index.js';
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentReferencePreview } from './DocumentReferencePreview.js';
 
@@ -211,6 +216,64 @@ function ReferenceBlock({
   );
 }
 
+function TaskPrerequisites({
+  block,
+  blocks,
+  onChange,
+}: Pick<BlockProps, 'blocks' | 'onChange'> & { readonly block: Task }) {
+  const [expanded, setExpanded] = useState(false);
+  const dependents = expanded ? documentTaskDependents(blocks, block.id) : undefined;
+  const { dependsOn, ...withoutPrerequisites } = block;
+  const selected = dependsOn ?? [];
+
+  function changePrerequisite(id: string, checked: boolean) {
+    const next = checked ? [...selected, id] : selected.filter((item) => item !== id);
+    onChange({ ...block, dependsOn: next });
+  }
+
+  return (
+    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary>前置任务 · {dependsOn ? dependsOn.join('、') || '无' : '未指定'}</summary>
+      {expanded && (
+        <div className="document-block__prerequisites">
+          <label>
+            <input
+              type="checkbox"
+              checked={dependsOn?.length === 0}
+              disabled={selected.length > 0}
+              onChange={(event) =>
+                onChange(
+                  event.currentTarget.checked ? { ...block, dependsOn: [] } : withoutPrerequisites,
+                )
+              }
+            />
+            无前置任务
+          </label>
+          {blocks.map((item) => {
+            if (item.kind !== 'task' || item.id === block.id) {
+              return null;
+            }
+
+            const disabled = dependents?.has(item.id);
+            return (
+              <label key={item.id}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(item.id)}
+                  disabled={disabled}
+                  onChange={(event) => changePrerequisite(item.id, event.currentTarget.checked)}
+                />
+                {blockLabel(item)}
+                {disabled && '（已依赖本任务）'}
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </details>
+  );
+}
+
 function TaskBlock({
   block,
   blocks,
@@ -225,6 +288,8 @@ function TaskBlock({
       : related.filter((reference) => reference !== id);
     onChange({ ...block, relatedBlockIds });
   }
+
+  const { acceptanceSummary, ...withoutAcceptance } = block;
 
   return (
     <section className="document-block__task" aria-label={block.id}>
@@ -243,6 +308,30 @@ function TaskBlock({
         )}
       </div>
       {children}
+      {editable ? (
+        <>
+          <TaskPrerequisites block={block} blocks={blocks} onChange={onChange} />
+          <label className="document-block__acceptance">
+            验收摘要
+            <textarea
+              aria-label="验收摘要"
+              rows={1}
+              placeholder={`可选，最多 ${maxTaskAcceptanceLength} 字`}
+              value={acceptanceSummary ?? ''}
+              maxLength={maxTaskAcceptanceLength}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                onChange(value.trim() ? { ...block, acceptanceSummary: value } : withoutAcceptance);
+              }}
+            />
+          </label>
+        </>
+      ) : (
+        <>
+          {block.dependsOn && <p>前置任务 · {block.dependsOn.join('、') || '无'}</p>}
+          {acceptanceSummary && <p>验收摘要 · {acceptanceSummary}</p>}
+        </>
+      )}
       {editable && (
         <details>
           <summary>关联设计依据</summary>
@@ -323,22 +412,22 @@ function BlockContent({
     case 'text':
     case 'task': {
       const editor = (
-        <Suspense fallback={block.markdown}>
-          <MarkdownEditor
-            markdown={block.markdown}
-            editable={editable}
-            label={block.kind === 'text' ? '正文内容' : '任务说明与验收'}
-            onChange={(markdown) => onChange({ ...block, markdown })}
-            onFormatting={onFormatting}
-          />
-        </Suspense>
+        <MarkdownEditor
+          markdown={block.markdown}
+          editable={editable}
+          label={block.kind === 'text' ? '正文内容' : '任务说明与验收'}
+          onChange={(markdown) => onChange({ ...block, markdown })}
+          onFormatting={onFormatting}
+        />
       );
 
       if (block.kind === 'task') {
         return (
-          <TaskBlock block={block} blocks={blocks} editable={editable} onChange={onChange}>
-            {selecting ? <p>{block.markdown}</p> : editor}
-          </TaskBlock>
+          <Suspense fallback={<p>{block.title}</p>}>
+            <TaskBlock block={block} blocks={blocks} editable={editable} onChange={onChange}>
+              {selecting ? <p>{block.markdown}</p> : editor}
+            </TaskBlock>
+          </Suspense>
         );
       }
 
@@ -347,7 +436,7 @@ function BlockContent({
           {block.markdown}
         </div>
       ) : (
-        editor
+        <Suspense fallback={block.markdown}>{editor}</Suspense>
       );
     }
   }

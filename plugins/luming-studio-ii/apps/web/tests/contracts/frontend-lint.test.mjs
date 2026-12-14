@@ -42,6 +42,7 @@ const workbookNative = 'src/data/workbooks/native.ts';
 const workbookProtocol = '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 const workbookData = 'src/data/workbooks/protocol.ts';
 const documentSurface = 'src/surfaces/document/DocumentSurface.tsx';
+const documentBlocks = 'src/surfaces/document/DocumentBlocks.tsx';
 const documentMarkdownEditor = 'src/surfaces/document/DocumentMarkdownEditor.tsx';
 const documentProtocol = '@codexworkbench/luming-studio-ii-contracts/documents/service';
 const downloadData = 'src/data/html-pages/download.ts';
@@ -129,6 +130,10 @@ const accepted = [
   [
     'src/surfaces/document/DocumentInsert.tsx',
     "import { parseDocumentContent } from '../../data/documents/index.js';",
+  ],
+  [
+    documentBlocks,
+    "import { documentTaskDependents, maxTaskAcceptanceLength } from '../../data/documents/index.js';",
   ],
   [documentMarkdownEditor, "import { useCreateBlockNote } from '@blocknote/react';"],
   [
@@ -491,6 +496,20 @@ const rejected = [
     'keeps private document data out of the document surface',
     documentSurface,
     "import type { DocumentService } from '../../data/documents/protocol.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'keeps the document service factory out of task controls',
+    documentBlocks,
+    "import { documentTaskDependents, createDocumentService } from '../../data/documents/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'keeps the task helpers specific to document blocks',
+    documentSurface,
+    "import { documentTaskDependents } from '../../data/documents/index.js';",
     boundary,
     'dependency',
   ],

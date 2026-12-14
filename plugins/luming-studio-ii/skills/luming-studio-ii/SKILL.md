@@ -41,7 +41,8 @@ description: 在鹿鸣 Studio II 查找、创建或整理作品，读写白板�
 - 了解、总结或核对白板时，可从 `artifact_context({ boardId, include: ["overview", "text"], pageSize: 12 })` 开始。按任务限到白板、分区、对象或区域，再选需要的内容。`pageSize` 可省略（默认 8），或传 1–12 的整数。返回 `nextCursor` 时，沿用白板、范围和 `include`，把该值传给 `cursor`。收到备注附件时，沿用附件的 `sourceRef` 和冻结版次。[上下文读取指引](references/context-reading.md)
 - 读取单个 SVG 的原始源码用 `artifact_read({ boardId, mode: "source", elementId: objectId })`，也可用同值别名 `regionId`。读取一批对象的元数据与正文用 `artifact_read({ boardId, mode: "objects", ids: [objectId] })`。修改前读取实际目标和当前版本，再按授权范围提交。[精确读取指引](references/agent-reading.md)
 - 用工作簿回答问题、核对数据或整理任务材料时，先用 `artifact_context({workbookId, sheetId, address})` 读取相关保存版的单元格值。只知道关键词时，用 `workbook_read` 的 `find` 定位。需要逐格核对公式、格式或图表时，用 `workbook_read` 的 `range`。用户只要求获取信息时，按只读任务处理。[工作簿操作](references/operations.md#表格工作簿)
-- 收到文档选区附件时，沿用附件里的读取条件，向 `artifact_context` 传入 `documentId`、`revision` 和选区，直接读取 Markdown。已知章节用 `sectionId`，已知任务用 `taskId`；仅知道作品时，先看目录再定位。[文档读取与修改](references/operations.md#独立文档)
+- 收到 Studio 文档链接并需要分工时，先用 `artifact_context({workUri})` 读指定版次的任务索引。已有文档 ID 和版次也可直接传 `documentId`、`revision`。把每项任务的 `read` 参数交给对应执行者，让它自行调用一次 `artifact_context` 获取所需正文和共同约束。前置任务未声明时先核对依赖。仅需目录时读到这里即可。
+- 已知任务用 `taskId`，同一执行者处理多项任务用 `taskIds` 合并读取。已知章节用 `sectionId`。收到文档选区时沿用附件里的版次和范围直接读取 Markdown。需要原图或修改原始块时再用 `document_read`。[文档读取与修改](references/operations.md#独立文档)
 - 读取 HTML 原型用 `html_page_read`。
 - 用户要把画布对象附到对话时，从白板的备注入口选定目标并写备注，再将该条备注附加到对话草稿。用户确认后发送。来宾提交的待附加请求由房主处理。
 

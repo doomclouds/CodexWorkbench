@@ -2,12 +2,34 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
+import { createBoardFixtures } from "./board-fixtures.mjs";
 
 const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const maxFixturePartBytes = 4 * 1024 * 1024;
 
 export function createDocumentWorkFixtures(runtime) {
   return {
+    async seedDocumentBoardSource() {
+      const boards = createBoardFixtures(runtime.edition, runtime);
+      const regionId = "receiver";
+      const board = await boards.seedBasicBoard({
+        title: "接收端设计白板",
+        objects: [
+          {
+            kind: "section",
+            id: regionId,
+            label: "报文校验分区",
+            x: 50,
+            y: 50,
+            width: 380,
+            height: 190,
+          },
+          { kind: "shape", id: "crc", label: "校验报文", x: 110, y: 110, width: 240, height: 80 },
+        ],
+      });
+      const { revision } = await boards.readBoard(board);
+      return { kind: "whiteboard", boardId: board.id, regionId, revision: String(revision) };
+    },
     seedDocumentWork: (work) =>
       runtime.callTool("document_write", { ...work, action: "create", commandId: randomUUID() }),
     readDocumentContext: (selection) => runtime.callRawTool("artifact_context", selection),

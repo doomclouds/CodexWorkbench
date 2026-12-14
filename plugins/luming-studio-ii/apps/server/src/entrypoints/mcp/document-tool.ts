@@ -20,7 +20,14 @@ import {
 } from './artifact-tool-input.js';
 import { hostReference } from './catalog/project.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
-import { type ModelRequest, operationTool, type ModelToolOptions } from './model-tool.js';
+import {
+  type ModelRequest,
+  modelTool,
+  type ModelToolOptions,
+  operationTool,
+  parseOperation,
+  success,
+} from './model-tool.js';
 
 const methods = DocumentService.method;
 const inputBlock = z.looseObject({ id: artifactIdentifier });
@@ -36,6 +43,7 @@ const readOperations = z.discriminatedUnion('action', [
   action('versions', versions),
   action('blocks', { ...target, blockIds: blockIdsInput }),
   action('svg', { ...target, blockId: artifactIdentifier }),
+  action('image', { ...target, blockId: artifactIdentifier }),
 ]);
 const readSchema = z.strictObject({
   action: actionNames(readOperations),
@@ -141,7 +149,7 @@ function getBlocks(content: DocumentContent, blockIds: readonly string[]) {
   }
 }
 
-async function readDocument(input: ReadInput, client: ModelRequest) {
+async function readDocument(input: Exclude<ReadInput, { action: 'image' }>, client: ModelRequest) {
   if (input.action === 'versions') {
     const { revisions, nextBeforeRevision } = await client.rpc(methods.listDocumentRevisions, {
       documentId: input.documentId,
@@ -176,6 +184,20 @@ async function readDocument(input: ReadInput, client: ModelRequest) {
   const outline = documentOutline(content.blocks);
   const blockIndex = content.blocks.map(({ id, kind }) => ({ id, kind }));
   return { ...entry, outline, blockIndex };
+}
+
+async function readImage(input: Extract<ReadInput, { action: 'image' }>, client: ModelRequest) {
+  const { metadata: entry, content } = await readDocumentSnapshot(input, client);
+  const [image] = getBlocks(content, [input.blockId]);
+  if (image?.kind !== 'image') {
+    throw invalidArgument('请提供 PNG 或 JPEG 图片块的 ID。');
+  }
+
+  const { id, caption, mimeType, base64 } = image;
+  return {
+    content: [{ type: 'image' as const, mimeType, data: base64 }],
+    structuredContent: { ok: true, data: { ...entry, blockId: id, caption, mimeType } },
+  };
 }
 
 function inputContent(blocks: unknown) {
@@ -241,34 +263,38 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
     {
       title: '定位或精读文档',
       description:
-        'info 查看章节和正文块 ID，versions 查看保存版次，blocks 按 blockIds 返回原始块，svg 读取单张图。任务上下文的 Markdown 使用 artifact_context。',
+        '分派任务、阅读正文先用 artifact_context。精读原始块或修改前用 blocks 传 blockIds。用 blockId 指定单张图，svg 取插图源码，image 取 PNG 或 JPEG 原图。info 查看章节和正文块 ID，versions 查看保存版次。',
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    operationTool(
-      options,
-      readOperations,
-      '请按文档读取方式提供 ID、保存版次或正文块。',
-      async (request, client) => {
-        const data = await readDocument(request, client);
-        const structuredContent = { ok: true, data };
-        if (
-          request.action !== 'svg' &&
-          encoder.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes
-        ) {
-          throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
-        }
+    modelTool(options, async (input, client) => {
+      const request = parseOperation(
+        readOperations,
+        input,
+        '请按文档读取方式提供 ID、保存版次或正文块。',
+      );
 
-        return data;
-      },
-    ),
+      if (request.action === 'image') {
+        return readImage(request, client);
+      }
+
+      const result = success(await readDocument(request, client));
+      if (
+        request.action !== 'svg' &&
+        encoder.encode(JSON.stringify(result.structuredContent)).byteLength > maximumToolBytes
+      ) {
+        throw tooLarge('文档返回内容超过单次读取限制，请减少正文块数量。');
+      }
+
+      return result;
+    }),
   );
   server.registerTool(
     'document_write',
     {
       title: '创建或保存文档',
       description:
-        'create 创建文档，replace_blocks 按现有 ID 替换指定正文块，save 用 blocks 保存整份正文。更新需要 expectedRevision，重试沿用 commandId。用 document_read 查看原始块。',
+        'create 创建文档，replace_blocks 按现有 ID 替换指定正文块，save 用 blocks 保存整份正文。任务块可用 dependsOn 标明本文档的前置任务 ID，空数组表示无前置，acceptanceSummary 填验收摘要。relatedBlockIds 关联所需依据。更新需要 expectedRevision，重试沿用 commandId。用 document_read 查看原始块。',
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },

@@ -35,6 +35,7 @@ import {
   type ContextScope,
 } from './artifact-context-scope.js';
 import { readWorkbookContext } from './workbook-tool-context.js';
+import { parseWorkUri } from './catalog/work-reference.js';
 import {
   documentContextSchema,
   hasDocumentSelection,
@@ -602,12 +603,21 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
     {
       title: '读取作品任务上下文',
       description:
-        '获取任务所需的保存内容。传 documentId 返回 Markdown 目录；按 blockIds、sectionId、taskId 或 startBlockId 和 endBlockId 读取选区 Markdown。可附 startOffset、endOffset 选择块内原文。传 workbookId 可读取精简元信息和 CSV 数据；可用 sheetId、address、revision 缩小范围。白板传 boardId 或备注 sourceRef，按需加 scope、include。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
+        '文档链接传 workUri 取任务索引，无任务时取目录。也可传 documentId、revision 查看章节和任务。将 tasks 中的 read 交给独立执行者。已知任务传 taskId，同一会话用 taskIds 合并去重。按 sectionId、blockIds 或 startBlockId 和 endBlockId 读 Markdown，可附 startOffset、endOffset。按需将 media 中的参数传给 document_read。工作簿传链接或 workbookId，可用 sheetId、address、revision 缩小 CSV 范围。白板传 boardId 或备注 sourceRef，按需加 scope、include。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
       inputSchema: artifactContextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
-    modelTool(options, async (input, client) => {
+    modelTool(options, async ({ workUri, ...target }, client) => {
+      const hasExplicitTarget = [target.documentId, target.workbookId, target.revision].some(
+        (value) => value !== undefined,
+      );
+
+      if (workUri !== undefined && hasExplicitTarget) {
+        throw invalidArgument('作品链接已包含作品 ID 和版次，请勿重复指定。');
+      }
+
+      const input = workUri === undefined ? target : { ...target, ...parseWorkUri(workUri) };
       if (input.documentId !== undefined) {
         const request = parseOperation(
           documentContextSchema,
@@ -615,7 +625,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
           '文档上下文只接受 documentId、revision 和文档选区参数。',
         );
 
-        return readDocumentContext(request, client);
+        return readDocumentContext(request, client, workUri !== undefined);
       }
       if (hasDocumentSelection(input)) {
         throw invalidArgument('读取正文块、章节或任务时请提供 documentId。');
