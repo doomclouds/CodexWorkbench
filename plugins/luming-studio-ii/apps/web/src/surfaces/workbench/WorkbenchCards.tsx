@@ -1,5 +1,5 @@
 import { catalogWorkLabels, catalogWorkSummary } from '../../data/catalog/index.js';
-import { useId, useState, type DragEvent, type ReactNode } from 'react';
+import { memo, useId, useState, type DragEvent, type ReactNode } from 'react';
 import {
   Copy,
   FileCode2,
@@ -231,34 +231,39 @@ function WorkbookPreview({ preview }: { readonly preview: CatalogWorkbookSummary
   );
 }
 
-function WorkPreview({
-  work,
-  renderThumbnail,
-  renderHtmlThumbnail,
-}: Pick<WorkCardProps, 'work' | 'renderThumbnail' | 'renderHtmlThumbnail'>) {
-  if (work.kind === 'board') {
-    return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
-  }
-  if (work.kind === 'workbook') {
-    return <WorkbookPreview preview={work.workbook.preview} />;
-  }
-  if (work.kind === 'document') {
+const WorkPreview = memo(
+  ({
+    work,
+    renderThumbnail,
+    renderHtmlThumbnail,
+  }: Pick<WorkCardProps, 'work' | 'renderThumbnail' | 'renderHtmlThumbnail'>) => {
+    if (work.kind === 'board') {
+      return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
+    }
+    if (work.kind === 'workbook') {
+      return <WorkbookPreview preview={work.workbook.preview} />;
+    }
+    if (work.kind === 'document') {
+      return (
+        <div className="studio-workbench-preview" aria-hidden="true">
+          <DocumentCover
+            title={work.documentEntry.title}
+            lines={work.documentEntry.preview?.lines}
+          />
+        </div>
+      );
+    }
+
     return (
-      <div className="studio-workbench-preview" aria-hidden="true">
-        <DocumentCover title={work.documentEntry.title} lines={work.documentEntry.preview?.lines} />
+      <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
+        <FileCode2 size={36} strokeWidth={1.4} />
+        {work.page.canManage &&
+          work.page.headRevision !== undefined &&
+          renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
       </div>
     );
-  }
-
-  return (
-    <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
-      <FileCode2 size={36} strokeWidth={1.4} />
-      {work.page.canManage &&
-        work.page.headRevision !== undefined &&
-        renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
-    </div>
-  );
-}
+  },
+);
 
 function TagPills({
   tags,
@@ -351,7 +356,14 @@ export function WorkCard(props: WorkCardProps) {
         onDragEnd={drag?.onEnd}
         onClick={props.onOpen}
       >
-        {layout === 'grid' && <WorkPreview key={attempt} {...props} />}
+        {layout === 'grid' && (
+          <WorkPreview
+            key={attempt}
+            work={work}
+            renderThumbnail={props.renderThumbnail}
+            renderHtmlThumbnail={renderHtmlThumbnail}
+          />
+        )}
         <div className="studio-workbench-card-details">
           <span className="studio-workbench-card-icon">
             <Icon size={19} />

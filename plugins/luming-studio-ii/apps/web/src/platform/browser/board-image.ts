@@ -218,7 +218,7 @@ function loadImageDimensions(url: string, signal?: AbortSignal): Promise<ImageDi
       signal?.removeEventListener('abort', cancel);
       image.onload = null;
       image.onerror = null;
-      image.removeAttribute('src');
+      image.src = '';
     }
 
     function cancel() {

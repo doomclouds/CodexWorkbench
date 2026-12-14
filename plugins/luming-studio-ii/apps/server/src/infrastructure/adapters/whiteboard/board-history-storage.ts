@@ -13,7 +13,12 @@ import {
   retainBackupAgent,
   retainBackupGuest,
 } from './board-backup-metadata.js';
-import { detachRetiredObjects, retiredKinds } from './retired-objects.js';
+import {
+  detachRetiredObjects,
+  detachRetiredReferences,
+  isRetiredObject,
+  retiredKinds,
+} from './retired-objects.js';
 import { decodeSceneObject } from './board-object-storage.js';
 import { decodePayloadRow, storedText, storedVersion } from './stored-values.js';
 
@@ -102,7 +107,6 @@ const readVersionColumns = `
   saved_at_millis, source_revision, changed_object_count
 `;
 const requestedObjects = 'requested AS (SELECT DISTINCT value AS object_id FROM json_each(?3))';
-const requestedOnly = 'AND object_id IN (SELECT object_id FROM requested)';
 
 export function initializeBoardHistory(connection: SqliteConnection): void {
   connection.exec(boardHistorySchema);
@@ -445,23 +449,41 @@ const historyPayloadSelection = `
   )
 `;
 
-function historyScene(objectIds?: readonly string[]) {
-  const request = objectIds === undefined ? '' : `${requestedObjects},`;
-  const scope = objectIds === undefined ? '' : requestedOnly;
+function historyScene(scope: 'all' | 'selected') {
+  const firstChange =
+    scope === 'all'
+      ? `
+    first_change AS (
+      SELECT object_id, MIN(change_revision) AS change_revision
+      FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2
+      GROUP BY object_id
+    )`
+      : `
+    ${requestedObjects}, first_change AS MATERIALIZED (
+      SELECT target.object_id, (
+        SELECT MIN(change_revision) FROM board_history_objects
+        WHERE board_id = ?1 AND object_id = target.object_id AND change_revision > ?2
+      ) AS change_revision
+      FROM requested AS target
+    )`;
+  const unchanged =
+    scope === 'all'
+      ? `
+    FROM board_objects AS o
+    WHERE board_id = ?1 AND o.object_id NOT IN (SELECT object_id FROM first_change)`
+      : `
+    FROM first_change AS change
+    CROSS JOIN board_objects AS o ON o.board_id = ?1 AND o.object_id = change.object_id
+    WHERE change.change_revision IS NULL`;
 
   return `
-    WITH ${request} first_change AS (
-      SELECT object_id, MIN(change_revision) AS change_revision
-      FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2 ${scope}
-      GROUP BY object_id
-    ), history_scene AS (
+    WITH ${firstChange}, history_scene AS (
       SELECT o.object_id, ${objectProjection('o')}
-      FROM board_objects AS o
-      WHERE board_id = ?1 ${scope} AND o.object_id NOT IN (SELECT object_id FROM first_change)
+      ${unchanged}
       UNION ALL
       SELECT h.object_id, ${objectProjection('h')}
       FROM first_change AS change
-      JOIN board_history_objects AS h ON h.board_id = ?1 AND h.object_id = change.object_id
+      CROSS JOIN board_history_objects AS h ON h.board_id = ?1 AND h.object_id = change.object_id
         AND h.change_revision = change.change_revision
       WHERE h.kind IS NOT NULL
     )
@@ -476,14 +498,29 @@ export function readRetiredVersionIds(
   connection: SqliteConnection,
   boardId: string,
   revision: bigint,
-  objectIds?: readonly string[],
+  objectIds: readonly string[],
 ) {
   const query = connection.prepare(
-    `${historyScene(objectIds)} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds}`,
+    `${historyScene('selected')} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds}`,
   );
-  const rows = query.all(boardId, revision, ...selectionParameters(objectIds));
+  const rows = query.all(boardId, revision, JSON.stringify(objectIds));
 
   return new Set(rows.map(({ object_id }) => String(object_id)));
+}
+
+function versionSceneQuery(connection: SqliteConnection, scope: 'all' | 'selected') {
+  const query = connection.prepare(`
+    ${historyScene(scope)}
+    SELECT geometry.*, ${payloadValue('payload_version')} AS payload_version
+    FROM history_scene AS geometry
+    LEFT JOIN object_payloads AS p INDEXED BY object_payloads_versions
+      ON p.board_id = ?1 AND p.object_id = geometry.object_id
+    ${payloadHistoryJoin('geometry')}
+    ORDER BY geometry.layer_index, geometry.object_id
+  `);
+  query.setReadBigInts(true);
+
+  return query;
 }
 
 export function readVersionObjects(
@@ -492,22 +529,93 @@ export function readVersionObjects(
   revision: bigint,
   objectIds?: readonly string[],
 ): readonly BoardObject[] {
-  const query = connection.prepare(`
-    ${historyScene(objectIds)}
-    SELECT geometry.*, ${payloadValue('payload_version')} AS payload_version
-    FROM history_scene AS geometry
-    LEFT JOIN object_payloads AS p INDEXED BY object_payloads_versions
-      ON p.board_id = ?1 AND p.object_id = geometry.object_id
-    ${payloadHistoryJoin('geometry')}
-    WHERE geometry.kind NOT IN ${retiredKinds}
-    ORDER BY geometry.layer_index, geometry.object_id
-  `);
-  query.setReadBigInts(true);
+  const query = versionSceneQuery(connection, objectIds === undefined ? 'all' : 'selected');
   const rows = query.all(boardId, revision, ...selectionParameters(objectIds));
+  const objects: BoardObject[] = [];
+  const retired = new Set<string>();
+  for (const row of rows) {
+    if (isRetiredObject({ kind: storedText(row.kind, 'kind') })) {
+      retired.add(storedText(row.object_id, 'object_id'));
+    } else {
+      objects.push(decodeSceneObject(row));
+    }
+  }
 
-  return detachRetiredObjects(rows.map(decodeSceneObject), () =>
-    readRetiredVersionIds(connection, boardId, revision),
-  );
+  return objectIds === undefined
+    ? detachRetiredObjects(objects, retired)
+    : detachRetiredReferences(objects, (ids) =>
+        readRetiredVersionIds(connection, boardId, revision, ids),
+      );
+}
+
+interface RankedObject {
+  readonly rank: bigint | null;
+  readonly object: BoardObject;
+}
+
+function layerOrder(left: RankedObject, right: RankedObject) {
+  if (left.rank !== right.rank) {
+    return left.rank === null || (right.rank !== null && left.rank < right.rank) ? -1 : 1;
+  }
+  if (left.object.objectId === right.object.objectId) {
+    return 0;
+  }
+
+  return left.object.objectId < right.object.objectId ? -1 : 1;
+}
+
+export function createBackupSceneReader(connection: SqliteConnection, boardId: string) {
+  const changes = connection.prepare(`
+    SELECT object_id FROM board_history_objects
+    WHERE board_id = ?1 AND change_revision > ?2 AND change_revision <= ?3
+    UNION
+    SELECT object_id FROM board_history_payloads
+    WHERE board_id = ?1 AND change_revision > ?2 AND change_revision <= ?3
+  `);
+  const selected = versionSceneQuery(connection, 'selected');
+  const objects = new Map<string, RankedObject>();
+  const retired = new Set<string>();
+  let previous: bigint | undefined;
+
+  return (revision: bigint) => {
+    const ids =
+      previous === undefined || revision < previous
+        ? undefined
+        : changes
+            .all(boardId, previous, revision)
+            .map((row) => storedText(row.object_id, 'object_id'));
+
+    if (ids === undefined) {
+      objects.clear();
+      retired.clear();
+    } else {
+      for (const id of ids) {
+        objects.delete(id);
+        retired.delete(id);
+      }
+    }
+    const rows =
+      ids === undefined
+        ? versionSceneQuery(connection, 'all').all(boardId, revision)
+        : selected.all(boardId, revision, JSON.stringify(ids));
+
+    for (const row of rows) {
+      const id = storedText(row.object_id, 'object_id');
+      if (isRetiredObject({ kind: storedText(row.kind, 'kind') })) {
+        retired.add(id);
+        continue;
+      }
+      const rank = row.layer_index;
+      if (rank !== null && typeof rank !== 'bigint') {
+        throw new Error('Invalid stored object layer rank.');
+      }
+
+      objects.set(id, { rank, object: decodeSceneObject(row) });
+    }
+    previous = revision;
+    const ordered = [...objects.values()].sort(layerOrder).map(({ object }) => object);
+    return detachRetiredObjects(ordered, retired);
+  };
 }
 
 function payloadSelection(boardId: string, objectIds: readonly string[], revision?: bigint) {

@@ -1,7 +1,7 @@
 import type { BoardObject } from '../domain/index.js';
 import { canTranslate, sectionContains } from '../domain/index.js';
 import type { WhiteboardWriter } from '../ports/index.js';
-import { byObjectId, objectIds } from './object-index.js';
+import { byObjectId, byRelationId, objectIds } from './object-index.js';
 
 type MoveReader = Pick<
   WhiteboardWriter,
@@ -27,23 +27,6 @@ function ancestorsLocked(object: BoardObject, getObject: (id: string) => BoardOb
   }
 
   return false;
-}
-
-function collectObjects(
-  initial: readonly BoardObject[],
-  getRelated: (object: BoardObject) => readonly BoardObject[],
-  isLocked: (object: BoardObject) => boolean,
-): readonly BoardObject[] {
-  const pending = byObjectId(initial);
-  for (const object of pending.values()) {
-    for (const candidate of getRelated(object)) {
-      if (!pending.has(candidate.objectId) && !isLocked(candidate)) {
-        pending.set(candidate.objectId, candidate);
-      }
-    }
-  }
-
-  return [...pending.values()].filter(canTranslate);
 }
 
 export function createMoveScope(
@@ -73,14 +56,18 @@ export function createMoveScope(
     return cachedObjects.get(id);
   }
 
-  function groupMembers(groupId?: string) {
-    if (groupId === undefined || visitedGroups.has(groupId)) {
-      return [];
+  function groupMembers(objects: readonly BoardObject[]) {
+    const groups: string[] = [];
+    for (const { groupId } of objects) {
+      if (groupId !== undefined && !visitedGroups.has(groupId)) {
+        visitedGroups.add(groupId);
+        groups.push(groupId);
+      }
     }
 
-    visitedGroups.add(groupId);
-
-    return remember(writer.listGroupObjects(boardId, groupId));
+    return groups.length
+      ? byRelationId(remember(writer.listGroupObjects(boardId, groups)), 'groupId')
+      : undefined;
   }
 
   function sectionMembers(object: BoardObject) {
@@ -93,10 +80,38 @@ export function createMoveScope(
     return scene.filter((member) => sectionContains(object.geometry, member.geometry));
   }
 
-  function getRelated(object: BoardObject) {
-    const children = remember(writer.listChildObjects(boardId, object.objectId));
+  function requiredObjects(initial: readonly BoardObject[]) {
+    const pending = byObjectId(initial);
+    function include(candidates: readonly BoardObject[], next: BoardObject[]) {
+      for (const candidate of candidates) {
+        if (!pending.has(candidate.objectId) && !isLocked(candidate)) {
+          pending.set(candidate.objectId, candidate);
+          next.push(candidate);
+        }
+      }
+    }
 
-    return [...children, ...groupMembers(object.groupId), ...sectionMembers(object)];
+    let batch = initial;
+    while (batch.length) {
+      const children = byRelationId(
+        remember(writer.listChildObjects(boardId, objectIds(batch))),
+        'parentId',
+      );
+      const groups = groupMembers(batch);
+      const next: BoardObject[] = [];
+      for (const object of batch) {
+        const { objectId, groupId } = object;
+        include(children.get(objectId) ?? [], next);
+        if (groups && groupId !== undefined) {
+          include(groups.get(groupId) ?? [], next);
+          groups.delete(groupId);
+        }
+        include(sectionMembers(object), next);
+      }
+      batch = next;
+    }
+
+    return [...pending.values()].filter(canTranslate);
   }
 
   function isLocked(object: BoardObject) {
@@ -106,6 +121,6 @@ export function createMoveScope(
   return {
     targets: new Map(ids.map((id) => [id, getObject(id)])),
     isLocked,
-    requiredObjects: (objects) => collectObjects(objects, getRelated, isLocked),
+    requiredObjects,
   };
 }

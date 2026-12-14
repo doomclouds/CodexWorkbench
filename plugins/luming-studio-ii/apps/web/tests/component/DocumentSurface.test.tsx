@@ -104,6 +104,47 @@ test('the outline remembers its active section and collapsed branches when reope
   }
 });
 
+test('scrolling tracks the last heading above the reading edge and focus selects its own section', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    const service = {
+      ...serviceStub(),
+      get: async () => ({ ...initial, blocks: initial.blocks.slice(0, 4) }),
+    };
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'command'}
+          onBack={() => undefined}
+          service={service}
+        />,
+      ),
+    );
+    const sheet = host.querySelector('article')!.parentElement!;
+    const headings = Array.from(sheet.querySelectorAll<HTMLElement>('h1, h2, h3'));
+    const active = () => host.querySelector('nav [aria-current="location"]')?.textContent;
+    function scrollTo(offset: number) {
+      headings.forEach((heading, index) => {
+        heading.getBoundingClientRect = () => new DOMRect(0, index * 100 - offset, 100, 20);
+      });
+      act(() => {
+        sheet.dispatchEvent(new Event('scroll'));
+      });
+    }
+    scrollTo(152);
+    expect(active()).toBe('校验失败之后');
+    scrollTo(252);
+    expect(active()).toBe('超时处理');
+    scrollTo(151);
+    expect(active()).toBe('异常处理');
+    act(() => headings[0]!.querySelector('input')!.focus());
+    expect(active()).toBe('接收流程');
+  } finally {
+    dispose();
+  }
+});
+
 test('the bubble anchors a draft to the exact chosen heading substring', async () => {
   const { host, render, dispose } = createControlFixture();
   const attachments: DocumentContextDraft[] = [];
@@ -253,10 +294,18 @@ test('a task saves prerequisites separately from its design references and shows
   function summary() {
     return task('T2').querySelector<HTMLTextAreaElement>('textarea[aria-label="验收摘要"]')!;
   }
-  function expand(id: string) {
-    const details = task(id).querySelector<HTMLDetailsElement>('details')!;
+  function expand(id: string, label = '前置任务') {
+    const trigger = Array.from(task(id).querySelectorAll('summary')).find((item) =>
+      item.textContent?.startsWith(label),
+    )!;
+    act(() => trigger.click());
+  }
+  function closeReferences() {
+    const details = Array.from(task('T2').querySelectorAll('details')).find(
+      (item) => item.querySelector('summary')?.textContent === '关联设计依据',
+    )!;
     act(() => {
-      details.open = true;
+      details.open = false;
       details.dispatchEvent(new Event('toggle'));
     });
   }
@@ -266,6 +315,7 @@ test('a task saves prerequisites separately from its design references and shows
     await act(async () => vi.dynamicImportSettled());
     expect(task('T2').textContent).toContain('未指定');
     expect(task('T2').querySelector('[aria-label="任务说明与验收"]')).not.toBeNull();
+    expect(Object.hasOwn(window, 'ProseMirror')).toBe(false);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     expand('T1');
     expand('T2');
@@ -273,7 +323,16 @@ test('a task saves prerequisites separately from its design references and shows
     expect(option('T2', 'T3 联调')?.disabled).toBe(true);
     act(() => option('T2', 'T1 接口')!.click());
     expect(option('T1', 'T3 联调')?.disabled).toBe(true);
+    expect(option('T2', '范围')).toBeUndefined();
+    expand('T2', '关联设计依据');
+    expect(option('T1', '范围')).toBeUndefined();
     act(() => option('T2', '范围')!.click());
+    closeReferences();
+    expect(option('T2', '范围')).toBeUndefined();
+    expand('T2', '关联设计依据');
+    expect(option('T2', '范围')?.checked).toBe(true);
+    setInput(host.querySelector<HTMLInputElement>('[aria-label="标题内容"]')!, '验收范围');
+    expect(option('T2', '验收范围')?.checked).toBe(true);
     expect(summary().maxLength).toBe(240);
     setInput(summary(), '重复写入仅保留一条记录。');
     await act(async () => vi.advanceTimersByTimeAsync(650));
@@ -290,6 +349,8 @@ test('a task saves prerequisites separately from its design references and shows
     await act(async () => render(surface));
     expand('T2');
     expect(option('T2', 'T1 接口')?.checked).toBe(true);
+    expand('T2', '关联设计依据');
+    expect(option('T2', '验收范围')?.checked).toBe(true);
     expect(summary().value).toBe('重复写入仅保留一条记录。');
     const trigger = click(host, '附加到 Codex');
     expect(summary()).toBeNull();
@@ -315,6 +376,64 @@ test('a task saves prerequisites separately from its design references and shows
     await act(async () => vi.advanceTimersByTimeAsync(650));
     expect(saved.blocks[1]).not.toHaveProperty('dependsOn');
     expect(saved.blocks[1]).not.toHaveProperty('acceptanceSummary');
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});
+
+test('editing a table preserves other row edits across header and size changes', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const table = {
+    id: 'table',
+    kind: 'table' as const,
+    headers: ['用例'],
+    rows: [['甲'], ['乙']],
+  };
+  let saved: DocumentSnapshot = { ...initial, blocks: [table] };
+  const service = {
+    ...serviceStub(async (input) => {
+      saved = { ...saved, blocks: input.blocks };
+      return saved;
+    }),
+    get: async () => saved,
+  };
+  function cell(name: string) {
+    return host.querySelector<HTMLInputElement>('input[aria-label="' + name + '"]')!;
+  }
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={saved.documentId}
+          createCommandId={() => 'edit-table'}
+          onBack={() => undefined}
+          service={service}
+        />,
+      ),
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const second = cell('第 2 行第 1 列');
+    setInput(cell('第 1 行第 1 列'), '甲一');
+    setInput(cell('第 1 列标题'), '验收用例');
+    expect(cell('第 2 行第 1 列')).toBe(second);
+    setInput(second, '乙二');
+    click(host, '添加列');
+    setInput(cell('第 2 行第 2 列'), '通过');
+    click(host, '添加行');
+    setInput(cell('第 1 行第 2 列'), '待定');
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(saved.blocks).toEqual([
+      {
+        ...table,
+        headers: ['验收用例', ''],
+        rows: [
+          ['甲一', '待定'],
+          ['乙二', '通过'],
+          ['', ''],
+        ],
+      },
+    ]);
   } finally {
     dispose();
     vi.useRealTimers();

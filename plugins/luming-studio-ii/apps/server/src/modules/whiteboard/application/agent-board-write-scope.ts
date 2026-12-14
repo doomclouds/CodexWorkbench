@@ -186,7 +186,7 @@ function ownsChangedReferences(
     !groupId ||
     before?.groupId === groupId ||
     reader
-      .listGroupObjects(boardId, groupId)
+      .listGroupObjects(boardId, [groupId])
       .every((object) => ownsObject(scope, changed.get(object.objectId) ?? object))
   );
 }

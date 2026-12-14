@@ -70,6 +70,51 @@ function menuItems(host: HTMLElement) {
   return [...host.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim());
 }
 
+it('retains stable previews while updating card actions and a replacement preview renderer', async () => {
+  const fixture = createControlFixture();
+  const catalog: BoardCatalogService = {
+    listBoards: async () => ({ boards: [{ ...board, previewRevision: 1n }] }),
+    createBoard: unexpected,
+    getReceipt: unexpected,
+  };
+  const rendered: string[] = [];
+  const opened: string[] = [];
+  function preview(name: string) {
+    return () => {
+      rendered.push(name);
+      return <span>{name}</span>;
+    };
+  }
+  function render(action: string, renderer: ReturnType<typeof preview>) {
+    return act(async () =>
+      fixture.render(
+        <WorkbenchSurface
+          catalog={catalog}
+          creation={creation}
+          createCommandId={() => 'workbench-previews'}
+          preferences={{ ...preferences, layout: 'grid' }}
+          onOpenBoard={(id) => opened.push(action + id)}
+          renderThumbnail={renderer}
+        />,
+      ),
+    );
+  }
+
+  try {
+    const original = preview('first');
+    await render('initial-', original);
+    await render('updated-', original);
+    await click(fixture.host, '打开白板：工作白板');
+    expect(opened).toEqual(['updated-' + board.boardId]);
+    expect(rendered).toEqual(['first']);
+    await render('updated-', preview('second'));
+    expect(rendered).toEqual(['first', 'second']);
+    expect(fixture.host.textContent).toContain('second');
+  } finally {
+    fixture.dispose();
+  }
+});
+
 it.each(['grid', 'list'] as const)(
   'shows direct works when browsing folders in %s layout',
   async (layout) => {

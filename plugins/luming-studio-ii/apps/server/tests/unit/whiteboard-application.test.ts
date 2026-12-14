@@ -157,6 +157,50 @@ describe('Whiteboard queries', () => {
 });
 
 describe('Move objects', () => {
+  it('reads each group once in a batch while preserving the requested order', () => {
+    const repository = new TestWhiteboardRepository([
+      object('a', { groupId: 'left' }),
+      object('b', { groupId: 'left' }),
+      object('c', { groupId: 'right' }),
+      object('d', { groupId: 'right' }),
+    ]);
+    const board = createWhiteboardApplication(repository);
+    const { outcome } = board.moveObjects(editor, move('d', 'a'));
+    expect(outcome).toMatchObject({
+      kind: 'conflict',
+      reason: 'targetsChanged',
+      currentObjects: ['d', 'a', 'c', 'b'].map((objectId) => ({ objectId })),
+    });
+    expect(repository.groupQueries).toEqual([['right', 'left']]);
+  });
+
+  it('looks up children in batches and preserves breadth-first conflict order across parents', () => {
+    const repository = new TestWhiteboardRepository([
+      object('left'),
+      object('right'),
+      object('left-child', { parentId: 'left' }),
+      object('left-locked', { parentId: 'left', locked: true }),
+      object('right-child', { parentId: 'right' }),
+      object('nested', { parentId: 'right-child' }),
+    ]);
+    const board = createWhiteboardApplication(repository);
+    const { outcome } = board.moveObjects(editor, move('right', 'left'));
+    expect(outcome).toMatchObject({
+      kind: 'conflict',
+      reason: 'targetsChanged',
+      currentObjects: ['right', 'left', 'right-child', 'left-child', 'nested'].map((objectId) => ({
+        objectId,
+      })),
+    });
+    expect(repository.childQueries).toEqual([
+      ['right', 'left'],
+      ['right-child', 'left-child'],
+      ['nested'],
+    ]);
+    expect(repository.geometryWrites).toEqual([]);
+    expect(repository.sceneReads).toBe(0);
+  });
+
   it('writes geometry and one receipt, replays reordered targets, and rejects command ID reuse', () => {
     const repository = new TestWhiteboardRepository([
       object('one', { payloadVersion: 50n }),

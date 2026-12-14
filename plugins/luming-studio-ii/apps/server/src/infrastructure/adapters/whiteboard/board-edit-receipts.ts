@@ -12,7 +12,7 @@ import {
   readPayloads,
 } from './board-history-storage.js';
 import { decodeReceiptObject } from './board-object-storage.js';
-import { detachRetiredObjects, isRetiredObject } from './retired-objects.js';
+import { detachRetiredReferences, isRetiredObject } from './retired-objects.js';
 import {
   decodeJson,
   decodePayloadRow,
@@ -147,8 +147,8 @@ function readStoredReceipt(
     .filter((object) => !isRetiredObject(object));
 
   const signature = storedText(row.signature, 'signature');
-  const objects = detachRetiredObjects(restoredObjects, () =>
-    readRetiredVersionIds(connection, boardId, boardRevision),
+  const objects = detachRetiredReferences(restoredObjects, (ids) =>
+    readRetiredVersionIds(connection, boardId, boardRevision, ids),
   );
 
   return { signature, value, outcome: { kind: 'applied' as const, boardRevision, objects } };

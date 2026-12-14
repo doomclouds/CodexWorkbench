@@ -100,6 +100,7 @@ export interface StudioAppProps extends BoardServices {
   readonly preferences: StudioPreferences;
   readonly createCommandId: () => string;
   readonly onViewContext?: BoardPageProps['onViewContext'];
+  readonly releaseBoardAssets?: () => void;
   readonly archiveImport?: ArchiveImportService;
   readonly downloadExport?: RequestWorkDownload;
   readonly downloadObjectFile?: BoardPageProps['downloadObjectFile'];
@@ -223,6 +224,7 @@ export function StudioApp(props: StudioAppProps) {
     attachHtmlDraft,
     attachWorkbookContext,
     navigation,
+    releaseBoardAssets,
     preferences,
     createCommandId,
     archiveImport,
@@ -241,6 +243,11 @@ export function StudioApp(props: StudioAppProps) {
     guestEntry: guest?.readEntry(),
   }));
   const { location, guestEntry } = route;
+  const activeBoardId = location.kind === 'whiteboard' ? location.boardId : undefined;
+  useEffect(
+    () => (activeBoardId ? releaseBoardAssets : undefined),
+    [activeBoardId, releaseBoardAssets],
+  );
   const [layout, setLayout] = useState(preferences.layout);
   const [resolvedTheme, setTheme] = useState(preferences.resolvedTheme);
   const [searchExpanded, setSearchExpanded] = useState(false);

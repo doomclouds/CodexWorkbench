@@ -225,6 +225,11 @@ function readThumbnail({ thumbnail }: GetBoardThumbnailResponse, expectedRevisio
     throw new Error('目录缩略图的格式或大小无效。');
   }
 
+  const native = content as Uint8Array & { toBase64?: () => string };
+  if (native.toBase64) {
+    return 'data:' + thumbnailMime + ';base64,' + native.toBase64();
+  }
+
   let binary = '';
   for (let offset = 0; offset < content.length; offset += base64ChunkSize) {
     const chunk = content.subarray(offset, offset + base64ChunkSize);

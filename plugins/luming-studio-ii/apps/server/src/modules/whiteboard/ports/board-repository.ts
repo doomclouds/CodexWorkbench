@@ -41,8 +41,8 @@ export interface WhiteboardReader {
 }
 
 export interface WhiteboardWriter extends WhiteboardReader {
-  listGroupObjects(boardId: string, groupId: string): readonly BoardObject[];
-  listChildObjects(boardId: string, parentId: string): readonly BoardObject[];
+  listGroupObjects(boardId: string, groupIds: readonly string[]): readonly BoardObject[];
+  listChildObjects(boardId: string, parentIds: readonly string[]): readonly BoardObject[];
   listRelatedConnectors?(boardId: string, objectIds: readonly string[]): readonly BoardObject[];
   saveGeometry(boardId: string, objects: readonly BoardObject[]): void;
   advanceBoardRevision(boardId: string, commit?: BoardVersionCommit): bigint;
@@ -55,6 +55,7 @@ export interface WhiteboardRepository {
 }
 
 export interface BoardEditReader extends WhiteboardReader {
+  createBackupSceneReader(boardId: string): (revision: bigint) => readonly BoardObject[];
   getBackupMetadata?(boardId: string, actorId: string): BoardBackupMetadata | undefined;
   getBackupDetails?(boardId: string): BoardBackupDetails;
   getBackupAsset?(

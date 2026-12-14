@@ -32,12 +32,14 @@ function fileName(job: SvgPreviewJob, edge: number) {
 export function createSvgPreviewCache(options: SvgPreviewCacheOptions) {
   const files = createSvgPreviewFiles(options.directory);
   const renderer = createSvgPreviewRenderer(options.worker, options.onError);
+  type RenderedImages = Awaited<ReturnType<typeof renderer.render>>;
   const pending = new Map<string, SvgPreviewJob>();
   const boards = new Set<string>();
   const completed = new Set<string>();
   let active: string | undefined;
   let draining: Promise<void> | undefined;
   let closed = false;
+  let previous: { source: string; images: RenderedImages } | undefined;
 
   function forgetOldest(set: Set<string>, limit: number) {
     if (set.size > limit) {
@@ -99,7 +101,7 @@ export function createSvgPreviewCache(options: SvgPreviewCacheOptions) {
       return false;
     }
 
-    const images = await renderer.render(source);
+    const images = previous?.source === source ? previous.images : await renderer.render(source);
     const current = () => !closed && options.current(job);
     let count = 0;
     for (const { edge, png } of images) {
@@ -109,7 +111,10 @@ export function createSvgPreviewCache(options: SvgPreviewCacheOptions) {
       }
     }
 
-    return count === options.edges.length;
+    const complete = count === options.edges.length;
+    previous = complete ? { source, images } : undefined;
+
+    return complete;
   }
 
   async function drain() {
@@ -145,6 +150,7 @@ export function createSvgPreviewCache(options: SvgPreviewCacheOptions) {
       .then(drain)
       .catch(options.onError)
       .finally(() => {
+        previous = undefined;
         draining = undefined;
         if (pending.size || boards.size) {
           schedule();

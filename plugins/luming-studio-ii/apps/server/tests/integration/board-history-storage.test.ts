@@ -34,6 +34,23 @@ function withHistoryStorage(
   }
 }
 
+test('decodes independent records for a full scene and targeted reads without losing optional fields', () => {
+  withHistoryStorage(({ repository }) => {
+    repository.read((reader) => {
+      const scene = reader.listObjects(mainBoardId);
+      const selected = reader.getObjects(mainBoardId, [lockedId, documentId, shapeId]);
+      expect(selected).toEqual(scene);
+      expect(scene).toMatchObject([
+        { objectId: shapeId, payloadVersion: undefined, locked: false },
+        { objectId: documentId, payloadVersion: documentPayloadVersion },
+        { objectId: lockedId, payloadVersion: undefined, locked: true },
+      ]);
+      expect(scene[0]?.geometry).not.toBe(scene[1]?.geometry);
+      expect(scene).toEqual(reader.listVersionObjects(mainBoardId, 0n));
+    });
+  });
+});
+
 test('reconstructs independent scene and payload histories with tombstones and exact clocks', () => {
   withHistoryStorage(({ repository, counts }) => {
     const editedTitle = '设计文档 🧭';
@@ -96,6 +113,10 @@ test('reconstructs independent scene and payload histories with tombstones and e
       expect(reader.listVersions(secondBoardId)).toEqual([]);
 
       const before = reader.listVersionObjects(mainBoardId, 0n);
+      const readBackupScene = reader.createBackupSceneReader(mainBoardId);
+      for (const revision of [0n, 1n, 2n]) {
+        expect(readBackupScene(revision)).toEqual(reader.listVersionObjects(mainBoardId, revision));
+      }
       expect(before.map(({ objectId }) => objectId)).toEqual([shapeId, documentId, lockedId]);
       expect(before[1]?.payloadVersion).toBe(documentPayloadVersion);
       expect(reader.listVersionObjects(mainBoardId, 1n, [documentId, addedId, documentId])).toEqual(
@@ -135,6 +156,57 @@ test('reconstructs independent scene and payload histories with tombstones and e
       expect(reader.payloadByteSize(mainBoardId, ids)).toBe(bytes.edited);
     });
     expect(counts(mainBoardId)).toMatchObject({ versions: 3, objects: 2, payloads: 3 });
+  });
+});
+
+test('keeps backup layers and hidden legacy references consistent across sparse version reads', () => {
+  withHistoryStorage(({ repository }) => {
+    repository.write((writer) => {
+      const [shape] = writer.getObjects(mainBoardId, [shapeId]);
+      assert.ok(shape);
+      const legacyId = 'retired-target';
+      const linked = { ...shape, parentId: legacyId, groupId: legacyId, geometryVersion: 1n };
+      const legacy = { ...shape, objectId: legacyId, kind: 'html' };
+      const start = writer.getBoard(mainBoardId);
+      assert.ok(start);
+      writer.applyBoardChanges(
+        start,
+        { kind: 'changes', objects: [linked, legacy] },
+        geometryCommit,
+      );
+      const grouped = writer.getBoard(mainBoardId);
+      assert.ok(grouped);
+      writer.applyBoardChanges(
+        grouped,
+        { kind: 'changes', order: [lockedId, shapeId, documentId] },
+        geometryCommit,
+      );
+      const reordered = writer.getBoard(mainBoardId);
+      assert.ok(reordered);
+      writer.applyBoardChanges(
+        reordered,
+        { kind: 'changes', removedObjectIds: [legacyId] },
+        geometryCommit,
+      );
+    });
+    repository.read((reader) => {
+      const read = reader.createBackupSceneReader(mainBoardId);
+      const skipped = reader.createBackupSceneReader(mainBoardId);
+      const baseline = read(0n);
+      expect(skipped(0n)).toEqual(baseline);
+      expect(read(1n)[0]).toMatchObject({
+        objectId: shapeId,
+        parentId: undefined,
+        groupId: undefined,
+      });
+      expect(reader.listVersionObjects(mainBoardId, 1n, [shapeId])[0]?.parentId).toBeUndefined();
+      expect(read(2n).map(({ objectId }) => objectId)).toEqual([lockedId, shapeId, documentId]);
+      const current = reader.listVersionObjects(mainBoardId, 3n);
+      expect(current[1]?.parentId).toBe('retired-target');
+      expect(read(3n)).toEqual(current);
+      expect(skipped(3n)).toEqual(current);
+      expect(baseline).toEqual(reader.listVersionObjects(mainBoardId, 0n));
+    });
   });
 });
 

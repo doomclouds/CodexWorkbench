@@ -98,6 +98,55 @@ async function createWork(scope, name, template) {
   await expect(scope.getByRole("textbox", { name: "文档名称", exact: true })).toHaveValue(name);
 }
 
+test("[WB-DOCUMENT-11] 两段正文分别撤销和重做，重开后仍保留各自的编辑", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "修订计划";
+  const first = "核对设计范围";
+  const second = "提交验收记录";
+  await studio.seedDocumentWork({
+    title: name,
+    blocks: [
+      { id: "scope", kind: "text", markdown: first },
+      { id: "delivery", kind: "text", markdown: second },
+    ],
+  });
+  await page.goto(studio.url);
+  const card = button(page, "打开文档：" + name);
+  await card.click();
+  const paper = page.getByRole("article", { name: "文档正文", exact: true });
+  const paragraph = (value) => paper.getByText(value, { exact: true });
+  async function append(original, suffix) {
+    await paragraph(original).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(suffix);
+    await expect(paragraph(original + suffix)).toBeVisible();
+  }
+
+  const revisedFirst = first + "与边界";
+  const revisedSecond = second + "与截图";
+  await append(first, "与边界");
+  await append(second, "与截图");
+  await button(page, "撤销正文编辑").click();
+  await expect(paragraph(second)).toBeVisible();
+  await expect(paragraph(revisedFirst)).toBeVisible();
+  await button(page, "重做正文编辑").click();
+  await expect(paragraph(revisedSecond)).toBeVisible();
+  await paragraph(revisedFirst).click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(paragraph(first)).toBeVisible();
+  await expect(paragraph(revisedSecond)).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(paragraph(revisedFirst)).toBeVisible();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await button(page, "返回工作台").click();
+  await card.click();
+  await expect(paragraph(revisedFirst)).toBeVisible();
+  await expect(paragraph(revisedSecond)).toBeVisible();
+  await screenshot(page, info, "independent-undo-reopened");
+});
+
 test("[WB-DOCUMENT-01] 从新建作品创建独立文档并从目录重开", async ({ page, studio }, info) => {
   await page.goto(studio.url);
   const name = "接收端联调记录";
@@ -726,12 +775,29 @@ for (const colorScheme of ["dark", "light"]) {
       const summary = task.getByRole("textbox", { name: "验收摘要", exact: true });
       await expect(summary).toBeEmpty();
       const acceptance = "连续输入坏帧和有效帧，只输出有效帧。";
-      await task.getByText(/^前置任务/u).click();
+      await task.getByText(/^前置任务/u).press("Space");
+      await page.keyboard.press("Tab");
+      await expect(task.getByRole("checkbox", { name: "无前置任务" })).toBeFocused();
       const dependency = task.getByRole("checkbox", { name: "T-06 定义校验接口" });
       await expect(dependency).toBeVisible();
       await dependency.check();
       await summary.fill(acceptance);
       await summary.press("Tab");
+      const references = task.getByText("关联设计依据", { exact: true });
+      const scope = task.getByRole("checkbox", { name: "接收端实施任务" });
+      await expect(references).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(scope).toBeFocused();
+      await expect(task.getByRole("checkbox", { name: rule })).toBeChecked();
+      await expect(dependency).toBeChecked();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Space");
+      await expect(scope).toBeHidden();
+      await references.click();
+      await expect(scope).toBeVisible();
+      await references.click();
+      await expect(scope).toBeHidden();
       await expect(page.getByText("已保存", { exact: true })).toBeVisible();
       await button(page, "返回工作台").click();
       await button(page, "打开文档：" + title).click();

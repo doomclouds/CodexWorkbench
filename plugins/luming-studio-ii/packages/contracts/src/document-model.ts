@@ -217,7 +217,10 @@ export function decodeDocumentImage(image: DocumentImage) {
   if (binary.length > maxDocumentImageBytes || btoa(binary) !== image.base64) {
     throw new Error('Invalid or oversized document image');
   }
-  const data = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const data = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    data[index] = binary.charCodeAt(index);
+  }
   const raster = inspectRasterImage(data);
   if (raster?.mimeType !== image.mimeType || !raster.size) {
     throw new Error('Invalid PNG or JPEG document image');

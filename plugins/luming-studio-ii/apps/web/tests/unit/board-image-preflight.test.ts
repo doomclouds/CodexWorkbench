@@ -1,6 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import { prepareBoardImage, readDocumentImageFile } from '../../src/platform/browser/index.js';
+import {
+  prepareBoardImage,
+  prepareSvgPreview,
+  readDocumentImageFile,
+} from '../../src/platform/browser/index.js';
 
 function pngHeader(width: number, height: number, chunk: number): File {
   const bytes = new Uint8Array(45);
@@ -14,6 +18,44 @@ function pngHeader(width: number, height: number, chunk: number): File {
 
   return new File([bytes], 'image.png', { type: 'image/png' });
 }
+
+it('clears the detached preview decoder before revoking its URL without removing the src attribute', async () => {
+  const decoder = new Image();
+  Object.defineProperties(decoder, {
+    decode: { value: async () => undefined },
+    naturalWidth: { value: 32 },
+    naturalHeight: { value: 20 },
+  });
+  const source = 'blob:https://studio.test/preview';
+  const revoked = vi.fn((url: string) => ({ url, src: decoder.getAttribute('src') }));
+  function createDecoder() {
+    return decoder;
+  }
+
+  vi.stubGlobal('Image', createDecoder);
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL() {
+        return source;
+      }
+      static revokeObjectURL(url: string) {
+        revoked(url);
+      }
+    },
+  );
+
+  try {
+    const bytes = new Uint8Array(await pngHeader(32, 20, 0x49444154).arrayBuffer());
+    const asset = await prepareSvgPreview(bytes, new AbortController().signal);
+    expect(decoder.src).toBe(source);
+    expect(asset).toMatchObject({ url: source, width: 32, height: 20 });
+    asset.release();
+    expect(revoked).toHaveReturnedWith({ url: source, src: '' });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 it('rejects an oversized selected file before reading its image data', async () => {
   const content = new Uint8Array(20 * 1024 * 1024 + 1);

@@ -34931,6 +34931,7 @@ function createTransfers(allocateId, createFile) {
       for (; ; ) {
         signal.throwIfAborted();
         const { done, value } = await reader.read();
+        signal.throwIfAborted();
         if (done) {
           break;
         }
@@ -35361,7 +35362,7 @@ function createStudioMcpServer(options) {
         {
           uri: appUri,
           mimeType: appMimeType,
-          text: options.html,
+          text: typeof options.html === "string" ? options.html : options.html.toString("utf8"),
           _meta: {
             ui: {
               permissions: { clipboardWrite: {} },
@@ -35898,7 +35899,7 @@ async function loadMcpRuntime(input) {
     );
   }
   return {
-    html: html.toString("utf8"),
+    html,
     pluginVersion,
     openPanelSession,
     closePanelSession,

@@ -238,6 +238,7 @@ export function createTransfers(allocateId: () => string, createFile: () => Prom
       for (;;) {
         signal.throwIfAborted();
         const { done, value } = await reader.read();
+        signal.throwIfAborted();
         if (done) {
           break;
         }

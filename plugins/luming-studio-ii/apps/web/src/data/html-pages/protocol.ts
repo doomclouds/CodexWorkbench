@@ -13,7 +13,7 @@ import type {
   HtmlPageService,
   HtmlPageSnapshot,
 } from './contracts.js';
-import { createHtmlPageDownload, type ReadHtmlPageAsset } from './download.js';
+import { createHtmlPageDownload, encodeAsset, type ReadHtmlPageAsset } from './download.js';
 
 function readEntry(entry: WireSnapshot['entry']): HtmlPageEntry {
   if (!entry?.pageId || entry.entryVersion === undefined || entry.updatedAtMillis === undefined) {
@@ -95,12 +95,7 @@ export function createHtmlPageService(
         return undefined;
       }
 
-      let binary = '';
-      for (let offset = 0; offset < png.length; offset += 8192) {
-        binary += String.fromCharCode(...png.subarray(offset, offset + 8192));
-      }
-
-      return 'data:image/png;base64,' + btoa(binary);
+      return 'data:image/png;base64,' + encodeAsset(png);
     },
     async create({ tagIds, ...input }, signal) {
       const { page } = await request(

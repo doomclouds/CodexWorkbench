@@ -166,7 +166,7 @@ test('recognizes pasted image data and omits the binaries from Markdown context'
   assert.deepEqual(content.blocks, [screenshot]);
   const { data, width, height } = decodeDocumentImage(screenshot);
   assert.deepEqual([width, height], [2, 3]);
-  assert.equal(data[0], 0x89);
+  assert.equal(Buffer.from(data).toString('base64'), screenshot.base64);
   assert.equal(documentMarkdown(content.blocks), '失败状态 · 图片 `screenshot`');
   assert.match(
     documentMarkdown(content.blocks, { imagePath: () => 'assets/screenshot.png' }),

@@ -72,22 +72,38 @@ function cellValue(value: WorkbookCell, style?: Cell | null): Cell | null {
   return Object.keys(cell).length ? cell : null;
 }
 
-function cellKey(row: number, column: number) {
-  return row + ':' + column;
-}
+function sheetCells(sheet: WorkbookSheetSnapshot, styles: readonly CellWithRowAndCol[]) {
+  const cells: CellWithRowAndCol[] = [];
+  const stylePositions = new Map<number, Map<number, number>>();
+  for (const style of styles) {
+    const row = stylePositions.get(style.r) ?? new Map<number, number>();
+    const index = row.get(style.c) ?? cells.length;
+    cells[index] = style;
+    row.set(style.c, index);
+    stylePositions.set(style.r, row);
+  }
 
-function addRow(
-  cells: Map<string, CellWithRowAndCol>,
-  row: number,
-  values: readonly WorkbookCell[],
-) {
-  values.forEach((value, column) => {
-    const key = cellKey(row, column);
-    const cell = cellValue(value, cells.get(key)?.v);
-    if (cell) {
-      cells.set(key, { r: row, c: column, v: cell });
-    }
-  });
+  function addRow(r: number, values: readonly WorkbookCell[]) {
+    const row = stylePositions.get(r);
+    values.forEach((value, c) => {
+      const index = row?.get(c);
+      if (value === null && index === undefined) {
+        return;
+      }
+
+      const v = cellValue(value, index === undefined ? undefined : cells[index]?.v);
+      if (v) {
+        cells[index ?? cells.length] = { r, c, v };
+      }
+    });
+  }
+
+  addRow(
+    0,
+    sheet.columns.map(({ name }) => name),
+  );
+  sheet.rows.forEach(({ values }, index) => addRow(index + 1, values));
+  return cells;
 }
 
 function legacyMetadata(sheet: WorkbookSheetSnapshot) {
@@ -128,17 +144,13 @@ export function buildNativeWorkbook(source: readonly WorkbookSheetSnapshot[]): S
     const { celldata, ...settings } = sheet.nativeJson
       ? readNativeMetadata(sheet.nativeJson)
       : legacyMetadata(sheet);
-    const cells = new Map<string, CellWithRowAndCol>(
-      celldata?.map((cell) => [cellKey(cell.r, cell.c), cell]),
-    );
-    addRow(
-      cells,
-      0,
-      sheet.columns.map(({ name }) => name),
-    );
-    sheet.rows.forEach(({ values }, index) => addRow(cells, index + 1, values));
-    const data = [...cells.values()];
-    const calcChain = data.flatMap(({ r, c, v }) => (v?.f ? [{ r, c, id: sheet.sheetId }] : []));
+    const data = sheetCells(sheet, celldata ?? []);
+    const calcChain = [];
+    for (const { r, c, v } of data) {
+      if (v?.f) {
+        calcChain.push({ r, c, id: sheet.sheetId });
+      }
+    }
 
     return {
       ...settings,
@@ -197,27 +209,19 @@ export function readNativeCellValue(cell: Cell | null | undefined): WorkbookScal
   return fits ? number : value;
 }
 
-function cellEntries({ data, celldata }: Sheet) {
-  if (data) {
-    return data.flatMap((row, r) => row.flatMap((v, c) => (v ? [{ r, c, v }] : [])));
-  }
-
-  return celldata ?? [];
-}
-
-function inspectSheet(sheet: Sheet) {
+function inspectSheet({ data, celldata }: Sheet) {
   const values = new Map<number, WorkbookCell[]>();
   const styles: CellWithRowAndCol[] = [];
   let maxRow = 0;
   let maxColumn = 0;
-  for (const { r, c, v } of cellEntries(sheet)) {
+  function inspectCell(r: number, c: number, v: Cell | null) {
     const validRow = r >= 0 && r < maximumRows;
     const validColumn = c >= 0 && c < maximumColumns;
     if (!validRow || !validColumn) {
       throw new Error('工作表的单元格超出支持的范围。');
     }
     if (!v) {
-      continue;
+      return;
     }
 
     const value = fromCell(v);
@@ -236,7 +240,20 @@ function inspectSheet(sheet: Sheet) {
       styles.push({ r, c, v: style });
     }
   }
-  styles.sort((first, second) => first.r - second.r || first.c - second.c);
+  if (data) {
+    data.forEach((row, r) =>
+      row.forEach((v, c) => {
+        if (v) {
+          inspectCell(r, c, v);
+        }
+      }),
+    );
+  } else {
+    for (const { r, c, v } of celldata ?? []) {
+      inspectCell(r, c, v);
+    }
+    styles.sort((first, second) => first.r - second.r || first.c - second.c);
+  }
   return { values, styles, maxRow, maxColumn };
 }
 

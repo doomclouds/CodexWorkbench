@@ -29,11 +29,17 @@ function previewHead(framePolicy: string) {
 }
 
 function escapeAttribute(text: string) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+  const chunkSize = 64 * 1024;
+  let escaped = "";
+  for (let offset = 0; offset < text.length; offset += chunkSize) {
+    escaped += text
+      .slice(offset, offset + chunkSize)
+      .replaceAll("&", "&amp;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  }
+  return escaped;
 }
 
 function sandbox(page: string, size = "width:100%;height:100%") {

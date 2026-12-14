@@ -35,19 +35,6 @@ function itemKey(item: CatalogFolderItem) {
   return item.kind === 'folder' ? 'folder:' + item.folder.folderId : catalogWorkKey(item);
 }
 
-function appendPage(prior: CatalogFolderPage | undefined, page: CatalogFolderPage) {
-  if (!prior) {
-    return page;
-  }
-
-  const items = new Map(prior.items.map((item) => [itemKey(item), item]));
-  for (const item of page.items) {
-    items.set(itemKey(item), item);
-  }
-
-  return { ...page, items: [...items.values()] };
-}
-
 export function createFolderLibrary(
   service: CatalogFolderService,
   includeHtmlPages = false,
@@ -56,6 +43,11 @@ export function createFolderLibrary(
 ) {
   const branches = new Map<FolderId, Branch>();
   const listeners = new Set<() => void>();
+  const kinds = {
+    ...(includeHtmlPages && { includeHtmlPages }),
+    ...(includeWorkbooks && { includeWorkbooks }),
+    ...(includeDocuments && { includeDocuments }),
+  };
 
   async function readPages(
     folderId: FolderId,
@@ -65,30 +57,27 @@ export function createFolderLibrary(
   ) {
     let offset = mode === 'append' ? previous?.nextOffset : undefined;
     const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
-    let result = mode === 'append' ? previous : undefined;
+    let lastPage = mode === 'append' ? previous : undefined;
+    let items: Map<string, CatalogFolderItem> | undefined;
     do {
       signal.throwIfAborted();
-      const page = await service.listFolder(
-        {
-          folderId,
-          pageSize,
-          offset,
-          ...(includeHtmlPages && { includeHtmlPages }),
-          ...(includeWorkbooks && { includeWorkbooks }),
-          ...(includeDocuments && { includeDocuments }),
-        },
-        signal,
-      );
+      const page = await service.listFolder({ folderId, pageSize, offset, ...kinds }, signal);
 
       if (page.nextOffset !== undefined && page.nextOffset <= (offset ?? 0)) {
         throw new Error('文件夹分页位置重复。');
       }
 
-      result = appendPage(result, page);
+      if (lastPage) {
+        items ??= new Map(lastPage.items.map((item) => [itemKey(item), item]));
+        for (const item of page.items) {
+          items.set(itemKey(item), item);
+        }
+      }
+      lastPage = page;
       offset = page.nextOffset;
-    } while (result.items.length < minimum && offset !== undefined);
+    } while ((items?.size ?? lastPage.items.length) < minimum && offset !== undefined);
 
-    return result;
+    return items ? { ...lastPage, items: [...items.values()] } : lastPage;
   }
 
   function getBranch(folderId: FolderId) {

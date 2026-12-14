@@ -101,10 +101,31 @@ export function encodeChunk(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-export function decodeChunk(encoded: unknown, expectedSize: number) {
+type Base64Decoder = (
+  text: string,
+  options: { lastChunkHandling: 'strict' },
+) => { read: number; written: number };
+
+function decodeChunk(encoded: unknown, bytes: Uint8Array<ArrayBuffer>) {
+  const expectedSize = bytes.length;
   const expectedLength = 4 * Math.ceil(expectedSize / 3);
   if (typeof encoded !== 'string' || encoded.length !== expectedLength) {
     throw new Error('宿主返回的白板数据长度与记录不匹配。');
+  }
+
+  const native = bytes as Uint8Array & { setFromBase64?: Base64Decoder };
+
+  if (native.setFromBase64) {
+    try {
+      const { read, written } = native.setFromBase64(encoded, { lastChunkHandling: 'strict' });
+      if (read === expectedLength && written === expectedSize) {
+        return bytes;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
   }
 
   const binary = atob(encoded);
@@ -112,7 +133,10 @@ export function decodeChunk(encoded: unknown, expectedSize: number) {
     throw new Error('宿主返回的白板数据格式无效。');
   }
 
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  for (let index = 0; index < expectedSize; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
 }
 
 type ResponseBody =
@@ -134,7 +158,9 @@ function responseBody(response: Packet, size: number): ResponseBody {
   }
 
   const data =
-    size === 0 && response.body === undefined ? new Uint8Array() : decodeChunk(response.body, size);
+    size === 0 && response.body === undefined
+      ? new Uint8Array()
+      : decodeChunk(response.body, new Uint8Array(size));
 
   return { kind: 'inline', data };
 }
@@ -180,12 +206,17 @@ export function readUploadResult(
   return returnedId;
 }
 
-export function readDownloadResult(result: Packet, offset: number, length: number, size: number) {
+export function decodeDownloadChunk(
+  result: Packet,
+  offset: number,
+  length: number,
+  bytes: Uint8Array<ArrayBuffer>,
+) {
   const chunk = record(record(result._meta)?.chunk);
   const nextOffset = offset + length;
-  if (!chunk || chunk.nextOffset !== nextOffset || chunk.done !== (nextOffset === size)) {
+  if (!chunk || chunk.nextOffset !== nextOffset || chunk.done !== (nextOffset === bytes.length)) {
     throw new Error('宿主返回的白板下载片段不连续。');
   }
 
-  return decodeChunk(chunk.data, length);
+  decodeChunk(chunk.data, bytes.subarray(offset, nextOffset));
 }

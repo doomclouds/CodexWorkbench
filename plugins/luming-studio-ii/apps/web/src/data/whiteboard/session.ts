@@ -381,9 +381,13 @@ export function createWhiteboardSession(
     }
 
     const { scene, payloadChanged } = merged;
+    const retryPayloads = snapshot.payloadError !== undefined;
+    if (scene === snapshot.scene && !retryPayloads && snapshot.sceneError === undefined) {
+      return;
+    }
+
     objects = scene.objects;
     const payloads = payloadChanged ? cache.project() : snapshot.payloads;
-    const retryPayloads = snapshot.payloadError !== undefined;
     publish({ kind: 'ready', scene, payloads });
     if (payloadChanged || retryPayloads) {
       requestVisible();

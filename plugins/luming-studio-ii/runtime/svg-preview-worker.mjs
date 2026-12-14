@@ -679,8 +679,9 @@ async function openSvg(svg, requireFont, edge) {
   if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
     throw new Error("PNG export requires a readable system font for its text.");
   }
+  const needsFonts = edge === void 0 || /<(?:text|tspan|textPath|use|image)\b/u.test(svg);
   return new Resvg2(svg, {
-    font: { fontBuffers, defaultFontFamily },
+    font: { fontBuffers: needsFonts ? fontBuffers : [], defaultFontFamily },
     fitTo: edge === void 0 ? void 0 : { mode: size.width >= size.height ? "width" : "height", value: edge }
   });
 }

@@ -13,9 +13,9 @@ import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 const http = useWhiteboardTestServer();
 const owner = 'composer-mention-owner';
 
-async function connect(actor = owner) {
+async function connect(actor = owner, html: string | Buffer = '<html></html>') {
   const server = createStudioMcpServer({
-    html: '<html></html>',
+    html,
     pluginVersion: '1.0.0',
     now: () => 0,
     allocateId: () => '11111111-1111-4111-8111-111111111111',
@@ -36,6 +36,20 @@ async function connect(actor = owner) {
   await client.connect(clientTransport);
   return client;
 }
+
+test('returns the UTF-8 panel snapshot on repeated resource reads', async () => {
+  const text = '<html>鹿鸣 · 白板 🎨</html>';
+  const client = await connect(owner, Buffer.from(text, 'utf8'));
+  try {
+    const uri = 'ui://luming-studio-ii/app';
+    for (let i = 0; i < 2; i++) {
+      const { contents } = await client.readResource({ uri });
+      expect(contents).toMatchObject([{ uri, text, mimeType: 'text/html;profile=mcp-app' }]);
+    }
+  } finally {
+    await client.close();
+  }
+});
 
 async function project(label: string, path: string) {
   const { receipt } = await callWhiteboard(

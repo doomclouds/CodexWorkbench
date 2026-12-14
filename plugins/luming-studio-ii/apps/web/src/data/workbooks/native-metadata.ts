@@ -46,9 +46,14 @@ const graphemes = new Intl.Segmenter();
 type NativeMetadata = Pick<Sheet, (typeof sheetSettings)[number] | 'config' | 'celldata'>;
 
 function pick(source: Record<string, unknown>, keys: readonly string[]) {
-  return Object.fromEntries(
-    keys.filter((key) => source[key] != null).map((key) => [key, source[key]]),
-  );
+  const result: Record<string, unknown> = {};
+  for (const key of keys) {
+    const value = source[key];
+    if (value != null) {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -69,6 +74,10 @@ function nativeLineBreaks(text: string) {
 }
 
 export function inlineCellText(cell: Cell): string | undefined {
+  if (cell.ct?.t !== 'inlineStr') {
+    return undefined;
+  }
+
   const parts = inlineRuns(cell.ct).flatMap(({ v }) => (typeof v === 'string' ? [v] : []));
   return parts.length ? nativeLineBreaks(parts.join('')) : undefined;
 }
@@ -108,12 +117,18 @@ export function restoreInlineCellFormat(format: Cell['ct'], text: string): Cell[
 }
 
 export function styleCell(cell: Cell): Cell {
-  const runs = inlineStyle(cell.ct);
-  const ct = cell.ct
-    ? { ...pick(cell.ct, ['fa', 't']), ...(runs.length ? { s: runs } : {}) }
-    : undefined;
-  const format = ct ? { ct } : {};
-  return { ...pick(cell, cellSettings), ...format };
+  const style = pick(cell, cellSettings);
+  if (cell.ct) {
+    const ct = pick(cell.ct, ['fa', 't']);
+    if (cell.ct.t === 'inlineStr') {
+      const runs = inlineStyle(cell.ct);
+      if (runs.length) {
+        ct.s = runs;
+      }
+    }
+    style.ct = ct;
+  }
+  return style;
 }
 
 function styleEntries(entries: unknown): CellWithRowAndCol[] {

@@ -32,7 +32,7 @@ import {
 } from './edit-geometry-tools.js';
 import { copyObjects, destinationGroups, destinationIds } from './copy-objects.js';
 import { geometryLocked } from './geometry-lock.js';
-import { byObjectId, objectIds } from './object-index.js';
+import { byObjectId, byRelationId, objectIds } from './object-index.js';
 
 type Create = Extract<GeometryOperation, { kind: 'create' }>;
 type Transform = Extract<GeometryOperation, { kind: 'transform' }>;
@@ -319,16 +319,15 @@ function detachedChildren(
   scope: GeometryScope,
   removed: ReadonlyMap<string, BoardObject>,
 ): readonly BoardObject[] {
-  const children: BoardObject[] = [];
-  for (const { objectId } of removed.values()) {
-    for (const child of scope.writer.listChildObjects(scope.board.boardId, objectId)) {
-      if (!removed.has(child.objectId)) {
-        children.push(child);
-      }
-    }
-  }
+  const parents = [...removed.keys()];
+  const children = byRelationId(
+    scope.writer.listChildObjects(scope.board.boardId, parents),
+    'parentId',
+  );
 
-  return children;
+  return parents
+    .flatMap((id) => children.get(id) ?? [])
+    .filter((child) => !removed.has(child.objectId));
 }
 
 function deleteObjects(scope: GeometryScope, objects: readonly BoardObject[]): BoardEditDecision {

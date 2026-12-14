@@ -136,6 +136,7 @@ async function mount(bridge: Bridge) {
       navigation={navigation}
       preferences={{ ...preferences, ...preferences.read() }}
       onViewContext={bridge.updateViewContext}
+      releaseBoardAssets={bridge.assets.release}
       onAttachReviewSource={bridge.attachReviewSource}
       attachHtmlDraft={bridge.attachHtmlDraft}
       attachWorkbookContext={bridge.attachWorkbookContext}

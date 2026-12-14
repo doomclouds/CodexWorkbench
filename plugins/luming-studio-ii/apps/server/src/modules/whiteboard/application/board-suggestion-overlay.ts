@@ -149,6 +149,23 @@ export function createSuggestionOverlay(
     return (measurePayloads?.(current, unchanged) ?? 0n) + BigInt(bytes);
   }
 
+  function projectRelation(
+    current: string,
+    ids: readonly string[],
+    field: 'groupId' | 'parentId',
+    originals: readonly BoardObject[],
+  ) {
+    if (current !== boardId) {
+      return originals;
+    }
+
+    const targets = new Set(ids);
+    return projectedObjects(originals, (object) => {
+      const id = object[field];
+      return id !== undefined && targets.has(id);
+    });
+  }
+
   const reader: BoardEditPlanningReader = {
     ...base,
     getObjects: (current, ids) =>
@@ -159,14 +176,10 @@ export function createSuggestionOverlay(
       current === boardId
         ? projectedObjects(base.listObjects(current), () => true).slice(0, limit)
         : base.listObjects(current, limit),
-    listGroupObjects: (current, id) =>
-      current === boardId
-        ? projectedObjects(base.listGroupObjects(current, id), (object) => object.groupId === id)
-        : base.listGroupObjects(current, id),
-    listChildObjects: (current, id) =>
-      current === boardId
-        ? projectedObjects(base.listChildObjects(current, id), (object) => object.parentId === id)
-        : base.listChildObjects(current, id),
+    listGroupObjects: (current, ids) =>
+      projectRelation(current, ids, 'groupId', base.listGroupObjects(current, ids)),
+    listChildObjects: (current, ids) =>
+      projectRelation(current, ids, 'parentId', base.listChildObjects(current, ids)),
     listRelatedConnectors: (current, ids) => {
       const originals = base.listRelatedConnectors(current, ids);
       if (current !== boardId) {

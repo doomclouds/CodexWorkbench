@@ -155,6 +155,46 @@ test('transfers large data with checked offsets and releases the temporary trans
   ]);
 });
 
+test.each([
+  { body: 'Zg==', size: 2 },
+  { body: 'Zm8=', size: 1 },
+  { body: 'Zh==', size: 1 },
+  { body: 'Zm9=', size: 2 },
+  { body: 'Z g=', size: 1 },
+  { body: '__8=', size: 2 },
+  { body: 'Zg', size: 1 },
+])('rejects a noncanonical or mismatched $size-byte response ($body)', async ({ body, size }) => {
+  const { client } = transport(async () =>
+    binaryResponse({ status: 200, contentType: bodyMime, size, body }),
+  );
+
+  await expect(client.postProtobuf(boardPath, new Uint8Array())).rejects.toThrow();
+});
+
+test('rejects nonzero padding bits in the last chunk and releases the transfer', async () => {
+  const size = chunkSize + 1;
+  const released: unknown[] = [];
+  const { client } = transport(async (frame) => {
+    if (frame.action === 'request') {
+      return binaryResponse({ status: 200, contentType: bodyMime, size, downloadId: 'bad-tail' });
+    }
+
+    if (frame.action === 'release') {
+      released.push(frame.transferId);
+      return { structuredContent: { ok: true } };
+    }
+    const chunk =
+      frame.offset === 0
+        ? { data: btoa('x'.repeat(chunkSize)), nextOffset: chunkSize, done: false }
+        : { data: 'Zh==', nextOffset: size, done: true };
+
+    return { structuredContent: { ok: true }, _meta: { chunk } };
+  });
+
+  await expect(client.postProtobuf(boardPath, new Uint8Array())).rejects.toThrow('格式无效');
+  expect(released).toEqual(['bad-tail']);
+});
+
 test('refuses an oversized response before downloading any bytes', async () => {
   const frames: Frame[] = [];
   const { client } = transport(async (frame) => {
@@ -231,6 +271,40 @@ test('drops a late host result after user cancellation and never replays the com
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   expect(frames).toHaveLength(1);
 });
+
+test.each(['asset', 'download'])(
+  'releases an asset ticket without requesting extra chunks when cancelled during %s',
+  async (stage) => {
+    const controller = new AbortController();
+    const frames: Frame[] = [];
+    const { client } = transport(async (frame, signal) => {
+      frames.push(frame);
+      if (frame.action === stage) {
+        controller.abort();
+        signal?.throwIfAborted();
+      }
+      if (frame.action === 'asset') {
+        return binaryResponse({
+          status: 200,
+          contentType: 'image/png',
+          size: chunkSize + 1,
+          downloadId: 'late-asset',
+        });
+      }
+
+      return { structuredContent: { ok: true } };
+    });
+
+    const asset = { boardId: 'board-one', assetId: 'asset-one' };
+    await expect(client.getAsset(asset, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(frames.at(-1)).toMatchObject({ action: 'release', transferId: 'late-asset' });
+    expect(frames.map(({ action }) => action)).toEqual(
+      stage === 'asset' ? ['asset', 'release'] : ['asset', 'download', 'release'],
+    );
+  },
+);
 
 test('uses exact asset identity, rejects an expired session and leaves recovery to the consumer', async () => {
   const frames: Frame[] = [];

@@ -80,7 +80,10 @@ function prepareSource(raw: string, settled: (loaded: boolean) => void) {
 
   return () => {
     pendingSources.delete(start);
-    release()?.removeAttribute('src');
+    const target = release();
+    if (target) {
+      target.src = '';
+    }
   };
 }
 

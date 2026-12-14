@@ -100,8 +100,10 @@ async function openSvg(svg: string, requireFont: boolean, edge?: number) {
     throw new Error('PNG export requires a readable system font for its text.');
   }
 
+  const needsFonts = edge === undefined || /<(?:text|tspan|textPath|use|image)\b/u.test(svg);
+
   return new Resvg(svg, {
-    font: { fontBuffers, defaultFontFamily },
+    font: { fontBuffers: needsFonts ? fontBuffers : [], defaultFontFamily },
     fitTo:
       edge === undefined
         ? undefined

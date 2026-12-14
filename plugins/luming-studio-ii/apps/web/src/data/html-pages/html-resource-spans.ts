@@ -75,6 +75,11 @@ function addAttributes(
   offset: number,
   source: string,
 ) {
+  const mediaTag = tag === 'link' || mediaAttributes.has(tag);
+  if (!source || (!mediaTag && !/style/iu.test(source))) {
+    return;
+  }
+
   const tokens = [...source.matchAll(attributes)];
   const linkResource =
     tag === 'link' &&
@@ -113,15 +118,15 @@ function textEnd(source: string, tag: string, start: number) {
 export function htmlResourceSpans(source: string): HtmlResourceSpan[] {
   const spans: HtmlResourceSpan[] = [];
   const tags =
-    /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^<>]*>|<([A-Za-z][\w:-]*)(?=\s|\/?>)((?:"[^"]*"|'[^']*'|[^"'<>])*)>/dgu;
+    /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^<>]*>|<([A-Za-z][\w:-]*)(?=\s|\/?>)((?:"[^"]*"|'[^']*'|[^"'<>])*)>/gu;
 
   for (let token = tags.exec(source); token; token = tags.exec(source)) {
     const tag = token[1]?.toLowerCase();
-    const start = token.indices?.[2]?.[0];
-    if (!tag || start === undefined) {
+    if (!tag) {
       continue;
     }
 
+    const start = token.index + 1 + tag.length;
     addAttributes(spans, source, tag, start, token[2] ?? '');
     if (rawTextElements.has(tag)) {
       const end = textEnd(source, tag, tags.lastIndex);

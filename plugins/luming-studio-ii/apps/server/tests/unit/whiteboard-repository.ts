@@ -36,6 +36,8 @@ export class TestWhiteboardRepository implements WhiteboardRepository, Whiteboar
   readonly payloadQueries: string[][] = [];
   readonly geometryWrites: string[][] = [];
   readonly objectQueries: string[][] = [];
+  readonly childQueries: string[][] = [];
+  readonly groupQueries: string[][] = [];
   readonly receipts = new Map<string, StoredReceipt>();
   sceneReads = 0;
   revision = 10n;
@@ -91,12 +93,20 @@ export class TestWhiteboardRepository implements WhiteboardRepository, Whiteboar
     return this.receipts.get(JSON.stringify([actorId, commandId]));
   }
 
-  listGroupObjects(_boardId: string, groupId: string): readonly BoardObject[] {
-    return [...this.objects.values()].filter((entry) => entry.groupId === groupId);
+  listGroupObjects(_boardId: string, groupIds: readonly string[]): readonly BoardObject[] {
+    this.groupQueries.push([...groupIds]);
+    const groups = new Set(groupIds);
+    return [...this.objects.values()].filter(
+      (entry) => entry.groupId !== undefined && groups.has(entry.groupId),
+    );
   }
 
-  listChildObjects(_boardId: string, parentId: string): readonly BoardObject[] {
-    return [...this.objects.values()].filter((entry) => entry.parentId === parentId);
+  listChildObjects(_boardId: string, parentIds: readonly string[]): readonly BoardObject[] {
+    this.childQueries.push([...parentIds]);
+    const parents = new Set(parentIds);
+    return [...this.objects.values()].filter(
+      (entry) => entry.parentId !== undefined && parents.has(entry.parentId),
+    );
   }
 
   saveGeometry(_boardId: string, objects: readonly BoardObject[]) {

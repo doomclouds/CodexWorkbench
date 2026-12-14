@@ -433,6 +433,7 @@ it('publishes an edited block through the real editor and keeps vendor document 
   const onChange = vi.fn();
   render({ onChange });
   await openEditor();
+  expect(Object.hasOwn(window, 'ProseMirror')).toBe(false);
   await typeBody(editorParagraph('beta'), '实际正文编辑');
   expect(onChange).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1131,26 +1132,40 @@ it('does not persist a draft after losing edit permission and keeps it available
   expect(query<HTMLInputElement>('dialog input.studio-document-title').value).toBe('未提交标题');
 });
 
-it('cancels an unresolved image when the document unmounts', async () => {
-  const resolveImage = vi.fn(
-    (_source: string, _signal: AbortSignal) =>
-      new Promise<string>((resolve) => {
-        _signal.addEventListener('abort', () => resolve(''), { once: true });
-      }),
-  );
-  const content: DocumentContent = {
-    schemaVersion: 1,
-    blocks: [{ id: 'diagram', type: 'image', props: { url: 'asset:diagram', caption: '画板图' } }],
-  };
-  render({ value: { ...initial, document: content }, resolveImage });
-  await act(() => Promise.resolve());
-  const [source, signal] = resolveImage.mock.calls[0] ?? [];
-  expect(source).toBe('asset:diagram');
-  expect(signal?.aborted).toBe(false);
-  render({ value: initial });
-  expect(signal?.aborted).toBe(true);
-  expect(fixture.host.querySelector('img')).toBeNull();
-});
+it.each(['reader', 'editor'])(
+  'cancels an unresolved image when the document %s unmounts',
+  async (mode) => {
+    const resolveImage = vi.fn(
+      (_source: string, _signal: AbortSignal) =>
+        new Promise<string>((resolve) => {
+          _signal.addEventListener('abort', () => resolve(''), { once: true });
+        }),
+    );
+    const content: DocumentContent = {
+      schemaVersion: 1,
+      blocks: [
+        { id: 'diagram', type: 'image', props: { url: 'asset:diagram', caption: '画板图' } },
+      ],
+    };
+    render({ value: { ...initial, document: content }, resolveImage });
+    await act(() => Promise.resolve());
+    if (mode === 'editor') {
+      const reads = resolveImage.mock.calls.length;
+      await openEditor();
+      await vi.waitFor(() => expect(resolveImage.mock.calls.length).toBeGreaterThan(reads));
+    }
+    const [source, signal] = resolveImage.mock.lastCall ?? [];
+    expect(source).toBe('asset:diagram');
+    expect(signal?.aborted).toBe(false);
+    if (mode === 'editor') {
+      fixture.render(<div />);
+    } else {
+      render({ value: initial });
+    }
+    expect(signal?.aborted).toBe(true);
+    expect(fixture.host.querySelector('img')).toBeNull();
+  },
+);
 
 it('routes a registered editor request and observes its confirmed document value', async () => {
   const View = documentExtension.View;

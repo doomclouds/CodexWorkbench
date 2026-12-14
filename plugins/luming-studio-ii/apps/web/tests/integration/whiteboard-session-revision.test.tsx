@@ -357,6 +357,12 @@ test.each(['submit', 'lookup'] as const)(
 
         expect(events).toEqual(['feedback-staged', 'scene-published', 'feedback-published']);
         expect(session.getSnapshot()).toMatchObject({ scene: { revision: 1n, objects: [moved] } });
+
+        const confirmed = session.getSnapshot();
+        events.length = 0;
+        await session.readReceipt(receipt.commandId, stage);
+        expect(events).toEqual(['feedback-staged', 'feedback-published']);
+        expect(session.getSnapshot()).toBe(confirmed);
       } finally {
         stop();
       }

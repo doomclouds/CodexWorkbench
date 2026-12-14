@@ -1,0 +1,94 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index d2352cf71b5948489c7ea49c1cb90b4f9486900e..71f09f85bc55825b71e6b2d4e4f4df9152336674 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -297,19 +297,17 @@ function histTransaction(history, state, redo) {
+     historyState: newHist
+   });
+ }
+-var cachedPreserveItems = false,
+-  cachedPreserveItemsPlugins = null;
++var preserveItemsByPlugins = new WeakMap();
+ function mustPreserveItems(state) {
+   var plugins = state.plugins;
+-  if (cachedPreserveItemsPlugins != plugins) {
+-    cachedPreserveItems = false;
+-    cachedPreserveItemsPlugins = plugins;
+-    for (var i = 0; i < plugins.length; i++) if (plugins[i].spec.historyPreserveItems) {
+-      cachedPreserveItems = true;
+-      break;
+-    }
++  var preserve = preserveItemsByPlugins.get(plugins);
++  if (preserve === undefined) {
++    preserve = plugins.some(function (plugin) {
++      return plugin.spec.historyPreserveItems;
++    });
++    preserveItemsByPlugins.set(plugins, preserve);
+   }
+-  return cachedPreserveItems;
++  return preserve;
+ }
+ function closeHistory(tr) {
+   return tr.setMeta(closeHistoryKey, true);
+diff --git a/dist/index.js b/dist/index.js
+index dd0149571572427fa643336a23adce2760acc36a..5d4e4f6358dfdc780cb21e85676b6b1f181e50ba 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -333,23 +333,19 @@ function histTransaction(history, state, redo) {
+     let newHist = new HistoryState(redo ? added : pop.remaining, redo ? pop.remaining : added, null, 0, -1);
+     return pop.transform.setSelection(selection).setMeta(historyKey, { redo, historyState: newHist });
+ }
+-let cachedPreserveItems = false, cachedPreserveItemsPlugins = null;
++const preserveItemsByPlugins = new WeakMap();
+ // Check whether any plugin in the given state has a
+ // `historyPreserveItems` property in its spec, in which case we must
+ // preserve steps exactly as they came in, so that they can be
+ // rebased.
+ function mustPreserveItems(state) {
+     let plugins = state.plugins;
+-    if (cachedPreserveItemsPlugins != plugins) {
+-        cachedPreserveItems = false;
+-        cachedPreserveItemsPlugins = plugins;
+-        for (let i = 0; i < plugins.length; i++)
+-            if (plugins[i].spec.historyPreserveItems) {
+-                cachedPreserveItems = true;
+-                break;
+-            }
++    let preserve = preserveItemsByPlugins.get(plugins);
++    if (preserve === undefined) {
++        preserve = plugins.some(plugin => plugin.spec.historyPreserveItems);
++        preserveItemsByPlugins.set(plugins, preserve);
+     }
+-    return cachedPreserveItems;
++    return preserve;
+ }
+ /**
+ Set a flag on the given transaction that will prevent further steps
+diff --git a/src/history.ts b/src/history.ts
+index 3924e56ea437224def44f83ccee8bff021b87502..e00fdacbc4f76e9ab31a3a61dd1a300f60e4f025 100644
+--- a/src/history.ts
++++ b/src/history.ts
+@@ -346,17 +346,14 @@ function mustPreserveItems(state: EditorState)
+-let cachedPreserveItems = false, cachedPreserveItemsPlugins: readonly Plugin[] | null = null
++const preserveItemsByPlugins = new WeakMap<readonly Plugin[], boolean>()
+ // Check whether any plugin in the given state has a
+ // `historyPreserveItems` property in its spec, in which case we must
+ // preserve steps exactly as they came in, so that they can be
+ // rebased.
+ function mustPreserveItems(state: EditorState) {
+   let plugins = state.plugins
+-  if (cachedPreserveItemsPlugins != plugins) {
+-    cachedPreserveItems = false
+-    cachedPreserveItemsPlugins = plugins
+-    for (let i = 0; i < plugins.length; i++) if ((plugins[i].spec as any).historyPreserveItems) {
+-      cachedPreserveItems = true
+-      break
+-    }
++  let preserve = preserveItemsByPlugins.get(plugins)
++  if (preserve === undefined) {
++    preserve = plugins.some(plugin => (plugin.spec as any).historyPreserveItems)
++    preserveItemsByPlugins.set(plugins, preserve)
+   }
+-  return cachedPreserveItems
++  return preserve
+ }

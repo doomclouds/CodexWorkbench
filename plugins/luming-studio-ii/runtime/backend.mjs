@@ -78,7 +78,6 @@ import {
   __commonJS,
   __toESM,
   _enum,
-  _null,
   addressBounds,
   anyPack,
   array,
@@ -91,6 +90,7 @@ import {
   createArchiveImportApplication,
   createServiceLifecycle,
   createSvgPreviewCache,
+  custom,
   decodeDocumentImage,
   documentMarkdown,
   documentTaskBodyMarkdown,
@@ -21237,6 +21237,22 @@ function objectIds(items) {
 function byObjectId(items) {
   return new Map(items.map((item) => [item.objectId, item]));
 }
+function byRelationId(items, field) {
+  const related = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const id = item[field];
+    if (id === void 0) {
+      continue;
+    }
+    const entries = related.get(id);
+    if (entries) {
+      entries.push(item);
+    } else {
+      related.set(id, [item]);
+    }
+  }
+  return related;
+}
 
 // src/modules/whiteboard/application/board-read.ts
 var WhiteboardAccessError = class extends Error {
@@ -21438,17 +21454,6 @@ function ancestorsLocked(object4, getObject2) {
   }
   return false;
 }
-function collectObjects(initial, getRelated, isLocked) {
-  const pending2 = byObjectId(initial);
-  for (const object4 of pending2.values()) {
-    for (const candidate of getRelated(object4)) {
-      if (!pending2.has(candidate.objectId) && !isLocked(candidate)) {
-        pending2.set(candidate.objectId, candidate);
-      }
-    }
-  }
-  return [...pending2.values()].filter(canTranslate);
-}
 function createMoveScope(writer2, boardId, targets2) {
   const ids = objectIds(targets2);
   const cachedObjects = new Map(ids.map((id) => [id, void 0]));
@@ -21467,12 +21472,15 @@ function createMoveScope(writer2, boardId, targets2) {
     }
     return cachedObjects.get(id);
   }
-  function groupMembers(groupId) {
-    if (groupId === void 0 || visitedGroups.has(groupId)) {
-      return [];
+  function groupMembers(objects) {
+    const groups = [];
+    for (const { groupId } of objects) {
+      if (groupId !== void 0 && !visitedGroups.has(groupId)) {
+        visitedGroups.add(groupId);
+        groups.push(groupId);
+      }
     }
-    visitedGroups.add(groupId);
-    return remember(writer2.listGroupObjects(boardId, groupId));
+    return groups.length ? byRelationId(remember(writer2.listGroupObjects(boardId, groups)), "groupId") : void 0;
   }
   function sectionMembers(object4) {
     if (object4.kind !== "section") {
@@ -21481,9 +21489,36 @@ function createMoveScope(writer2, boardId, targets2) {
     scene ??= remember(writer2.listObjects(boardId));
     return scene.filter((member) => sectionContains(object4.geometry, member.geometry));
   }
-  function getRelated(object4) {
-    const children = remember(writer2.listChildObjects(boardId, object4.objectId));
-    return [...children, ...groupMembers(object4.groupId), ...sectionMembers(object4)];
+  function requiredObjects(initial) {
+    const pending2 = byObjectId(initial);
+    function include(candidates2, next) {
+      for (const candidate of candidates2) {
+        if (!pending2.has(candidate.objectId) && !isLocked(candidate)) {
+          pending2.set(candidate.objectId, candidate);
+          next.push(candidate);
+        }
+      }
+    }
+    let batch = initial;
+    while (batch.length) {
+      const children = byRelationId(
+        remember(writer2.listChildObjects(boardId, objectIds(batch))),
+        "parentId"
+      );
+      const groups = groupMembers(batch);
+      const next = [];
+      for (const object4 of batch) {
+        const { objectId, groupId } = object4;
+        include(children.get(objectId) ?? [], next);
+        if (groups && groupId !== void 0) {
+          include(groups.get(groupId) ?? [], next);
+          groups.delete(groupId);
+        }
+        include(sectionMembers(object4), next);
+      }
+      batch = next;
+    }
+    return [...pending2.values()].filter(canTranslate);
   }
   function isLocked(object4) {
     return ancestorsLocked(object4, getObject2);
@@ -21491,7 +21526,7 @@ function createMoveScope(writer2, boardId, targets2) {
   return {
     targets: new Map(ids.map((id) => [id, getObject2(id)])),
     isLocked,
-    requiredObjects: (objects) => collectObjects(objects, getRelated, isLocked)
+    requiredObjects
   };
 }
 
@@ -21728,6 +21763,7 @@ var BackupCapture = class {
   assets = /* @__PURE__ */ new Map();
   payloads = /* @__PURE__ */ new Map();
   objects = /* @__PURE__ */ new Map();
+  previous;
   remainingPayload = maxStoredPayload;
   remainingAssets = maxBoardBackupBytes;
   resolveAsset = (source2, kind) => {
@@ -21760,10 +21796,16 @@ var BackupCapture = class {
     return "/assets/" + this.boardId + "/" + assetId;
   };
   readPayloads(objects, revision2) {
-    const missing = objects.flatMap(({ objectId, payloadVersion }) => {
-      const cached = payloadVersion === void 0 || this.payloads.has(payloadKey(objectId, payloadVersion));
-      return cached ? [] : [objectId];
-    });
+    const missing = [];
+    for (const [index, object4] of objects.entries()) {
+      if (object4 === this.previous?.objects[index]) {
+        continue;
+      }
+      const { objectId, payloadVersion } = object4;
+      if (payloadVersion !== void 0 && !this.payloads.has(payloadKey(objectId, payloadVersion))) {
+        missing.push(objectId);
+      }
+    }
     if (!missing.length) {
       return;
     }
@@ -21781,8 +21823,17 @@ var BackupCapture = class {
     if (!portableId.test(object4.objectId)) {
       throw new BackupError("unsupported");
     }
-    const { objectId, geometryVersion, payloadVersion } = object4;
-    const key = objectId + ":" + geometryVersion + ":" + String(payloadVersion);
+    const { objectId, geometryVersion, payloadVersion, parentId, groupId, detail } = object4;
+    const connector2 = detail?.kind === "connector" ? detail : void 0;
+    const key = JSON.stringify([
+      objectId,
+      geometryVersion.toString(),
+      payloadVersion?.toString(),
+      parentId,
+      groupId,
+      connector2?.start.attachment,
+      connector2?.end.attachment
+    ]);
     const existing = this.objects.get(key);
     if (existing) {
       return existing;
@@ -21803,7 +21854,12 @@ var BackupCapture = class {
       throw new BackupError("tooLarge");
     }
     this.readPayloads(objects, revision2);
-    return objects.map((object4) => this.encodeObject(object4));
+    const prior = this.previous;
+    const elements3 = objects.map(
+      (object4, index) => object4 === prior?.objects[index] && prior.elements[index] ? prior.elements[index] : this.encodeObject(object4)
+    );
+    this.previous = { objects, elements: elements3 };
+    return elements3;
   }
 };
 function currentVersion(board) {
@@ -21815,12 +21871,14 @@ function currentVersion(board) {
   };
 }
 function changedObjectIds(previous, elements3) {
-  const unchanged = new Set(previous);
-  const remaining = new Set(elements3);
+  const before = previous.filter((element, index) => element !== elements3[index]);
+  const after = elements3.filter((element, index) => element !== previous[index]);
+  const unchanged = new Set(before);
+  const remaining = new Set(after);
   return [
     .../* @__PURE__ */ new Set([
-      ...elements3.filter((element) => !unchanged.has(element)).map((element) => String(element.id)),
-      ...previous.filter((element) => !remaining.has(element)).map((element) => String(element.id))
+      ...after.filter((element) => !unchanged.has(element)).map((element) => String(element.id)),
+      ...before.filter((element) => !remaining.has(element)).map((element) => String(element.id))
     ])
   ];
 }
@@ -21858,8 +21916,9 @@ function capture(reader2, actor, command, formatTime, ownerName) {
     versions.push(reader2.getVersion(boardId, board.revision) ?? currentVersion(board));
   }
   let previous;
+  const readScene2 = reader2.createBackupSceneReader(boardId);
   const history = versions.slice(-maxVersions).map((version4) => {
-    const scene = version4.revision === board.revision ? elements3 : builder.elements(reader2.listVersionObjects(boardId, version4.revision), version4.revision);
+    const scene = version4.revision === board.revision ? elements3 : builder.elements(readScene2(version4.revision), version4.revision);
     const changedIds = previous ? changedObjectIds(previous, scene) : [];
     previous = scene;
     return {
@@ -22212,12 +22271,22 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
     }, 0);
     return (measurePayloads?.(current, unchanged) ?? 0n) + BigInt(bytes);
   }
+  function projectRelation(current, ids, field, originals) {
+    if (current !== boardId) {
+      return originals;
+    }
+    const targets2 = new Set(ids);
+    return projectedObjects(originals, (object4) => {
+      const id = object4[field];
+      return id !== void 0 && targets2.has(id);
+    });
+  }
   const reader2 = {
     ...base,
     getObjects: (current, ids) => current === boardId ? projectedObjects(base.getObjects(current, ids), () => true, ids) : base.getObjects(current, ids),
     listObjects: (current, limit) => current === boardId ? projectedObjects(base.listObjects(current), () => true).slice(0, limit) : base.listObjects(current, limit),
-    listGroupObjects: (current, id) => current === boardId ? projectedObjects(base.listGroupObjects(current, id), (object4) => object4.groupId === id) : base.listGroupObjects(current, id),
-    listChildObjects: (current, id) => current === boardId ? projectedObjects(base.listChildObjects(current, id), (object4) => object4.parentId === id) : base.listChildObjects(current, id),
+    listGroupObjects: (current, ids) => projectRelation(current, ids, "groupId", base.listGroupObjects(current, ids)),
+    listChildObjects: (current, ids) => projectRelation(current, ids, "parentId", base.listChildObjects(current, ids)),
     listRelatedConnectors: (current, ids) => {
       const originals = base.listRelatedConnectors(current, ids);
       if (current !== boardId) {
@@ -22434,7 +22503,7 @@ function updateGroupOrLock(scope2, selected, operation) {
     if (selected.length < 2 || !validNewObjectId(groupId)) {
       return { kind: "rejected", reason: "invalidEdit" };
     }
-    if (scope2.writer.listGroupObjects(scope2.board.boardId, groupId).length) {
+    if (scope2.writer.listGroupObjects(scope2.board.boardId, [groupId]).length) {
       return { kind: "rejected", reason: "invalidEdit" };
     }
   }
@@ -22567,11 +22636,10 @@ function destinationGroups(writer2, boardId, origin, ids) {
     if (groupId === void 0 || !replacement || groups.has(groupId)) {
       continue;
     }
-    const id = "group:" + replacement;
-    if (writer2.listGroupObjects(boardId, id).length > 0) {
-      return void 0;
-    }
-    groups.set(groupId, id);
+    groups.set(groupId, "group:" + replacement);
+  }
+  if (groups.size && writer2.listGroupObjects(boardId, [...groups.values()]).length) {
+    return void 0;
   }
   return groups;
 }
@@ -22786,15 +22854,12 @@ function objectsRemovedByDeletion(scope2, targets2) {
   return removed;
 }
 function detachedChildren(scope2, removed) {
-  const children = [];
-  for (const { objectId } of removed.values()) {
-    for (const child4 of scope2.writer.listChildObjects(scope2.board.boardId, objectId)) {
-      if (!removed.has(child4.objectId)) {
-        children.push(child4);
-      }
-    }
-  }
-  return children;
+  const parents = [...removed.keys()];
+  const children = byRelationId(
+    scope2.writer.listChildObjects(scope2.board.boardId, parents),
+    "parentId"
+  );
+  return parents.flatMap((id) => children.get(id) ?? []).filter((child4) => !removed.has(child4.objectId));
 }
 function deleteObjects(scope2, objects) {
   const removed = objectsRemovedByDeletion(scope2, objects);
@@ -23449,7 +23514,7 @@ function ownsChangedReferences(reader2, boardId, scope2, before, after, changed)
       return false;
     }
   }
-  return !groupId || before?.groupId === groupId || reader2.listGroupObjects(boardId, groupId).every((object4) => ownsObject(scope2, changed.get(object4.objectId) ?? object4));
+  return !groupId || before?.groupId === groupId || reader2.listGroupObjects(boardId, [groupId]).every((object4) => ownsObject(scope2, changed.get(object4.objectId) ?? object4));
 }
 function agentOwnsChanges(reader2, boardId, scope2, changes) {
   if (changes.customColors || changes.assets?.length) {
@@ -29422,12 +29487,12 @@ function resizeWorkbookSheet(sheet, axis2, start, end2, pixels) {
   const sizeKey = axis2 === "row" ? "rowlen" : "columnlen";
   const customKey = axis2 === "row" ? "customHeight" : "customWidth";
   const dimensions4 = record5(config[sizeKey]);
-  const custom = record5(config[customKey]);
+  const custom2 = record5(config[customKey]);
   for (let index = start - 1; index < end2; index += 1) {
     dimensions4[String(index)] = pixels;
-    custom[String(index)] = 1;
+    custom2[String(index)] = 1;
   }
-  settings.config = { ...config, [sizeKey]: dimensions4, [customKey]: custom };
+  settings.config = { ...config, [sizeKey]: dimensions4, [customKey]: custom2 };
   return withLayout(sheet, settings);
 }
 
@@ -40153,6 +40218,8 @@ var catalogSchema = `
     FOREIGN KEY (actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id),
     FOREIGN KEY (board_id, actor_id) REFERENCES board_members (board_id, actor_id) ON DELETE CASCADE
   ) STRICT;
+  CREATE INDEX IF NOT EXISTS catalog_placements_by_folder
+    ON catalog_board_placements (actor_id, folder_id, board_id);
 
   CREATE TABLE IF NOT EXISTS catalog_create_receipts (
     actor_id TEXT NOT NULL,
@@ -40301,8 +40368,8 @@ function readRows2(connection, boardId, total) {
       SELECT object_id, ROW_NUMBER() OVER (ORDER BY layer_index, object_id) - 1 AS slot
       FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
     ), sampled AS (
-        SELECT ordered.* FROM ordered JOIN slots
-          ON ordered.slot = CAST(slots.slot * ?3 / ?2 AS INTEGER)
+        SELECT * FROM ordered
+        WHERE slot IN (SELECT CAST(slot * ?3 / ?2 AS INTEGER) FROM slots)
     )
     SELECT o.object_id, o.kind, SUBSTR(o.label, 1, 120) AS label,
       o.x, o.y, o.width, o.height, o.rotation,
@@ -40490,16 +40557,17 @@ var catalogColumns = `
   COALESCE(l.owner_actor_id = m.actor_id, 0) AS can_manage,
   l.trashed_at_millis
 `;
-var catalogTables = `
-  FROM board_members AS m
+var boardMembers = "FROM board_members AS m";
+var boardDetails = `
   JOIN boards AS b ON b.board_id = m.board_id
   LEFT JOIN catalog_entries AS c ON c.board_id = b.board_id
   LEFT JOIN board_lifecycle AS l ON l.board_id = b.board_id
 `;
-var boardPlacementJoin = `
-  LEFT JOIN catalog_board_placements AS placement
-    ON placement.actor_id=m.actor_id AND placement.board_id=b.board_id
+var catalogTables = `${boardMembers} ${boardDetails}`;
+var boardPlacementJoin = `JOIN catalog_board_placements AS placement
+  ON placement.actor_id=m.actor_id AND placement.board_id=m.board_id
 `;
+var optionalBoardPlacement = "LEFT " + boardPlacementJoin;
 var activeBoards = "l.trashed_at_millis IS NULL";
 var ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
@@ -40676,8 +40744,9 @@ function catalogFilter(lookup, allWorks, ordering, columns4) {
     filters.push("pinned = 1");
   }
   if (scope2?.projectId) {
+    filters.push("page_folder_id IN (SELECT folder_id FROM project_folders WHERE project_id = ?)");
     filters.push("places.project_id = ?");
-    values.push(scope2.projectId);
+    values.push(scope2.projectId, scope2.projectId);
   }
   if (scope2?.unassignedOnly) {
     filters.push("places.project_id IS NULL");
@@ -40700,6 +40769,9 @@ function catalogFilter(lookup, allWorks, ordering, columns4) {
   }
   return { where: filters.length ? "WHERE " + filters.join(" AND ") : "", values };
 }
+function filtersByPlacement(scope2) {
+  return Boolean(scope2?.projectId || scope2?.unassignedOnly || scope2?.tagFilter);
+}
 function listPage(connection, lookup, source2, project2) {
   const { actorId: actorId2, order, view, limit, offset: offset2 = 0, maxPurposesPerWork } = lookup;
   const allWorks = source2 === "works";
@@ -40708,21 +40780,23 @@ function listPage(connection, lookup, source2, project2) {
   const columns4 = ordering.columns + (allWorks ? ", work_key" : ", board_id");
   const { where, values } = catalogFilter(lookup, allWorks, ordering, columns4);
   const placed = allWorks || maxPurposesPerWork !== void 0;
+  const scope2 = allWorks ? lookup.workFilters : void 0;
+  const placementJoin = scope2?.projectId ? boardPlacementJoin : optionalBoardPlacement;
+  const pageFirst = placed && !filtersByPlacement(scope2);
+  const page = `${where} ORDER BY ${columns4} LIMIT ? OFFSET ?`;
   const placement = placed ? ", NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key, NULL AS document_preview" : "";
   const statement = connection.prepare(`
     WITH ${placed ? "RECURSIVE " + projectFoldersCte + "," : ""} visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
-      ${placed ? boardPlacementJoin : ""}
+      ${placed ? placementJoin : ""}
       WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
       ${allWorks ? contentKinds.map((kind) => contentRows(kind, view)).join("\n") : ""}
     )
     SELECT visible.* ${placed ? ", places.project_id, project.name AS project_name" : ""}
-    FROM visible
+    FROM ${pageFirst ? `(SELECT * FROM visible ${page}) AS visible` : "visible"}
     ${placed ? workProjectJoin : ""}
-    ${where}
-    ORDER BY ${columns4}
-    LIMIT ? OFFSET ?
+    ${pageFirst ? "ORDER BY " + columns4 : page}
   `);
   statement.setReadBigInts(true);
   const rows3 = statement.all({ $actor: actorId2 }, ...values, limit, offset2);
@@ -40730,7 +40804,7 @@ function listPage(connection, lookup, source2, project2) {
 }
 function listWorkTags(connection, lookup) {
   const { actorId: actorId2, workId, workKind, projectId, limit, offset: offset2 } = lookup;
-  const sql = workKind === "board" ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+  const sql = workKind === "board" ? `SELECT placement.folder_id ${catalogTables} ${optionalBoardPlacement}
       WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))` : contentSources[workKind].visiblePlacement;
   const placement = connection.prepare(sql).get(actorId2, workId);
   const folderId = placement?.folder_id;
@@ -40783,8 +40857,9 @@ function listFolder2(connection, {
       UNION ALL
       SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
         NULL, placement.folder_id, 'board:' || b.board_id, NULL, NULL
-      ${catalogTables}
-      ${boardPlacementJoin}
+      ${boardMembers}
+      ${folderId === void 0 ? optionalBoardPlacement : boardPlacementJoin}
+      ${boardDetails}
       WHERE m.actor_id=$actor AND ${activeBoards} AND placement.folder_id IS $parent
       ${includeHtmlPages ? contentRows("htmlPage", "folder") : ""}
       ${includeWorkbooks ? contentRows("workbook", "folder") : ""}
@@ -41161,7 +41236,9 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
 }
 
 // src/infrastructure/adapters/workbooks/storage.ts
-var scalar2 = union([string(), number(), boolean(), _null()]);
+var scalar2 = custom(
+  (value) => value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value)
+);
 var chart = object({
   id: string(),
   title: string(),
@@ -41257,14 +41334,31 @@ function readSheets(db, workbookId2, revision2) {
   }
   return storedSheets.parse(JSON.parse(storedText(row.content)));
 }
-function activeWorkbook(db, actorId2, workbookId2, revision2) {
+function activeWorkbook(db, actorId2, workbookId2, revision2, loadSheets = readSheets) {
   const current = requireActiveWorkbook(db, actorId2, workbookId2);
   const selectedRevision = revision2 ?? current.revision;
   return {
     ...current,
     revision: selectedRevision,
-    sheets: readSheets(db, workbookId2, selectedRevision)
+    sheets: loadSheets(db, workbookId2, selectedRevision)
   };
+}
+function createWorkbookReader() {
+  let last;
+  const loadSheets = (db, workbookId2, revision2) => {
+    const row = db.prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version").get();
+    const stamp = storedText(row?.stamp);
+    if (last?.workbookId === workbookId2 && last.revision === revision2 && last.stamp === stamp) {
+      const cached = last.sheets.deref();
+      if (cached) {
+        return cached;
+      }
+    }
+    const sheets = readSheets(db, workbookId2, revision2);
+    last = { workbookId: workbookId2, revision: revision2, stamp, sheets: new WeakRef(sheets) };
+    return sheets;
+  };
+  return (db, actorId2, workbookId2, revision2) => activeWorkbook(db, actorId2, workbookId2, revision2, loadSheets);
 }
 function requireActiveWorkbook(db, actorId2, workbookId2) {
   const current = requireWorkbook(db, actorId2, workbookId2);
@@ -46163,8 +46257,8 @@ function cellFormat(cell3) {
 }
 function standardColumnWidth(native, column, estimatedWidth) {
   const config = record9(native.config);
-  const custom = positiveNumber(record9(config.columnlen)[String(column)]);
-  return custom === void 0 ? estimatedWidth : Math.max(1, Math.min(255, custom / 7));
+  const custom2 = positiveNumber(record9(config.columnlen)[String(column)]);
+  return custom2 === void 0 ? estimatedWidth : Math.max(1, Math.min(255, custom2 / 7));
 }
 function rowHeight2(native, row, estimatedHeight) {
   const config = record9(native.config);
@@ -47196,7 +47290,7 @@ function createWorkbookRepository(database, rememberRestoredFolder, onCommitted)
   return {
     ...workbookNoteStore(database),
     create: (command) => write3(command, (connection) => createWorkbook(connection, command)),
-    get: readOperation(database, activeWorkbook),
+    get: readOperation(database, createWorkbookReader()),
     listRevisions: readOperation(database, listWorkbookRevisions),
     update: (command) => write3(command, (connection) => updateWorkbook(connection, command)),
     manage: (command) => write3(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder))
@@ -64908,7 +65002,12 @@ function previewHead(framePolicy) {
   return '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' + policy + '">';
 }
 function escapeAttribute(text3) {
-  return text3.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const chunkSize = 64 * 1024;
+  let escaped = "";
+  for (let offset2 = 0; offset2 < text3.length; offset2 += chunkSize) {
+    escaped += text3.slice(offset2, offset2 + chunkSize).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  }
+  return escaped;
 }
 function sandbox(page, size = "width:100%;height:100%") {
   return previewHead("frame-src about:") + "<style>html,body,iframe{" + size + ';border:0;margin:0;display:block;background:white}</style><iframe title="HTML \u9875\u9762\u5185\u5BB9" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + escapeAttribute(page) + '"></iframe>';
@@ -65926,12 +66025,10 @@ var retiredObjectKinds3 = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
 function isRetiredObject({ kind }) {
   return retiredObjectKinds3.has(kind);
 }
-function readRetiredIds(connection, boardId) {
-  const records = connection.prepare(`SELECT object_id FROM board_objects WHERE board_id = ? AND kind IN ${retiredKinds2}`).all(boardId);
+function readRetiredIds(connection, boardId, ids) {
+  const records = connection.prepare(`SELECT object_id FROM board_objects WHERE board_id = ? AND kind IN ${retiredKinds2}
+      AND object_id IN (SELECT value FROM json_each(?))`).all(boardId, JSON.stringify(ids));
   return new Set(records.map(({ object_id }) => String(object_id)));
-}
-function hasRelationships({ parentId, groupId, detail }) {
-  return parentId !== void 0 || groupId !== void 0 || detail?.kind === "connector" && Boolean(detail.start.attachment ?? detail.end.attachment);
 }
 function discardReference(id, retired) {
   return id !== void 0 && retired.has(id) ? void 0 : id;
@@ -65945,20 +66042,36 @@ function retainedDetail(detail, retired) {
   const nextEnd = end2.attachment && retired.has(end2.attachment.objectId) ? { point: end2.point } : end2;
   return nextStart === start && nextEnd === end2 ? detail : { ...detail, start: nextStart, end: nextEnd };
 }
-function detachRetiredObjects(objects, loadRetired) {
-  if (!objects.some(hasRelationships)) {
-    return objects;
+function detachRetiredReferences(objects, loadRetired) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const { parentId, groupId, detail } of objects) {
+    if (parentId !== void 0) {
+      ids.add(parentId);
+    }
+    if (groupId !== void 0) {
+      ids.add(groupId);
+    }
+    if (detail?.kind === "connector") {
+      if (detail.start.attachment) {
+        ids.add(detail.start.attachment.objectId);
+      }
+      if (detail.end.attachment) {
+        ids.add(detail.end.attachment.objectId);
+      }
+    }
   }
-  const retired = loadRetired();
+  return ids.size ? detachRetiredObjects(objects, loadRetired([...ids])) : objects;
+}
+function detachRetiredObjects(objects, retired) {
   if (!retired.size) {
     return objects;
   }
-  return objects.map((object4) => ({
-    ...object4,
-    parentId: discardReference(object4.parentId, retired),
-    groupId: discardReference(object4.groupId, retired),
-    detail: retainedDetail(object4.detail, retired)
-  }));
+  return objects.map((object4) => {
+    const parentId = discardReference(object4.parentId, retired);
+    const groupId = discardReference(object4.groupId, retired);
+    const detail = retainedDetail(object4.detail, retired);
+    return parentId === object4.parentId && groupId === object4.groupId && detail === object4.detail ? object4 : { ...object4, parentId, groupId, detail };
+  });
 }
 
 // src/infrastructure/adapters/whiteboard/board-object-storage.ts
@@ -66173,7 +66286,6 @@ var readVersionColumns = `
   saved_at_millis, source_revision, changed_object_count
 `;
 var requestedObjects = "requested AS (SELECT DISTINCT value AS object_id FROM json_each(?3))";
-var requestedOnly = "AND object_id IN (SELECT object_id FROM requested)";
 function initializeBoardHistory(connection) {
   connection.exec(boardHistorySchema);
   const columns4 = connection.prepare("PRAGMA table_info(board_versions)").all();
@@ -66410,22 +66522,34 @@ var historyPayloadSelection = `
     ${payloadHistoryJoin("target")}
   )
 `;
-function historyScene(objectIds2) {
-  const request = objectIds2 === void 0 ? "" : `${requestedObjects},`;
-  const scope2 = objectIds2 === void 0 ? "" : requestedOnly;
-  return `
-    WITH ${request} first_change AS (
+function historyScene(scope2) {
+  const firstChange = scope2 === "all" ? `
+    first_change AS (
       SELECT object_id, MIN(change_revision) AS change_revision
-      FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2 ${scope2}
+      FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2
       GROUP BY object_id
-    ), history_scene AS (
+    )` : `
+    ${requestedObjects}, first_change AS MATERIALIZED (
+      SELECT target.object_id, (
+        SELECT MIN(change_revision) FROM board_history_objects
+        WHERE board_id = ?1 AND object_id = target.object_id AND change_revision > ?2
+      ) AS change_revision
+      FROM requested AS target
+    )`;
+  const unchanged = scope2 === "all" ? `
+    FROM board_objects AS o
+    WHERE board_id = ?1 AND o.object_id NOT IN (SELECT object_id FROM first_change)` : `
+    FROM first_change AS change
+    CROSS JOIN board_objects AS o ON o.board_id = ?1 AND o.object_id = change.object_id
+    WHERE change.change_revision IS NULL`;
+  return `
+    WITH ${firstChange}, history_scene AS (
       SELECT o.object_id, ${objectProjection("o")}
-      FROM board_objects AS o
-      WHERE board_id = ?1 ${scope2} AND o.object_id NOT IN (SELECT object_id FROM first_change)
+      ${unchanged}
       UNION ALL
       SELECT h.object_id, ${objectProjection("h")}
       FROM first_change AS change
-      JOIN board_history_objects AS h ON h.board_id = ?1 AND h.object_id = change.object_id
+      CROSS JOIN board_history_objects AS h ON h.board_id = ?1 AND h.object_id = change.object_id
         AND h.change_revision = change.change_revision
       WHERE h.kind IS NOT NULL
     )
@@ -66436,28 +66560,90 @@ function selectionParameters(objectIds2) {
 }
 function readRetiredVersionIds(connection, boardId, revision2, objectIds2) {
   const query = connection.prepare(
-    `${historyScene(objectIds2)} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds2}`
+    `${historyScene("selected")} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds2}`
   );
-  const rows3 = query.all(boardId, revision2, ...selectionParameters(objectIds2));
+  const rows3 = query.all(boardId, revision2, JSON.stringify(objectIds2));
   return new Set(rows3.map(({ object_id }) => String(object_id)));
 }
-function readVersionObjects(connection, boardId, revision2, objectIds2) {
+function versionSceneQuery(connection, scope2) {
   const query = connection.prepare(`
-    ${historyScene(objectIds2)}
+    ${historyScene(scope2)}
     SELECT geometry.*, ${payloadValue("payload_version")} AS payload_version
     FROM history_scene AS geometry
     LEFT JOIN object_payloads AS p INDEXED BY object_payloads_versions
       ON p.board_id = ?1 AND p.object_id = geometry.object_id
     ${payloadHistoryJoin("geometry")}
-    WHERE geometry.kind NOT IN ${retiredKinds2}
     ORDER BY geometry.layer_index, geometry.object_id
   `);
   query.setReadBigInts(true);
+  return query;
+}
+function readVersionObjects(connection, boardId, revision2, objectIds2) {
+  const query = versionSceneQuery(connection, objectIds2 === void 0 ? "all" : "selected");
   const rows3 = query.all(boardId, revision2, ...selectionParameters(objectIds2));
-  return detachRetiredObjects(
-    rows3.map(decodeSceneObject),
-    () => readRetiredVersionIds(connection, boardId, revision2)
+  const objects = [];
+  const retired = /* @__PURE__ */ new Set();
+  for (const row of rows3) {
+    if (isRetiredObject({ kind: storedText2(row.kind, "kind") })) {
+      retired.add(storedText2(row.object_id, "object_id"));
+    } else {
+      objects.push(decodeSceneObject(row));
+    }
+  }
+  return objectIds2 === void 0 ? detachRetiredObjects(objects, retired) : detachRetiredReferences(
+    objects,
+    (ids) => readRetiredVersionIds(connection, boardId, revision2, ids)
   );
+}
+function layerOrder(left, right) {
+  if (left.rank !== right.rank) {
+    return left.rank === null || right.rank !== null && left.rank < right.rank ? -1 : 1;
+  }
+  if (left.object.objectId === right.object.objectId) {
+    return 0;
+  }
+  return left.object.objectId < right.object.objectId ? -1 : 1;
+}
+function createBackupSceneReader(connection, boardId) {
+  const changes = connection.prepare(`
+    SELECT object_id FROM board_history_objects
+    WHERE board_id = ?1 AND change_revision > ?2 AND change_revision <= ?3
+    UNION
+    SELECT object_id FROM board_history_payloads
+    WHERE board_id = ?1 AND change_revision > ?2 AND change_revision <= ?3
+  `);
+  const selected = versionSceneQuery(connection, "selected");
+  const objects = /* @__PURE__ */ new Map();
+  const retired = /* @__PURE__ */ new Set();
+  let previous;
+  return (revision2) => {
+    const ids = previous === void 0 || revision2 < previous ? void 0 : changes.all(boardId, previous, revision2).map((row) => storedText2(row.object_id, "object_id"));
+    if (ids === void 0) {
+      objects.clear();
+      retired.clear();
+    } else {
+      for (const id of ids) {
+        objects.delete(id);
+        retired.delete(id);
+      }
+    }
+    const rows3 = ids === void 0 ? versionSceneQuery(connection, "all").all(boardId, revision2) : selected.all(boardId, revision2, JSON.stringify(ids));
+    for (const row of rows3) {
+      const id = storedText2(row.object_id, "object_id");
+      if (isRetiredObject({ kind: storedText2(row.kind, "kind") })) {
+        retired.add(id);
+        continue;
+      }
+      const rank = row.layer_index;
+      if (rank !== null && typeof rank !== "bigint") {
+        throw new Error("Invalid stored object layer rank.");
+      }
+      objects.set(id, { rank, object: decodeSceneObject(row) });
+    }
+    previous = revision2;
+    const ordered = [...objects.values()].sort(layerOrder).map(({ object: object4 }) => object4);
+    return detachRetiredObjects(ordered, retired);
+  };
 }
 function payloadSelection(boardId, objectIds2, revision2) {
   const ids = JSON.stringify(objectIds2);
@@ -66859,9 +67045,9 @@ function readStoredReceipt(connection, boardId, actorId2, commandId, table) {
   const boardRevision = storedDecimalVersion(value.boardRevision, "boardRevision");
   const restoredObjects = storedArray(value.objects, "objects").map(decodeReceiptObject).filter((object4) => !isRetiredObject(object4));
   const signature = storedText2(row.signature, "signature");
-  const objects = detachRetiredObjects(
+  const objects = detachRetiredReferences(
     restoredObjects,
-    () => readRetiredVersionIds(connection, boardId, boardRevision)
+    (ids) => readRetiredVersionIds(connection, boardId, boardRevision, ids)
   );
   return { signature, value, outcome: { kind: "applied", boardRevision, objects } };
 }
@@ -67539,8 +67725,18 @@ var scopedScene = `
   WHERE o.board_id = ? AND o.kind NOT IN ${retiredKinds2}
 `;
 var listScene = `${scopedScene} ${sceneOrder}`;
-var listGroup = `${scopedScene} AND o.group_id = ? ${sceneOrder}`;
-var listChildren = `${scopedScene} AND o.parent_id = ? ${sceneOrder}`;
+function relationQuery(column) {
+  return `
+  ${sceneFields}
+  FROM json_each(?) AS target
+  CROSS JOIN board_objects AS o ON o.board_id = ? AND o.${column} = target.value
+  ${payloadVersionJoin}
+  WHERE o.kind NOT IN ${retiredKinds2}
+  ${sceneOrder}
+`;
+}
+var listGroup = relationQuery("group_id");
+var listChildren = relationQuery("parent_id");
 var listTargets = `
   ${sceneFields}
   FROM (SELECT DISTINCT value AS object_id FROM json_each(?)) AS target
@@ -67583,10 +67779,20 @@ function validateImportedObject(object4, isStaticSvg) {
 function readObjects(connection, boardId, statement, ...params) {
   const query = connection.prepare(statement);
   query.setReadBigInts(true);
-  return detachRetiredObjects(
-    query.all(...params).map(decodeSceneObject),
-    () => readRetiredIds(connection, boardId)
-  );
+  query.setReturnArrays(true);
+  const values = query.all(...params);
+  if (!values.length) {
+    return [];
+  }
+  const columns4 = query.columns().map(({ name }) => name);
+  const row = {};
+  const objects = values.map((fields4) => {
+    columns4.forEach((name, index) => {
+      row[name] = fields4[index];
+    });
+    return decodeSceneObject(row);
+  });
+  return detachRetiredReferences(objects, (ids) => readRetiredIds(connection, boardId, ids));
 }
 function readBoard2(connection, boardId) {
   const query = connection.prepare("SELECT title, revision FROM boards WHERE board_id = ?");
@@ -67677,6 +67883,7 @@ function createReader2(connection, ownerDisplayName) {
     isTrashedOwner: isTrashedBoardOwner.bind(null, connection),
     getBoard: readBoard2.bind(null, connection),
     getBoardCustomColors: readBoardCustomColors.bind(null, connection),
+    createBackupSceneReader: createBackupSceneReader.bind(null, connection),
     getBackupMetadata: readBackupMetadata.bind(null, connection),
     getBackupDetails: readBackupDetails.bind(null, connection),
     getBackupAsset: readBackupAsset.bind(null, connection),
@@ -67724,8 +67931,8 @@ function readRelatedConnectors(connection, boardId, ids) {
 function createPlanningReader(connection) {
   return {
     ...createReader2(connection),
-    listGroupObjects: (boardId, groupId) => readObjects(connection, boardId, listGroup, boardId, groupId),
-    listChildObjects: (boardId, parentId) => readObjects(connection, boardId, listChildren, boardId, parentId),
+    listGroupObjects: (boardId, groupIds) => readObjects(connection, boardId, listGroup, JSON.stringify(groupIds), boardId),
+    listChildObjects: (boardId, parentIds) => readObjects(connection, boardId, listChildren, JSON.stringify(parentIds), boardId),
     hasUsedObjectId: hasUsedObjectId.bind(null, connection),
     listRelatedConnectors: readRelatedConnectors.bind(null, connection)
   };

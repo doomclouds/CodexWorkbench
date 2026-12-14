@@ -15,7 +15,7 @@ import {
 import { workbookNoteStore } from './notes.js';
 import { ensureWorkbookRevisionTimestamp, workbookSchema } from './schema.js';
 import {
-  activeWorkbook,
+  createWorkbookReader,
   listWorkbookRevisions,
   recordWorkbookCommand,
   replayWorkbook,
@@ -58,7 +58,7 @@ export function createWorkbookRepository(
   return {
     ...workbookNoteStore(database),
     create: (command) => write(command, (connection) => createWorkbook(connection, command)),
-    get: readOperation(database, activeWorkbook),
+    get: readOperation(database, createWorkbookReader()),
     listRevisions: readOperation(database, listWorkbookRevisions),
     update: (command) => write(command, (connection) => updateWorkbook(connection, command)),
     manage: (command) =>

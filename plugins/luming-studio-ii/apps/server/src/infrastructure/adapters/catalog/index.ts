@@ -112,16 +112,17 @@ const catalogColumns = `
   COALESCE(l.owner_actor_id = m.actor_id, 0) AS can_manage,
   l.trashed_at_millis
 `;
-const catalogTables = `
-  FROM board_members AS m
+const boardMembers = 'FROM board_members AS m';
+const boardDetails = `
   JOIN boards AS b ON b.board_id = m.board_id
   LEFT JOIN catalog_entries AS c ON c.board_id = b.board_id
   LEFT JOIN board_lifecycle AS l ON l.board_id = b.board_id
 `;
-const boardPlacementJoin = `
-  LEFT JOIN catalog_board_placements AS placement
-    ON placement.actor_id=m.actor_id AND placement.board_id=b.board_id
+const catalogTables = `${boardMembers} ${boardDetails}`;
+const boardPlacementJoin = `JOIN catalog_board_placements AS placement
+  ON placement.actor_id=m.actor_id AND placement.board_id=m.board_id
 `;
+const optionalBoardPlacement = 'LEFT ' + boardPlacementJoin;
 const activeBoards = 'l.trashed_at_millis IS NULL';
 const ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
@@ -350,8 +351,9 @@ function catalogFilter(
     filters.push('pinned = 1');
   }
   if (scope?.projectId) {
+    filters.push('page_folder_id IN (SELECT folder_id FROM project_folders WHERE project_id = ?)');
     filters.push('places.project_id = ?');
-    values.push(scope.projectId);
+    values.push(scope.projectId, scope.projectId);
   }
   if (scope?.unassignedOnly) {
     filters.push('places.project_id IS NULL');
@@ -375,6 +377,10 @@ function catalogFilter(
   return { where: filters.length ? 'WHERE ' + filters.join(' AND ') : '', values };
 }
 
+function filtersByPlacement(scope: CatalogLookup['workFilters']) {
+  return Boolean(scope?.projectId || scope?.unassignedOnly || scope?.tagFilter);
+}
+
 function listPage<T>(
   connection: SqliteConnection,
   lookup: CatalogLookup,
@@ -388,6 +394,10 @@ function listPage<T>(
   const columns = ordering.columns + (allWorks ? ', work_key' : ', board_id');
   const { where, values } = catalogFilter(lookup, allWorks, ordering, columns);
   const placed = allWorks || maxPurposesPerWork !== undefined;
+  const scope = allWorks ? lookup.workFilters : undefined;
+  const placementJoin = scope?.projectId ? boardPlacementJoin : optionalBoardPlacement;
+  const pageFirst = placed && !filtersByPlacement(scope);
+  const page = `${where} ORDER BY ${columns} LIMIT ? OFFSET ?`;
   const placement = placed
     ? ", NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key, NULL AS document_preview"
     : '';
@@ -395,16 +405,14 @@ function listPage<T>(
     WITH ${placed ? 'RECURSIVE ' + projectFoldersCte + ',' : ''} visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
-      ${placed ? boardPlacementJoin : ''}
+      ${placed ? placementJoin : ''}
       WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
       ${allWorks ? contentKinds.map((kind) => contentRows(kind, view)).join('\n') : ''}
     )
     SELECT visible.* ${placed ? ', places.project_id, project.name AS project_name' : ''}
-    FROM visible
+    FROM ${pageFirst ? `(SELECT * FROM visible ${page}) AS visible` : 'visible'}
     ${placed ? workProjectJoin : ''}
-    ${where}
-    ORDER BY ${columns}
-    LIMIT ? OFFSET ?
+    ${pageFirst ? 'ORDER BY ' + columns : page}
   `);
   statement.setReadBigInts(true);
   const rows = statement.all({ $actor: actorId }, ...values, limit, offset);
@@ -415,7 +423,7 @@ function listWorkTags(connection: SqliteConnection, lookup: CatalogWorkTagsLooku
   const { actorId, workId, workKind, projectId, limit, offset } = lookup;
   const sql =
     workKind === 'board'
-      ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+      ? `SELECT placement.folder_id ${catalogTables} ${optionalBoardPlacement}
       WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`
       : contentSources[workKind].visiblePlacement;
   const placement = connection.prepare(sql).get(actorId, workId);
@@ -483,8 +491,9 @@ function listFolder(
       UNION ALL
       SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
         NULL, placement.folder_id, 'board:' || b.board_id, NULL, NULL
-      ${catalogTables}
-      ${boardPlacementJoin}
+      ${boardMembers}
+      ${folderId === undefined ? optionalBoardPlacement : boardPlacementJoin}
+      ${boardDetails}
       WHERE m.actor_id=$actor AND ${activeBoards} AND placement.folder_id IS $parent
       ${includeHtmlPages ? contentRows('htmlPage', 'folder') : ''}
       ${includeWorkbooks ? contentRows('workbook', 'folder') : ''}

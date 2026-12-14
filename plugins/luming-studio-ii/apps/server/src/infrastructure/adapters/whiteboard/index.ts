@@ -22,6 +22,7 @@ import {
 } from './board-edit-receipts.js';
 import {
   advanceBoardRevision,
+  createBackupSceneReader,
   initializeBoardHistory,
   publishBoardVersion,
   readBoardVersion,
@@ -35,7 +36,7 @@ import {
 import { decodeSceneObject } from './board-object-storage.js';
 import { parseStoredObjectPayload } from '../payload-codec/index.js';
 import { decodePayload, storedText, storedVersion } from './stored-values.js';
-import { detachRetiredObjects, readRetiredIds, retiredKinds } from './retired-objects.js';
+import { detachRetiredReferences, readRetiredIds, retiredKinds } from './retired-objects.js';
 import { whiteboardSchema } from './whiteboard-schema.js';
 import {
   boardSuggestionsSchema,
@@ -65,8 +66,20 @@ const scopedScene = `
   WHERE o.board_id = ? AND o.kind NOT IN ${retiredKinds}
 `;
 const listScene = `${scopedScene} ${sceneOrder}`;
-const listGroup = `${scopedScene} AND o.group_id = ? ${sceneOrder}`;
-const listChildren = `${scopedScene} AND o.parent_id = ? ${sceneOrder}`;
+
+function relationQuery(column: 'parent_id' | 'group_id') {
+  return `
+  ${sceneFields}
+  FROM json_each(?) AS target
+  CROSS JOIN board_objects AS o ON o.board_id = ? AND o.${column} = target.value
+  ${payloadVersionJoin}
+  WHERE o.kind NOT IN ${retiredKinds}
+  ${sceneOrder}
+`;
+}
+
+const listGroup = relationQuery('group_id');
+const listChildren = relationQuery('parent_id');
 const listTargets = `
   ${sceneFields}
   FROM (SELECT DISTINCT value AS object_id FROM json_each(?)) AS target
@@ -134,10 +147,23 @@ function readObjects(
 ): BoardObject[] {
   const query = connection.prepare(statement);
   query.setReadBigInts(true);
+  query.setReturnArrays(true);
+  const values = query.all(...params);
+  if (!values.length) {
+    return [];
+  }
 
-  return detachRetiredObjects(query.all(...params).map(decodeSceneObject), () =>
-    readRetiredIds(connection, boardId),
-  );
+  const columns = query.columns().map(({ name }) => name);
+  const row: Record<string, unknown> = {};
+  const objects = values.map((fields) => {
+    columns.forEach((name, index) => {
+      row[name] = fields[index];
+    });
+
+    return decodeSceneObject(row);
+  });
+
+  return detachRetiredReferences(objects, (ids) => readRetiredIds(connection, boardId, ids));
 }
 
 function readBoard(connection: SqliteConnection, boardId: string): BoardHeader | undefined {
@@ -256,6 +282,7 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
     isTrashedOwner: isTrashedBoardOwner.bind(null, connection),
     getBoard: readBoard.bind(null, connection),
     getBoardCustomColors: readBoardCustomColors.bind(null, connection),
+    createBackupSceneReader: createBackupSceneReader.bind(null, connection),
     getBackupMetadata: readBackupMetadata.bind(null, connection),
     getBackupDetails: readBackupDetails.bind(null, connection),
     getBackupAsset: readBackupAsset.bind(null, connection),
@@ -323,10 +350,10 @@ function createPlanningReader(
 ): BoardEditReader & BoardEditPlanningReader {
   return {
     ...createReader(connection),
-    listGroupObjects: (boardId, groupId) =>
-      readObjects(connection, boardId, listGroup, boardId, groupId),
-    listChildObjects: (boardId, parentId) =>
-      readObjects(connection, boardId, listChildren, boardId, parentId),
+    listGroupObjects: (boardId, groupIds) =>
+      readObjects(connection, boardId, listGroup, JSON.stringify(groupIds), boardId),
+    listChildObjects: (boardId, parentIds) =>
+      readObjects(connection, boardId, listChildren, JSON.stringify(parentIds), boardId),
     hasUsedObjectId: hasUsedObjectId.bind(null, connection),
     listRelatedConnectors: readRelatedConnectors.bind(null, connection),
   };

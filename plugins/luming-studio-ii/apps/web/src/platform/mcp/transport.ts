@@ -7,11 +7,11 @@ import {
 import { reportMcpWarning } from './diagnostics.js';
 import type { McpPanelViewState } from './context.js';
 import {
+  decodeDownloadChunk,
   encodeChunk,
   isIdentifier,
   protobufContentType,
   parseToolResult,
-  readDownloadResult,
   readResponse,
   readRoute,
   readUploadResult,
@@ -152,16 +152,18 @@ export function createMcpTransport({
   async function download(id: string, response: BinaryResponse, signal: AbortSignal) {
     const { body, size } = response;
     if (body.kind === 'inline') {
+      signal.throwIfAborted();
       return body.data;
     }
 
     const transferId = body.id;
-    const bytes = new Uint8Array(size);
     try {
+      signal.throwIfAborted();
+      const bytes = new Uint8Array(size);
       for (let offset = 0; offset < size; offset += panelChunkBytes) {
         const length = Math.min(panelChunkBytes, size - offset);
         const result = await exchange(id, { action: 'download', transferId, offset }, signal);
-        bytes.set(readDownloadResult(result, offset, length, size), offset);
+        decodeDownloadChunk(result, offset, length, bytes);
       }
 
       return bytes;
@@ -175,7 +177,9 @@ export function createMcpTransport({
     input: Readonly<Record<string, unknown>>,
     signal: AbortSignal,
   ): Promise<BinaryResult> {
-    const response = readResponse(await exchange(id, input, signal));
+    signal.throwIfAborted();
+    const initialSignal = input.action === 'asset' ? AbortSignal.any([lifetime]) : signal;
+    const response = readResponse(await exchange(id, input, initialSignal));
 
     return { mimeType: response.mimeType, bytes: await download(id, response, signal) };
   }

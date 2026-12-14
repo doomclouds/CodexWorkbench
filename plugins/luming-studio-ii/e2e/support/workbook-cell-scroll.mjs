@@ -37,7 +37,7 @@ export async function dragWorkbookCellScrollbar(page, editor) {
   assert.ok(gutter > 0, "The browser displays a real scrollbar gutter for the cell.");
   const { x, y, width, height } = await cellBounds(editor);
   const track = x + width - gutter / 2;
-  await page.mouse.move(track, y + 4);
+  await page.mouse.move(track, y + height / 2);
   await page.mouse.down();
   try {
     await page.mouse.move(track, y + height - 4, { steps: 12 });

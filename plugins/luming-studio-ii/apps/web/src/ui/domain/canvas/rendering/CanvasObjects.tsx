@@ -10,7 +10,6 @@ import type {
   CanvasObjectDraft,
   CanvasObjectExtension,
   CanvasObjectPayload,
-  CanvasObjectViewProps,
   CanvasObjectRegistry,
   CanvasProps,
 } from '../contracts.js';
@@ -198,6 +197,7 @@ function usesOwnedFrame(kind: CanvasObjectDraft['kind'], view: CanvasObjectExten
 function editAccess(
   extension: CanvasObjectExtension | undefined,
   active: boolean,
+  selected: boolean,
   expanded: boolean,
   access: CanvasObjectsProps,
 ) {
@@ -209,20 +209,24 @@ function editAccess(
   const scoped = extension?.capabilities.editOnlyWhenSelected;
   const canEdit = editable && (!scoped || active);
 
-  return { editable, canEditContent: Boolean(extension?.View && (canEdit || annotation)) };
+  return {
+    canMoveVideo: editable && selected && extension?.kind === 'video',
+    canEditContent: Boolean(extension?.View && (canEdit || annotation)),
+  };
 }
 
-function passiveBody(
-  extension: CanvasObjectExtension | undefined,
-  active: boolean,
-  view: Pick<CanvasObjectViewProps, 'object' | 'geometry' | 'payload' | 'zoom'>,
-  body: ReactNode,
-) {
-  if (active || extension?.capabilities.content !== 'passive') {
-    return body;
-  }
-
-  return extension.isPassiveContentVisible?.(view) === false ? false : body;
+function showObjectBody(props: CanvasRenderedObjectProps, selected: boolean) {
+  const { extension, object, geometry, payload, zoom } = props;
+  return (
+    extension?.capabilities.content !== 'passive' ||
+    selected ||
+    props.keepPassiveContent ||
+    props.editRequest !== undefined ||
+    props.formatRequest !== undefined ||
+    props.contentTracking !== undefined ||
+    props.content != null ||
+    extension.isPassiveContentVisible?.({ object, geometry, payload, zoom }) !== false
+  );
 }
 
 function hoverTitle(
@@ -261,7 +265,6 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
   const draft = id === undefined;
   const transparent = object.kind === 'section' && object.transparent;
   const mode = extension ? extension.capabilities.content : 'passive';
-  const View = extension?.View;
   const root = useRef<HTMLDivElement>(null);
   const revealing = useContentTracking(root, {
     contentTracking,
@@ -271,14 +274,8 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
     focusedReading,
   });
   const bodySelected = [singleSelected, focusedReading, props.expanded, revealing].some(Boolean);
-  const activeContent = [
-    props.keepPassiveContent,
-    bodySelected,
-    editRequest !== undefined,
-    formatRequest,
-    contentTracking,
-    content != null,
-  ].some(Boolean);
+  const showBody = showObjectBody(props, bodySelected);
+  const View = showBody ? extension?.View : undefined;
   const interactive = nativeBodyActive(props, bodySelected);
   const readOnly = !props.canEditContent || !onObjectIntent;
   const ownsFrame = !draft && usesOwnedFrame(object.kind, View);
@@ -314,7 +311,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
       onObjectEditingChange={props.onObjectEditingChange}
     />
   ) : (
-    content
+    showBody && content
   );
 
   return (
@@ -338,7 +335,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
         object={object}
         geometry={geometry}
         zoom={zoom}
-        content={passiveBody(extension, activeContent, { object, geometry, payload, zoom }, body)}
+        content={body}
         connectorRoute={props.connectorRoute}
         interactive={interactive}
         inert={draft}
@@ -377,15 +374,12 @@ const SubscribedCanvasObject = memo(
     const preview = useObjectSnapshot(movePreview, id);
     const payload = useObjectSnapshot(payloads, id);
     const exactZoom = useObjectSnapshot(activeZoom, id);
-    const { kind } = props.object;
-    const hasCaption = kind === 'video' && props.selected === true;
 
     return (
       <CanvasObjectView
         {...props}
         id={id}
         payload={payload}
-        canEdit={props.canEdit && hasCaption && usesOwnedFrame(kind, props.extension?.View)}
         zoom={objectZoom(
           props.frame,
           props.extension,
@@ -479,6 +473,7 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
   const single = selection.length === 1;
   const formatRequest =
     single && selectedIds.has(formatObjectRequest?.id ?? '') ? formatObjectRequest : undefined;
+
   function objectPresentation(id: string) {
     const hidden = props.presentationIds?.has(id) === false;
 
@@ -493,13 +488,19 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
     const { id, kind, locked } = object;
     const extension = registry.get(kind);
     const frame = builtInFrame(kind);
-    const objectView = objectPresentation(id);
+    const presentation = objectPresentation(id);
     const expanded = id === props.expandedObjectId;
     const focused = id === props.focusObjectId;
     const selected = selectedIds.has(id);
     const singleSelected = single && selected;
     const activeLabel = [selected, expanded, focused, activeZoomIds.has(id)].some(Boolean);
-    const { editable, canEditContent } = editAccess(extension, activeLabel, expanded, props);
+    const { canMoveVideo, canEditContent } = editAccess(
+      extension,
+      activeLabel,
+      selected,
+      expanded,
+      props,
+    );
     const nativeSource =
       nativeSourceRequest?.source.elementId === id ? nativeSourceRequest : undefined;
 
@@ -516,14 +517,16 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
         connectorRoute={connectorRoute}
         extension={extension}
         frame={frame}
-        {...objectView}
+        hidden={presentation.hidden}
+        viewing={presentation.viewing}
+        zoom={presentation.zoom}
         selected={selected}
         singleSelected={singleSelected || undefined}
         sectionCaption={props.sectionCaptions?.get(id)}
         keepPassiveContent={extension?.isPassiveContentVisible ? activeLabel : undefined}
         focusedReading={focused}
         expanded={expanded}
-        canEdit={editable}
+        canEdit={canMoveVideo}
         canEditContent={canEditContent}
         locked={locked || isLocked?.(id)}
         editRequest={editRequest?.id === id ? editRequest.sequence : undefined}

@@ -24,7 +24,12 @@ function assertPackageSize(characters: number) {
   }
 }
 
-function encodeAsset(bytes: Uint8Array) {
+export function encodeAsset(bytes: Uint8Array) {
+  const native = bytes as Uint8Array & { toBase64?: () => string };
+  if (native.toBase64) {
+    return native.toBase64();
+  }
+
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 8192) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));

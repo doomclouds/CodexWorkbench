@@ -8,6 +8,7 @@ import {
   WorkbookDimensionAxis,
   WorkbookExportFormat,
   WorkbookHorizontalAlign,
+  WorkbookLifecycleAction,
   WorkbookNumberFormatKind,
   WorkbookService,
   WorkbookVerticalAlign,
@@ -16,6 +17,7 @@ import {
 import { expect, test } from 'vitest';
 import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
 import { emulateWorkbookRevisionsWithoutTimestamps } from '../support/whiteboard-database.js';
+import { replaceWorkbookRevision } from '../support/workbook-revision.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const server = useWhiteboardTestServer();
@@ -71,6 +73,28 @@ async function createProtocolWorkbook() {
 
   return { workbook, range };
 }
+
+test('rechecks ownership, external revision changes and trash state between range reads', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId, revision, entryVersion } = workbook;
+  const request = { workbookId, revision, sheetId: range.sheetId, rowLimit: 1, columnLimit: 1 };
+  const read = () => callWhiteboard(server.address, owner, methods.readWorkbookRange, request);
+  const status = async (actor: string) =>
+    (await sendWhiteboardRequest(server.address, actor, methods.readWorkbookRange, request)).status;
+  expect((await read()).rows[0]?.values[0]).toMatchObject(text('0007'));
+  expect(await status('another-owner')).toBe(404);
+  replaceWorkbookRevision(server.databasePath, workbookId, '0029');
+  const reread = await read();
+  expect(reread.rows[0]?.values[0]).toMatchObject(text('0029'));
+  expect(reread.rows[0]?.rowId).toBe(range.rows[0]?.rowId);
+  await callWhiteboard(server.address, owner, methods.manageWorkbook, {
+    workbookId,
+    commandId: 'trash-between-reads',
+    expectedEntryVersion: entryVersion,
+    operation: { case: 'lifecycle', value: WorkbookLifecycleAction.TRASH },
+  });
+  expect(await status(owner)).toBe(404);
+});
 
 test('keeps canonical row identities across partial reads, retries, and restart', async () => {
   const { workbook, range } = await createProtocolWorkbook();

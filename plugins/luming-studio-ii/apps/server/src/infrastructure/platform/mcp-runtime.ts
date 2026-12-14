@@ -638,7 +638,7 @@ export async function loadMcpRuntime(input: RuntimeOptions) {
   }
 
   return {
-    html: html.toString('utf8'),
+    html,
     pluginVersion,
     openPanelSession,
     closePanelSession,

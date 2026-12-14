@@ -33,7 +33,11 @@ function encodeReply(result: MessageInitShape<typeof activity.output>['result'])
   });
 }
 
-async function mcpFixture(dispatch?: Dispatch, createFile?: McpOptions['createFile']) {
+async function mcpFixture(
+  dispatch?: Dispatch,
+  createFile?: McpOptions['createFile'],
+  dispatchOwner?: McpOptions['dispatch'],
+) {
   const ownerRequests: LocalRequest[] = [];
   const errors: unknown[] = [];
   let allocation = 0;
@@ -43,10 +47,12 @@ async function mcpFixture(dispatch?: Dispatch, createFile?: McpOptions['createFi
     now: () => now,
     allocateId: () => '11111111-1111-4111-8111-' + String(++allocation).padStart(12, '0'),
     createFile: createFile ?? (() => Promise.reject(new Error('Unexpected MCP transfer spool.'))),
-    dispatch: (request) => {
+    dispatch: (request, signal) => {
       ownerRequests.push(request);
 
-      return Promise.resolve(new Response(null, { status: 403 }));
+      return (
+        dispatchOwner?.(request, signal) ?? Promise.resolve(new Response(null, { status: 403 }))
+      );
     },
     dispatchAgentActivity: dispatch,
     onError: (error) => errors.push(error),
@@ -389,6 +395,62 @@ test('forwards an SVG preview request only for the board of its MCP App session'
         route: '/luming.studio.v1.WhiteboardService/GetSvgPreviews',
       }),
     ]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('retires the asset spool if the panel cancels while awaiting the final stream read', async () => {
+  const abort = new AbortController();
+  const content = new Uint8Array(128 * 1024 + 1);
+  let disposed = 0;
+  let written = 0;
+  const fixture = await mcpFixture(
+    undefined,
+    async () => ({
+      async append(bytes) {
+        written += bytes.length;
+      },
+      read: () => Promise.reject(new Error('Unexpected download.')),
+      body: () => Promise.reject(new Error('Unexpected upload.')),
+      async dispose() {
+        disposed++;
+      },
+    }),
+    async (_, signal) => {
+      const body = new ReadableStream<Uint8Array>(
+        {
+          start(stream) {
+            stream.enqueue(content);
+          },
+          pull(stream) {
+            signal.addEventListener('abort', () => stream.close(), { once: true });
+            abort.abort();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+
+      return new Response(body, { headers: { 'content-type': 'image/png' } });
+    },
+  );
+
+  try {
+    await fixture.client.callTool({ name: 'studio_open', arguments: { boardId } });
+    const args = {
+      version: 1,
+      sessionId: '11111111-1111-4111-8111-000000000001',
+      action: 'asset',
+      boardId,
+      assetId: 'test-asset',
+    };
+    await expect(
+      fixture.client.callTool({ name: 'studio_app_request', arguments: args }, undefined, {
+        signal: abort.signal,
+      }),
+    ).rejects.toThrow();
+    expect(written).toBe(content.length);
+    await expect.poll(() => disposed).toBe(1);
   } finally {
     await fixture.close();
   }

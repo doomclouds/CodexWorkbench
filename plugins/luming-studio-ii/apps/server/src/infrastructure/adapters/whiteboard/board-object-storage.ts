@@ -3,7 +3,6 @@ import type {
   BoardObject,
   GeometryDetail,
 } from '../../../modules/whiteboard/ports/index.js';
-import type { SqliteRow } from '../../platform/index.js';
 import {
   decodeJson,
   storedArray,
@@ -134,7 +133,7 @@ export function decodeGeometry(value: Record<string, unknown>) {
   };
 }
 
-export function decodeSceneObject(row: SqliteRow): BoardObject {
+export function decodeSceneObject(row: Readonly<Record<string, unknown>>): BoardObject {
   return {
     objectId: storedText(row.object_id, 'object_id'),
     kind: storedText(row.kind, 'kind'),

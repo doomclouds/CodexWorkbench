@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { components as blockNoteComponents } from '@blocknote/ariakit';
 import {
+  BlockNoteEditor,
   BlockNoteSchema,
   createHeadingBlockSpec,
   defaultBlockSpecs,
@@ -11,7 +12,6 @@ import {
   BlockNoteViewRaw,
   ComponentsContext,
   type ComponentProps as BlockNoteComponentProps,
-  useCreateBlockNote,
 } from '@blocknote/react';
 import '@blocknote/ariakit/style.css';
 import './document-formatting-toolbar.css';
@@ -301,53 +301,62 @@ function useEditorDraft(
   return { composing, handleChange, handleCompositionStart, handleCompositionEnd };
 }
 
-export default function DocumentEditor(props: DocumentEditorProps) {
-  const { value, editable, theme, uploadImage, resolveImage } = props;
-  const root = useRef<HTMLDivElement>(null);
-  const [initial] = useState(value);
-  const assets = useRef({ uploadImage, resolveImage });
-  const requests = useRef(new Set<AbortController>());
-  useLayoutEffect(() => {
-    assets.current = { uploadImage, resolveImage };
-  }, [uploadImage, resolveImage]);
-  useEffect(() => {
-    const pending = requests.current;
+type ImageAccess = Pick<DocumentEditorProps, 'uploadImage' | 'resolveImage'>;
 
-    return () => {
+function createEditorImages(initial: ImageAccess) {
+  const pending = new Set<AbortController>();
+  let access = initial;
+
+  return {
+    update(next: ImageAccess) {
+      access = next;
+    },
+    cancel: () => {
       for (const request of pending) {
         request.abort();
       }
       pending.clear();
-    };
-  }, []);
-
-  const editor = useCreateBlockNote({
-    schema,
-    dictionary: zh,
-    initialContent: editableBlocks(initial),
-    uploadFile: uploadImage
-      ? (file) =>
-          assets.current.uploadImage?.(file) ??
-          Promise.reject(new Error('当前没有上传文档图片的权限。'))
-      : undefined,
-    async resolveFileUrl(source) {
-      const needsAuthority = assets.current.resolveImage && isPrivateDocumentAssetSource(source);
+    },
+    upload: (file: File) =>
+      access.uploadImage?.(file) ?? Promise.reject(new Error('当前没有上传文档图片的权限。')),
+    resolve: async (source: string) => {
+      const needsAuthority = access.resolveImage && isPrivateDocumentAssetSource(source);
       const direct = needsAuthority ? undefined : safeDocumentImage(source);
       if (direct) {
         return direct;
       }
 
       const controller = new AbortController();
-      requests.current.add(controller);
+      pending.add(controller);
       try {
-        const url = await assets.current.resolveImage?.(source, controller.signal);
+        const url = await access.resolveImage?.(source, controller.signal);
 
         return !controller.signal.aborted ? (safeResolvedDocumentImage(url) ?? '') : '';
       } finally {
-        requests.current.delete(controller);
+        pending.delete(controller);
       }
     },
-  });
+  };
+}
+
+export default function DocumentEditor(props: DocumentEditorProps) {
+  const { value, editable, theme, uploadImage, resolveImage } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const [images] = useState(() => createEditorImages({ uploadImage, resolveImage }));
+  useLayoutEffect(() => {
+    images.update({ uploadImage, resolveImage });
+  }, [images, uploadImage, resolveImage]);
+  useEffect(() => images.cancel, [images]);
+
+  const [editor] = useState(() =>
+    BlockNoteEditor.create({
+      schema,
+      dictionary: zh,
+      initialContent: editableBlocks(value),
+      uploadFile: uploadImage ? images.upload : undefined,
+      resolveFileUrl: images.resolve,
+    }),
+  );
   const draft = useEditorDraft(editor, props);
   useEditorPaper(root, editor, editable, draft.composing);
 

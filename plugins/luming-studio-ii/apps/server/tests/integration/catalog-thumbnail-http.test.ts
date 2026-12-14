@@ -192,6 +192,16 @@ test('uses a representative bounded sample once a saved scene exceeds the previe
   expect(svg.match(/<ellipse\b/g)).toHaveLength(160);
 });
 
+test('samples evenly in layer order rather than taking a prefix of a large board', async () => {
+  const { boardId } = await create();
+  seedPreviewScene(server.databasePath, boardId, 320);
+  const svg = readSvg(await readThumbnail(boardId, 1n));
+  const rows = [...svg.matchAll(/<ellipse cx="([^"]+)" cy="([^"]+)"/g)].map((match) => match[2]);
+  expect(rows).toHaveLength(160);
+  expect(new Set(rows).size).toBe(20);
+  expect(rows).toEqual([...new Set(rows)].flatMap((row) => Array.from({ length: 8 }, () => row)));
+});
+
 const svgDiagram = {
   source:
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><text x="8" y="32">Saved SVG diagram</text></svg>',

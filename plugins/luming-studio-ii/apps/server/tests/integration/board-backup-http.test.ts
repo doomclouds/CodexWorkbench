@@ -16,6 +16,7 @@ import {
 import { expect, test } from 'vitest';
 import { pngImage } from '../fixtures/board-image-bytes.js';
 import { replaceArchiveAssetBytes } from '../support/archive-database.js';
+import { openHistoryStorage } from '../support/board-history-database.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
@@ -90,6 +91,71 @@ test('restores an empty board with a readable creation version', async () => {
     boardId: restoredId,
   });
   expect(versions).toMatchObject([{ revision: 0n, actorId: editorId }]);
+});
+
+test('round-trips references that depend on retired objects without changing geometry clocks', async () => {
+  const boardId = await newBoard();
+  const storage = openHistoryStorage(server.databasePath);
+  try {
+    storage.repository.write((writer) => {
+      const target = 'legacy';
+      const shape = {
+        objectId: 'shape',
+        kind: 'shape',
+        label: 'Shape',
+        locked: false,
+        geometryVersion: 1n,
+        geometry,
+      };
+      const linked = { ...shape, parentId: target, groupId: target };
+      const connector = {
+        ...shape,
+        objectId: 'line',
+        kind: 'connector',
+        detail: {
+          kind: 'connector' as const,
+          start: { point: { x: 10, y: 10 }, attachment: { objectId: target } },
+          end: { point: { x: 40, y: 30 } },
+          bends: [],
+        },
+      };
+      const commit = { actorId: editorId, kind: 'geometry' as const, savedAtMillis: 1000 };
+      const changes = [
+        { objects: [linked, connector, { ...shape, kind: 'html', objectId: target }] },
+        { objects: [{ ...shape, objectId: 'other' }] },
+        { removedObjectIds: [target] },
+      ];
+
+      for (const change of changes) {
+        const board = writer.getBoard(boardId);
+        assert.ok(board);
+        writer.applyBoardChanges(board, { kind: 'changes', ...change }, commit);
+      }
+    });
+  } finally {
+    storage.close();
+  }
+
+  const backup = await callWhiteboard(
+    server.address,
+    editorId,
+    exportBoard,
+    backupRequest(boardId, 3n),
+  );
+  assert.equal(backup.result.case, 'file');
+  const restoredId = await reimport(backup.result.value.content);
+  for (const revision of [1n, 2n, 3n]) {
+    const original = await callWhiteboard(server.address, editorId, getBoardVersionScene, {
+      boardId,
+      revision,
+    });
+    const restored = await callWhiteboard(server.address, editorId, getBoardVersionScene, {
+      boardId: restoredId,
+      revision,
+    });
+    assert.ok(original.scene);
+    expect(restored.scene?.objects).toEqual(original.scene.objects);
+  }
 });
 
 test('only the owner can back up and restore retained versions with their authors and media', async () => {

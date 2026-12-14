@@ -1,5 +1,6 @@
 import { BlockNoteView } from '@blocknote/ariakit';
 import {
+  BlockNoteEditor,
   BlockNoteSchema,
   createHeadingBlockSpec,
   defaultBlockSpecs,
@@ -12,9 +13,8 @@ import {
   CreateLinkButton,
   FormattingToolbar,
   FormattingToolbarController,
-  useCreateBlockNote,
 } from '@blocknote/react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import '@blocknote/ariakit/style.css';
 
 const schema = BlockNoteSchema.create({
@@ -71,7 +71,7 @@ export default function DocumentMarkdownEditor({
   onChange,
   onFormatting,
 }: Props) {
-  const editor = useCreateBlockNote({ schema, dictionary: zh });
+  const [editor] = useState(() => BlockNoteEditor.create({ schema, dictionary: zh }));
   const applied = useRef<string | undefined>(undefined);
   const replacing = useRef(false);
 

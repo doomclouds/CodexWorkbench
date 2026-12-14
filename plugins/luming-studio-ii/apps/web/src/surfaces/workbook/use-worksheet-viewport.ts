@@ -149,6 +149,7 @@ export function useWorksheetViewport(
 
   return {
     geometry: bounds && axes ? worksheetChartGeometry(axes, bounds, scroll) : undefined,
+    scroll,
     handleScroll,
   };
 }

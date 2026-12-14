@@ -85,6 +85,7 @@ function toolContext(id: string) {
 }
 
 interface HostOptions {
+  readonly deferAsset?: (resume: () => void) => void;
   readonly modelContext?: Message;
   readonly hostCapabilities?: Message;
   readonly availableDisplayModes?: readonly string[];
@@ -96,6 +97,7 @@ interface HostOptions {
 }
 
 function withHost({
+  deferAsset,
   modelContext = { updateId: 'prior-state', structuredContent: savedView },
   hostCapabilities = capabilities,
   availableDisplayModes,
@@ -127,6 +129,10 @@ function withHost({
   }
 
   host.postMessage = (request: Message) => {
+    if (request.method === 'notifications/cancelled') {
+      recorder.push(request);
+      return;
+    }
     if (request.method === 'ui/initialize') {
       initialize = request;
       respond(request, {
@@ -172,12 +178,18 @@ function withHost({
       const params = request.params as { arguments: Message };
       tools.push(params.arguments);
       const payload = postWorkbenchPreferences?.(params.arguments);
-      respond(request, {
+      const result = {
         structuredContent: { ok: true },
         _meta:
           respondToTool?.(params.arguments) ??
           callMetadata(params.arguments.action, responseStatus, payload),
-      });
+      };
+
+      if (deferAsset && params.arguments.action === 'asset') {
+        deferAsset(() => respond(request, result));
+      } else {
+        respond(request, result);
+      }
     }
   };
   const parent = window.parent;
@@ -350,13 +362,19 @@ function readPayloadRequest(input: Message) {
   return fromBinary(getObjectPayloads.input, bytes);
 }
 
+function jpegResponse(input: Message) {
+  if (input.action === 'asset') {
+    return {
+      response: { status: 200, size: atob(jpeg).length, contentType: 'image/jpeg', body: jpeg },
+    };
+  }
+}
+
 function archivedPhotoResponse(input: Message, bounded: boolean) {
   if (input.action === 'asset') {
     expect(input).toMatchObject({ boardId, assetId: archivedAssetId });
 
-    return {
-      response: { status: 200, size: atob(jpeg).length, contentType: 'image/jpeg', body: jpeg },
-    };
+    return jpegResponse(input);
   }
   if (input.method === getBoardScene.name) {
     const scene = create(getBoardScene.output, {
@@ -483,6 +501,122 @@ test.each([true, false])(
     }
   },
 );
+
+test('releases archived media on leaving a board and fetches fresh URLs on return', async () => {
+  const revoked: string[] = [];
+  let created = 0;
+  const OriginalUrl = window.URL;
+  window.URL = class extends OriginalUrl {
+    static createObjectURL() {
+      return 'blob:https://studio.test/archived-' + ++created;
+    }
+    static revokeObjectURL(url: string) {
+      revoked.push(url);
+    }
+  };
+
+  try {
+    await withBridge(
+      async (bridge, host) => {
+        const { assets, navigation, preferences } = bridge;
+        const fixture = createControlFixture();
+        const openBoard = async (name: string) => {
+          await act(async () => {
+            host.notify('ui/notifications/host-context-changed', { toolInfo: toolContext(name) });
+            host.notify('ui/notifications/tool-input', { arguments: { boardId: name } });
+          });
+          expect(navigation.read()).toEqual({ kind: 'whiteboard', boardId: name });
+        };
+
+        try {
+          navigation.write({ kind: 'whiteboard', boardId });
+          await act(async () =>
+            fixture.render(
+              <StudioApp
+                catalog={catalog}
+                service={service}
+                navigation={navigation}
+                preferences={{ ...preferences.read(), ...preferences }}
+                createCommandId={() => 'command'}
+                releaseBoardAssets={assets.release}
+              />,
+            ),
+          );
+          const controller = new AbortController();
+          const first = assets.resolve(archivedImagePath, controller.signal);
+          const shared = assets.resolve(archivedImagePath);
+          controller.abort();
+          await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+          const url = await shared;
+          expect(assets.restore(url)).toBe(archivedImagePath);
+          await openBoard(boardId);
+          expect(await assets.resolve(archivedImagePath)).toBe(url);
+          expect(revoked).toEqual([]);
+          await act(async () => workbenchButton(fixture, '返回 Luming Studio II').click());
+          expect(navigation.read()).toEqual({ kind: 'workbench' });
+          expect(revoked).toEqual([url]);
+          expect(
+            host.recorder.filter(({ method }) => method === 'notifications/cancelled'),
+          ).toHaveLength(0);
+          expect(assets.restore(url)).toBe(url);
+          await openBoard('second-board');
+          const other = await assets.resolve(archivedImagePath.replace(boardId, 'second-board'));
+          await openBoard(boardId);
+          expect(revoked).toEqual([url, other]);
+          expect(await assets.resolve(archivedImagePath)).not.toBe(url);
+          expect(host.tools.filter(({ action }) => action === 'asset')).toHaveLength(3);
+        } finally {
+          fixture.dispose();
+        }
+      },
+      { respondToTool: jpegResponse },
+    );
+    expect(revoked).toHaveLength(3);
+  } finally {
+    window.URL = OriginalUrl;
+  }
+});
+
+test('drops queued and late media on board release while an independent export can finish', async () => {
+  const held: (() => void)[] = [];
+  await withBridge(
+    async ({ assets }, host) => {
+      const pending = Promise.allSettled(
+        Array.from({ length: 8 }, (_, i) => assets.resolve(archivedImagePath + i)),
+      );
+      await expect.poll(() => held.length).toBe(4);
+      const exported = assets.readBoardAsset(boardId, archivedImagePath);
+      await expect.poll(() => held.length).toBe(5);
+      assets.release();
+      held.forEach((respond) => respond());
+      const settled = await pending;
+      for (const result of settled) {
+        expect(result).toMatchObject({ status: 'rejected', reason: { name: 'AbortError' } });
+      }
+      expect((await exported)?.content.length).toBe(atob(jpeg).length);
+      expect(host.tools.filter(({ action }) => action === 'asset')).toHaveLength(5);
+    },
+    {
+      deferAsset: (respond) => held.push(respond),
+      respondToTool: jpegResponse,
+    },
+  );
+});
+
+test('closing the panel cancels an outstanding asset response and closes its session', async () => {
+  const held: (() => void)[] = [];
+  await withBridge(
+    async (bridge, host) => {
+      const pending = Promise.allSettled([bridge.assets.resolve(archivedImagePath)]);
+      await expect.poll(() => held.length).toBe(1);
+      await bridge.close();
+      expect(host.tools.at(-1)?.action).toBe('close');
+      expect((await pending)[0]?.status).toBe('rejected');
+      held[0]?.();
+    },
+    { deferAsset: (respond) => held.push(respond), respondToTool: jpegResponse },
+  );
+});
 
 test('advertises its bundled icon and leaves the initial display mode to the host', async () => {
   const icon = document.createElement('link');

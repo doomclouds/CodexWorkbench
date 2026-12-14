@@ -4,24 +4,21 @@ import type { SqliteConnection } from '../../platform/index.js';
 export const retiredKinds = "('html', 'diagram', 'chart')";
 const retiredObjectKinds = new Set(['html', 'diagram', 'chart']);
 
-export function isRetiredObject({ kind }: BoardObject): boolean {
+export function isRetiredObject({ kind }: Pick<BoardObject, 'kind'>): boolean {
   return retiredObjectKinds.has(kind);
 }
 
-export function readRetiredIds(connection: SqliteConnection, boardId: string) {
+export function readRetiredIds(
+  connection: SqliteConnection,
+  boardId: string,
+  ids: readonly string[],
+) {
   const records = connection
-    .prepare(`SELECT object_id FROM board_objects WHERE board_id = ? AND kind IN ${retiredKinds}`)
-    .all(boardId);
+    .prepare(`SELECT object_id FROM board_objects WHERE board_id = ? AND kind IN ${retiredKinds}
+      AND object_id IN (SELECT value FROM json_each(?))`)
+    .all(boardId, JSON.stringify(ids));
 
   return new Set(records.map(({ object_id }) => String(object_id)));
-}
-
-function hasRelationships({ parentId, groupId, detail }: BoardObject) {
-  return (
-    parentId !== undefined ||
-    groupId !== undefined ||
-    (detail?.kind === 'connector' && Boolean(detail.start.attachment ?? detail.end.attachment))
-  );
 }
 
 function discardReference(id: string | undefined, retired: ReadonlySet<string>) {
@@ -44,23 +41,45 @@ function retainedDetail(detail: BoardObject['detail'], retired: ReadonlySet<stri
     : { ...detail, start: nextStart, end: nextEnd };
 }
 
-export function detachRetiredObjects(
+export function detachRetiredReferences(
   objects: BoardObject[],
-  loadRetired: () => ReadonlySet<string>,
+  loadRetired: (ids: readonly string[]) => ReadonlySet<string>,
 ): BoardObject[] {
-  if (!objects.some(hasRelationships)) {
-    return objects;
+  const ids = new Set<string>();
+  for (const { parentId, groupId, detail } of objects) {
+    if (parentId !== undefined) {
+      ids.add(parentId);
+    }
+    if (groupId !== undefined) {
+      ids.add(groupId);
+    }
+    if (detail?.kind === 'connector') {
+      if (detail.start.attachment) {
+        ids.add(detail.start.attachment.objectId);
+      }
+      if (detail.end.attachment) {
+        ids.add(detail.end.attachment.objectId);
+      }
+    }
   }
 
-  const retired = loadRetired();
+  return ids.size ? detachRetiredObjects(objects, loadRetired([...ids])) : objects;
+}
+
+export function detachRetiredObjects(
+  objects: BoardObject[],
+  retired: ReadonlySet<string>,
+): BoardObject[] {
   if (!retired.size) {
     return objects;
   }
 
-  return objects.map((object) => ({
-    ...object,
-    parentId: discardReference(object.parentId, retired),
-    groupId: discardReference(object.groupId, retired),
-    detail: retainedDetail(object.detail, retired),
-  }));
+  return objects.map((object) => {
+    const parentId = discardReference(object.parentId, retired);
+    const groupId = discardReference(object.groupId, retired);
+    const detail = retainedDetail(object.detail, retired);
+    return parentId === object.parentId && groupId === object.groupId && detail === object.detail
+      ? object
+      : { ...object, parentId, groupId, detail };
+  });
 }

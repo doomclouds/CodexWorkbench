@@ -1138,8 +1138,9 @@ async function openSvg(svg, requireFont, edge) {
   if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
     throw new Error("PNG export requires a readable system font for its text.");
   }
+  const needsFonts = edge === void 0 || /<(?:text|tspan|textPath|use|image)\b/u.test(svg);
   return new Resvg2(svg, {
-    font: { fontBuffers, defaultFontFamily },
+    font: { fontBuffers: needsFonts ? fontBuffers : [], defaultFontFamily },
     fitTo: edge === void 0 ? void 0 : { mode: size.width >= size.height ? "width" : "height", value: edge }
   });
 }
@@ -1338,8 +1339,11 @@ function createSvgPreviewFiles(directory) {
 
 // src/infrastructure/platform/svg-preview/renderer.ts
 import { Worker } from "node:worker_threads";
+var workerIdleMs = 15e3;
 function createSvgPreviewRenderer(url, onError) {
   let worker;
+  let idle;
+  let retiring;
   let finish;
   let disabled = false;
   function settle2(images) {
@@ -1351,6 +1355,14 @@ function createSvgPreviewRenderer(url, onError) {
     const instance = new Worker(url);
     worker = instance;
     instance.on("message", (reply) => {
+      if (worker !== instance || disabled) {
+        return;
+      }
+      idle = setTimeout(() => {
+        idle = void 0;
+        worker = void 0;
+        retiring = instance.terminate().catch(onError);
+      }, workerIdleMs).unref();
       if ("error" in reply) {
         settle2([]);
         onError(new Error("SVG preview rendering failed (" + reply.error + ")."));
@@ -1359,11 +1371,18 @@ function createSvgPreviewRenderer(url, onError) {
       }
     });
     instance.once("error", (error2) => {
+      if (worker !== instance) {
+        return;
+      }
       disabled = true;
       settle2([]);
       onError(error2);
     });
     instance.once("exit", (code) => {
+      if (worker !== instance) {
+        return;
+      }
+      clearTimeout(idle);
       worker = void 0;
       settle2([]);
       if (code !== 0 && !disabled) {
@@ -1379,6 +1398,7 @@ function createSvgPreviewRenderer(url, onError) {
     }
     return new Promise((resolve2) => {
       try {
+        clearTimeout(idle);
         const active = worker ?? launch();
         finish = resolve2;
         active.postMessage(source);
@@ -1392,8 +1412,10 @@ function createSvgPreviewRenderer(url, onError) {
   }
   async function close() {
     disabled = true;
+    clearTimeout(idle);
     settle2([]);
     await worker?.terminate();
+    await retiring;
   }
   return { render, close };
 }
@@ -1414,6 +1436,7 @@ function createSvgPreviewCache(options) {
   let active;
   let draining;
   let closed = false;
+  let previous;
   function forgetOldest(set, limit) {
     if (set.size > limit) {
       const first = set.values().next().value;
@@ -1465,7 +1488,7 @@ function createSvgPreviewCache(options) {
     if (!source) {
       return false;
     }
-    const images = await renderer2.render(source);
+    const images = previous?.source === source ? previous.images : await renderer2.render(source);
     const current = () => !closed && options.current(job);
     let count = 0;
     for (const { edge, png } of images) {
@@ -1474,7 +1497,9 @@ function createSvgPreviewCache(options) {
         count += Number(stored);
       }
     }
-    return count === options.edges.length;
+    const complete = count === options.edges.length;
+    previous = complete ? { source, images } : void 0;
+    return complete;
   }
   async function drain() {
     while (!closed && (pending.size > 0 || boards.size > 0)) {
@@ -1503,6 +1528,7 @@ function createSvgPreviewCache(options) {
     draining = new Promise((resolve2) => {
       setImmediate(resolve2);
     }).then(drain).catch(options.onError).finally(() => {
+      previous = void 0;
       draining = void 0;
       if (pending.size || boards.size) {
         schedule();
@@ -14807,7 +14833,10 @@ function decodeDocumentImage(image) {
   if (binary.length > maxDocumentImageBytes || btoa(binary) !== image.base64) {
     throw new Error("Invalid or oversized document image");
   }
-  const data = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const data = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    data[index] = binary.charCodeAt(index);
+  }
   const raster = inspectRasterImage(data);
   if (raster?.mimeType !== image.mimeType || !raster.size) {
     throw new Error("Invalid PNG or JPEG document image");

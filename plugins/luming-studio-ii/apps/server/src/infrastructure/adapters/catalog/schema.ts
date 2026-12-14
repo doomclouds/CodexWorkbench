@@ -37,6 +37,8 @@ export const catalogSchema = `
     FOREIGN KEY (actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id),
     FOREIGN KEY (board_id, actor_id) REFERENCES board_members (board_id, actor_id) ON DELETE CASCADE
   ) STRICT;
+  CREATE INDEX IF NOT EXISTS catalog_placements_by_folder
+    ON catalog_board_placements (actor_id, folder_id, board_id);
 
   CREATE TABLE IF NOT EXISTS catalog_create_receipts (
     actor_id TEXT NOT NULL,

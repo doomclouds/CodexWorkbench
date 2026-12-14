@@ -178,9 +178,56 @@ describe('Canvas object extensions', () => {
     const options = { objectExtensions: [extension], scene: { ...scene, objects: [underlay] } };
     const { root } = renderCanvas(options);
     expect(root.querySelector('[data-canvas-object="underlay"] svg')).not.toBeNull();
+    expect(
+      root.querySelector('[data-canvas-object="underlay"] .studio-ui-canvas-object-label'),
+    ).toBeNull();
     expect(observe).not.toHaveBeenCalled();
     renderCanvas({ ...options, selection: [underlay.id] });
     expect(observe).toHaveBeenCalled();
+  });
+
+  it('keeps a connector label stable until its attachment or own route changes', () => {
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const extension: CanvasObjectExtension = {
+      ...createBadgeExtension(observe),
+      kind: 'connector',
+      capabilities: {
+        move: true,
+        resize: false,
+        rotate: false,
+        connect: false,
+        content: 'passive',
+      },
+    };
+    const wire: CanvasObject = {
+      id: 'line',
+      kind: 'connector',
+      version: 1,
+      label: '连线',
+      geometry: { x: 270, y: 110, width: 140, height: 20, rotation: 0 },
+      connection: {
+        start: { point: { x: 270, y: 110 }, attachment: { objectId: underlay.id, port: 'right' } },
+        end: { point: { x: 410, y: 130 } },
+      },
+    };
+    const objectExtensions = [extension];
+    const render = (objects: readonly CanvasObject[]) =>
+      renderCanvas({ objectExtensions, scene: { ...scene, objects } });
+    render([underlay, badge, wire]);
+    const before = observe.mock.lastCall?.[0].geometry;
+    expect(before).toBeDefined();
+    observe.mockClear();
+    render([underlay, { ...badge, version: 5 }, wire]);
+    expect(observe).not.toHaveBeenCalled();
+    const moved = { ...underlay, geometry: { ...underlay.geometry, x: 60 }, version: 2 };
+    render([moved, badge, wire]);
+    expect(observe.mock.lastCall?.[0].geometry).not.toEqual(before);
+    observe.mockClear();
+    render([moved, badge, { ...wire, strokeWidth: 7, version: 2 }]);
+    expect(observe).toHaveBeenCalled();
+    observe.mockClear();
+    render([badge, wire]);
+    expect(observe.mock.lastCall?.[0].geometry).toEqual(before);
   });
 
   it('scopes opt-in label writers to active objects and handles permission loss', () => {

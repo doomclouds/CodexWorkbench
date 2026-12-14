@@ -436,6 +436,10 @@ export async function wheelWorkbookGrid(page, delta, steps = 1) {
 export function readWorkbookChartLayout(page) {
   return page.evaluate(() => {
     const area = document.querySelector(".fortune-cell-area")?.getBoundingClientRect();
+    const marker = document.querySelector(
+      "#luckysheet-cell-selected-boxs .luckysheet-cell-selected",
+    );
+    const overlay = document.querySelector(".fortune-sheet-overlay");
     const editor = document.querySelector(".workbook-editor");
     const vertical = editor?.querySelector(".luckysheet-scrollbar-y");
     const horizontal = editor?.querySelector(".luckysheet-scrollbar-x");
@@ -451,6 +455,8 @@ export function readWorkbookChartLayout(page) {
 
     return {
       grid: area?.toJSON(),
+      selection: marker?.getBoundingClientRect().toJSON(),
+      gridFocused: overlay?.contains(document.activeElement),
       charts,
       toolbarObstruction,
       scrollX: horizontal?.scrollLeft ?? 0,

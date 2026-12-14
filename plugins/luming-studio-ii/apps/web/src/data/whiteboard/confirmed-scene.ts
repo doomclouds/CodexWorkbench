@@ -53,7 +53,10 @@ export function mergeConfirmedScene(
   }
 
   return {
-    scene: { ...scene, revision: receipt.revision, objects: objects ?? scene.objects },
+    scene:
+      !objects && receipt.revision === scene.revision
+        ? scene
+        : { ...scene, revision: receipt.revision, objects: objects ?? scene.objects },
     payloadChanged,
   };
 }

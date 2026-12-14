@@ -2,6 +2,7 @@ import * as z from 'zod';
 import {
   WorkbookError,
   type WorkbookEntry,
+  type WorkbookScalar,
   type WorkbookSheet,
   type WorkbookSnapshot,
 } from '../../../modules/workbooks/domain/index.js';
@@ -12,7 +13,13 @@ export interface StoredWorkbook extends WorkbookEntry {
   readonly revision: bigint;
 }
 
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const scalar = z.custom<WorkbookScalar>(
+  (value) =>
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    Number.isFinite(value),
+);
 const chart = z.object({
   id: z.string(),
   title: z.string(),
@@ -137,14 +144,46 @@ export function activeWorkbook(
   actorId: string,
   workbookId: string,
   revision?: bigint,
+  loadSheets = readSheets,
 ): WorkbookSnapshot {
   const current = requireActiveWorkbook(db, actorId, workbookId);
   const selectedRevision = revision ?? current.revision;
   return {
     ...current,
     revision: selectedRevision,
-    sheets: readSheets(db, workbookId, selectedRevision),
+    sheets: loadSheets(db, workbookId, selectedRevision),
   };
+}
+
+interface LastSheetRead {
+  readonly workbookId: string;
+  readonly revision: bigint;
+  readonly stamp: string;
+  readonly sheets: WeakRef<readonly WorkbookSheet[]>;
+}
+
+export function createWorkbookReader() {
+  let last: LastSheetRead | undefined;
+
+  const loadSheets: typeof readSheets = (db, workbookId, revision) => {
+    const row = db
+      .prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version")
+      .get();
+    const stamp = storedText(row?.stamp);
+    if (last?.workbookId === workbookId && last.revision === revision && last.stamp === stamp) {
+      const cached = last.sheets.deref();
+      if (cached) {
+        return cached;
+      }
+    }
+
+    const sheets = readSheets(db, workbookId, revision);
+    last = { workbookId, revision, stamp, sheets: new WeakRef(sheets) };
+    return sheets;
+  };
+
+  return (db: SqliteConnection, actorId: string, workbookId: string, revision?: bigint) =>
+    activeWorkbook(db, actorId, workbookId, revision, loadSheets);
 }
 
 export function requireActiveWorkbook(db: SqliteConnection, actorId: string, workbookId: string) {

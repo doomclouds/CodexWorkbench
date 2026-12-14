@@ -20,37 +20,44 @@ function requireAssetMimeType(mimeType: string) {
 export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
   const fetched = new Map<string, Promise<string>>();
   const original = new Map<string, string>();
-  const queue: (() => void)[] = [];
-  let active = 0;
+  const queue: { start(): void; reject(reason: unknown): void }[] = [];
+  let board = new AbortController();
+  const active = new Set<AbortController>();
 
   function runNext() {
-    if (active < maximumConcurrentAssets) {
-      queue.shift()?.();
+    if (active.size < maximumConcurrentAssets) {
+      queue.shift()?.start();
     }
   }
 
   function load(source: string, ids: { boardId: string; assetId: string }) {
     return new Promise<string>((resolve, reject) => {
       function start() {
-        active += 1;
-        read(ids, source)
+        const request = new AbortController();
+        active.add(request);
+        read(ids, source, request.signal)
           .then(resolve, reject)
           .finally(() => {
-            active -= 1;
+            active.delete(request);
             runNext();
           })
           .catch(reject);
       }
 
-      queue.push(start);
+      queue.push({ start, reject });
       runNext();
     });
   }
 
-  async function read(ids: { boardId: string; assetId: string }, source: string) {
+  async function read(
+    ids: { boardId: string; assetId: string },
+    source: string,
+    signal: AbortSignal,
+  ) {
     lifetime.throwIfAborted();
-    const { bytes, mimeType } = await getAsset(ids, lifetime);
+    const { bytes, mimeType } = await getAsset(ids, signal);
     lifetime.throwIfAborted();
+    signal.throwIfAborted();
     requireAssetMimeType(mimeType);
     const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
     original.set(url, source);
@@ -64,6 +71,7 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
       return source;
     }
 
+    const owner = board.signal;
     const current = fetched.get(source);
     const pending = current ?? load(source, { boardId, assetId });
     if (!current) {
@@ -76,6 +84,7 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
       }
       throw error;
     });
+    owner.throwIfAborted();
     signal?.throwIfAborted();
     return result;
   }
@@ -104,7 +113,16 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
     }
   }
 
-  function close() {
+  function release() {
+    board.abort(lifetime.reason);
+    for (const request of active) {
+      request.abort(board.signal.reason);
+    }
+    for (const request of queue) {
+      request.reject(board.signal.reason);
+    }
+    queue.length = 0;
+    board = new AbortController();
     for (const url of original.keys()) {
       URL.revokeObjectURL(url);
     }
@@ -113,5 +131,5 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
     fetched.clear();
   }
 
-  return { resolve, restore, readImage, readBoardAsset, close };
+  return { resolve, restore, readImage, readBoardAsset, release, close: release };
 }

@@ -17,7 +17,7 @@ import {
   WorkHeaderNotice,
   WorkHistory,
 } from '../../ui/base/index.js';
-import { DocumentBlockView } from './DocumentBlocks.js';
+import { DocumentBlockView, TaskChoices } from './DocumentBlocks.js';
 import {
   pickDocumentRange,
   useDocumentContext,
@@ -180,9 +180,9 @@ function DocumentSession({
   });
   const { saved, blocks, setBlocks, dirty, busy, error } = draft;
   const context = useDocumentContext(saved, dirty, onAttachContext);
-  const chosen = selectedBlocks(context.target?.selection, blocks);
+  const chosen = new Set(selectedBlocks(context.target?.selection, blocks));
   const [activeHeading, setActiveHeading] = useState<string>();
-  const [editingBlock, setEditingBlock] = useState<string>();
+  const editingBlock = useRef<string | undefined>(undefined);
   const [pendingBlock, setPendingBlock] = useState<string>();
   const [leaving, setLeaving] = useState(false);
   const [formatting, setFormatting] = useState<DocumentFormatCommands>();
@@ -207,27 +207,34 @@ function DocumentSession({
     }
   }, [pendingBlock]);
 
-  function handleBlockFocus(id: string) {
-    setEditingBlock(id);
-    const end = blocks.findIndex((block) => block.id === id);
-    const kind = blocks[end]?.kind;
-    if (kind !== 'text' && kind !== 'task') {
+  const handleBlockFocus = useCallback((block: DocumentBlock, sectionId: string | undefined) => {
+    editingBlock.current = block.id;
+    if (block.kind !== 'text' && block.kind !== 'task') {
       setFormatting(undefined);
     }
-    const preceding = blocks.slice(0, end + 1).findLast((block) => block.kind === 'heading');
-    if (preceding) {
-      setActiveHeading(preceding.id);
+    if (sectionId) {
+      setActiveHeading(sectionId);
     }
-  }
+  }, []);
+
+  const handleBlockChange = useCallback(
+    (replacement: DocumentBlock) => {
+      setBlocks((previous) =>
+        previous.map((item) => (item.id === replacement.id ? replacement : item)),
+      );
+    },
+    [setBlocks],
+  );
 
   function handleBlockInsert(block: DocumentBlock) {
+    const after = editingBlock.current;
     setBlocks((previous) => {
-      const insertion = previous.findIndex((item) => item.id === editingBlock) + 1;
+      const insertion = previous.findIndex((item) => item.id === after) + 1;
       const at = insertion || previous.length;
 
       return [...previous.slice(0, at), block, ...previous.slice(at)];
     });
-    setEditingBlock(block.id);
+    editingBlock.current = block.id;
     setFormatting(undefined);
     setPendingBlock(block.id);
     if (block.kind === 'heading') {
@@ -235,19 +242,20 @@ function DocumentSession({
     }
   }
 
-  function handleBlockDelete(id: string) {
-    setBlocks((previous) =>
-      previous.filter((item) => item.id !== id).map((item) => removeBlockReferences(item, id)),
-    );
+  const handleBlockDelete = useCallback(
+    (id: string) => {
+      setBlocks((previous) =>
+        previous.filter((item) => item.id !== id).map((item) => removeBlockReferences(item, id)),
+      );
 
-    if (editingBlock === id) {
-      setEditingBlock(undefined);
-      setFormatting(undefined);
-    }
-    if (activeHeading === id) {
-      setActiveHeading(undefined);
-    }
-  }
+      if (editingBlock.current === id) {
+        editingBlock.current = undefined;
+        setFormatting(undefined);
+      }
+      setActiveHeading((current) => (current === id ? undefined : current));
+    },
+    [setBlocks],
+  );
 
   function handleOutlineSelect(id: string) {
     setActiveHeading(id);
@@ -257,9 +265,18 @@ function DocumentSession({
 
   function handlePaperScroll({ currentTarget }: UIEvent<HTMLDivElement>) {
     const threshold = currentTarget.getBoundingClientRect().top + 48;
-    const visible = Array.from(
-      currentTarget.querySelectorAll<HTMLElement>('.document-block__heading'),
-    ).findLast((heading) => heading.getBoundingClientRect().top <= threshold);
+    const nodes = currentTarget.getElementsByClassName('document-block__heading');
+    let start = 0;
+    let end = nodes.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (nodes[middle]!.getBoundingClientRect().top <= threshold) {
+        start = middle + 1;
+      } else {
+        end = middle;
+      }
+    }
+    const visible = nodes[start - 1];
     const id = visible?.closest<HTMLElement>('[data-document-block-id]')?.dataset.documentBlockId;
     if (id) {
       setActiveHeading(id);
@@ -328,6 +345,33 @@ function DocumentSession({
         ]}
       />
     );
+  }
+
+  function renderBlocks() {
+    const views = [];
+    let sectionId: string | undefined;
+    for (const block of blocks) {
+      if (block.kind === 'heading') {
+        sectionId = block.id;
+      }
+      views.push(
+        <DocumentBlockView
+          key={block.id}
+          block={block}
+          sectionId={sectionId}
+          editable={editable}
+          selecting={context.selecting}
+          readSource={readSource}
+          chosen={chosen.has(block.id)}
+          onFocus={handleBlockFocus}
+          onFormatting={setFormatting}
+          onChange={handleBlockChange}
+          onDelete={handleBlockDelete}
+          onPick={context.picking ? context.pickBlock : undefined}
+        />,
+      );
+    }
+    return views;
   }
 
   function renderFormatTools() {
@@ -442,27 +486,7 @@ function DocumentSession({
                 }
               />
             )}
-            {blocks.map((block) => (
-              <DocumentBlockView
-                key={block.id}
-                block={block}
-                blocks={blocks}
-                editable={editable}
-                selecting={context.selecting}
-                picking={context.picking}
-                readSource={readSource}
-                chosen={chosen.includes(block.id)}
-                onFocus={handleBlockFocus}
-                onFormatting={setFormatting}
-                onChange={(replacement) =>
-                  setBlocks((previous) =>
-                    previous.map((item) => (item.id === replacement.id ? replacement : item)),
-                  )
-                }
-                onDelete={handleBlockDelete}
-                onPick={context.pickBlock}
-              />
-            ))}
+            <TaskChoices value={blocks}>{renderBlocks()}</TaskChoices>
           </article>
         </div>
       </div>

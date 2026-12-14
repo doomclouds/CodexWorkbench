@@ -55,7 +55,7 @@ export function CanvasShapeFrame({
         dashed={object.dashed}
         hollow={object.hollow}
       />
-      {showCaption && (
+      {showCaption && content !== false && (
         <div
           className={
             object.shape === 'person'

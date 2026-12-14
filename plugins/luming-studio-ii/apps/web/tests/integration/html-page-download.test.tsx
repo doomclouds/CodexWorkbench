@@ -68,8 +68,26 @@ test('exports the requested saved revision with managed source sets and CSS medi
   expect(paths).toEqual([assetPath]);
 });
 
+test('embeds only the requested bytes of a large asset view without changing the padding', async () => {
+  const bytes = new Uint8Array(8198).fill(255);
+  const content = bytes.subarray(1, -1);
+  content[0] = 0;
+  content[content.length - 1] = 128;
+  const pages = serviceFor('<img src="' + assetPath + '">', async () => ({
+    mimeType: 'image/png',
+    content,
+  }));
+
+  const file = await pages.exportHtml!({ pageId, revision });
+  const data = btoa('\x00' + '\xff'.repeat(content.length - 2) + '\x80');
+  expect(downloadSource(file.content)).toContain('src="data:image/png;base64,' + data + '"');
+});
+
 test('keeps self-contained interactions and character data available in the download', async () => {
-  const source = '<button onclick="this.textContent=\'已切换\'">切换工作表</button>';
+  const source =
+    '<button onclick="this.textContent=\'已切换\'">切换工作表 &amp; &quot;💡</button>' +
+    '<script>if (1 < 2 && 3 > 1) console.log("尖括号与引号");</script>' +
+    '<p>💡&amp;&quot;</p>'.repeat(4000);
   const pages = serviceFor(source);
   const file = await pages.exportHtml!({ pageId, revision });
 
@@ -85,6 +103,10 @@ test.each([
   },
   { source: '<link rel="stylesheet" href="./site.css">', expected: '无法随页面离线导出资源' },
   { source: '<style>@import "styles.css";</style>', expected: '无法随页面离线导出资源' },
+  {
+    source: '<div STYLE="background:url(./logo.png)">提示</div>',
+    expected: '无法随页面离线导出资源',
+  },
 ])(
   'reports missing or external media instead of downloading an incomplete file',
   async ({ source, expected }) => {

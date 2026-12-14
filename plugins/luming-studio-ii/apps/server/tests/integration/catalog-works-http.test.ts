@@ -147,6 +147,62 @@ test('paginates folders and both work kinds after a single sort and keeps legacy
   ]);
 });
 
+test('keeps project labels and tags with the correct work across global and scoped pages', async () => {
+  const hostRef = { hostId: 'local', projectId: 'catalog-test', label: '作品集' };
+  const { page } = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('scoped'),
+    hostRef,
+    title: 'A',
+    purposeNames: ['设计'],
+  });
+  const projectId = page?.entry?.projectId;
+  assert.ok(projectId);
+  await callWhiteboard(server.address, owner, createFolder, {
+    folderId,
+    projectId,
+    name: '嵌套',
+  });
+  const board = await addBoard('C', folderId);
+  const unassigned = await addBoard('B');
+  const request = { pageSize: 1, order: BoardSortOrder.TITLE };
+  const first = await callWhiteboard(server.address, owner, listWorks, request);
+  expect(first.items).toMatchObject([
+    {
+      item: {
+        case: 'htmlPage',
+        value: { projectId, projectName: hostRef.label, purposes: [{ name: '设计' }] },
+      },
+    },
+  ]);
+  assert.ok(first.nextCursor);
+  const second = await callWhiteboard(server.address, owner, listWorks, {
+    ...request,
+    cursor: first.nextCursor,
+  });
+  expect(second.items).toMatchObject([
+    { item: { case: 'board', value: { boardId: unassigned.boardId, purposes: [] } } },
+  ]);
+  assert.ok(second.nextCursor);
+  const third = await callWhiteboard(server.address, owner, listWorks, {
+    ...request,
+    cursor: second.nextCursor,
+  });
+  expect(third.items).toMatchObject([
+    {
+      item: {
+        case: 'board',
+        value: { boardId: board.boardId, projectId, projectName: hostRef.label, folderId },
+      },
+    },
+  ]);
+  const scoped = await callWhiteboard(server.address, owner, listWorks, {
+    ...request,
+    projectId,
+    pageSize: 2,
+  });
+  expect(scoped.items).toEqual([...first.items, ...third.items]);
+});
+
 test('shares search, pins and owner trash across work kinds with scoped cursors', async () => {
   const board = await addBoard('Éclair');
   const before = await callWhiteboard(server.address, owner, listWorks, { pageSize: 20 });

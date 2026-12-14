@@ -100,8 +100,8 @@ function readRows(connection: SqliteConnection, boardId: string, total: number) 
       SELECT object_id, ROW_NUMBER() OVER (ORDER BY layer_index, object_id) - 1 AS slot
       FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
     ), sampled AS (
-        SELECT ordered.* FROM ordered JOIN slots
-          ON ordered.slot = CAST(slots.slot * ?3 / ?2 AS INTEGER)
+        SELECT * FROM ordered
+        WHERE slot IN (SELECT CAST(slot * ?3 / ?2 AS INTEGER) FROM slots)
     )
     SELECT o.object_id, o.kind, SUBSTR(o.label, 1, 120) AS label,
       o.x, o.y, o.width, o.height, o.rotation,

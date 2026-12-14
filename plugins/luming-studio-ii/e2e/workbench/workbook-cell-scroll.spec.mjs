@@ -76,6 +76,9 @@ test("[WB-WORKBOOK-22] 编辑长单元格时滚轮归格内，离开后工作表
   });
 
   await test.step("拖动真实滚动条，鼠标离开格子后滚动工作表", async () => {
+    const middle = Math.floor(before.max / 2);
+    await wheelWorkbookCell(page, editor, middle);
+    await expect.poll(async () => (await readWorkbookCellScroll(editor)).inner).toBe(middle);
     await dragWorkbookCellScrollbar(page, editor);
     const dragged = await readWorkbookCellScroll(editor);
     expect(dragged.inner).toBeGreaterThan(dragged.max / 2);

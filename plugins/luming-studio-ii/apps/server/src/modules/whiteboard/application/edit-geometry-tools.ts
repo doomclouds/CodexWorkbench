@@ -78,7 +78,7 @@ export function updateGroupOrLock(
     if (selected.length < 2 || !validNewObjectId(groupId)) {
       return { kind: 'rejected', reason: 'invalidEdit' };
     }
-    if (scope.writer.listGroupObjects(scope.board.boardId, groupId).length) {
+    if (scope.writer.listGroupObjects(scope.board.boardId, [groupId]).length) {
       return { kind: 'rejected', reason: 'invalidEdit' };
     }
   }

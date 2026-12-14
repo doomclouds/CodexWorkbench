@@ -86,6 +86,99 @@ async function enterCell(page, address, value) {
   await formula.press("Enter");
 }
 
+async function jumpToVisibleCell(page, address) {
+  await selectCells(page, address);
+  await expect(formulaBar(page)).toHaveText(address);
+  await expect
+    .poll(async () => {
+      const { grid, selection, gridFocused } = await readWorkbookChartLayout(page);
+      return (
+        gridFocused &&
+        selection?.width > 0 &&
+        selection.height > 0 &&
+        selection.x >= grid.left - 2 &&
+        selection.y >= grid.top - 2 &&
+        selection.x + selection.width <= grid.right + 2 &&
+        selection.y + selection.height <= grid.bottom + 2
+      );
+    })
+    .toBe(true);
+
+  return readWorkbookChartLayout(page);
+}
+
+function addressSheet(name) {
+  const columns = Array.from("ABCDEFGHIJKLMNOPQRST");
+  return ledgerSheet(
+    name,
+    columns.map((column) => column + "1"),
+    Array.from({ length: 80 }, (_, index) => columns.map((column) => column + (index + 2))),
+  );
+}
+
+test("[WB-WORKBOOK-31] 冻结首行时名称框跳转只滚动越界的方向，选框始终可见", async ({
+  page,
+  studio,
+}, info) => {
+  const title = "冻行定位";
+  await studio.seedWorkbook({ title, sheets: [addressSheet("定位")] });
+  await openWorkbook(page, studio, title);
+  await selectCells(page, "A2");
+  await expect(formulaBar(page)).toHaveText("A2");
+  await screenshot(page, info, "first-visible-row");
+  const top = await readWorkbookChartLayout(page);
+  expect(top.scrollY).toBe(0);
+  await jumpToVisibleCell(page, "B2");
+  const right = await jumpToVisibleCell(page, "P4");
+  expect(right.scrollX).toBeGreaterThan(0);
+  expect(right.scrollY).toBe(0);
+  const lower = await jumpToVisibleCell(page, "P50");
+  expect(lower.scrollX).toBe(right.scrollX);
+  expect(lower.scrollY).toBeGreaterThan(0);
+  await jumpToVisibleCell(page, "A2");
+  await jumpToVisibleCell(page, "A50");
+  await screenshot(page, info, "jump-below-frozen-row");
+  await jumpToVisibleCell(page, "A81");
+  await jumpToVisibleCell(page, "B2");
+  await wheelWorkbookGrid(page, { x: 0, y: 200 });
+  const restored = await jumpToVisibleCell(page, "A2");
+  expect(restored.scrollY).toBe(0);
+});
+
+test("[WB-WORKBOOK-31] 缩放及隐藏行列下跨两轴定位，切换未冻结页后仍可见", async ({
+  page,
+  studio,
+}, info) => {
+  const title = "跨轴定位";
+  await studio.seedWorkbook({
+    title,
+    sheets: [addressSheet("双向冻结"), addressSheet("自由滚动")],
+    nativeSheets: [
+      {
+        frozen: { type: "rangeBoth", range: { row_focus: 0, column_focus: 0 } },
+        config: {
+          rowhidden: { 6: 0, 7: 0 },
+          colhidden: { 4: 0 },
+          rowlen: { 0: 42 },
+          columnlen: { 0: 156 },
+        },
+      },
+      {},
+    ],
+  });
+  await openWorkbook(page, studio, title);
+  await button(page, "放大").click();
+  const target = await jumpToVisibleCell(page, "P50");
+  expect(target.scrollY).toBeGreaterThan(0);
+  expect(target.scrollX).toBeGreaterThan(0);
+  await screenshot(page, info, "zoomed-frozen-jump");
+  await jumpToVisibleCell(page, "B2");
+  await tab(page, "自由滚动").click();
+  await jumpToVisibleCell(page, "P50");
+  await jumpToVisibleCell(page, "A2");
+  await screenshot(page, info, "unfrozen-jump");
+});
+
 async function downloadFile(page, testInfo, title) {
   await button(page, "分享").click();
   const download = button(page, "下载工作簿");

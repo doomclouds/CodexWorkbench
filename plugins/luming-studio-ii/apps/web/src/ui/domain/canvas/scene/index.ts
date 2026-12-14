@@ -302,8 +302,12 @@ export function createSceneIndex(
 }
 
 export function isObjectLocked(index: SceneIndex, id: string): boolean {
-  const visited = new Set<string>();
   let current = index.get(id);
+  if (current?.parentId === undefined) {
+    return current?.locked === true;
+  }
+
+  const visited = new Set<string>();
   while (current && !visited.has(current.id)) {
     if (current.locked) {
       return true;

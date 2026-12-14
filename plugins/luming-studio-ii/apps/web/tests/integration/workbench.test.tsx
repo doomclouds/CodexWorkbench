@@ -273,6 +273,66 @@ describe('legacy Workbench creation through the Studio app', () => {
     }
   });
 
+  it('merges overlapping folder pages once and resumes at the last refresh offset', async () => {
+    const { props } = appMock();
+    const fixture = createControlFixture();
+    const offsets: number[] = [];
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    const renamed = { ...existingBoard, title: '更新后' };
+    let boards = [existingBoard, secondBoard, createdBoard];
+    let cursor = 'catalog:1';
+    let notify: ((next: string) => void) | undefined;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      listBoards: async () => ({ boards: [], catalogCursor: cursor }),
+      watchChanges(_cursor, onChange) {
+        notify = onChange;
+      },
+      folders: {
+        async listFolder({ offset = 0 }) {
+          offsets.push(offset);
+          const board = boards[offset];
+          if (!board) {
+            throw new Error('Unexpected page');
+          }
+
+          return {
+            path: [],
+            items: [{ kind: 'board', board }],
+            nextOffset: offset + 1 < boards.length ? offset + 1 : undefined,
+          };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '加载更多');
+      await click(fixture.host, '加载更多');
+      boards = [
+        existingBoard,
+        renamed,
+        secondBoard,
+        createdBoard,
+        { ...renamed, boardId: 'last', title: '最后一页' },
+      ];
+      cursor = 'catalog:2';
+      await act(async () => notify?.(cursor));
+      expect(offsets).toEqual([0, 1, 2, 0, 1, 2, 3]);
+      expect(
+        [...fixture.host.querySelectorAll('.studio-workbench-card h3')].map((el) => el.textContent),
+      ).toEqual([renamed.title, secondBoard.title, createdBoard.title]);
+      await click(fixture.host, '加载更多');
+      expect(offsets.at(-1)).toBe(4);
+      expect(fixture.host.textContent).toContain('最后一页');
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('retries creation in the same folder and restores it after opening the new board', async () => {
     const { props, opened } = appMock();
     const folder = { folderId: 'project', name: '项目' };

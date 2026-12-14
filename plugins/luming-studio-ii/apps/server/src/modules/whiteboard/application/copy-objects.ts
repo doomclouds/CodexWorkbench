@@ -42,12 +42,11 @@ export function destinationGroups(
       continue;
     }
 
-    const id = 'group:' + replacement;
-    if (writer.listGroupObjects(boardId, id).length > 0) {
-      return undefined;
-    }
+    groups.set(groupId, 'group:' + replacement);
+  }
 
-    groups.set(groupId, id);
+  if (groups.size && writer.listGroupObjects(boardId, [...groups.values()]).length) {
+    return undefined;
   }
 
   return groups;

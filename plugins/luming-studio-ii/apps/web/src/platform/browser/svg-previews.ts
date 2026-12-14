@@ -16,7 +16,7 @@ export async function prepareSvgPreview(bytes: Uint8Array, signal: AbortSignal) 
   const image = new Image();
   const url = URL.createObjectURL(new Blob([transferable], { type: 'image/png' }));
   const release = () => {
-    image.removeAttribute('src');
+    image.src = '';
     URL.revokeObjectURL(url);
   };
   signal.addEventListener('abort', release, { once: true });

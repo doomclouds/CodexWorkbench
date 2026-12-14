@@ -137,6 +137,7 @@ class BackupCapture {
   readonly assets = new Map<string, BoardBackupAsset>();
   private readonly payloads = new Map<string, PayloadRecord>();
   private readonly objects = new Map<string, Element>();
+  private previous?: { objects: readonly BoardObject[]; elements: readonly Element[] };
   private remainingPayload = maxStoredPayload;
   private remainingAssets = maxBoardBackupBytes;
 
@@ -182,12 +183,20 @@ class BackupCapture {
   };
 
   private readPayloads(objects: readonly BoardObject[], revision?: bigint) {
-    const missing = objects.flatMap(({ objectId, payloadVersion }) => {
-      const cached =
-        payloadVersion === undefined || this.payloads.has(payloadKey(objectId, payloadVersion));
+    const missing: string[] = [];
+    for (const [index, object] of objects.entries()) {
+      if (object === this.previous?.objects[index]) {
+        continue;
+      }
 
-      return cached ? [] : [objectId];
-    });
+      const { objectId, payloadVersion } = object;
+      if (
+        payloadVersion !== undefined &&
+        !this.payloads.has(payloadKey(objectId, payloadVersion))
+      ) {
+        missing.push(objectId);
+      }
+    }
 
     if (!missing.length) {
       return;
@@ -214,8 +223,17 @@ class BackupCapture {
       throw new BackupError('unsupported');
     }
 
-    const { objectId, geometryVersion, payloadVersion } = object;
-    const key = objectId + ':' + geometryVersion + ':' + String(payloadVersion);
+    const { objectId, geometryVersion, payloadVersion, parentId, groupId, detail } = object;
+    const connector = detail?.kind === 'connector' ? detail : undefined;
+    const key = JSON.stringify([
+      objectId,
+      geometryVersion.toString(),
+      payloadVersion?.toString(),
+      parentId,
+      groupId,
+      connector?.start.attachment,
+      connector?.end.attachment,
+    ]);
     const existing = this.objects.get(key);
     if (existing) {
       return existing;
@@ -247,7 +265,15 @@ class BackupCapture {
 
     this.readPayloads(objects, revision);
 
-    return objects.map((object) => this.encodeObject(object));
+    const prior = this.previous;
+    const elements = objects.map((object, index) =>
+      object === prior?.objects[index] && prior.elements[index]
+        ? prior.elements[index]
+        : this.encodeObject(object),
+    );
+    this.previous = { objects, elements };
+
+    return elements;
   }
 }
 
@@ -261,12 +287,14 @@ function currentVersion(board: BoardHeader): BoardVersionSummary {
 }
 
 function changedObjectIds(previous: readonly Element[], elements: readonly Element[]) {
-  const unchanged = new Set(previous);
-  const remaining = new Set(elements);
+  const before = previous.filter((element, index) => element !== elements[index]);
+  const after = elements.filter((element, index) => element !== previous[index]);
+  const unchanged = new Set(before);
+  const remaining = new Set(after);
   return [
     ...new Set([
-      ...elements.filter((element) => !unchanged.has(element)).map((element) => String(element.id)),
-      ...previous.filter((element) => !remaining.has(element)).map((element) => String(element.id)),
+      ...after.filter((element) => !unchanged.has(element)).map((element) => String(element.id)),
+      ...before.filter((element) => !remaining.has(element)).map((element) => String(element.id)),
     ]),
   ];
 }
@@ -320,11 +348,12 @@ function capture(
   }
 
   let previous: readonly Element[] | undefined;
+  const readScene = reader.createBackupSceneReader(boardId);
   const history = versions.slice(-maxVersions).map((version) => {
     const scene =
       version.revision === board.revision
         ? elements
-        : builder.elements(reader.listVersionObjects(boardId, version.revision), version.revision);
+        : builder.elements(readScene(version.revision), version.revision);
     const changedIds = previous ? changedObjectIds(previous, scene) : [];
     previous = scene;
 

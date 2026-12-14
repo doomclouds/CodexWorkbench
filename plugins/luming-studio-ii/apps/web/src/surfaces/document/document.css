@@ -337,6 +337,16 @@ h3.document-block__heading {
   font-size: 17px;
 }
 
+.document-block__loading {
+  display: block;
+  max-inline-size: 62%;
+  block-size: 0.8em;
+  margin-block: 0.6em;
+  border-radius: 0.2em;
+  background: currentColor;
+  opacity: 0.09;
+}
+
 .document-block__source {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -390,6 +400,10 @@ h3.document-block__heading {
 
 .document-block .document-block__table input {
   padding: 0;
+}
+
+.document-block__table input:focus {
+  will-change: transform;
 }
 
 .document-block__table-actions {

@@ -291,6 +291,25 @@ function measureWorksheetAxes(sheet: Sheet, rowLayout?: WorksheetRowLayout): Wor
   };
 }
 
+function selectionScrollOffset(
+  axis: WorksheetAxes['rows'],
+  start: number,
+  end: number,
+  scroll: number,
+  viewportSize: number,
+) {
+  const first = axis.offsets[Math.max(start, axis.frozenCount)];
+  const last = axis.offsets[end + 1];
+  if (first === undefined || last === undefined || first >= last) {
+    return;
+  }
+
+  const visibleStart = scroll + axis.frozenSize;
+  if (first !== visibleStart && (first < visibleStart || last > visibleStart + viewportSize)) {
+    return first - axis.frozenSize;
+  }
+}
+
 function useContextCellGesture(
   engine: RefObject<HTMLDivElement | null>,
   enabled: boolean,
@@ -443,7 +462,7 @@ export function WorkbookEditor({
       measureWorksheetAxes(active, rowLayout?.sheetId === selectedId ? rowLayout : undefined),
     [active, selectedId, rowLayout],
   );
-  const { geometry, handleScroll } = useWorksheetViewport(engine, selectedId, axes);
+  const { geometry, scroll, handleScroll } = useWorksheetViewport(engine, selectedId, axes);
   const locked = contextTarget?.sheetId === selectedId;
   const hover = useContextHover(selectingContext && !locked);
   const [deferredSheet, setDeferredSheet] = useState<string>();
@@ -567,6 +586,31 @@ export function WorkbookEditor({
       ?.focus({ preventScroll: true });
   }
 
+  function revealSelection(range: Area) {
+    if (!geometry || !axes) {
+      return;
+    }
+
+    const scrollTop = selectionScrollOffset(
+      axes.rows,
+      range.startRow,
+      range.endRow,
+      scroll.y,
+      geometry.viewport.height,
+    );
+    const scrollLeft = selectionScrollOffset(
+      axes.columns,
+      range.startColumn,
+      range.endColumn,
+      scroll.x,
+      geometry.viewport.width,
+    );
+
+    if (scrollTop !== undefined || scrollLeft !== undefined) {
+      workbook.current?.scroll({ scrollTop, scrollLeft });
+    }
+  }
+
   function handleAddressKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
       return;
@@ -602,22 +646,7 @@ export function WorkbookEditor({
       return;
     }
 
-    requestAnimationFrame(() => {
-      const viewport = engine.current?.querySelector('.fortune-cell-area');
-      const marker = viewport?.querySelector('.luckysheet-cell-selected');
-      if (viewport && marker) {
-        const selectionBounds = marker.getBoundingClientRect();
-        const gridBounds = viewport.getBoundingClientRect();
-        const verticalOverflow =
-          selectionBounds.top < gridBounds.top || selectionBounds.bottom > gridBounds.bottom;
-        const horizontalOverflow =
-          selectionBounds.left < gridBounds.left || selectionBounds.right > gridBounds.right;
-
-        if (verticalOverflow || horizontalOverflow) {
-          workbook.current?.scroll({ targetRow: range.startRow, targetColumn: range.startColumn });
-        }
-      }
-    });
+    revealSelection(range);
     setSelection(range);
     setAddressDraft(undefined);
     setProblem('');

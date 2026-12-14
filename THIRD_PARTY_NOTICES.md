@@ -30,6 +30,12 @@ Studio II 使用 `write-excel-file@4.1.8` 生成 XLSX，以及 `fflate@0.8.3` �
 
 工作簿使用 FortuneSheet React/Core 1.0.4 和 Formula Parser 0.2.13（MIT），图表使用 Apache ECharts 6.1.0（Apache 2.0）。本仓库补丁让 FortuneSheet 在禁止动态代码生成的宿主内插入行，保留单元格文本并解析剪贴板表格，让公式中的空白引用参与数值运算。
 
+[FortuneSheet React 补丁](patches/@fortune-sheet__react@1.0.4.patch)还会在关闭工作簿时取消尚未触发的链接提示，避免延迟回调继续持有工作表。
+
+## Studio II 的文档编辑器
+
+富文本编辑器使用 [prosemirror-history 1.5.1](plugins/luming-studio-ii/assets/prosemirror-history-license.txt)（MIT）管理撤销和重做。[本仓库补丁](patches/prosemirror-history@1.5.1.patch)改用弱键缓存记录各组插件的历史选项，让关闭后的编辑视图可以释放。
+
 ## Studio II 的文档导出
 
 Studio II 使用 docx 9.16.2 生成 Word 文件，使用 Marked 15.0.12 解析文档中的 Markdown。docx 使用 nanoid 6.0.2。这些组件的版权和许可随插件分发。[文档导出组件许可](plugins/luming-studio-ii/assets/document-export-notices.txt)

@@ -49,7 +49,7 @@ type AgentRequest = (
 ) => Promise<Response>;
 
 interface StudioMcpOptions extends AppBridgeOptions, ModelToolOptions {
-  readonly html: string;
+  readonly html: string | Buffer;
   readonly pluginVersion: string;
   readonly submitSuggestion?: SubmitSuggestion;
   readonly dispatchAgentActivity?: AgentDispatch;
@@ -237,7 +237,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
         {
           uri: appUri,
           mimeType: appMimeType,
-          text: options.html,
+          text: typeof options.html === 'string' ? options.html : options.html.toString('utf8'),
           _meta: {
             ui: {
               permissions: { clipboardWrite: {} },

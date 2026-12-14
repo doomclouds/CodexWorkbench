@@ -124,6 +124,46 @@ test('preserves blank cells inside a chart source and refuses to silently flatte
   );
 });
 
+test('preserves styled blanks, formula order and sparse values across both editor representations', () => {
+  const prior = source[0]!;
+  const snapshot: WorkbookSheetSnapshot = {
+    ...prior,
+    rows: [
+      { rowId: 'opening', values: [null, { formula: '=1', value: 1 }] },
+      { rowId: 'settlement', values: [null, { formula: '=B2', value: 1 }] },
+    ],
+    nativeJson: JSON.stringify({
+      celldata: [
+        { r: 2, c: 1, v: { bl: 1 } },
+        { r: 1, c: 0, v: { ht: 0 } },
+        { r: 2, c: 1, v: { it: 1 } },
+      ],
+    }),
+  };
+  const [sheet] = buildNativeWorkbook([snapshot]);
+  expect(sheet?.celldata).toHaveLength(5);
+  expect(sheet?.celldata?.slice(0, 2)).toEqual([
+    { r: 2, c: 1, v: { it: 1, v: 1, m: '1', f: '=B2' } },
+    { r: 1, c: 0, v: { ht: 0 } },
+  ]);
+  expect(sheet?.calcChain).toEqual([
+    { r: 2, c: 1, id: prior.sheetId },
+    { r: 1, c: 1, id: prior.sheetId },
+  ]);
+
+  if (!sheet?.celldata) {
+    throw new Error('Missing cell data.');
+  }
+
+  const data = [0, 1, 2].map((r) =>
+    [0, 1].map((c) => sheet.celldata?.find((item) => item.r === r && item.c === c)?.v ?? null),
+  );
+  const save = (editor: typeof sheet) =>
+    replaceFromNativeWorkbook([snapshot], [editor], () => 'unexpected').sheets[0];
+  expect(save({ ...sheet, data })).toEqual(save(sheet));
+  expect(save(sheet)?.rows).toEqual(snapshot.rows);
+});
+
 test('restores native numeric strings as numbers without changing explicit text or leading zeroes', () => {
   const [sheet] = replaceFromNativeWorkbook(
     [],

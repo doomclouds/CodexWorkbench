@@ -1,5 +1,17 @@
 import { Link2, Trash2 } from 'lucide-react';
-import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  lazy,
+  memo,
+  Suspense,
+  use,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   documentTaskDependents,
   maxTaskAcceptanceLength,
@@ -10,6 +22,7 @@ import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentReferencePreview } from './DocumentReferencePreview.js';
 
 const MarkdownEditor = lazy(() => import('./DocumentMarkdownEditor.js'));
+export const TaskChoices = createContext<readonly DocumentBlock[]>([]);
 
 type Heading = Extract<DocumentBlock, { readonly kind: 'heading' }>;
 type Table = Extract<DocumentBlock, { readonly kind: 'table' }>;
@@ -19,17 +32,16 @@ type Reference = Extract<DocumentBlock, { readonly kind: 'reference' }>;
 
 interface BlockProps {
   readonly block: DocumentBlock;
-  readonly blocks: readonly DocumentBlock[];
   readonly editable: boolean;
   readonly selecting: boolean;
-  readonly picking: boolean;
-  readonly chosen: boolean;
   readonly readSource: ReadDocumentSource | undefined;
-  readonly onFocus: (id: string) => void;
   readonly onFormatting: (commands: DocumentFormatCommands) => void;
   readonly onChange: (block: DocumentBlock) => void;
+  readonly sectionId: string | undefined;
+  readonly chosen: boolean;
+  readonly onFocus: (block: DocumentBlock, sectionId: string | undefined) => void;
   readonly onDelete: (id: string) => void;
-  readonly onPick: (block: DocumentBlock, element: HTMLElement) => void;
+  readonly onPick: ((block: DocumentBlock, element: HTMLElement) => void) | undefined;
 }
 
 type EditableBlock<T extends DocumentBlock> = Pick<BlockProps, 'editable' | 'onChange'> & {
@@ -56,44 +68,59 @@ function BlockHeading({ block, editable, onChange }: EditableBlock<Heading>) {
   );
 }
 
+interface RowProps {
+  readonly values: readonly string[];
+  readonly row?: number;
+  readonly editable: boolean;
+  readonly editCell: (row: number | undefined, column: number, value: string) => void;
+}
+
+const TableRow = memo(({ values, row, editable, editCell }: RowProps) => {
+  const Cell = row === undefined ? 'th' : 'td';
+  const prefix = row === undefined ? '第 ' : '第 ' + (row + 1) + ' 行第 ';
+  const suffix = row === undefined ? ' 列标题' : ' 列';
+  return (
+    <tr>
+      {values.map((value, column) => (
+        <Cell key={column} scope={row === undefined ? 'col' : undefined}>
+          {editable ? (
+            <input
+              type="text"
+              aria-label={prefix + (column + 1) + suffix}
+              value={value}
+              onChange={(event) => editCell(row, column, event.currentTarget.value)}
+            />
+          ) : (
+            value
+          )}
+        </Cell>
+      ))}
+    </tr>
+  );
+});
+
 function TableBlock({ block, editable, onChange }: EditableBlock<Table>) {
   const { headers, rows } = block;
+  const latestTable = useRef(block);
+  useLayoutEffect(() => {
+    latestTable.current = block;
+  }, [block]);
 
-  function editCell(row: number | undefined, column: number, value: string) {
-    const replace = (cells: readonly string[]) =>
-      cells.map((cell, index) => (index === column ? value : cell));
+  const editCell = useCallback<RowProps['editCell']>(
+    (row, column, value) => {
+      const table = latestTable.current;
+      const replace = (cells: readonly string[]) =>
+        cells.map((cell, index) => (index === column ? value : cell));
 
-    if (row === undefined) {
-      onChange({ ...block, headers: replace(headers) });
-    } else {
-      const updated = rows.map((cells, index) => (index === row ? replace(cells) : cells));
-      onChange({ ...block, rows: updated });
-    }
-  }
-
-  function renderRow(values: readonly string[], row?: number) {
-    const Cell = row === undefined ? 'th' : 'td';
-    const prefix = row === undefined ? '第 ' : '第 ' + (row + 1) + ' 行第 ';
-    const suffix = row === undefined ? ' 列标题' : ' 列';
-    return (
-      <tr key={row}>
-        {values.map((value, column) => (
-          <Cell key={column} scope={row === undefined ? 'col' : undefined}>
-            {editable ? (
-              <input
-                type="text"
-                aria-label={prefix + (column + 1) + suffix}
-                value={value}
-                onChange={(event) => editCell(row, column, event.currentTarget.value)}
-              />
-            ) : (
-              value
-            )}
-          </Cell>
-        ))}
-      </tr>
-    );
-  }
+      if (row === undefined) {
+        onChange({ ...table, headers: replace(table.headers) });
+      } else {
+        const updated = table.rows.map((cells, index) => (index === row ? replace(cells) : cells));
+        onChange({ ...table, rows: updated });
+      }
+    },
+    [onChange],
+  );
 
   function changeColumns(change: (cells: readonly string[]) => readonly string[]) {
     onChange({ ...block, headers: change(headers), rows: rows.map(change) });
@@ -102,8 +129,14 @@ function TableBlock({ block, editable, onChange }: EditableBlock<Table>) {
   return (
     <div className="document-block__table">
       <table>
-        <thead>{renderRow(headers)}</thead>
-        <tbody>{rows.map(renderRow)}</tbody>
+        <thead>
+          <TableRow values={headers} editable={editable} editCell={editCell} />
+        </thead>
+        <tbody>
+          {rows.map((values, row) => (
+            <TableRow key={row} row={row} values={values} editable={editable} editCell={editCell} />
+          ))}
+        </tbody>
       </table>
       {editable && (
         <div className="document-block__table-actions">
@@ -216,12 +249,11 @@ function ReferenceBlock({
   );
 }
 
-function TaskPrerequisites({
-  block,
-  blocks,
-  onChange,
-}: Pick<BlockProps, 'blocks' | 'onChange'> & { readonly block: Task }) {
+type TaskOptions = Pick<EditableBlock<Task>, 'block' | 'onChange'>;
+
+function TaskPrerequisites({ block, onChange }: TaskOptions) {
   const [expanded, setExpanded] = useState(false);
+  const blocks = expanded ? use(TaskChoices) : [];
   const dependents = expanded ? documentTaskDependents(blocks, block.id) : undefined;
   const { dependsOn, ...withoutPrerequisites } = block;
   const selected = dependsOn ?? [];
@@ -233,7 +265,9 @@ function TaskPrerequisites({
 
   return (
     <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>前置任务 · {dependsOn ? dependsOn.join('、') || '无' : '未指定'}</summary>
+      <summary onClick={() => setExpanded(true)}>
+        前置任务 · {dependsOn ? dependsOn.join('、') || '无' : '未指定'}
+      </summary>
       {expanded && (
         <div className="document-block__prerequisites">
           <label>
@@ -274,13 +308,10 @@ function TaskPrerequisites({
   );
 }
 
-function TaskBlock({
-  block,
-  blocks,
-  editable,
-  onChange,
-  children,
-}: EditableBlock<Task> & Pick<BlockProps, 'blocks'> & { readonly children: ReactNode }) {
+function TaskReferences({ block, onChange }: TaskOptions) {
+  const [expanded, setExpanded] = useState(false);
+  const selected = expanded ? new Set(block.relatedBlockIds) : undefined;
+
   function changeRelated(id: string, checked: boolean) {
     const related = block.relatedBlockIds ?? [];
     const relatedBlockIds = checked
@@ -289,6 +320,32 @@ function TaskBlock({
     onChange({ ...block, relatedBlockIds });
   }
 
+  return (
+    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary onClick={() => setExpanded(true)}>关联设计依据</summary>
+      {selected &&
+        use(TaskChoices).map((item) =>
+          item.kind === 'task' ? null : (
+            <label key={item.id}>
+              <input
+                type="checkbox"
+                checked={selected.has(item.id)}
+                onChange={(event) => changeRelated(item.id, event.currentTarget.checked)}
+              />
+              {blockLabel(item)}
+            </label>
+          ),
+        )}
+    </details>
+  );
+}
+
+function TaskBlock({
+  block,
+  editable,
+  onChange,
+  children,
+}: EditableBlock<Task> & { readonly children: ReactNode }) {
   const { acceptanceSummary, ...withoutAcceptance } = block;
 
   return (
@@ -310,7 +367,7 @@ function TaskBlock({
       {children}
       {editable ? (
         <>
-          <TaskPrerequisites block={block} blocks={blocks} onChange={onChange} />
+          <TaskPrerequisites block={block} onChange={onChange} />
           <label className="document-block__acceptance">
             验收摘要
             <textarea
@@ -332,23 +389,7 @@ function TaskBlock({
           {acceptanceSummary && <p>验收摘要 · {acceptanceSummary}</p>}
         </>
       )}
-      {editable && (
-        <details>
-          <summary>关联设计依据</summary>
-          {blocks
-            .filter((item) => item.kind !== 'task')
-            .map((item) => (
-              <label key={item.id}>
-                <input
-                  type="checkbox"
-                  checked={block.relatedBlockIds?.includes(item.id) ?? false}
-                  onChange={(event) => changeRelated(item.id, event.currentTarget.checked)}
-                />
-                {blockLabel(item)}
-              </label>
-            ))}
-        </details>
-      )}
+      {editable && <TaskReferences block={block} onChange={onChange} />}
     </section>
   );
 }
@@ -392,7 +433,6 @@ function blockPickerLabel(block: DocumentBlock) {
 
 function BlockContent({
   block,
-  blocks,
   editable,
   selecting,
   readSource,
@@ -411,6 +451,7 @@ function BlockContent({
       return <ReferenceBlock block={block} readSource={selecting ? undefined : readSource} />;
     case 'text':
     case 'task': {
+      const loading = <span className="document-block__loading" aria-busy="true" />;
       const editor = (
         <MarkdownEditor
           markdown={block.markdown}
@@ -423,8 +464,8 @@ function BlockContent({
 
       if (block.kind === 'task') {
         return (
-          <Suspense fallback={<p>{block.title}</p>}>
-            <TaskBlock block={block} blocks={blocks} editable={editable} onChange={onChange}>
+          <Suspense fallback={editable ? loading : <p>{block.title}</p>}>
+            <TaskBlock block={block} editable={editable} onChange={onChange}>
               {selecting ? <p>{block.markdown}</p> : editor}
             </TaskBlock>
           </Suspense>
@@ -436,19 +477,20 @@ function BlockContent({
           {block.markdown}
         </div>
       ) : (
-        <Suspense fallback={block.markdown}>{editor}</Suspense>
+        <Suspense fallback={editable ? loading : block.markdown}>{editor}</Suspense>
       );
     }
   }
 }
 
-export function DocumentBlockView(props: BlockProps) {
-  const { block, editable, picking, chosen, onFocus, onDelete, onPick } = props;
+function BlockView(props: BlockProps) {
+  const { block, editable, sectionId, chosen, onFocus, onDelete, onPick } = props;
+  const picking = Boolean(onPick);
   const pickerLabel = picking ? blockPickerLabel(block) : undefined;
 
   function handlePick(event: MouseEvent<HTMLElement>) {
     const { currentTarget, target, button } = event;
-    if (!picking || button !== 0 || !(target instanceof Element)) {
+    if (!onPick || button !== 0 || !(target instanceof Element)) {
       return;
     }
     if (target.closest('button,input,textarea,select,a,summary')) {
@@ -469,11 +511,11 @@ export function DocumentBlockView(props: BlockProps) {
       data-document-block-id={block.id}
       data-chosen={chosen}
       data-picking={picking}
-      onFocus={() => onFocus(block.id)}
+      onFocus={() => onFocus(block, sectionId)}
       onClick={handlePick}
     >
       <BlockContent {...props} />
-      {pickerLabel && (
+      {onPick && pickerLabel && (
         <>
           <span className="document-block__pick-label" aria-hidden="true">
             {pickerLabel}
@@ -508,3 +550,5 @@ export function DocumentBlockView(props: BlockProps) {
     </section>
   );
 }
+
+export const DocumentBlockView = memo(BlockView);

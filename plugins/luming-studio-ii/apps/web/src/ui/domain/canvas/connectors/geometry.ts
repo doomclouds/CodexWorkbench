@@ -197,6 +197,11 @@ function routeBounds(
   };
 }
 
+const resolvedConnections = new WeakMap<
+  CanvasConnection,
+  { start?: CanvasGeometry; end?: CanvasGeometry; route: ResolvedConnection }
+>();
+
 export function resolveConnection(
   connection: CanvasConnection,
   findGeometry?: FindGeometry,
@@ -205,15 +210,23 @@ export function resolveConnection(
   const strokeWidth = Number.isFinite(width) && width > 0 ? width : connectionLineWidth;
   const from = endpointTarget(connection.start, findGeometry);
   const to = endpointTarget(connection.end, findGeometry);
+  const saved = resolvedConnections.get(connection);
+  const sameEndpoints = saved?.start === from.geometry && saved?.end === to.geometry;
+  if (sameEndpoints && saved?.route.strokeWidth === strokeWidth) {
+    return saved.route;
+  }
+
   const points = resolveConnectorRoute(from, to, connection.bends, connection.relativeBends);
   const labelPosition = getLabelPosition(points, connection.labelOffset);
 
-  return {
+  const route = {
     points,
     geometry: routeBounds(points, strokeWidth, labelPosition),
     strokeWidth,
     labelPosition,
   };
+  resolvedConnections.set(connection, { start: from.geometry, end: to.geometry, route });
+  return route;
 }
 
 export function hitConnection(route: ResolvedConnection, point: CanvasPoint, zoom: number) {
