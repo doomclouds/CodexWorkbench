@@ -22,25 +22,93 @@ function blockAt(root: HTMLElement, id: string) {
   );
 }
 
-function headingAtScroll(paper: HTMLElement, region: HTMLElement) {
-  const atBottom =
-    region.scrollTop > 0 && region.scrollHeight - region.clientHeight - region.scrollTop <= 1;
-  const top = region.getBoundingClientRect().top + 1;
-  let current: string | undefined;
+interface HeadingAnchor {
+  readonly id: string;
+  readonly heading: HTMLElement;
+}
+
+function* headingAnchors(paper: HTMLElement) {
   for (const heading of paper.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')) {
     const block = heading.closest<HTMLElement>('[data-document-read-block],[data-id]');
     const id = block?.dataset.documentReadBlock ?? block?.dataset.id;
-    if (!id) {
-      continue;
+    if (id) {
+      yield { heading, id };
     }
-    if (current !== undefined && !atBottom && heading.getBoundingClientRect().top > top) {
-      break;
+  }
+}
+
+function headingAtScroll(
+  paper: HTMLElement,
+  region: HTMLElement,
+  headings: readonly HeadingAnchor[] | undefined,
+) {
+  const atBottom =
+    region.scrollTop > 0 && region.scrollHeight - region.clientHeight - region.scrollTop <= 1;
+  const top = region.getBoundingClientRect().top + 1;
+  if (!headings) {
+    let current: string | undefined;
+    for (const { heading, id } of headingAnchors(paper)) {
+      if (current !== undefined && !atBottom && heading.getBoundingClientRect().top > top) {
+        break;
+      }
+
+      current = id;
     }
 
-    current = id;
+    return current;
+  }
+  if (atBottom) {
+    return headings.at(-1)?.id;
   }
 
-  return current;
+  let start = 0;
+  let end = headings.length;
+  while (end - start > 1) {
+    const middle = Math.floor((start + end) / 2);
+    const entry = headings[middle];
+    if (entry && entry.heading.getBoundingClientRect().top <= top) {
+      start = middle;
+    } else {
+      end = middle;
+    }
+  }
+
+  return headings[start]?.id;
+}
+
+function useOutlineTracking(headings: readonly DocumentBlock[]) {
+  const selectedId = useRef<string | undefined>(undefined);
+  const highlight = useRef<((id?: string) => void) | undefined>(undefined);
+  const attachOutline = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node) {
+        highlight.current = undefined;
+        return;
+      }
+
+      const buttons = node.querySelectorAll('button');
+      const links = new Map(headings.map(({ id }, index) => [id, buttons[index]]));
+      let active = node.querySelector<HTMLButtonElement>('button[aria-current]');
+      const select = (id?: string) => {
+        const next = (id && links.get(id)) || buttons[0] || null;
+        if (active !== next) {
+          active?.removeAttribute('aria-current');
+          next?.setAttribute('aria-current', 'location');
+          active = next;
+        }
+      };
+      highlight.current = select;
+      select(selectedId.current);
+    },
+    [headings],
+  );
+
+  const setHeadingId = useCallback((id?: string) => {
+    selectedId.current = id;
+    highlight.current?.(id);
+  }, []);
+
+  return { attachOutline, setHeadingId };
 }
 
 function blockSearch(blocks: readonly DocumentBlock[], find: string) {
@@ -68,11 +136,33 @@ function notePosition(root: HTMLElement, first: HTMLElement, requested?: { x: nu
   };
 }
 
+function firstSelectedText(sequence: TreeWalker, range: Range) {
+  const { startContainer, startOffset } = range;
+  let before = startContainer;
+  if (startContainer.nodeType === Node.ELEMENT_NODE && startOffset > 0) {
+    before = startContainer.childNodes.item(startOffset - 1);
+    while (before.lastChild) {
+      before = before.lastChild;
+    }
+  }
+  sequence.currentNode = before;
+
+  return startContainer.nodeType === Node.TEXT_NODE ? startContainer : sequence.nextNode();
+}
+
 function selectionBlocks(root: HTMLElement, range: Range) {
   const blocks = new Map<string, HTMLElement>();
-  const sequence = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let text = sequence.nextNode(); text; text = sequence.nextNode()) {
-    if (!text.textContent?.trim() || !range.intersectsNode(text)) {
+  const sequence = root.ownerDocument.createTreeWalker(
+    range.commonAncestorContainer,
+    NodeFilter.SHOW_TEXT,
+  );
+
+  for (
+    let text = firstSelectedText(sequence, range);
+    text && range.intersectsNode(text);
+    text = sequence.nextNode()
+  ) {
+    if (!text.textContent?.trim()) {
       continue;
     }
 
@@ -132,15 +222,19 @@ export function useDocumentViewport(
   const [selectionVersion, setSelectionVersion] = useState<number>();
   const [find, setFind] = useState('');
   const [index, setIndex] = useState(0);
-  const [headingId, setHeadingId] = useState<string>();
+  const anchors = useRef<readonly HeadingAnchor[] | undefined>(undefined);
   const headingJump = useRef<number | undefined>(undefined);
   const { blocks, headings } = useMemo(() => {
     const blocks = flattenBlocks(value.blocks);
 
     return { blocks, headings: blocks.filter((block) => block.type === 'heading') };
   }, [value.blocks]);
-  const currentHeadingId =
-    headings.find((heading) => heading.id === headingId)?.id ?? headings[0]?.id;
+  const { attachOutline, setHeadingId } = useOutlineTracking(headings);
+  useLayoutEffect(() => {
+    const paper = body.current;
+    anchors.current =
+      focused && mode === 'read' && paper ? Array.from(headingAnchors(paper)) : undefined;
+  }, [focused, mode, headings]);
   const matches = useMemo(() => blockSearch(blocks, find), [blocks, find]);
   const matchIndex = index % Math.max(1, matches.length);
   const currentId = matches[matchIndex]?.id;
@@ -183,7 +277,7 @@ export function useDocumentViewport(
       const jump = headingJump.current;
       headingJump.current = undefined;
       if (jump === undefined || Math.abs(positionNow.top - jump) > 1) {
-        setHeadingId(headingAtScroll(paper, region));
+        setHeadingId(headingAtScroll(paper, region, anchors.current));
       }
     }
   }
@@ -200,28 +294,31 @@ export function useDocumentViewport(
     }
   }
 
-  function reveal(id: string) {
-    const paper = body.current;
-    const block = paper && blockAt(paper, id);
-    if (!block) {
-      return;
-    }
+  const reveal = useCallback(
+    (id: string) => {
+      const paper = body.current;
+      const block = paper && blockAt(paper, id);
+      if (!block) {
+        return;
+      }
 
-    const region = paper.parentElement;
-    if (!focused || !region) {
-      block.scrollIntoView({ block: 'nearest' });
-      return;
-    }
+      const region = paper.parentElement;
+      if (!focused || !region) {
+        block.scrollIntoView({ block: 'nearest' });
+        return;
+      }
 
-    const offset = block.getBoundingClientRect().top - region.getBoundingClientRect().top;
-    const top = Math.max(
-      0,
-      Math.min(region.scrollTop + offset, region.scrollHeight - region.clientHeight),
-    );
-    setHeadingId(id);
-    headingJump.current = top !== region.scrollTop ? top : undefined;
-    scroll.current?.scrollTo({ top });
-  }
+      const offset = block.getBoundingClientRect().top - region.getBoundingClientRect().top;
+      const top = Math.max(
+        0,
+        Math.min(region.scrollTop + offset, region.scrollHeight - region.clientHeight),
+      );
+      setHeadingId(id);
+      headingJump.current = top !== region.scrollTop ? top : undefined;
+      scroll.current?.scrollTo({ top });
+    },
+    [focused, setHeadingId],
+  );
 
   function captureSelection() {
     const element = body.current;
@@ -305,7 +402,7 @@ export function useDocumentViewport(
     matchingIds,
     searchField,
     headings,
-    currentHeadingId,
+    attachOutline,
     handleScroll,
     handleFind,
     advance,

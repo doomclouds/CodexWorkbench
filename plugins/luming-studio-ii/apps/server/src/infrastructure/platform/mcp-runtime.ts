@@ -53,6 +53,7 @@ interface RuntimeRequest {
   readonly method: 'GET' | 'POST';
   readonly mediaType?: string;
   readonly commandId?: string;
+  readonly assetRange?: { readonly start: number; readonly length: number };
   readonly body?: Uint8Array | Blob;
 }
 
@@ -599,6 +600,10 @@ export async function loadMcpRuntime(input: RuntimeOptions) {
       }
       if (request.commandId) {
         headers.set('x-studio-command-id', request.commandId);
+      }
+      if (request.assetRange && request.method === 'GET' && role === 'owner') {
+        const { start, length } = request.assetRange;
+        headers.set('x-studio-asset-range', 'bytes=' + start + '-' + (start + length - 1));
       }
       if (author) {
         const header =

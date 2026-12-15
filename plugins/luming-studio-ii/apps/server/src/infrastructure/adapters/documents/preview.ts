@@ -1,6 +1,6 @@
-import {
-  parseDocumentContent,
-  type DocumentBlock,
+import type {
+  DocumentContent,
+  DocumentBlock,
 } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import { tokenizeExportMarkdown, type Token } from './export-content.js';
 
@@ -31,7 +31,8 @@ function summarizeBlock(block: DocumentBlock) {
         text: tokenizeExportMarkdown(block.markdown.slice(0, 1024)).map(tokenText).join(' '),
       };
     case 'table': {
-      const row = [block.headers, ...block.rows].find((cells) => cells.some((cell) => cell.trim()));
+      const hasText = (cells: readonly string[]) => cells.some((cell) => cell.trim());
+      const row = hasText(block.headers) ? block.headers : block.rows.find(hasText);
       return { kind: 'table', text: row?.filter((cell) => cell.trim()).join(' · ') ?? '' };
     }
     case 'figure':
@@ -44,21 +45,35 @@ function summarizeBlock(block: DocumentBlock) {
   }
 }
 
-export function documentPreviewJson(content: string): string | null {
-  const { blocks } = parseDocumentContent(JSON.parse(content));
+function previewText(text: string) {
+  const normalized = text.replace(/\s+/gu, ' ').trim();
+  if (normalized.length <= maximumPreviewCharacters) {
+    return normalized;
+  }
+
+  let length = 0;
+  let result = '';
+  for (const character of normalized) {
+    if (length === maximumPreviewCharacters) {
+      return result + '…';
+    }
+
+    result += character;
+    length++;
+  }
+  return result;
+}
+
+export function documentPreviewJson({ blocks }: DocumentContent): string | null {
   const lines = [];
   for (const block of blocks) {
     const line = summarizeBlock(block);
-    const characters = Array.from(line.text.replace(/\s+/gu, ' ').trim());
-    if (characters.length === 0) {
+    const text = previewText(line.text);
+    if (!text) {
       continue;
     }
 
-    const excerpt = characters.slice(0, maximumPreviewCharacters).join('');
-    lines.push({
-      kind: line.kind,
-      text: characters.length > maximumPreviewCharacters ? excerpt + '…' : excerpt,
-    });
+    lines.push({ kind: line.kind, text });
 
     if (lines.length === maximumPreviewLines) {
       break;

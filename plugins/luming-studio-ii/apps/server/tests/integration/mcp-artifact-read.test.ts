@@ -9,7 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, test } from 'vitest';
 import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
-import { pngImage } from '../fixtures/board-image-bytes.js';
+import { pngImage, svgImage } from '../fixtures/board-image-bytes.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
 import { seedEditableContent, todoObjectId } from '../support/whiteboard-content-fixture.js';
@@ -33,7 +33,9 @@ const { applyFeedback } = FeedbackService.method;
 const boardId = mainBoardId;
 let nextFixture = 0;
 
-async function fixture(actor = editorId, now = Date.now) {
+type AssetResponse = (range?: { start: number; length: number }) => Response;
+
+async function fixture(actor = editorId, now = Date.now, assetResponse?: AssetResponse) {
   const fixtureId = ++nextFixture;
   let count = 0;
   const mcp = createStudioMcpServer({
@@ -45,8 +47,18 @@ async function fixture(actor = editorId, now = Date.now) {
       String(fixtureId).padStart(6, '0') +
       String(++count).padStart(6, '0'),
     createFile: () => Promise.reject(new Error('The read took an unexpected transfer path.')),
-    async dispatch({ route, method, mediaType, body }, signal) {
+    async dispatch({ route, method, mediaType, body, assetRange }, signal) {
+      if (assetResponse && route.startsWith('/studio-archive-assets/')) {
+        return assetResponse(assetRange);
+      }
+
       const headers = new Headers({ [actorHeader]: actor });
+      if (assetRange) {
+        headers.set(
+          'x-studio-asset-range',
+          'bytes=' + assetRange.start + '-' + (assetRange.start + assetRange.length - 1),
+        );
+      }
       if (mediaType) {
         headers.set('content-type', mediaType);
       }
@@ -598,12 +610,12 @@ test('paginates history and returns scoped before and after revisions with exact
   }
 });
 
-async function importAsset(boardId: string, commandId: string) {
+async function importAsset(boardId: string, commandId: string, content: Uint8Array = pngImage) {
   const imported = await callWhiteboard(
     server.address,
     editorId,
     BoardArchiveService.method.importBoardAsset,
-    { boardId, commandId, content: pngImage },
+    { boardId, commandId, content },
   );
   assert.equal(imported.result.case, 'asset');
 
@@ -623,6 +635,234 @@ async function boardWithAsset() {
 
   return { boardId, asset };
 }
+
+test('reads a saved resource across base64 pages without losing its padded tail', async () => {
+  const { boardId } = await boardWithAsset();
+  const { assetId, src } = await importAsset(boardId, 'large-model-read-import', svgImage(24578));
+  const response = await fetch(new URL(src, server.address), {
+    headers: { [actorHeader]: editorId },
+  });
+  assert.equal(response.status, 200);
+  const content = Buffer.from(await response.arrayBuffer());
+  const request = { boardId, mode: 'resource', assetId };
+  const expected = content.toString('base64');
+  expect(expected.endsWith('==')).toBe(true);
+  const mcp = await fixture();
+  try {
+    let page = await mcp.read(request);
+    for (let offset = 0; offset < expected.length; offset += 16384) {
+      if (offset) {
+        page = await mcp.read({ ...request, cursor: cursor(page) });
+      }
+
+      expect(page).toMatchObject({
+        assetId,
+        byteLength: content.length,
+        length: expected.length,
+        offset,
+        base64: expected.slice(offset, offset + 16384),
+      });
+    }
+    expect(page).not.toHaveProperty('nextCursor');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('reassembles resource pages when transport chunks cross both byte boundaries', async () => {
+  const request = { boardId, mode: 'resource', assetId: 'fragmented' };
+  const input = Buffer.alloc(32000);
+  for (let index = 0; index < input.length; index++) {
+    input[index] = index % 251;
+  }
+
+  const mcp = await fixture(
+    editorId,
+    Date.now,
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(stream) {
+            for (let offset = 0; offset < input.length; offset += 5701) {
+              stream.enqueue(input.subarray(offset, offset + 5701));
+            }
+            stream.close();
+          },
+        }),
+      ),
+  );
+
+  try {
+    const first = await mcp.read(request);
+    const next = cursor(first);
+    const middle = await mcp.read({ ...request, cursor: next });
+    expect(middle).toMatchObject({
+      offset: 16384,
+      base64: input.toString('base64').slice(16384, 32768),
+      byteLength: input.length,
+    });
+    const fields: unknown = JSON.parse(Buffer.from(next, 'base64url').toString('utf8'));
+    assert.ok(Array.isArray(fields));
+    for (const offset of [1, 100000]) {
+      fields[2] = offset;
+      const invalid = Buffer.from(JSON.stringify(fields)).toString('base64url');
+      await mcp.denied({ ...request, cursor: invalid }, 'INVALID_CURSOR');
+    }
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('requests contiguous original byte ranges and assembles padded resource pages', async () => {
+  const request = { boardId, mode: 'resource', assetId: 'partial' };
+  const content = Buffer.alloc(24578, 97);
+  content[12288] = 127;
+  content[24577] = 255;
+  const starts: number[] = [];
+  const mcp = await fixture(editorId, Date.now, (range) => {
+    assert.ok(range);
+    assert.equal(range.length, 12288);
+    const { start, length } = range;
+    starts.push(start);
+    const end = Math.min(start + length, content.length);
+
+    return new Response(content.subarray(start, end), {
+      status: 206,
+      headers: {
+        'content-type': 'image/png',
+        'content-length': String(end - start),
+        'content-range': 'bytes ' + start + '-' + (end - 1) + '/' + content.length,
+      },
+    });
+  });
+
+  try {
+    let page = await mcp.read(request);
+    let bytes = '';
+    for (;;) {
+      assert.ok(page && typeof page === 'object' && 'base64' in page);
+      assert.equal(typeof page.base64, 'string');
+      expect(page).toMatchObject({ byteLength: content.length, offset: bytes.length });
+      bytes += page.base64;
+      if (!('nextCursor' in page)) {
+        break;
+      }
+
+      page = await mcp.read({ ...request, cursor: cursor(page) });
+    }
+
+    expect(starts).toEqual([0, 12288, 24576]);
+    expect(bytes).toBe(content.toString('base64'));
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('rejects invalid partial replies without returning truncated or offset bytes', async () => {
+  const request = { boardId, mode: 'resource', assetId: 'invalid' };
+  const headers = {
+    'content-type': 'image/png',
+    'content-range': 'bytes 0-2/3',
+    'content-length': '3',
+  };
+  let response: Response;
+  const mcp = await fixture(editorId, Date.now, () => response);
+  try {
+    for (const range of [
+      '',
+      'bytes 0-2/*',
+      'bytes 1-3/4',
+      'bytes 0-2/4',
+      'bytes 0-3/3',
+      'bytes 0-2/3, 2-3/4',
+    ]) {
+      response = new Response('abc', {
+        status: 206,
+        headers: { ...headers, 'content-range': range },
+      });
+      await mcp.denied(request, 'UNAVAILABLE');
+    }
+    for (const body of ['ab', 'abcd']) {
+      response = new Response(body, { status: 206, headers });
+      await mcp.denied(request, 'UNAVAILABLE');
+    }
+    for (const altered of [{ 'content-length': '2' }, { 'content-type': 'image/svg+xml' }]) {
+      response = new Response('abc', { status: 206, headers: { ...headers, ...altered } });
+      await mcp.denied(request, 'UNAVAILABLE');
+    }
+    response = new Response('abc', { status: 200, headers });
+    await mcp.denied(request, 'UNAVAILABLE');
+    response = new Response('abc', {
+      status: 206,
+      headers: { ...headers, 'content-range': 'bytes 0-12287/20971521' },
+    });
+    await mcp.denied(request, 'TOO_LARGE');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('only treats a complete 200 response as a legacy full asset', async () => {
+  const request = { boardId, mode: 'resource', assetId: 'legacy' };
+  let response: Response;
+  const mcp = await fixture(editorId, Date.now, () => response);
+  try {
+    for (const status of [201, 204, 205, 207]) {
+      response = new Response(null, { status });
+      await mcp.denied(request, 'UNAVAILABLE');
+    }
+    for (const length of ['2', '4', '3.0', 'invalid']) {
+      response = new Response('abc', { headers: { 'content-length': length } });
+      await mcp.denied(request, 'UNAVAILABLE');
+    }
+    response = new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.error(new Error('interrupted'));
+        },
+      }),
+    );
+    await mcp.denied(request, 'UNAVAILABLE');
+    response = new Response('abc', { headers: { 'content-length': '3' } });
+    expect(await mcp.read(request)).toMatchObject({ byteLength: 3, base64: 'YWJj' });
+    response = new Response('abc', {
+      headers: { 'content-length': '23', 'content-encoding': 'gzip' },
+    });
+    expect(await mcp.read(request)).toMatchObject({ byteLength: 3, base64: 'YWJj' });
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('checks the entire resource size even after collecting the requested page', async () => {
+  const block = new Uint8Array(1024 * 1024);
+  let cancelled = false;
+  const mcp = await fixture(
+    editorId,
+    Date.now,
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(stream) {
+            for (let index = 0; index < 20; index++) {
+              stream.enqueue(block);
+            }
+            stream.enqueue(new Uint8Array([1]));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      ),
+  );
+
+  try {
+    await mcp.denied({ boardId, mode: 'resource', assetId: 'oversized' }, 'TOO_LARGE');
+    expect(cancelled).toBe(true);
+  } finally {
+    await mcp.close();
+  }
+});
 
 test('uses owner-only asset metadata listing and requires same-board access for exact bytes', async () => {
   const { asset, boardId } = await boardWithAsset();

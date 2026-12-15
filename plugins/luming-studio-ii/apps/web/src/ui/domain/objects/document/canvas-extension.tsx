@@ -278,6 +278,7 @@ export const documentExtension = {
   kind: 'document',
   capabilities: {
     content: 'native',
+    rendersMultiSelection: false,
     move: true,
     resize: true,
     rotate: false,

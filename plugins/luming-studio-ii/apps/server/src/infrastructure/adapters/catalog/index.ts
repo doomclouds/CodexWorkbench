@@ -139,15 +139,14 @@ function contentRows(kind: ContentKind, view: 'folder' | CatalogLookup['view']) 
   const { from, id, individualTrash } = contentSources[kind];
   const folder = view === 'folder';
   const preview = kind === 'document' ? 'p.preview_json' : 'NULL';
-  const enabled = !folder && kind === 'document' ? 'AND ?' : '';
   const trash = view === 'works-trash' ? 'NOT NULL AND ' + individualTrash : 'NULL';
 
   return `UNION ALL
-    SELECT ${workKindNumbers[kind]}, ${folder ? 'NULL, NULL,' : ''}
+    SELECT ${workKindNumbers[kind]},
       NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
       1 AS can_manage, p.trashed_at_millis, p.head_revision,
-      ${id}, p.folder_id, '${kind}:' || ${id}, ${folder ? 'NULL,' : ''} ${preview}
-    ${from} WHERE p.owner_actor_id=$actor ${enabled} AND p.trashed_at_millis IS ${trash}
+      ${id}, p.folder_id, '${kind}:' || ${id}, ${preview}
+    ${from} WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS ${trash}
     ${folder ? 'AND p.folder_id IS $parent' : ''}`;
 }
 
@@ -333,6 +332,20 @@ function workTagCondition(tags: NonNullable<CatalogLookup['workFilters']>['tagFi
     : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
 
+function selectedWorkKinds(allWorks: boolean, scope: CatalogLookup['workFilters']) {
+  const requested = scope?.kinds?.length ? scope.kinds : workKinds;
+  const selected = new Set<CatalogWorkItem['kind']>(allWorks ? requested : ['board']);
+  if (!scope?.includeDocuments) {
+    selected.delete('document');
+  }
+  if (!scope?.includeWorkbooks) {
+    selected.delete('workbook');
+  }
+  return selected;
+}
+
+const caselessTitleQuery = /^[\p{Unified_Ideograph}0-9 ._-]+$/u;
+
 function catalogFilter(
   lookup: CatalogLookup,
   allWorks: boolean,
@@ -342,9 +355,10 @@ function catalogFilter(
   const { query, pinnedOnly, after } = lookup;
   const scope = allWorks ? lookup.workFilters : undefined;
   const filters: string[] = [];
-  const values: OrderingValue[] = allWorks ? [Number(Boolean(scope?.includeDocuments))] : [];
+  const values: OrderingValue[] = [];
   if (query) {
-    filters.push('instr(studio_unicode_lower(title), ?) > 0');
+    const title = caselessTitleQuery.test(query) ? 'title' : 'studio_unicode_lower(title)';
+    filters.push(`instr(${title}, ?) > 0`);
     values.push(query.toLocaleLowerCase());
   }
   if (pinnedOnly) {
@@ -357,13 +371,6 @@ function catalogFilter(
   }
   if (scope?.unassignedOnly) {
     filters.push('places.project_id IS NULL');
-  }
-  if (allWorks && !scope?.includeWorkbooks) {
-    filters.push('item_kind <> 3');
-  }
-  if (scope?.kinds?.length) {
-    filters.push('item_kind IN (SELECT value FROM json_each(?))');
-    values.push(JSON.stringify(scope.kinds.map((kind) => workKindNumbers[kind])));
   }
   const tagCondition = workTagCondition(scope?.tagFilter);
   if (tagCondition) {
@@ -395,6 +402,8 @@ function listPage<T>(
   const { where, values } = catalogFilter(lookup, allWorks, ordering, columns);
   const placed = allWorks || maxPurposesPerWork !== undefined;
   const scope = allWorks ? lookup.workFilters : undefined;
+  const kinds = selectedWorkKinds(allWorks, scope);
+  const content = contentKinds.filter((kind) => kinds.has(kind));
   const placementJoin = scope?.projectId ? boardPlacementJoin : optionalBoardPlacement;
   const pageFirst = placed && !filtersByPlacement(scope);
   const page = `${where} ORDER BY ${columns} LIMIT ? OFFSET ?`;
@@ -406,8 +415,8 @@ function listPage<T>(
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
       ${placed ? placementJoin : ''}
-      WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
-      ${allWorks ? contentKinds.map((kind) => contentRows(kind, view)).join('\n') : ''}
+      WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards} AND ${Number(kinds.has('board'))}
+      ${content.map((kind) => contentRows(kind, view)).join('\n')}
     )
     SELECT visible.* ${placed ? ', places.project_id, project.name AS project_name' : ''}
     FROM ${pageFirst ? `(SELECT * FROM visible ${page}) AS visible` : 'visible'}
@@ -436,6 +445,45 @@ function listWorkTags(connection: SqliteConnection, lookup: CatalogWorkTagsLooku
   }
 
   return workPurposes(connection, actorId, projectId, workKind, workId, { limit, offset });
+}
+
+const childFolders = `
+  FROM catalog_active_folders AS folder
+  LEFT JOIN catalog_projects AS roots
+    ON roots.actor_id=folder.actor_id AND roots.project_id=folder.folder_id
+  WHERE folder.actor_id=$actor AND folder.parent_folder_id IS $parent AND roots.archived IS NOT 1
+`;
+
+function readChildFolderPage(
+  connection: SqliteConnection,
+  location: { $actor: string; $parent: string | null },
+  projectId: string | undefined,
+  limit: number,
+  offset: number,
+) {
+  const directory = connection.prepare(`
+    SELECT folder.folder_id, folder.name, roots.project_id AS root_id, EXISTS (
+      SELECT 1 FROM catalog_active_folders AS child
+      WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
+    ) AS has_child_folders
+    ${childFolders}
+    ORDER BY lower(folder.name), folder.folder_id
+    LIMIT ? OFFSET ?
+  `);
+  directory.setReadBigInts(true);
+  const folders: CatalogFolderItem[] = directory.all(location, limit, offset).map((row) => ({
+    kind: 'folder',
+    folder: readFolderSummary({ ...row, project_id: row.root_id ?? projectId ?? null }),
+    hasChildFolders: row.has_child_folders === 1n,
+  }));
+
+  let workOffset = 0;
+  if (offset > 0 && !folders.length) {
+    const count = connection.prepare(`SELECT COUNT(*) AS total ${childFolders}`).get(location);
+    workOffset = offset - Number(count?.total);
+  }
+
+  return { folders, workOffset };
 }
 
 function listFolder(
@@ -474,23 +522,24 @@ function listFolder(
     return undefined;
   }
 
+  const location = { $actor: actorId, $parent: folderId ?? null };
+  const { folders, workOffset } = readChildFolderPage(
+    connection,
+    location,
+    project?.projectId,
+    limit,
+    offset,
+  );
+
+  if (folders.length === limit) {
+    return { path, items: folders };
+  }
+
   const statement = connection.prepare(`
-    WITH members AS (
-      SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
-        NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
-        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
-        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key,
-        EXISTS (
-          SELECT 1 FROM catalog_active_folders AS child
-          WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
-        ) AS has_child_folders, NULL AS document_preview
-      FROM catalog_active_folders AS folder
-      WHERE folder.actor_id=$actor AND folder.parent_folder_id IS $parent
-        AND NOT EXISTS (SELECT 1 FROM catalog_projects p WHERE p.actor_id=folder.actor_id
-          AND p.project_id=folder.folder_id AND p.archived=1)
-      UNION ALL
-      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
-        NULL, placement.folder_id, 'board:' || b.board_id, NULL, NULL
+    WITH works AS (
+      SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
+        NULL AS page_id, placement.folder_id AS page_folder_id,
+        'board:' || b.board_id AS work_key, NULL AS document_preview
       ${boardMembers}
       ${folderId === undefined ? optionalBoardPlacement : boardPlacementJoin}
       ${boardDetails}
@@ -499,32 +548,16 @@ function listFolder(
       ${includeWorkbooks ? contentRows('workbook', 'folder') : ''}
       ${includeDocuments ? contentRows('document', 'folder') : ''}
     )
-    SELECT members.*, roots.project_id AS root_id FROM members
-    LEFT JOIN catalog_projects AS roots ON roots.actor_id=$actor AND roots.project_id=members.folder_id
-    ORDER BY item_kind > 0, lower(members.name), ${catalogOrderings.recent.columns}, work_key, folder_id
-    LIMIT $limit OFFSET $offset
+    SELECT * FROM works
+    ORDER BY ${catalogOrderings.recent.columns}, work_key
+    LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  const rows = statement.all({
-    $actor: actorId,
-    $parent: folderId ?? null,
-    $limit: limit,
-    $offset: offset,
-  });
-  const folders: CatalogFolderItem[] = rows
-    .filter((row) => row.item_kind === 0n)
-    .map((row) => ({
-      kind: 'folder',
-      folder: readFolderSummary({ ...row, project_id: row.root_id ?? project?.projectId ?? null }),
-      hasChildFolders: row.has_child_folders === 1n,
-    }));
-  const workRows = rows
-    .filter((row) => row.item_kind !== 0n)
-    .map((row) => ({
-      ...row,
-      project_id: project?.projectId ?? null,
-      project_name: project?.name ?? null,
-    }));
+  const workRows = statement.all(location, limit - folders.length, workOffset).map((row) => ({
+    ...row,
+    project_id: project?.projectId ?? null,
+    project_name: project?.name ?? null,
+  }));
   const items = [...folders, ...projectRows(connection, actorId, workRows, readWorkItem)];
   return { path, items };
 }

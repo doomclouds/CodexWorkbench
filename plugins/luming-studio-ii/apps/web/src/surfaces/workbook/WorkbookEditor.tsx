@@ -515,7 +515,11 @@ export function WorkbookEditor({
     setRowLayout({ sheetId, zoom, edges });
   }, []);
   const hooks = useMemo<Hooks>(
-    () => ({ afterSelectionChange: handleSelect, afterRowLayout: handleRowLayout }),
+    () => ({
+      afterSelectionChange: handleSelect,
+      afterRowLayout: handleRowLayout,
+      readSelectionInput: readNativeCellValue,
+    }),
     [handleSelect, handleRowLayout],
   );
 

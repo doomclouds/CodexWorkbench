@@ -1,3 +1,4 @@
+import { parseDocumentContent } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import type { SqliteConnection } from '../../platform/index.js';
 import { documentPreviewJson } from './preview.js';
 
@@ -63,7 +64,8 @@ export function migrateDocuments(db: SqliteConnection): void {
 
     for (const row of batch) {
       after = String(row.document_id);
-      store.run(documentPreviewJson(String(row.content)), after);
+      const content = parseDocumentContent(JSON.parse(String(row.content)));
+      store.run(documentPreviewJson(content), after);
     }
   }
 }

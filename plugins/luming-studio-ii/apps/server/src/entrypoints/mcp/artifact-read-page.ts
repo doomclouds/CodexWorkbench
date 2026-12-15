@@ -15,6 +15,8 @@ const maxIds = 10;
 const maxRows = 20;
 const defaultRows = 10;
 const maxSourceChars = 16_384;
+const splitSurrogateEscapeOverhead = 2;
+export const resourcePageBytes = (maxSourceChars / 4) * 3;
 const boardId = artifactIdentifier;
 const identifier = artifactIdentifier;
 const identifiers = z.array(identifier).min(1).max(maxIds);
@@ -321,6 +323,37 @@ export function rowPage(
 
 export function sourcePage(
   input: string,
+  key: 'html' | 'svg' | 'json',
+  metadata: Readonly<Record<string, unknown>>,
+  page: ReadPage,
+) {
+  const { offset } = page.position;
+  if (offset > input.length || splitSurrogate(input, offset)) {
+    throw new ArtifactReadFailure('INVALID_CURSOR', '源码游标位置无效。');
+  }
+
+  const text = input.slice(offset, offset + maxSourceChars + 1);
+
+  return fitSourcePage(text, input.length, key, metadata, page);
+}
+
+export function resourcePage(
+  bytes: Buffer,
+  metadata: Readonly<Record<string, unknown>> & { byteLength: number },
+  page: ReadPage,
+) {
+  const length = Math.ceil(metadata.byteLength / 3) * 4;
+  const { offset } = page.position;
+  if (offset > length || offset % 4 !== 0) {
+    throw new ArtifactReadFailure('INVALID_CURSOR', '源码游标位置无效。');
+  }
+
+  return fitSourcePage(bytes.toString('base64'), length, 'base64', metadata, page);
+}
+
+function fitSourcePage(
+  text: string,
+  length: number,
   key: 'html' | 'svg' | 'json' | 'base64',
   metadata: Readonly<Record<string, unknown>>,
   page: ReadPage,
@@ -330,21 +363,23 @@ export function sourcePage(
     bytes,
     next,
   } = page;
-  const invalidBase64 = key === 'base64' && offset % 4 !== 0;
-  if (offset > input.length || splitSurrogate(input, offset) || invalidBase64) {
-    throw new ArtifactReadFailure('INVALID_CURSOR', '源码游标位置无效。');
-  }
-
   let low = offset;
-  let high = Math.min(input.length, offset + maxSourceChars);
+  let high = Math.min(length, offset + maxSourceChars);
   let best = offset;
   const response = (end: number) => ({
     ...metadata,
-    [key]: input.slice(offset, end),
+    [key]: text.slice(0, end - offset),
     offset,
-    length: input.length,
-    ...(end < input.length ? { nextCursor: next(end) } : {}),
+    length,
+    ...(end < length ? { nextCursor: next(end) } : {}),
   });
+
+  if (high < length && !splitSurrogate(text, high - offset)) {
+    const full = response(high);
+    if (readBytes(full) + splitSurrogateEscapeOverhead <= bytes) {
+      return full;
+    }
+  }
 
   while (low <= high) {
     const end = Math.floor((low + high) / 2);
@@ -355,13 +390,13 @@ export function sourcePage(
       high = end - 1;
     }
   }
-  if (splitSurrogate(input, best)) {
+  if (splitSurrogate(text, best - offset)) {
     best--;
   }
-  if (key === 'base64' && best < input.length) {
+  if (key === 'base64' && best < length) {
     best -= best % 4;
   }
-  if (best <= offset && offset < input.length) {
+  if (best <= offset && offset < length) {
     throw tooLarge('单页返回预算不足。');
   }
 

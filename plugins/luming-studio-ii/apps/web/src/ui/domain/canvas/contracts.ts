@@ -133,6 +133,7 @@ export interface CanvasObjectCapabilities {
   readonly connect: boolean;
   readonly content: 'passive' | 'native';
   readonly editOnlyWhenSelected?: boolean;
+  readonly rendersMultiSelection?: boolean;
   readonly inlineFormats?: readonly CanvasInlineFormat[];
   readonly managesAnnotationEditing?: boolean;
 }

@@ -111,7 +111,15 @@ const workbenchFixtures = [
     "project-library",
     ["deferTagFolderReads", "failNextTagWrite", "observeTagFolderRendering", "readTagChipColor"],
   ],
-  ["workbook", ["protocolHandbook", "readWorkbookDownload", "pressFormulaOnRefocus"]],
+  [
+    "workbook",
+    [
+      "protocolHandbook",
+      "readWorkbookDownload",
+      "readWorkbookStatisticLayout",
+      "pressFormulaOnRefocus",
+    ],
+  ],
   ["workbook-context", ["openWorkbenchMcpHost", "readWorkbookContextPlacement"]],
   ["workbook-wrap", ["readWorkbookWrapPaint"]],
 ];

@@ -78,7 +78,8 @@ function normalizeContent(source: string) {
   }
 
   try {
-    return JSON.stringify(parseDocumentContent(JSON.parse(source)));
+    const content = parseDocumentContent(JSON.parse(source));
+    return { content, blocksJson: JSON.stringify(content) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new DocumentError('invalid', '文档内容无效：' + reason, { cause: error });
@@ -164,13 +165,14 @@ export function createDocumentApplication(
       { title: inputTitle, commandId, blocksJson: input, ...placement }: CreateInput,
     ) {
       const title = requireTitle(inputTitle);
-      const blocksJson = normalizeContent(input ?? '{"blocks":[]}');
+      const { content, blocksJson } = normalizeContent(input ?? '{"blocks":[]}');
 
       return repository.create({
         ...placement,
         ...command(actorId, commandId, ['create', placement, title, blocksJson]),
         documentId: env.newId(),
         title,
+        content,
         blocksJson,
       });
     },
@@ -182,7 +184,7 @@ export function createDocumentApplication(
       input: string,
     ) {
       const expectedRevision = requireVersion(currentRevision);
-      const blocksJson = normalizeContent(input);
+      const { content, blocksJson } = normalizeContent(input);
 
       const fields = ['update', documentId, expectedRevision.toString(), blocksJson];
 
@@ -190,6 +192,7 @@ export function createDocumentApplication(
         ...command(actorId, commandId, fields),
         documentId: requireId(documentId),
         expectedRevision,
+        content,
         blocksJson,
       });
     },

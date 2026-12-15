@@ -4936,9 +4936,9 @@ var require_criteria_eval = __commonJS({
             break;
         }
       }
-      return evaluate(values, operator);
+      return evaluate2(values, operator);
     }
-    function evaluate(values, operator) {
+    function evaluate2(values, operator) {
       var result = false;
       switch (operator) {
         case ">":
@@ -15997,7 +15997,8 @@ function normalizeContent(source2) {
     throw new DocumentError("tooLarge", "\u6587\u6863\u5185\u5BB9\u8D85\u8FC7 2 MiB\u3002");
   }
   try {
-    return JSON.stringify(parseDocumentContent(JSON.parse(source2)));
+    const content2 = parseDocumentContent(JSON.parse(source2));
+    return { content: content2, blocksJson: JSON.stringify(content2) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new DocumentError("invalid", "\u6587\u6863\u5185\u5BB9\u65E0\u6548\uFF1A" + reason, { cause: error });
@@ -16059,23 +16060,25 @@ function createDocumentApplication(repository, env) {
     get,
     create(actorId2, { title: inputTitle, commandId, blocksJson: input, ...placement }) {
       const title2 = requireTitle(inputTitle);
-      const blocksJson = normalizeContent(input ?? '{"blocks":[]}');
+      const { content: content2, blocksJson } = normalizeContent(input ?? '{"blocks":[]}');
       return repository.create({
         ...placement,
         ...command(actorId2, commandId, ["create", placement, title2, blocksJson]),
         documentId: env.newId(),
         title: title2,
+        content: content2,
         blocksJson
       });
     },
     update(actorId2, documentId, commandId, currentRevision, input) {
       const expectedRevision = requireVersion(currentRevision);
-      const blocksJson = normalizeContent(input);
+      const { content: content2, blocksJson } = normalizeContent(input);
       const fields4 = ["update", documentId, expectedRevision.toString(), blocksJson];
       return repository.update({
         ...command(actorId2, commandId, fields4),
         documentId: requireId(documentId),
         expectedRevision,
+        content: content2,
         blocksJson
       });
     },
@@ -22173,6 +22176,11 @@ function createImageEdit(repository, now, validateUploadedSvg) {
 }
 
 // src/modules/whiteboard/application/board-suggestion-overlay.ts
+function changesObjectData(changes) {
+  const geometry = changes.objects ?? changes.removedObjectIds;
+  const content2 = changes.payloads ?? changes.removedPayloadObjectIds;
+  return Boolean(geometry || content2);
+}
 function clockOf(physical, alias) {
   return alias?.physical === physical ? alias.logical : physical;
 }
@@ -22183,8 +22191,15 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
   let order;
   let placement;
   let structuralEdits = 0;
+  let baseScene;
+  let scene;
+  let positions;
+  let reordered;
   function overlayMetadata(next, original) {
     if (pinClocks && original) {
+      if (original === next) {
+        return original;
+      }
       return {
         ...next,
         geometryVersion: original.geometryVersion,
@@ -22206,13 +22221,50 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
     };
   }
   function orderObjects(result) {
-    if (!order) {
+    if (!order || result.length < 2) {
       return result;
     }
-    const ranks = new Map(order.map((id, index) => [id, index]));
+    positions ??= new Map(order.map((id, index) => [id, index]));
+    const ranks = positions;
     return result.sort(
       (left, right) => (ranks.get(left.objectId) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(right.objectId) ?? Number.MAX_SAFE_INTEGER)
     );
+  }
+  function projectScene2(source2) {
+    if (!reordered || !order) {
+      return projectedObjects(source2);
+    }
+    const sorted = [];
+    for (const id of order) {
+      const object4 = reordered.get(id);
+      if (!object4) {
+        return projectedObjects(source2);
+      }
+      sorted.push(object4);
+    }
+    return sorted;
+  }
+  function listObjects(limit) {
+    baseScene ??= base.listObjects(boardId);
+    scene ??= projectScene2(baseScene);
+    return limit === void 0 ? scene : scene.slice(0, limit);
+  }
+  function getObjects(current, ids) {
+    if (current !== boardId) {
+      return base.getObjects(current, ids);
+    }
+    if (reordered) {
+      const [first] = ids;
+      if (ids.length === 1 && first !== void 0) {
+        const object4 = reordered.get(first);
+        return object4 ? [object4] : [];
+      }
+      const requested = new Set(ids);
+      if (requested.size === ids.length) {
+        return listObjects().filter((object4) => requested.has(object4.objectId));
+      }
+    }
+    return projectedObjects(base.getObjects(current, ids), void 0, ids);
   }
   function projectedObjects(originals, filter, include = Array.from(objects.keys())) {
     const result = [];
@@ -22222,16 +22274,20 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
       visited.add(objectId);
       const replacement = objects.get(objectId);
       const next = replacement === void 0 ? original : replacement;
-      if (next && filter(next)) {
+      if (next && (!filter || filter(next))) {
         result.push(overlayMetadata(next, original));
       }
     }
     for (const id of include) {
       const next = objects.get(id);
-      if (next && !visited.has(id) && filter(next)) {
-        const original = pinClocks ? base.getObjects(boardId, [id])[0] : void 0;
-        result.push(overlayMetadata(next, original));
+      if (!next || visited.has(id)) {
+        continue;
       }
+      if (filter && !filter(next)) {
+        continue;
+      }
+      const original = pinClocks && filter ? base.getObjects(boardId, [id])[0] : void 0;
+      result.push(overlayMetadata(next, original));
     }
     return orderObjects(result);
   }
@@ -22283,8 +22339,8 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
   }
   const reader2 = {
     ...base,
-    getObjects: (current, ids) => current === boardId ? projectedObjects(base.getObjects(current, ids), () => true, ids) : base.getObjects(current, ids),
-    listObjects: (current, limit) => current === boardId ? projectedObjects(base.listObjects(current), () => true).slice(0, limit) : base.listObjects(current, limit),
+    getObjects,
+    listObjects: (current, limit) => current === boardId ? listObjects(limit) : base.listObjects(current, limit),
     listGroupObjects: (current, ids) => projectRelation(current, ids, "groupId", base.listGroupObjects(current, ids)),
     listChildObjects: (current, ids) => projectRelation(current, ids, "parentId", base.listChildObjects(current, ids)),
     listRelatedConnectors: (current, ids) => {
@@ -22305,6 +22361,13 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
   return {
     reader: reader2,
     stage(changes) {
+      if (changesObjectData(changes)) {
+        reordered = void 0;
+      } else if (pinClocks && changes.order && scene) {
+        reordered ??= byObjectId(scene);
+      }
+      scene = void 0;
+      positions = void 0;
       for (const object4 of changes.objects ?? []) {
         objects.set(object4.objectId, object4);
       }
@@ -22324,7 +22387,8 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
         structuralEdits += 1;
       }
       if (order && changes.removedObjectIds?.length) {
-        order = order.filter((id) => !changes.removedObjectIds?.includes(id));
+        const removed = new Set(changes.removedObjectIds);
+        order = order.filter((id) => !removed.has(id));
       }
     },
     changes() {
@@ -23506,7 +23570,7 @@ function changedPosition(before, after) {
   const geometryChanged = moved2 || sized || left.rotation !== right.rotation;
   return geometryChanged || reshaped;
 }
-function ownsChangedReferences(reader2, boardId, scope2, before, after, changed) {
+function ownsChangedReferences(reader2, boardId, scope2, before, after, changed, verifiedGroups) {
   const { parentId, groupId } = after;
   if (parentId && before?.parentId !== parentId) {
     const parent = changed.get(parentId) ?? reader2.getObjects(boardId, [parentId])[0];
@@ -23514,11 +23578,29 @@ function ownsChangedReferences(reader2, boardId, scope2, before, after, changed)
       return false;
     }
   }
-  return !groupId || before?.groupId === groupId || reader2.listGroupObjects(boardId, [groupId]).every((object4) => ownsObject(scope2, changed.get(object4.objectId) ?? object4));
+  if (!groupId || before?.groupId === groupId || verifiedGroups.has(groupId)) {
+    return true;
+  }
+  const members2 = reader2.listGroupObjects(boardId, [groupId]);
+  if (!members2.every((object4) => ownsObject(scope2, changed.get(object4.objectId) ?? object4))) {
+    return false;
+  }
+  verifiedGroups.add(groupId);
+  return true;
 }
 function agentOwnsChanges(reader2, boardId, scope2, changes) {
   if (changes.customColors || changes.assets?.length) {
     return false;
+  }
+  const { order } = changes;
+  if (order && !changesObjectData(changes)) {
+    const placed = new Set(changes.layerPlacement?.objectIds);
+    const scene = reader2.listObjects(boardId);
+    const authorized = scene.every((object4, index) => {
+      const moved3 = placed.delete(object4.objectId) || order[index] !== object4.objectId;
+      return !moved3 || ownsObject(scope2, object4);
+    });
+    return authorized && !placed.size;
   }
   const affected = [
     ...suggestionWrittenIds(changes),
@@ -23537,6 +23619,7 @@ function agentOwnsChanges(reader2, boardId, scope2, changes) {
   if (connectors.some((line) => !ownsObject(scope2, line))) {
     return false;
   }
+  const verifiedGroups = /* @__PURE__ */ new Set();
   return affected.every((id) => {
     const before = current.get(id);
     const after = changed.get(id);
@@ -23546,7 +23629,7 @@ function agentOwnsChanges(reader2, boardId, scope2, changes) {
     if (outsideBefore || outsideAfter || missing) {
       return false;
     }
-    return !after || ownsChangedReferences(reader2, boardId, scope2, before, after, changed);
+    return !after || ownsChangedReferences(reader2, boardId, scope2, before, after, changed, verifiedGroups);
   });
 }
 
@@ -26663,14 +26746,25 @@ async function importArchive(application, actor, request, response) {
   const schema2 = ImportBoardArchiveResponseSchema;
   sendProtobuf(response, toBinary(schema2, create(schema2, { receipt: receiptMessage(receipt2) })));
 }
-function serveArchiveAsset(application, actor, path2, response) {
+function requestedAssetRange(request) {
+  const header2 = request.headers["x-studio-asset-range"];
+  const match = typeof header2 === "string" && /^bytes=(0|[1-9]\d{0,7})-(0|[1-9]\d{0,7})$/u.exec(header2);
+  if (!match) {
+    return;
+  }
+  const start = Number(match[1]);
+  const length = Number(match[2]) - start + 1;
+  return length > 0 && length <= 12 * 1024 ? { start, length } : void 0;
+}
+function serveArchiveAsset(application, actor, path2, request, response) {
   const [boardId, assetId, extra] = path2.slice(archiveAssetPrefix.length).split("/");
   if (!boardId || !assetId || extra !== void 0) {
     sendStatus(response, 404);
     return;
   }
   actor.authorize?.({ boardId });
-  const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor));
+  const range2 = actor.guestScope === void 0 ? requestedAssetRange(request) : void 0;
+  const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor), range2);
   if (!asset) {
     sendStatus(response, 404);
     return;
@@ -26680,7 +26774,15 @@ function serveArchiveAsset(application, actor, path2, response) {
     sendStatus(response, 404);
     return;
   }
-  response.writeHead(200, {
+  const partial = range2 && asset.totalBytes !== void 0;
+  if (partial) {
+    const last = range2.start + bytes.byteLength - 1;
+    response.setHeader(
+      "content-range",
+      "bytes " + range2.start + "-" + last + "/" + asset.totalBytes
+    );
+  }
+  response.writeHead(partial ? 206 : 200, {
     "content-type": asset.mimeType,
     "content-length": bytes.byteLength,
     "cache-control": "private, no-store",
@@ -26699,7 +26801,7 @@ function archiveRoute(path2, application) {
   if (path2.startsWith(archiveAssetPrefix)) {
     return {
       method: "GET",
-      run: (actor, _request, response) => serveArchiveAsset(application, actor, path2, response)
+      run: (actor, request, response) => serveArchiveAsset(application, actor, path2, request, response)
     };
   }
   return void 0;
@@ -29740,7 +29842,26 @@ function rangeBounds(start, end2, filled, limit) {
   }
   return { start, end: end2 };
 }
-function readRange(sheet, first, last, read) {
+var directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/iu;
+function completedPrefix(previous, next) {
+  if (!previous || previous.calculation.sheet !== next.calculation.sheet) {
+    return;
+  }
+  const value = previous.calculation.value;
+  const sameColumns = previous.first.column.index === next.first.column.index && previous.last.column.index === next.last.column.index;
+  const extendsRows = previous.first.row.index === next.first.row.index && previous.last.row.index <= next.last.row.index;
+  if (sameColumns && extendsRows && typeof value === "number") {
+    return { value, nextRow: previous.last.row.index + 1 };
+  }
+}
+function evaluate(parser2, item, lastSum) {
+  const previous = lastSum?.calculation;
+  if (previous?.sheet === item.sheet && previous.cell.formula === item.cell.formula && typeof previous.value === "number") {
+    return { error: null, result: previous.value };
+  }
+  return parser2.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+}
+function readRange(sheet, first, last, read, prefix) {
   const rows3 = rangeBounds(
     first.row.index,
     last.row.index,
@@ -29753,8 +29874,8 @@ function readRange(sheet, first, last, read) {
     sheet.columns.length,
     maxWorkbookColumns
   );
-  const values = [];
-  for (let r = rows3.start; r <= rows3.end; r += 1) {
+  const values = prefix ? [[prefix.value]] : [];
+  for (let r = prefix?.nextRow ?? rows3.start; r <= rows3.end; r += 1) {
     const row = [];
     for (let c = columns4.start; c <= columns4.end; c += 1) {
       row.push(read(sheet, r, c));
@@ -29771,6 +29892,7 @@ function recalculateWorkbook(sheets) {
   const names = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const parser2 = new import_formula_parser.Parser();
   let current = pending2[0];
+  let previousSum;
   const required2 = /* @__PURE__ */ new Set();
   function reference2(address) {
     const sheet = address.sheetName ? names.get(address.sheetName.toLowerCase()) : current.sheet;
@@ -29806,12 +29928,20 @@ function recalculateWorkbook(sheets) {
     supply(read(reference2(address), address.row.index, address.column.index));
   });
   parser2.on("callRangeValue", (first, last, _options, supply) => {
-    supply(readRange(reference2(first), first, last, read));
+    const sheet = reference2(first);
+    if (!directRangeSum.test(current.cell.formula)) {
+      supply(readRange(sheet, first, last, read));
+      return;
+    }
+    const next = { calculation: current, first, last };
+    const prefix = completedPrefix(previousSum, next);
+    previousSum = next;
+    supply(readRange(sheet, first, last, read, prefix));
   });
   for (const item of pending2) {
     current = item;
     required2.clear();
-    const parsed2 = parser2.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+    const parsed2 = evaluate(parser2, item, previousSum);
     if (required2.size) {
       item.waiting = required2.size;
       required2.forEach((dependency) => dependency.dependents.push(item));
@@ -37989,21 +38119,77 @@ function writePublication(connection, command, archive, publication) {
     chunkIndex += 1;
   }
 }
-function readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashedOwner) {
+var rangedMedia = [...webMediaTypes].filter((type) => type !== "image/svg+xml");
+var windowBytes = 384 * 1024;
+var readAssetRange = `
+  SELECT mime_type, length(bytes) AS total_bytes,
+    CASE WHEN mime_type IN (${rangedMedia.map(() => "?").join(",")}) AND length(bytes) > ?
+      THEN substr(bytes, ?, ?) ELSE bytes END AS bytes
+  FROM board_archive_assets WHERE board_id = ? AND asset_id = ?
+`;
+var lastWindow = /* @__PURE__ */ new WeakMap();
+function windowKey(connection, actorId2, boardId, assetId, allowTrashedOwner) {
+  const row = connection.prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version").get();
+  if (typeof row?.stamp !== "string") {
+    throw new Error("Missing asset snapshot identity.");
+  }
+  return JSON.stringify([actorId2, boardId, assetId, allowTrashedOwner, row.stamp]);
+}
+function readWindow(connection, window, range2) {
+  const offset2 = range2.start - window.start;
+  const length = Math.min(range2.length, window.totalBytes - range2.start);
+  if (offset2 < 0 || length <= 0 || offset2 + length > window.bytes.byteLength) {
+    return;
+  }
+  if (offset2 + length < window.bytes.byteLength && window.bytes.buffer.byteLength <= windowBytes) {
+    lastWindow.set(connection, window);
+  } else {
+    lastWindow.delete(connection);
+  }
+  return {
+    mimeType: window.mimeType,
+    bytes: new Uint8Array(window.bytes.subarray(offset2, offset2 + length)),
+    ...length < window.totalBytes ? { totalBytes: window.totalBytes } : {}
+  };
+}
+function readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashedOwner, range2) {
   const access2 = readBoardAccess(connection, boardId, actorId2);
   if (!access2 && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId2))) {
+    lastWindow.delete(connection);
     return void 0;
   }
-  const row = connection.prepare(`
-    SELECT mime_type, bytes FROM board_archive_assets
-    WHERE board_id = ? AND asset_id = ?
-  `).get(boardId, assetId);
+  const key = range2 && windowKey(connection, actorId2, boardId, assetId, allowTrashedOwner);
+  const previous = lastWindow.get(connection);
+  if (range2 && previous && previous.key === key) {
+    const cached = readWindow(connection, previous, range2);
+    if (cached) {
+      return cached;
+    }
+  }
+  lastWindow.delete(connection);
+  const row = range2 ? connection.prepare(readAssetRange).get(...rangedMedia, range2.start, range2.start + 1, windowBytes, boardId, assetId) : connection.prepare(
+    "SELECT mime_type, bytes FROM board_archive_assets WHERE board_id = ? AND asset_id = ?"
+  ).get(boardId, assetId);
   if (!row) {
     return void 0;
   }
   const { mime_type: mimeType, bytes } = row;
   if (typeof mimeType !== "string" || !(bytes instanceof Uint8Array)) {
     throw new Error("Invalid published asset data.");
+  }
+  if (range2 && key && rangedMedia.includes(mimeType)) {
+    const totalBytes = row.total_bytes;
+    if (typeof totalBytes !== "number") {
+      throw new Error("Invalid published asset size.");
+    }
+    const partial = range2.start > 0 || totalBytes > range2.length;
+    if (partial && range2.start < totalBytes) {
+      return readWindow(
+        connection,
+        { key, start: range2.start, totalBytes, bytes, mimeType },
+        range2
+      );
+    }
   }
   return { mimeType: publicMimeType(mimeType), bytes };
 }
@@ -40580,14 +40766,13 @@ function contentRows(kind, view) {
   const { from, id, individualTrash } = contentSources[kind];
   const folder = view === "folder";
   const preview = kind === "document" ? "p.preview_json" : "NULL";
-  const enabled = !folder && kind === "document" ? "AND ?" : "";
   const trash = view === "works-trash" ? "NOT NULL AND " + individualTrash : "NULL";
   return `UNION ALL
-    SELECT ${workKindNumbers[kind]}, ${folder ? "NULL, NULL," : ""}
+    SELECT ${workKindNumbers[kind]},
       NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
       1 AS can_manage, p.trashed_at_millis, p.head_revision,
-      ${id}, p.folder_id, '${kind}:' || ${id}, ${folder ? "NULL," : ""} ${preview}
-    ${from} WHERE p.owner_actor_id=$actor ${enabled} AND p.trashed_at_millis IS ${trash}
+      ${id}, p.folder_id, '${kind}:' || ${id}, ${preview}
+    ${from} WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS ${trash}
     ${folder ? "AND p.folder_id IS $parent" : ""}`;
 }
 function readUnsigned(value, fieldName) {
@@ -40731,13 +40916,26 @@ function workTagCondition(tags) {
   const ids = JSON.stringify(tags.ids);
   return tags.match === "all" ? { sql: `(SELECT COUNT(*) ${selectedLinks}) = ?`, values: [ids, tags.ids.length] } : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
+function selectedWorkKinds(allWorks, scope2) {
+  const requested = scope2?.kinds?.length ? scope2.kinds : workKinds;
+  const selected = new Set(allWorks ? requested : ["board"]);
+  if (!scope2?.includeDocuments) {
+    selected.delete("document");
+  }
+  if (!scope2?.includeWorkbooks) {
+    selected.delete("workbook");
+  }
+  return selected;
+}
+var caselessTitleQuery = /^[\p{Unified_Ideograph}0-9 ._-]+$/u;
 function catalogFilter(lookup, allWorks, ordering, columns4) {
   const { query, pinnedOnly, after } = lookup;
   const scope2 = allWorks ? lookup.workFilters : void 0;
   const filters = [];
-  const values = allWorks ? [Number(Boolean(scope2?.includeDocuments))] : [];
+  const values = [];
   if (query) {
-    filters.push("instr(studio_unicode_lower(title), ?) > 0");
+    const title2 = caselessTitleQuery.test(query) ? "title" : "studio_unicode_lower(title)";
+    filters.push(`instr(${title2}, ?) > 0`);
     values.push(query.toLocaleLowerCase());
   }
   if (pinnedOnly) {
@@ -40750,13 +40948,6 @@ function catalogFilter(lookup, allWorks, ordering, columns4) {
   }
   if (scope2?.unassignedOnly) {
     filters.push("places.project_id IS NULL");
-  }
-  if (allWorks && !scope2?.includeWorkbooks) {
-    filters.push("item_kind <> 3");
-  }
-  if (scope2?.kinds?.length) {
-    filters.push("item_kind IN (SELECT value FROM json_each(?))");
-    values.push(JSON.stringify(scope2.kinds.map((kind) => workKindNumbers[kind])));
   }
   const tagCondition = workTagCondition(scope2?.tagFilter);
   if (tagCondition) {
@@ -40781,6 +40972,8 @@ function listPage(connection, lookup, source2, project2) {
   const { where, values } = catalogFilter(lookup, allWorks, ordering, columns4);
   const placed = allWorks || maxPurposesPerWork !== void 0;
   const scope2 = allWorks ? lookup.workFilters : void 0;
+  const kinds2 = selectedWorkKinds(allWorks, scope2);
+  const content2 = contentKinds.filter((kind) => kinds2.has(kind));
   const placementJoin = scope2?.projectId ? boardPlacementJoin : optionalBoardPlacement;
   const pageFirst = placed && !filtersByPlacement(scope2);
   const page = `${where} ORDER BY ${columns4} LIMIT ? OFFSET ?`;
@@ -40790,8 +40983,8 @@ function listPage(connection, lookup, source2, project2) {
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
       ${placed ? placementJoin : ""}
-      WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards}
-      ${allWorks ? contentKinds.map((kind) => contentRows(kind, view)).join("\n") : ""}
+      WHERE m.actor_id = $actor AND ${trashed ? ownedTrash : activeBoards} AND ${Number(kinds2.has("board"))}
+      ${content2.map((kind) => contentRows(kind, view)).join("\n")}
     )
     SELECT visible.* ${placed ? ", places.project_id, project.name AS project_name" : ""}
     FROM ${pageFirst ? `(SELECT * FROM visible ${page}) AS visible` : "visible"}
@@ -40812,6 +41005,35 @@ function listWorkTags(connection, lookup) {
     return void 0;
   }
   return workPurposes(connection, actorId2, projectId, workKind, workId, { limit, offset: offset2 });
+}
+var childFolders = `
+  FROM catalog_active_folders AS folder
+  LEFT JOIN catalog_projects AS roots
+    ON roots.actor_id=folder.actor_id AND roots.project_id=folder.folder_id
+  WHERE folder.actor_id=$actor AND folder.parent_folder_id IS $parent AND roots.archived IS NOT 1
+`;
+function readChildFolderPage(connection, location, projectId, limit, offset2) {
+  const directory = connection.prepare(`
+    SELECT folder.folder_id, folder.name, roots.project_id AS root_id, EXISTS (
+      SELECT 1 FROM catalog_active_folders AS child
+      WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
+    ) AS has_child_folders
+    ${childFolders}
+    ORDER BY lower(folder.name), folder.folder_id
+    LIMIT ? OFFSET ?
+  `);
+  directory.setReadBigInts(true);
+  const folders = directory.all(location, limit, offset2).map((row) => ({
+    kind: "folder",
+    folder: readFolderSummary({ ...row, project_id: row.root_id ?? projectId ?? null }),
+    hasChildFolders: row.has_child_folders === 1n
+  }));
+  let workOffset = 0;
+  if (offset2 > 0 && !folders.length) {
+    const count = connection.prepare(`SELECT COUNT(*) AS total ${childFolders}`).get(location);
+    workOffset = offset2 - Number(count?.total);
+  }
+  return { folders, workOffset };
 }
 function listFolder2(connection, {
   actorId: actorId2,
@@ -40840,23 +41062,22 @@ function listFolder2(connection, {
   if (projectId !== void 0 && projectId !== project2?.projectId) {
     return void 0;
   }
+  const location = { $actor: actorId2, $parent: folderId ?? null };
+  const { folders, workOffset } = readChildFolderPage(
+    connection,
+    location,
+    project2?.projectId,
+    limit,
+    offset2
+  );
+  if (folders.length === limit) {
+    return { path: path2, items: folders };
+  }
   const statement = connection.prepare(`
-    WITH members AS (
-      SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
-        NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
-        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
-        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key,
-        EXISTS (
-          SELECT 1 FROM catalog_active_folders AS child
-          WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
-        ) AS has_child_folders, NULL AS document_preview
-      FROM catalog_active_folders AS folder
-      WHERE folder.actor_id=$actor AND folder.parent_folder_id IS $parent
-        AND NOT EXISTS (SELECT 1 FROM catalog_projects p WHERE p.actor_id=folder.actor_id
-          AND p.project_id=folder.folder_id AND p.archived=1)
-      UNION ALL
-      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
-        NULL, placement.folder_id, 'board:' || b.board_id, NULL, NULL
+    WITH works AS (
+      SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
+        NULL AS page_id, placement.folder_id AS page_folder_id,
+        'board:' || b.board_id AS work_key, NULL AS document_preview
       ${boardMembers}
       ${folderId === void 0 ? optionalBoardPlacement : boardPlacementJoin}
       ${boardDetails}
@@ -40865,24 +41086,12 @@ function listFolder2(connection, {
       ${includeWorkbooks ? contentRows("workbook", "folder") : ""}
       ${includeDocuments ? contentRows("document", "folder") : ""}
     )
-    SELECT members.*, roots.project_id AS root_id FROM members
-    LEFT JOIN catalog_projects AS roots ON roots.actor_id=$actor AND roots.project_id=members.folder_id
-    ORDER BY item_kind > 0, lower(members.name), ${catalogOrderings.recent.columns}, work_key, folder_id
-    LIMIT $limit OFFSET $offset
+    SELECT * FROM works
+    ORDER BY ${catalogOrderings.recent.columns}, work_key
+    LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  const rows3 = statement.all({
-    $actor: actorId2,
-    $parent: folderId ?? null,
-    $limit: limit,
-    $offset: offset2
-  });
-  const folders = rows3.filter((row) => row.item_kind === 0n).map((row) => ({
-    kind: "folder",
-    folder: readFolderSummary({ ...row, project_id: row.root_id ?? project2?.projectId ?? null }),
-    hasChildFolders: row.has_child_folders === 1n
-  }));
-  const workRows = rows3.filter((row) => row.item_kind !== 0n).map((row) => ({
+  const workRows = statement.all(location, limit - folders.length, workOffset).map((row) => ({
     ...row,
     project_id: project2?.projectId ?? null,
     project_name: project2?.name ?? null
@@ -49491,7 +49700,8 @@ function summarizeBlock(block2) {
         text: tokenizeExportMarkdown(block2.markdown.slice(0, 1024)).map(tokenText).join(" ")
       };
     case "table": {
-      const row = [block2.headers, ...block2.rows].find((cells) => cells.some((cell3) => cell3.trim()));
+      const hasText = (cells) => cells.some((cell3) => cell3.trim());
+      const row = hasText(block2.headers) ? block2.headers : block2.rows.find(hasText);
       return { kind: "table", text: row?.filter((cell3) => cell3.trim()).join(" \xB7 ") ?? "" };
     }
     case "figure":
@@ -49503,20 +49713,31 @@ function summarizeBlock(block2) {
       return { kind: "heading", text: block2.title };
   }
 }
-function documentPreviewJson(content2) {
-  const { blocks } = parseDocumentContent(JSON.parse(content2));
+function previewText2(text3) {
+  const normalized = text3.replace(/\s+/gu, " ").trim();
+  if (normalized.length <= maximumPreviewCharacters) {
+    return normalized;
+  }
+  let length = 0;
+  let result = "";
+  for (const character of normalized) {
+    if (length === maximumPreviewCharacters) {
+      return result + "\u2026";
+    }
+    result += character;
+    length++;
+  }
+  return result;
+}
+function documentPreviewJson({ blocks }) {
   const lines2 = [];
   for (const block2 of blocks) {
     const line = summarizeBlock(block2);
-    const characters = Array.from(line.text.replace(/\s+/gu, " ").trim());
-    if (characters.length === 0) {
+    const text3 = previewText2(line.text);
+    if (!text3) {
       continue;
     }
-    const excerpt3 = characters.slice(0, maximumPreviewCharacters).join("");
-    lines2.push({
-      kind: line.kind,
-      text: characters.length > maximumPreviewCharacters ? excerpt3 + "\u2026" : excerpt3
-    });
+    lines2.push({ kind: line.kind, text: text3 });
     if (lines2.length === maximumPreviewLines) {
       break;
     }
@@ -49584,7 +49805,8 @@ function migrateDocuments(db) {
     }
     for (const row of batch) {
       after = String(row.document_id);
-      store.run(documentPreviewJson(String(row.content)), after);
+      const content2 = parseDocumentContent(JSON.parse(String(row.content)));
+      store.run(documentPreviewJson(content2), after);
     }
   }
 }
@@ -49673,7 +49895,7 @@ function createDocument(db, command) {
     title2,
     at,
     folderId ?? null,
-    documentPreviewJson(blocksJson)
+    documentPreviewJson(command.content)
   );
   saveRevision2(db, documentId, 0n, blocksJson, at);
   return { entry: activeDocument(db, actorId2, documentId), revision: 0n, blocksJson };
@@ -49687,7 +49909,7 @@ function updateDocument(db, command) {
   const revision2 = expectedRevision + 1n;
   saveRevision2(db, documentId, revision2, blocksJson, at);
   db.prepare(`UPDATE documents SET head_revision=?, updated_at_millis=?, preview_json=?
-    WHERE document_id=?`).run(revision2, at, documentPreviewJson(blocksJson), documentId);
+    WHERE document_id=?`).run(revision2, at, documentPreviewJson(command.content), documentId);
   return { entry: { ...entry, headRevision: revision2, updatedAtMillis: at }, revision: revision2, blocksJson };
 }
 function setEntry2(db, { entry, trashedAtMillis }, change, at, folderId) {

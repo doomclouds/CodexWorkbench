@@ -142,10 +142,26 @@ async function importArchive(
   sendProtobuf(response, toBinary(schema, create(schema, { receipt: receiptMessage(receipt) })));
 }
 
+function requestedAssetRange(request: IncomingMessage) {
+  const header = request.headers['x-studio-asset-range'];
+  const match =
+    typeof header === 'string' && /^bytes=(0|[1-9]\d{0,7})-(0|[1-9]\d{0,7})$/u.exec(header);
+
+  if (!match) {
+    return;
+  }
+
+  const start = Number(match[1]);
+  const length = Number(match[2]) - start + 1;
+
+  return length > 0 && length <= 12 * 1024 ? { start, length } : undefined;
+}
+
 function serveArchiveAsset(
   application: ArchiveImportApplication,
   actor: HttpActor,
   path: string,
+  request: IncomingMessage,
   response: ServerResponse,
 ): void {
   const [boardId, assetId, extra] = path.slice(archiveAssetPrefix.length).split('/');
@@ -155,7 +171,8 @@ function serveArchiveAsset(
   }
 
   actor.authorize?.({ boardId });
-  const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor));
+  const range = actor.guestScope === undefined ? requestedAssetRange(request) : undefined;
+  const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor), range);
   if (!asset) {
     sendStatus(response, 404);
     return;
@@ -169,7 +186,15 @@ function serveArchiveAsset(
     return;
   }
 
-  response.writeHead(200, {
+  const partial = range && asset.totalBytes !== undefined;
+  if (partial) {
+    const last = range.start + bytes.byteLength - 1;
+    response.setHeader(
+      'content-range',
+      'bytes ' + range.start + '-' + last + '/' + asset.totalBytes,
+    );
+  }
+  response.writeHead(partial ? 206 : 200, {
     'content-type': asset.mimeType,
     'content-length': bytes.byteLength,
     'cache-control': 'private, no-store',
@@ -197,7 +222,8 @@ export function archiveRoute(
   if (path.startsWith(archiveAssetPrefix)) {
     return {
       method: 'GET',
-      run: (actor, _request, response) => serveArchiveAsset(application, actor, path, response),
+      run: (actor, request, response) =>
+        serveArchiveAsset(application, actor, path, request, response),
     };
   }
 

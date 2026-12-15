@@ -17,7 +17,12 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
 import { pngImage, svgImage } from '../fixtures/board-image-bytes.js';
-import { rejectArchiveAssetDeletion, removedArchiveAsset } from '../support/archive-database.js';
+import {
+  recreateDeletedAsset,
+  rejectArchiveAssetDeletion,
+  removedArchiveAsset,
+  replaceArchiveAssetBytes,
+} from '../support/archive-database.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
@@ -85,12 +90,93 @@ function remove(boardId: string, assetId: string) {
   return callWhiteboard(server.address, owner, deleteBoardAsset, { boardId, assetId });
 }
 
-function readAsset(src: string, actorId = owner) {
+function readAsset(src: string, actorId = owner, range?: string) {
   return fetch(new URL(src, server.address), {
-    headers: { [actorHeader]: actorId },
+    headers: { [actorHeader]: actorId, ...(range && { 'x-studio-asset-range': range }) },
     signal: AbortSignal.timeout(5_000),
   });
 }
+
+test('returns only authorized local byte ranges without changing ordinary GET', async () => {
+  const boardId = await board(owner, 'asset-range');
+  const { src } = await addAsset(boardId, 'range-test');
+  const part = await readAsset(src, owner, 'bytes=5-24');
+  expect(part.status).toBe(206);
+  expect(part.headers.get('content-length')).toBe('20');
+  expect(part.headers.get('content-range')).toBe('bytes 5-24/' + pngImage.length);
+  expect(part.headers.get('cache-control')).toBe('private, no-store');
+  expect(new Uint8Array(await part.arrayBuffer())).toEqual(pngImage.slice(5, 25));
+
+  const tail = await readAsset(src, owner, 'bytes=60-1024');
+  expect(tail.status).toBe(206);
+  expect(new Uint8Array(await tail.arrayBuffer())).toEqual(pngImage.slice(60));
+  expect((await readAsset(src, other, 'bytes=5-24')).status).toBe(404);
+  for (const range of [
+    undefined,
+    'bytes=0-1,4-5',
+    'bytes=4-3',
+    'bytes=1000-1400',
+    'bytes=0-99999',
+  ]) {
+    const full = await readAsset(src, owner, range);
+    expect(full.status).toBe(200);
+    expect(full.headers.has('content-range')).toBe(false);
+    expect(new Uint8Array(await full.arrayBuffer())).toEqual(pngImage);
+  }
+});
+
+test('invalidates a byte window when another connection replaces the same asset', async () => {
+  const boardId = await board(owner, 'range-replaced');
+  const { src, assetId } = await addAsset(boardId, 'range-replaced');
+  const first = await readAsset(src, owner, 'bytes=0-9');
+  expect(new Uint8Array(await first.arrayBuffer())).toEqual(pngImage.slice(0, 10));
+  replaceArchiveAssetBytes(server.databasePath, boardId, assetId, pngImage.length);
+  const replaced = await readAsset(src, owner, 'bytes=10-19');
+  expect(new Uint8Array(await replaced.arrayBuffer())).toEqual(new Uint8Array(10));
+  expect((await readAsset(src, other, 'bytes=10-19')).status).toBe(404);
+  await remove(boardId, assetId);
+  expect((await readAsset(src, owner, 'bytes=10-19')).status).toBe(404);
+});
+
+test('invalidates a byte window on same-connection delete and recreation with the same id', async () => {
+  const boardId = await board(owner, 'range-recreated');
+  const { src, assetId } = await addAsset(boardId, 'range-recreated');
+  recreateDeletedAsset(server.databasePath);
+  const first = await readAsset(src, owner, 'bytes=0-9');
+  expect(new Uint8Array(await first.arrayBuffer())).toEqual(pngImage.slice(0, 10));
+  expect((await remove(boardId, assetId)).result.case).toBe('removed');
+  const recreated = await readAsset(src, owner, 'bytes=0-9');
+  expect(new Uint8Array(await recreated.arrayBuffer())).toEqual(new Uint8Array(10));
+});
+
+test('clips jumps in both directions and keeps small whole assets intact', async () => {
+  const boardId = await board(owner, 'asset-jumps');
+  const { src } = await addAsset(boardId, 'jump-test');
+  for (const start of [12, 40, 6, 25, 0]) {
+    const response = await readAsset(src, owner, 'bytes=' + start + '-' + (start + 6));
+    expect(response.status).toBe(206);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(pngImage.slice(start, start + 7));
+  }
+  const full = await readAsset(src, owner, 'bytes=0-12287');
+  expect(full.status).toBe(200);
+  expect(new Uint8Array(await full.arrayBuffer())).toEqual(pngImage);
+});
+
+test('preserves whole-document SVG processing on a local asset range request', async () => {
+  const boardId = await board(owner, 'svg-range');
+  const imported = await callWhiteboard(server.address, owner, importBoardAsset, {
+    boardId,
+    commandId: 'ranged-vector',
+    content: svgImage(24000),
+  });
+  assert.equal(imported.result.case, 'asset');
+  const { src } = imported.result.value;
+  const full = await readAsset(src);
+  const requested = await readAsset(src, owner, 'bytes=0-15');
+  expect(requested.status).toBe(200);
+  expect(requested.headers.get('content-type')).toBe('image/svg+xml');
+  expect(await requested.text()).toBe(await full.text());
+});
 
 test('paginates only the active owner’s own board assets and keeps stable import identity', async () => {
   const boardId = await board(owner, 'owner-board');
@@ -224,6 +310,8 @@ test('rolls back the recycle copy if removal fails before commit', async () => {
   const boardId = await board(owner, 'rollback');
   const asset = await addAsset(boardId, 'rollback-media');
   rejectArchiveAssetDeletion(server.databasePath);
+  const first = await readAsset(asset.src, owner, 'bytes=0-9');
+  expect(new Uint8Array(await first.arrayBuffer())).toEqual(pngImage.slice(0, 10));
 
   const result = await sendWhiteboardRequest(server.address, owner, deleteBoardAsset, {
     boardId,
@@ -231,6 +319,8 @@ test('rolls back the recycle copy if removal fails before commit', async () => {
   });
   expect(result.status).toBe(500);
   expect(server.errors[0]).toMatchObject({ message: 'Injected archive asset deletion failure' });
+  const rolledBack = await readAsset(asset.src, owner, 'bytes=10-19');
+  expect(new Uint8Array(await rolledBack.arrayBuffer())).toEqual(pngImage.slice(10, 20));
   expect((await list(boardId)).assets).toEqual([asset]);
   expect((await readAsset(asset.src)).status).toBe(200);
   expect(removedArchiveAsset(server.databasePath, boardId, asset.assetId)).toBe(false);

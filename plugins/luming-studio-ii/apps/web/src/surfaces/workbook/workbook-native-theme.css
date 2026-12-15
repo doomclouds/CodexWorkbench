@@ -32,6 +32,19 @@
   border-color: var(--studio-ui-border, ButtonBorder);
 }
 
+.workbook-editor__engine .luckysheet-sheet-selection-calInfo {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline-start: var(--studio-ui-space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.workbook-editor__engine .luckysheet-sheet-selection-calInfo > div {
+  min-inline-size: max-content;
+}
+
 .workbook-editor__engine
   :is(
     .fortune-toolbar-select,

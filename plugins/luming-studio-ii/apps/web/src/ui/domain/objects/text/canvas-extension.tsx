@@ -640,7 +640,7 @@ export const shapeExtension: CanvasObjectExtension = {
     canvasLabelState(view, readTextSource(view.payload, view.object.label)?.body.fontSize, {
       editing: false,
     }) !== 'concealed',
-  capabilities: richLabelCapabilities,
+  capabilities: { ...richLabelCapabilities, rendersMultiSelection: false },
   placement: {
     kind: 'shape',
     shape: 'rounded',

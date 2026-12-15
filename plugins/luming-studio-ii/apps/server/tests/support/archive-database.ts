@@ -58,6 +58,23 @@ export function rejectArchiveAssetDeletion(path: string): void {
   }
 }
 
+export function recreateDeletedAsset(path: string): void {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec(`
+        CREATE TRIGGER recreate_deleted_asset AFTER DELETE ON board_archive_assets
+        BEGIN
+          INSERT INTO board_archive_assets (board_id, asset_id, mime_type, bytes)
+          VALUES (OLD.board_id, OLD.asset_id, OLD.mime_type, zeroblob(length(OLD.bytes)));
+        END
+      `);
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export function removedArchiveAsset(path: string, boardId: string, assetId: string): boolean {
   const database = openSqliteDatabase(path);
   try {

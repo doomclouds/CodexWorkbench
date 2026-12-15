@@ -11,13 +11,14 @@ import {
   SharingScope,
 } from '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 import { expect, test } from 'vitest';
-import { createGuestWeb, createWhiteboardServer } from '../../src/bootstrap/index.js';
+import { createGuestWeb } from '../../src/bootstrap/index.js';
 import {
   actorHeader,
   callWhiteboard,
   sendWhiteboardRequest,
 } from '../support/whiteboard-client.js';
 import { createTemporaryDatabase } from '../support/whiteboard-database.js';
+import { openWhiteboardTestServer } from './whiteboard-test-server.js';
 
 type GuestWebArguments = Parameters<typeof createGuestWeb>;
 type GuestWebOptions = GuestWebArguments[0] & {
@@ -97,7 +98,7 @@ async function sharingRuntime(databasePath: string, pickPort?: GuestWebOptions['
     },
     pickPort,
   );
-  const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServer({
+  const { runtime, address } = await openWhiteboardTestServer({
     databasePath,
     resolveActor: (request) => (request.headers[actorHeader] === owner ? { id: owner } : undefined),
     onError: () => {},
@@ -107,7 +108,6 @@ async function sharingRuntime(databasePath: string, pickPort?: GuestWebOptions['
       listenerFailure: guestWeb.failure,
     },
   });
-  const address = await runtime.listen();
   await Promise.allSettled(runtime.activeSharingScopes().map(guestWeb.activate));
   return {
     address,

@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type {
   CatalogFolder,
   CatalogFolderItem,
@@ -42,7 +42,7 @@ export function createFolderLibrary(
   includeDocuments = false,
 ) {
   const branches = new Map<FolderId, Branch>();
-  const listeners = new Set<() => void>();
+  const listeners = new Map<FolderId, Set<() => void>>();
   const kinds = {
     ...(includeHtmlPages && { includeHtmlPages }),
     ...(includeWorkbooks && { includeWorkbooks }),
@@ -59,9 +59,11 @@ export function createFolderLibrary(
     const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
     let lastPage = mode === 'append' ? previous : undefined;
     let items: Map<string, CatalogFolderItem> | undefined;
+    let loaded = 0;
     do {
       signal.throwIfAborted();
-      const page = await service.listFolder({ folderId, pageSize, offset, ...kinds }, signal);
+      const size = minimum - loaded >= pageSize * 2 ? pageSize * 2 : pageSize;
+      const page = await service.listFolder({ folderId, pageSize: size, offset, ...kinds }, signal);
 
       if (page.nextOffset !== undefined && page.nextOffset <= (offset ?? 0)) {
         throw new Error('文件夹分页位置重复。');
@@ -74,8 +76,9 @@ export function createFolderLibrary(
         }
       }
       lastPage = page;
+      loaded = items?.size ?? page.items.length;
       offset = page.nextOffset;
-    } while ((items?.size ?? lastPage.items.length) < minimum && offset !== undefined);
+    } while (loaded < minimum && offset !== undefined);
 
     return items ? { ...lastPage, items: [...items.values()] } : lastPage;
   }
@@ -92,16 +95,27 @@ export function createFolderLibrary(
     return branch;
   }
 
-  function publish(branch: Branch, contents: FolderLibraryPage) {
+  function subscribe(folderId: FolderId, listener: () => void) {
+    const group = listeners.get(folderId) ?? new Set<() => void>();
+    group.add(listener);
+    listeners.set(folderId, group);
+    return () => {
+      if (group.delete(listener) && group.size === 0) {
+        listeners.delete(folderId);
+      }
+    };
+  }
+
+  function publish(folderId: FolderId, branch: Branch, contents: FolderLibraryPage) {
     branch.contents = contents;
-    for (const listener of listeners) {
+    for (const listener of listeners.get(folderId) ?? []) {
       listener();
     }
   }
 
   function settle(folderId: FolderId, branch: Branch, contents: FolderLibraryPage) {
     branch.request = undefined;
-    publish(branch, contents);
+    publish(folderId, branch, contents);
     if (branch.stale && branch.viewers > 0) {
       read(folderId, branch, 'refresh');
     }
@@ -114,7 +128,7 @@ export function createFolderLibrary(
     branch.request = controller;
     branch.stale = false;
     const previous = branch.contents.page;
-    publish(branch, {
+    publish(folderId, branch, {
       loading: mode === 'refresh',
       loadingMore: mode === 'append',
       page: previous,
@@ -195,7 +209,7 @@ export function createFolderLibrary(
       try {
         const contents = await new Promise<FolderLibraryPage | undefined>((resolve) => {
           function finish(value?: FolderLibraryPage) {
-            listeners.delete(check);
+            unsubscribe();
             signal.removeEventListener('abort', stop);
             resolve(value);
           }
@@ -208,7 +222,7 @@ export function createFolderLibrary(
             finish();
           }
 
-          listeners.add(check);
+          const unsubscribe = subscribe(candidate, check);
           signal.addEventListener('abort', stop, { once: true });
           check();
         });
@@ -223,12 +237,7 @@ export function createFolderLibrary(
   }
 
   return {
-    subscribe(this: void, listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     getPage(folderId: FolderId) {
       return branches.get(folderId)?.contents ?? loadingPage;
     },
@@ -292,17 +301,18 @@ export function createFolderLibrary(
 
 export type FolderLibrary = ReturnType<typeof createFolderLibrary>;
 
-const noSubscription = () => () => {};
+const noSubscription = () => {};
 
 export function useLibraryPage(
   library: FolderLibrary | undefined,
   folderId: FolderId,
   visible = true,
 ) {
-  const page = useSyncExternalStore(
-    library?.subscribe ?? noSubscription,
-    () => library?.getPage(folderId) ?? loadingPage,
+  const subscribe = useCallback(
+    (listener: () => void) => library?.subscribe(folderId, listener) ?? noSubscription,
+    [library, folderId],
   );
+  const page = useSyncExternalStore(subscribe, () => library?.getPage(folderId) ?? loadingPage);
   useEffect(() => {
     if (visible) {
       return library?.open(folderId);

@@ -1,6 +1,7 @@
 import type {
   ArchiveImportCommand,
-  ImportedArchiveAsset,
+  AssetByteRange,
+  PublishedAsset,
 } from '../../../modules/archives/ports/index.js';
 import {
   readStagedArchiveChunks,
@@ -196,24 +197,100 @@ export function writePublication(
   }
 }
 
+const rangedMedia = [...webMediaTypes].filter((type) => type !== 'image/svg+xml');
+const windowBytes = 384 * 1024;
+const readAssetRange = `
+  SELECT mime_type, length(bytes) AS total_bytes,
+    CASE WHEN mime_type IN (${rangedMedia.map(() => '?').join(',')}) AND length(bytes) > ?
+      THEN substr(bytes, ?, ?) ELSE bytes END AS bytes
+  FROM board_archive_assets WHERE board_id = ? AND asset_id = ?
+`;
+
+interface AssetWindow {
+  readonly key: string;
+  readonly start: number;
+  readonly totalBytes: number;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+}
+
+const lastWindow = new WeakMap<SqliteConnection, AssetWindow>();
+
+function windowKey(
+  connection: SqliteConnection,
+  actorId: string,
+  boardId: string,
+  assetId: string,
+  allowTrashedOwner: boolean,
+) {
+  const row = connection
+    .prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version")
+    .get();
+
+  if (typeof row?.stamp !== 'string') {
+    throw new Error('Missing asset snapshot identity.');
+  }
+
+  return JSON.stringify([actorId, boardId, assetId, allowTrashedOwner, row.stamp]);
+}
+
+function readWindow(
+  connection: SqliteConnection,
+  window: AssetWindow,
+  range: AssetByteRange,
+): PublishedAsset | undefined {
+  const offset = range.start - window.start;
+  const length = Math.min(range.length, window.totalBytes - range.start);
+  if (offset < 0 || length <= 0 || offset + length > window.bytes.byteLength) {
+    return;
+  }
+
+  if (offset + length < window.bytes.byteLength && window.bytes.buffer.byteLength <= windowBytes) {
+    lastWindow.set(connection, window);
+  } else {
+    lastWindow.delete(connection);
+  }
+
+  return {
+    mimeType: window.mimeType,
+    bytes: new Uint8Array(window.bytes.subarray(offset, offset + length)),
+    ...(length < window.totalBytes ? { totalBytes: window.totalBytes } : {}),
+  };
+}
+
 export function readPublishedAsset(
   connection: SqliteConnection,
   actorId: string,
   boardId: string,
   assetId: string,
   allowTrashedOwner: boolean,
-): ImportedArchiveAsset | undefined {
+  range?: AssetByteRange,
+): PublishedAsset | undefined {
   const access = readBoardAccess(connection, boardId, actorId);
   if (!access && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId))) {
+    lastWindow.delete(connection);
     return undefined;
   }
 
-  const row = connection
-    .prepare(`
-    SELECT mime_type, bytes FROM board_archive_assets
-    WHERE board_id = ? AND asset_id = ?
-  `)
-    .get(boardId, assetId);
+  const key = range && windowKey(connection, actorId, boardId, assetId, allowTrashedOwner);
+  const previous = lastWindow.get(connection);
+  if (range && previous && previous.key === key) {
+    const cached = readWindow(connection, previous, range);
+    if (cached) {
+      return cached;
+    }
+  }
+  lastWindow.delete(connection);
+
+  const row = range
+    ? connection
+        .prepare(readAssetRange)
+        .get(...rangedMedia, range.start, range.start + 1, windowBytes, boardId, assetId)
+    : connection
+        .prepare(
+          'SELECT mime_type, bytes FROM board_archive_assets WHERE board_id = ? AND asset_id = ?',
+        )
+        .get(boardId, assetId);
 
   if (!row) {
     return undefined;
@@ -222,6 +299,22 @@ export function readPublishedAsset(
   const { mime_type: mimeType, bytes } = row;
   if (typeof mimeType !== 'string' || !(bytes instanceof Uint8Array)) {
     throw new Error('Invalid published asset data.');
+  }
+
+  if (range && key && rangedMedia.includes(mimeType)) {
+    const totalBytes = row.total_bytes;
+    if (typeof totalBytes !== 'number') {
+      throw new Error('Invalid published asset size.');
+    }
+
+    const partial = range.start > 0 || totalBytes > range.length;
+    if (partial && range.start < totalBytes) {
+      return readWindow(
+        connection,
+        { key, start: range.start, totalBytes, bytes, mimeType },
+        range,
+      );
+    }
   }
 
   return { mimeType: publicMimeType(mimeType), bytes };

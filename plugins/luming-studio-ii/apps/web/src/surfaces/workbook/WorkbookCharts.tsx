@@ -1,9 +1,11 @@
 import {
   lazy,
   Suspense,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
@@ -26,7 +28,12 @@ import { useWorkbookChartMotion } from './workbook-chart-motion.js';
 import type { WorksheetGeometry, WorksheetPoint } from './worksheet-geometry.js';
 import './workbook-charts.css';
 
-const ChartPlot = lazy(() => import('./WorkbookChartPlot.js'));
+let plotLoaded = false;
+const ChartPlot = lazy(async () => {
+  const plot = await import('./WorkbookChartPlot.js');
+  plotLoaded = true;
+  return plot;
+});
 
 type UpdateCharts = (charts: readonly WorkbookChart[]) => void;
 
@@ -295,6 +302,13 @@ export function WorkbookChartToolbar({
   );
 }
 
+function ChartContent(props: ComponentProps<typeof ChartPlot>) {
+  const ready = useDeferredValue(true, plotLoaded);
+  const loading = <p role="status">正在绘制图表…</p>;
+
+  return <Suspense fallback={loading}>{ready ? <ChartPlot {...props} /> : loading}</Suspense>;
+}
+
 function WorkbookChartCard({
   chart,
   readCell,
@@ -367,9 +381,7 @@ function WorkbookChartCard({
         </button>
       </header>
       {data.series.length ? (
-        <Suspense fallback={<p role="status">正在绘制图表…</p>}>
-          <ChartPlot title={chart.title} type={chart.type} data={data} />
-        </Suspense>
+        <ChartContent title={chart.title} type={chart.type} data={data} />
       ) : (
         <p role="status">所选范围没有数值。</p>
       )}

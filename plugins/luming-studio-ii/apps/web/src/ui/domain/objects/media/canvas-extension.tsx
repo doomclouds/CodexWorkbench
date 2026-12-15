@@ -176,7 +176,7 @@ function VideoView({
 
 export const imageExtension = {
   kind: 'image',
-  capabilities: mediaCapabilities,
+  capabilities: { ...mediaCapabilities, rendersMultiSelection: false },
   placement: { kind: 'image', label: '图片', width: 360, height: 240 },
   View: ImageView,
 } satisfies CanvasObjectExtension;

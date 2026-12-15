@@ -216,14 +216,33 @@ export function createWorkbookService(post: WorkbookPost): WorkbookService {
         })),
       };
     },
-    async update({ operation, ...input }, signal) {
+    async update({ operation, reusePresentationFrom, ...input }, signal) {
+      const prior =
+        operation.kind === 'setCells' &&
+        reusePresentationFrom?.workbookId === input.workbookId &&
+        reusePresentationFrom.revision === input.expectedRevision
+          ? reusePresentationFrom
+          : undefined;
       const { workbook } = await request(
         method.updateWorkbook,
-        { ...input, operation: wireOperation(operation), includePresentation: true },
+        { ...input, operation: wireOperation(operation), includePresentation: !prior },
         signal,
       );
 
-      return readWorkbook(workbook, input.workbookId);
+      const saved = readWorkbook(workbook, input.workbookId);
+      if (!prior || saved.revision !== input.expectedRevision + 1n) {
+        return saved;
+      }
+
+      return {
+        ...saved,
+        sheets: saved.sheets.map((sheet, index) => {
+          const previous = prior.sheets[index];
+          return previous?.sheetId === sheet.sheetId
+            ? { ...sheet, nativeJson: previous.nativeJson, charts: previous.charts }
+            : sheet;
+        }),
+      };
     },
     async manage({ operation, ...input }, signal) {
       const { workbook } = await request(

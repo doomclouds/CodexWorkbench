@@ -14,6 +14,30 @@ function isBlockedFetchPort(error: unknown): boolean {
 
 type ResolveTestActor = Parameters<typeof createWhiteboardServer>[0]['resolveActor'];
 
+export async function openWhiteboardTestServer(
+  options: Parameters<typeof createWhiteboardServer>[0],
+) {
+  let lastError: unknown;
+  for (let count = 0; count < listenAttempts; count++) {
+    const runtime = createWhiteboardServer(options);
+    try {
+      const address = await runtime.listen();
+      await fetch(address, { method: 'HEAD', signal: AbortSignal.timeout(probeTimeout) });
+
+      return { runtime, address };
+    } catch (error) {
+      await runtime.close();
+      if (!isBlockedFetchPort(error)) {
+        throw error;
+      }
+
+      lastError = error;
+    }
+  }
+
+  throw new Error('No test listener accepted a Fetch request.', { cause: lastError });
+}
+
 function resolveTestActor(request: Parameters<ResolveTestActor>[0]) {
   const actorId = request.headers[actorHeader];
 
@@ -26,42 +50,20 @@ export function useWhiteboardTestServer(resolveActor: ResolveTestActor = resolve
   let address: URL | undefined;
   let errors: unknown[];
 
-  function openServer(databasePath: string) {
-    return createWhiteboardServer({
-      databasePath,
-      resolveActor,
-      onError(error) {
-        errors.push(error);
-      },
-    });
-  }
-
   async function start() {
     if (!database) {
       throw new Error('The test database has not been created');
     }
 
-    let lastError: unknown;
-    for (let count = 0; count < listenAttempts; count++) {
-      const instance = openServer(database.path);
-      try {
-        const url = await instance.listen();
-        await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(probeTimeout) });
-        server = instance;
-        address = url;
-
-        return;
-      } catch (error) {
-        await instance.close();
-        if (!isBlockedFetchPort(error)) {
-          throw error;
-        }
-
-        lastError = error;
-      }
-    }
-
-    throw new Error('No test listener accepted a Fetch request.', { cause: lastError });
+    const opened = await openWhiteboardTestServer({
+      databasePath: database.path,
+      resolveActor,
+      onError(error) {
+        errors.push(error);
+      },
+    });
+    server = opened.runtime;
+    address = opened.address;
   }
 
   beforeEach(async () => {

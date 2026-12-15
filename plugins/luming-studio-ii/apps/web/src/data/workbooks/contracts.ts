@@ -151,6 +151,7 @@ export interface UpdateWorkbookInput extends WorkbookIdentity {
   readonly commandId: string;
   readonly expectedRevision: bigint;
   readonly operation: UpdateWorkbookOperation;
+  readonly reusePresentationFrom?: Workbook | undefined;
 }
 
 export type ManageWorkbookOperation =

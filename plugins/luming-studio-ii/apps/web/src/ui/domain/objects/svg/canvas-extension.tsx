@@ -48,7 +48,15 @@ function SvgCanvasView({ id, object, geometry, payload }: CanvasObjectViewProps)
 
 export const svgExtension = {
   kind: 'svg',
-  capabilities: { content: 'native', move: true, resize: true, rotate: true, connect: true },
+  capabilities: {
+    content: 'native',
+    editOnlyWhenSelected: true,
+    rendersMultiSelection: false,
+    move: true,
+    resize: true,
+    rotate: true,
+    connect: true,
+  },
   placement: { kind: 'svg', label: 'SVG 图解', width: 1280, height: 720 },
   View: SvgCanvasView,
 } satisfies CanvasObjectExtension;

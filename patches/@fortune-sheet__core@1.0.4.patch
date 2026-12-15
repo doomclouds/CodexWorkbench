@@ -1,5 +1,5 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7a3b8241e 100644
+index 5c9820b1a261305d500e69eeaf350821872beaf4..920b8c6eca2d0f0772247bffa8de713ea45cb74f 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -52812,7 +52812,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
@@ -79,7 +79,90 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          return textContent;
        }
        var _width2 = textWidthAll;
-@@ -56140,12 +56162,12 @@ var operatorjson = {};
+@@ -56028,7 +56050,9 @@ function setFormulaCellInfo(ctx, formulaCell, data) {
+   if (!ctx.formulaCache.formulaCellInfoMap) ctx.formulaCache.formulaCellInfoMap = {};
+   ctx.formulaCache.formulaCellInfoMap[key] = item;
+ }
++var directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/i;
+ function executeAffectedFormulas(ctx, formulaRunList, calcChains) {
++  var previousSum;
+   var calcChainSet = new Set();
+   calcChains.forEach(function (item) {
+     calcChainSet.add("".concat(item.r, "_").concat(item.c, "_").concat(item.id));
+@@ -56039,7 +56063,16 @@ function executeAffectedFormulas(ctx, formulaRunList, calcChains) {
+       continue;
+     }
+     var calc_funcStr = formulaCell.calc_funcStr;
+-    var v = execfunction(ctx, calc_funcStr, formulaCell.r, formulaCell.c, formulaCell.id, calcChainSet);
++    var sum = directRangeSum.test(calc_funcStr) ? { previous: previousSum } : undefined;
++    var v = evaluateFormula(ctx, calc_funcStr, formulaCell.r, formulaCell.c, formulaCell.id, calcChainSet, false, false, sum);
++    previousSum = undefined;
++    if (sum && sum.range && Number.isFinite(v[1])) {
++      var range = sum.range;
++      if (formulaCell.r < range.top || formulaCell.r > range.bottom || formulaCell.c < range.left || formulaCell.c > range.right) {
++        range.value = v[1];
++        previousSum = range;
++      }
++    }
+     ctx.groupValuesRefreshData.push({
+       r: formulaCell.r,
+       c: formulaCell.c,
+@@ -56093,34 +56126,27 @@ function getFormulaRunList(updateValueArray, formulaCellInfoMap) {
+   formulaRunList.reverse();
+   return formulaRunList;
+ }
+-var arrayMatch = function arrayMatch(arrayMatchCache, formulaDependency, _formulaCellInfoMap, _updateValueObjects, func) {
+-  for (var a = 0; a < formulaDependency.length; a += 1) {
+-    var range = formulaDependency[a];
+-    var cacheKey = "r".concat(range.row[0]).concat(range.row[1], "c").concat(range.column[0]).concat(range.column[1], "id").concat(range.sheetId);
+-    if (cacheKey in arrayMatchCache) {
+-      var amc = arrayMatchCache[cacheKey];
+-      amc.forEach(function (item) {
+-        func(item.key, item.r, item.c, item.sheetId);
+-      });
+-    } else {
+-      var functionArr = [];
+-      for (var r = range.row[0]; r <= range.row[1]; r += 1) {
+-        for (var c = range.column[0]; c <= range.column[1]; c += 1) {
+-          var key = "r".concat(r, "c").concat(c, "i").concat(range.sheetId);
+-          func(key, r, c, range.sheetId);
+-          if (_formulaCellInfoMap && key in _formulaCellInfoMap || _updateValueObjects && key in _updateValueObjects) {
+-            functionArr.push({
+-              key: key,
+-              r: r,
+-              c: c,
+-              sheetId: range.sheetId
+-            });
+-          }
++function arrayMatch(cache, ranges, formulas, edits, visit) {
++  for (var i = 0; i < ranges.length; i += 1) {
++    var range = ranges[i];
++    var cacheKey = "r" + range.row[0] + "c" + range.column[0] + ":" + range.column[1] + "i" + range.sheetId;
++    var group = cache[cacheKey];
++    if (!group) {
++      group = cache[cacheKey] = { nextRow: range.row[0], matches: [] };
++    }
++    var endRow = range.row[1];
++    for (; group.nextRow <= endRow; group.nextRow += 1) {
++      for (var c = range.column[0]; c <= range.column[1]; c += 1) {
++        var key = "r" + group.nextRow + "c" + c + "i" + range.sheetId;
++        if (key in formulas || key in edits) {
++          group.matches.push({ row: group.nextRow, key: key });
+         }
+       }
+-      if (_formulaCellInfoMap || _updateValueObjects) {
+-        arrayMatchCache[cacheKey] = functionArr;
+-      }
++    }
++    for (var j = 0; j < group.matches.length; j += 1) {
++      var entry = group.matches[j];
++      if (entry.row > endRow) break;
++      visit(entry.key);
+     }
+   }
+-};
++}
+@@ -56140,12 +56166,12 @@ var operatorjson = {};
  for (var i = 0; i < operatorArr.length; i += 1) {
    operatorjson[operatorArr[i].toString()] = 1;
  }
@@ -94,7 +177,22 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
  function isFormula(value) {
    return _.isString(value) && value.slice(0, 1) === "=" && value.length > 1;
  }
-@@ -56367,7 +56389,7 @@ function getcellrange(ctx, txt, formulaId, data) {
+@@ -56217,6 +56243,14 @@ var FormulaCache = /*#__PURE__*/function () {
+         endCol = (_flowdata$0$length = flowdata === null || flowdata === void 0 ? void 0 : flowdata[0].length) !== null && _flowdata$0$length !== void 0 ? _flowdata$0$length : 0;
+       }
+       if (emptyRow && emptyCol) throw Error(ERROR_REF);
++      if (options && options.rangeSum) {
++        var previous = options.rangeSum.previous;
++        options.rangeSum.range = { id: id, top: startRow, bottom: endRow, left: startCol, right: endCol };
++        if (previous && previous.id === id && previous.top === startRow && previous.left === startCol && previous.right === endCol && previous.bottom <= endRow) {
++          fragment.push([previous.value]);
++          startRow = previous.bottom + 1;
++        }
++      }
+       for (var row = startRow; row <= endRow; row += 1) {
+         var colFragment = [];
+         for (var col = startCol; col <= endCol; col += 1) {
+@@ -56367,7 +56401,7 @@ function getcellrange(ctx, txt, formulaId, data) {
      rangetxt = starttxt2 ? "".concat(starttxt1, ":").concat(starttxt2) : starttxt1;
      sheettxt = sheettxt1.replace(/^'|'$/g, "").replace(/\\'/g, "'").replace(/''/g, "'");
      _.forEach(luckysheetfile, function (f) {
@@ -103,7 +201,25 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          sheetId = f.id;
          sheetdata = f.data;
          return false;
-@@ -57308,7 +57330,7 @@ function functionHTML(txt) {
+@@ -56824,6 +56858,9 @@ function insertUpdateFunctionGroup(ctx, r, c, id, calcChainSet) {
+   ctx.luckysheetfile = luckysheetfile;
+ }
+ function execfunction(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc) {
++  return evaluateFormula(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc);
++}
++function evaluateFormula(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc, rangeSum) {
+   if (txt.indexOf(error.r) > -1) {
+     return [false, error.r, txt];
+   }
+@@ -56836,6 +56873,7 @@ function execfunction(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc
+   ctx.calculateSheetId = id;
+   ctx.formulaCache.parser.context = ctx;
+   var parsedResponse = ctx.formulaCache.parser.parse(txt.substring(1), {
++    rangeSum: rangeSum,
+     sheetId: id || ctx.currentSheetId
+   });
+   var formulaError = parsedResponse.error;
+@@ -57308,7 +57346,7 @@ function functionHTML(txt) {
      if (s === "(" && matchConfig.squote === 0 && matchConfig.dquote === 0 && matchConfig.braces === 0) {
        matchConfig.bracket += 1;
        if (str.length > 0) {
@@ -112,7 +228,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        } else {
          function_str += '<span dir="auto" class="luckysheet-formula-text-lpar">(</span>';
        }
-@@ -57326,7 +57348,7 @@ function functionHTML(txt) {
+@@ -57326,7 +57364,7 @@ function functionHTML(txt) {
      } else if (s === '"' && matchConfig.squote === 0) {
        if (matchConfig.dquote > 0) {
          if (str.length > 0) {
@@ -121,7 +237,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          } else {
            function_str += '"</span>';
          }
-@@ -57369,20 +57391,20 @@ function functionHTML(txt) {
+@@ -57369,20 +57407,20 @@ function functionHTML(txt) {
        }
        if (s + s_next in operatorjson) {
          if (str.length > 0) {
@@ -146,7 +262,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          }
        }
      } else {
-@@ -57391,26 +57413,26 @@ function functionHTML(txt) {
+@@ -57391,26 +57429,26 @@ function functionHTML(txt) {
      if (i === funcstack.length - 1) {
        if (iscelldata(_.trim(str))) {
          var rangeIndex = rangeIndexes.length > functionHTMLIndex ? rangeIndexes[functionHTMLIndex] : functionHTMLIndex;
@@ -180,7 +296,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          }
        }
      }
-@@ -57420,7 +57442,7 @@ function functionHTML(txt) {
+@@ -57420,7 +57458,7 @@ function functionHTML(txt) {
  }
  function functionHTMLGenerate(txt) {
    if (txt.length === 0 || txt.substring(0, 1) !== "=") {
@@ -189,7 +305,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    }
    functionHTMLIndex = 0;
    return "<span dir=\"auto\" class=\"luckysheet-formula-text-color\">=</span>".concat(functionHTML(txt));
-@@ -57441,7 +57463,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57441,7 +57479,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
    var value1;
    var value1txt = preText !== null && preText !== void 0 ? preText : $editor.innerText;
    var value = $editor.innerText;
@@ -197,7 +313,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    if (value.length > 0 && value.substring(0, 1) === "=" && (kcode !== 229 || value.length === 1)) {
      if (!refreshRangeSelect) rangeIndexes = getRangeIndexes($editor);
      value = functionHTMLGenerate(value);
-@@ -57478,8 +57499,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57478,8 +57515,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
        rangeHightlightselected(ctx, $editor);
      }
    } else if (_.startsWith(value1txt, "=") && !_.startsWith(value, "=")) {
@@ -208,7 +324,35 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    } else if (!_.startsWith(value1txt, "=")) {
      if (!$copyTo) return;
      if ($copyTo.id === "luckysheet-rich-text-editor") {
-@@ -59692,6 +59713,7 @@ function validateCellData(ctx, item, cellValue) {
+@@ -58280,17 +58317,14 @@ function checkCellIsLocked(ctx, r, c, sheetId) {
++function sheetLockedByDefault(sheet) {
++  var flag = sheet?.config?.authority?.sheet;
++  return flag != null && flag !== 0;
++}
++function cellLocked(cell, fallback) {
++  var flag = cell?.lo;
++  return flag == null ? fallback : !!flag;
++}
+ function checkCellIsLocked(ctx, r, c, sheetId) {
+-  var _data$r, _sheetFile$config;
+-  var sheetFile = getSheetByIndex(ctx, sheetId);
+-  if (_.isNil(sheetFile)) {
+-    return false;
+-  }
+-  var data = sheetFile.data;
+-  var cell = data === null || data === void 0 ? void 0 : (_data$r = data[r]) === null || _data$r === void 0 ? void 0 : _data$r[c];
+-  if (!_.isNil(cell === null || cell === void 0 ? void 0 : cell.lo)) {
+-    return !!(cell === null || cell === void 0 ? void 0 : cell.lo);
+-  }
+-  var aut = (_sheetFile$config = sheetFile.config) === null || _sheetFile$config === void 0 ? void 0 : _sheetFile$config.authority;
+-  var sheetInEditable = _.isNil(aut) || _.isNil(aut.sheet) || aut.sheet === 0;
+-  return !sheetInEditable;
++  var sheet = getSheetByIndex(ctx, sheetId);
++  return cellLocked(sheet?.data?.[r]?.[c], sheetLockedByDefault(sheet));
+ }
+ function checkProtectionSelectLockedOrUnLockedCells(ctx, r, c, sheetId) {
+   var _data$r2;
+@@ -59692,6 +59726,7 @@ function validateCellData(ctx, item, cellValue) {
    var type = item.type,
      type2 = item.type2;
    if (type === "dropdown") {
@@ -216,7 +360,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
      var list = getDropdownList(ctx, value1);
      if (type2 && cellValue) {
        return cellValue.toString().split(",").every(function (i) {
-@@ -60144,11 +60166,9 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60144,11 +60179,9 @@ function cellFocus(ctx, r, c, clickMode) {
    var allowEdit = isAllowEdit(ctx);
    if (!allowEdit) return;
    var showHintBox = document.getElementById("luckysheet-dataVerification-showHintBox");
@@ -229,7 +373,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    var index = getSheetIndex(ctx, ctx.currentSheetId);
    var dataVerification = ctx.luckysheetfile[index].dataVerification;
    ctx.dataVerificationDropDownList = false;
-@@ -60173,13 +60193,6 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60173,13 +60206,6 @@ function cellFocus(ctx, r, c, clickMode) {
    if (clickMode && item.type === "checkbox") {
      checkboxChange(ctx, r, c);
    }
@@ -243,7 +387,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    if (item.hintShow) {
      var hintText = "";
      var lang = ctx.lang;
-@@ -60382,7 +60395,9 @@ function normalizedCellAttr(cell, attr) {
+@@ -60382,7 +60408,9 @@ function normalizedCellAttr(cell, attr) {
      }
    } else if (attr === "fs") {
      value || (value = defaultFontSize.toString());
@@ -254,7 +398,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
      value || (value = "0");
    }
    return value;
-@@ -60819,9 +60834,10 @@ function cancelNormalSelected(ctx) {
+@@ -60819,9 +60847,10 @@ function cancelNormalSelected(ctx) {
    ctx.formulaCache.rangedrag_row_start = false;
  }
  function updateCell(ctx, r, c, $input, value, canvas) {
@@ -266,7 +410,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    var flowdata = getFlowdata(ctx);
    if (!flowdata) return;
    var index = getSheetIndex(ctx, ctx.currentSheetId);
-@@ -61024,28 +61040,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
+@@ -61024,28 +61053,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
    }
    setCellValue(ctx, r, c, d, value);
    cancelNormalSelected(ctx);
@@ -295,7 +439,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    if (ctx.hooks.afterUpdateCell) {
      var newValue = _.cloneDeep(flowdata[r][c]);
      var afterUpdateCell = ctx.hooks.afterUpdateCell;
-@@ -61264,17 +61258,9 @@ function getStyleByCell(ctx, d, r, c) {
+@@ -61264,17 +61271,9 @@ function getStyleByCell(ctx, d, r, c) {
    var cell = d === null || d === void 0 ? void 0 : (_d$r4 = d[r]) === null || _d$r4 === void 0 ? void 0 : _d$r4[c];
    if (!cell) return {};
    var isInline = isInlineStringCell(cell);
@@ -316,7 +460,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    }
    if ("ht" in cell) {
      var _value2 = normalizedCellAttr(cell, "ht");
-@@ -61309,7 +61295,7 @@ function getInlineStringHTML(r, c, data) {
+@@ -61309,7 +61308,7 @@ function getInlineStringHTML(r, c, data) {
          var styleStr = _.map(style, function (v, key) {
            return "".concat(_.kebabCase(key), ":").concat(_.isNumber(v) ? "".concat(v, "px") : v, ";");
          }).join("");
@@ -325,7 +469,59 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        }
      }
      return value;
-@@ -63466,24 +63452,45 @@ function getFlowdata(ctx, id) {
+@@ -63149,28 +63148,34 @@ function calcSelectionInfo(ctx, lang) {
+   var sum = 0;
+   var max = -Infinity;
+   var min = Infinity;
+-  for (var s = 0; s < selection.length; s += 1) {
+-    var data = getDataBySelectionNoCopy(ctx, selection[s]);
+-    for (var r = 0; r < data.length; r += 1) {
+-      for (var c = 0; c < data[0].length; c += 1) {
+-        var _data$r$c, _data$r$c$ct, _data$r$c2;
+-        if (r >= data.length || c >= data[0].length) break;
+-        var ct = (_data$r$c = data[r][c]) === null || _data$r$c === void 0 ? void 0 : (_data$r$c$ct = _data$r$c.ct) === null || _data$r$c$ct === void 0 ? void 0 : _data$r$c$ct.t;
+-        var value = (_data$r$c2 = data[r][c]) === null || _data$r$c2 === void 0 ? void 0 : _data$r$c2.m;
+-        if (ct === "n" || ct === "g" && parseFloat(value).toString() !== "NaN") {
+-          var valueNumber = parseFloat(value);
+-          count += 1;
+-          sum += valueNumber;
+-          max = Math.max(valueNumber, max);
+-          min = Math.min(valueNumber, min);
++  var data = getFlowdata(ctx);
++  var readInput = ctx.hooks.readSelectionInput;
++  var hiddenRows = ctx.config.rowhidden;
++  var hiddenColumns = ctx.config.colhidden;
++  for (var s = 0; data && s < selection.length; s += 1) {
++    var range = selection[s];
++    if (!range || !range.row || range.row.length === 0) continue;
++    var bottom = Math.min(range.row[1], data.length - 1);
++    for (var r = Math.max(0, range.row[0]); r <= bottom; r += 1) {
++      var row = data[r];
++      if (!row || (hiddenRows && hiddenRows[r] != null)) continue;
++      var right = Math.min(range.column[1], row.length - 1);
++      for (var c = Math.max(0, range.column[0]); c <= right; c += 1) {
++        var cell = row[c];
++        if (!cell || (hiddenColumns && hiddenColumns[c] != null)) continue;
++        var value = readInput && !cell.f ? readInput(cell) : cell.v;
++        if (value == null && cell.m == null) continue;
++        count += 1;
++        if (Number.isFinite(value)) {
++          sum += value;
++          max = Math.max(value, max);
++          min = Math.min(value, min);
+           numberC += 1;
+-        } else if (value != null) {
+-          count += 1;
+         }
+       }
+     }
+   }
+-  var formatString = lang && !["zh", "zh_tw"].includes(lang) ? "0.00" : "w0.00";
++  var formatString = "0.00";
+   var average = SSF.format(formatString, sum / numberC);
+   sum = SSF.format(formatString, sum);
+   max = SSF.format(formatString, max);
+@@ -63466,24 +63471,45 @@ function getFlowdata(ctx, id) {
    }
    return (_ctx$luckysheetfile = ctx.luckysheetfile) === null || _ctx$luckysheetfile === void 0 ? void 0 : (_ctx$luckysheetfile$i = _ctx$luckysheetfile[i]) === null || _ctx$luckysheetfile$i === void 0 ? void 0 : _ctx$luckysheetfile$i.data;
  }
@@ -387,7 +583,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    ctx.visibledatacolumn = [];
    ctx.ch_width = 0;
    var maxColumnlen = 120;
-@@ -63518,6 +63525,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
+@@ -63518,6 +63544,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
      ctx.visibledatacolumn.push(ctx.ch_width);
    }
    ctx.ch_width += maxColumnlen;
@@ -428,7 +624,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
  }
  function ensureSheetIndex(data, generateSheetId) {
    if ((data === null || data === void 0 ? void 0 : data.length) > 0) {
-@@ -63565,8 +63606,15 @@ function initSheetIndex(ctx) {
+@@ -63565,8 +63625,15 @@ function initSheetIndex(ctx) {
  function updateContextWithSheetData(ctx, data) {
    var rowCount = data.length;
    var colCount = rowCount === 0 ? 0 : data[0].length;
@@ -445,7 +641,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
  }
  function updateContextWithCanvas(ctx, canvas, placeholder) {
    ctx.luckysheetTableContentHW = [placeholder.clientWidth, placeholder.clientHeight];
-@@ -65770,7 +65818,7 @@ function insertRowCol(ctx, op) {
+@@ -65770,7 +65837,7 @@ function insertRowCol(ctx, op) {
      }
      var arr = [];
      var _loop = function _loop(r) {
@@ -454,7 +650,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        if (cellBorderConfig.length) {
          var _cfg$borderInfo;
          var cellBorderConfigCopy = _.cloneDeep(cellBorderConfig);
-@@ -65787,15 +65835,8 @@ function insertRowCol(ctx, op) {
+@@ -65787,15 +65854,8 @@ function insertRowCol(ctx, op) {
      for (var r = 0; r < count; r += 1) {
        _loop(r);
      }
@@ -472,7 +668,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    } else {
      if (cfg.columnlen != null) {
        var columnlen_new = {};
-@@ -72602,6 +72643,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
+@@ -72602,6 +72662,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
      canvasborder.lineWidth = 1;
    }
  }
@@ -519,7 +715,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
  var Canvas = /*#__PURE__*/function () {
    function Canvas(canvasElement, ctx) {
      _classCallCheck(this, Canvas);
-@@ -73318,6 +73399,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73318,6 +73418,9 @@ var Canvas = /*#__PURE__*/function () {
          renderCtx.closePath();
        }
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -529,7 +725,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        if (cellOverflow_colInObj.colLast && !_.isNil(cellOverflow_colInObj.rowIndex) && !_.isNil(cellOverflow_colInObj.colIndex) && !_.isNil(cellOverflow_colInObj.stc) && !_.isNil(cellOverflow_colInObj.edc)) {
          this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
        }
-@@ -73392,6 +73476,10 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73392,6 +73495,10 @@ var Canvas = /*#__PURE__*/function () {
        renderCtx.fillRect(cellsize[0], cellsize[1], cellsize[2], cellsize[3]);
        var index = getSheetIndex(this.sheetCtx, this.sheetCtx.currentSheetId);
        var dataVerification = this.sheetCtx.luckysheetfile[index].dataVerification;
@@ -540,7 +736,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        if ((dataVerification === null || dataVerification === void 0 ? void 0 : dataVerification["".concat(r, "_").concat(c)]) && !validateCellData(this.sheetCtx, dataVerification["".concat(r, "_").concat(c)], value)) {
          var dv_w = 5 * this.sheetCtx.zoomRatio;
          var dv_h = 5 * this.sheetCtx.zoomRatio;
-@@ -73427,7 +73515,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73427,7 +73534,7 @@ var Canvas = /*#__PURE__*/function () {
        }
        var cellOverflow_bd_r_render = true;
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -549,7 +745,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          if (cellOverflow_colInObj.colLast && !_.isNil(cellOverflow_colInObj.rowIndex) && !_.isNil(cellOverflow_colInObj.colIndex) && !_.isNil(cellOverflow_colInObj.stc) && !_.isNil(cellOverflow_colInObj.edc)) {
            this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
          } else {
-@@ -73565,11 +73653,11 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73565,11 +73672,11 @@ var Canvas = /*#__PURE__*/function () {
          var _pos_y = startY + offsetTop + 1;
          renderCtx.save();
          renderCtx.beginPath();
@@ -563,7 +759,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
            cellHeight: cellHeight,
            space_width: space_width,
            space_height: space_height,
-@@ -73608,6 +73696,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73608,6 +73715,9 @@ var Canvas = /*#__PURE__*/function () {
          });
          renderCtx.restore();
        }
@@ -573,7 +769,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        if (cellOverflow_bd_r_render) {
          if (!this.sheetCtx.luckysheetcurrentisPivotTable && this.sheetCtx.showGridLines) {
            renderCtx.beginPath();
-@@ -73717,7 +73808,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73717,7 +73827,7 @@ var Canvas = /*#__PURE__*/function () {
          };
        }
        var cell = data[r][traceC];
@@ -582,7 +778,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          return {
            success: false,
            r: r,
-@@ -75954,10 +76045,7 @@ function escapeScriptTag(str) {
+@@ -75954,10 +76064,7 @@ function escapeScriptTag(str) {
  }
  function escapeHTMLTag(str) {
    if (typeof str !== "string") return str;
@@ -594,7 +790,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
  }
  function getSheetIndex(ctx, id) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
-@@ -75970,7 +76058,7 @@ function getSheetIndex(ctx, id) {
+@@ -75970,7 +76077,7 @@ function getSheetIndex(ctx, id) {
  }
  function getSheetIdByName(ctx, name) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
@@ -603,7 +799,28 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        return ctx.luckysheetfile[i].id;
      }
    }
-@@ -76833,6 +76921,9 @@ function handleCopy(ctx) {
+@@ -76033,6 +76140,9 @@ function chatatABC(n) {
+ }
+ function isAllowEdit(ctx, range) {
+   var cfg = ctx.config;
++  var sheet = getSheetByIndex(ctx, ctx.currentSheetId);
++  var data = sheet?.data;
++  var defaultLock = sheetLockedByDefault(sheet);
+   var judgeRange = _.isUndefined(range) ? ctx.luckysheet_select_save : range;
+   return _.every(judgeRange, function (selection) {
+     for (var r = selection.row[0]; r <= selection.row[1]; r += 1) {
+@@ -76048,8 +76158,9 @@ function isAllowEdit(ctx, range) {
+       }
+     }
+     for (var _r = selection.row[0]; _r <= selection.row[1]; _r += 1) {
++      var row = data?.[_r];
+       for (var _c = selection.column[0]; _c <= selection.column[1]; _c += 1) {
+-        if (checkCellIsLocked(ctx, _r, _c, ctx.currentSheetId)) {
++        if (cellLocked(row?.[_c], defaultLock)) {
+           return false;
+         }
+       }
+@@ -76833,6 +76944,9 @@ function handleCopy(ctx) {
  }
  
  function handleGlobalEnter(ctx, cellInput, e, canvas) {
@@ -613,7 +830,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    if ((e.altKey || e.metaKey) && ctx.luckysheetCellUpdate.length > 0) {
      var _ctx$luckysheet_selec;
      var last = (_ctx$luckysheet_selec = ctx.luckysheet_select_save) === null || _ctx$luckysheet_selec === void 0 ? void 0 : _ctx$luckysheet_selec[ctx.luckysheet_select_save.length - 1];
-@@ -76841,23 +76932,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
+@@ -76841,23 +76955,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
    } else if (ctx.luckysheetCellUpdate.length > 0) {
      var lastCellUpdate = _.clone(ctx.luckysheetCellUpdate);
      updateCell(ctx, ctx.luckysheetCellUpdate[0], ctx.luckysheetCellUpdate[1], cellInput, undefined, canvas);
@@ -644,7 +861,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    }
  }
  function moveToEdge(sheetData, key, curr, rowDelta, colDelta, startR, endR, startC, endC, maxRow, maxCol) {
-@@ -77139,6 +77228,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77139,6 +77251,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
    var kcode = e.keyCode;
    var kstr = e.key;
    if (!_.isEmpty(ctx.contextMenu) || ctx.filterContextMenu) {
@@ -658,7 +875,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
      return;
    }
    if (kstr === "Escape" && !!ctx.luckysheet_selection_range) {
-@@ -77173,7 +77269,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77173,7 +77292,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!allowEdit) return;
      handleGlobalEnter(ctx, cellInput, e, canvas);
    } else if (kstr === "Tab") {
@@ -668,7 +885,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
        return;
      }
      if (e.shiftKey) {
-@@ -77192,6 +77290,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77192,6 +77313,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!last) return;
      var row_index = last.row_focus;
      var col_index = last.column_focus;
@@ -676,7 +893,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
      ctx.luckysheetCellUpdate = [row_index, col_index];
      e.preventDefault();
    } else if (kstr === "F4" && ctx.luckysheetCellUpdate.length > 0) {
-@@ -77385,6 +77484,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
+@@ -77385,6 +77507,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
    })) === false) {
      return;
    }
@@ -684,7 +901,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
    cellFocus(ctx, row_index, col_index, true);
    if (!inHorizontalFreeze && !inVerticalFreeze) {
      if (col_pre < ctx.scrollLeft) {
-@@ -80085,11 +80185,12 @@ function handlePaste(ctx, e) {
+@@ -80085,11 +80208,12 @@ function handlePaste(ctx, e) {
          pasteHandlerOfCopyPaste(ctx, ctx.luckysheet_copy_save);
        }
      } else if (txtdata.indexOf("fortune-copy-action-image") > -1) ; else {
@@ -700,7 +917,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          if (trList.length === 0) {
            ele.remove();
            return;
-@@ -80108,7 +80209,7 @@ function handlePaste(ctx, e) {
+@@ -80108,7 +80232,7 @@ function handlePaste(ctx, e) {
          }
          var _r2 = 0;
          var borderInfo = {};
@@ -709,7 +926,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
          var patternReg = /{([^}]*)}/g;
          var patternStyle = styleInner.match(patternReg);
          var nameReg = /^[^\t].*/gm;
-@@ -80133,7 +80234,7 @@ function handlePaste(ctx, e) {
+@@ -80133,7 +80257,7 @@ function handlePaste(ctx, e) {
              _.forEach(tr.querySelectorAll("td"), function (td) {
                var className = td.className;
                var cell = {};
@@ -719,7 +936,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7
                  cell.v = undefined;
                  cell.m = "";
 diff --git a/dist/index.js b/dist/index.js
-index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa100fdd2c9 100644
+index 04113a18dee9feee28e9434ee3023626c800e7d3..6915b00b47650a16f2c9a5c9237925bdff51d497 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -52822,7 +52822,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
@@ -799,7 +1016,90 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          return textContent;
        }
        var _width2 = textWidthAll;
-@@ -56150,12 +56172,12 @@ var operatorjson = {};
+@@ -56038,7 +56060,9 @@ function setFormulaCellInfo(ctx, formulaCell, data) {
+   if (!ctx.formulaCache.formulaCellInfoMap) ctx.formulaCache.formulaCellInfoMap = {};
+   ctx.formulaCache.formulaCellInfoMap[key] = item;
+ }
++var directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/i;
+ function executeAffectedFormulas(ctx, formulaRunList, calcChains) {
++  var previousSum;
+   var calcChainSet = new Set();
+   calcChains.forEach(function (item) {
+     calcChainSet.add("".concat(item.r, "_").concat(item.c, "_").concat(item.id));
+@@ -56049,7 +56073,16 @@ function executeAffectedFormulas(ctx, formulaRunList, calcChains) {
+       continue;
+     }
+     var calc_funcStr = formulaCell.calc_funcStr;
+-    var v = execfunction(ctx, calc_funcStr, formulaCell.r, formulaCell.c, formulaCell.id, calcChainSet);
++    var sum = directRangeSum.test(calc_funcStr) ? { previous: previousSum } : undefined;
++    var v = evaluateFormula(ctx, calc_funcStr, formulaCell.r, formulaCell.c, formulaCell.id, calcChainSet, false, false, sum);
++    previousSum = undefined;
++    if (sum && sum.range && Number.isFinite(v[1])) {
++      var range = sum.range;
++      if (formulaCell.r < range.top || formulaCell.r > range.bottom || formulaCell.c < range.left || formulaCell.c > range.right) {
++        range.value = v[1];
++        previousSum = range;
++      }
++    }
+     ctx.groupValuesRefreshData.push({
+       r: formulaCell.r,
+       c: formulaCell.c,
+@@ -56103,34 +56136,27 @@ function getFormulaRunList(updateValueArray, formulaCellInfoMap) {
+   formulaRunList.reverse();
+   return formulaRunList;
+ }
+-var arrayMatch = function arrayMatch(arrayMatchCache, formulaDependency, _formulaCellInfoMap, _updateValueObjects, func) {
+-  for (var a = 0; a < formulaDependency.length; a += 1) {
+-    var range = formulaDependency[a];
+-    var cacheKey = "r".concat(range.row[0]).concat(range.row[1], "c").concat(range.column[0]).concat(range.column[1], "id").concat(range.sheetId);
+-    if (cacheKey in arrayMatchCache) {
+-      var amc = arrayMatchCache[cacheKey];
+-      amc.forEach(function (item) {
+-        func(item.key, item.r, item.c, item.sheetId);
+-      });
+-    } else {
+-      var functionArr = [];
+-      for (var r = range.row[0]; r <= range.row[1]; r += 1) {
+-        for (var c = range.column[0]; c <= range.column[1]; c += 1) {
+-          var key = "r".concat(r, "c").concat(c, "i").concat(range.sheetId);
+-          func(key, r, c, range.sheetId);
+-          if (_formulaCellInfoMap && key in _formulaCellInfoMap || _updateValueObjects && key in _updateValueObjects) {
+-            functionArr.push({
+-              key: key,
+-              r: r,
+-              c: c,
+-              sheetId: range.sheetId
+-            });
+-          }
++function arrayMatch(cache, ranges, formulas, edits, visit) {
++  for (var i = 0; i < ranges.length; i += 1) {
++    var range = ranges[i];
++    var cacheKey = "r" + range.row[0] + "c" + range.column[0] + ":" + range.column[1] + "i" + range.sheetId;
++    var group = cache[cacheKey];
++    if (!group) {
++      group = cache[cacheKey] = { nextRow: range.row[0], matches: [] };
++    }
++    var endRow = range.row[1];
++    for (; group.nextRow <= endRow; group.nextRow += 1) {
++      for (var c = range.column[0]; c <= range.column[1]; c += 1) {
++        var key = "r" + group.nextRow + "c" + c + "i" + range.sheetId;
++        if (key in formulas || key in edits) {
++          group.matches.push({ row: group.nextRow, key: key });
+         }
+       }
+-      if (_formulaCellInfoMap || _updateValueObjects) {
+-        arrayMatchCache[cacheKey] = functionArr;
+-      }
++    }
++    for (var j = 0; j < group.matches.length; j += 1) {
++      var entry = group.matches[j];
++      if (entry.row > endRow) break;
++      visit(entry.key);
+     }
+   }
+-};
++}
+@@ -56150,12 +56176,12 @@ var operatorjson = {};
  for (var i = 0; i < operatorArr.length; i += 1) {
    operatorjson[operatorArr[i].toString()] = 1;
  }
@@ -814,7 +1114,22 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
  function isFormula(value) {
    return ___default['default'].isString(value) && value.slice(0, 1) === "=" && value.length > 1;
  }
-@@ -56377,7 +56399,7 @@ function getcellrange(ctx, txt, formulaId, data) {
+@@ -56227,6 +56253,14 @@ var FormulaCache = /*#__PURE__*/function () {
+         endCol = (_flowdata$0$length = flowdata === null || flowdata === void 0 ? void 0 : flowdata[0].length) !== null && _flowdata$0$length !== void 0 ? _flowdata$0$length : 0;
+       }
+       if (emptyRow && emptyCol) throw Error(formulaParser.ERROR_REF);
++      if (options && options.rangeSum) {
++        var previous = options.rangeSum.previous;
++        options.rangeSum.range = { id: id, top: startRow, bottom: endRow, left: startCol, right: endCol };
++        if (previous && previous.id === id && previous.top === startRow && previous.left === startCol && previous.right === endCol && previous.bottom <= endRow) {
++          fragment.push([previous.value]);
++          startRow = previous.bottom + 1;
++        }
++      }
+       for (var row = startRow; row <= endRow; row += 1) {
+         var colFragment = [];
+         for (var col = startCol; col <= endCol; col += 1) {
+@@ -56377,7 +56411,7 @@ function getcellrange(ctx, txt, formulaId, data) {
      rangetxt = starttxt2 ? "".concat(starttxt1, ":").concat(starttxt2) : starttxt1;
      sheettxt = sheettxt1.replace(/^'|'$/g, "").replace(/\\'/g, "'").replace(/''/g, "'");
      ___default['default'].forEach(luckysheetfile, function (f) {
@@ -823,7 +1138,25 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          sheetId = f.id;
          sheetdata = f.data;
          return false;
-@@ -57318,7 +57340,7 @@ function functionHTML(txt) {
+@@ -56834,6 +56868,9 @@ function insertUpdateFunctionGroup(ctx, r, c, id, calcChainSet) {
+   ctx.luckysheetfile = luckysheetfile;
+ }
+ function execfunction(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc) {
++  return evaluateFormula(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc);
++}
++function evaluateFormula(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc, rangeSum) {
+   if (txt.indexOf(error.r) > -1) {
+     return [false, error.r, txt];
+   }
+@@ -56846,6 +56883,7 @@ function execfunction(ctx, txt, r, c, id, calcChainSet, isrefresh, notInsertFunc
+   ctx.calculateSheetId = id;
+   ctx.formulaCache.parser.context = ctx;
+   var parsedResponse = ctx.formulaCache.parser.parse(txt.substring(1), {
++    rangeSum: rangeSum,
+     sheetId: id || ctx.currentSheetId
+   });
+   var formulaError = parsedResponse.error;
+@@ -57318,7 +57356,7 @@ function functionHTML(txt) {
      if (s === "(" && matchConfig.squote === 0 && matchConfig.dquote === 0 && matchConfig.braces === 0) {
        matchConfig.bracket += 1;
        if (str.length > 0) {
@@ -832,7 +1165,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        } else {
          function_str += '<span dir="auto" class="luckysheet-formula-text-lpar">(</span>';
        }
-@@ -57336,7 +57358,7 @@ function functionHTML(txt) {
+@@ -57336,7 +57374,7 @@ function functionHTML(txt) {
      } else if (s === '"' && matchConfig.squote === 0) {
        if (matchConfig.dquote > 0) {
          if (str.length > 0) {
@@ -841,7 +1174,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          } else {
            function_str += '"</span>';
          }
-@@ -57379,20 +57401,20 @@ function functionHTML(txt) {
+@@ -57379,20 +57417,20 @@ function functionHTML(txt) {
        }
        if (s + s_next in operatorjson) {
          if (str.length > 0) {
@@ -866,7 +1199,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          }
        }
      } else {
-@@ -57401,26 +57423,26 @@ function functionHTML(txt) {
+@@ -57401,26 +57439,26 @@ function functionHTML(txt) {
      if (i === funcstack.length - 1) {
        if (iscelldata(___default['default'].trim(str))) {
          var rangeIndex = rangeIndexes.length > functionHTMLIndex ? rangeIndexes[functionHTMLIndex] : functionHTMLIndex;
@@ -900,7 +1233,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          }
        }
      }
-@@ -57430,7 +57452,7 @@ function functionHTML(txt) {
+@@ -57430,7 +57468,7 @@ function functionHTML(txt) {
  }
  function functionHTMLGenerate(txt) {
    if (txt.length === 0 || txt.substring(0, 1) !== "=") {
@@ -909,7 +1242,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    }
    functionHTMLIndex = 0;
    return "<span dir=\"auto\" class=\"luckysheet-formula-text-color\">=</span>".concat(functionHTML(txt));
-@@ -57451,7 +57473,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57451,7 +57489,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
    var value1;
    var value1txt = preText !== null && preText !== void 0 ? preText : $editor.innerText;
    var value = $editor.innerText;
@@ -917,7 +1250,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    if (value.length > 0 && value.substring(0, 1) === "=" && (kcode !== 229 || value.length === 1)) {
      if (!refreshRangeSelect) rangeIndexes = getRangeIndexes($editor);
      value = functionHTMLGenerate(value);
-@@ -57488,8 +57509,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57488,8 +57525,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
        rangeHightlightselected(ctx, $editor);
      }
    } else if (___default['default'].startsWith(value1txt, "=") && !___default['default'].startsWith(value, "=")) {
@@ -928,7 +1261,35 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    } else if (!___default['default'].startsWith(value1txt, "=")) {
      if (!$copyTo) return;
      if ($copyTo.id === "luckysheet-rich-text-editor") {
-@@ -59702,6 +59723,7 @@ function validateCellData(ctx, item, cellValue) {
+@@ -58290,17 +58327,14 @@ function checkCellIsLocked(ctx, r, c, sheetId) {
++function sheetLockedByDefault(sheet) {
++  var flag = sheet?.config?.authority?.sheet;
++  return flag != null && flag !== 0;
++}
++function cellLocked(cell, fallback) {
++  var flag = cell?.lo;
++  return flag == null ? fallback : !!flag;
++}
+ function checkCellIsLocked(ctx, r, c, sheetId) {
+-  var _data$r, _sheetFile$config;
+-  var sheetFile = getSheetByIndex(ctx, sheetId);
+-  if (___default['default'].isNil(sheetFile)) {
+-    return false;
+-  }
+-  var data = sheetFile.data;
+-  var cell = data === null || data === void 0 ? void 0 : (_data$r = data[r]) === null || _data$r === void 0 ? void 0 : _data$r[c];
+-  if (!___default['default'].isNil(cell === null || cell === void 0 ? void 0 : cell.lo)) {
+-    return !!(cell === null || cell === void 0 ? void 0 : cell.lo);
+-  }
+-  var aut = (_sheetFile$config = sheetFile.config) === null || _sheetFile$config === void 0 ? void 0 : _sheetFile$config.authority;
+-  var sheetInEditable = ___default['default'].isNil(aut) || ___default['default'].isNil(aut.sheet) || aut.sheet === 0;
+-  return !sheetInEditable;
++  var sheet = getSheetByIndex(ctx, sheetId);
++  return cellLocked(sheet?.data?.[r]?.[c], sheetLockedByDefault(sheet));
+ }
+ function checkProtectionSelectLockedOrUnLockedCells(ctx, r, c, sheetId) {
+   var _data$r2;
+@@ -59702,6 +59736,7 @@ function validateCellData(ctx, item, cellValue) {
    var type = item.type,
      type2 = item.type2;
    if (type === "dropdown") {
@@ -936,7 +1297,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
      var list = getDropdownList(ctx, value1);
      if (type2 && cellValue) {
        return cellValue.toString().split(",").every(function (i) {
-@@ -60154,11 +60176,9 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60154,11 +60189,9 @@ function cellFocus(ctx, r, c, clickMode) {
    var allowEdit = isAllowEdit(ctx);
    if (!allowEdit) return;
    var showHintBox = document.getElementById("luckysheet-dataVerification-showHintBox");
@@ -949,7 +1310,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    var index = getSheetIndex(ctx, ctx.currentSheetId);
    var dataVerification = ctx.luckysheetfile[index].dataVerification;
    ctx.dataVerificationDropDownList = false;
-@@ -60183,13 +60203,6 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60183,13 +60216,6 @@ function cellFocus(ctx, r, c, clickMode) {
    if (clickMode && item.type === "checkbox") {
      checkboxChange(ctx, r, c);
    }
@@ -963,7 +1324,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    if (item.hintShow) {
      var hintText = "";
      var lang = ctx.lang;
-@@ -60392,7 +60405,9 @@ function normalizedCellAttr(cell, attr) {
+@@ -60392,7 +60418,9 @@ function normalizedCellAttr(cell, attr) {
      }
    } else if (attr === "fs") {
      value || (value = defaultFontSize.toString());
@@ -974,7 +1335,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
      value || (value = "0");
    }
    return value;
-@@ -60829,9 +60844,10 @@ function cancelNormalSelected(ctx) {
+@@ -60829,9 +60857,10 @@ function cancelNormalSelected(ctx) {
    ctx.formulaCache.rangedrag_row_start = false;
  }
  function updateCell(ctx, r, c, $input, value, canvas) {
@@ -986,7 +1347,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    var flowdata = getFlowdata(ctx);
    if (!flowdata) return;
    var index = getSheetIndex(ctx, ctx.currentSheetId);
-@@ -61034,28 +61050,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
+@@ -61034,28 +61063,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
    }
    setCellValue(ctx, r, c, d, value);
    cancelNormalSelected(ctx);
@@ -1015,7 +1376,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    if (ctx.hooks.afterUpdateCell) {
      var newValue = ___default['default'].cloneDeep(flowdata[r][c]);
      var afterUpdateCell = ctx.hooks.afterUpdateCell;
-@@ -61274,17 +61268,9 @@ function getStyleByCell(ctx, d, r, c) {
+@@ -61274,17 +61281,9 @@ function getStyleByCell(ctx, d, r, c) {
    var cell = d === null || d === void 0 ? void 0 : (_d$r4 = d[r]) === null || _d$r4 === void 0 ? void 0 : _d$r4[c];
    if (!cell) return {};
    var isInline = isInlineStringCell(cell);
@@ -1036,7 +1397,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    }
    if ("ht" in cell) {
      var _value2 = normalizedCellAttr(cell, "ht");
-@@ -61319,7 +61305,7 @@ function getInlineStringHTML(r, c, data) {
+@@ -61319,7 +61318,7 @@ function getInlineStringHTML(r, c, data) {
          var styleStr = ___default['default'].map(style, function (v, key) {
            return "".concat(___default['default'].kebabCase(key), ":").concat(___default['default'].isNumber(v) ? "".concat(v, "px") : v, ";");
          }).join("");
@@ -1045,7 +1406,59 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        }
      }
      return value;
-@@ -63476,24 +63462,45 @@ function getFlowdata(ctx, id) {
+@@ -63159,28 +63158,34 @@ function calcSelectionInfo(ctx, lang) {
+   var sum = 0;
+   var max = -Infinity;
+   var min = Infinity;
+-  for (var s = 0; s < selection.length; s += 1) {
+-    var data = getDataBySelectionNoCopy(ctx, selection[s]);
+-    for (var r = 0; r < data.length; r += 1) {
+-      for (var c = 0; c < data[0].length; c += 1) {
+-        var _data$r$c, _data$r$c$ct, _data$r$c2;
+-        if (r >= data.length || c >= data[0].length) break;
+-        var ct = (_data$r$c = data[r][c]) === null || _data$r$c === void 0 ? void 0 : (_data$r$c$ct = _data$r$c.ct) === null || _data$r$c$ct === void 0 ? void 0 : _data$r$c$ct.t;
+-        var value = (_data$r$c2 = data[r][c]) === null || _data$r$c2 === void 0 ? void 0 : _data$r$c2.m;
+-        if (ct === "n" || ct === "g" && parseFloat(value).toString() !== "NaN") {
+-          var valueNumber = parseFloat(value);
+-          count += 1;
+-          sum += valueNumber;
+-          max = Math.max(valueNumber, max);
+-          min = Math.min(valueNumber, min);
++  var data = getFlowdata(ctx);
++  var readInput = ctx.hooks.readSelectionInput;
++  var hiddenRows = ctx.config.rowhidden;
++  var hiddenColumns = ctx.config.colhidden;
++  for (var s = 0; data && s < selection.length; s += 1) {
++    var range = selection[s];
++    if (!range || !range.row || range.row.length === 0) continue;
++    var bottom = Math.min(range.row[1], data.length - 1);
++    for (var r = Math.max(0, range.row[0]); r <= bottom; r += 1) {
++      var row = data[r];
++      if (!row || (hiddenRows && hiddenRows[r] != null)) continue;
++      var right = Math.min(range.column[1], row.length - 1);
++      for (var c = Math.max(0, range.column[0]); c <= right; c += 1) {
++        var cell = row[c];
++        if (!cell || (hiddenColumns && hiddenColumns[c] != null)) continue;
++        var value = readInput && !cell.f ? readInput(cell) : cell.v;
++        if (value == null && cell.m == null) continue;
++        count += 1;
++        if (Number.isFinite(value)) {
++          sum += value;
++          max = Math.max(value, max);
++          min = Math.min(value, min);
+           numberC += 1;
+-        } else if (value != null) {
+-          count += 1;
+         }
+       }
+     }
+   }
+-  var formatString = lang && !["zh", "zh_tw"].includes(lang) ? "0.00" : "w0.00";
++  var formatString = "0.00";
+   var average = SSF.format(formatString, sum / numberC);
+   sum = SSF.format(formatString, sum);
+   max = SSF.format(formatString, max);
+@@ -63476,24 +63481,45 @@ function getFlowdata(ctx, id) {
    }
    return (_ctx$luckysheetfile = ctx.luckysheetfile) === null || _ctx$luckysheetfile === void 0 ? void 0 : (_ctx$luckysheetfile$i = _ctx$luckysheetfile[i]) === null || _ctx$luckysheetfile$i === void 0 ? void 0 : _ctx$luckysheetfile$i.data;
  }
@@ -1107,7 +1520,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    ctx.visibledatacolumn = [];
    ctx.ch_width = 0;
    var maxColumnlen = 120;
-@@ -63528,6 +63535,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
+@@ -63528,6 +63554,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
      ctx.visibledatacolumn.push(ctx.ch_width);
    }
    ctx.ch_width += maxColumnlen;
@@ -1148,7 +1561,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
  }
  function ensureSheetIndex(data, generateSheetId) {
    if ((data === null || data === void 0 ? void 0 : data.length) > 0) {
-@@ -63575,8 +63616,15 @@ function initSheetIndex(ctx) {
+@@ -63575,8 +63635,15 @@ function initSheetIndex(ctx) {
  function updateContextWithSheetData(ctx, data) {
    var rowCount = data.length;
    var colCount = rowCount === 0 ? 0 : data[0].length;
@@ -1165,7 +1578,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
  }
  function updateContextWithCanvas(ctx, canvas, placeholder) {
    ctx.luckysheetTableContentHW = [placeholder.clientWidth, placeholder.clientHeight];
-@@ -65780,7 +65828,7 @@ function insertRowCol(ctx, op) {
+@@ -65780,7 +65847,7 @@ function insertRowCol(ctx, op) {
      }
      var arr = [];
      var _loop = function _loop(r) {
@@ -1174,7 +1587,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        if (cellBorderConfig.length) {
          var _cfg$borderInfo;
          var cellBorderConfigCopy = ___default['default'].cloneDeep(cellBorderConfig);
-@@ -65797,15 +65845,8 @@ function insertRowCol(ctx, op) {
+@@ -65797,15 +65864,8 @@ function insertRowCol(ctx, op) {
      for (var r = 0; r < count; r += 1) {
        _loop(r);
      }
@@ -1192,7 +1605,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    } else {
      if (cfg.columnlen != null) {
        var columnlen_new = {};
-@@ -72612,6 +72653,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
+@@ -72612,6 +72672,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
      canvasborder.lineWidth = 1;
    }
  }
@@ -1239,7 +1652,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
  var Canvas = /*#__PURE__*/function () {
    function Canvas(canvasElement, ctx) {
      _classCallCheck(this, Canvas);
-@@ -73328,6 +73409,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73328,6 +73428,9 @@ var Canvas = /*#__PURE__*/function () {
          renderCtx.closePath();
        }
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -1249,7 +1662,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        if (cellOverflow_colInObj.colLast && !___default['default'].isNil(cellOverflow_colInObj.rowIndex) && !___default['default'].isNil(cellOverflow_colInObj.colIndex) && !___default['default'].isNil(cellOverflow_colInObj.stc) && !___default['default'].isNil(cellOverflow_colInObj.edc)) {
          this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
        }
-@@ -73402,6 +73486,10 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73402,6 +73505,10 @@ var Canvas = /*#__PURE__*/function () {
        renderCtx.fillRect(cellsize[0], cellsize[1], cellsize[2], cellsize[3]);
        var index = getSheetIndex(this.sheetCtx, this.sheetCtx.currentSheetId);
        var dataVerification = this.sheetCtx.luckysheetfile[index].dataVerification;
@@ -1260,7 +1673,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        if ((dataVerification === null || dataVerification === void 0 ? void 0 : dataVerification["".concat(r, "_").concat(c)]) && !validateCellData(this.sheetCtx, dataVerification["".concat(r, "_").concat(c)], value)) {
          var dv_w = 5 * this.sheetCtx.zoomRatio;
          var dv_h = 5 * this.sheetCtx.zoomRatio;
-@@ -73437,7 +73525,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73437,7 +73544,7 @@ var Canvas = /*#__PURE__*/function () {
        }
        var cellOverflow_bd_r_render = true;
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -1269,7 +1682,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          if (cellOverflow_colInObj.colLast && !___default['default'].isNil(cellOverflow_colInObj.rowIndex) && !___default['default'].isNil(cellOverflow_colInObj.colIndex) && !___default['default'].isNil(cellOverflow_colInObj.stc) && !___default['default'].isNil(cellOverflow_colInObj.edc)) {
            this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
          } else {
-@@ -73575,11 +73663,11 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73575,11 +73682,11 @@ var Canvas = /*#__PURE__*/function () {
          var _pos_y = startY + offsetTop + 1;
          renderCtx.save();
          renderCtx.beginPath();
@@ -1283,7 +1696,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
            cellHeight: cellHeight,
            space_width: space_width,
            space_height: space_height,
-@@ -73618,6 +73706,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73618,6 +73725,9 @@ var Canvas = /*#__PURE__*/function () {
          });
          renderCtx.restore();
        }
@@ -1293,7 +1706,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        if (cellOverflow_bd_r_render) {
          if (!this.sheetCtx.luckysheetcurrentisPivotTable && this.sheetCtx.showGridLines) {
            renderCtx.beginPath();
-@@ -73727,7 +73818,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73727,7 +73837,7 @@ var Canvas = /*#__PURE__*/function () {
          };
        }
        var cell = data[r][traceC];
@@ -1302,7 +1715,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          return {
            success: false,
            r: r,
-@@ -75964,10 +76055,7 @@ function escapeScriptTag(str) {
+@@ -75964,10 +76074,7 @@ function escapeScriptTag(str) {
  }
  function escapeHTMLTag(str) {
    if (typeof str !== "string") return str;
@@ -1314,7 +1727,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
  }
  function getSheetIndex(ctx, id) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
-@@ -75980,7 +76068,7 @@ function getSheetIndex(ctx, id) {
+@@ -75980,7 +76087,7 @@ function getSheetIndex(ctx, id) {
  }
  function getSheetIdByName(ctx, name) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
@@ -1323,7 +1736,28 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        return ctx.luckysheetfile[i].id;
      }
    }
-@@ -76843,6 +76931,9 @@ function handleCopy(ctx) {
+@@ -76043,6 +76150,9 @@ function chatatABC(n) {
+ }
+ function isAllowEdit(ctx, range) {
+   var cfg = ctx.config;
++  var sheet = getSheetByIndex(ctx, ctx.currentSheetId);
++  var data = sheet?.data;
++  var defaultLock = sheetLockedByDefault(sheet);
+   var judgeRange = ___default['default'].isUndefined(range) ? ctx.luckysheet_select_save : range;
+   return ___default['default'].every(judgeRange, function (selection) {
+     for (var r = selection.row[0]; r <= selection.row[1]; r += 1) {
+@@ -76058,8 +76168,9 @@ function isAllowEdit(ctx, range) {
+       }
+     }
+     for (var _r = selection.row[0]; _r <= selection.row[1]; _r += 1) {
++      var row = data?.[_r];
+       for (var _c = selection.column[0]; _c <= selection.column[1]; _c += 1) {
+-        if (checkCellIsLocked(ctx, _r, _c, ctx.currentSheetId)) {
++        if (cellLocked(row?.[_c], defaultLock)) {
+           return false;
+         }
+       }
+@@ -76843,6 +76954,9 @@ function handleCopy(ctx) {
  }
  
  function handleGlobalEnter(ctx, cellInput, e, canvas) {
@@ -1333,7 +1767,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    if ((e.altKey || e.metaKey) && ctx.luckysheetCellUpdate.length > 0) {
      var _ctx$luckysheet_selec;
      var last = (_ctx$luckysheet_selec = ctx.luckysheet_select_save) === null || _ctx$luckysheet_selec === void 0 ? void 0 : _ctx$luckysheet_selec[ctx.luckysheet_select_save.length - 1];
-@@ -76851,23 +76942,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
+@@ -76851,23 +76965,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
    } else if (ctx.luckysheetCellUpdate.length > 0) {
      var lastCellUpdate = ___default['default'].clone(ctx.luckysheetCellUpdate);
      updateCell(ctx, ctx.luckysheetCellUpdate[0], ctx.luckysheetCellUpdate[1], cellInput, undefined, canvas);
@@ -1364,7 +1798,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    }
  }
  function moveToEdge(sheetData, key, curr, rowDelta, colDelta, startR, endR, startC, endC, maxRow, maxCol) {
-@@ -77149,6 +77238,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77149,6 +77261,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
    var kcode = e.keyCode;
    var kstr = e.key;
    if (!___default['default'].isEmpty(ctx.contextMenu) || ctx.filterContextMenu) {
@@ -1378,7 +1812,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
      return;
    }
    if (kstr === "Escape" && !!ctx.luckysheet_selection_range) {
-@@ -77183,7 +77279,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77183,7 +77302,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!allowEdit) return;
      handleGlobalEnter(ctx, cellInput, e, canvas);
    } else if (kstr === "Tab") {
@@ -1388,7 +1822,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
        return;
      }
      if (e.shiftKey) {
-@@ -77202,6 +77300,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77202,6 +77323,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!last) return;
      var row_index = last.row_focus;
      var col_index = last.column_focus;
@@ -1396,7 +1830,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
      ctx.luckysheetCellUpdate = [row_index, col_index];
      e.preventDefault();
    } else if (kstr === "F4" && ctx.luckysheetCellUpdate.length > 0) {
-@@ -77395,6 +77494,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
+@@ -77395,6 +77517,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
    })) === false) {
      return;
    }
@@ -1404,7 +1838,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
    cellFocus(ctx, row_index, col_index, true);
    if (!inHorizontalFreeze && !inVerticalFreeze) {
      if (col_pre < ctx.scrollLeft) {
-@@ -80095,11 +80195,12 @@ function handlePaste(ctx, e) {
+@@ -80095,11 +80218,12 @@ function handlePaste(ctx, e) {
          pasteHandlerOfCopyPaste(ctx, ctx.luckysheet_copy_save);
        }
      } else if (txtdata.indexOf("fortune-copy-action-image") > -1) ; else {
@@ -1420,7 +1854,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          if (trList.length === 0) {
            ele.remove();
            return;
-@@ -80118,7 +80219,7 @@ function handlePaste(ctx, e) {
+@@ -80118,7 +80242,7 @@ function handlePaste(ctx, e) {
          }
          var _r2 = 0;
          var borderInfo = {};
@@ -1429,7 +1863,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
          var patternReg = /{([^}]*)}/g;
          var patternStyle = styleInner.match(patternReg);
          var nameReg = /^[^\t].*/gm;
-@@ -80143,7 +80244,7 @@ function handlePaste(ctx, e) {
+@@ -80143,7 +80267,7 @@ function handlePaste(ctx, e) {
              ___default['default'].forEach(tr.querySelectorAll("td"), function (td) {
                var className = td.className;
                var cell = {};
@@ -1439,13 +1873,14 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa1
                  cell.v = undefined;
                  cell.m = "";
 diff --git a/dist/settings.d.ts b/dist/settings.d.ts
-index a96db891ada4d177d5f40fa600d03d54082e2761..56e3398d887a063a01d4e7916f62760f86a17613 100644
+index a96db891ada4d177d5f40fa600d03d54082e2761..6d2853169b61fed71a7d0b00b511be1c0d7eb46b 100644
 --- a/dist/settings.d.ts
 +++ b/dist/settings.d.ts
-@@ -4,6 +4,7 @@ export type Hooks = {
+@@ -4,6 +4,8 @@ export type Hooks = {
      beforeUpdateCell?: (r: number, c: number, value: any) => boolean;
      afterUpdateCell?: (row: number, column: number, oldValue: any, newValue: any) => void;
      afterSelectionChange?: (sheetId: string, selection: Selection) => void;
++    readSelectionInput?: (cell: Cell) => string | number | boolean | null;
 +    afterRowLayout?: (sheetId: string, zoom: number, rowEdges: readonly number[]) => void;
      beforeRenderRowHeaderCell?: (rowNumber: string, rowIndex: number, top: number, width: number, height: number, ctx: CanvasRenderingContext2D) => boolean;
      afterRenderRowHeaderCell?: (rowNumber: string, rowIndex: number, top: number, width: number, height: number, ctx: CanvasRenderingContext2D) => void;

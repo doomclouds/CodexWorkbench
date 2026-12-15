@@ -51,29 +51,57 @@ function selectTasks(
   ids: readonly string[],
   known: DocumentContextInput['knownBlocks'],
 ) {
-  if (new Set(ids).size !== ids.length) {
+  const requested = new Set(ids);
+  if (requested.size !== ids.length) {
     throw invalidArgument('批量读取时，请勿重复指定同一个任务。');
   }
   if (ids.length === 1 && !known) {
     return { blocks: selectDocumentTaskBlocks(content, ids[0]!) };
   }
 
-  const taskBlocks = ids.map((taskId) => ({
-    taskId,
-    blockIds: selectDocumentTaskBlocks(content, taskId).map(({ id }) => id),
-  }));
-  const selected = new Set(taskBlocks.flatMap((task) => task.blockIds));
+  const referencesByTask = new Map<string, readonly string[]>();
+  for (const block of content.blocks) {
+    if (block.kind === 'task' && requested.has(block.id)) {
+      referencesByTask.set(block.id, block.relatedBlockIds ?? []);
+    }
+  }
+
+  const tasksByBlock = new Map<string, { blockIds: string[] }[]>();
+  const taskBlocks = ids.map((taskId) => {
+    const references = referencesByTask.get(taskId);
+    if (!references) {
+      throw new DocumentSelectionError(`Document task ${taskId} was not found`);
+    }
+
+    const task = { taskId, blockIds: [] as string[] };
+    for (const id of [...references, taskId]) {
+      const matches = tasksByBlock.get(id);
+      if (matches) {
+        matches.push(task);
+      } else {
+        tasksByBlock.set(id, [task]);
+      }
+    }
+
+    return task;
+  });
   const seen = new Set(known?.blockIds);
   const skippedBlockIds: string[] = [];
   const blocks = content.blocks.filter(({ id }) => {
-    if (!selected.has(id)) {
+    const matches = tasksByBlock.get(id);
+    if (!matches) {
       return false;
+    }
+
+    for (const task of matches) {
+      task.blockIds.push(id);
     }
 
     if (seen.has(id)) {
       skippedBlockIds.push(id);
       return false;
     }
+
     return true;
   });
 

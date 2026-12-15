@@ -45,7 +45,7 @@ export function createDocument(db: SqliteConnection, command: CreateDocument) {
     title,
     at,
     folderId ?? null,
-    documentPreviewJson(blocksJson),
+    documentPreviewJson(command.content),
   );
   saveRevision(db, documentId, 0n, blocksJson, at);
 
@@ -62,7 +62,7 @@ export function updateDocument(db: SqliteConnection, command: WriteDocument) {
   const revision = expectedRevision + 1n;
   saveRevision(db, documentId, revision, blocksJson, at);
   db.prepare(`UPDATE documents SET head_revision=?, updated_at_millis=?, preview_json=?
-    WHERE document_id=?`).run(revision, at, documentPreviewJson(blocksJson), documentId);
+    WHERE document_id=?`).run(revision, at, documentPreviewJson(command.content), documentId);
 
   return { entry: { ...entry, headRevision: revision, updatedAtMillis: at }, revision, blocksJson };
 }

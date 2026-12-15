@@ -93,7 +93,34 @@ test('lists a bounded document preview from the latest save, including existing 
   });
   expect(folder.items.find(({ item }) => item.case === 'document')).toMatchObject(card(1n));
 
-  await save('clear-preview', 1n, '{"blocks":[]}');
+  const emoji = '📘'.repeat(96);
+  const edited = {
+    blocks: [
+      { kind: 'heading', id: 'empty', level: 1, text: '   ' },
+      { kind: 'heading', id: 'exact', level: 2, text: emoji },
+      { kind: 'heading', id: 'long', level: 2, text: emoji + '其余标题' },
+      {
+        kind: 'table',
+        id: 'table',
+        headers: ['', ''],
+        rows: [
+          ['', ''],
+          ['第一行', '有效值'],
+        ],
+      },
+    ],
+  };
+  await save('bounded-preview', 1n, JSON.stringify(edited));
+  expect((await listed()).items[0]?.item.value).toMatchObject({
+    preview: {
+      lines: [
+        { kind: kind.HEADING, text: emoji },
+        { kind: kind.HEADING, text: emoji + '…' },
+        { kind: kind.TABLE, text: '第一行 · 有效值' },
+      ],
+    },
+  });
+  await save('clear-preview', 2n, '{"blocks":[]}');
   expect((await listed()).items[0]?.item.value).not.toHaveProperty('preview');
 });
 

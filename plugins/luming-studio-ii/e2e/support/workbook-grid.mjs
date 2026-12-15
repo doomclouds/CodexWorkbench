@@ -54,6 +54,26 @@ export function readWorkbookViewport(page) {
   });
 }
 
+export function readWorkbookStatisticLayout(page) {
+  return page.locator(".luckysheet-sheet-selection-calInfo").evaluate((bar) => {
+    const parts = Array.from(bar.children, (item) => {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      return range.getBoundingClientRect();
+    });
+    const bounds = bar.getBoundingClientRect();
+    return {
+      count: parts.length,
+      left: parts[0].left,
+      right: parts.at(-1).right,
+      gap: Math.min(...parts.slice(1).map((rect, index) => rect.left - parts[index].right)),
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+      viewport: window.innerWidth,
+    };
+  });
+}
+
 export async function filterWorkbookColumn(page, column, excluded) {
   const options = page.locator(".luckysheet-filter-options");
   if (!(await options.nth(column).isVisible())) {

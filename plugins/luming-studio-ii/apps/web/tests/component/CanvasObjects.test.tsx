@@ -16,6 +16,7 @@ import {
   type CanvasViewport,
 } from '../../src/ui/domain/canvas/index.js';
 import { stickerExtension } from '../../src/ui/domain/objects/sticker/index.js';
+import { shapeExtension } from '../../src/ui/domain/objects/text/index.js';
 import { todoExtension } from '../../src/ui/domain/objects/todo/index.js';
 import { initialReceiptState, reduceReceipts } from '../fixtures/canvas/receipts.js';
 import { createControlFixture } from '../support/render-control.js';
@@ -184,6 +185,29 @@ describe('Canvas object extensions', () => {
     expect(observe).not.toHaveBeenCalled();
     renderCanvas({ ...options, selection: [underlay.id] });
     expect(observe).toHaveBeenCalled();
+  });
+
+  it('keeps concealed labels out of a multi-selection without losing the objects or their editor', () => {
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const props = {
+      initialViewport: { x: 0, y: 0, zoom: 0.2 },
+      objectExtensions: [shapeExtension, createBadgeExtension(observe)],
+      selection: [underlay.id, badge.id],
+      payloadById: new Map([[underlay.id, { version: 1, value: { text: '图形文字' } }]]),
+      onObjectIntent: vi.fn<NonNullable<CanvasProps['onObjectIntent']>>(),
+    };
+    const { root } = renderCanvas(props);
+    const shape = root.querySelector('[data-canvas-object="underlay"]');
+    expect(shape?.querySelector('svg')).not.toBeNull();
+    expect(shape?.querySelector('.studio-ui-canvas-object-label')).toBeNull();
+    expect(root.querySelector('.studio-ui-canvas-selection-outline')).not.toBeNull();
+    expect(observe.mock.lastCall?.[0].selected).toBe(true);
+
+    renderCanvas({ ...props, selection: [underlay.id], editObjectRequest: { id: underlay.id } });
+    const editor = shape?.querySelector('[contenteditable="true"]');
+    expect(editor?.textContent).toContain('图形文字');
+    renderCanvas(props);
+    expect(shape?.querySelector('[contenteditable="true"]')).toBe(editor);
   });
 
   it('keeps a connector label stable until its attachment or own route changes', () => {

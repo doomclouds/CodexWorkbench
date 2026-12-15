@@ -215,6 +215,7 @@ const scopedFixtureImports = new Map(
         "readSelectedCellWidth",
         "readWorkbookChartPaths",
         "readWorkbookDownload",
+        "readWorkbookStatisticLayout",
         "readWorkbookViewport",
         "workbookBorderControls",
         "restWorkbookPointer",

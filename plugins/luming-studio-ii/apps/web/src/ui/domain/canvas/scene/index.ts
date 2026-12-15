@@ -81,8 +81,7 @@ function boundsOf(entries: readonly SceneEntry[]): CanvasRect {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function buildNode(entries: SceneEntry[]): SceneNode {
-  const bounds = boundsOf(entries);
+function buildNode(entries: SceneEntry[], bounds = boundsOf(entries)): SceneNode {
   if (entries.length <= leafCapacity) {
     return { bounds, entries };
   }
@@ -273,14 +272,15 @@ export function createSceneIndex(
 
     return { projected, layer, bounds: projectedObjectBounds(projected) };
   });
-  const root = entries.length ? buildNode(entries.slice()) : undefined;
+  const sceneBounds = entries.length ? boundsOf(entries) : undefined;
   const validBounds = entries.every(({ bounds }) => rectsIntersect(bounds, bounds));
+  let root: SceneNode | undefined;
 
   return {
     objects,
     objectIds: [...layersById.keys()],
     projectedObjects: entries.map(({ projected }) => projected),
-    fullyWithin: (bounds) => !root || (validBounds && rectContainsRect(bounds, root.bounds)),
+    fullyWithin: (bounds) => !sceneBounds || (validBounds && rectContainsRect(bounds, sceneBounds)),
     get: getObject,
     getEntry(id) {
       const layer = layersById.get(id);
@@ -289,7 +289,8 @@ export function createSceneIndex(
     },
     queryEntries(bounds) {
       const matches: SceneEntry[] = [];
-      if (root) {
+      if (sceneBounds && rectsIntersect(sceneBounds, bounds)) {
+        root ??= buildNode(entries.slice(), sceneBounds);
         collectEntries(root, bounds, matches);
       }
 

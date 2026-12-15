@@ -66,7 +66,52 @@ function rangeBounds(start: number, end: number, filled: number, limit: number) 
 
 type ReadValue = (sheet: WorkbookSheet, row: number, column: number) => WorkbookScalar;
 
-function readRange(sheet: WorkbookSheet, first: CellAddress, last: CellAddress, read: ReadValue) {
+const directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/iu;
+
+interface RangeSum {
+  readonly calculation: Calculation;
+  readonly first: CellAddress;
+  readonly last: CellAddress;
+}
+
+function completedPrefix(previous: RangeSum | undefined, next: RangeSum) {
+  if (!previous || previous.calculation.sheet !== next.calculation.sheet) {
+    return;
+  }
+
+  const value = previous.calculation.value;
+  const sameColumns =
+    previous.first.column.index === next.first.column.index &&
+    previous.last.column.index === next.last.column.index;
+  const extendsRows =
+    previous.first.row.index === next.first.row.index &&
+    previous.last.row.index <= next.last.row.index;
+
+  if (sameColumns && extendsRows && typeof value === 'number') {
+    return { value, nextRow: previous.last.row.index + 1 };
+  }
+}
+
+function evaluate(parser: Parser, item: Calculation, lastSum?: RangeSum) {
+  const previous = lastSum?.calculation;
+  if (
+    previous?.sheet === item.sheet &&
+    previous.cell.formula === item.cell.formula &&
+    typeof previous.value === 'number'
+  ) {
+    return { error: null, result: previous.value };
+  }
+
+  return parser.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+}
+
+function readRange(
+  sheet: WorkbookSheet,
+  first: CellAddress,
+  last: CellAddress,
+  read: ReadValue,
+  prefix?: ReturnType<typeof completedPrefix>,
+) {
   const rows = rangeBounds(
     first.row.index,
     last.row.index,
@@ -79,8 +124,8 @@ function readRange(sheet: WorkbookSheet, first: CellAddress, last: CellAddress, 
     sheet.columns.length,
     maxWorkbookColumns,
   );
-  const values: WorkbookScalar[][] = [];
-  for (let r = rows.start; r <= rows.end; r += 1) {
+  const values: WorkbookScalar[][] = prefix ? [[prefix.value]] : [];
+  for (let r = prefix?.nextRow ?? rows.start; r <= rows.end; r += 1) {
     const row: WorkbookScalar[] = [];
     for (let c = columns.start; c <= columns.end; c += 1) {
       row.push(read(sheet, r, c));
@@ -100,6 +145,7 @@ export function recalculateWorkbook(sheets: readonly WorkbookSheet[]): readonly 
   const names = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const parser = new Parser();
   let current = pending[0]!;
+  let previousSum: RangeSum | undefined;
   const required = new Set<Calculation>();
 
   function reference(address: CellAddress) {
@@ -143,13 +189,22 @@ export function recalculateWorkbook(sheets: readonly WorkbookSheet[]): readonly 
     supply(read(reference(address), address.row.index, address.column.index));
   });
   parser.on('callRangeValue', (first, last, _options, supply) => {
-    supply(readRange(reference(first), first, last, read));
+    const sheet = reference(first);
+    if (!directRangeSum.test(current.cell.formula)) {
+      supply(readRange(sheet, first, last, read));
+      return;
+    }
+
+    const next = { calculation: current, first, last };
+    const prefix = completedPrefix(previousSum, next);
+    previousSum = next;
+    supply(readRange(sheet, first, last, read, prefix));
   });
 
   for (const item of pending) {
     current = item;
     required.clear();
-    const parsed = parser.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+    const parsed = evaluate(parser, item, previousSum);
     if (required.size) {
       item.waiting = required.size;
       required.forEach((dependency) => dependency.dependents.push(item));

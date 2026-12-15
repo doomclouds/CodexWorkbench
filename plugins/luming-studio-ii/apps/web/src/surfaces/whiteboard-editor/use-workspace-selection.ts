@@ -23,7 +23,10 @@ export function useWorkspaceSelection(
     [selected, projection.objectsById],
   );
   const selection = useMemo(() => selectedObjects.map(({ id }) => id), [selectedObjects]);
-  const selectionLocks = describeSelectionLocks(selectedObjects, projection.objectsById);
+  const selectionLocks = useMemo(
+    () => describeSelectionLocks(selectedObjects, projection.objectsById),
+    [selectedObjects, projection.objectsById],
+  );
 
   function readSelectionEpoch() {
     return selectionEpoch.current;

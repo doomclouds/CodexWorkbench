@@ -110,6 +110,69 @@ test('encodes editor formulas separately from old text and restores chart defini
   ]);
 });
 
+test('reuses presentation only for matching cell updates at the expected workbook revision', async () => {
+  const requests: boolean[] = [];
+  let revision = 8n;
+  const service = createWorkbookService(async (path, request) => {
+    expect(path).toBe('/luming.studio.v1.WorkbookService/UpdateWorkbook');
+    const decoded = fromBinary(UpdateWorkbookRequestSchema, request);
+    requests.push(decoded.includePresentation);
+    const schema = WorkbookService.method.updateWorkbook.output;
+    return toBinary(
+      schema,
+      create(schema, {
+        workbook: {
+          workbookId: 'book',
+          revision,
+          sheets: [
+            {
+              sheetId: 'ledger',
+              nativeJson: decoded.includePresentation ? source[0]?.nativeJson : undefined,
+              charts: decoded.includePresentation
+                ? [{ ...chart, type: WorkbookChartType.LINE }]
+                : [],
+            },
+          ],
+        },
+      }),
+    );
+  });
+  const signal = new AbortController().signal;
+  const edit = {
+    workbookId: 'book',
+    commandId: 'direct-edit',
+    expectedRevision: 7n,
+    operation: {
+      kind: 'setCells' as const,
+      sheetId: 'ledger',
+      cells: [{ rowId: 'opening', columnId: 'balance', value: 44 }],
+    },
+  };
+  const first = await service.update(edit, signal);
+  expect(first.sheets[0]?.nativeJson).toBe(source[0]?.nativeJson);
+  const second = {
+    ...edit,
+    commandId: 'change-balance',
+    expectedRevision: 8n,
+    reusePresentationFrom: first,
+  };
+  revision = 9n;
+  const saved = await service.update(second, signal);
+  expect(saved.sheets).toEqual(first.sheets);
+  expect(await service.update(second, signal)).toEqual(saved);
+  revision = 10n;
+  await service.update({ ...second, expectedRevision: 9n }, signal);
+  await service.update(
+    { ...second, reusePresentationFrom: { ...first, workbookId: 'another' } },
+    signal,
+  );
+  await service.update({ ...second, operation: { kind: 'replaceSheets', sheets: source } }, signal);
+  const unexpected = await service.update(second, signal);
+  expect(unexpected.sheets[0]?.nativeJson).toBeUndefined();
+  expect(unexpected.sheets[0]?.charts).toEqual([]);
+  expect(requests).toEqual([true, false, false, true, true, true, false]);
+});
+
 test('gives an actionable error when the downloaded HTML would be too large', async () => {
   const requestError = Object.assign(new Error('HTTP 413'), { status: 413 });
   const service = createWorkbookService(async (path, request) => {

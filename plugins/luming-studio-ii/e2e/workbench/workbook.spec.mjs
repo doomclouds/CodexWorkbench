@@ -29,6 +29,7 @@ import {
   readSelectedCellWidth,
   readWorkbookChartPaths,
   readWorkbookDownload,
+  readWorkbookStatisticLayout,
   readWorkbookViewport,
   restWorkbookPointer,
   sampleWorkbookDropdownGlyph,
@@ -115,6 +116,182 @@ function addressSheet(name) {
     Array.from({ length: 80 }, (_, index) => columns.map((column) => column + (index + 2))),
   );
 }
+
+test("[WB-WORKBOOK-32] 短区间与长区间的合计分别更新，复制结果与保存后重开一致", async ({
+  page,
+  studio,
+}, info) => {
+  const title = "分段与全期合计";
+  const rows = Array.from({ length: 234 }, (_, index) => [
+    (index % 17) + 1,
+    { formula: index === 0 ? "=SUM(A13:A35)" : "=SUM(A2:A235)" },
+  ]);
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: [ledgerSheet("收入", ["金额", "合计"], rows)],
+  });
+  await openWorkbook(page, studio, title);
+  await enterCell(page, "A2", "100");
+
+  await expect
+    .poll(async () => {
+      const range = await studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId, {
+        rowLimit: 3,
+      });
+
+      return range.rows.map(({ values }) => values[1]);
+    })
+    .toEqual([240, 2179, 2179]);
+
+  async function verifyTotals(name) {
+    await selectCells(page, "B2:B4");
+    const copied = await copyWorkbookSelection(page, studio);
+    expect(copied.trim().split(/\r?\n/u)).toEqual(["240", "2179", "2179"]);
+    await expect(page.getByText("求和: 4598.00", { exact: true })).toBeVisible();
+    await expect(page.getByText("平均值: 1532.67", { exact: true })).toBeVisible();
+    await screenshot(page, info, name);
+  }
+
+  await verifyTotals("updated-totals");
+  await page.reload();
+  await verifyTotals("reopened-totals");
+});
+
+test("[WB-WORKBOOK-33] 选区按原始金额、比例和公式结果计算，跳过隐藏行列，数字文本只计数", async ({
+  page,
+  studio,
+}, info) => {
+  const title = "可见单元格统计";
+  const amounts = ledgerSheet(
+    "明细",
+    ["金额", "比例", "隐藏", "编号", "结果"],
+    [
+      [1200, 0.25, 60000, "0012", { formula: "=A2*B2" }],
+      [9999, 0.5, 60000, "隐藏行", 9000],
+      [-10, 0.75, 60000, "520", 20],
+    ],
+  );
+  const formats = [1, 3].flatMap((r) => [
+    { r, c: 0, v: { ct: { t: "n", fa: "¥#,##0.00" } } },
+    { r, c: 1, v: { ct: { t: "n", fa: "0%" } } },
+  ]);
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: [amounts],
+    nativeSheets: [
+      {
+        celldata: formats,
+        config: { rowhidden: { 2: 0 }, colhidden: { 2: 0 } },
+      },
+    ],
+  });
+  await openWorkbook(page, studio, title);
+
+  async function verifySelection(name, updated = false) {
+    await selectCells(page, "A2:E4");
+    for (const stat of [
+      "计数: 8",
+      updated ? "求和: 1516.00" : "求和: 1511.00",
+      updated ? "平均值: 252.67" : "平均值: 251.83",
+      "最小值: -10.00",
+      updated ? "最大值: 1204.00" : "最大值: 1200.00",
+    ]) {
+      await expect(page.getByText(stat, { exact: true })).toBeVisible();
+    }
+    await screenshot(page, info, name);
+  }
+
+  await verifySelection("visible-values");
+  await selectCells(page, "D2:D4");
+  await expect(page.getByText("计数: 2", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^求和:/u)).toHaveCount(0);
+  const firstAmount = async () => {
+    const current = await studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId, {
+      rowLimit: 1,
+    });
+
+    return current.rows[0].values[0];
+  };
+  await enterCell(page, "A2", "1204");
+  await expect.poll(firstAmount).toBe(1204);
+  await verifySelection("edited-visible-values", true);
+  await button(page, "撤销").click();
+  await expect.poll(firstAmount).toBe(1200);
+  await verifySelection("undone-visible-values");
+  await button(page, "重做").click();
+  await expect.poll(firstAmount).toBe(1204);
+  await page.reload();
+  await verifySelection("reopened-visible-values", true);
+  await page.setViewportSize({ width: 320, height: 760 });
+  const summary = await readWorkbookStatisticLayout(page);
+  expect(summary.count).toBe(5);
+  expect(summary.left).toBeGreaterThanOrEqual(0);
+  expect(summary.gap).toBeGreaterThanOrEqual(6);
+  await page.mouse.move(summary.x, summary.y);
+  await page.mouse.wheel(300, 0);
+  await expect
+    .poll(async () => (await readWorkbookStatisticLayout(page)).right)
+    .toBeLessThanOrEqual(summary.viewport);
+  await screenshot(page, info, "narrow-statistics");
+});
+
+test("[WB-WORKBOOK-34] 普通数字和多行正文刚输入就参与选区统计，清空、撤销和重开后保持一致", async ({
+  page,
+  studio,
+}, info) => {
+  const title = "即时选区合计";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: [
+      ledgerSheet(
+        "明细",
+        ["金额", "编号"],
+        [
+          [100, 1],
+          [200, 2],
+          [300, 3],
+        ],
+      ),
+    ],
+  });
+  await openWorkbook(page, studio, title);
+
+  async function expectSaved(values) {
+    await expect
+      .poll(async () => {
+        const saved = await studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId, {
+          rowLimit: 3,
+        });
+
+        return saved.rows.map((row) => row.values[0]);
+      })
+      .toEqual(values);
+  }
+
+  async function expectTotal(amount) {
+    await selectCells(page, "A2:A4");
+    await expect(page.getByText("计数: 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("求和: " + amount + ".00", { exact: true })).toBeVisible();
+  }
+
+  await enterCell(page, "A2", "1204");
+  await expectSaved([1204, 200, 300]);
+  await expectTotal(1704);
+  const note = "12\n说明";
+  await enterCell(page, "A4", note);
+  await expectSaved([1204, 200, note]);
+  await expectTotal(1404);
+  await screenshot(page, info, "typed-and-multiline");
+  await page.reload();
+  await expectTotal(1404);
+  await page.keyboard.press("Delete");
+  await expectSaved([null, null, null]);
+  await expect(page.getByText(/^求和:/u)).toHaveCount(0);
+  await button(page, "撤销").click();
+  await expectSaved([1204, 200, note]);
+  await expect(page.getByText("求和: 1404.00", { exact: true })).toBeVisible();
+  await screenshot(page, info, "restored-selection");
+});
 
 test("[WB-WORKBOOK-31] 冻结首行时名称框跳转只滚动越界的方向，选框始终可见", async ({
   page,

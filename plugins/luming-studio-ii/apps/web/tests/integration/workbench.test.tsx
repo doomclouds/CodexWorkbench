@@ -333,6 +333,63 @@ describe('legacy Workbench creation through the Studio app', () => {
     }
   });
 
+  it('refreshes two open folder pages together and appends the next page on demand', async () => {
+    const { props } = appMock();
+    const fixture = createControlFixture();
+    const requests: [number, number][] = [];
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    let cursor = 'catalog:1';
+    let notify: ((next: string) => void) | undefined;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      listBoards: async () => ({ boards: [], catalogCursor: cursor }),
+      watchChanges(_cursor, onChange) {
+        notify = onChange;
+      },
+      folders: {
+        async listFolder({ offset = 0, pageSize }) {
+          requests.push([offset, pageSize]);
+          return {
+            path: [],
+            items: Array.from({ length: pageSize }, (_, index) => ({
+              kind: 'board' as const,
+              board: {
+                ...existingBoard,
+                boardId: String(offset + index),
+                title: cursor + '-' + (offset + index),
+              },
+            })),
+            nextOffset: offset + pageSize,
+          };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '加载更多');
+      const headings = () => fixture.host.querySelectorAll('.studio-workbench-card h3');
+      expect(headings()).toHaveLength(100);
+      cursor = 'catalog:2';
+      await act(async () => notify?.(cursor));
+      expect(headings()).toHaveLength(100);
+      expect(headings()[99]?.textContent).toBe('catalog:2-99');
+      await click(fixture.host, '加载更多');
+      expect(headings()).toHaveLength(150);
+      expect(requests).toEqual([
+        [0, 50],
+        [50, 50],
+        [0, 100],
+        [100, 50],
+      ]);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('retries creation in the same folder and restores it after opening the new board', async () => {
     const { props, opened } = appMock();
     const folder = { folderId: 'project', name: '项目' };
@@ -424,8 +481,14 @@ describe('legacy Workbench creation through the Studio app', () => {
         notify = onChange;
       },
       folders: {
-        async listFolder() {
+        async listFolder({ folderId }) {
           const name = cursor === 'initial' ? '项目' : '验收';
+          if (!folderId) {
+            return {
+              path: [],
+              items: [{ kind: 'folder', folder: { folderId: 'parent', name: '材料' } }],
+            };
+          }
 
           return { path: [], items: [{ kind: 'folder', folder: { folderId: 'folder', name } }] };
         },
@@ -438,6 +501,7 @@ describe('legacy Workbench creation through the Studio app', () => {
 
     try {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '展开文件夹：材料');
       expect(fixture.host.querySelector('[aria-label="打开文件夹：项目"]')).not.toBeNull();
       await act(async () => {
         cursor = 'renamed';

@@ -211,6 +211,49 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
   }
 });
 
+test('leaving selection by keyboard restores the loaded task editor for immediate input', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'resume-edit'}
+          onBack={() => undefined}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    await act(async () => vi.dynamicImportSettled());
+    const task = host.querySelector<HTMLElement>('[data-document-block-id="T-07"]')!;
+    const title = () => task.querySelector<HTMLInputElement>('[aria-label="任务标题"]');
+    expect(title()?.value).toBe('实现校验失败处理');
+    const trigger = click(host, '附加到 Codex');
+    expect(title()).toBeNull();
+    const changes = new MutationObserver(() => undefined);
+    changes.observe(task, { childList: true, subtree: true });
+    act(() => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    const additions = changes.takeRecords().flatMap((change) => Array.from(change.addedNodes));
+    changes.disconnect();
+    expect(additions.some((node) => node instanceof Element && node.matches('[aria-busy]'))).toBe(
+      false,
+    );
+    expect(document.activeElement).toBe(trigger);
+    expect(task.querySelector('[aria-label="任务说明与验收"]')?.textContent).toContain(
+      '只输出后一帧',
+    );
+    const field = title()!;
+    act(() => field.focus());
+    setInput(field, '立即修改任务');
+    expect(title()?.value).toBe('立即修改任务');
+    expect(document.activeElement).toBe(field);
+  } finally {
+    dispose();
+  }
+});
+
 test('clicking a task in selection mode chooses the whole numbered task', async () => {
   const { host, render, dispose } = createControlFixture();
   try {

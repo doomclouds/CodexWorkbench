@@ -6,6 +6,7 @@ import {
   Suspense,
   use,
   useCallback,
+  useDeferredValue,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,8 +22,32 @@ import {
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentReferencePreview } from './DocumentReferencePreview.js';
 
-const MarkdownEditor = lazy(() => import('./DocumentMarkdownEditor.js'));
-export const TaskChoices = createContext<readonly DocumentBlock[]>([]);
+let editorLoaded = false;
+const MarkdownEditor = lazy(async () => {
+  const editor = await import('./DocumentMarkdownEditor.js');
+  editorLoaded = true;
+  return editor;
+});
+
+const EditorReady = createContext(false);
+const TaskChoices = createContext<readonly DocumentBlock[]>([]);
+
+export function DocumentBody({
+  blocks,
+  children,
+}: {
+  readonly blocks: readonly DocumentBlock[];
+  readonly children: ReactNode;
+}) {
+  const needsEditor = editorLoaded || blocks.some(({ kind }) => kind === 'text' || kind === 'task');
+  const ready = useDeferredValue(needsEditor, editorLoaded);
+
+  return (
+    <TaskChoices value={blocks}>
+      <EditorReady value={ready}>{children}</EditorReady>
+    </TaskChoices>
+  );
+}
 
 type Heading = Extract<DocumentBlock, { readonly kind: 'heading' }>;
 type Table = Extract<DocumentBlock, { readonly kind: 'table' }>;
@@ -451,7 +476,18 @@ function BlockContent({
       return <ReferenceBlock block={block} readSource={selecting ? undefined : readSource} />;
     case 'text':
     case 'task': {
+      if (selecting && block.kind === 'text') {
+        return (
+          <div className="document-block__source" data-document-source="">
+            {block.markdown}
+          </div>
+        );
+      }
+
+      const ready = use(EditorReady);
       const loading = <span className="document-block__loading" aria-busy="true" />;
+      const preview = block.kind === 'task' ? <p>{block.title}</p> : block.markdown;
+      const fallback = editable ? loading : preview;
       const editor = (
         <MarkdownEditor
           markdown={block.markdown}
@@ -462,23 +498,16 @@ function BlockContent({
         />
       );
 
-      if (block.kind === 'task') {
-        return (
-          <Suspense fallback={editable ? loading : <p>{block.title}</p>}>
-            <TaskBlock block={block} editable={editable} onChange={onChange}>
-              {selecting ? <p>{block.markdown}</p> : editor}
-            </TaskBlock>
-          </Suspense>
+      const content =
+        block.kind === 'task' ? (
+          <TaskBlock block={block} editable={editable} onChange={onChange}>
+            {selecting ? <p>{block.markdown}</p> : editor}
+          </TaskBlock>
+        ) : (
+          editor
         );
-      }
 
-      return selecting ? (
-        <div className="document-block__source" data-document-source="">
-          {block.markdown}
-        </div>
-      ) : (
-        <Suspense fallback={editable ? loading : block.markdown}>{editor}</Suspense>
-      );
+      return <Suspense fallback={fallback}>{ready || selecting ? content : fallback}</Suspense>;
     }
   }
 }

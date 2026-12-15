@@ -13,7 +13,10 @@ import {
   type AgentActivityScopeSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import { BoardSuggestionEditInputSchema } from '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
-import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import {
+  BoardEditService,
+  BoardLayerDirection,
+} from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import {
   BoardHistoryService,
   BoardVersionActorKind,
@@ -144,6 +147,135 @@ const editSection = create(BoardSuggestionEditInputSchema, {
       },
     },
   },
+});
+
+function reorder(
+  objectId: string,
+  expectedBoardRevision: bigint,
+  direction = BoardLayerDirection.FORWARD,
+) {
+  return create(BoardSuggestionEditInputSchema, {
+    edit: {
+      case: 'geometry',
+      value: {
+        operation: {
+          case: 'reorder',
+          value: {
+            targets: [{ objectId, expectedGeometryVersion: 0n }],
+            expectedBoardRevision,
+            direction,
+          },
+        },
+      },
+    },
+  });
+}
+
+test('checks displaced neighbours against the projected order and rolls back an unauthorized batch', async () => {
+  const { boardId } = await seedBoard();
+  const third = 'outside';
+  const extra = createText(third, 30).edit;
+  if (extra.case !== 'geometry') {
+    throw new Error('Expected a geometry edit');
+  }
+
+  const seeded = await callWhiteboard(
+    server.owner,
+    owner,
+    BoardEditService.method.editBoardGeometry,
+    {
+      ...extra.value,
+      boardId,
+      commandId: 'seed-third',
+    },
+  );
+  expect(seeded.receipt?.outcome.case).toBe('applied');
+
+  const lease = await begin(boardId, objectScope(sectionId, childId));
+  const forward = reorder(sectionId, 3n);
+  const lock = create(BoardSuggestionEditInputSchema, {
+    edit: {
+      case: 'geometry',
+      value: {
+        operation: {
+          case: 'changeLock',
+          value: { targets: [{ objectId: childId, expectedGeometryVersion: 0n }], locked: true },
+        },
+      },
+    },
+  });
+  const scene = () =>
+    callWhiteboard(server.owner, owner, WhiteboardService.method.getBoardScene, { boardId });
+  const original = await scene();
+  for (const request of [
+    { commandId: 'step-over-neighbour', operations: [forward, forward] },
+    { commandId: 'move-to-front', operations: [reorder(sectionId, 3n, BoardLayerDirection.FRONT)] },
+    { commandId: 'move-after-staged-lock', operations: [forward, lock, reorder(childId, 3n)] },
+  ]) {
+    const denied = await callWhiteboard(server.owner, agentActor, applyAgentBoardEdit, {
+      ...lease,
+      ...request,
+    });
+    expect(denied.receipt?.outcome.case).toBe('rejected');
+    expect(await scene()).toEqual(original);
+  }
+  const applied = await callWhiteboard(server.owner, agentActor, applyAgentBoardEdit, {
+    ...lease,
+    commandId: 'swap-owned-neighbours',
+    operations: [forward],
+  });
+  expect(applied.receipt?.outcome.case).toBe('applied');
+  expect((await scene()).scene?.objects.map(({ objectId }) => objectId)).toEqual([
+    childId,
+    sectionId,
+    third,
+  ]);
+});
+
+test('reorders newly staged objects in the same area and retains the exact pre-batch version', async () => {
+  const { boardId } = await seedBoard();
+  const lease = await begin(boardId, {
+    target: { case: 'area', value: { x: -300, y: -300, width: 800, height: 800 } },
+  });
+  const forward = reorder(sectionId, 2n);
+  const request = {
+    ...lease,
+    commandId: 'create-with-reordering',
+    operations: [
+      forward,
+      createText('a', -200),
+      forward,
+      createText('b', -100),
+      forward,
+      reorder(childId, 2n),
+    ],
+  };
+  const applied = await callWhiteboard(server.owner, agentActor, applyAgentBoardEdit, request);
+  expect(applied.receipt?.outcome.case).toBe('applied');
+  const reloaded = await callWhiteboard(server.owner, agentActor, getAgentBoardEditReceipt, {
+    original: request,
+  });
+  expect(reloaded.receipt).toEqual(applied.receipt);
+  const current = await callWhiteboard(
+    server.owner,
+    owner,
+    WhiteboardService.method.getBoardScene,
+    { boardId },
+  );
+  expect(current.scene?.boardRevision).toBe(3n);
+  expect(current.scene?.objects.map(({ objectId }) => objectId)).toEqual([
+    'a',
+    childId,
+    'b',
+    sectionId,
+  ]);
+  const previous = await callWhiteboard(
+    server.owner,
+    owner,
+    BoardHistoryService.method.getBoardVersionScene,
+    { boardId, revision: 2n },
+  );
+  expect(previous.scene?.objects.map(({ objectId }) => objectId)).toEqual([sectionId, childId]);
 });
 
 test('rejects removing a scoped section when its unclaimed child would be changed by the same edit', async () => {

@@ -200,7 +200,7 @@ function useSelectedFolderRecovery(
   folderId: string | undefined,
   onSelect: (ancestorId: string | undefined, path: readonly CatalogFolder[]) => void,
 ) {
-  const page = useLibraryPage(library, folderId, folderId !== undefined);
+  const page = useLibraryPage(folderId === undefined ? undefined : library, folderId);
   const recover = useEffectEvent(onSelect);
 
   useEffect(() => {

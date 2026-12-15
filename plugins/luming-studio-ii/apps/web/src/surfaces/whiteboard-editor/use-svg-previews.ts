@@ -198,7 +198,8 @@ export function useSvgPreviews(
     () => objects.length > 0 && objects.every(({ kind }) => kind === 'svg'),
     [objects],
   );
-  const selectedId = selection.length === 1 ? selection[0] : undefined;
+  const singleId = selection.length === 1 ? selection[0] : undefined;
+  const selectedId = singleId && byId.get(singleId)?.kind === 'svg' ? singleId : undefined;
   const visible = useRef<VisibleViewport>(undefined);
   const [displayZoom, setDisplayZoom] = useState(0);
   const publishedZoom = useRef(0);
@@ -284,7 +285,7 @@ export function useSvgPreviews(
       }
 
       const demands = new Set<string>();
-      if (selectedId && byId.get(selectedId)?.kind === 'svg') {
+      if (selectedId) {
         demands.add(selectedId);
       }
       const candidates = visibleCandidates(view, byId, demands);
@@ -376,7 +377,7 @@ export function useSvgPreviews(
 
   return {
     display,
-    selectedId: cache ? selectedId : undefined,
+    selectedId: cache ? singleId : undefined,
     immediateStaticZoom: Boolean(cache) && immediateStaticZoom,
     observeViewport: cache ? observeViewport : undefined,
     observeZoomActivity: cache && hasSvg ? observeZoomActivity : undefined,

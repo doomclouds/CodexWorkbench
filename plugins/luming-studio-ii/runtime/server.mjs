@@ -19010,7 +19010,7 @@ function responseError(status) {
       return new BridgeError("UNAVAILABLE", "\u5F53\u524D\u65E0\u6CD5\u4ECE\u672C\u673A Studio II \u670D\u52A1\u53D6\u5F97\u7ED3\u679C\u3002");
   }
 }
-async function readModelBytes(response, maxBytes = modelResponseBytes) {
+async function consumeModelResponse(response, maxBytes, accept) {
   if (!response.ok) {
     await response.body?.cancel();
     throw responseError(response.status);
@@ -19020,24 +19020,40 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
     throw tooLarge("\u4F5C\u54C1\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
   }
   if (!response.body) {
-    return new Uint8Array();
+    return 0;
   }
   const reader = response.body.getReader();
-  const chunks = [];
   let size2 = 0;
   try {
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      size2 += part.value.byteLength;
-      if (size2 > maxBytes) {
+      const end = size2 + part.value.byteLength;
+      if (end > maxBytes) {
         await reader.cancel();
         throw tooLarge("\u4F5C\u54C1\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
       }
-      chunks.push(part.value);
+      accept(part.value, size2);
+      size2 = end;
     }
   } finally {
     reader.releaseLock();
   }
+  return size2;
+}
+async function readModelBytes(response, maxBytes = modelResponseBytes) {
+  const chunks = [];
+  const size2 = await consumeModelResponse(response, maxBytes, (bytes) => chunks.push(bytes));
   return Buffer2.concat(chunks, size2);
+}
+async function readModelByteRange(response, maxBytes, start, length) {
+  const target3 = Buffer2.alloc(length);
+  const size2 = await consumeModelResponse(response, maxBytes, (bytes, offset2) => {
+    const from = Math.max(start, offset2);
+    const to = Math.min(start + length, offset2 + bytes.length);
+    if (from < to) {
+      target3.set(bytes.subarray(from - offset2, to - offset2), from - start);
+    }
+  });
+  return { size: size2, bytes: target3.subarray(0, Math.max(0, size2 - start)) };
 }
 var ModelRequest = class _ModelRequest {
   constructor(options, signal) {
@@ -29166,22 +29182,45 @@ var documentContextSchema = strictObject({
   endOffset: characterOffset.optional().describe("\u7ED3\u675F\u5757\u539F\u6587\u7684 UTF-16 \u504F\u79FB\uFF0C\u4E0D\u542B\u8BE5\u4F4D\u7F6E\u3002")
 });
 function selectTasks(content, ids, known) {
-  if (new Set(ids).size !== ids.length) {
+  const requested = new Set(ids);
+  if (requested.size !== ids.length) {
     throw invalidArgument("\u6279\u91CF\u8BFB\u53D6\u65F6\uFF0C\u8BF7\u52FF\u91CD\u590D\u6307\u5B9A\u540C\u4E00\u4E2A\u4EFB\u52A1\u3002");
   }
   if (ids.length === 1 && !known) {
     return { blocks: selectDocumentTaskBlocks(content, ids[0]) };
   }
-  const taskBlocks = ids.map((taskId) => ({
-    taskId,
-    blockIds: selectDocumentTaskBlocks(content, taskId).map(({ id }) => id)
-  }));
-  const selected = new Set(taskBlocks.flatMap((task2) => task2.blockIds));
+  const referencesByTask = /* @__PURE__ */ new Map();
+  for (const block of content.blocks) {
+    if (block.kind === "task" && requested.has(block.id)) {
+      referencesByTask.set(block.id, block.relatedBlockIds ?? []);
+    }
+  }
+  const tasksByBlock = /* @__PURE__ */ new Map();
+  const taskBlocks = ids.map((taskId) => {
+    const references = referencesByTask.get(taskId);
+    if (!references) {
+      throw new DocumentSelectionError(`Document task ${taskId} was not found`);
+    }
+    const task2 = { taskId, blockIds: [] };
+    for (const id of [...references, taskId]) {
+      const matches2 = tasksByBlock.get(id);
+      if (matches2) {
+        matches2.push(task2);
+      } else {
+        tasksByBlock.set(id, [task2]);
+      }
+    }
+    return task2;
+  });
   const seen = new Set(known?.blockIds);
   const skippedBlockIds = [];
   const blocks = content.blocks.filter(({ id }) => {
-    if (!selected.has(id)) {
+    const matches2 = tasksByBlock.get(id);
+    if (!matches2) {
       return false;
+    }
+    for (const task2 of matches2) {
+      task2.blockIds.push(id);
     }
     if (seen.has(id)) {
       skippedBlockIds.push(id);
@@ -29572,6 +29611,8 @@ var maxIds = 10;
 var maxRows = 20;
 var defaultRows = 10;
 var maxSourceChars = 16384;
+var splitSurrogateEscapeOverhead = 2;
+var resourcePageBytes = maxSourceChars / 4 * 3;
 var boardId = artifactIdentifier;
 var identifier = artifactIdentifier;
 var identifiers = array(identifier).min(1).max(maxIds);
@@ -29796,25 +29837,43 @@ function rowPage(rows, key, base, page) {
   throw tooLarge("\u5355\u9879\u5185\u5BB9\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\uFF0C\u8BF7\u901A\u8FC7 source \u6309\u539F\u6587\u5206\u9875\u8BFB\u53D6\u3002");
 }
 function sourcePage(input, key, metadata2, page) {
+  const { offset: offset2 } = page.position;
+  if (offset2 > input.length || splitSurrogate(input, offset2)) {
+    throw new ArtifactReadFailure("INVALID_CURSOR", "\u6E90\u7801\u6E38\u6807\u4F4D\u7F6E\u65E0\u6548\u3002");
+  }
+  const text = input.slice(offset2, offset2 + maxSourceChars + 1);
+  return fitSourcePage(text, input.length, key, metadata2, page);
+}
+function resourcePage(bytes, metadata2, page) {
+  const length = Math.ceil(metadata2.byteLength / 3) * 4;
+  const { offset: offset2 } = page.position;
+  if (offset2 > length || offset2 % 4 !== 0) {
+    throw new ArtifactReadFailure("INVALID_CURSOR", "\u6E90\u7801\u6E38\u6807\u4F4D\u7F6E\u65E0\u6548\u3002");
+  }
+  return fitSourcePage(bytes.toString("base64"), length, "base64", metadata2, page);
+}
+function fitSourcePage(text, length, key, metadata2, page) {
   const {
     position: { offset: offset2 },
     bytes,
     next
   } = page;
-  const invalidBase64 = key === "base64" && offset2 % 4 !== 0;
-  if (offset2 > input.length || splitSurrogate(input, offset2) || invalidBase64) {
-    throw new ArtifactReadFailure("INVALID_CURSOR", "\u6E90\u7801\u6E38\u6807\u4F4D\u7F6E\u65E0\u6548\u3002");
-  }
   let low = offset2;
-  let high = Math.min(input.length, offset2 + maxSourceChars);
+  let high = Math.min(length, offset2 + maxSourceChars);
   let best = offset2;
   const response = (end) => ({
     ...metadata2,
-    [key]: input.slice(offset2, end),
+    [key]: text.slice(0, end - offset2),
     offset: offset2,
-    length: input.length,
-    ...end < input.length ? { nextCursor: next(end) } : {}
+    length,
+    ...end < length ? { nextCursor: next(end) } : {}
   });
+  if (high < length && !splitSurrogate(text, high - offset2)) {
+    const full = response(high);
+    if (readBytes(full) + splitSurrogateEscapeOverhead <= bytes) {
+      return full;
+    }
+  }
   while (low <= high) {
     const end = Math.floor((low + high) / 2);
     if (readBytes(response(end)) <= bytes) {
@@ -29824,13 +29883,13 @@ function sourcePage(input, key, metadata2, page) {
       high = end - 1;
     }
   }
-  if (splitSurrogate(input, best)) {
+  if (splitSurrogate(text, best - offset2)) {
     best--;
   }
-  if (key === "base64" && best < input.length) {
+  if (key === "base64" && best < length) {
     best -= best % 4;
   }
-  if (best <= offset2 && offset2 < input.length) {
+  if (best <= offset2 && offset2 < length) {
     throw tooLarge("\u5355\u9875\u8FD4\u56DE\u9884\u7B97\u4E0D\u8DB3\u3002");
   }
   return requireReadBudget(response(best), bytes);
@@ -32011,6 +32070,78 @@ async function readDiff(data, args) {
   const key = String(base.fromRevision) + ":" + base.toRevision;
   return rowPage(changes, "units", base, readPage(args, key, contentBytes));
 }
+function invalidAssetRange(cause) {
+  return new BridgeError("UNAVAILABLE", "\u672C\u673A\u670D\u52A1\u8FD4\u56DE\u7684\u7D20\u6750\u5206\u6BB5\u4E0E\u8BF7\u6C42\u4E0D\u7B26\u3002", { cause });
+}
+function partialAssetSize(headers, start) {
+  const range2 = headers.get("content-range") ?? "";
+  const match = /^bytes (0|[1-9]\d*)-(0|[1-9]\d*)\/([1-9]\d*)$/u.exec(range2);
+  if (!match || Number(match[1]) !== start) {
+    throw invalidAssetRange();
+  }
+  const size2 = Number(match[3]);
+  if (size2 > maximumAssetBytes) {
+    throw tooLarge("\u4F5C\u54C1\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
+  }
+  const length = Math.min(resourcePageBytes, size2 - start);
+  const end = start + length - 1;
+  if (length <= 0 || Number(match[2]) !== end || headers.get("content-length") !== String(length)) {
+    throw invalidAssetRange();
+  }
+  const mime = headers.get("content-type")?.toLowerCase() ?? "";
+  if (!/^(?:image|video|audio)\/[a-z0-9.+-]+$/u.test(mime) || mime === "image/svg+xml" || headers.has("content-encoding")) {
+    throw invalidAssetRange();
+  }
+  return { size: size2, length };
+}
+async function readFullAsset(response, start) {
+  const { headers } = response;
+  const notFull = response.status !== 200 || headers.has("content-range");
+  if (response.ok && notFull) {
+    await response.body?.cancel();
+    throw invalidAssetRange();
+  }
+  const data = await readModelByteRange(
+    response,
+    maximumAssetBytes,
+    start,
+    resourcePageBytes
+  ).catch((error) => {
+    if (error instanceof BridgeError) {
+      throw error;
+    }
+    throw invalidAssetRange(error);
+  });
+  const encoding = headers.get("content-encoding")?.toLowerCase();
+  const declared = headers.get("content-length");
+  const raw = !encoding || encoding === "identity";
+  const checkLength = raw && declared !== null;
+  if (checkLength && (!/^\d+$/u.test(declared) || Number(declared) !== data.size)) {
+    throw invalidAssetRange();
+  }
+  return data;
+}
+async function readAssetResponse(response, start) {
+  if (response.status !== 206) {
+    return readFullAsset(response, start);
+  }
+  let range2;
+  try {
+    range2 = partialAssetSize(response.headers, start);
+  } catch (error) {
+    await response.body?.cancel();
+    throw error;
+  }
+  const part = await readModelByteRange(response, range2.length, 0, range2.length).catch(
+    (error) => {
+      throw invalidAssetRange(error);
+    }
+  );
+  if (part.size !== range2.length) {
+    throw invalidAssetRange();
+  }
+  return { size: range2.size, bytes: part.bytes };
+}
 async function readResource(client, data, args) {
   const { boardId: boardId2, assetId } = args;
   if (!assetId || !pathBoard.test(boardId2)) {
@@ -32019,8 +32150,12 @@ async function readResource(client, data, args) {
   const snapshot = await data.scene(void 0);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const src = "/studio-archive-assets/" + boardId2 + "/" + assetId;
-  const response = await client.options.dispatch({ route: src, method: "GET" }, client.signal);
-  const bytes = await readModelBytes(response, maximumAssetBytes);
+  const start = Math.floor(page.position.offset / 4) * 3;
+  const response = await client.options.dispatch(
+    { route: src, method: "GET", assetRange: { start, length: resourcePageBytes } },
+    client.signal
+  );
+  const { bytes, size: size2 } = await readAssetResponse(response, start);
   client.signal.throwIfAborted();
   const base = {
     boardId: boardId2,
@@ -32028,9 +32163,9 @@ async function readResource(client, data, args) {
     src,
     revision: snapshot.revision.toString(),
     mediaType: response.headers.get("content-type") ?? "application/octet-stream",
-    byteLength: bytes.byteLength
+    byteLength: size2
   };
-  return sourcePage(Buffer7.from(bytes).toString("base64"), "base64", base, page);
+  return resourcePage(bytes, base, page);
 }
 async function readArtifact(client, args, lookupReceipt) {
   if (args.mode === "operation-receipt") {
@@ -35868,6 +36003,10 @@ async function loadMcpRuntime(input) {
       }
       if (request.commandId) {
         headers.set("x-studio-command-id", request.commandId);
+      }
+      if (request.assetRange && request.method === "GET" && role === "owner") {
+        const { start, length } = request.assetRange;
+        headers.set("x-studio-asset-range", "bytes=" + start + "-" + (start + length - 1));
       }
       if (author) {
         const header = author.purpose === "feedback" ? "x-studio-feedback-agent-id" : "x-studio-agent-creator-id";

@@ -209,6 +209,128 @@ test('名称框可以选择跨页数据，修改保留原有行列 ID', async ()
   }
 });
 
+test('连续编辑只发送已确认快照以后的值变化，重试保持原命令且不遗漏等待中的输入', async () => {
+  const fixture = createControlFixture();
+  const initial = workbook(2, 2);
+  let command = 0;
+  let attempts = 0;
+  const { service, updates } = testService({
+    initial,
+    rows: [
+      { rowId: 'r1', values: ['甲', '乙'] },
+      { rowId: 'r2', values: ['丙', '丁'] },
+    ],
+    update: async ({ expectedRevision }) => {
+      attempts += 1;
+      if (attempts === 2) {
+        throw new Error('连接中断');
+      }
+
+      return { ...initial, revision: expectedRevision + 1n };
+    },
+  });
+
+  try {
+    await act(async () =>
+      fixture.render(
+        <WorkbookSurface
+          workbookId={workbookId}
+          service={service}
+          onBack={() => {}}
+          createCommandId={() => 'change-' + ++command}
+        />,
+      ),
+    );
+    async function change(address: string, text: string) {
+      await select(fixture.host, address);
+      await edit(fixture.host, text);
+    }
+    await change('A2', '第一笔');
+    expect(updates[0]?.operation.kind).toBe('replaceSheets');
+    await change('A2', '第二笔');
+    expect(updates[1]?.operation).toEqual({
+      kind: 'setCells',
+      sheetId,
+      cells: [{ rowId: 'r1', columnId: 'c1', value: '第二笔' }],
+    });
+    await change('B2', '排队的值');
+    await change('A3', '稍后输入');
+    expect(updates).toHaveLength(2);
+    await click(fixture.host, '重试保存');
+    expect(updates[2]).toEqual(updates[1]);
+    expect(updates[3]?.expectedRevision).toBe(2n);
+    expect(updates[3]?.operation).toEqual({
+      kind: 'setCells',
+      sheetId,
+      cells: [
+        { rowId: 'r1', columnId: 'c2', value: '排队的值' },
+        { rowId: 'r2', columnId: 'c1', value: '稍后输入' },
+      ],
+    });
+    await change('B1', '更名后的表头');
+    expect(updates[4]?.operation.kind).toBe('replaceSheets');
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test('首笔尚未收到回执时，合并后续修改仍以首笔完整快照为基线', async () => {
+  const fixture = createControlFixture();
+  const initial = workbook(2, 2);
+  let command = 0;
+  let acknowledge!: () => void;
+  const first = new Promise<void>((resolve) => {
+    acknowledge = resolve;
+  });
+  const { service, updates } = testService({
+    initial,
+    rows: [
+      { rowId: 'r1', values: ['甲', '乙'] },
+      { rowId: 'r2', values: ['丙', '丁'] },
+    ],
+    update: async ({ expectedRevision }) => {
+      if (expectedRevision === 0n) {
+        await first;
+      }
+      return { ...initial, revision: expectedRevision + 1n };
+    },
+  });
+
+  try {
+    await act(async () =>
+      fixture.render(
+        <WorkbookSurface
+          workbookId={workbookId}
+          service={service}
+          onBack={() => {}}
+          createCommandId={() => 'change-' + ++command}
+        />,
+      ),
+    );
+    await select(fixture.host, 'A2');
+    await edit(fixture.host, '首笔');
+    await select(fixture.host, 'B2');
+    await edit(fixture.host, '修改左侧');
+    await select(fixture.host, 'B3');
+    await edit(fixture.host, '修改下方');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.operation.kind).toBe('replaceSheets');
+    await act(async () => acknowledge());
+    expect(updates).toHaveLength(2);
+    expect(updates[1]?.expectedRevision).toBe(1n);
+    expect(updates[1]?.operation).toEqual({
+      kind: 'setCells',
+      sheetId,
+      cells: [
+        { rowId: 'r1', columnId: 'c2', value: '修改左侧' },
+        { rowId: 'r2', columnId: 'c2', value: '修改下方' },
+      ],
+    });
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test('版本冲突保留当前输入，用户主动读取最新版本后才能继续编辑', async () => {
   const fixture = createControlFixture();
   const initial = workbook(1, 1);

@@ -39,6 +39,7 @@ export interface CatalogDirectory {
 }
 
 const pageSize = 60;
+const refreshPageSize = 100;
 const searchDelayMs = 180;
 
 type ReadMode = 'replace' | 'append' | 'refresh';
@@ -147,7 +148,8 @@ async function readVisiblePages(
   count: number,
   signal: AbortSignal,
 ): Promise<CatalogWorkPage> {
-  const first = await readWorkPage(input, signal);
+  const size = Math.min(refreshPageSize, Math.max(count, input.pageSize));
+  const first = await readWorkPage({ ...input, pageSize: size }, signal);
   let { nextCursor } = first;
   let loaded = first.items.length;
   let works: Map<string, CatalogWorkItem> | undefined;
@@ -160,7 +162,7 @@ async function readVisiblePages(
 
     cursors.add(nextCursor);
     const page = await readWorkPage(
-      { ...input, pageSize: Math.min(pageSize, count - loaded), cursor: nextCursor },
+      { ...input, pageSize: Math.min(refreshPageSize, count - loaded), cursor: nextCursor },
       signal,
     );
     works = addWorks(works ?? indexWorks(first.items), page.items);

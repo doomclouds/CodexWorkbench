@@ -494,6 +494,71 @@ it('navigates the reader from the first search result and exposes the real headi
   expect(document.querySelector('[aria-label="编辑文档"]')).toBeNull();
 });
 
+it('limits quote collection to the selection while preserving nested block order', () => {
+  const onAnnotate = vi.fn();
+  const paragraph = (id: string, content: string) => ({
+    id,
+    type: 'paragraph' as const,
+    props: {},
+    content,
+  });
+  const value: DocumentValue = {
+    ...initial,
+    document: {
+      ...initial.document,
+      blocks: [
+        ...initial.document.blocks,
+        ...Array.from({ length: 100 }, (_, index) => paragraph('above-' + index, '前文')),
+        {
+          ...paragraph('outer', '外层'),
+          children: [
+            paragraph('nested', '嵌套段落'),
+            paragraph('blank', '   '),
+            paragraph('tail', '引用结束'),
+          ],
+        },
+        paragraph('below', '后文'),
+      ],
+    },
+  };
+  render({ value, onAnnotate });
+  positionDocumentBlocks();
+  const outer = query('[data-document-read-block="outer"]');
+  const nested = query('[data-document-read-block="nested"] p');
+  const tail = query('[data-document-read-block="tail"] p');
+  const range = document.createRange();
+  const capture = () => {
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    act(() => {
+      nested.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    });
+    click('标注所选段落');
+  };
+  const intersects = vi.spyOn(Range.prototype, 'intersectsNode');
+  range.setStart(nested.childNodes.item(0), 1);
+  range.setEnd(nested.childNodes.item(0), 3);
+  capture();
+  expect(onAnnotate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ blockIds: ['nested'], quote: '套段', version: value.version }),
+  );
+  expect(intersects.mock.calls.length).toBeLessThan(4);
+
+  range.setStart(outer, 1);
+  range.setEnd(tail.childNodes.item(0), 2);
+  capture();
+  expect(onAnnotate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ blockIds: ['nested', 'tail'], quote: '嵌套段落   引用' }),
+  );
+  range.setStart(outer, 0);
+  range.setEnd(outer, 2);
+  capture();
+  expect(onAnnotate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ blockIds: ['outer', 'nested'], quote: '外层嵌套段落' }),
+  );
+});
+
 it.each([{ ctrlKey: true }, { metaKey: true }])(
   'scopes reader select all and annotation to this document',
   (modifiers) => {
@@ -1267,6 +1332,85 @@ it('opens the registered document through the whiteboard presentation action', a
   expect(document.querySelector('dialog')).toBeNull();
   expect(readRegion(fixture.host).textContent).toContain(first);
   expect(request).not.toHaveBeenCalled();
+});
+
+it('tracks the live reading layout, hidden outline and subpixel bottom without scanning all headings', () => {
+  const heading = (index: number) => ({
+    id: 'section-' + index,
+    type: 'heading' as const,
+    props: { level: 2 },
+    content: '章节 ' + index,
+  });
+  const value: DocumentValue = {
+    ...initial,
+    document: {
+      ...initial.document,
+      blocks: [
+        { ...heading(0), children: [heading(1)] },
+        ...Array.from({ length: 62 }, (_, index) => heading(index + 2)),
+      ],
+    },
+  };
+  render({ value, focusedReading: true });
+  const reading = readRegion();
+  vi.spyOn(reading, 'scrollHeight', 'get').mockReturnValue(1600);
+  vi.spyOn(reading, 'clientHeight', 'get').mockReturnValue(400);
+  let imageGrowth = 0;
+  let measured = 0;
+  reading.querySelectorAll('h2').forEach((node, index) => {
+    vi.spyOn(node, 'getBoundingClientRect').mockImplementation(() => {
+      measured++;
+      const top = index * 20 + imageGrowth - reading.scrollTop;
+      return new DOMRect(0, top, 100, 20);
+    });
+  });
+  const scroll = (top: number) =>
+    act(() => {
+      reading.scrollTop = top;
+      reading.dispatchEvent(new Event('scroll'));
+    });
+  const current = () => query('nav button[aria-current="location"]').textContent;
+  scroll(1000);
+  click('切换文档目录');
+  expect(current()).toBe('章节 50');
+  expect(measured).toBeLessThanOrEqual(7);
+  imageGrowth = 200;
+  scroll(1001);
+  expect(current()).toBe('章节 40');
+  scroll(219);
+  expect(current()).toBe('章节 1');
+  scroll(1198.9);
+  expect(current()).toBe('章节 49');
+  scroll(1199);
+  expect(current()).toBe('章节 63');
+  expect(document.querySelectorAll('nav button[aria-current]')).toHaveLength(1);
+  render({ value: { ...initial, version: initial.version + 1 }, focusedReading: true });
+  scroll(40);
+  expect(current()).toBe(first);
+});
+
+it('skips unaddressable headings when tracking the first and last readable chapters', () => {
+  const value: DocumentValue = {
+    ...initial,
+    document: {
+      ...initial.document,
+      blocks: [
+        { id: 'alpha', type: 'heading', props: {}, content: first },
+        { id: 'beta', type: 'heading', props: {}, content: second },
+        { id: '', type: 'heading', props: {}, content: '无定位' },
+      ],
+    },
+  };
+  render({ value, focusedReading: true });
+  click('切换文档目录');
+  const region = readRegion();
+  vi.spyOn(region, 'scrollHeight', 'get').mockReturnValue(900);
+  vi.spyOn(region, 'clientHeight', 'get').mockReturnValue(400);
+  act(() => {
+    region.scrollTop = 500;
+    region.dispatchEvent(new Event('scroll'));
+  });
+  expect(query('nav button[aria-current="location"]').textContent).toBe(second);
 });
 
 it('uses one title and a keyboard-accessible outline in focused reading', () => {

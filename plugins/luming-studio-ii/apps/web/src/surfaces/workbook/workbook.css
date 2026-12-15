@@ -1,5 +1,6 @@
 .workbook-surface {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   block-size: 100%;
   min-block-size: 0;

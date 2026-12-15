@@ -208,10 +208,13 @@ function editAccess(
     extension?.capabilities.managesAnnotationEditing === true;
   const scoped = extension?.capabilities.editOnlyWhenSelected;
   const canEdit = editable && (!scoped || active);
+  const onObjectIntent =
+    extension && access.canWriteObject(extension.kind) ? access.onObjectIntent : undefined;
 
   return {
     canMoveVideo: editable && selected && extension?.kind === 'video',
-    canEditContent: Boolean(extension?.View && (canEdit || annotation)),
+    canEditContent: Boolean(onObjectIntent && extension?.View && (canEdit || annotation)),
+    onObjectIntent,
   };
 }
 
@@ -484,6 +487,19 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
     };
   }
 
+  function selectionForView(id: string, extension?: CanvasObjectExtension) {
+    if (!selectedIds.has(id)) {
+      return false;
+    }
+
+    return (
+      single ||
+      extension?.capabilities.rendersMultiSelection !== false ||
+      activeZoomIds.has(id) ||
+      editId === id
+    );
+  }
+
   const renderObject = ({ object, geometry, connectorRoute }: ProjectedCanvasObject) => {
     const { id, kind, locked } = object;
     const extension = registry.get(kind);
@@ -491,10 +507,10 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
     const presentation = objectPresentation(id);
     const expanded = id === props.expandedObjectId;
     const focused = id === props.focusObjectId;
-    const selected = selectedIds.has(id);
+    const selected = selectionForView(id, extension);
     const singleSelected = single && selected;
     const activeLabel = [selected, expanded, focused, activeZoomIds.has(id)].some(Boolean);
-    const { canMoveVideo, canEditContent } = editAccess(
+    const { canMoveVideo, canEditContent, onObjectIntent } = editAccess(
       extension,
       activeLabel,
       selected,
@@ -538,7 +554,7 @@ export const CanvasObjects = memo((props: CanvasObjectsProps) => {
         annotationActive={annotationActive}
         onAnnotateContent={viewing && !focused ? undefined : onAnnotateContent}
         contentTracking={contentTracking.get(id)}
-        onObjectIntent={props.canWriteObject(kind) ? props.onObjectIntent : undefined}
+        onObjectIntent={onObjectIntent}
         onOpenPresentation={props.onOpenPresentation}
         onClosePresentation={expanded || focused ? props.onClosePresentation : undefined}
         onObjectRetentionChange={props.onObjectRetentionChange}

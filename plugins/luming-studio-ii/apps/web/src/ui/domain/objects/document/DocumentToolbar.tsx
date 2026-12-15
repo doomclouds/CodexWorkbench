@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { Button, Select, StatusText, Toolbar } from '../../../base/index.js';
 import type { DocumentActivity, DocumentExportFormat, DocumentObjectProps } from './contracts.js';
@@ -396,16 +396,14 @@ function outlineOptions(headings: ReturnType<typeof useDocumentViewport>['headin
   ];
 }
 
-export function DocumentOutlineSelect({ viewport }: Pick<DocumentReaderToolsProps, 'viewport'>) {
-  return (
-    <Select
-      label="跳转文档标题"
-      value=""
-      options={outlineOptions(viewport.headings)}
-      onValueChange={viewport.reveal}
-    />
-  );
-}
+export type DocumentOutlineProps = Pick<
+  DocumentReaderToolsProps['viewport'],
+  'headings' | 'reveal'
+>;
+
+export const DocumentOutlineSelect = memo(({ headings, reveal }: DocumentOutlineProps) => (
+  <Select label="跳转文档标题" value="" options={outlineOptions(headings)} onValueChange={reveal} />
+));
 
 function DocumentSearchIcon() {
   return (
@@ -479,7 +477,9 @@ export function DocumentReaderTools({ viewport, showOutline = true }: DocumentRe
           onActivate={() => handleFind('')}
         />
       )}
-      {showOutline && headings.length > 0 && <DocumentOutlineSelect viewport={viewport} />}
+      {showOutline && headings.length > 0 && (
+        <DocumentOutlineSelect headings={headings} reveal={reveal} />
+      )}
     </div>
   );
 }

@@ -1658,11 +1658,11 @@ function createArchiveImportApplication(port, dependencies) {
     getReceipt(actorId, commandId) {
       return port.getReceipt(actorId, requireCommandId(commandId));
     },
-    getAsset(actorId, boardId, assetId, allowTrashedOwner = false) {
+    getAsset(actorId, boardId, assetId, allowTrashedOwner = false, range) {
       if (!isArchiveIdentifier(boardId) || !isArchiveIdentifier(assetId)) {
         throw new ArchiveRequestError("Invalid imported asset identifier.");
       }
-      return port.getAsset(actorId, boardId, assetId, allowTrashedOwner);
+      return port.getAsset(actorId, boardId, assetId, allowTrashedOwner, range);
     },
     listBoardAssets(actorId, boardId, cursor = "", limit = 50) {
       requireAssetId(boardId);

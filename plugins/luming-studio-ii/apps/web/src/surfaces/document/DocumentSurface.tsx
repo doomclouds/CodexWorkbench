@@ -17,7 +17,7 @@ import {
   WorkHeaderNotice,
   WorkHistory,
 } from '../../ui/base/index.js';
-import { DocumentBlockView, TaskChoices } from './DocumentBlocks.js';
+import { DocumentBlockView, DocumentBody } from './DocumentBlocks.js';
 import {
   pickDocumentRange,
   useDocumentContext,
@@ -486,7 +486,7 @@ function DocumentSession({
                 }
               />
             )}
-            <TaskChoices value={blocks}>{renderBlocks()}</TaskChoices>
+            <DocumentBody blocks={blocks}>{renderBlocks()}</DocumentBody>
           </article>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { memo, useId, useRef, type ReactNode } from 'react';
 import {
   BriefcaseBusiness,
   ChevronDown,
@@ -148,14 +148,20 @@ function unlistedProject(
   return found ? undefined : project;
 }
 
+const ChildFolder = memo(
+  ({ tree, label, ...folder }: CatalogFolder & { tree: FolderTreeProps; label: string }) => (
+    <FolderBranch folder={folder} tree={tree} label={label} />
+  ),
+);
+
 function FolderBranch({
   folder,
   tree,
-  ambiguousNames,
+  label,
 }: {
   readonly folder?: CatalogFolder;
   readonly tree: FolderTreeProps;
-  readonly ambiguousNames?: ReadonlySet<string>;
+  readonly label?: string;
 }) {
   const { library, navigation } = tree;
   const folderId = folder?.folderId;
@@ -169,9 +175,8 @@ function FolderBranch({
   const empty = page && !fallback && items.length === 0 && page.nextOffset === undefined;
 
   function renderDirectory() {
-    const displayName = folder && projectDisplayName(folder.name, folder.projectId, ambiguousNames);
     const { navigation, actions, blocked, drag } = tree;
-    const name = displayName ?? workbenchLibraryName;
+    const name = label ?? workbenchLibraryName;
     const selected = navigation.selectedFolderId === folderId;
     const target = drag.target !== undefined && drag.target.folderId === folderId;
     const isProject = isProjectFolder(folder);
@@ -251,24 +256,22 @@ function FolderBranch({
       {expanded && (
         <div id={childrenId} className="studio-workbench-directory-children">
           {fallback && (
-            <FolderBranch
-              folder={{
-                folderId: fallback.projectId,
-                name: fallback.name,
-                projectId: fallback.projectId,
-              }}
+            <ChildFolder
+              folderId={fallback.projectId}
+              name={fallback.name}
+              projectId={fallback.projectId}
               tree={tree}
-              ambiguousNames={names}
+              label={projectDisplayName(fallback.name, fallback.projectId, names)}
             />
           )}
           {page?.items.map((item) => {
             if (item.kind === 'folder') {
               return (
-                <FolderBranch
+                <ChildFolder
                   key={item.folder.folderId}
-                  folder={item.folder}
+                  {...item.folder}
                   tree={tree}
-                  ambiguousNames={names}
+                  label={projectDisplayName(item.folder.name, item.folder.projectId, names)}
                 />
               );
             }

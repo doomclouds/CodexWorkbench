@@ -1,6 +1,7 @@
 import type { BoardChanges, BoardObject, Geometry } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
 import { suggestionWrittenIds } from './board-suggestion-plans.js';
+import { changesObjectData } from './board-suggestion-overlay.js';
 import { byObjectId, objectIds } from './object-index.js';
 
 export type AgentWriteBounds = Omit<Geometry, 'rotation'>;
@@ -173,6 +174,7 @@ function ownsChangedReferences(
   before: BoardObject | undefined,
   after: BoardObject,
   changed: ReadonlyMap<string, BoardObject>,
+  verifiedGroups: Set<string>,
 ): boolean {
   const { parentId, groupId } = after;
   if (parentId && before?.parentId !== parentId) {
@@ -182,13 +184,17 @@ function ownsChangedReferences(
     }
   }
 
-  return (
-    !groupId ||
-    before?.groupId === groupId ||
-    reader
-      .listGroupObjects(boardId, [groupId])
-      .every((object) => ownsObject(scope, changed.get(object.objectId) ?? object))
-  );
+  if (!groupId || before?.groupId === groupId || verifiedGroups.has(groupId)) {
+    return true;
+  }
+
+  const members = reader.listGroupObjects(boardId, [groupId]);
+  if (!members.every((object) => ownsObject(scope, changed.get(object.objectId) ?? object))) {
+    return false;
+  }
+
+  verifiedGroups.add(groupId);
+  return true;
 }
 
 export function agentOwnsChanges(
@@ -199,6 +205,18 @@ export function agentOwnsChanges(
 ): boolean {
   if (changes.customColors || changes.assets?.length) {
     return false;
+  }
+
+  const { order } = changes;
+  if (order && !changesObjectData(changes)) {
+    const placed = new Set(changes.layerPlacement?.objectIds);
+    const scene = reader.listObjects(boardId);
+    const authorized = scene.every((object, index) => {
+      const moved = placed.delete(object.objectId) || order[index] !== object.objectId;
+      return !moved || ownsObject(scope, object);
+    });
+
+    return authorized && !placed.size;
   }
 
   const affected = [
@@ -219,6 +237,7 @@ export function agentOwnsChanges(
     return false;
   }
 
+  const verifiedGroups = new Set<string>();
   return affected.every((id) => {
     const before = current.get(id);
     const after = changed.get(id);
@@ -229,6 +248,9 @@ export function agentOwnsChanges(
       return false;
     }
 
-    return !after || ownsChangedReferences(reader, boardId, scope, before, after, changed);
+    return (
+      !after ||
+      ownsChangedReferences(reader, boardId, scope, before, after, changed, verifiedGroups)
+    );
   });
 }

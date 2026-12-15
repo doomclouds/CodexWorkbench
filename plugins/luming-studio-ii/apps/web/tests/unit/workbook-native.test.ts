@@ -164,6 +164,80 @@ test('preserves styled blanks, formula order and sparse values across both edito
   expect(save(sheet)?.rows).toEqual(snapshot.rows);
 });
 
+test('reuses only immutable ordinary rows while rereading changed cells and nested formatting', () => {
+  const stable = [Object.freeze({ v: '保持', bl: 1 })];
+  const value = { v: '旧值' };
+  const mutable = [value];
+  const format = { t: 'n', fa: '0.0' };
+  const formatted = [Object.freeze({ v: 7, ct: format })];
+  const run = { v: '换行前' };
+  const inline = [Object.freeze({ ct: Object.freeze({ t: 'inlineStr', fa: '@', s: [run] }) })];
+  for (const row of [stable, mutable, formatted, inline]) {
+    Object.freeze(row);
+  }
+  const sheet = {
+    id: 'edited',
+    name: '值与格式',
+    data: [[{ v: '名称' }], stable, mutable, formatted, inline],
+    config: { columnlen: { 0: 100 } },
+  };
+  let id = 0;
+  const createId = () => 'id' + ++id;
+  const first = replaceFromNativeWorkbook([], [sheet], createId).sheets[0]!;
+  value.v = '新值';
+  format.fa = '0.00';
+  run.v = '换行后\n下一行';
+  sheet.config.columnlen[0] = 230;
+  const second = replaceFromNativeWorkbook([first], [sheet], createId).sheets[0]!;
+  expect(second.rows[0]?.values).toBe(first.rows[0]?.values);
+  expect(second.rows.map(({ values }) => values[0])).toEqual(['保持', '新值', 7, '换行后\n下一行']);
+  expect(JSON.parse(second.nativeJson!)).toMatchObject({
+    config: { columnlen: { 0: 230 } },
+    celldata: [
+      { r: 1, c: 0, v: { bl: 1 } },
+      { r: 3, c: 0, v: { ct: { fa: '0.00' } } },
+      { r: 4, c: 0, v: { ct: { t: 'inlineStr' } } },
+    ],
+  });
+  expect(first.rows[1]?.values).toEqual(['旧值']);
+  expect(first.nativeJson).toContain('"fa":"0.0"');
+});
+
+test('recomputes positions when frozen rows move, disappear, return or enter another sheet', () => {
+  const title = [{ v: '名称' }];
+  const first = [Object.freeze({ v: '甲', bl: 1 })];
+  const second = [Object.freeze({ v: '乙', it: 1 })];
+  Object.freeze(first);
+  Object.freeze(second);
+  const original = { id: 'order', name: '顺序', data: [title, first, second] };
+  let id = 0;
+  const createId = () => 'id' + ++id;
+  const [before] = replaceFromNativeWorkbook([], [original], createId).sheets;
+  const [moved] = replaceFromNativeWorkbook(
+    [before!],
+    [{ ...original, data: [title, second, first] }],
+    createId,
+  ).sheets;
+  expect(moved?.rows.map(({ values }) => values[0])).toEqual(['乙', '甲']);
+  expect(JSON.parse(moved!.nativeJson!).celldata).toEqual([
+    { r: 1, c: 0, v: { it: 1 } },
+    { r: 2, c: 0, v: { bl: 1 } },
+  ]);
+  const deleted = replaceFromNativeWorkbook(
+    [moved!],
+    [{ ...original, data: [title, first] }],
+    createId,
+  ).sheets[0]!;
+  expect(deleted.rows[1]?.values).toEqual([]);
+  expect(JSON.parse(deleted.nativeJson!).celldata).toHaveLength(1);
+  const restored = replaceFromNativeWorkbook([deleted], [original], createId).sheets[0]!;
+  expect(restored).toEqual(before);
+  const another = replaceFromNativeWorkbook([restored], [{ ...original, id: 'other' }], createId)
+    .sheets[0]!;
+  expect(another.rows[0]?.rowId).not.toBe(restored.rows[0]?.rowId);
+  expect(another.rows[0]?.values).not.toBe(restored.rows[0]?.values);
+});
+
 test('restores native numeric strings as numbers without changing explicit text or leading zeroes', () => {
   const [sheet] = replaceFromNativeWorkbook(
     [],

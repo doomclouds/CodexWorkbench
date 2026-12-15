@@ -4,19 +4,112 @@ import { replaceFromNativeWorkbook } from '../../data/workbooks/editor.js';
 import type {
   UpdateWorkbookOperation,
   Workbook,
+  WorkbookCell,
   WorkbookChart,
   WorkbookService,
   WorkbookSheetSnapshot,
 } from '../../data/workbooks/index.js';
 
 type Replace = Extract<UpdateWorkbookOperation, { kind: 'replaceSheets' }>;
+type CellUpdate = Extract<UpdateWorkbookOperation, { kind: 'setCells' }>;
+
+const maximumCellUpdates = 1000;
+
 type Charts = Readonly<Record<string, readonly WorkbookChart[]>>;
-type Pending = {
-  readonly operation: Replace;
+interface SaveContent {
+  readonly operation: Replace | CellUpdate;
+  readonly sheets: Replace['sheets'];
+}
+interface Pending extends SaveContent {
   readonly commandId: string;
   readonly baseline: bigint;
-};
+}
 export type SaveError = { readonly message: string; readonly conflict: boolean };
+
+function sameLayout(before: WorkbookSheetSnapshot, after: WorkbookSheetSnapshot) {
+  return (
+    before.sheetId === after.sheetId &&
+    before.name === after.name &&
+    before.rows.length === after.rows.length &&
+    before.nativeJson === after.nativeJson &&
+    JSON.stringify(before.columns) === JSON.stringify(after.columns) &&
+    JSON.stringify(before.charts) === JSON.stringify(after.charts)
+  );
+}
+
+function isFormula(value: WorkbookCell) {
+  return value !== null && typeof value === 'object';
+}
+
+function sameFormula(prior: WorkbookCell, value: WorkbookCell) {
+  return (
+    isFormula(prior) &&
+    isFormula(value) &&
+    prior.formula === value.formula &&
+    prior.value === value.value
+  );
+}
+
+function changedValues(before: WorkbookSheetSnapshot, after: WorkbookSheetSnapshot) {
+  const cells: CellUpdate['cells'][number][] = [];
+  let hasFormula = false;
+  for (const [rowIndex, { rowId, values }] of after.rows.entries()) {
+    const previous = before.rows[rowIndex]!;
+    if (rowId !== previous.rowId || values.length !== previous.values.length) {
+      return;
+    }
+
+    for (let column = 0; column < values.length; column += 1) {
+      const prior = previous.values[column] ?? null;
+      const value = values[column] ?? null;
+      if (prior === value && !isFormula(value)) {
+        continue;
+      }
+
+      if (sameFormula(prior, value)) {
+        hasFormula = true;
+        continue;
+      }
+
+      if (isFormula(prior) || isFormula(value) || cells.length === maximumCellUpdates) {
+        return;
+      }
+
+      cells.push({ rowId, columnId: after.columns[column]!.columnId, value });
+    }
+  }
+  return { cells, hasFormula };
+}
+
+function saveOperation(
+  previous: Replace['sheets'] | undefined,
+  replacement: Replace,
+): Replace | CellUpdate | undefined {
+  if (previous?.length !== replacement.sheets.length) {
+    return replacement;
+  }
+
+  let update: CellUpdate | undefined;
+  let hasFormula = false;
+  for (const [index, sheet] of replacement.sheets.entries()) {
+    const prior = previous[index]!;
+    if (!sameLayout(prior, sheet)) {
+      return replacement;
+    }
+
+    const changes = changedValues(prior, sheet);
+    if (!changes || (changes.cells.length && update)) {
+      return replacement;
+    }
+
+    hasFormula ||= changes.hasFormula;
+    if (changes.cells.length) {
+      update = { kind: 'setCells', sheetId: sheet.sheetId, cells: changes.cells };
+    }
+  }
+
+  return update && hasFormula ? replacement : update;
+}
 
 export function isWorkbookConflict(error: unknown) {
   return (
@@ -55,12 +148,11 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
   const [{ book: saved, source: savedSource }, setSaved] = useState({ book: initial, source });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError>();
-  const revision = useRef(initial.revision);
-  const snapshot = useRef(source);
-  const latest = useRef<Replace | undefined>(undefined);
+  const confirmed = useRef(initial);
+  const snapshot = useRef<Replace['sheets'] | undefined>(undefined);
+  const latest = useRef<SaveContent | undefined>(undefined);
   const pending = useRef<Pending | undefined>(undefined);
   const blocked = useRef(false);
-  const fingerprint = useRef('');
   const active = useRef<AbortController | undefined>(undefined);
 
   useEffect(() => () => active.current?.abort(), []);
@@ -99,6 +191,7 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
           expectedRevision: next.baseline,
           commandId: next.commandId,
           operation: next.operation,
+          reusePresentationFrom: next.operation.kind === 'setCells' ? confirmed.current : undefined,
         },
         signal,
       );
@@ -107,9 +200,9 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
         return;
       }
 
-      revision.current = result.revision;
+      confirmed.current = result;
       pending.current = undefined;
-      const persisted = next.operation.sheets;
+      const persisted = next.sheets;
       setSaved((current) => ({
         book: mergeSnapshot(current.book, result, result),
         source: persisted,
@@ -119,28 +212,36 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
   }
 
   function takeLatest(): Pending | undefined {
-    const operation = latest.current;
-    if (!operation) {
+    const content = latest.current;
+    if (!content) {
       return;
     }
 
     latest.current = undefined;
-    const write = { operation, commandId: createId(), baseline: revision.current };
+    const write = { ...content, commandId: createId(), baseline: confirmed.current.revision };
     pending.current = write;
     return write;
   }
 
   function queueSheets(sheets: Sheet[], charts: Charts) {
     try {
-      const operation = replaceFromNativeWorkbook(snapshot.current, sheets, createId, charts);
-      const encoded = JSON.stringify(operation);
-      if (encoded === fingerprint.current) {
+      const replacement = replaceFromNativeWorkbook(
+        snapshot.current ?? source,
+        sheets,
+        createId,
+        charts,
+      );
+      const change = saveOperation(snapshot.current, replacement);
+      if (!change) {
         return;
       }
 
-      fingerprint.current = encoded;
-      snapshot.current = operation.sheets;
-      latest.current = operation;
+      const operation =
+        latest.current && pending.current
+          ? (saveOperation(pending.current.sheets, replacement) ?? replacement)
+          : change;
+      snapshot.current = replacement.sheets;
+      latest.current = { operation, sheets: replacement.sheets };
       if (!pending.current) {
         void flush().catch((cause: unknown) => setError(saveError(cause)));
       }

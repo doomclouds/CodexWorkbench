@@ -229,6 +229,7 @@ export const todoExtension: CanvasObjectExtension = {
     rotate: false,
     connect: true,
     content: 'native',
+    rendersMultiSelection: false,
     managesAnnotationEditing: true,
   },
   View: TodoPlacementView,

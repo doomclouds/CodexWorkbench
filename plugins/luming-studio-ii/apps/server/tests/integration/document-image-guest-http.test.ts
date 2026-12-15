@@ -123,7 +123,15 @@ test('permits document asset uploads only for guests with edit access to that bo
     new Uint8Array(await allowed.arrayBuffer()),
   );
   expect(result.receipt?.outcome).toMatchObject({ case: 'applied', value: { boardRevision: 1n } });
+  assert.ok(result.assetUrl);
   expect(result.assetUrl).toContain('/studio-archive-assets/' + boardId + '/');
+
+  const asset = await fetch(new URL(result.assetUrl, server.guest('lan')), {
+    headers: { cookie: viewer, 'x-studio-asset-range': 'bytes=0-9' },
+  });
+  expect(asset.status).toBe(200);
+  expect(asset.headers.has('content-range')).toBe(false);
+  expect(new Uint8Array(await asset.arrayBuffer())).toEqual(pngImage);
 
   const readOnly = await guest(uploadBoardDocumentImage, command, viewer);
   const differentBoard = await guest(

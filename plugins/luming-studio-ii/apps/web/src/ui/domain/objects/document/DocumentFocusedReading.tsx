@@ -1,8 +1,13 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Button } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
-import { documentIcons, DocumentOutlineSelect, DocumentReaderTools } from './DocumentToolbar.js';
+import {
+  documentIcons,
+  DocumentOutlineSelect,
+  DocumentReaderTools,
+  type DocumentOutlineProps,
+} from './DocumentToolbar.js';
 import { DocumentViewportHeading } from './document-presentation.js';
 import { blockText, untitledDocument } from './model.js';
 import type { useDocumentViewport } from './useDocumentViewport.js';
@@ -28,6 +33,19 @@ function headingPadding(block: DocumentBlock) {
   return 10 + Math.min(6, Math.max(1, depth)) * 8;
 }
 
+const OutlineButtons = memo(({ headings, reveal }: DocumentOutlineProps) =>
+  headings.map((block) => (
+    <button
+      key={block.id}
+      type="button"
+      style={{ paddingInlineStart: headingPadding(block) }}
+      onClick={() => reveal(block.id)}
+    >
+      {blockText(block) || untitledDocument}
+    </button>
+  )),
+);
+
 function DocumentFocusedReading({
   onBack,
   closingDisabled,
@@ -39,7 +57,8 @@ function DocumentFocusedReading({
 }: DocumentReadingLayoutProps) {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const outlineButton = useRef<HTMLButtonElement>(null);
-  const hasHeadings = viewport.headings.length > 0;
+  const { headings, attachOutline, reveal } = viewport;
+  const hasHeadings = headings.length > 0;
   const showOutline = hasHeadings && outlineOpen;
 
   function handleOutlineKey(event: KeyboardEvent<HTMLElement>) {
@@ -93,28 +112,19 @@ function DocumentFocusedReading({
       </header>
       {showOutline && (
         <div className="studio-document-focused-mobile-outline">
-          <DocumentOutlineSelect viewport={viewport} />
+          <DocumentOutlineSelect headings={headings} reveal={reveal} />
         </div>
       )}
       <div className="studio-document-body">
         {showOutline && (
           <nav
+            ref={attachOutline}
             className="studio-document-focused-outline"
             aria-label="文档目录"
             onKeyDown={handleOutlineKey}
           >
             <strong>目录</strong>
-            {viewport.headings.map((block) => (
-              <button
-                key={block.id}
-                type="button"
-                aria-current={viewport.currentHeadingId === block.id ? 'location' : undefined}
-                style={{ paddingInlineStart: headingPadding(block) }}
-                onClick={() => viewport.reveal(block.id)}
-              >
-                {blockText(block) || untitledDocument}
-              </button>
-            ))}
+            <OutlineButtons headings={headings} reveal={reveal} />
           </nav>
         )}
         {children}

@@ -203,6 +203,29 @@ test('keeps project labels and tags with the correct work across global and scop
   expect(scoped.items).toEqual([...first.items, ...third.items]);
 });
 
+test('searches only selected work kinds without changing literal or Unicode case matching', async () => {
+  const title = '验收-12.3_甲 ÉCLAIR';
+  const board = await addBoard(title);
+  const page = await addPage(title);
+  await addPage(title, outsider);
+  await addPage('验收-12.3乙甲');
+  for (const query of ['验收-12.3_甲', '甲 éclair']) {
+    const read = (kind: CatalogWorkKind) =>
+      callWhiteboard(server.address, owner, listWorks, {
+        query,
+        pageSize: 10,
+        kinds: [kind],
+      });
+    expect((await read(CatalogWorkKind.HTML_PAGE)).items).toMatchObject([
+      { item: { case: 'htmlPage', value: { pageId: page.pageId } } },
+    ]);
+    expect((await read(CatalogWorkKind.WHITEBOARD)).items).toMatchObject([
+      { item: { case: 'board', value: { boardId: board.boardId } } },
+    ]);
+    expect((await read(CatalogWorkKind.WORKBOOK)).items).toEqual([]);
+  }
+});
+
 test('shares search, pins and owner trash across work kinds with scoped cursors', async () => {
   const board = await addBoard('Éclair');
   const before = await callWhiteboard(server.address, owner, listWorks, { pageSize: 20 });

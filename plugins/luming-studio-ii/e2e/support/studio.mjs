@@ -95,6 +95,7 @@ export {
   readWorkbookChartLayout,
   readSelectedCellWidth,
   readWorkbookChartPaths,
+  readWorkbookStatisticLayout,
   readWorkbookViewport,
   restWorkbookPointer,
   sampleWorkbookDropdownGlyph,

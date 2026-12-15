@@ -17,6 +17,13 @@ interface SuggestionOverlay {
 
 type ObjectFilter = (object: BoardObject) => boolean;
 
+export function changesObjectData(changes: BoardChanges) {
+  const geometry = changes.objects ?? changes.removedObjectIds;
+  const content = changes.payloads ?? changes.removedPayloadObjectIds;
+
+  return Boolean(geometry || content);
+}
+
 export function clockOf(physical: bigint, alias?: BoardSuggestionClock): bigint {
   return alias?.physical === physical ? alias.logical : physical;
 }
@@ -33,9 +40,17 @@ export function createSuggestionOverlay(
   let order: readonly string[] | undefined;
   let placement: BoardChanges['layerPlacement'];
   let structuralEdits = 0;
+  let baseScene: readonly BoardObject[] | undefined;
+  let scene: readonly BoardObject[] | undefined;
+  let positions: ReadonlyMap<string, number> | undefined;
+  let reordered: ReadonlyMap<string, BoardObject> | undefined;
 
   function overlayMetadata(next: BoardObject, original: BoardObject | undefined): BoardObject {
     if (pinClocks && original) {
+      if (original === next) {
+        return original;
+      }
+
       return {
         ...next,
         geometryVersion: original.geometryVersion,
@@ -60,11 +75,12 @@ export function createSuggestionOverlay(
   }
 
   function orderObjects(result: BoardObject[]): BoardObject[] {
-    if (!order) {
+    if (!order || result.length < 2) {
       return result;
     }
 
-    const ranks = new Map(order.map((id, index) => [id, index]));
+    positions ??= new Map(order.map((id, index) => [id, index]));
+    const ranks = positions;
 
     return result.sort(
       (left, right) =>
@@ -73,9 +89,54 @@ export function createSuggestionOverlay(
     );
   }
 
+  function projectScene(source: readonly BoardObject[]) {
+    if (!reordered || !order) {
+      return projectedObjects(source);
+    }
+
+    const sorted: BoardObject[] = [];
+    for (const id of order) {
+      const object = reordered.get(id);
+      if (!object) {
+        return projectedObjects(source);
+      }
+
+      sorted.push(object);
+    }
+
+    return sorted;
+  }
+
+  function listObjects(limit?: number) {
+    baseScene ??= base.listObjects(boardId);
+    scene ??= projectScene(baseScene);
+
+    return limit === undefined ? scene : scene.slice(0, limit);
+  }
+
+  function getObjects(current: string, ids: readonly string[]) {
+    if (current !== boardId) {
+      return base.getObjects(current, ids);
+    }
+
+    if (reordered) {
+      const [first] = ids;
+      if (ids.length === 1 && first !== undefined) {
+        const object = reordered.get(first);
+        return object ? [object] : [];
+      }
+      const requested = new Set(ids);
+      if (requested.size === ids.length) {
+        return listObjects().filter((object) => requested.has(object.objectId));
+      }
+    }
+
+    return projectedObjects(base.getObjects(current, ids), undefined, ids);
+  }
+
   function projectedObjects(
     originals: readonly BoardObject[],
-    filter: ObjectFilter,
+    filter?: ObjectFilter,
     include: readonly string[] = Array.from(objects.keys()),
   ): readonly BoardObject[] {
     const result: BoardObject[] = [];
@@ -85,16 +146,21 @@ export function createSuggestionOverlay(
       visited.add(objectId);
       const replacement = objects.get(objectId);
       const next = replacement === undefined ? original : replacement;
-      if (next && filter(next)) {
+      if (next && (!filter || filter(next))) {
         result.push(overlayMetadata(next, original));
       }
     }
     for (const id of include) {
       const next = objects.get(id);
-      if (next && !visited.has(id) && filter(next)) {
-        const original = pinClocks ? base.getObjects(boardId, [id])[0] : undefined;
-        result.push(overlayMetadata(next, original));
+      if (!next || visited.has(id)) {
+        continue;
       }
+      if (filter && !filter(next)) {
+        continue;
+      }
+
+      const original = pinClocks && filter ? base.getObjects(boardId, [id])[0] : undefined;
+      result.push(overlayMetadata(next, original));
     }
 
     return orderObjects(result);
@@ -168,14 +234,9 @@ export function createSuggestionOverlay(
 
   const reader: BoardEditPlanningReader = {
     ...base,
-    getObjects: (current, ids) =>
-      current === boardId
-        ? projectedObjects(base.getObjects(current, ids), () => true, ids)
-        : base.getObjects(current, ids),
+    getObjects,
     listObjects: (current, limit) =>
-      current === boardId
-        ? projectedObjects(base.listObjects(current), () => true).slice(0, limit)
-        : base.listObjects(current, limit),
+      current === boardId ? listObjects(limit) : base.listObjects(current, limit),
     listGroupObjects: (current, ids) =>
       projectRelation(current, ids, 'groupId', base.listGroupObjects(current, ids)),
     listChildObjects: (current, ids) =>
@@ -204,6 +265,13 @@ export function createSuggestionOverlay(
   return {
     reader,
     stage(changes) {
+      if (changesObjectData(changes)) {
+        reordered = undefined;
+      } else if (pinClocks && changes.order && scene) {
+        reordered ??= byObjectId(scene);
+      }
+      scene = undefined;
+      positions = undefined;
       for (const object of changes.objects ?? []) {
         objects.set(object.objectId, object);
       }
@@ -223,7 +291,8 @@ export function createSuggestionOverlay(
         structuralEdits += 1;
       }
       if (order && changes.removedObjectIds?.length) {
-        order = order.filter((id) => !changes.removedObjectIds?.includes(id));
+        const removed = new Set(changes.removedObjectIds);
+        order = order.filter((id) => !removed.has(id));
       }
     },
     changes() {

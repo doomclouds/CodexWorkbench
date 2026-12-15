@@ -64,10 +64,11 @@ function responseError(status: number): BridgeError {
   }
 }
 
-export async function readModelBytes(
+async function consumeModelResponse(
   response: Response,
-  maxBytes = modelResponseBytes,
-): Promise<Uint8Array> {
+  maxBytes: number,
+  accept: (bytes: Uint8Array, offset: number) => void,
+): Promise<number> {
   if (!response.ok) {
     await response.body?.cancel();
     throw responseError(response.status);
@@ -77,27 +78,55 @@ export async function readModelBytes(
     throw tooLarge('作品数据超过单次读取限制，请缩小范围或分页。');
   }
   if (!response.body) {
-    return new Uint8Array();
+    return 0;
   }
 
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
   let size = 0;
   try {
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      size += part.value.byteLength;
-      if (size > maxBytes) {
+      const end = size + part.value.byteLength;
+      if (end > maxBytes) {
         await reader.cancel();
         throw tooLarge('作品数据超过单次读取限制，请缩小范围或分页。');
       }
 
-      chunks.push(part.value);
+      accept(part.value, size);
+      size = end;
     }
   } finally {
     reader.releaseLock();
   }
 
+  return size;
+}
+
+export async function readModelBytes(
+  response: Response,
+  maxBytes = modelResponseBytes,
+): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  const size = await consumeModelResponse(response, maxBytes, (bytes) => chunks.push(bytes));
+
   return Buffer.concat(chunks, size);
+}
+
+export async function readModelByteRange(
+  response: Response,
+  maxBytes: number,
+  start: number,
+  length: number,
+) {
+  const target = Buffer.alloc(length);
+  const size = await consumeModelResponse(response, maxBytes, (bytes, offset) => {
+    const from = Math.max(start, offset);
+    const to = Math.min(start + length, offset + bytes.length);
+    if (from < to) {
+      target.set(bytes.subarray(from - offset, to - offset), from - start);
+    }
+  });
+
+  return { size, bytes: target.subarray(0, Math.max(0, size - start)) };
 }
 
 export class ModelRequest<Options extends Pick<ModelToolOptions, 'dispatch'> = ModelToolOptions> {

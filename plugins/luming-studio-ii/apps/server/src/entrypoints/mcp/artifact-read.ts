@@ -15,17 +15,18 @@ import {
   readOriginalEdit,
   readPage,
   requireReadBudget,
+  resourcePage,
+  resourcePageBytes,
   rowPage,
-  sourcePage,
   type ReadArguments,
 } from './artifact-read-page.js';
 import { readDiscovery } from './artifact-read-search.js';
-import { ArtifactReadFailure, invalidArgument } from './errors.js';
+import { ArtifactReadFailure, BridgeError, invalidArgument, tooLarge } from './errors.js';
 import { readActivePanelView } from './panel-view.js';
 import {
   type ModelRequest,
   dataTool,
-  readModelBytes,
+  readModelByteRange,
   withAgentRead,
   type ModelToolOptions,
 } from './model-tool.js';
@@ -137,6 +138,97 @@ async function readDiff(data: ArtifactReadData, args: ReadArguments) {
   return rowPage(changes, 'units', base, readPage(args, key, contentBytes));
 }
 
+function invalidAssetRange(cause?: unknown) {
+  return new BridgeError('UNAVAILABLE', '本机服务返回的素材分段与请求不符。', { cause });
+}
+
+function partialAssetSize(headers: Headers, start: number) {
+  const range = headers.get('content-range') ?? '';
+  const match = /^bytes (0|[1-9]\d*)-(0|[1-9]\d*)\/([1-9]\d*)$/u.exec(range);
+  if (!match || Number(match[1]) !== start) {
+    throw invalidAssetRange();
+  }
+
+  const size = Number(match[3]);
+  if (size > maximumAssetBytes) {
+    throw tooLarge('作品数据超过单次读取限制，请缩小范围或分页。');
+  }
+
+  const length = Math.min(resourcePageBytes, size - start);
+  const end = start + length - 1;
+  if (length <= 0 || Number(match[2]) !== end || headers.get('content-length') !== String(length)) {
+    throw invalidAssetRange();
+  }
+
+  const mime = headers.get('content-type')?.toLowerCase() ?? '';
+  if (
+    !/^(?:image|video|audio)\/[a-z0-9.+-]+$/u.test(mime) ||
+    mime === 'image/svg+xml' ||
+    headers.has('content-encoding')
+  ) {
+    throw invalidAssetRange();
+  }
+
+  return { size, length };
+}
+
+async function readFullAsset(response: Response, start: number) {
+  const { headers } = response;
+  const notFull = response.status !== 200 || headers.has('content-range');
+  if (response.ok && notFull) {
+    await response.body?.cancel();
+    throw invalidAssetRange();
+  }
+
+  const data = await readModelByteRange(
+    response,
+    maximumAssetBytes,
+    start,
+    resourcePageBytes,
+  ).catch((error: unknown) => {
+    if (error instanceof BridgeError) {
+      throw error;
+    }
+
+    throw invalidAssetRange(error);
+  });
+  const encoding = headers.get('content-encoding')?.toLowerCase();
+  const declared = headers.get('content-length');
+  const raw = !encoding || encoding === 'identity';
+  const checkLength = raw && declared !== null;
+  if (checkLength && (!/^\d+$/u.test(declared) || Number(declared) !== data.size)) {
+    throw invalidAssetRange();
+  }
+
+  return data;
+}
+
+async function readAssetResponse(response: Response, start: number) {
+  if (response.status !== 206) {
+    return readFullAsset(response, start);
+  }
+
+  let range;
+  try {
+    range = partialAssetSize(response.headers, start);
+  } catch (error) {
+    await response.body?.cancel();
+    throw error;
+  }
+
+  const part = await readModelByteRange(response, range.length, 0, range.length).catch(
+    (error: unknown) => {
+      throw invalidAssetRange(error);
+    },
+  );
+
+  if (part.size !== range.length) {
+    throw invalidAssetRange();
+  }
+
+  return { size: range.size, bytes: part.bytes };
+}
+
 async function readResource(client: ModelRequest, data: ArtifactReadData, args: ReadArguments) {
   const { boardId, assetId } = args;
   if (!assetId || !pathBoard.test(boardId)) {
@@ -146,8 +238,12 @@ async function readResource(client: ModelRequest, data: ArtifactReadData, args: 
   const snapshot = await data.scene(undefined);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const src = '/studio-archive-assets/' + boardId + '/' + assetId;
-  const response = await client.options.dispatch({ route: src, method: 'GET' }, client.signal);
-  const bytes = await readModelBytes(response, maximumAssetBytes);
+  const start = Math.floor(page.position.offset / 4) * 3;
+  const response = await client.options.dispatch(
+    { route: src, method: 'GET', assetRange: { start, length: resourcePageBytes } },
+    client.signal,
+  );
+  const { bytes, size } = await readAssetResponse(response, start);
   client.signal.throwIfAborted();
   const base = {
     boardId,
@@ -155,10 +251,10 @@ async function readResource(client: ModelRequest, data: ArtifactReadData, args: 
     src,
     revision: snapshot.revision.toString(),
     mediaType: response.headers.get('content-type') ?? 'application/octet-stream',
-    byteLength: bytes.byteLength,
+    byteLength: size,
   };
 
-  return sourcePage(Buffer.from(bytes).toString('base64'), 'base64', base, page);
+  return resourcePage(bytes, base, page);
 }
 
 async function readArtifact(

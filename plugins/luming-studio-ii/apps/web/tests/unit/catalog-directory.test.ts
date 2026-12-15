@@ -290,6 +290,51 @@ it('refreshes both loaded pages after loading more interrupts a reload', async (
   }
 });
 
+it('batches a background refresh without changing the next visible page boundary', async () => {
+  const requests: [number, number][] = [];
+  let title = '初版';
+  const directory = createCatalogDirectory({
+    async listBoards({ cursor, pageSize }) {
+      const offset = Number(cursor ?? 0);
+      requests.push([offset, pageSize]);
+      return {
+        boards: Array.from({ length: pageSize }, (_, i) => ({
+          boardId: String(offset + i),
+          title,
+          entryVersion: 1n,
+          pinned: false,
+        })),
+        nextCursor: String(offset + pageSize),
+      };
+    },
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().works).toHaveLength(60));
+    directory.loadMore();
+    await vi.waitFor(() => expect(directory.getSnapshot().works).toHaveLength(120));
+    title = '新版';
+    directory.reload();
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot().works.at(-1)).toMatchObject({ board: { title } }),
+    );
+    expect(directory.getSnapshot().nextCursor).toBe('120');
+    directory.loadMore();
+    await vi.waitFor(() => expect(directory.getSnapshot().works).toHaveLength(180));
+    expect(requests).toEqual([
+      [0, 60],
+      [60, 60],
+      [0, 100],
+      [100, 20],
+      [120, 60],
+    ]);
+  } finally {
+    close();
+  }
+});
+
 it('continues refreshing past a stale duplicate until all visible works are covered', async () => {
   const first = { boardId: 'one', title: '第一份', entryVersion: 1n, pinned: false };
   const last = { ...first, boardId: 'two', title: '第二份' };

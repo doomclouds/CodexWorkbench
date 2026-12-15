@@ -1,3 +1,4 @@
+import type { DocumentContent } from '@codexworkbench/luming-studio-ii-contracts/documents/model';
 import type {
   DocumentChange,
   DocumentEntry,
@@ -12,16 +13,18 @@ interface DocumentCommand {
   readonly at: bigint;
 }
 
-export interface CreateDocument extends DocumentCommand, DocumentPlacement {
+interface DocumentContentCommand extends DocumentCommand {
   readonly documentId: string;
-  readonly title: string;
+  readonly content: DocumentContent;
   readonly blocksJson: string;
 }
 
-export interface WriteDocument extends DocumentCommand {
-  readonly documentId: string;
+export interface CreateDocument extends DocumentContentCommand, DocumentPlacement {
+  readonly title: string;
+}
+
+export interface WriteDocument extends DocumentContentCommand {
   readonly expectedRevision: bigint;
-  readonly blocksJson: string;
 }
 
 export interface ManageDocument extends DocumentCommand {

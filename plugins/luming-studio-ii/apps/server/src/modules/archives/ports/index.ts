@@ -24,6 +24,15 @@ export interface ArchiveImportCommand {
   readonly chunks: AsyncIterable<Uint8Array>;
 }
 
+export interface AssetByteRange {
+  readonly start: number;
+  readonly length: number;
+}
+
+export interface PublishedAsset extends ImportedArchiveAsset {
+  readonly totalBytes?: number;
+}
+
 export interface ArchiveImportPort {
   importCurrent(command: ArchiveImportCommand): Promise<ArchiveImportReceipt>;
   getReceipt(actorId: string, commandId: string): ArchiveImportReceipt | undefined;
@@ -32,7 +41,8 @@ export interface ArchiveImportPort {
     boardId: string,
     assetId: string,
     allowTrashedOwner: boolean,
-  ): ImportedArchiveAsset | undefined;
+    range?: AssetByteRange,
+  ): PublishedAsset | undefined;
   isActiveBoardOwner(actorId: string, boardId: string): boolean;
   listBoardAssets(
     actorId: string,

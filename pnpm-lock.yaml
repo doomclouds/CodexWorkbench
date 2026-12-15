@@ -8,7 +8,7 @@ overrides:
   '@fortune-sheet/core@1.0.4>uuid': 11.1.1
 
 patchedDependencies:
-  '@fortune-sheet/core@1.0.4': 5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce
+  '@fortune-sheet/core@1.0.4': c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21
   '@fortune-sheet/formula-parser@0.2.13': b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3
   '@fortune-sheet/react@1.0.4': 4b7834e9d0424f6c9c9c96c5f71fa426a697887c619856b94f9d02eadd28ec79
   prosemirror-history@1.5.1: 7e4533684e0be5c83bf2195dd2a69564dd6c8547717d69d068dbbd1929320ffb
@@ -276,7 +276,7 @@ importers:
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@fortune-sheet/core':
         specifier: 1.0.4
-        version: 1.0.4(patch_hash=5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce)
+        version: 1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)
       '@fortune-sheet/react':
         specifier: 1.0.4
         version: 1.0.4(patch_hash=4b7834e9d0424f6c9c9c96c5f71fa426a697887c619856b94f9d02eadd28ec79)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4514,7 +4514,7 @@ snapshots:
       bessel: 1.0.2
       jstat: 1.9.6
 
-  '@fortune-sheet/core@1.0.4(patch_hash=5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce)':
+  '@fortune-sheet/core@1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)':
     dependencies:
       '@fortune-sheet/formula-parser': 0.2.13(patch_hash=b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3)
       dayjs: 1.11.23
@@ -4530,7 +4530,7 @@ snapshots:
 
   '@fortune-sheet/react@1.0.4(patch_hash=4b7834e9d0424f6c9c9c96c5f71fa426a697887c619856b94f9d02eadd28ec79)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@fortune-sheet/core': 1.0.4(patch_hash=5f9847950537bf913e0c9f4194dca5d166bf1ca61e58015a67f0d1e7106567ce)
+      '@fortune-sheet/core': 1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)
       '@types/regenerator-runtime': 0.13.8
       immer: 9.0.21
       lodash: 4.18.1

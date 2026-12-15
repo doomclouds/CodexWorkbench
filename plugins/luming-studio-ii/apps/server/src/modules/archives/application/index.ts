@@ -3,7 +3,7 @@ import {
   type BoardAssetImport,
   type ImportedArchiveAsset,
 } from '../domain/index.js';
-import type { ArchiveImportPort } from '../ports/index.js';
+import type { ArchiveImportPort, AssetByteRange } from '../ports/index.js';
 
 export type {
   ArchiveImportReceipt,
@@ -68,12 +68,18 @@ export function createArchiveImportApplication(
     getReceipt(actorId: string, commandId: string) {
       return port.getReceipt(actorId, requireCommandId(commandId));
     },
-    getAsset(actorId: string, boardId: string, assetId: string, allowTrashedOwner = false) {
+    getAsset(
+      actorId: string,
+      boardId: string,
+      assetId: string,
+      allowTrashedOwner = false,
+      range?: AssetByteRange,
+    ) {
       if (!isArchiveIdentifier(boardId) || !isArchiveIdentifier(assetId)) {
         throw new ArchiveRequestError('Invalid imported asset identifier.');
       }
 
-      return port.getAsset(actorId, boardId, assetId, allowTrashedOwner);
+      return port.getAsset(actorId, boardId, assetId, allowTrashedOwner, range);
     },
     listBoardAssets(actorId: string, boardId: string, cursor = '', limit = 50) {
       requireAssetId(boardId);

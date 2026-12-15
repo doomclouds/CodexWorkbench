@@ -247,6 +247,35 @@ test('combines related blocks once in document order and never carries read stat
   }
 });
 
+test('orders shared evidence and referenced tasks by document position even when already read', async () => {
+  const studio = await connect();
+  try {
+    const target = data<DocumentSummary>(
+      await saveFixture(studio, [
+        { kind: 'task', id: 'A', title: '起草', markdown: 'A', relatedBlockIds: ['end', 'mid'] },
+        { kind: 'text', id: 'mid', markdown: '共有依据' },
+        { kind: 'task', id: 'B', title: '发布', markdown: 'B', relatedBlockIds: ['end', 'A'] },
+        { kind: 'text', id: 'end', markdown: '共用证据' },
+      ]),
+    );
+    const result = await readRange(studio, target, {
+      taskIds: ['B', 'A'],
+      knownBlocks: { documentId: target.documentId, revision: target.revision, blockIds: ['end'] },
+    });
+    expect(data(result)).toMatchObject({
+      blockIds: ['A', 'mid', 'B'],
+      skippedBlockIds: ['end'],
+      taskBlocks: [
+        { taskId: 'B', blockIds: ['A', 'B', 'end'] },
+        { taskId: 'A', blockIds: ['A', 'mid', 'end'] },
+      ],
+    });
+    expect(markdown(result)).not.toContain('共用证据');
+  } finally {
+    await studio.close();
+  }
+});
+
 test('keeps a readable legacy outline and section when repeated read parameters would overflow', async () => {
   const studio = await connect();
   try {

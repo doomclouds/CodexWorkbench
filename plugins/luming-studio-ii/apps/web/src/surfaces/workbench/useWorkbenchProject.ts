@@ -67,7 +67,11 @@ function useWorkbenchProject(
 ) {
   const [info, setInfo] = useState<ProjectInfo>();
   const [revision, reload] = useReducer((value: number) => value + 1, 0);
-  useEffect(() => directory.subscribeChanges?.(reload), [directory]);
+  useEffect(() => {
+    if (service && projectId) {
+      return directory.subscribeChanges?.(reload);
+    }
+  }, [directory, service, projectId]);
   useEffect(() => {
     if (!service || !projectId) {
       return;
