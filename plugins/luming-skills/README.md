@@ -17,7 +17,11 @@ codex plugin add luming-skills@codex-workbench
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
 
-手动调用 `$luming-sync-global-agents`，把[随包提供的约定](skills/luming-sync-global-agents/assets/AGENTS.md)更新到本机 Codex 全局 `AGENTS.md`。更新前备份原件，保留本机独有条款。只想看差异时，发送「`$luming-sync-global-agents` 只核对」。
+手动调用 `$luming-sync-global-agents`，把[随包提供的约定](skills/luming-sync-global-agents/assets/AGENTS.md)更新到本机 Codex 全局 `AGENTS.md`。更新前备份原件，保留本机独有条款。只想看差异时，发送「`$luming-sync-global-agents` 只核对」。更新插件不会自动改写本机约定。
+
+讨论架构、技术选型、复杂需求或故障原因时，「把问题说准」可以主动讲解 **3～5 个关键概念**，告诉你怎样辨别相似现象、下一步怎么问。随包的全局约定也写明了何时主动讲解。普通操作、状态查询或明确要求简答时直接回答。
+
+点名 `$luming-reframe` 可以系统学习一个问题。它会结合你的材料讲解 **8～12 个专业术语**，逐个核实案例和出处，比较 **2～3 个相邻领域**的做法，指出遗漏的条件并重写需求。材料或可靠出处不足时会说明缺口。
 
 用 `$luming-sharpen` 整理任务，读过提示词后，在同一聊天发送 `$luming-run-brief` 即可开始执行。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。
 
@@ -33,7 +37,7 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
-| [把问题说准](skills/luming-reframe/SKILL.md) | 手动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。根据问题复杂度选择术语数量和适用的相邻领域。 |
+| [把问题说准](skills/luming-reframe/SKILL.md) | 可自动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。点名时完整教学，日常复杂讨论中简短讲解。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
 | [执行任务提示词](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词，或接着做本次聊天里已整理好的任务。 |
 | [用自己的话复述](skills/luming-in-your-own-words/SKILL.md) | 手动 | 译自 pstack 的 [in-your-own-words](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/in-your-own-words/SKILL.md)。多轮委托的示例和复述后的交付边界来自 Luming 的本地实践。 |
