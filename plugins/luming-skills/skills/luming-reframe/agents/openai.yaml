@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 把问题说准"
-  short_description: "复杂讨论中讲清关键概念，点名时详解术语、对照相邻领域并重写需求"
-  default_prompt: "请用 $luming-reframe 结合我的材料，讲解 8～12 个专业术语，给出出处和追问示例。再对照 2～3 个相邻领域，指出缺少的条件，帮我重写需求。"
+  short_description: "点名时结合截图或原话教会你辨别问题、使用术语和重写需求，日常复杂讨论中简讲"
+  default_prompt: "请用 $luming-reframe 结合我的材料，先教我怎样区分可能的原因，讲解 8～12 个术语并逐项给出实例、出处和追问，再对照 2～3 个相邻领域，指出遗漏的条件，帮我重写需求。"
 policy:
   allow_implicit_invocation: true
