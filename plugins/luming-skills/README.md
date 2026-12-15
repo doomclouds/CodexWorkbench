@@ -29,7 +29,7 @@ codex plugin add luming-skills@codex-workbench
 
 准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。也可以直接说「把这批提交里没审过的部分补审一下」。即使工作区干净，补审也会查 Git 历史和已有审查结论，说明沿用了哪些结论、补了哪些轮次和改动、还有什么无法核实。两项审查技能都只给出意见。只要求提交时不会因此多做两轮审查。
 
-「设计工程护栏」从一条明确的工程约定出发。用户想设计或检验这条约束，或已授权的实施任务按项目约定需要配套检查时，Codex 可以选用它。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
+「设计工程护栏」先区分本次回归和长期检查。比如「补一条回归用例，这次跑一次全量测试」会保留用例，后续构建频率不变。需要长期拦截违规行为时，用实际检查命令验证正反例。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ codex plugin add luming-skills@codex-workbench
 | [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 可自动 | 本地编写。按要求审查待提交的改动或补审历史提交，分别给出架构与 Lint、代码审查的结论。 |
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
-| [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。把新约定落实到代码结构、类型、Lint 或行为测试，并验证违规用法能被拦住、正常用法能通过。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
+| [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。区分本次回归和长期检查，用正反例验证长期规则。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
 | [防止同类错误再犯](skills/luming-prevent-repeat-errors/SKILL.md) | 手动 | 改编自 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)。找到同类错误反复发生的原因，核对改法能拦住旧错，也允许正常用法。 |
 | [卡帕西编程准则](skills/luming-karpathy-guidelines/SKILL.md) | 可自动 | 译自 multica-ai 的 [karpathy-guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/2c606141936f1eeef17fa3043a72095b4765b9c2/skills/karpathy-guidelines/SKILL.md)。上游根据 [Andrej Karpathy 的观察](https://x.com/karpathy/status/2015883857489522876)整理成四条编程准则。 |
 | [Luming · 回复与写作](skills/luming-writing-style/SKILL.md) | 可自动 | 本地编写，用于撰写、润色和审阅中文文稿、技术说明、报告与 Codex 技能，也可按要求调整回复措辞。写作参考见[作者与作品来源](skills/luming-writing-style/references/author-sources.md)。 |
