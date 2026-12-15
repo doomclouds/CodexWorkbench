@@ -25,7 +25,9 @@ codex plugin add luming-skills@codex-workbench
 
 设计接口时，让 `$luming-think-like-an-architect` 写一小段调用示例。已有实现可以用 `$luming-architecture-review` 单独审查命名。两者按同一套[见名知意](skills/luming-architecture-review/references/naming.md)原则，检查调用方能否看懂一条数据代表什么、哪一步会对外生效、返回时完成了什么。
 
-代码写好后，用 `$luming-code-review` 审查过度设计、过度工程化、过重的防御、为假想业务设的护栏和多余的兼容设计。每条发现给出归类、证据、最小改法和验证方法。准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。两者都只给出审查意见。
+代码写好后，用 `$luming-code-review` 审查过度设计、过度工程化、过重的防御、为假想业务设的护栏和多余的兼容设计。每条发现给出归类、证据、最小改法和验证方法。
+
+准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。也可以直接说「把这批提交里没审过的部分补审一下」。即使工作区干净，补审也会查 Git 历史和已有审查结论，说明沿用了哪些结论、补了哪些轮次和改动、还有什么无法核实。两项审查技能都只给出意见。只要求提交时不会因此多做两轮审查。
 
 「设计工程护栏」从一条明确的工程约定出发。用户想设计或检验这条约束，或已授权的实施任务按项目约定需要配套检查时，Codex 可以选用它。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
@@ -45,7 +47,7 @@ codex plugin add luming-skills@codex-workbench
 | [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md) 和 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
 | [架构与 Lint 审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。对照目标架构审查职责、依赖和规范，用正反例验证 Lint 规则。 |
 | [代码审查](skills/luming-code-review/SKILL.md) | 手动 | 本地编写。参考 [Claude Code 提示词整理中的边界校验](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-doing-tasks-no-unnecessary-error-handling.md)、[pstack 的先删后加](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-subtract-before-you-add/SKILL.md)、[Anthropic Code Simplifier](https://claude.com/marketplace/plugins/code-simplifier) 和 [Lauren Tan 的原帖](https://x.com/poteto/status/2126754224843473374)。 |
-| [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 手动 | 本地编写。依次调用架构与 Lint 审查、代码审查，合并同一原因引起的发现。 |
+| [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 可自动 | 本地编写。按要求审查待提交的改动或补审历史提交，分别给出架构与 Lint、代码审查的结论。 |
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
 | [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。把新约定落实到代码结构、类型、Lint 或行为测试，并验证违规用法能被拦住、正常用法能通过。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
