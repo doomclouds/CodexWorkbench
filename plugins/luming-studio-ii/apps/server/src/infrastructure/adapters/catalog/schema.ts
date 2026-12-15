@@ -1,5 +1,8 @@
+import type { SqliteConnection } from '../../platform/index.js';
 import { libraryPlacementSchema } from '../library-placement/index.js';
 import { folderLifecycleSchema } from './folder-lifecycle-schema.js';
+
+const folderTimestamp = 'updated_at_millis INTEGER CHECK (updated_at_millis >= 0)';
 
 export const catalogSchema = `
   CREATE TABLE IF NOT EXISTS workbench_preferences (
@@ -21,6 +24,7 @@ export const catalogSchema = `
     folder_id TEXT NOT NULL,
     parent_folder_id TEXT CHECK (parent_folder_id <> folder_id),
     name TEXT NOT NULL,
+    ${folderTimestamp},
     PRIMARY KEY (actor_id, folder_id),
     FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
   ) STRICT;
@@ -111,3 +115,25 @@ export const catalogSchema = `
   JOIN board_members AS member ON member.board_id = owner.board_id AND member.actor_id = owner.actor_id
   WHERE NOT EXISTS (SELECT 1 FROM board_lifecycle AS lifecycle WHERE lifecycle.board_id = owner.board_id);
 `;
+
+export function migrateFolderTimestamps(db: SqliteConnection): void {
+  const columns = db.prepare('PRAGMA table_info(catalog_folders)').all();
+  if (!columns.some((column) => column.name === 'updated_at_millis')) {
+    db.exec(`ALTER TABLE catalog_folders ADD COLUMN ${folderTimestamp}`);
+  }
+
+  const stamp = `
+    UPDATE catalog_folders SET updated_at_millis = CAST(ROUND(unixepoch('subsec') * 1000) AS INTEGER)
+    WHERE actor_id = NEW.actor_id AND folder_id = NEW.folder_id;
+  `;
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS catalog_track_folder_create
+    AFTER INSERT ON catalog_folders WHEN NEW.updated_at_millis IS NULL
+    BEGIN ${stamp} END;
+
+    CREATE TRIGGER IF NOT EXISTS catalog_track_folder_edit
+    AFTER UPDATE OF name, parent_folder_id ON catalog_folders
+    WHEN NEW.name IS NOT OLD.name OR NEW.parent_folder_id IS NOT OLD.parent_folder_id
+    BEGIN ${stamp} END;
+  `);
+}

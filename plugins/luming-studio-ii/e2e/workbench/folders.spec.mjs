@@ -413,3 +413,102 @@ test("[WB-FOLDERS-04] 卡片视图展开文件夹显示直属作品，目录名�
     await screenshot(page, testInfo, "workbench-project-folder-after-child-relocation");
   });
 });
+
+test("[WB-FOLDERS-05] 目录按名称排列，编辑白板不打乱阅读顺序，改名和固定后重新定位", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const parent = "阅读顺序";
+  const titles = ["01", "02", "03", "04", "05", "06", "07", "08"];
+  const folders = ["资料 2", "资料 10"];
+  const back = button(page, studio.workbenchBackLabel);
+  const panel = page.getByRole("region", { name: "当前文件夹", exact: true });
+  const entries = panel
+    .getByRole("button", { name: /^进入文件夹：/u })
+    .or(panel.getByRole("heading", { level: 3 }));
+
+  await test.step("在同一目录依次新建 01 至 08，再逆序创建两个子文件夹", async () => {
+    await page.goto(studio.url);
+    await createFolder(page, library, parent);
+    await openFolderButton(page, parent).click();
+    await button(page, "切换为卡片视图").click();
+    for (const title of titles) {
+      await runFolderAction(page, parent, "新建白板");
+      const input = titleField(page);
+      await expect(input).toHaveValue(newTitle);
+      await input.fill(title);
+      await input.press("Enter");
+      await expect(input).toHaveAttribute("title", title);
+      await back.click();
+      await expect(openBoardButton(panel, title)).toBeVisible();
+    }
+    await screenshot(page, testInfo, "numbered-boards-created");
+    await expect(entries).toHaveText(titles);
+    await createFolder(page, parent, "资料 10");
+    await createFolder(page, parent, "资料 2");
+    await expect(entries).toHaveText([...folders, ...titles]);
+  });
+
+  await test.step("编辑 05 的正文并重开目录，核对卡片、列表和左侧目录", async () => {
+    await openBoardButton(panel, "05").click();
+    const canvas = page.getByRole("region", { name: "05", exact: true });
+    await canvas.dblclick({ position: { x: 370, y: 250 } });
+    const editor = page.getByRole("textbox", { name: "编辑文字", exact: true });
+    await editor.fill("第五张白板已更新");
+    await editor.press("Escape");
+    await expect(page.getByText("第五张白板已更新", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "已保存", exact: true })).toBeVisible();
+    await back.click();
+    await openFolderButton(page, library).click();
+    await button(panel, "进入文件夹：" + parent).click();
+    await expect(entries).toHaveText([...folders, ...titles]);
+    await screenshot(page, testInfo, "numbered-boards-after-edit");
+    await button(page, "切换为明亮主题").click();
+    await expect(button(page, "切换为暗色主题")).toBeVisible();
+    await button(page, "切换为列表视图").click();
+    await expect(entries).toHaveText([...folders, ...titles]);
+    const tree = page.getByRole("navigation", { name: "作品库目录", exact: true });
+    await expect(tree.getByRole("button", { name: /^打开(?:文件夹|目录中的白板)：/u })).toHaveText([
+      library,
+      parent,
+      ...folders,
+      ...titles,
+    ]);
+    await screenshot(page, testInfo, "numbered-folder-list");
+    await openBoardButton(panel, "05").click();
+    await expect(page.getByText("第五张白板已更新", { exact: true })).toBeVisible();
+    await back.click();
+  });
+
+  await test.step("把 01 改为 10 再固定，核对名称位置和文件夹优先级", async () => {
+    await runBoardAction(page, "01", "重命名");
+    const dialog = page.getByRole("dialog", { name: "重命名作品", exact: true });
+    await dialog.getByRole("textbox", { name: "作品名称", exact: true }).fill("10");
+    await button(dialog, "保存").click();
+    await expect(entries).toHaveText([...folders, ...titles.slice(1), "10"]);
+    await runBoardAction(page, "10", "固定");
+    await expect(entries).toHaveText([...folders, "10", ...titles.slice(1)]);
+    await screenshot(page, testInfo, "numbered-folder-pinned-first");
+  });
+});
+
+test("[WB-FOLDERS-06] 作品库根目录加载下一页时仍按数字大小连续排列", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const titles = Array.from({ length: 62 }, (_, index) => `章节 ${index + 1}`);
+  await studio.seedBoards(titles.map((title) => ({ title })));
+  await page.goto(studio.url);
+  const panel = page.getByRole("region", { name: "当前文件夹", exact: true });
+  const headings = panel.getByRole("heading", { level: 3 });
+  const more = button(panel, "加载更多");
+  await expect(more).toBeVisible();
+  const count = await headings.count();
+  expect(count).toBeGreaterThan(0);
+  expect(count).toBeLessThan(titles.length);
+  await expect(headings).toHaveText(titles.slice(0, count));
+  await more.click();
+  await expect(headings).toHaveText(titles);
+  await expect(more).toHaveCount(0);
+  await screenshot(page, testInfo, "numbered-folder-next-page");
+});

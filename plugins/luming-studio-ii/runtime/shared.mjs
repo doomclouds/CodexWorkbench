@@ -1601,12 +1601,26 @@ function transaction(connection, begin, work) {
     return rollback(connection, error2);
   }
 }
+function naturalNameKey(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  return value.toLowerCase().replace(/\d+/gu, (part) => {
+    const digits = part.replace(/^0+/u, "");
+    return String(digits.length).padStart(3, "0") + digits;
+  });
+}
 function openSqliteDatabase(filename) {
   const connection = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
   connection.function(
     "studio_unicode_lower",
     { deterministic: true, directOnly: true },
     (value) => typeof value === "string" ? value.toLocaleLowerCase() : null
+  );
+  connection.function(
+    "studio_natural_name",
+    { deterministic: true, directOnly: true },
+    naturalNameKey
   );
   return {
     read: (work) => transaction(connection, "BEGIN", work),

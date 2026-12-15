@@ -9,6 +9,7 @@ import {
   CatalogTagMatch,
   CatalogWorkKind,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { DocumentService } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import {
   HtmlPageLifecycleAction,
   HtmlPageService,
@@ -21,6 +22,7 @@ import { expect, test } from 'vitest';
 import {
   installLegacyWorkTagConstraints,
   removeWorkbookCardPreviewTable,
+  setCatalogEntryTimes,
 } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
@@ -145,6 +147,88 @@ test('paginates folders and both work kinds after a single sort and keeps legacy
   expect(foreign.items).toMatchObject([
     { item: { case: 'htmlPage', value: { title: 'Foreign prototype' } } },
   ]);
+});
+
+test('naturally orders folders and all work kinds before paginating the project root', async () => {
+  const { page } = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('root-page'),
+    hostRef: { hostId: 'local', projectId: 'ordered', label: '作品集' },
+    title: '第 11 章',
+    source: '<p>11</p>',
+  });
+  const projectId = page?.entry?.projectId;
+  assert.ok(projectId);
+  for (const [id, name] of [
+    [folderId, '目录 10'],
+    [childId, '目录 2'],
+  ] as const) {
+    await callWhiteboard(server.address, owner, createFolder, { folderId: id, projectId, name });
+  }
+  await addBoard('第 1 章', childId);
+  await addBoard('第 2 章', projectId);
+  await callWhiteboard(server.address, owner, WorkbookService.method.createWorkbook, {
+    commandId: commandId('root-workbook'),
+    projectId,
+    title: '第 10 章',
+  });
+  await callWhiteboard(server.address, owner, DocumentService.method.createDocument, {
+    commandId: commandId('root-document'),
+    projectId,
+    title: '第 3 章',
+  });
+
+  const input = {
+    projectId,
+    includeHtmlPages: true,
+    includeWorkbooks: true,
+    includeDocuments: true,
+    pageSize: 3,
+  };
+  const first = await callWhiteboard(server.address, owner, listFolder, input);
+  expect(first.nextOffset).toBe(3);
+  const second = await callWhiteboard(server.address, owner, listFolder, {
+    ...input,
+    offset: first.nextOffset,
+  });
+  expect(second.nextOffset).toBeUndefined();
+  expect([...first.items, ...second.items]).toMatchObject([
+    { item: { case: 'folder', value: { folderId: childId } } },
+    { item: { case: 'folder', value: { folderId } } },
+    { item: { case: 'board', value: { title: '第 2 章' } } },
+    { item: { case: 'document', value: { title: '第 3 章' } } },
+    { item: { case: 'workbook', value: { title: '第 10 章' } } },
+    { item: { case: 'htmlPage', value: { title: '第 11 章' } } },
+  ]);
+});
+
+test('orders nested works by title, then modification time and stable ID across reloads', async () => {
+  await callWhiteboard(server.address, owner, createFolder, { folderId, name: '章节' });
+  const first = await addBoard('同名', folderId);
+  const second = await addBoard('同名', folderId);
+  const latest = await addBoard('同名', folderId);
+  setCatalogEntryTimes(server.databasePath, [
+    { boardId: first.boardId, updatedAtMillis: 100 },
+    { boardId: second.boardId, updatedAtMillis: 100 },
+    { boardId: latest.boardId, updatedAtMillis: 200 },
+  ]);
+  const read = async () => {
+    const { items } = await callWhiteboard(server.address, owner, listFolder, {
+      folderId,
+      pageSize: 10,
+    });
+
+    return items.map(({ item }) => item.case === 'board' && item.value.boardId);
+  };
+  const tied = [first.boardId, second.boardId].sort();
+  expect(await read()).toEqual([latest.boardId, ...tied]);
+  await callWhiteboard(server.address, owner, manageBoard, {
+    commandId: commandId('rename'),
+    boardId: first.boardId,
+    expectedEntryVersion: first.entryVersion,
+    operation: { case: 'title', value: '最后一章' },
+  });
+  await server.restart();
+  expect(await read()).toEqual([latest.boardId, second.boardId, first.boardId]);
 });
 
 test('keeps project labels and tags with the correct work across global and scoped pages', async () => {

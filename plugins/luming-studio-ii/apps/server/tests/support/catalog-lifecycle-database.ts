@@ -65,13 +65,13 @@ export function legacyOwnerTriggers(path: string) {
   }
 }
 
-interface CatalogTrashTime {
+interface CatalogEntryTime {
   readonly boardId: string;
   readonly updatedAtMillis: number;
-  readonly trashedAtMillis: number;
+  readonly trashedAtMillis?: number;
 }
 
-export function setCatalogTrashTimes(path: string, boards: readonly CatalogTrashTime[]): void {
+export function setCatalogEntryTimes(path: string, boards: readonly CatalogEntryTime[]): void {
   const database = openSqliteDatabase(path);
   try {
     database.write((connection) => {
@@ -84,7 +84,9 @@ export function setCatalogTrashTimes(path: string, boards: readonly CatalogTrash
 
       for (const { boardId, updatedAtMillis, trashedAtMillis } of boards) {
         update.run(updatedAtMillis, boardId);
-        trash.run(trashedAtMillis, boardId);
+        if (trashedAtMillis !== undefined) {
+          trash.run(trashedAtMillis, boardId);
+        }
       }
     });
   } finally {

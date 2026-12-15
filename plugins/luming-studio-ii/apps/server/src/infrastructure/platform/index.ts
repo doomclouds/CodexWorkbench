@@ -81,10 +81,26 @@ function transaction<T>(
   }
 }
 
+function naturalNameKey(value: SQLOutputValue) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  return value.toLowerCase().replace(/\d+/gu, (part) => {
+    const digits = part.replace(/^0+/u, '');
+    return String(digits.length).padStart(3, '0') + digits;
+  });
+}
+
 export function openSqliteDatabase(filename: string): SqliteDatabase {
   const connection = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
   connection.function('studio_unicode_lower', { deterministic: true, directOnly: true }, (value) =>
     typeof value === 'string' ? value.toLocaleLowerCase() : null,
+  );
+  connection.function(
+    'studio_natural_name',
+    { deterministic: true, directOnly: true },
+    naturalNameKey,
   );
 
   return {

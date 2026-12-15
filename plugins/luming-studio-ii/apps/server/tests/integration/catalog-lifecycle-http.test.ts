@@ -32,7 +32,7 @@ import {
   managementReceiptWriteFailure,
   readLegacyBoardVersionKinds,
   rejectCatalogManagementReceiptInserts,
-  setCatalogTrashTimes,
+  setCatalogEntryTimes,
 } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
@@ -464,7 +464,7 @@ test('pages trashed boards by pin and last update time, using board ID to break 
     const trashed = await change(prepared, 'trash-' + item.key, trash);
     entries.push({ ...item, boardId: trashed.boardId });
   }
-  setCatalogTrashTimes(server.databasePath, entries);
+  setCatalogEntryTimes(server.databasePath, entries);
 
   const expected = [
     ...entries.slice(0, 2).sort((first, second) => first.boardId.localeCompare(second.boardId)),

@@ -44,7 +44,10 @@ function resolveTestActor(request: Parameters<ResolveTestActor>[0]) {
   return typeof actorId === 'string' ? { id: actorId } : undefined;
 }
 
-export function useWhiteboardTestServer(resolveActor: ResolveTestActor = resolveTestActor) {
+export function useWhiteboardTestServer(
+  resolveActor: ResolveTestActor = resolveTestActor,
+  seedDatabase = seedWhiteboardDatabase,
+) {
   let database: ReturnType<typeof createTemporaryDatabase> | undefined;
   let server: ReturnType<typeof createWhiteboardServer> | undefined;
   let address: URL | undefined;
@@ -69,7 +72,7 @@ export function useWhiteboardTestServer(resolveActor: ResolveTestActor = resolve
   beforeEach(async () => {
     database = createTemporaryDatabase();
     errors = [];
-    seedWhiteboardDatabase(database.path);
+    seedDatabase(database.path);
     await start();
   });
 

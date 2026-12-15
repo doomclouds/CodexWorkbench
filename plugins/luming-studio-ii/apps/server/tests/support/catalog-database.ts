@@ -4,6 +4,63 @@ export const receiptInsertFailure = 'Injected catalog receipt write failure';
 export const folderReceiptInsertFailure = 'Injected catalog folder receipt write failure';
 export const boardPlacementFailure = 'Injected catalog board move failure';
 
+export function seedLegacyCatalogFolders(path: string, actorId: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec(`
+        CREATE TABLE catalog_folders (
+          actor_id TEXT NOT NULL,
+          folder_id TEXT NOT NULL,
+          parent_folder_id TEXT CHECK (parent_folder_id <> folder_id),
+          name TEXT NOT NULL,
+          PRIMARY KEY (actor_id, folder_id),
+          FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
+        ) STRICT;
+      `);
+      const insert = connection.prepare('INSERT INTO catalog_folders VALUES (?, ?, ?, ?)');
+      insert.run(actorId, 'b', null, 'Reports');
+      insert.run(actorId, 'a', null, 'Reports');
+      insert.run(actorId, 'parent', null, 'Sources');
+      insert.run(actorId, 'child', 'parent', 'Summary');
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function catalogFolderTime(path: string, actorId: string, folderId: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    return database.read(
+      (connection) =>
+        connection
+          .prepare('SELECT updated_at_millis FROM catalog_folders WHERE actor_id=? AND folder_id=?')
+          .get(actorId, folderId)?.updated_at_millis,
+    );
+  } finally {
+    database.close();
+  }
+}
+
+export function setCatalogFolderTime(
+  path: string,
+  actorId: string,
+  folderId: string,
+  time: number,
+) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) =>
+      connection
+        .prepare('UPDATE catalog_folders SET updated_at_millis=? WHERE actor_id=? AND folder_id=?')
+        .run(time, actorId, folderId),
+    );
+  } finally {
+    database.close();
+  }
+}
+
 export function rejectCatalogReceiptInserts(path: string) {
   const database = openSqliteDatabase(path);
   try {

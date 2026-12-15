@@ -64,7 +64,7 @@ import {
   saveFolder,
 } from './folder-storage.js';
 import { getManagementReceipt, saveManagementReceipt } from './management-receipts.js';
-import { catalogSchema } from './schema.js';
+import { catalogSchema, migrateFolderTimestamps } from './schema.js';
 import { migrateFolderLifecycleCounts } from './folder-lifecycle-schema.js';
 import { readCatalogThumbnail } from './thumbnail.js';
 import { readWorkbenchPreferences, updateWorkbenchPreferences } from './workbench-preferences.js';
@@ -467,7 +467,8 @@ function readChildFolderPage(
       WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
     ) AS has_child_folders
     ${childFolders}
-    ORDER BY lower(folder.name), folder.folder_id
+    ORDER BY studio_natural_name(folder.name), lower(folder.name),
+      folder.updated_at_millis DESC, folder.folder_id
     LIMIT ? OFFSET ?
   `);
   directory.setReadBigInts(true);
@@ -549,7 +550,7 @@ function listFolder(
       ${includeDocuments ? contentRows('document', 'folder') : ''}
     )
     SELECT * FROM works
-    ORDER BY ${catalogOrderings.recent.columns}, work_key
+    ORDER BY pinned DESC, studio_natural_name(title), lower(title), updated_at_millis DESC, work_key
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -844,6 +845,7 @@ export function createCatalogRepository(
 ): CatalogRepository {
   database.write((connection) => {
     connection.exec(catalogSchema);
+    migrateFolderTimestamps(connection);
     migrateFolderLifecycleCounts(connection);
     migrateLibraryPlacement(connection);
   });
