@@ -19,7 +19,7 @@ pnpm check
 pnpm build
 ```
 
-日常测试使用隔离数据，不需要 API Key 或模型配置。真实文献工作流还需用户安装 Agentero CLI，原生 PDF 能力单独诊断。
+日常测试使用隔离数据，不需要 API Key 或模型配置。
 
 ## 修改流程
 

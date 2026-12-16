@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const check = fileURLToPath(new URL('./check-marketplace-runtime.mjs', import.meta.url));
 const studioAsset = 'plugins/luming-studio-ii/runtime/web/assets/index-oldhash.js';
-const libraryServer = 'plugins/agentero-library/runtime/server.mjs';
+const studioServer = 'plugins/luming-studio-ii/runtime/server.mjs';
 
 function git(root, ...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -37,7 +37,7 @@ async function fixture(t) {
   git(root, 'config', 'core.hooksPath', join(root, '.git', 'disabled-hooks'));
   await write(root, '.gitignore', '*.local\n');
   await write(root, studioAsset, 'export const asset = 1;\n');
-  await write(root, libraryServer, 'export const library = 1;\n');
+  await write(root, studioServer, 'export const server = 1;\n');
   git(root, 'add', '.');
   git(root, 'commit', '--quiet', '--message', 'Add packaged runtime');
 
@@ -51,19 +51,19 @@ test('accepts clean runtimes and excludes ignored paths and paths outside the pa
 
   await write(root, 'plugins/luming-studio-ii/runtime/build.local', 'ignored');
   await write(root, 'plugins/luming-studio-ii/runtime-draft/index-not-a-runtime.js', 'outside');
-  await write(root, 'plugins/agentero-library/src/server/index.ts', 'outside');
+  await write(root, 'plugins/luming-studio-ii/apps/server/src/bootstrap/index.ts', 'outside');
   const unrelated = verify(root);
   assert.equal(unrelated.status, 0, unrelated.stderr);
 });
 
-test('reports changed and deleted tracked files in both marketplace runtimes', async (t) => {
+test('reports changed and deleted tracked files in the marketplace runtime', async (t) => {
   const root = await fixture(t);
-  await write(root, libraryServer, 'export const library = 2;\n');
+  await write(root, studioServer, 'export const server = 2;\n');
   await rm(join(root, studioAsset));
 
   const result = verify(root);
   assert.equal(result.status, 1, result.stderr);
-  assert.ok(result.stderr.includes(' M ' + libraryServer), result.stderr);
+  assert.ok(result.stderr.includes(' M ' + studioServer), result.stderr);
   assert.ok(result.stderr.includes(' D ' + studioAsset), result.stderr);
 });
 

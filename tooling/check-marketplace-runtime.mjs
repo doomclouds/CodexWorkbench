@@ -1,9 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-const runtimePaths = [
-  ':(top,literal)plugins/agentero-library/runtime',
-  ':(top,literal)plugins/luming-studio-ii/runtime',
-];
+const runtimePaths = [':(top,literal)plugins/luming-studio-ii/runtime'];
 const args = process.argv.slice(2);
 const indexOnly = args.length === 1 && args[0] === '--index';
 
@@ -35,6 +32,6 @@ if (args.length > 0 && !indexOnly) {
     console.error(`Marketplace runtimes differ from ${baseline}:\n${differences.join('\n')}`);
     process.exitCode = 1;
   } else {
-    console.log(`Agentero and Studio II marketplace runtimes match ${baseline}.`);
+    console.log(`Studio II marketplace runtime matches ${baseline}.`);
   }
 }

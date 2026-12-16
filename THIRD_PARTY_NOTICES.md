@@ -14,14 +14,6 @@
 
 `luming-skills` 收录来自 pstack 和 multica-ai 的技能译作与改编。固定来源、上游归属与随包保留的许可见 [Luming Skills 说明](plugins/luming-skills/README.md#上游许可)。
 
-## 文献插件运行依赖
-
-`agentero-library` 的预构建运行文件包含 MCP SDK、React、PDF.js 等第三方组件。Agentero CLI 由用户自行安装，不随本仓库分发其可执行文件或原生 PDFium。
-
-## 文献插件翻译排版核心
-
-`plugins/agentero-library/src/app/pdf/translation/` 中注明来源的类型、阅读顺序、覆盖检查与排版代码，移植或适配自 poco-ai 的 motif MIT 核心，经由 [agentero-dsh-plugin 固定提交](https://github.com/poco-ai/agentero-dsh-plugin/tree/2c0a7f85e0e3a1b78673f95abc187e04852a7f4f/packages/pdf/src/client/translation) 获取。版权为 `Copyright (c) 2026 poco-ai`，许可原文保留于源码的 `MOTIF-LICENSE.txt`。这份许可仅适用于有明确声明的翻译核心，不扩展到未确认许可的 DSH 宿主集成或界面代码。
-
 ## Studio II 的工作簿导出
 
 Studio II 使用 `write-excel-file@4.1.8` 生成 XLSX，以及 `fflate@0.8.3` 写入压缩部件。写入 Excel 字符串时，Studio II 复用上游 v4.1.10 的转义方式，保留类似 `_x0041_` 的字面文本。[上游修复](https://github.com/catamphetamine/write-excel-file/pull/26)
