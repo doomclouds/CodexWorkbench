@@ -9,8 +9,8 @@ interface ThemeColor {
   readonly css: string;
 }
 
-const paper = { light: '#fffdf9', dark: '#2d2621', css: 'var(--board-float, Canvas)' };
-const ink = { light: '#2c2622', dark: '#f6eee8', css: 'var(--board-chrome-text, CanvasText)' };
+const paper = { light: '#ffffff', dark: '#2d2d2b', css: 'var(--board-float, Canvas)' };
+const ink = { light: '#191812', dark: '#f1f1ef', css: 'var(--board-chrome-text, CanvasText)' };
 
 function themeColor(token: string, light: string, dark: string): ThemeColor {
   return {
@@ -20,16 +20,16 @@ function themeColor(token: string, light: string, dark: string): ThemeColor {
   };
 }
 
-const secondary = themeColor('canvas-paper-secondary', '#f2ece6', '#342b25');
+const secondary = themeColor('canvas-paper-secondary', '#f4f4f1', '#232321');
 const semanticColors = new Map<string, ThemeColor>([
   ['paper', paper],
   ['paper-2', secondary],
   ['ink', ink],
-  ['muted', themeColor('canvas-muted', '#655a53', '#c7b5a9')],
-  ['accent', themeColor('accent', '#96482f', '#ebaa92')],
-  ['link', themeColor('canvas-link', '#3f6351', '#a9cdb4')],
-  ['soft', themeColor('canvas-soft', '#655a53', '#c7b5a9')],
-  ['rule', themeColor('canvas-rule', '#c9b7a9', '#79675b')],
+  ['muted', themeColor('canvas-muted', '#64635d', '#b8b8b6')],
+  ['accent', themeColor('accent', '#3859ff', '#97a8fe')],
+  ['link', themeColor('canvas-link', '#2546cf', '#a7b6ff')],
+  ['soft', themeColor('canvas-soft', '#64635d', '#b8b8b6')],
+  ['rule', themeColor('canvas-rule', '#c2c4cb', '#666970')],
 ]);
 
 const namedColors = new Map([
@@ -124,7 +124,13 @@ function paintedInk(fill: string, currentInk: string, base: string) {
     return currentInk;
   }
 
-  return contrast(lightInk, light) >= contrast(darkInk, light) ? ink.light : ink.dark;
+  const lightContrast = contrast(lightInk, light);
+  const darkContrast = contrast(darkInk, light);
+  if (Math.max(lightContrast, darkContrast) < minimumContrast) {
+    return contrast(0, light) >= contrast(1, light) ? '#000000' : '#ffffff';
+  }
+
+  return lightContrast >= darkContrast ? ink.light : ink.dark;
 }
 
 function fixedPaint(value: string): ThemeColor {

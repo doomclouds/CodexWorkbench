@@ -26,6 +26,36 @@ const zoomLabel = '[aria-label="缩放菜单"]';
 const zoomMenu = '[aria-label="缩放与视图"]';
 const grab = { x: 70, y: 70 };
 
+test('zooms without opening the menu and keeps the standalone history controls disabled on a fresh board', async () => {
+  const rpc = createWhiteboardRpcMock();
+  const app = createAppMock(rpc.post);
+  try {
+    await app.open(sampleBoardId);
+    const trigger = element<HTMLButtonElement>(app.host, zoomLabel);
+    const initial = trigger.textContent;
+    const history = element(app.host, '[role="group"][aria-label="撤销与重做"]');
+    expect(element<HTMLButtonElement>(history, '[aria-label="撤销"]').disabled).toBe(true);
+    expect(element<HTMLButtonElement>(history, '[aria-label="重做"]').disabled).toBe(true);
+    await app.click('放大白板');
+    await flushViewport();
+    expect(trigger.textContent).not.toBe(initial);
+    await app.click('缩小白板');
+    await flushViewport();
+    expect(trigger.textContent).toBe(initial);
+    expect(app.host.querySelector(zoomMenu)).toBeNull();
+    const views = element<HTMLButtonElement>(app.host, '[aria-label="视图菜单"]');
+    await app.update(() => views.click());
+    expect(views.getAttribute('aria-expanded')).toBe('true');
+    await app.click('75%');
+    await flushViewport();
+    expect(trigger.textContent).toBe('75%');
+    expect(document.activeElement).toBe(views);
+    expect(rpc.moves).toHaveLength(0);
+  } finally {
+    app.dispose();
+  }
+});
+
 test('recovers original viewport tools, grid visibility and menu dismissal through the whiteboard app', async () => {
   const rpc = createWhiteboardRpcMock();
   const app = createAppMock(rpc.post);

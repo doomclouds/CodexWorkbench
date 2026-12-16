@@ -243,13 +243,14 @@ export function WorkbookChartToolbar({
         ref={trigger}
         className="workbook-chart-trigger"
         type="button"
+        title="插入图表"
         aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)}
         disabled={disabled}
         onClick={handleTogglePicker}
       >
-        <ChartNoAxesColumn size={15} aria-hidden="true" />
-        插入图表
+        <ChartNoAxesColumn size={18} aria-hidden="true" />
+        <span className="sr-only">插入图表</span>
       </button>
       <AnchoredPopover
         open={Boolean(anchor)}

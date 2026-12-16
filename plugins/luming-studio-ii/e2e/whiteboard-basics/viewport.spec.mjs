@@ -462,4 +462,37 @@ test.describe("白板入口与视口", () => {
     expect((await studio.readBoard(seed.id)).objects).toEqual(originals);
     await screenshot(page, testInfo, "whiteboard-keyboard-fit-selection");
   });
+
+  test("[WB-VIEW-11] 两组顶栏之间能平移画布，切换短窗后创作工具仍可用", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const board = await openSample(page, studio);
+    const original = (await studio.readBoard(board)).objects;
+    const tools = page.getByRole("toolbar", { name: "白板工具", exact: true });
+    await button(tools, "平移").click();
+    const before = await readCanvas(page, studio);
+    const start = { x: before.bounds.x + before.bounds.width / 2, y: 32 };
+    const delta = { x: 72, y: 81 };
+    await drag(page, start, delta, "left");
+    await expectPan(page, studio, before, delta);
+    await screenshot(page, testInfo, "pan-between-header-groups");
+
+    await page.setViewportSize({ width: 420, height: 345 });
+    await expect(tools).toBeInViewport({ ratio: 1 });
+    const dock = await tools.boundingBox();
+    expect(dock.width).toBeGreaterThan(dock.height);
+    expect(dock.y).toBeGreaterThan(345 / 2);
+    await button(tools, "选择").click();
+    await expect(button(tools, "选择")).toHaveAttribute("aria-pressed", "true");
+    await button(tools, "形状").click();
+    const rectangle = button(page, "形状 矩形");
+    await expect(rectangle).toBeInViewport({ ratio: 1 });
+    await screenshot(page, testInfo, "compact-shape-tools");
+    await rectangle.click();
+    await expect(button(tools, "形状")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(button(tools, "选择")).toHaveAttribute("aria-pressed", "true");
+    expect((await studio.readBoard(board)).objects).toEqual(original);
+  });
 });

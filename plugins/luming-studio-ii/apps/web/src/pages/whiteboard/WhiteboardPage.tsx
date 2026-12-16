@@ -49,7 +49,6 @@ type EditorOptions = Pick<
   | 'clipboard'
   | 'localDrafts'
   | 'editService'
-  | 'theme'
   | 'lanSharing'
   | 'consumeShareEntry'
   | 'editAccess'
@@ -211,7 +210,6 @@ function whiteboardFeatures(
     fitOnMount: props.fitOnMount,
     prepareSvgPreview: props.prepareSvgPreview,
     initialBoardView: props.initialBoardView,
-    theme: props.theme,
     ...documentImages(props),
     Viewing: WhiteboardViewingSurface,
     editService,

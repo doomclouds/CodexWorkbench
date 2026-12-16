@@ -29,10 +29,11 @@ test('pages historical versions without timestamps and protects pending edits du
     [...fixture.host.querySelectorAll('button')].find(
       (item) => (item.getAttribute('aria-label') || item.textContent) === label,
     )!;
-  function render(previewUnavailable?: string) {
+  function render(previewUnavailable?: string, side = false) {
     fixture.render(
       <WorkHistory
         anchor={anchor}
+        side={side}
         list={list}
         icon={null}
         saveLabel="保存工作簿"
@@ -49,6 +50,9 @@ test('pages historical versions without timestamps and protects pending edits du
 
   try {
     await act(async () => render('请先完成保存。'));
+    expect(fixture.host.querySelector<HTMLElement>('[role="dialog"]')?.dataset.placement).toBe(
+      'bottom',
+    );
     expect(fixture.host.textContent).toContain('保存时间未记录');
     expect(button('查看最新版本').disabled).toBe(true);
     await act(async () => button('加载更早版本').click());
@@ -60,7 +64,10 @@ test('pages historical versions without timestamps and protects pending edits du
     expect(button('预览版本').disabled).toBe(true);
     expect(fixture.host.textContent).toContain('创建作品');
 
-    render();
+    render(undefined, true);
+    expect(fixture.host.querySelector<HTMLElement>('[role="dialog"]')?.dataset.placement).toBe(
+      'right',
+    );
     act(() => {
       button('预览版本').click();
       button('查看最新版本').click();

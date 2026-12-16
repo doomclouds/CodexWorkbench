@@ -100,6 +100,7 @@ function useDocumentImageUpload(
   return id !== undefined && uploadImage ? upload : undefined;
 }
 
+const blankPaper = '#ffffff';
 const blockTypes = new Set<string>(documentBlockTypes);
 
 function validBlock(block: unknown, depth: number): block is DocumentBlock {
@@ -164,7 +165,7 @@ function DocumentCanvasSession({
   const sourceValue = payload?.value;
   const value = useMemo(() => readDocument(sourceValue), [sourceValue]);
 
-  const paper = canvasDocumentPaper(object.fill ?? '#fffdf9');
+  const paper = canvasDocumentPaper(object.fill ?? blankPaper);
   if (!value) {
     return (
       <DocumentContentUnavailable
@@ -290,7 +291,7 @@ export const documentExtension = {
     label: '文档',
     width: 680,
     height: 560,
-    fill: '#fffdf9',
+    fill: blankPaper,
   },
   View: DocumentCanvasView,
 } satisfies CanvasObjectExtension;

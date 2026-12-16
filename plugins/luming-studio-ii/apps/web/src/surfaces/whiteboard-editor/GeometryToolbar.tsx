@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   Braces,
-  ChevronDown,
   FileText,
   Frame,
   Hand,
@@ -9,12 +8,20 @@ import {
   ListTodo,
   MousePointer2,
   PenLine,
+  Plus,
   Smile,
   StickyNote,
   Table2,
   Type,
 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AnchoredPopover, type AnchoredPopoverCloseReason } from '../../ui/base/index.js';
 import {
   CanvasShapeOutline,
@@ -26,10 +33,12 @@ import {
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
 import { StickerPalette, stickerCatalog } from '../../ui/domain/objects/sticker/index.js';
 import { GeometryDrawChoices, type DrawTool } from './GeometryDrawChoices.js';
+import { NoteChoices } from './NoteChoices.js';
 import { shapeOptions } from './shape-options.js';
 import './geometry-controls.css';
 
 export interface GeometryToolbarProps {
+  readonly historyTools: ReactNode;
   readonly tool: CanvasTool;
   readonly onToolChange: (tool: CanvasTool) => void;
   readonly canEditGeometry?: boolean;
@@ -42,7 +51,7 @@ export interface GeometryToolbarProps {
   readonly onAddLink?: () => void;
 }
 
-type PaletteKind = 'draw' | 'shape' | 'sticker';
+type PaletteKind = 'draw' | 'shape' | 'sticker' | 'note' | 'more';
 type InsertPalette = Exclude<PaletteKind, 'draw'>;
 type InsertKind = 'table' | 'document' | 'todo';
 type ShapeTool = CanvasShape | 'table';
@@ -50,12 +59,13 @@ type ShapeTool = CanvasShape | 'table';
 const tools = [
   { mode: 'direct', id: 'select', label: '选择', key: '1', Icon: MousePointer2 },
   { mode: 'direct', id: 'pan', label: '平移', key: '2', Icon: Hand },
+  { mode: 'palette', id: 'note', label: '便签', key: '5', panel: '便签颜色' },
   { mode: 'place', id: 'text', label: '文字', key: '3', Icon: Type },
+  { mode: 'palette', id: 'shape', label: '形状', key: '7', panel: '插入对象' },
+  { mode: 'palette', id: 'draw', label: '画笔', key: '6', panel: '绘图工具' },
   { mode: 'place', id: 'section', label: '分区', key: '4', Icon: Frame },
-  { mode: 'place', id: 'note', label: '便签', key: '5', Icon: StickyNote },
-  { mode: 'palette', id: 'draw', label: '画笔', key: '6', panel: '绘图工具', caret: true },
-  { mode: 'palette', id: 'shape', label: '形状', key: '7', panel: '插入对象', caret: true },
-  { mode: 'palette', id: 'sticker', label: '贴纸', key: '8', panel: '添加贴纸', caret: false },
+  { mode: 'palette', id: 'sticker', label: '贴纸', key: '8', panel: '添加贴纸' },
+  { mode: 'palette', id: 'more', label: '更多工具', key: undefined, panel: '更多工具' },
 ] as const;
 
 type ToolbarTool = (typeof tools)[number];
@@ -83,6 +93,9 @@ function stickerPlacement(id?: string): CanvasPlacement | undefined {
 }
 
 function toolMatchesPalette(tool: CanvasTool, kind: PaletteKind) {
+  if (kind === 'more') {
+    return tool === 'select';
+  }
   if (kind === 'draw') {
     return tool === 'pen' || tool === 'connector';
   }
@@ -107,6 +120,10 @@ function visiblePalette(tool: CanvasTool, palette: InsertPalette | undefined, ca
 
 function pickerGlyph(kind: PaletteKind, shape: ShapeTool, drawTool: DrawTool) {
   switch (kind) {
+    case 'note':
+      return <StickyNote size={20} />;
+    case 'more':
+      return <Plus size={22} />;
     case 'draw':
       return drawTool === 'connector' ? <ArrowUpRight size={20} /> : <PenLine size={20} />;
     case 'shape':
@@ -144,37 +161,15 @@ function acceptsToolShortcut(event: KeyboardEvent, toolbar: HTMLElement | null) 
   );
 }
 
-interface ShapeChoicesProps {
-  readonly selectedShape: ShapeTool;
-  readonly onShape: (shape: CanvasShape) => void;
+interface InsertChoicesProps {
   readonly onInsert: (kind: InsertKind) => void;
   readonly onAddSvg?: () => void;
   readonly onAddLink?: () => void;
 }
 
-function ShapeChoices({
-  selectedShape,
-  onShape,
-  onInsert,
-  onAddSvg,
-  onAddLink,
-}: ShapeChoicesProps) {
+function InsertChoices({ onInsert, onAddSvg, onAddLink }: InsertChoicesProps) {
   return (
-    <div className="whiteboard-editor__shape-options">
-      <div className="whiteboard-editor__shape-grid" role="group" aria-label="形状选项">
-        {shapeOptions.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            title={label}
-            aria-label={'形状 ' + label}
-            aria-pressed={id === selectedShape}
-            onClick={() => onShape(id)}
-          >
-            <CanvasShapeOutline shape={id} width={64} height={48} stroke="currentColor" hollow />
-          </button>
-        ))}
-      </div>
+    <>
       <button type="button" onClick={() => onInsert('table')}>
         <Table2 size={17} />
         表格
@@ -206,11 +201,12 @@ function ShapeChoices({
         <ListTodo size={17} />
         任务清单
       </button>
-    </div>
+    </>
   );
 }
 
 export function GeometryToolbar({
+  historyTools,
   tool,
   onToolChange,
   canEditGeometry = false,
@@ -224,9 +220,21 @@ export function GeometryToolbar({
 }: GeometryToolbarProps) {
   const nextPlacement = useRef(0);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const [horizontal, setHorizontal] = useState(false);
+  useLayoutEffect(() => {
+    const Observer = anchor?.ownerDocument.defaultView?.ResizeObserver;
+    if (!anchor || !Observer) {
+      return;
+    }
+
+    const observer = new Observer(() => setHorizontal(anchor.offsetWidth > anchor.offsetHeight));
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [anchor]);
   const [palette, setPalette] = useState<InsertPalette>();
   const [shape, setShape] = useState<ShapeTool>('rounded');
   const [sticker, setSticker] = useState(firstSticker);
+  const [note, setNote] = useState(placementExtensions.get('note'));
   const [drawTool, setDrawTool] = useState<DrawTool>('pen');
   const placement = typeof tool === 'string' ? undefined : tool.object.kind;
   const open = visiblePalette(tool, palette, canEditGeometry);
@@ -280,6 +288,7 @@ export function GeometryToolbar({
   function handlePickShape(next: CanvasShape) {
     setShape(next);
     activatePlacement(shapePlacement(next));
+    closePalette();
   }
 
   function handleInsert(kind: InsertKind) {
@@ -304,11 +313,21 @@ export function GeometryToolbar({
       return;
     }
 
-    const object = kind === 'shape' ? shapePlacement(shape) : stickerPlacement(sticker);
+    if (kind === 'more') {
+      onToolChange('select');
+      setPalette(open === kind ? undefined : kind);
+      return;
+    }
+    const object = kind === 'note' ? note : insertPlacement(kind);
+
     if (object) {
       onToolChange(nextPlacementTool(object));
       setPalette(showChoices && open !== kind ? kind : undefined);
     }
+  }
+
+  function insertPlacement(kind: 'shape' | 'sticker') {
+    return kind === 'shape' ? shapePlacement(shape) : stickerPlacement(sticker);
   }
 
   function available(option: ToolbarTool) {
@@ -318,6 +337,7 @@ export function GeometryToolbar({
   function activate(option: ToolbarTool, showChoices: boolean) {
     switch (option.mode) {
       case 'direct':
+        closePalette();
         selectTool(option.id);
         break;
       case 'place':
@@ -330,7 +350,7 @@ export function GeometryToolbar({
   }
 
   function handlePaletteDismiss(reason: AnchoredPopoverCloseReason) {
-    if (reason === 'escape' && open === 'draw') {
+    if (reason === 'escape' && (open === 'draw' || open === 'note')) {
       cancelPalette();
       return;
     }
@@ -370,12 +390,13 @@ export function GeometryToolbar({
   }, [anchor]);
 
   return (
-    <>
+    <div className="whiteboard-editor__creation">
       <div
         ref={setAnchor}
         className="whiteboard-editor__toolbar"
         data-canvas-toolbar-obstacle=""
         role="toolbar"
+        aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         aria-label="白板工具"
       >
         {tools.map((option) => {
@@ -383,6 +404,7 @@ export function GeometryToolbar({
           const picker = mode === 'palette';
           const enabled = available(option);
           const pressed = picker ? toolMatchesPalette(tool, id) : tool === id || placement === id;
+          const hint = key ? label + '（' + key + '）' : label;
 
           return (
             <button
@@ -390,27 +412,28 @@ export function GeometryToolbar({
               type="button"
               aria-label={label}
               aria-keyshortcuts={key}
-              title={enabled ? label + '（' + key + '）' : unavailable}
-              aria-pressed={pressed}
+              title={enabled ? hint : unavailable}
+              aria-pressed={id === 'more' ? undefined : pressed}
               aria-haspopup={picker ? 'dialog' : undefined}
               aria-expanded={picker ? open === id : undefined}
               disabled={!enabled}
               onClick={() => activate(option, true)}
             >
               {picker ? pickerGlyph(id, shape, drawTool) : <option.Icon size={20} />}
-              {picker && option.caret && (
-                <ChevronDown size={9} className="whiteboard-editor__tool-caret" />
-              )}
             </button>
           );
         })}
       </div>
-      <div className="whiteboard-editor__tool-palette" data-palette={open}>
+      <div
+        className="whiteboard-editor__tool-palette"
+        data-palette={open}
+        data-canvas-toolbar-layers=""
+      >
         <AnchoredPopover
           open={Boolean(open)}
           anchor={anchor}
           label={panel?.mode === 'palette' ? panel.panel : undefined}
-          placement="top"
+          placement={horizontal ? 'top' : 'right'}
           onRequestClose={handlePaletteDismiss}
         >
           {open === 'draw' && (
@@ -421,14 +444,53 @@ export function GeometryToolbar({
               onPenColorChange={onPenColorChange}
             />
           )}
-          {open === 'shape' && (
-            <ShapeChoices
-              selectedShape={shape}
-              onShape={handlePickShape}
-              onInsert={handleInsert}
-              onAddSvg={onAddSvg ? handleAddSvg : undefined}
-              onAddLink={onAddLink ? handleAddLink : undefined}
+          {open === 'note' && note && (
+            <NoteChoices
+              note={note}
+              onPick={(next) => {
+                setNote(next);
+                activatePlacement(next);
+                closePalette();
+              }}
             />
+          )}
+          {(open === 'shape' || open === 'more') && (
+            <div className="whiteboard-editor__shape-options">
+              {open === 'shape' && (
+                <>
+                  <div className="whiteboard-editor__shape-grid" role="group" aria-label="形状选项">
+                    {shapeOptions.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        title={label}
+                        aria-label={'形状 ' + label}
+                        aria-pressed={id === shape}
+                        onClick={() => handlePickShape(id)}
+                      >
+                        <CanvasShapeOutline
+                          shape={id}
+                          width={64}
+                          height={48}
+                          stroke="currentColor"
+                          hollow
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => handlePickDraw('connector')}>
+                    <ArrowUpRight size={17} />
+                    连接线
+                  </button>
+                </>
+              )}
+              <InsertChoices
+                onInsert={handleInsert}
+                onAddSvg={onAddSvg ? handleAddSvg : undefined}
+                onAddLink={onAddLink ? handleAddLink : undefined}
+              />
+              {open === 'more' && mediaAction?.(closeMediaPalette)}
+            </div>
           )}
           {open === 'sticker' && (
             <div className="whiteboard-editor__sticker-options">
@@ -441,6 +503,7 @@ export function GeometryToolbar({
           )}
         </AnchoredPopover>
       </div>
-    </>
+      {historyTools}
+    </div>
   );
 }

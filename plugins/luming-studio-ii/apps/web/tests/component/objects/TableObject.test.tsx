@@ -657,9 +657,32 @@ it('uses readable ink for a stored dark header independently of the body', () =>
   });
 
   expect(cell(0, 0).style.background).toBe('rgb(29, 66, 102)');
-  expect(cell(0, 0).style.color).toBe('rgb(246, 238, 232)');
+  expect(cell(0, 0).style.color).toBe('rgb(241, 241, 239)');
   expect(find('table').style.background).toBe('var(--board-float, Canvas)');
   expect(find('table').style.color).toBe('var(--board-chrome-text, CanvasText)');
+});
+
+it.each([
+  ['#777777', 'rgb(119, 119, 119)', 'rgb(0, 0, 0)'],
+  ['#747474', 'rgb(116, 116, 116)', 'rgb(255, 255, 255)'],
+  ['#eeeeee', 'rgb(238, 238, 238)', 'rgb(25, 24, 18)'],
+])('keeps %s as stored and chooses readable header ink', (fill, background, foreground) => {
+  mountExtension(vi.fn<TableViewProps['request']>(), {
+    object: { kind: 'table', label: '表格', geometry: tableViewGeometry, fill },
+  });
+
+  expect(cell(0, 0).style.background).toBe(background);
+  expect(cell(0, 0).style.color).toBe(foreground);
+  expect(find('table').style.color).toBe('var(--board-chrome-text, CanvasText)');
+});
+
+it('switches the header ink with the semantic accent in both color schemes', () => {
+  mountExtension(vi.fn<TableViewProps['request']>(), {
+    object: { kind: 'table', label: '表格', geometry: tableViewGeometry, fill: 'accent' },
+  });
+
+  expect(cell(0, 0).style.background).toContain('--studio-ui-accent');
+  expect(cell(0, 0).style.color).toBe('light-dark(rgb(241, 241, 239), rgb(25, 24, 18))');
 });
 
 it('uses the theme paper-2 surface for a table without stored header paint', () => {

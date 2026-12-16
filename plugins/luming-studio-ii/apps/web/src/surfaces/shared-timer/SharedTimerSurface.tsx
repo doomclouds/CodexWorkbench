@@ -180,6 +180,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
         open={showPanel && anchor !== null}
         label="共享计时器"
         align="end"
+        arrow
         persistent
         onRequestClose={handleDismiss}
       >
@@ -305,7 +306,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
         title={phase === 'idle' ? '共享计时器' : '共享计时器 ' + digits.join(':')}
         onClick={handleToggle}
       >
-        <Timer size={19} />
+        <Timer size={20} />
       </button>
       {renderPopover()}
     </div>

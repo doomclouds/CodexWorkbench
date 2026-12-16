@@ -1,0 +1,22 @@
+.work-note-hint {
+  position: fixed;
+  z-index: 65;
+  inset-inline-start: calc(50% + var(--work-note-rail, 0px) / 2);
+  inset-block-end: var(--work-note-inset, var(--studio-ui-space-4, 16px));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100% - var(--work-note-rail, 0px) - 16px);
+  padding: 6px var(--studio-ui-space-3, 12px);
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  border-radius: var(--studio-ui-control-radius, 8px);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
+  box-shadow: var(--studio-ui-elevation);
+  font-size: var(--studio-ui-text-sm, 13px);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  user-select: none;
+}

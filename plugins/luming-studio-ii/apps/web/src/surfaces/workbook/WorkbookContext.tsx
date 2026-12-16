@@ -8,6 +8,7 @@ import type {
 import {
   AnchoredPopover,
   WorkNoteComposer,
+  WorkNoteHint,
   WorkNoteTools,
   type AnchoredPopoverCloseReason,
 } from '../../ui/base/index.js';
@@ -30,14 +31,12 @@ interface ContextPickerOptions {
 function ContextPopover({
   anchor,
   toolbar,
-  nearCell,
   onDismiss,
   restoreFocus,
   children,
 }: {
   readonly anchor: Element;
   readonly toolbar: Element | null;
-  readonly nearCell: boolean;
   readonly onDismiss: () => void;
   readonly restoreFocus: () => void;
   readonly children: ReactNode;
@@ -77,8 +76,7 @@ function ContextPopover({
       anchor={anchor}
       dismissAnchor={toolbar}
       label="附加表格上下文"
-      placement={nearCell ? 'top' : 'bottom'}
-      arrow
+      placement="bottom"
       initialFocus={() => {
         const input = panel.current?.querySelector('textarea');
         input?.focus({ preventScroll: true });
@@ -196,13 +194,12 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
     <WorkNoteTools
       annotationIcon={<MessageSquare fill={selecting ? 'currentColor' : 'none'} />}
       annotationRef={setToolbar}
-      annotationLabel="选取上下文"
-      annotationHint={draft?.text.trim() ? '恢复修改指令草稿' : '选取表格上下文并附加到 Codex'}
+      annotationHint={draft?.text.trim() ? '继续填写备注' : '添加备注'}
       listIcon={null}
       active={selecting}
       open={false}
       hideList
-      unavailable="保存当前修改后即可选取上下文"
+      unavailable="保存当前修改后即可添加备注"
       onAnnotate={dirty || busy ? undefined : handleToggle}
     />
   );
@@ -213,9 +210,7 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
     }
     if (!draft || !anchor) {
       return (
-        <p className="workbook-context-hint" role="status">
-          点击或拖动选择单元格，可用 Ctrl 或 ⌘ 追加选区。
-        </p>
+        <WorkNoteHint>点击或拖动选择单元格，按住 Ctrl 或 ⌘ 追加选区，按 Esc 退出。</WorkNoteHint>
       );
     }
 
@@ -223,7 +218,6 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
       <ContextPopover
         anchor={anchor}
         toolbar={toolbar}
-        nearCell={Boolean(cellAnchor)}
         onDismiss={handleDismiss}
         restoreFocus={() => editor.current?.focus()}
       >
@@ -242,12 +236,11 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
               {problem && <p role="alert">{problem}</p>}
             </>
           }
-          submitIcon={<ArrowUp size={20} />}
+          submitIcon={<ArrowUp size={20} aria-hidden="true" />}
           maximumLength={4000}
           label="修改指令"
-          placeholder="输入修改要求"
+          placeholder="输入修改要求…"
           submitLabel="附加到草稿"
-          showSubmitLabel
           value={draft.text}
           onChange={handleChange}
           onSubmit={handleSubmit}

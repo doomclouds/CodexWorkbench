@@ -36,6 +36,23 @@ export function createDocumentWorkFixtures(runtime) {
   };
 }
 
+export function readDocumentLinkStyle(input) {
+  return input.evaluate((field) => {
+    const style = getComputedStyle(field);
+    const placeholder = getComputedStyle(field, "::placeholder");
+    const panel = field.closest('[role="dialog"]').getBoundingClientRect();
+    const toolbar = field.closest('[role="toolbar"]').getBoundingClientRect();
+    return {
+      placeholder: placeholder.color,
+      opacity: placeholder.opacity,
+      caret: style.caretColor,
+      text: style.color,
+      shadow: style.boxShadow,
+      gap: Math.max(panel.top - toolbar.bottom, toolbar.top - panel.bottom),
+    };
+  });
+}
+
 function localTextPoint(source, offset) {
   const owner = source.ownerDocument;
   const walker = owner.createTreeWalker(source, NodeFilter.SHOW_TEXT);
@@ -80,6 +97,8 @@ export async function dragDocumentSource(page, scope, startBoundary, endBoundary
   } finally {
     await page.mouse.up();
   }
+
+  return end;
 }
 
 export async function hoverDocumentContextBlock(scope, blockId, text) {
@@ -124,7 +143,9 @@ export async function readDocumentCover(card) {
       throw new Error("Expected a document cover with a heading inside its tile.");
     }
 
-    const frame = cover.parentElement.getBoundingClientRect();
+    const frame = (
+      element.querySelector(".studio-workbench-cover") ?? cover.parentElement
+    ).getBoundingClientRect();
     const paper = cover.getBoundingClientRect();
     const { overflow, color } = getComputedStyle(cover);
     const { textOverflow, whiteSpace } = getComputedStyle(heading);

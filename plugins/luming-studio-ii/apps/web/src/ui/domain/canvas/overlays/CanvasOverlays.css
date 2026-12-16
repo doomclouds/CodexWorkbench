@@ -35,7 +35,7 @@
   overflow: auto;
   scrollbar-width: thin;
   border: 1px solid var(--studio-ui-canvas-selection-border, var(--studio-ui-border, GrayText));
-  border-radius: var(--studio-ui-radius, 12px);
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-canvas-selection-surface, var(--studio-ui-surface, Canvas));
   color: var(--studio-ui-text, CanvasText);
   box-shadow: var(--studio-ui-elevation, 0 5px 18px #0002);
@@ -48,8 +48,16 @@
 
 @media (width > 690px) and (height > 420px) {
   .studio-ui-canvas-selection-actions {
-    gap: var(--studio-ui-space-1, 4px);
-    padding: 6px;
+    gap: var(--studio-ui-tool-gap, 4px);
+    min-block-size: var(--studio-ui-toolbar-height, 48px);
+    padding: 3px 7px;
+  }
+}
+
+@media (height <= 420px) {
+  .studio-ui-canvas-selection-actions {
+    min-block-size: var(--studio-ui-control-height, 36px);
+    padding-block: 2px;
   }
 }
 
@@ -82,6 +90,7 @@
   width: 10px;
   height: 10px;
   border: 1.5px solid var(--studio-ui-canvas-selection, Highlight);
+  border-radius: 50%;
   background: var(--studio-ui-surface, Canvas);
   transform: translate(-50%, -50%);
 }
@@ -119,6 +128,7 @@
   [data-canvas-handle='w']
 ) {
   border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   transform: none;
@@ -260,7 +270,7 @@
 
 .studio-ui-canvas-alignment-guide {
   position: absolute;
-  background-color: #d97757;
+  background-color: var(--studio-ui-canvas-selection, Highlight);
 }
 
 .studio-ui-canvas-port {
@@ -270,7 +280,7 @@
   block-size: 8px;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--studio-ui-surface, Canvas);
   border-radius: 50%;
   background: var(--studio-ui-canvas-selection, Highlight);
   transform: translate(-50%, -50%);
@@ -288,12 +298,15 @@
   inline-size: 20px;
   block-size: 20px;
   place-items: center;
+  border: 0;
   background: transparent;
 }
 
 .studio-ui-canvas-port--interactive[data-canvas-port]::before {
+  box-sizing: border-box;
   inline-size: 8px;
   block-size: 8px;
+  border: 1px solid var(--studio-ui-surface, Canvas);
   border-radius: 50%;
   background: var(--studio-ui-canvas-selection, Highlight);
   content: '';
@@ -308,9 +321,14 @@
   inline-size: 10px;
   block-size: 10px;
   border: 1.5px solid var(--studio-ui-canvas-selection, Highlight);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px #1118;
+  background: var(--studio-ui-surface, Canvas);
   cursor: move;
+}
+
+.studio-ui-canvas-transform-handle:focus-visible,
+.studio-ui-canvas-port--interactive:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 2px;
 }
 
 .studio-ui-canvas-port--active {
@@ -319,7 +337,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .studio-ui-canvas-selection-actions {
-    animation: studio-ui-fade-in var(--studio-ui-motion-tool);
+    animation: studio-ui-popover-in var(--studio-ui-motion-tool);
   }
 
   .studio-ui-canvas-port--interactive[data-canvas-port]::before {

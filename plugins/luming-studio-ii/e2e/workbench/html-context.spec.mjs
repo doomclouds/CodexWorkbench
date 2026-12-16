@@ -58,7 +58,10 @@ test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿�
   const initial = await host.inspect();
   const html = htmlPageFrame(frame);
   const run = button(html, "执行核对");
-  const select = button(frame, "选择内容");
+  const select = button(frame, "备注");
+  const hint = frame
+    .getByRole("status")
+    .filter({ hasText: /点击或拖动选择网页内容.*按 Esc 退出/u });
   const composer = frame.getByRole("dialog", { name: "附加页面内容", exact: true });
   const input = composer.getByRole("textbox", { name: "修改要求", exact: true });
   const submit = button(composer, "附加到草稿");
@@ -72,19 +75,71 @@ test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿�
   await test.step("点选真实按钮，只有确认后才附加草稿", async () => {
     await expect(run).toBeVisible();
     const bounds = await run.boundingBox();
+    await expect(select).toHaveAttribute("title", "添加备注");
+    await expect(hint).toBeHidden();
     await select.click();
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+    await expect(select).toHaveAttribute("title", "退出备注模式");
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    expect((await hint.boundingBox()).y).toBeGreaterThan(page.viewportSize().height * 0.8);
+    await screenshot(page, info, "html-note-hint");
     await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect(composer).toContainText("执行核对");
     await expect(input).toBeFocused();
-    await expect(submit).toHaveText("附加到草稿");
+    await expect(hint).toBeHidden();
+    await expect(input).toHaveAttribute("placeholder", "输入修改要求…");
+    await expect(composer).toHaveAttribute("data-placement", "bottom");
+    const surface = frame.getByRole("button", {
+      name: "点击或拖动框选内容，按 Enter 选择整个画面",
+      exact: true,
+    });
+    const area = await surface.boundingBox();
+    const bubble = await composer.boundingBox();
+    expect(area).toMatchObject({ x: 0, y: 48, width: 1000 });
+    expect(bubble.x).toBeGreaterThanOrEqual(8);
+    expect(bubble.y).toBeGreaterThanOrEqual(area.y);
+    expect(bubble.height).toBeLessThanOrEqual(48);
+    expect(bubble.y).toBeGreaterThanOrEqual(bounds.y + bounds.height);
+    expect(bubble.y - bounds.y - bounds.height).toBeLessThanOrEqual(16);
+    expect(bubble.x).toBeLessThanOrEqual(bounds.x + bounds.width / 2);
+    expect(bubble.x + bubble.width).toBeGreaterThanOrEqual(bounds.x + bounds.width / 2);
+    await expect(submit).toHaveText("");
+    await expect(submit).toHaveAttribute("title", "附加到草稿");
     await expect(submit).toBeDisabled();
     await expect(html.getByText("动态结果已生成", { exact: true })).toBeHidden();
     await input.fill("把按钮文案改成开始核对");
     expect((await host.inspect()).attempts).toEqual([]);
     await screenshot(page, info, "html-context-host-point");
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: viewport.height });
+    await expect
+      .poll(async () => {
+        const narrow = await composer.boundingBox();
+        const content = await surface.boundingBox();
+        return (
+          narrow.x >= 8 &&
+          narrow.x + narrow.width <= 312 &&
+          narrow.y >= content.y &&
+          narrow.y + narrow.height <= content.y + content.height - 8
+        );
+      })
+      .toBe(true);
+    await expect(input).toHaveValue("把按钮文案改成开始核对");
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await input.press("Escape");
+    await expect(composer).toHaveCount(0);
+    await expect(select).toBeFocused();
+    await expect(select).toHaveAttribute("aria-pressed", "false");
+    expect((await host.inspect()).attempts).toEqual([]);
+    await page.setViewportSize(viewport);
+    await select.click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("把按钮文案改成开始核对");
+    await expect(composer).toContainText("执行核对");
     await submit.click();
     await expect(composer).toBeHidden();
     await expect(select).toHaveAttribute("aria-pressed", "false");
+    await expect(select).toHaveAttribute("title", "添加备注");
     await expect(
       frame.getByRole("status").filter({ hasText: "已附加到 Codex 草稿。" }),
     ).toBeVisible();
@@ -115,6 +170,11 @@ test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿�
       await page.mouse.up();
     }
     await expect(composer).toContainText("动态结果已生成");
+    await expect(composer).toBeInViewport({ ratio: 1 });
+    const rangeBubble = await composer.boundingBox();
+    const releaseX = bounds.x + 125;
+    expect(rangeBubble.x).toBeLessThanOrEqual(releaseX);
+    expect(rangeBubble.x + rangeBubble.width).toBeGreaterThanOrEqual(releaseX);
     const text = "把动态结果提示改得更明确，保留当前校验状态";
     await input.fill(text);
     await host.rejectNext();

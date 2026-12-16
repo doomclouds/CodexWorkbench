@@ -40,8 +40,7 @@ async function trashAndRestore(peer, observer, studio, testInfo) {
   await peer.getByRole("menuitem", { name: "移入回收站", exact: true }).click();
   await expect(card(observer, newTitle)).toHaveCount(0);
   await screenshot(observer, testInfo, "live-workbench-after-trash");
-  await button(peer, "筛选作品").click();
-  await peer.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await button(peer, "打开回收站").click();
   await button(peer, "恢复作品：" + newTitle).click();
   await expect(card(observer, newTitle)).toBeVisible();
 }
@@ -56,8 +55,7 @@ test("[WB-LIVE-01] 外部新建、改名、保存及回收恢复自动更新同�
   ]);
   const requests = observeWorkbenchCatalog(page, studio);
   await page.goto(studio.url);
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: "最近作品", exact: true }).click();
+  await button(page, "首页").click();
   await button(page, "切换为卡片视图").click();
   await expect(card(page, edited.title)).toBeVisible();
   await expect(card(page, stable.title)).toBeVisible();

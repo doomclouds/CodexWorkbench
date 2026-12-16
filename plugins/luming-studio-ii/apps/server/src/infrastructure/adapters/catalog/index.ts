@@ -346,6 +346,15 @@ function selectedWorkKinds(allWorks: boolean, scope: CatalogLookup['workFilters'
 
 const caselessTitleQuery = /^[\p{Unified_Ideograph}0-9 ._-]+$/u;
 
+const directFolder =
+  'SELECT folder_id FROM catalog_active_folders WHERE actor_id=$actor AND folder_id=?';
+const folderSubtree = `WITH RECURSIVE subtree(folder_id) AS (
+  ${directFolder}
+  UNION ALL
+  SELECT f.folder_id FROM catalog_active_folders AS f
+  JOIN subtree ON f.parent_folder_id=subtree.folder_id WHERE f.actor_id=$actor
+) SELECT folder_id FROM subtree`;
+
 function catalogFilter(
   lookup: CatalogLookup,
   allWorks: boolean,
@@ -371,6 +380,10 @@ function catalogFilter(
   }
   if (scope?.unassignedOnly) {
     filters.push('places.project_id IS NULL');
+  }
+  if (scope?.folderId) {
+    filters.push(`page_folder_id IN (${scope.includeDescendants ? folderSubtree : directFolder})`);
+    values.push(scope.folderId);
   }
   const tagCondition = workTagCondition(scope?.tagFilter);
   if (tagCondition) {

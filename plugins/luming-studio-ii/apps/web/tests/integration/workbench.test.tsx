@@ -241,6 +241,7 @@ describe('legacy Workbench creation through the Studio app', () => {
     try {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
       expect(currentFolder()?.textContent).toBe('作品库');
+      await click(host, '展开文件夹：作品库');
       await click(host, '打开文件夹：项目');
       expect(host.querySelector('[aria-label="折叠文件夹：项目"]')).not.toBeNull();
       await click(host, '折叠文件夹：项目');
@@ -434,6 +435,7 @@ describe('legacy Workbench creation through the Studio app', () => {
       await act(async () =>
         fixture.render(<StudioApp {...props} catalog={catalog} preferences={preferences} />),
       );
+      await click(host, '展开文件夹：作品库');
       await click(host, '打开文件夹：项目');
       await click(host, '管理文件夹：项目');
       const menu = host.querySelector<HTMLElement>('[role="menu"][aria-label="管理文件夹：项目"]');
@@ -501,6 +503,7 @@ describe('legacy Workbench creation through the Studio app', () => {
 
     try {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '展开文件夹：作品库');
       await click(fixture.host, '展开文件夹：材料');
       expect(fixture.host.querySelector('[aria-label="打开文件夹：项目"]')).not.toBeNull();
       await act(async () => {
@@ -930,13 +933,12 @@ describe('legacy Workbench creation through the Studio app', () => {
       expect(fixture.host.textContent).toContain('产品发布工作台');
       expect(fixture.host.textContent).toContain('交付复盘');
 
-      await click(fixture.host, '筛选作品');
-      await click(fixture.host, '已固定');
+      await click(fixture.host, '查看已固定');
       expect(requests.at(-1)).toMatchObject({ order: 'recent', pinnedOnly: true });
       expect(fixture.host.querySelector('h1')?.textContent).toBe('已固定');
       expect(fixture.host.textContent).toContain('还没有固定作品');
       await click(fixture.host, '返回 Luming Studio II');
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('筛选作品');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('搜索作品');
       expect(requests.at(-1)?.pinnedOnly).toBeUndefined();
 
       await click(fixture.host, '搜索作品');
@@ -956,7 +958,7 @@ describe('legacy Workbench creation through the Studio app', () => {
   });
 
   it.each(['board button', 'browser history'] as const)(
-    'restores the search and shows recent works when returning from a board via %s',
+    'restores the search and pinned scope when returning from a board via %s',
     async (entry) => {
       const { props, opened, goBackToWorkbench } = appMock();
       const requests: ListRequest[] = [];
@@ -971,8 +973,7 @@ describe('legacy Workbench creation through the Studio app', () => {
 
       try {
         await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
-        await click(fixture.host, '筛选作品');
-        await click(fixture.host, '已固定');
+        await click(fixture.host, '查看已固定');
         await click(fixture.host, '搜索作品');
         await enterSearch(fixture.host, '产品发布');
         await click(fixture.host, '打开白板：产品发布工作台');
@@ -983,13 +984,13 @@ describe('legacy Workbench creation through the Studio app', () => {
         } else {
           await act(async () => goBackToWorkbench());
         }
-        expect(fixture.host.querySelector('h1')?.textContent).toBe('Luming Studio II');
+        expect(fixture.host.querySelector('h1')?.textContent).toBe('已固定');
         expect(fixture.host.querySelector('input[aria-label="搜索作品名称"]')).toHaveProperty(
           'value',
           '产品发布',
         );
         expect(requests.at(-1)).toMatchObject({ query: '产品发布', order: 'recent' });
-        expect(requests.at(-1)?.pinnedOnly).toBeUndefined();
+        expect(requests.at(-1)?.pinnedOnly).toBe(true);
       } finally {
         fixture.dispose();
       }
@@ -1048,12 +1049,10 @@ describe('legacy Workbench creation through the Studio app', () => {
           />,
         ),
       );
-      await click(fixture.host, '筛选作品');
-      await click(fixture.host, '已固定');
+      await click(fixture.host, '查看已固定');
       await click(fixture.host, '搜索作品');
       await enterSearch(fixture.host, 'Alpha');
-      await click(fixture.host, '筛选作品');
-      await click(fixture.host, '回收站');
+      await click(fixture.host, '打开回收站');
 
       const trashSearch = () => fixture.host.querySelector('input[aria-label="搜索回收站名称"]');
       const workbenchSearch = () => fixture.host.querySelector('input[aria-label="搜索作品名称"]');

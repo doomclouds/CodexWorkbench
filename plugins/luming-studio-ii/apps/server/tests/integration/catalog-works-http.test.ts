@@ -590,6 +590,61 @@ test('matches all, any and untagged works across project folders and work kinds'
   }
 });
 
+test('filters a single folder or its subtree before pagination and binds the cursor to both', async () => {
+  await callWhiteboard(server.address, owner, createFolder, { folderId, name: '资料' });
+  await callWhiteboard(server.address, owner, createFolder, {
+    folderId: childId,
+    parentFolderId: folderId,
+    name: '收款',
+  });
+  const leafId = 'receipts';
+  await callWhiteboard(server.address, owner, createFolder, {
+    folderId: leafId,
+    parentFolderId: childId,
+    name: '尾款',
+  });
+  await addBoard('A 交付');
+  const direct = await addBoard('C 交付', folderId);
+  await addPage('B 其他', owner, childId);
+  const nested = await addPage('B 交付', owner, leafId);
+  const sameLevel = { folderId, query: '交付', pageSize: 1, order: BoardSortOrder.TITLE };
+  const tree = { ...sameLevel, includeDescendants: true };
+  const read = (input: MessageInitShape<typeof listWorks.input>) =>
+    callWhiteboard(server.address, owner, listWorks, input);
+  const board = { item: { case: 'board', value: { boardId: direct.boardId } } };
+  const html = { item: { case: 'htmlPage', value: { pageId: nested.pageId } } };
+  const single = await read(sameLevel);
+  expect(single.items).toMatchObject([board]);
+  expect(single.nextCursor).toBeUndefined();
+  const first = await read(tree);
+  expect(first.items).toMatchObject([html]);
+  assert.ok(first.nextCursor);
+  const next = await read({ ...tree, cursor: first.nextCursor });
+  expect(next.items).toMatchObject([board]);
+  expect(next.nextCursor).toBeUndefined();
+  expect((await read({ ...tree, offset: 1 })).items).toMatchObject([board]);
+  expect((await read({ ...tree, unassignedOnly: true, pageSize: 10 })).items).toMatchObject([
+    html,
+    board,
+  ]);
+  expect((await read({ ...tree, kinds: [CatalogWorkKind.WHITEBOARD] })).items).toMatchObject([
+    board,
+  ]);
+  expect((await read({ ...tree, pinnedOnly: true })).items).toEqual([]);
+  expect((await read({ ...tree, folderId: 'missing-folder' })).items).toEqual([]);
+  expect((await callWhiteboard(server.address, outsider, listWorks, tree)).items).toEqual([]);
+  for (const input of [
+    { ...tree, folderId: '' },
+    { ...tree, folderId: '../' },
+    { ...tree, folderId: undefined },
+    { ...sameLevel, cursor: first.nextCursor },
+    { ...tree, folderId: childId, cursor: first.nextCursor },
+  ]) {
+    const response = await sendWhiteboardRequest(server.address, owner, listWorks, input);
+    expect(response.status).toBe(400);
+  }
+});
+
 test('finds scoped works in nested folders and binds pagination to the selected filters', async () => {
   const hostRef = { hostId: 'local', projectId: 'merchant', label: '商户端' };
   const first = await callWhiteboard(server.address, owner, createHtmlPage, {
@@ -649,6 +704,36 @@ test('finds scoped works in nested folders and binds pagination to the selected 
     { item: { case: 'htmlPage', value: { pageId: first.page?.entry?.pageId, projectId } } },
   ]);
   expect(b.nextCursor).toBeUndefined();
+
+  const tagged = {
+    projectId,
+    folderId,
+    pageSize: 10,
+    query: '结算页',
+    tagFilter: { ids: [purposeId], match: CatalogTagMatch.ALL },
+  };
+  const subtree = { ...tagged, includeDescendants: true };
+  expect((await callWhiteboard(server.address, owner, listWorks, tagged)).items).toEqual([]);
+  expect((await callWhiteboard(server.address, owner, listWorks, subtree)).items).toMatchObject([
+    { item: { case: 'board', value: { boardId: ownBoardId, folderId: childId } } },
+  ]);
+  const wrongProject = await callWhiteboard(server.address, owner, listWorks, {
+    folderId,
+    projectId: other.page.entry.projectId,
+    pageSize: 10,
+    includeDescendants: true,
+  });
+  expect(wrongProject.items).toEqual([]);
+  expect(
+    (
+      await callWhiteboard(server.address, owner, listWorks, {
+        folderId,
+        unassignedOnly: true,
+        pageSize: 10,
+        includeDescendants: true,
+      })
+    ).items,
+  ).toEqual([]);
 
   for (const mismatch of [
     { projectId: other.page.entry.projectId },

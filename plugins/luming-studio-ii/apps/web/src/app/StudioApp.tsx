@@ -39,6 +39,7 @@ type WorkbenchProps = ComponentProps<typeof WorkbenchPage>;
 type StudioLayout = WorkbenchProps['preferences']['layout'];
 type StudioTheme = WorkbenchProps['preferences']['resolvedTheme'];
 type FolderNavigation = WorkbenchProps['folderNavigation'];
+type QueryState = WorkbenchProps['queryState'];
 type BoardPageProps = ComponentProps<typeof WhiteboardPage>;
 type GuestShell = NonNullable<ComponentProps<typeof AppShell>['guest']>;
 type RenderGuestBoard = GuestShell['renderBoard'];
@@ -252,6 +253,7 @@ export function StudioApp(props: StudioAppProps) {
   const [resolvedTheme, setTheme] = useState(preferences.resolvedTheme);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [folderView, setFolderView] = useState<{ host?: string; selection: FolderNavigation }>();
+  const [workbenchQuery, setWorkbenchQuery] = useState<{ host?: string; value: QueryState }>();
   const folderNavigation = folderView?.host === currentProject ? folderView?.selection : undefined;
   const subscribeTheme = preferences.subscribeTheme;
   const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
@@ -321,14 +323,7 @@ export function StudioApp(props: StudioAppProps) {
   });
 
   const handleHistoryNavigation = useEffectEvent(() => {
-    const next = navigation.read();
-    const leavingWork = location.kind !== 'workbench' && location.kind !== 'recycle-bin';
-
-    if (leavingWork && next.kind === 'workbench') {
-      directory.setPinnedOnly(false);
-    }
-
-    changeRoute(next);
+    changeRoute(navigation.read());
   });
 
   useEffect(() => navigation.subscribe(() => handleHistoryNavigation()), [navigation]);
@@ -490,11 +485,11 @@ export function StudioApp(props: StudioAppProps) {
   }
 
   function handleReturnFromBoard() {
-    directory.setPinnedOnly(false);
     navigate({ kind: 'workbench' });
   }
 
   function handleReturnFromRecycleBin() {
+    setWorkbenchQuery(undefined);
     directory.setPinnedOnly(false, true);
     navigate({ kind: 'workbench' });
   }
@@ -535,7 +530,6 @@ export function StudioApp(props: StudioAppProps) {
       readDocumentAsset: props.readDocumentAsset,
       prepareSvgPreview: props.prepareSvgPreview,
       copyShareLink,
-      theme,
     };
   }
 
@@ -648,6 +642,16 @@ export function StudioApp(props: StudioAppProps) {
         archiveImport={importFlow.workbench}
         preferences={{ ...pagePreferences, onPinnedOnlyChange: preferences.rememberPinnedOnly }}
         folderNavigation={folderNavigation}
+        queryState={workbenchQuery?.host === currentProject ? workbenchQuery?.value : undefined}
+        onQueryStateChange={(changes) =>
+          setWorkbenchQuery((current) => ({
+            host: currentProject,
+            value: {
+              ...(current?.host === currentProject ? current?.value : undefined),
+              ...changes,
+            },
+          }))
+        }
         onFolderNavigationChange={(selection) => setFolderView({ host: currentProject, selection })}
       />
     );

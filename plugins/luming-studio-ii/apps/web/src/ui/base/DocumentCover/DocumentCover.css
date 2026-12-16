@@ -1,21 +1,20 @@
 .studio-ui-document-cover {
   position: absolute;
-  inset-block: 13px;
-  inset-inline: 10%;
+  inset-block: var(--studio-ui-document-cover-inset, var(--studio-ui-space-3, 12px));
+  inset-inline: var(--studio-ui-document-cover-inset, 10%);
   display: block;
   box-sizing: border-box;
-  max-inline-size: 230px;
+  max-inline-size: var(--studio-ui-document-cover-width, 230px);
   margin-inline: auto;
   overflow: hidden;
   padding: 12px 14px;
-  border: 1px solid #d8dce3;
-  border-radius: 6px;
-  background: #f5f5f5;
-  box-shadow: 0 2px 8px #1118271a;
-  color: #2d3142;
-  font:
-    11px/1.45 system-ui,
-    sans-serif;
+  color-scheme: light;
+  border: 1px solid var(--studio-ui-paper-border, GrayText);
+  border-radius: var(--studio-ui-control-radius, 8px);
+  background: var(--studio-ui-paper, Canvas);
+  box-shadow: var(--studio-ui-elevation);
+  color: var(--studio-ui-paper-text, CanvasText);
+  font: 11px/1.45 var(--studio-ui-font, system-ui);
   text-align: start;
 }
 
@@ -24,9 +23,10 @@
   overflow: hidden;
   padding-block-end: 5px;
   margin-block-end: 5px;
-  border-block-end: 1px solid #d8dce3;
-  font-size: 14px;
-  font-weight: 700;
+  border-block-end: 1px solid var(--studio-ui-paper-border, GrayText);
+  color: var(--studio-ui-paper-link, LinkText);
+  font-size: var(--studio-ui-text-md, 14px);
+  font-weight: 600;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -46,12 +46,11 @@
 
 .studio-ui-document-cover__line[data-kind='table'] {
   padding-inline: 4px;
-  border: 1px solid #dbe4ee;
-  background: #e9eef4;
-  color: #345d86;
+  background: color-mix(in srgb, var(--studio-ui-paper-selection, Highlight) 12%, transparent);
+  color: var(--studio-ui-paper-link, LinkText);
 }
 
 .studio-ui-document-cover__line[data-kind='figure'],
 .studio-ui-document-cover__empty {
-  color: #4f5d75;
+  color: var(--studio-ui-paper-muted, GrayText);
 }

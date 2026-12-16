@@ -276,7 +276,7 @@ function OpenExport({
     <section className="whiteboard-export">
       {!inline && (
         <header className="whiteboard-export__header">
-          <h2 className="whiteboard-export__title">导出白板</h2>
+          <h2 className="whiteboard-export__title">{context.title || '导出白板'}</h2>
           <Button
             label="关闭导出"
             icon={<X size={16} />}
@@ -286,9 +286,6 @@ function OpenExport({
           />
         </header>
       )}
-      <p className="whiteboard-export__revision">
-        {context.title} · 保存版次 {context.revision.toString()}
-      </p>
       <Select
         label="导出范围"
         value={scope}

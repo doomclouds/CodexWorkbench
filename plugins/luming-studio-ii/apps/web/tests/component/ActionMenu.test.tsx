@@ -124,6 +124,7 @@ describe('ActionMenu', () => {
 
     expect(Number.parseFloat(menu.style.left)).toBe(window.innerWidth - width - 8);
     expect(Number.parseFloat(menu.style.top)).toBe(window.innerHeight - height - 8);
+    expect(menu.style.getPropertyValue('--studio-ui-point-origin')).toBe('236px 148px');
     expect(menu.dataset.placement).toBeUndefined();
   });
 
@@ -246,6 +247,23 @@ describe('ActionMenu', () => {
 
     renderMenu({ open: false });
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('unmounts an animating menu immediately and can reopen at once', () => {
+    const returnFocus = vi.fn();
+    renderMenu({ returnFocus });
+    const menu = getMenu(fixture.host);
+    const panel = getItem(menu, '重命名').parentElement!;
+    act(() => {
+      panel.dispatchEvent(new Event('animationstart', { bubbles: true }));
+    });
+    renderMenu({ open: false, returnFocus });
+    expect(returnFocus).toHaveBeenCalledOnce();
+    expect(menu.isConnected).toBe(false);
+    expect(fixture.host.querySelector('[role="menu"]')).toBeNull();
+    renderMenu({ returnFocus });
+    expect(getMenu(fixture.host)).not.toBe(menu);
+    expect(document.activeElement).toBe(getItem(getMenu(fixture.host), '复制'));
   });
 
   it('allows normal Tab or Shift+Tab movement and does not restore the old focus', () => {

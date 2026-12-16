@@ -8,6 +8,13 @@ function openFolder(scope, name) {
   return button(scope, "打开文件夹：" + name);
 }
 
+async function enterUnassigned(page) {
+  const root = button(page, "查看未归入项目");
+  await root.click();
+  await expect(root).toHaveAttribute("aria-current", "page");
+  await expect(button(page, "折叠文件夹：作品库")).toHaveAttribute("aria-expanded", "true");
+}
+
 async function enterProject(page, name) {
   const project = button(page, "打开项目：" + name);
   await project.click();
@@ -32,8 +39,7 @@ async function deleteFolder(page, name, recursive = false) {
 }
 
 async function openTrash(page) {
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await button(page, "打开回收站").click();
   await expect(page.getByRole("heading", { level: 1, name: "回收站", exact: true })).toBeVisible();
 }
 
@@ -56,11 +62,15 @@ test("[TRASH-FOLDER-01] 普通文件夹与项目同名时可原位恢复", async
   await page.goto(studio.url);
   const project = button(page, "打开项目：商户端");
   await expect(project).toBeVisible();
+  await enterUnassigned(page);
+  await expect(openFolder(page, "商户端")).toBeVisible();
   await deleteFolder(page, "商户端");
+  await expect(openFolder(page, "商户端")).toHaveCount(0);
   await expect(project).toBeVisible();
   await openTrash(page);
   await restoreAndCapture(page, testInfo, restoreFolder(page, "商户端"), "商户端");
   await button(page, studio.workbenchBackLabel).click();
+  await enterUnassigned(page);
   await expect(project).toBeVisible();
   await expect(openFolder(page, "商户端")).toBeVisible();
 });
@@ -124,6 +134,8 @@ test("[TRASH-FOLDER-04] 按原项目和路径只恢复两批同名目录中的�
     await enterProject(page, name);
     await openFolder(page, name + "归档").click();
     await deleteFolder(page, "发布记录", true);
+    await button(page, "所有空间").click();
+    await expect(button(page, "打开项目：" + name)).toBeFocused();
   }
   await openTrash(page);
   const region = page.getByRole("region", { name: "已回收的文件夹", exact: true });
@@ -145,7 +157,7 @@ test("[TRASH-FOLDER-04] 按原项目和路径只恢复两批同名目录中的�
   await openFolder(page, "商户端归档").click();
   await openFolder(page, "发布记录").click();
   await expect(button(page, "打开白板：商户端归档作品")).toBeVisible();
-  await page.goto(studio.url);
+  await button(page, "所有空间").click();
   await enterProject(page, "运营端");
   await openFolder(page, "运营端归档").click();
   await expect(openFolder(page, "发布记录")).toHaveCount(0);
@@ -158,10 +170,12 @@ test("[TRASH-FOLDER-05] 解散上移的同名子文件夹能随父目录一起�
   await studio.seedFolderRecovery();
   await page.goto(studio.url);
   const name = "两层同名目录";
+  await enterUnassigned(page);
   await deleteFolder(page, name);
   await openTrash(page);
   await restoreAndCapture(page, testInfo, restoreFolder(page, name), name);
   await button(page, studio.workbenchBackLabel).click();
+  await enterUnassigned(page);
   const folders = openFolder(page, name);
   await folders.first().click();
   await expect(folders).toHaveCount(2);

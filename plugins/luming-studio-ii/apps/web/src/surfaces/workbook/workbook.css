@@ -1,4 +1,6 @@
 .workbook-surface {
+  --studio-work-identity-width: clamp(238px, 22vw, 284px);
+  --studio-work-actions-width: 180px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -26,15 +28,34 @@
 }
 
 .workbook-editor {
-  --workbook-toolbar-size: 40px;
-  --workbook-formula-size: 34px;
-  --workbook-footer-size: 37px;
+  --workbook-toolbar-size: var(--studio-ui-toolbar-height);
+  --workbook-formula-size: 40px;
+  --workbook-footer-size: var(--studio-ui-tool-size);
   --workbook-address-size: 99px;
-  --workbook-chart-control-size: 122px;
+  --workbook-chart-control-size: var(--studio-ui-tool-size);
+  --workbook-main-width: min(344px, 100%);
+  --workbook-chart-offset: 107px;
+  --workbook-center: 50%;
+  --workbook-stat-size: 22px;
   position: relative;
   grid-row: 3;
   min-inline-size: 0;
   min-block-size: 0;
+}
+
+.workbook-editor[data-wide-tools='true'] {
+  --workbook-main-width: 444px;
+  --workbook-chart-offset: 164px;
+}
+
+@media (width > 850px) {
+  .workbook-surface > .work-header:has(+ .workbook-editor) {
+    border-block-end-color: transparent;
+  }
+
+  .workbook-surface > .work-header + .workbook-editor {
+    margin-block-start: calc(-1 * var(--workbook-toolbar-size));
+  }
 }
 
 .workbook-editor__engine {
@@ -45,16 +66,20 @@
   color: var(--studio-ui-text);
 }
 
+.workbook-editor[data-tools-expanded='true'] .workbook-editor__engine,
 .workbook-editor__engine:has(
   .fortune-toolbar-combo-popup,
   .fortune-toolbar-more-container,
   .fortune-context-menu,
-  .fortune-modal-container,
   #luckysheet-dataVerification-dropdown-List,
   #luckysheet-search-formula,
   #range-dialog
 ) {
   z-index: 7;
+}
+
+.workbook-editor .workbook-editor__engine:has(.fortune-modal-container) {
+  z-index: 21;
 }
 
 .workbook-editor__engine
@@ -123,24 +148,78 @@
 
 .workbook-editor .fortune-container {
   font-family: inherit;
+  font-size: var(--studio-ui-text-md);
 }
 
 .workbook-editor .fortune-workarea > header {
+  block-size: var(--workbook-toolbar-size);
   background: var(--studio-ui-chrome);
+  box-shadow: inset 0 -1px var(--studio-ui-border);
 }
 
 .workbook-editor .fortune-toolbar {
   box-sizing: border-box;
-  block-size: var(--workbook-toolbar-size);
-  inline-size: calc(100% - var(--workbook-chart-control-size));
-  padding: 3px 6px;
+  z-index: 1002;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-inline-start: calc(var(--workbook-center) - var(--workbook-main-width) / 2);
+  inline-size: var(--workbook-main-width);
+  padding-inline: var(--studio-ui-space-2);
+  padding-block: 0;
+  border: 0;
   color: var(--studio-ui-text);
-  background: var(--studio-ui-chrome);
+  background: transparent;
+}
+
+.workbook-editor__engine .fortune-container .fortune-toolbar > .fortune-toolbar-button:first-child {
+  margin-block: calc((var(--workbook-toolbar-size) - var(--studio-ui-space-8)) / 2);
+}
+
+.workbook-editor__engine .fortune-container .fortune-toolbar > [data-tips='更多'] {
+  margin-inline-end: var(--workbook-chart-control-size);
+}
+
+.workbook-editor[data-tools-expanded='false'] .fortune-toolbar > [data-tips='更多'] ~ * {
+  display: none;
+}
+
+.workbook-editor[data-tools-expanded='true'] .fortune-toolbar {
+  padding-block-end: var(--studio-ui-space-2);
+}
+
+.workbook-editor[data-tools-expanded='true'] .fortune-toolbar::before {
+  content: '';
+  position: absolute;
+  inset: var(--workbook-toolbar-size) 0 0;
+  border-radius: var(--studio-ui-radius);
+  box-shadow: var(--studio-ui-elevation);
+  background: var(--studio-ui-surface);
+  z-index: -1;
+}
+
+.workbook-editor[data-tools-expanded='true'] .fortune-toolbar > [data-tips='更多'] {
+  background: var(--studio-ui-selected);
+}
+
+.workbook-editor[data-tools-expanded='true'] [data-tips='更多'] .fortune-tooltip {
+  display: none;
+}
+
+.workbook-editor[data-tools-expanded='true'] .fortune-toolbar > .fortune-toolbar-divider {
+  flex: 0 0 100%;
+  block-size: 1px;
+  margin: var(--studio-ui-space-1) 0;
+}
+
+.workbook-editor[data-tools-expanded='true'] [data-tips='更多'] + .fortune-toolbar-divider {
+  visibility: hidden;
 }
 
 .workbook-editor .fortune-fx-editor {
   box-sizing: border-box;
   block-size: var(--workbook-formula-size);
+  padding-inline-end: var(--studio-ui-space-2);
+  align-items: center;
 }
 
 .workbook-editor .fortune-name-box-container {
@@ -151,32 +230,39 @@
 .workbook-editor__address {
   position: absolute;
   z-index: 3;
-  inset-block-start: calc(var(--workbook-toolbar-size) + 4px);
-  inset-inline-start: 5px;
-  inline-size: calc(var(--workbook-address-size) - 11px);
+  inset-block-start: calc(var(--workbook-toolbar-size) + 3px);
+  inset-inline-start: var(--studio-ui-space-2);
+  inline-size: calc(var(--workbook-address-size) - var(--studio-ui-space-2));
 }
 
-.workbook-editor__address input {
+.workbook-editor__engine .workbook-editor__address input {
   box-sizing: border-box;
   inline-size: 100%;
-  block-size: 26px;
-  padding: 0 5px;
-  border: 1px solid var(--studio-ui-control-border);
-  border-radius: 4px;
+  block-size: calc(var(--workbook-formula-size) - 7px);
+  padding-inline: var(--studio-ui-space-2);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-control-radius);
   color: var(--studio-ui-text);
-  background: var(--workbook-control-surface);
+  background: var(--studio-ui-chrome);
   font: inherit;
   font-size: var(--studio-ui-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.workbook-editor__address input:focus-visible {
-  border-color: var(--studio-ui-focus, Highlight);
-  outline: 1px solid var(--studio-ui-focus, Highlight);
+.workbook-editor__engine .workbook-editor__address input:hover:not(:focus) {
+  border-color: var(--studio-ui-control-border);
+}
+
+.workbook-editor__engine .workbook-editor__address input:focus {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
 }
 
 .workbook-editor .luckysheet-sheet-area {
   box-sizing: border-box;
   block-size: var(--workbook-footer-size);
+  padding-inline-end: var(--studio-ui-space-3);
+  border-block-start: 1px solid var(--studio-ui-border);
 }
 
 .workbook-editor #luckysheet-sheet-content {
@@ -185,16 +271,17 @@
 
 .workbook-editor__tabs {
   position: absolute;
-  inset-block-end: 22px;
+  inset-block-end: var(--workbook-stat-size);
   inset-inline: 0 145px;
   display: flex;
   align-items: center;
   min-inline-size: 0;
   block-size: var(--workbook-footer-size);
-  z-index: 5;
-  gap: 2px;
-  padding-inline-start: 3px;
+  z-index: 8;
+  gap: var(--studio-ui-space-1);
+  padding-inline-start: var(--studio-ui-space-2);
   color: var(--studio-ui-text);
+  font-size: var(--studio-ui-text-md);
 }
 
 .workbook-editor__tabs .studio-ui-button,
@@ -212,25 +299,24 @@
 
 .workbook-editor__tabs .studio-ui-tabs__list {
   border: 0;
-  padding: 0;
+  padding: var(--studio-ui-space-1) 0;
+  scrollbar-width: thin;
 }
 
 .workbook-editor__tabs .studio-ui-tabs__panel {
   display: none;
 }
 
-.workbook-editor__tabs .studio-ui-tabs__tab[aria-selected='true'] {
-  border-color: color-mix(in srgb, var(--workbook-selection) 35%, transparent);
-  color: var(--studio-ui-workbook-primary);
-  background: var(--studio-ui-workbook-tool-selected);
+.workbook-editor__tabs .studio-ui-tabs__tab:focus-visible {
+  outline-offset: -2px;
 }
 
 .workbook-editor__chart-toolbar {
   position: absolute;
-  inset-block-start: 3px;
-  inset-inline-end: 8px;
-  z-index: 6;
-  inline-size: calc(var(--workbook-chart-control-size) - 14px);
+  inset-block-start: calc((var(--workbook-toolbar-size) - var(--studio-ui-control-height)) / 2);
+  inset-inline-start: calc(var(--workbook-center) + var(--workbook-chart-offset));
+  z-index: 8;
+  inline-size: var(--workbook-chart-control-size);
 }
 
 .workbook-editor__problem {
@@ -238,8 +324,11 @@
   inset-block-start: calc(var(--workbook-toolbar-size) + var(--workbook-formula-size));
   inset-inline-start: 5px;
   z-index: 6;
-  padding: 6px;
-  border-radius: 4px;
+  margin: 0;
+  max-inline-size: calc(100% - 2rem);
+  padding: var(--studio-ui-space-2) var(--studio-ui-space-3);
+  border-radius: var(--studio-ui-item-radius);
+  box-shadow: var(--studio-ui-elevation);
   color: var(--studio-ui-danger, currentColor);
   background: var(--studio-ui-surface, Canvas);
   font-size: var(--studio-ui-text-sm);
@@ -252,29 +341,69 @@
 
 .workbook-editor .luckysheet-cell-selected {
   outline: 1px solid var(--workbook-selection);
-  background-color: color-mix(in srgb, var(--workbook-selection) 8%, transparent);
+  background-color: color-mix(in srgb, var(--workbook-selection) 6%, transparent);
 }
 
 .workbook-editor .luckysheet-cell-selected-focus {
-  background-color: color-mix(in srgb, var(--workbook-selection) 9.4%, transparent);
+  background-color: color-mix(in srgb, var(--workbook-selection) 5%, transparent);
 }
 
 .workbook-editor .luckysheet-cs-fillhandle {
-  border-color: #fff;
+  border-color: var(--studio-ui-paper);
   background: var(--workbook-selection);
 }
 
-.workbook-editor .fortune-column-header-selected,
+.workbook-editor .fortune-col-header-selected,
 .workbook-editor .fortune-row-header-selected {
   border-color: var(--workbook-selection);
+  background-color: color-mix(in srgb, var(--workbook-selection) 12%, transparent) !important;
 }
 
-@media (max-width: 530px) {
+@media (width > 850px) {
   .workbook-editor {
-    --workbook-chart-control-size: 102px;
+    --workbook-stat-size: 0px;
+    --workbook-footer-size: var(--studio-ui-toolbar-height);
+    --workbook-tabs-width: clamp(272px, 32vw, 480px);
   }
 
   .workbook-editor__tabs {
-    inset-inline-end: 132px;
+    inline-size: var(--workbook-tabs-width);
+    box-sizing: border-box;
+  }
+
+  .workbook-editor__engine .fortune-stat-area {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--workbook-tabs-width) 145px;
+    block-size: calc(var(--workbook-footer-size) - 1px);
+    justify-content: center;
+  }
+
+  .workbook-editor__engine .luckysheet-sheet-selection-calInfo {
+    align-self: center;
+  }
+}
+
+@media (max-width: 850px) {
+  .workbook-editor {
+    --workbook-formula-size: 34px;
+    --workbook-toolbar-size: var(--studio-ui-tool-size);
+  }
+}
+
+@media (max-width: 530px) {
+  .workbook-editor__tabs {
+    inset-inline-end: 120px;
+    padding-inline-start: var(--studio-ui-space-1);
+    gap: 0;
+  }
+
+  .workbook-editor__tabs .studio-ui-tabs__tab {
+    padding-inline: var(--studio-ui-space-1);
+    font-size: var(--studio-ui-text-sm);
+  }
+
+  .workbook-editor .luckysheet-sheet-area {
+    padding-inline-end: var(--studio-ui-space-1);
   }
 }

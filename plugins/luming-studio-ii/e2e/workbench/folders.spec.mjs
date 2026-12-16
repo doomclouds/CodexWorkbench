@@ -12,7 +12,14 @@ function openBoardButton(page, title) {
 }
 
 function openFolderButton(scope, name) {
-  return button(scope, "打开文件夹：" + name);
+  return button(scope, name === library ? "查看未归入项目" : "打开文件夹：" + name);
+}
+
+async function enterUnassigned(page) {
+  const root = openFolderButton(page, library);
+  await root.click();
+  await expect(root).toHaveAttribute("aria-current", "page");
+  await expect(button(page, "折叠文件夹：作品库")).toHaveAttribute("aria-expanded", "true");
 }
 
 function folderPath(scope, name = "文件夹路径") {
@@ -21,11 +28,6 @@ function folderPath(scope, name = "文件夹路径") {
 
 function currentFolder(scope, name, pathName) {
   return folderPath(scope, pathName).getByText(name, { exact: true });
-}
-
-async function chooseScope(page, name) {
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
 async function runMenuAction(page, trigger, action) {
@@ -90,7 +92,7 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   ]);
 
   await page.goto(studio.url);
-  await expect(openFolderButton(page, library)).toHaveAttribute("aria-current", "page");
+  await enterUnassigned(page);
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await createFolder(page, library, "项目");
@@ -162,14 +164,14 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await screenshot(page, testInfo, "workbench-moved-board-original-link");
 
   await page.goto(studio.url);
-  await chooseScope(page, "已固定");
+  await button(page, "查看已固定").click();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await expect(openBoardButton(page, control.title)).toHaveCount(0);
-  await chooseScope(page, "最近作品");
+  await button(page, "首页").click();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await expect(openBoardButton(page, control.title)).toBeVisible();
 
-  await chooseScope(page, "全部作品");
+  await openFolderButton(page, library).click();
   await openFolderButton(page, "项目").click();
   await openFolderButton(page, "设计资料").click();
   const moveBack = await openMoveDialog(page, moved.title);
@@ -192,10 +194,11 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   studio,
 }, testInfo) => {
   await page.goto(studio.url);
-  await expect(openFolderButton(page, library)).toHaveAttribute("aria-current", "page");
+  await enterUnassigned(page);
   await expect(button(page, "切换为卡片视图")).toBeVisible();
   await button(page, "筛选作品").click();
-  await expect(page.getByRole("menuitemradio", { name: "全部作品", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: "全部形式", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: "全部作品", exact: true })).toHaveCount(0);
   await expect(page.getByRole("menuitemradio", { name: "文件夹", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -227,15 +230,20 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await button(page, "搜索作品").click();
   await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill(newTitle);
-  await expect(folderPath(page)).toBeHidden();
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(newBoard).toBeVisible();
   await button(page, "清除搜索").click();
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
-  await chooseScope(page, "最近作品");
+  await button(page, "首页").click();
   await button(page, "搜索作品").click();
   await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill(newTitle);
   await expect(newBoard).toBeVisible();
-  await chooseScope(page, "全部作品");
+  await button(page, studio.workbenchBackLabel).click();
+  await expect(button(page, "全部作品")).toHaveAttribute("aria-current", "page");
+  await expect(button(page, "清除搜索")).toHaveCount(0);
+  await enterUnassigned(page);
+  await openFolderButton(page, "项目").click();
+  await openFolderButton(page, "设计").click();
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   const target = openFolderButton(page, "验收");
   await expect(target).toBeVisible();
@@ -286,6 +294,7 @@ test("[WB-FOLDERS-03] 取消或写入失败的拖动保留白板并移除目标�
 }, testInfo) => {
   const [board] = await studio.seedBoards([{ title: "拖动恢复白板" }]);
   await page.goto(studio.url);
+  await enterUnassigned(page);
   await createFolder(page, library, "目标");
   await button(page, "切换为卡片视图").click();
 
@@ -353,12 +362,12 @@ test("[WB-FOLDERS-04] 卡片视图展开文件夹显示直属作品，目录名�
   await button(page, "切换为卡片视图").click();
   await expect(button(page, "进入文件夹：BMS HIL")).toBeVisible();
 
-  await test.step("点左栏箭头展开三个子目录，右栏仍显示作品库", async () => {
+  await test.step("点左栏箭头展开三个子目录，右栏仍显示未归入项目", async () => {
     await expandParent.click();
     await expect(openFolderButton(sidebar, "手动测试")).toBeVisible();
     await expect(openFolderButton(sidebar, "设备资源配置")).toBeVisible();
     await expect(project).toBeVisible();
-    await expect(currentFolder(page, library)).toHaveAttribute("aria-current", "page");
+    await expect(currentFolder(page, "未归入项目")).toHaveAttribute("aria-current", "page");
     await expect(button(page, "进入文件夹：BMS HIL")).toBeVisible();
   });
 
@@ -468,12 +477,9 @@ test("[WB-FOLDERS-05] 目录按名称排列，编辑白板不打乱阅读顺序�
     await button(page, "切换为列表视图").click();
     await expect(entries).toHaveText([...folders, ...titles]);
     const tree = page.getByRole("navigation", { name: "作品库目录", exact: true });
-    await expect(tree.getByRole("button", { name: /^打开(?:文件夹|目录中的白板)：/u })).toHaveText([
-      library,
-      parent,
-      ...folders,
-      ...titles,
-    ]);
+    await expect(
+      tree.getByRole("button", { name: /^(?:查看未归入项目$|打开(?:文件夹|目录中的白板)：)/u }),
+    ).toHaveText(["未归入项目", parent, ...folders, ...titles]);
     await screenshot(page, testInfo, "numbered-folder-list");
     await openBoardButton(panel, "05").click();
     await expect(page.getByText("第五张白板已更新", { exact: true })).toBeVisible();
@@ -499,6 +505,7 @@ test("[WB-FOLDERS-06] 作品库根目录加载下一页时仍按数字大小连�
   const titles = Array.from({ length: 62 }, (_, index) => `章节 ${index + 1}`);
   await studio.seedBoards(titles.map((title) => ({ title })));
   await page.goto(studio.url);
+  await enterUnassigned(page);
   const panel = page.getByRole("region", { name: "当前文件夹", exact: true });
   const headings = panel.getByRole("heading", { level: 3 });
   const more = button(panel, "加载更多");

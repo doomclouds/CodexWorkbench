@@ -159,6 +159,101 @@ it('discards an in-flight cursor from the previous label match when the filter c
   }
 });
 
+it('restarts at the first page on directory or depth changes and restores the scope when reopened', async () => {
+  let deliverOldPage!: (page: CatalogWorkPage) => void;
+  const oldPage = new Promise<CatalogWorkPage>((resolve) => {
+    deliverOldPage = resolve;
+  });
+  const listWorks = vi.fn((input: CatalogListRequest, _signal?: AbortSignal) => {
+    if (input.cursor) {
+      return oldPage;
+    }
+
+    const nextCursor = input.folderId
+      ? input.folderId + (input.includeDescendants ? '-tree' : '-direct')
+      : 'library';
+
+    return Promise.resolve({ items: [], nextCursor });
+  });
+  const directory = createCatalogDirectory(
+    {
+      listWorks,
+      listBoards: () => Promise.reject(new Error('Unexpected board listing.')),
+      createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+      getReceipt: () => Promise.resolve(undefined),
+    },
+    false,
+    true,
+  );
+  const scope = {
+    projectId: 'studio',
+    folderId: 'checkout',
+    includeDescendants: false,
+    tagFilter: { untaggedOnly: true },
+  } as const;
+  directory.setLibraryFilter?.(scope);
+  let close = directory.open();
+  try {
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot()).toMatchObject({ ...scope, nextCursor: 'checkout-direct' }),
+    );
+    directory.setLibraryFilter?.({ ...scope });
+    expect(listWorks).toHaveBeenCalledTimes(1);
+    directory.loadMore();
+    const pending = listWorks.mock.lastCall;
+    expect(pending?.[0]).toMatchObject({ ...scope, cursor: 'checkout-direct' });
+    const recursive = { ...scope, includeDescendants: true };
+    directory.setLibraryFilter?.(recursive);
+    expect(pending?.[1]?.aborted).toBe(true);
+    expect(listWorks.mock.lastCall?.[0].cursor).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot()).toMatchObject({ ...recursive, nextCursor: 'checkout-tree' }),
+    );
+
+    const other = { ...recursive, folderId: 'orders' };
+    directory.setLibraryFilter?.(other);
+    expect(listWorks.mock.lastCall?.[0]).toMatchObject(other);
+    expect(listWorks.mock.lastCall?.[0].cursor).toBeUndefined();
+    deliverOldPage({ items: [], nextCursor: 'stale' });
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot()).toMatchObject({ ...other, nextCursor: 'orders-tree' }),
+    );
+    close();
+    close = directory.open();
+    expect(listWorks.mock.lastCall?.[0]).toMatchObject(other);
+    expect(directory.getSnapshot()).toMatchObject(other);
+    directory.setLibraryFilter?.({});
+    await vi.waitFor(() => expect(directory.getSnapshot().nextCursor).toBe('library'));
+    expect(directory.getSnapshot().folderId).toBeUndefined();
+    expect(directory.getSnapshot().includeDescendants).toBeUndefined();
+    expect(directory.getSnapshot().tagFilter).toBeUndefined();
+  } finally {
+    close();
+  }
+});
+
+it('limits scoped searches to boards even without other work kinds enabled', async () => {
+  const listWorks = vi.fn(async (_input: CatalogListRequest) => ({ items: [] }));
+  const listBoards = vi.fn(async () => ({ boards: [] }));
+  const directory = createCatalogDirectory({
+    listWorks,
+    listBoards,
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  directory.setLibraryFilter?.({ folderId: 'orders' });
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    expect(listWorks.mock.lastCall?.[0]).toMatchObject({ folderId: 'orders', workKind: 'board' });
+    expect(listBoards).not.toHaveBeenCalled();
+    directory.setLibraryFilter?.({});
+    expect(listBoards).toHaveBeenCalledTimes(1);
+  } finally {
+    close();
+  }
+});
+
 it('publishes changed tag colors when the work entry version is unchanged', async () => {
   let color = '#64748B';
   let cursor = 'initial';

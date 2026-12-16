@@ -27,15 +27,19 @@ import {
 import { Button } from '../../ui/base/index.js';
 import {
   WorkCard,
-  NewWorkCards,
+  WorkListHeader,
   type RenderWorkbenchThumbnail,
   type RenderHtmlThumbnail,
   type WorkbenchBoardAction,
 } from './WorkbenchCards.js';
 import { WorkbenchFilterConditions } from './WorkbenchFilters.js';
+import { WorkbenchRange } from './WorkbenchRange.js';
 import { FolderNameDialog, MoveWorkDialog } from './WorkbenchFolders.js';
 import {
-  WorkbenchLibrary,
+  WorkbenchDirectory,
+  FolderCards,
+  WorkbenchPath,
+  type FolderTreeProps,
   initialFolderNavigation,
   type WorkbenchFolderNavigation,
 } from './WorkbenchLibrary.js';
@@ -62,9 +66,15 @@ import {
   type NamedCreation,
   type WorkActionsOptions,
 } from './useWorkbenchWorkActions.js';
-import { shareProjectReads, useWorkbenchFilters } from './useWorkbenchProject.js';
+import {
+  shareProjectReads,
+  useWorkbenchFilters,
+  type FilterSelection,
+} from './useWorkbenchProject.js';
 import { ambiguousProjectNames, projectDisplayName } from './work.js';
 import './workbench.css';
+import './workbench-query.css';
+import './workbench-rail.css';
 
 interface WorkbenchArchiveImport {
   readonly busy: boolean;
@@ -72,7 +82,14 @@ interface WorkbenchArchiveImport {
   readonly onFile: (file: File) => void;
 }
 
+interface QueryState {
+  readonly scope?: WorkbenchScope;
+  readonly selection?: FilterSelection;
+}
+
 export interface WorkbenchSurfaceProps extends WorkActionsOptions {
+  readonly queryState?: QueryState;
+  readonly onQueryStateChange?: (changes: QueryState) => void;
   readonly currentProjectId?: string;
   readonly catalog: BoardCatalogService;
   readonly directory?: CatalogDirectory;
@@ -118,13 +135,13 @@ function useFolderBrowser(props: WorkbenchSurfaceProps) {
     [catalog, providedDirectory, includeHtmlPages, includeWorkbooks, includeDocuments],
   );
   const snapshot = useSyncExternalStore(directory.subscribe, directory.getSnapshot);
-  const [localScope, setScope] = useState<WorkbenchScope>('all');
+  const [localScope, setLocalScope] = useState<WorkbenchScope>();
   const [localNavigation, setLocalNavigation] = useState<WorkbenchFolderNavigation>();
   const defaultNavigation = currentProjectId
     ? {
         selectedFolderId: currentProjectId,
         projectId: currentProjectId,
-        expandedFolderIds: new Set([undefined, currentProjectId]),
+        expandedFolderIds: new Set([currentProjectId]),
       }
     : initialFolderNavigation;
   const navigation = props.folderNavigation ?? localNavigation ?? defaultNavigation;
@@ -137,7 +154,16 @@ function useFolderBrowser(props: WorkbenchSurfaceProps) {
     [service, includeHtmlPages, includeWorkbooks, includeDocuments],
   );
   const legacyScope = snapshot.pinnedOnly ? 'pinned' : 'recent';
-  const scope = library ? localScope : legacyScope;
+  const defaultScope = catalog.projects && !currentProjectId ? 'catalog' : 'all';
+  const scope = library ? (props.queryState?.scope ?? localScope ?? defaultScope) : legacyScope;
+
+  function setScope(next: WorkbenchScope) {
+    if (props.onQueryStateChange) {
+      props.onQueryStateChange({ scope: next });
+    } else {
+      setLocalScope(next);
+    }
+  }
 
   function expand(folderId?: string) {
     if (!navigation.expandedFolderIds.has(folderId)) {
@@ -168,14 +194,17 @@ function useFolderBrowser(props: WorkbenchSurfaceProps) {
   }
 
   function openUnassigned() {
-    update({ ...initialFolderNavigation, unassignedOnly: true });
+    update({
+      expandedFolderIds: new Set([...navigation.expandedFolderIds, undefined]),
+      unassignedOnly: true,
+    });
   }
 
   function selectProject(projectId: string) {
     update({
       selectedFolderId: projectId,
       projectId,
-      expandedFolderIds: new Set([...navigation.expandedFolderIds, undefined, projectId]),
+      expandedFolderIds: new Set([...navigation.expandedFolderIds, projectId]),
     });
   }
 
@@ -183,7 +212,12 @@ function useFolderBrowser(props: WorkbenchSurfaceProps) {
     directory,
     snapshot,
     library,
-    includesNonBoardWorks: includeHtmlPages || includeWorkbooks || includeDocuments,
+    kinds: {
+      board: true,
+      htmlPage: includeHtmlPages,
+      workbook: includeWorkbooks,
+      document: includeDocuments,
+    },
     navigation,
     scope,
     setScope,
@@ -278,7 +312,15 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     () => (catalog.projects ? shareProjectReads(catalog.projects) : undefined),
     [catalog.projects],
   );
-  const filters = useWorkbenchFilters(directory, projectId, unassignedOnly, projectService);
+  const filters = useWorkbenchFilters(
+    directory,
+    projectId,
+    unassignedOnly,
+    projectService,
+    props.queryState?.selection,
+    props.onQueryStateChange,
+    selectedFolderId,
+  );
   useSelectedFolderRecovery(library, selectedFolderId, (folderId, path) => {
     const nextProject = library?.projectFor(folderId);
     if (nextProject !== projectId) {
@@ -365,11 +407,9 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   }
 
   function handleScopeChange(scope: WorkbenchScope) {
-    if (unassignedOnly) {
-      browser.select();
-    }
-
-    setScope(scope, scope === 'all');
+    filters.changeProject();
+    browser.select();
+    setScope(scope, true);
   }
 
   function setScope(scope: WorkbenchScope, clearQuery = false) {
@@ -380,7 +420,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   }
 
   function handleBack() {
-    handleScopeChange('all');
+    handleScopeChange(catalog.projects ? 'catalog' : 'all');
     filterButton.current?.focus();
   }
 
@@ -462,17 +502,32 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   function handleWorkTagClick(workProjectId: string, tag: CatalogPurpose) {
     if (workProjectId !== projectId) {
       browser.selectProject(workProjectId);
+      setScope('all');
     }
     filters.selectWorkTag(workProjectId, tag);
     filterButton.current?.focus();
   }
 
+  function showUnassigned() {
+    filters.changeProject(undefined, true);
+    setScope('all');
+    browser.openUnassigned();
+  }
+
   function handleFolderSelection(folderId?: string, expand?: readonly (string | undefined)[]) {
-    if (folderId !== projectId) {
-      filters.changeProject(library?.projectFor(folderId));
-      directory.setQuery('');
+    if (!folderId && catalog.projects) {
+      showUnassigned();
+      return;
     }
 
+    const nextProject =
+      library?.projectFor(folderId) ?? (folderId === projectId ? projectId : undefined);
+
+    if (nextProject !== projectId) {
+      filters.changeProject(nextProject, true);
+    } else if (filters.range && selectedFolderId !== folderId) {
+      filters.setRange('folder');
+    }
     browser.select(folderId, expand);
   }
 
@@ -585,55 +640,209 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     );
   }
 
-  function renderCatalog() {
-    const filterActive = Boolean(snapshot.query.trim() || filters.active);
-    const inLibraryScope = browser.scope === 'all' && !unassignedOnly;
-    const hasDirectoryView = !filterActive || projectId;
-    if (library && inLibraryScope && hasDirectoryView) {
+  const inLibraryScope = browser.scope === 'all' && !unassignedOnly;
+
+  function folderTree(active: boolean): FolderTreeProps | undefined {
+    return (
+      library && {
+        currentProjectId: props.currentProjectId,
+        selectedProject: filters.project,
+        active,
+        library,
+        navigation: browser.navigation,
+        blocked: createBlocked,
+        drag,
+        onOpenWork: handleOpenWork,
+        actions: {
+          select: (folderId, expand) => {
+            if (!inLibraryScope) {
+              setScope('all');
+            }
+            handleFolderSelection(folderId, expand);
+          },
+          toggle: browser.toggle,
+          openUnassigned: catalog.projects ? showUnassigned : undefined,
+          creators,
+          manageTags: catalog.projects
+            ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
+            : undefined,
+          createFolder: (parentFolderId, trigger) => {
+            if (canCreateInFolder(parentFolderId)) {
+              setFolderNameTarget({ parentFolderId, trigger });
+            }
+          },
+          deleteFolder: catalog.folderLifecycle
+            ? (folder, trigger) => setDeleteTarget({ folder, trigger })
+            : undefined,
+          rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
+        },
+      }
+    );
+  }
+
+  function workspaceTitle(folder?: FolderTreeProps) {
+    if (browser.scope === 'catalog') {
+      return <h2>全部作品</h2>;
+    }
+    if (browser.scope === 'pinned') {
+      return <h1>已固定</h1>;
+    }
+    if (unassignedOnly) {
       return (
-        <WorkbenchLibrary
-          currentProjectId={props.currentProjectId}
-          selectedProject={filters.project}
-          filterActive={filterActive}
-          filteredWorks={filterActive ? renderCatalogResults() : null}
-          library={library}
-          navigation={browser.navigation}
-          layout={preferences.layout}
-          blocked={createBlocked}
-          drag={drag}
-          onOpenWork={handleOpenWork}
-          actions={{
-            select: handleFolderSelection,
-            toggle: browser.toggle,
-            creators,
-            manageTags: catalog.projects
-              ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
-              : undefined,
-            createFolder: (parentFolderId, trigger) => {
-              if (canCreateInFolder(parentFolderId)) {
-                setFolderNameTarget({ parentFolderId, trigger });
-              }
-            },
-            deleteFolder: catalog.folderLifecycle
-              ? (folder, trigger) => setDeleteTarget({ folder, trigger })
-              : undefined,
-            rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
-          }}
-          renderWork={(work, folderId) => renderWork(work, { folderId })}
-        />
+        <nav aria-label="文件夹路径">
+          <h2 aria-current="page">未归入项目</h2>
+        </nav>
       );
     }
+    if (folder) {
+      return <WorkbenchPath tree={folder} />;
+    }
+
+    return <h2>{browser.scope === 'recent' ? '最近作品' : '搜索结果'}</h2>;
+  }
+
+  function renderWorkspaceHeading(folder?: FolderTreeProps) {
+    const showBack = browser.scope === 'pinned' || (library && browser.scope === 'recent');
 
     return (
-      <>
-        <NewWorkCards
-          disabled={createHereBlocked}
-          creators={createHere}
-          folderId={selectedFolderId}
+      <div className="studio-workbench-title">
+        {showBack && (
+          <button
+            type="button"
+            className="studio-workbench-icon-button"
+            aria-label="返回 Luming Studio II"
+            title="返回 Luming Studio II"
+            disabled={createBlocked}
+            onClick={handleBack}
+          >
+            <ArrowLeft size={21} />
+          </button>
+        )}
+        {workspaceTitle(folder)}
+      </div>
+    );
+  }
+
+  function workspaceFilters() {
+    return {
+      kinds: browser.kinds,
+      workFormat:
+        catalog.listWorks && Object.values(browser.kinds).filter(Boolean).length > 1
+          ? filters
+          : undefined,
+      tagOptions: projectId && catalog.projects ? filters : undefined,
+    };
+  }
+
+  function renderConditions(active: boolean) {
+    if (!active && projectId && browser.scope !== 'all') {
+      return <p className="studio-workbench-scope-label">范围：{filters.scopeName}（含子目录）</p>;
+    }
+
+    const complete = snapshot.kind === 'ready' && !snapshot.nextCursor && !snapshot.error;
+    return (
+      <WorkbenchFilterConditions
+        count={complete && filters.matches(snapshot) ? snapshot.works.length : undefined}
+        scopeName={
+          catalog.projects && (!filters.range || filters.range === 'project')
+            ? filters.scopeName
+            : undefined
+        }
+        projectWide={
+          filters.range === 'subtree' ||
+          Boolean(projectId && (!filters.range || filters.range === 'project'))
+        }
+        query={snapshot.query}
+        filters={filters}
+        restoreFocus={() => {
+          props.searchExpansion?.onExpandedChange(false);
+          filterButton.current?.focus();
+        }}
+      />
+    );
+  }
+
+  function handleSearchAll() {
+    filters.changeProject(undefined, true);
+    browser.select();
+    setScope('catalog');
+  }
+
+  function searchOptions(inSpace: boolean) {
+    const local = filters.range && filters.range !== 'project';
+    const scope = inSpace ? '搜索当前项目' : '搜索作品';
+    const allowGlobal = catalog.projects && (unassignedOnly || browser.scope === 'pinned');
+    return {
+      searchPlaceholder: local ? '搜索当前文件夹' : scope,
+      rangeControl: (filters.range || inSpace) && (
+        <WorkbenchRange
+          range={filters.range}
+          project={Boolean(projectId)}
+          onChange={filters.setRange}
+          onGlobal={handleSearchAll}
         />
-        {unassignedOnly && <h2>未归入项目</h2>}
-        {renderCatalogResults()}
-      </>
+      ),
+      onGlobal: allowGlobal ? handleSearchAll : undefined,
+    };
+  }
+
+  function renderWorkspace() {
+    const filterActive = Boolean(snapshot.query.trim() || filters.active);
+    const tree = folderTree(inLibraryScope);
+    const folder = tree?.active ? tree : undefined;
+    const inSpace = Boolean(folder && projectId);
+    const showAll = () => handleScopeChange('catalog');
+    const browse = folder || (unassignedOnly && !filterActive ? tree : undefined);
+
+    return (
+      <WorkbenchToolbar
+        heading={renderWorkspaceHeading(folder)}
+        conditions={renderConditions(filterActive)}
+        inSpace={inSpace}
+        {...searchOptions(inSpace)}
+        onNewFolder={tree && ((trigger) => tree.actions.createFolder(selectedFolderId, trigger))}
+        renderDirectory={(search, createButton) =>
+          tree ? (
+            <WorkbenchDirectory
+              tree={tree}
+              search={search}
+              inSpace={inSpace}
+              createButton={createButton}
+              onBack={showAll}
+              onShowAll={showAll}
+              allActive={browser.scope === 'catalog'}
+            />
+          ) : null
+        }
+        inFolder={Boolean(folder && selectedFolderId && preferences.layout === 'grid')}
+        query={snapshot.query}
+        searchExpansion={props.searchExpansion}
+        scope={browser.scope}
+        foldersAvailable={Boolean(library)}
+        preferences={preferences}
+        createBusy={creation.createBusy}
+        createBlocked={createHereBlocked}
+        onQueryChange={directory.setQuery}
+        {...workspaceFilters()}
+        onScopeChange={handleScopeChange}
+        creators={createHere}
+        onCreateBoard={folder ? handleCreateInFolder : handleCreateHere}
+        folderId={selectedFolderId}
+        onImport={archiveImport ? openArchivePicker : undefined}
+        onOpenTrash={props.onOpenTrash}
+        filterButton={filterButton}
+      >
+        {browse ? (
+          <FolderCards
+            tree={browse}
+            layout={preferences.layout}
+            filteredWorks={filterActive ? renderCatalogResults() : undefined}
+            renderWork={(work, folderId) => renderWork(work, { folderId })}
+          />
+        ) : (
+          renderCatalogResults()
+        )}
+      </WorkbenchToolbar>
     );
   }
 
@@ -644,7 +853,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     const detail = pinnedOnly
       ? '把常用作品固定在这里，方便再次打开。'
       : '先创建一块空白白板，再与 Codex 一起整理思路。';
-    const canCreate = !hasQuery && !pinnedOnly;
+    const canCreate = !library && !hasQuery && !pinnedOnly;
 
     return (
       <div className="studio-workbench-empty">
@@ -663,6 +872,20 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     );
   }
 
+  function resultFolder(folderId: string | undefined) {
+    if (!folderId || folderId === projectId) {
+      return folderId ? '项目根目录' : '—';
+    }
+
+    const folders = library?.knownPath(folderId);
+    return (
+      folders
+        ?.filter((entry) => entry.folderId !== projectId)
+        .map((entry) => entry.name)
+        .join(' / ') || '子目录'
+    );
+  }
+
   function renderCatalogResults() {
     if (!filters.matches(snapshot)) {
       return null;
@@ -670,6 +893,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
 
     const { kind, works, error, nextCursor, loadingMore } = snapshot;
     const showProjectLabels = catalog.projects && !projectId && !unassignedOnly;
+    const showFolder = projectId && filters.range !== 'folder';
     const waiting = kind === 'loading' && works.length === 0;
     const empty = kind === 'ready' && works.length === 0 && !error;
     const retry = nextCursor ? directory.loadMore : directory.reload;
@@ -678,22 +902,19 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
       : undefined;
 
     function projectLabel(work: CatalogWork) {
+      if (showFolder) {
+        return resultFolder(catalogWorkSummary(work).folderId);
+      }
       if (!names) {
         return;
       }
 
-      const { projectName, projectId } = catalogWorkSummary(work);
-      return projectName ? projectDisplayName(projectName, projectId, names) : '未归入项目';
+      const { projectName, projectId: workProjectId } = catalogWorkSummary(work);
+      return projectName ? projectDisplayName(projectName, workProjectId, names) : '未归入项目';
     }
 
     return (
       <section className="studio-workbench-works" aria-label="作品管理">
-        <WorkbenchFilterConditions
-          scopeName={catalog.projects ? filters.scopeName : undefined}
-          query={snapshot.query}
-          filters={filters}
-          restoreFocus={() => filterButton.current?.focus()}
-        />
         {error && (
           <div className="studio-workbench-error" role="alert">
             <AlertCircle size={16} />
@@ -715,7 +936,13 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
             className={'studio-workbench-cards studio-workbench-cards-' + preferences.layout}
             aria-busy={kind === 'loading' || loadingMore}
           >
-            {works.map((work) => renderWork(work, projectId ? {} : undefined, projectLabel(work)))}
+            {preferences.layout === 'list' && (
+              <WorkListHeader
+                showProject={Boolean(showProjectLabels || showFolder)}
+                projectHeading={projectId ? '所在目录' : '所属项目'}
+              />
+            )}
+            {works.map((work) => renderWork(work, library ? {} : undefined, projectLabel(work)))}
           </div>
         )}
         {nextCursor && (
@@ -1006,72 +1233,8 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     return moveTarget && moveTarget.work.kind !== 'board' ? null : renderActionError(pageActions);
   }
 
-  function renderHeader() {
-    const pinnedOnly = browser.scope === 'pinned';
-    const foldersAvailable = library !== undefined;
-    const showBack = pinnedOnly || (foldersAvailable && browser.scope !== 'all');
-    const canSearchAll = catalog.projects && (projectId || unassignedOnly || pinnedOnly);
-
-    return (
-      <header className="studio-workbench-header">
-        <div className="studio-workbench-title">
-          {showBack && (
-            <button
-              type="button"
-              className="studio-workbench-icon-button"
-              aria-label="返回 Luming Studio II"
-              title="返回 Luming Studio II"
-              disabled={createBlocked}
-              onClick={handleBack}
-            >
-              <ArrowLeft size={21} />
-            </button>
-          )}
-          <h1>{pinnedOnly ? '已固定' : 'Luming Studio II'}</h1>
-        </div>
-        <WorkbenchToolbar
-          query={snapshot.query}
-          searchExpansion={props.searchExpansion}
-          scope={browser.scope}
-          foldersAvailable={foldersAvailable}
-          preferences={preferences}
-          createBusy={creation.createBusy}
-          createBlocked={createHereBlocked}
-          onQueryChange={directory.setQuery}
-          unassignedOnly={unassignedOnly}
-          workFormat={catalog.projects && browser.includesNonBoardWorks ? filters : undefined}
-          tagOptions={projectId && catalog.projects ? filters : undefined}
-          onUnassigned={
-            catalog.projects &&
-            (() => {
-              filters.changeProject(undefined, true);
-              setScope('all');
-              browser.openUnassigned();
-            })
-          }
-          onGlobal={
-            canSearchAll
-              ? () => {
-                  filters.changeProject(undefined, true);
-                  browser.select();
-                  setScope('all');
-                }
-              : undefined
-          }
-          onScopeChange={handleScopeChange}
-          creators={createHere}
-          folderId={selectedFolderId}
-          onImport={archiveImport ? openArchivePicker : undefined}
-          onOpenTrash={props.onOpenTrash}
-          filterButton={filterButton}
-        />
-      </header>
-    );
-  }
-
   return (
     <div className="studio-workbench" data-studio-theme={preferences.resolvedTheme}>
-      {renderHeader()}
       <CommandStatus command={creation} />
       {!rename && <CommandStatus command={controls} />}
       <ActionNotice
@@ -1093,7 +1256,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
               onChange={handleArchiveInput}
             />
           )}
-          {renderCatalog()}
+          {renderWorkspace()}
         </main>
       </WorkbenchScrollArea>
       {renderCreateDialog()}

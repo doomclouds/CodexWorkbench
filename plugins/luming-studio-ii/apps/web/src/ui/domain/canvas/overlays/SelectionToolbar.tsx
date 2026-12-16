@@ -102,7 +102,8 @@ function chooseToolbar(
     return withoutFrame;
   }
 
-  return wider(withoutFrame, placeToolbar(target, size, viewport, obstacles, tightGap));
+  const tight = wider(withoutFrame, placeToolbar(target, size, viewport, obstacles, tightGap));
+  return tight ?? placeToolbar(target, size, viewport, obstacles, 0);
 }
 
 function visibleRect(bounds: DOMRect, canvas: DOMRect, clip = canvas): CanvasRect | undefined {
@@ -191,7 +192,10 @@ export function SelectionToolbar({
     }
 
     const host = canvas.closest('[data-canvas-toolbar-scope]');
-    const fixed = [...(host?.querySelectorAll('[data-canvas-toolbar-obstacle]') ?? [])];
+    const fixed = [
+      ...(host?.querySelectorAll('[data-canvas-toolbar-obstacle], [data-floating-group]') ?? []),
+    ];
+    const layers = [...(host?.querySelectorAll('[data-canvas-toolbar-layers]') ?? [])];
     const handles = [...(node.parentElement?.querySelectorAll(handleSelector) ?? [])];
     const titles = [...canvas.querySelectorAll(titleSelector)];
     const selected = new Set(selectionIds);
@@ -213,7 +217,8 @@ export function SelectionToolbar({
       const titleEditors = titles.flatMap((title) => [
         ...title.querySelectorAll('[contenteditable="true"]'),
       ]);
-      const controlBounds = absolute([...fixed, ...titleEditors]);
+      const panels = layers.flatMap((layer) => [...layer.querySelectorAll('[data-placement]')]);
+      const controlBounds = absolute([...fixed, ...panels, ...titleEditors]);
       const handleBounds = absolute(handles);
       const selectedTitles: CanvasRect[] = [];
       const nearbyTitles: Element[] = [];
@@ -288,7 +293,30 @@ export function SelectionToolbar({
       observer?.observe(element);
     }
 
-    return () => observer?.disconnect();
+    const changes = new MutationObserver((records) => {
+      const removed = records.some(({ removedNodes }) =>
+        [...removedNodes].some(
+          (child) => child instanceof Element && child.hasAttribute('data-placement'),
+        ),
+      );
+
+      if (removed || records.some(({ type }) => type === 'attributes')) {
+        place();
+      }
+    });
+
+    for (const layer of layers) {
+      changes.observe(layer, {
+        childList: true,
+        attributeFilter: ['data-placement'],
+        subtree: true,
+      });
+    }
+
+    return () => {
+      changes.disconnect();
+      observer?.disconnect();
+    };
   }, [anchor, selectionIds, viewportSize]);
 
   return (

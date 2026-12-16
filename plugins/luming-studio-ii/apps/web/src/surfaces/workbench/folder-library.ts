@@ -242,6 +242,7 @@ export function createFolderLibrary(
       return branches.get(folderId)?.contents ?? loadingPage;
     },
     open,
+    knownPath,
     findReadableAncestor,
     loadMore(folderId: FolderId) {
       const branch = branches.get(folderId);

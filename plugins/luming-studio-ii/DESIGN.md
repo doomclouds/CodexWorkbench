@@ -1,109 +1,172 @@
 ---
 version: alpha
 name: Luming Studio II
-description: 本地作品库、白板、文档、HTML 页面与工作簿共用的暖色界面规范。浅色、暗色共用交互语义。
+description: 以 Miro 桌面版为参照的 Studio II 工作台、画布和聚焦编辑界面规范。
 colors:
   primary: "{colors.light.accent}"
   light:
-    canvas: "#F8F5F1"
-    chrome: "#F5F0EB"
-    surface: "#FFFDF9"
-    soft: "#F2ECE6"
-    hover: "#F2E7DE"
-    text: "#2C2622"
-    muted: "#655A53"
-    accent: "#96482F"
-    accent-text: "#FFFDF9"
-    accent-hover: "#803922"
-    accent-pressed: "#692F1D"
-    selected: "#F3E1D6"
-    selected-text: "#813921"
-    success: "#3F6351"
-    success-surface: "#E5EEE6"
-    warning: "#81530E"
-    danger: "#AE4038"
-    backdrop: "#38291E29"
-    document-desk: "#F3F1ED"
-    board-solid: "#9D6229"
-    board-ink: "#80501E"
-    board-soft: "#F6E8D4"
-    html-solid: "#78558E"
-    html-ink: "#684381"
-    html-soft: "#F0E6F6"
-    workbook-solid: "#30745B"
-    workbook-ink: "#235F49"
-    workbook-soft: "#DEEEE4"
-    document-solid: "#436C99"
-    document-ink: "#345D86"
-    document-soft: "#E1ECF6"
-    workbook-primary: "#8A500E"
-    workbook-primary-text: "#FFFDF9"
-    workbook-primary-hover: "#713E06"
-    workbook-tool-selected: "#EFDECA"
-    workbook-tool-selected-hover: "#E8CCAA"
+    canvas: "#FBFAF7"
+    chrome: "#FFFFFF"
+    surface: "#FFFFFF"
+    soft: "#F4F4F1"
+    hover: "#F4F4F1"
+    text: "#191812"
+    muted: "#64635D"
+    accent: "#3859FF"
+    accent-text: "#FFFFFF"
+    accent-hover: "#314CD9"
+    accent-pressed: "#2A41B6"
+    selected: "#EEEEEB"
+    selected-text: "#191812"
+    success: "#177052"
+    success-surface: "#E3F6ED"
+    warning: "#89500B"
+    danger: "#B32A31"
+    backdrop: "#00000066"
+    document-desk: "#FFFFFF"
+    board-solid: "#AE5C07"
+    board-ink: "#9D5308"
+    board-soft: "#FFF0D9"
+    html-solid: "#6748C7"
+    html-ink: "#6140BD"
+    html-soft: "#F0EBFF"
+    workbook-solid: "#137747"
+    workbook-ink: "#116B42"
+    workbook-soft: "#DDF7E9"
+    document-solid: "#2565CF"
+    document-ink: "#205BBE"
+    document-soft: "#E7F0FF"
+    workbook-primary: "#3859FF"
+    workbook-primary-text: "#FFFFFF"
+    workbook-primary-hover: "#314CD9"
+    workbook-tool-selected: "#E5EBFF"
+    workbook-tool-selected-hover: "#D9E1FF"
+    border: "#E7E7E5"
+    control-border: "#868680"
+    grid: "#EAEAEA"
+    focus: "#2B4DF8"
+    shadow: "#2224281F"
+    ambient-shadow: "#2224280A"
+    board-canvas: "#F2F2F2"
+    canvas-grid: "#20212421"
+    canvas-rule: "#C2C4CB"
+    folder-clay: "#C88644"
+    folder-sage: "#608E73"
+    folder-taupe: "#838787"
+    workbook-tool-selected-mark: "#2449CE"
+    ink: "#2A2923"
+    ink-text: "#FFFFFF"
+    ink-hover: "#42413A"
+    ink-pressed: "#191812"
+    link: "#2546CF"
+    selection: "#3859FF"
+    selection-soft: "#E5EBFF"
   dark:
-    canvas: "#221E1B"
-    chrome: "#28221D"
-    surface: "#2D2621"
-    soft: "#342B25"
-    hover: "#45352D"
-    text: "#F6EEE8"
-    muted: "#C7B5A9"
-    accent: "#EBAA92"
-    accent-text: "#2C2622"
-    accent-hover: "#F6BEA6"
-    accent-pressed: "#D99376"
-    selected: "#493129"
-    selected-text: "#F5BBA3"
-    success: "#A9CDB4"
-    success-surface: "#34463A"
-    warning: "#EFC17E"
-    danger: "#FFA39E"
-    backdrop: "#17110E88"
-    document-desk: "#332D27"
-    board-solid: "#965E29"
-    board-ink: "#EDBB7B"
-    board-soft: "#493625"
-    html-solid: "#78568F"
-    html-ink: "#D8B8ED"
-    html-soft: "#403047"
-    workbook-solid: "#346E56"
-    workbook-ink: "#A6D6B9"
-    workbook-soft: "#263E32"
-    document-solid: "#446B91"
-    document-ink: "#AFCEEC"
-    document-soft: "#2C3949"
-    workbook-primary: "#EFB775"
-    workbook-primary-text: "#312216"
-    workbook-primary-hover: "#FFD39D"
-    workbook-tool-selected: "#503B29"
-    workbook-tool-selected-hover: "#654931"
-  work-type-on-solid: "#FFF9F4"
+    canvas: "#141412"
+    chrome: "#232321"
+    surface: "#2D2D2B"
+    soft: "#232321"
+    hover: "#373735"
+    text: "#F1F1EF"
+    muted: "#B8B8B6"
+    accent: "#97A8FE"
+    accent-text: "#131A38"
+    accent-hover: "#B1BDFD"
+    accent-pressed: "#7A90FE"
+    selected: "#424240"
+    selected-text: "#F1F1EF"
+    success: "#83DCB6"
+    success-surface: "#193D33"
+    warning: "#FFC075"
+    danger: "#FF979C"
+    backdrop: "#00000088"
+    document-desk: "#141412"
+    board-solid: "#A35607"
+    board-ink: "#FFC485"
+    board-soft: "#453322"
+    html-solid: "#7052C0"
+    html-ink: "#C7B8FF"
+    html-soft: "#38324D"
+    workbook-solid: "#11754C"
+    workbook-ink: "#83DBAC"
+    workbook-soft: "#203D33"
+    document-solid: "#275FBE"
+    document-ink: "#9FC5FF"
+    document-soft: "#28384E"
+    workbook-primary: "#97A8FE"
+    workbook-primary-text: "#131A38"
+    workbook-primary-hover: "#B1BDFD"
+    workbook-tool-selected: "#334274"
+    workbook-tool-selected-hover: "#3B4E85"
+    border: "#424240"
+    control-border: "#919397"
+    grid: "#424240"
+    focus: "#7A90FE"
+    shadow: "#00000055"
+    ambient-shadow: "#00000033"
+    board-canvas: "#1F1F1D"
+    canvas-grid: "#FFFFFF29"
+    canvas-rule: "#666970"
+    folder-clay: "#E4A468"
+    folder-sage: "#94C2AC"
+    folder-taupe: "#A6AAA9"
+    workbook-tool-selected-mark: "#B7C5FF"
+    ink: "#F1F1EF"
+    ink-text: "#191812"
+    ink-hover: "#E1E2DD"
+    ink-pressed: "#D1D2CD"
+    link: "#A7B6FF"
+    selection: "#97A8FE"
+    selection-soft: "#334274"
+  work-type-on-solid: "#FFFFFF"
 typography:
   text-xs:
-    fontFamily: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 12px
   text-sm:
-    fontFamily: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 13px
   text-md:
-    fontFamily: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 14px
   text-lg:
-    fontFamily: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 16px
   text-xl:
-    fontFamily: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 18px
+  text-section:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 20px
+    fontWeight: 600
+  text-page:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 32px
+    fontWeight: 600
+  text-display:
+    fontFamily: "'Songti SC', 'Noto Serif CJK SC', SimSun, serif"
+    fontSize: 44px
+    fontWeight: 400
 spacing:
   space-1: 4px
   space-2: 8px
   space-3: 12px
   space-4: 16px
   space-6: 24px
+  space-8: 32px
+  control-height: 36px
+  icon-size: 18px
+  toolbar-height: 48px
+  tool-size: 40px
+  tool-gap: 4px
+  edge: 8px
+  sidebar: 260px
+  row: 64px
 rounded:
   control: 8px
-  panel: 12px
+  item: 12px
+  panel: 16px
+  pane: 24px
 motion:
   state-change:
     duration: 100ms
@@ -114,13 +177,21 @@ motion:
     delay: 0ms
     timingFunction: cubic-bezier(0.2, 0, 0, 1)
   surface-enter:
+    duration: 300ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
+  dialog-enter:
+    duration: 250ms
+    delay: 0ms
+    timingFunction: ease-out
+  view:
     duration: 160ms
     delay: 0ms
-    timingFunction: cubic-bezier(0.2, 0, 0, 1)
-  dialog-enter:
-    duration: 180ms
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
+  notice:
+    duration: 300ms
     delay: 0ms
-    timingFunction: cubic-bezier(0.2, 0, 0, 1)
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
   save-confirm:
     duration: 120ms
     delay: 0ms
@@ -152,15 +223,16 @@ components:
   work-card-light:
     backgroundColor: "{colors.light.surface}"
     textColor: "{colors.light.text}"
-    rounded: "{rounded.panel}"
+    rounded: "{rounded.item}"
   work-header-light:
     backgroundColor: "{colors.light.chrome}"
     textColor: "{colors.light.text}"
-    height: 56px
-  work-header-compact-light:
+    height: "{spacing.toolbar-height}"
+  board-header-compact-light:
     backgroundColor: "{colors.light.chrome}"
     textColor: "{colors.light.text}"
-    height: 55px
+    rounded: "{rounded.item}"
+    height: "{spacing.tool-size}"
   workbench-light:
     backgroundColor: "{colors.light.canvas}"
     textColor: "{colors.light.text}"
@@ -175,7 +247,7 @@ components:
   menu-item-hover-light:
     backgroundColor: "{colors.light.hover}"
     textColor: "{colors.light.text}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.item}"
   text-field-light:
     backgroundColor: "{colors.light.surface}"
     textColor: "{colors.light.text}"
@@ -264,15 +336,16 @@ components:
   work-card-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.text}"
-    rounded: "{rounded.panel}"
+    rounded: "{rounded.item}"
   work-header-dark:
     backgroundColor: "{colors.dark.chrome}"
     textColor: "{colors.dark.text}"
-    height: 56px
-  work-header-compact-dark:
+    height: "{spacing.toolbar-height}"
+  board-header-compact-dark:
     backgroundColor: "{colors.dark.chrome}"
     textColor: "{colors.dark.text}"
-    height: 55px
+    rounded: "{rounded.item}"
+    height: "{spacing.tool-size}"
   workbench-dark:
     backgroundColor: "{colors.dark.canvas}"
     textColor: "{colors.dark.text}"
@@ -287,7 +360,7 @@ components:
   menu-item-hover-dark:
     backgroundColor: "{colors.dark.hover}"
     textColor: "{colors.dark.text}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.item}"
   text-field-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.text}"
@@ -354,108 +427,263 @@ components:
     backgroundColor: "{colors.dark.workbook-tool-selected}"
   workbook-tool-selected-hover-dark:
     backgroundColor: "{colors.dark.workbook-tool-selected-hover}"
+  create-light:
+    backgroundColor: "{colors.light.ink}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+  create-hover-light:
+    backgroundColor: "{colors.light.ink-hover}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+  create-pressed-light:
+    backgroundColor: "{colors.light.ink-pressed}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+  board-light:
+    backgroundColor: "{colors.light.board-canvas}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.panel}"
+  home-light:
+    backgroundColor: "{colors.light.canvas}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-display}"
+  home-section-light:
+    backgroundColor: "{colors.light.soft}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-section}"
+  catalog-light:
+    backgroundColor: "{colors.light.canvas}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-page}"
+  link-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.link}"
+    rounded: "{rounded.control}"
+  tool-selected-light:
+    backgroundColor: "{colors.light.selected}"
+    textColor: "{colors.light.selected-text}"
+    rounded: "{rounded.item}"
+  selection-light:
+    backgroundColor: "{colors.light.selection-soft}"
+    textColor: "{colors.light.selected-text}"
+    rounded: "{rounded.control}"
+  create-dark:
+    backgroundColor: "{colors.dark.ink}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+  create-hover-dark:
+    backgroundColor: "{colors.dark.ink-hover}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+  create-pressed-dark:
+    backgroundColor: "{colors.dark.ink-pressed}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+  board-dark:
+    backgroundColor: "{colors.dark.board-canvas}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.panel}"
+  home-dark:
+    backgroundColor: "{colors.dark.canvas}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-display}"
+  home-section-dark:
+    backgroundColor: "{colors.dark.soft}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-section}"
+  catalog-dark:
+    backgroundColor: "{colors.dark.canvas}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-page}"
+  link-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.link}"
+    rounded: "{rounded.control}"
+  tool-selected-dark:
+    backgroundColor: "{colors.dark.selected}"
+    textColor: "{colors.dark.selected-text}"
+    rounded: "{rounded.item}"
+  selection-dark:
+    backgroundColor: "{colors.dark.selection-soft}"
+    textColor: "{colors.dark.selected-text}"
+    rounded: "{rounded.control}"
+  divider-light:
+    backgroundColor: "{colors.light.border}"
+  field-stroke-light:
+    backgroundColor: "{colors.light.control-border}"
+  cell-rule-light:
+    backgroundColor: "{colors.light.grid}"
+  focus-ring-light:
+    backgroundColor: "{colors.light.focus}"
+  panel-shadow-light:
+    backgroundColor: "{colors.light.shadow}"
+  grid-mark-light:
+    backgroundColor: "{colors.light.canvas-grid}"
+  page-rule-light:
+    backgroundColor: "{colors.light.canvas-rule}"
+  folder-icon-clay-light:
+    backgroundColor: "{colors.light.folder-clay}"
+  folder-icon-sage-light:
+    backgroundColor: "{colors.light.folder-sage}"
+  folder-icon-taupe-light:
+    backgroundColor: "{colors.light.folder-taupe}"
+  workbook-active-marker-light:
+    backgroundColor: "{colors.light.workbook-tool-selected-mark}"
+  selection-handle-light:
+    backgroundColor: "{colors.light.selection}"
+  html-header-light:
+    backgroundColor: "{colors.light.chrome}"
+    textColor: "{colors.light.text}"
+    height: "{spacing.toolbar-height}"
+  board-toolbar-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.text}"
+    width: "{spacing.toolbar-height}"
+    rounded: "{rounded.panel}"
+  catalog-nav-light:
+    backgroundColor: "{colors.light.chrome}"
+    textColor: "{colors.light.text}"
+    width: "{spacing.sidebar}"
+  catalog-row-light:
+    height: "{spacing.row}"
+    typography: "{typography.text-md}"
+  tool-light:
+    size: "{spacing.tool-size}"
+    rounded: "{rounded.item}"
+  divider-dark:
+    backgroundColor: "{colors.dark.border}"
+  field-stroke-dark:
+    backgroundColor: "{colors.dark.control-border}"
+  cell-rule-dark:
+    backgroundColor: "{colors.dark.grid}"
+  focus-ring-dark:
+    backgroundColor: "{colors.dark.focus}"
+  panel-shadow-dark:
+    backgroundColor: "{colors.dark.shadow}"
+  grid-mark-dark:
+    backgroundColor: "{colors.dark.canvas-grid}"
+  page-rule-dark:
+    backgroundColor: "{colors.dark.canvas-rule}"
+  folder-icon-clay-dark:
+    backgroundColor: "{colors.dark.folder-clay}"
+  folder-icon-sage-dark:
+    backgroundColor: "{colors.dark.folder-sage}"
+  folder-icon-taupe-dark:
+    backgroundColor: "{colors.dark.folder-taupe}"
+  workbook-active-marker-dark:
+    backgroundColor: "{colors.dark.workbook-tool-selected-mark}"
+  selection-handle-dark:
+    backgroundColor: "{colors.dark.selection}"
+  html-header-dark:
+    backgroundColor: "{colors.dark.chrome}"
+    textColor: "{colors.dark.text}"
+    height: "{spacing.toolbar-height}"
+  board-toolbar-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.text}"
+    width: "{spacing.toolbar-height}"
+    rounded: "{rounded.panel}"
+  catalog-nav-dark:
+    backgroundColor: "{colors.dark.chrome}"
+    textColor: "{colors.dark.text}"
+    width: "{spacing.sidebar}"
+  catalog-row-dark:
+    height: "{spacing.row}"
+    typography: "{typography.text-md}"
+  tool-dark:
+    size: "{spacing.tool-size}"
+    rounded: "{rounded.item}"
+  ambient-halo-light:
+    backgroundColor: "{colors.light.ambient-shadow}"
+  ambient-halo-dark:
+    backgroundColor: "{colors.dark.ambient-shadow}"
 ---
 
 # Luming Studio II
 
 ## Overview
 
-Studio II 的主界面是作品库。打开已有项目，先让用户认出自己的作品，再提供新建、筛选、管理入口。进入白板、文档、HTML 页面或工作簿后，标题、返回、历史和分享的位置保持稳定。
+Studio II 在 Codex 对话面板和 Web 中共用作品库、白板、文档、工作簿与 HTML 页面。工作台让人找回作品，画布把工具留在边缘，聚焦编辑器给正文和数据留出稳定位置。标题、返回、保存、历史和分享保持可识别。Codex 导航、对话、标签和窗口控件由宿主提供。
 
-本文件采用 [Google Labs DESIGN.md 规范](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)。YAML 记录设计值，正文解释使用条件。Web 和 MCP 面板运行时通过 [应用样式入口](apps/web/src/app/app.css) 加载 [共享 Token](apps/web/src/ui/theme/tokens.css) 和 [暖色皮肤](apps/web/src/ui/theme/skins/warm.css)。构建不读取本文件。修改共享值时一起更新对应字段，并核对打包后的界面。
+按 [Google DESIGN.md](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的 alpha 格式维护。YAML 是界面取值依据，正文解释适用条件。设计参照为 Windows Miro 0.11.215 客户端中看到的首页、浏览、画板、文档、表格与 HTML 嵌入。相同控件对齐布局、命中区与状态。遇到数据含义、宿主能力、键盘路径不同的操作，保留 Studio 语义。暗色与窄窗按相同层次适配。
 
 ## Colors
 
-`colors.light` 与 `colors.dark` 是同一组角色在两种模式下的值。去掉分组后，在名称前加 `--studio-ui-` 即为皮肤变量，如 `colors.dark.surface` 对应暗色的 `--studio-ui-surface`。两种模式共用的 `colors.work-type-on-solid` 对应 `--work-type-on-solid`。
+用 [Miro 色板 12.9.2](https://www.npmjs.com/package/@mirohq/design-tokens/v/12.9.2) 和 [组件主题 2.6.1](https://www.npmjs.com/package/@mirohq/design-system-themes/v/2.6.1) 校准截图中的浅色面、文字和主操作。工作台主区使用 canvas，导航和顶栏用 chrome，弹出层用 surface，分组底用 soft。画布单独使用 board-canvas。首页新建和目录的主创建按钮用 ink。蓝色 accent 用于分享、提交和明确动作，focus 描绘键盘位置，selection 标记可操作的选区。当前导航与已按下工具用 selected 中性面和 selected-text，悬停用 hover，避免悬停遮住已选。正文链接用 link。色彩相同的角色仍按用途读取。成功、警告、危险反馈同时给出文字或图标。
 
-| 使用位置 | 角色 | 应用方式 |
-| --- | --- | --- |
-| 工作区、顶栏、浮层 | canvas、chrome、surface | 工作区承载内容，顶栏提供导航，卡片与弹层使用更独立的底色。 |
-| 正文、说明、分隔线 | text、muted、border | 时间、类型和次要说明用 muted。单靠边线辨识的输入框用 control-border。 |
-| 主要动作 | accent、accent-text、accent-hover、accent-pressed | 前景和底色成对使用。变化时保留文字可读性，危险操作另用 danger。 |
-| 当前项、悬停、焦点 | selected、selected-text、hover、focus | 当前目录和章节增加侧边标记。鼠标离开后保留选中，键盘焦点另加外框。 |
-| 结果 | success、warning、danger | 对勾只在确认已保存时出现。错误说明保留失败原因和下一步。 |
-| 作品类型 | board、html、workbook、document 的 solid、ink、soft | 新建、卡片、列表、菜单使用同一套图标和文字。[类型映射](apps/web/src/app/work-type-colors.css) 负责把类型转换为相应颜色。 |
+文档、表格工作簿、HTML、白板分别用蓝、绿、紫、橙的小图标和预览标识。颜色取 [类型映射](apps/web/src/app/work-type-colors.css)。已存的便签、画笔、表头、单元格、纸面、参与者和导出物的颜色属于作品。检查 [白板表头对比度](apps/web/src/ui/domain/objects/table/table-paint.ts) 和浅深纸面内嵌工具。独立文档两种主题均保留白纸，HTML 沙箱由作品着色。深色下按亮色的功能分组保持对比。Web 和面板沿用各自的明暗偏好及跟随信号。
 
-`colors.primary` 是供单主题消费者使用的浅色主操作别名，指向 `colors.light.accent`。暗色使用 `colors.dark.accent`。下列线条、焦点、阴影和图标角色直接对应 CSS，不占用组件的背景或文字属性。
-
-| 皮肤变量 | 浅色 | 暗色 |
-| --- | --- | --- |
-| `--studio-ui-border` | `#E1D7CF` | `#524039` |
-| `--studio-ui-control-border` | `#897467` | `#AC9484` |
-| `--studio-ui-grid` | `#EAE0D6` | `#493930` |
-| `--studio-ui-focus` | `#A65940` | `#EFB79C` |
-| `--studio-ui-shadow` | `#49302415` | `#0005` |
-| `--studio-ui-canvas-grid` | `#80695726` | `#D2BFA72C` |
-| `--studio-ui-canvas-rule` | `#C9B7A9` | `#79675B` |
-| `--studio-ui-folder-clay` | `#B8755D` | `#D28D73` |
-| `--studio-ui-folder-sage` | `#6D8A76` | `#98B59E` |
-| `--studio-ui-folder-taupe` | `#918274` | `#B7A38F` |
-| `--studio-ui-workbook-tool-selected-mark` | `#985A19` | `#F0B576` |
-
-目前只有暖色皮肤。`data-theme` 表示明暗，沿用现有用户偏好、宿主和系统信号。新增皮肤时，在 `apps/web/src/ui/theme/skins/` 添加样式文件，按 `:root[data-skin='名称']` 覆盖角色，由 `tokens.css` 引入。将皮肤标记放到当前文档根节点，确保挂在 `body` 的弹层也能继承。皮肤选择入口和偏好保存尚未实现。
-
-换肤前先核对[白板表头配色](apps/web/src/ui/domain/objects/table/table-paint.ts)。背景可以跟随 CSS，前景对比度仍使用脚本中的暖色色值。更换强调色时，用实际背景复算表头文字。白板内的文档与待办还会根据纸张覆盖局部变量，需要分别检查内容和工具栏。引用选区使用 `--studio-pick-*`，工作簿单元格选区使用 `--workbook-selection`，两者独立于主色。
+明暗偏好从工作台外层切换，作品库导航和回收站读写同一份偏好。白板、文档、工作簿、HTML 的作品顶栏不放主题按钮，访客画板也继承外层主题。已打开的画布响应跟随信号时保留缩放、选区和编辑内容。固定底色纸面使用由 light、dark 派生的 `--studio-ui-paper-*` 角色，避免打包后根元素的主题色覆盖纸面文字。
 
 ## Typography
 
-界面沿用系统字体栈。可用字体依次包含 Inter、Segoe UI、苹方、微软雅黑和系统无衬线。YAML 的五档字号对应 `--studio-ui-text-xs` 至 `--studio-ui-text-xl`。小号用于时间与说明，常规字号用于界面正文，较大字号用于标题。作品顶栏宽窗标题用 18 px，窄窗用 13 px。
-
-文档正文、用户选择的表格字体、白板文字与 HTML 内容按作品自身样式显示。部分界面仍有独立字号，如作品卡片标题 15 px、分享导出标题 17 px，换字阶时需单独核对。
-
-独立文档的纸张在明暗主题下都保持白色。引用卡片中的「查看来源」沿用共享按钮，文字和键盘焦点框使用纸面的 `--document-accent`，悬停和按下底色分别取 `--document-table-header` 和 `--document-rule`。用打包后的 Web 页面和 MCP 面板检查这些状态。任务的「前置任务」与「关联设计依据」分别选择，前者表示执行顺序，后者决定执行者能读到的材料。
+普通控件使用 14 px，时间和辅助说明用 12 或 13 px。常规作品标题 16 px，窄窗 13 px。分组标题 20 px，作品库页标题 32 px，首页欢迎语居中使用 44 px 宋体，短窗优先保留操作。正文和界面分开排版。文档的普通正文宜为 16 px，标题以 28、22 和 18 px 拉开层次，保留作者显式设置。系统优先匹配本机可用字体，离线运行不请求远端字体。键盘提示与辅助信息必须清晰可读。
 
 ## Layout
 
-间距档位为 4、8、12、16、24 px，依次映射到 `--studio-ui-space-1/2/3/4/6`。同一组图标和文字应比两个独立操作组靠得更近。优先使用最接近的共享档位。保留定位、缩放、拖动命中区和编辑器排版需要的几何值。
+- 桌面工作台左侧为 64 px 图标栏和 260 px 空间栏。图标栏依次提供首页、已固定、全部作品，回收站和主题在底部。中等窗口缩至 52 px 图标栏和 200 至 244 px 空间栏。宽度不超过 690 px 时图标横排，目录可收起。桌面目录和作品区独立滚动。切到窄窗后隐藏两栏各自的自绘滚动条，保留页面滚动和目录内部浏览。
+- 空间栏顶部显示产品名和新建按钮。「搜索空间」只查空间名，结果不完整时保留继续加载入口。项目用 32 px 彩色首字标识，文件夹用线框图标，作品用类型图标。选择项目后在同一栏显示「所有空间」返回按钮、项目名、空间目录和项目直属作品。选中目录的下级通过缩进与细线区分。展开箭头只改变展开状态，点名称进入目录。返回时焦点还给原项目。「未归入项目」一层展开，直接列出普通文件夹和作品，保留目录管理与移动能力。
+- 首页用横向新建区和最近列表。四种入口用约 160 × 100 px 的示意图和下方文字，作品封面用真实预览。浏览页集中显示标题、搜索、筛选和视图切换。桌面列表基本行高 64 px，有标签且宽度足够时设置独立标签列。四类卡片共用 16∶10 的预览内框，外侧留 12 px，小窗压为 8 px。图像保持比例，截取正文的文档封面和工作表样本使用同一纸面区域。封面下两行固定为标题和修改信息，标签另起一行与标题左对齐，默认最多两个，超出显示「+N」。短窗与窄窗压缩留白和创建区。
+- 目录、列表和卡片共用目录顺序。文件夹、置顶作品、普通作品分组后按名称自然升序，数字按数值比较。同名按最近修改优先，再按稳定标识。未知时间保留未知。完整目录排序后分页。「最近作品」沿用独立排序。进入全部作品、首页和已固定时清掉旧空间内的查询条件。回到当前会话内刚打开作品的上一级时，恢复浏览位置、展开状态和查询范围。
+- 「搜索作品」在右侧内容区。进入项目根时检索整个项目。进入实际子文件夹后默认只查本层，范围菜单可选择包含下级目录、整个项目或全部作品。跨目录结果显示已知位置。标题、作品类型、项目标签取交集，多标签可选全部匹配、任一匹配，「无标签」与具体标签互斥。点作品标签和勾选菜单标签均可增删条件。树保持稳定，蓝点只表示已应用类型或标签。跨项目清除原项目标签，同一项目内切目录保留筛选条件。只有查询完成且没有下一页时才显示准确数量。清除全部条件后恢复当前目录。
+- 回收站区分移除一层与整组回收，全选加载项与清空所有项分别说明范围。
+- 白板编辑区铺满可用空间。左上返回、标题和保存，右上协作、历史与分享，左侧竖向创作工具，下方独立撤销和重做，右下缩放。浮层距边 8 px，主工具栏宽 48 px，工具命中区 40 px，间隙 4 px。选中对象后浮条贴近对象，避开标题、手柄、端口和工具。右侧展开形状和画笔，缩放菜单向上，边缘自动翻转。备注列表在桌面停靠右侧，宽 340 px、右侧 8 px、顶部 64 px、底部预留 80 px，针点讨论仍靠近对象。基础线格 20 px，缩小后按四倍调整视觉密度，吸附坐标不变。窄短窗可改横排、收起次要操作。保留数字快捷键、临时平移、滚轮锚点、触控、跟随以及只读观看的差异。
+- 文档和工作簿使用一体化工具栏。桌面左边依次为返回、类型图标、标题和保存状态，中间为常用编辑操作，右侧为历史、选区和低强调「分享」。分享使用图标和文字，透明底，左边有细分隔线，白板的分享与其同样处理。宽窗栏高 48 px。文档在 900 px 及以下使用双行，工作簿在 850 px 及以下分开标题和编辑工具。窄窗先保留可操作的按钮，再省略长标题。历史版用「历史版 · 只读」提示，当前版本号只在版本历史中查看。普通工具栏和导出说明不显示内部版号，历史导出说明来源。
+- 文档正文有效行宽约 800 px，目录可折叠。编辑和引用状态保持段落排版。单个「插入」菜单按正文与三级标题、表格与插图、截图、来源引用、实施任务分组。保留就地选区工具与引用来源。
+- 工作簿以核对和小幅修改为主。撤销、重做、排序筛选、换行、数据验证、查找、更多和图表始终可达。可用宽度达到 960 px 时，撤销重做后显示粗体、填充色、水平对齐。更窄时三项归入「更多」。货币、增减小数位和其他低频格式始终放在「更多」。名称框、公式栏、表签、统计与缩放保持可见。单元格原值与格式分开，切表与离开前保留草稿保护。
+- 工作簿引擎的「查找」「替换」文本框与 TextField 使用相同的 surface、control-border、control-height 和 control-radius。高 36 px，圆角 8 px，四边 1 px 实线，去掉原生内凹边框。悬停加深描边，聚焦使用 2 px 外轮廓，间隔 2 px。窄窗换行，焦点按查找、替换顺序移动。文档链接浮层与格式工具条间隔 4 px。链接框继承浮层的主题，文字和光标用 text，占位文字用 muted，去除原生内阴影。
+- 独立 HTML 使用与文档和工作簿相同的 WorkHeader，网页占满顶栏下方的可用宽度。桌面栏高 48 px，900 px 及以下分两行。左侧显示返回、紫色页面图标、可直接编辑的名称和保存状态。中央为预览尺寸、缩小、当前百分比、放大，点百分比恢复适合窗口。右侧依次为版本历史、备注、分享。标题按 Enter 或失焦保存，按 Esc 取消，历史版只读。预览尺寸、操作浮层与选区不重载网页。发现「有新版本」后点「查看新版」才切换运行内容。选区动作与页面自身点击分离。白板内展开文档可以回画布，独立作品按原路径返回。
+- 以容器可用尺寸适配。复查 1440、720、390、320 px 宽以及 420 × 345 px 短窗。720 宽的作品库首屏能看四张卡，320 单列，操作菜单和焦点保持可达。触控主要目标至少 44 px。
 
-- 工作台有作品时使用紧凑的新建入口，空目录提高创建入口的显著性。目录箭头只负责展开，点名称进入目录。
-- 浏览项目根目录和子目录时，目录树、列表和卡片共用同一顺序。文件夹在前，作品在后，置顶作品先于普通作品。各组按名称升序，数字按数值比较，例如「第 2 章」排在「第 10 章」之前。同名时最近修改的在前，时间相同或都未知时按稳定标识排列。先排完整个目录，再分页。
-- 顶栏常规高度为 56 px，窗口宽度不超过 690 px 时为 55 px。常规控件最小高度为 36 px，常用图标为 18 px。触控新建入口最小高度为 44 px。
-- 用 1440、720、390 和 320 px 宽度检查布局。320 px 作品卡片使用单列。短窗口另查 420 × 345 下的白板选区工具是否可见、可点击。
+白板的「更多工具」面板内，插入和上传动作共用左对齐的图标列与文字列。横向选区条中的分隔线竖放，竖排画笔面板中的分隔线横放。触发区覆盖整行，鼠标悬停与键盘焦点独立呈现。工具可用性由作品能力和权限决定。
 
 ## Elevation & Depth
 
-先靠底色、边界和间距分层。浮层通过 `--studio-ui-elevation` 读取完整阴影，默认偏移与模糊为 `0 8px 26px`。皮肤提供阴影色 `--studio-ui-shadow` 和遮罩色 `--studio-ui-backdrop`。浮层靠近触发按钮，避免挡住正在编辑的选区。历史预览常驻只读提示和返回入口。
+列表、目录和正文依靠间距、浅底和细线区分。创作栏、选区和菜单使用共享轻阴影，靠近触发点，检查四角避让和末项可滚动。对话框使用 backdrop，打开时处理焦点，退出时返回触发位置。画布浮条之间的空白仍接受平移和选择。历史版常驻只读提示和「返回最新版」。
 
 ## Shapes
 
-控件圆角取 `rounded.control`，对应 `--studio-ui-control-radius`。卡片和面板取 `rounded.panel`，对应 `--studio-ui-radius`。头像、圆点、拖动手柄与画布对象的圆角保留自身形状语义。导出与历史弹层目前仍有 14 和 16 px 的局部覆盖，不能假定改面板圆角就会全部跟随。
+控件圆角 8 px，导航、工具和卡片预览 12 px，独立面板和菜单 16 px，工作台内容容器 24 px。圆形手柄、连接点、色样按操作含义区分。对齐网格的表格选区保留直角。
 
 ## Motion & Micro-interaction
 
-| YAML 名称 | 运行时变量后缀 | 用途 |
+单一时间来源是上方 `motion`。生成时 state-change、tool-appear、surface-enter、dialog-enter、save-confirm、busy-spin 分别对应 `--studio-ui-motion-` 后的 state、tool、enter、dialog、confirm、busy。view 和 notice 同名。出入场时长与曲线相同的组件复用一个参数，起止值放在 [共享关键帧](apps/web/src/ui/theme/tokens.css)。动效先服务于定位，再提供反馈。
+
+| 触发与作用范围 | 运动与时间 | 中断、焦点与验收 |
 | --- | --- | --- |
-| state-change | state | 悬停、底色、边框变化。键盘焦点直接出现。 |
-| tool-appear | tool | 选区工具条淡入、连接点响应。选框与指针同步。 |
-| surface-enter | enter | 局部菜单或气泡出现。保持定位，不让整页滑动。 |
-| dialog-enter | dialog | 对话框进场，遮罩与焦点立即生效。 |
-| save-confirm | confirm | 只在收到成功回执后显示对勾。 |
-| busy-spin | busy | 忙碌图标的单圈时间。启动页额外延迟 160 ms，避免短时闪烁。 |
+| 鼠标移入、移出或按下按钮 | state-change，100 ms ease-out，背景、描边或阴影渐变 | 移出即反向。选中、焦点框与按键响应立即切换。 |
+| 选中、改选图形或靠近连接点 | tool-appear，120 ms，浮条只渐显阴影，端口调整尺度 | 选框、端口位置、拖拽、缩放和输入光标与指针同步。重新定位不重复播放入场。 |
+| 从按钮或指针打开菜单 | surface-enter，300 ms，cubic-bezier(0.19, 1, 0.22, 1)。保持不透明，缩放从 0.96 到 1 | 以靠触发器的边或指针为原点。上翻靠底边，左翻靠右边。按最终尺寸排版。关闭立即移除，不能遮挡新面板。 |
+| 打开气泡、历史面板或备注 | surface-enter 只改变外部阴影，底板始终不透明。历史内容用 view 在 160 ms 内从上方 3 px 滑入。 | 关闭立即卸载和还焦。位置、焦点和内容刷新不能重新播放入场，滚动不能改变透明度。 |
+| 模态确认 | dialog-enter，250 ms ease-out。面板透明度 0 到 1，中心缩放 0.8 到 1，遮罩只淡入。关闭反向。 | 打开立即确立焦点范围。取消立即归还焦点。关闭时已卸载的内容不保留副本等动画。 |
+| 最近作品、目录、卡片与列表切换 | view，160 ms，沿用菜单曲线，仅内容区从 0.96 过渡到 1。 | 侧栏固定。滚动、筛选、分页、保存回执和异步刷新不得让整页闪烁。连续切换以最后一次为准。 |
+| 短通知和保存成功 | notice，300 ms，从右侧自身宽度再加 24 px 滑入并渐显。save-confirm，收到成功回执才淡入 120 ms。 | 通知不抢焦点，关闭立即生效。等待、未知、失败分别提示。 |
+| 等待和临时笔迹 | busy-spin 每圈 800 ms 匀速。临时荧光笔保留 3 秒后用 450 ms 淡出。 | 等待不得挡住已有作品，笔迹不进入持久化。 |
 
-运行时变量使用 `--studio-ui-motion-` 前缀。进入动画只在允许动效时播放。关闭、取消、输入、拖动、缩放和撤销权限不等待动画。开启减少动态效果后，仍要看得清状态和错误。协作提示、临时荧光笔消退与直接操控有独立时序，修改时分别检查。
+仅在 `prefers-reduced-motion: no-preference` 下启用非必要动画。减少动态效果时直接呈现稳定终态，状态文字、焦点、选区与取消仍可用。关闭时业务先结束，焦点和底层命中立即恢复。有可保留的视觉层时才播放离场，移除、切作品和替换内容时允许立即消失。不能用定时器延迟数据、键盘或保存。检查打开一半时按 Esc、快速重开、连续切换和减少动态效果。
 
-临时荧光笔停留 3 秒后淡出。[放映样式](apps/web/src/surfaces/whiteboard-viewing/whiteboard-viewing.css) 与[笔迹移除计时](apps/web/src/surfaces/whiteboard-viewing/useViewingInk.ts) 都使用 450 ms，改动时需保持一致。
+本机 Miro 的工作台、画布和聚焦界面用于核对触发方式、停靠边和终态。参数参考 Miro 公开的 [浮层样式 3.2.47](https://www.npmjs.com/package/@mirohq/design-system-styles/v/3.2.47)、[菜单 5.4.74](https://www.npmjs.com/package/@mirohq/design-system-dropdown-menu/v/5.4.74)、[气泡 6.3.70](https://www.npmjs.com/package/@mirohq/design-system-popover/v/6.3.70)、[对话框 0.2.21](https://www.npmjs.com/package/@mirohq/design-system-dialog/v/0.2.21) 和 [通知 0.2.26](https://www.npmjs.com/package/@mirohq/design-system-toast/v/0.2.26)。这些源码可验证组件默认值，无法证明桌面客户端逐项使用了相同版本。白板在亮色图形上开深色浮层时，整层淡入会造成底图透出、文字降对比度，快速开关还会反复从零透明度开始。因此菜单和面板采用不透明表面，保留触发方向和局部缓动。按钮、选区、视图、保存、等待和笔迹时序是 Studio 的适配值。
 
 ## Voice & Content Strategy
 
-按钮说清结果，如「创建」「移入回收站」「附加到草稿」。文档、HTML 和工作簿的选区由用户主动附加，仍需用户发送。白板备注另行保存。区分未保存、正在保存、等待确认和确定失败。连接中断或结果未知时，保留现有输入并按原业务流程核对结果。
+按钮描述结果。保存回执确认后才显示「已保存」，勾号与文字共用 success。保存中用 muted，未保存或待确认用 warning，已确认失败用 danger，状态变化不清空输入。白板的本机与局域网分享、成员权限和私人建议按实际能力显示。其他作品的「分享」导出当前查看的版次。文档任务的「前置任务」与「关联设计依据」分别控制顺序与资料。
+
+四类作品共用「备注」按钮，白板还保留列表和快捷键 9。进入选取时点亮按钮，在内容区底部居中显示「点击或拖动选择……，按 Esc 退出。」工作簿另提示 Ctrl 或 ⌘ 追加选区。提示避开表签与缩放控件，不拦截指针。再次点击或按 Esc 退出选取。输入条打开后，一次 Esc 收起并退出选取，焦点交回触发按钮或原编辑区域。当前作品与选区仍有效时，再点「备注」可恢复未提交的文字。主动取消或提交成功后清空。输入法组词与等待回执期间避免误关。选中目标后收起提示，保留选区高亮。白板拖框在松手后保留范围和命中数量，跟随缩放、平移，结束编辑后清除。
+
+新备注输入条紧靠点击或拖动松手位置，空间不足就翻转或向内避让。单行高 44 px、圆角 22 px，长输入自动增高。右侧只显示 32 px 向上箭头。白板保留图钉，按权限在输入条下单独显示「请求房主附加到 Codex」。文档、工作簿和 HTML 显示「输入修改要求…」，箭头的悬停提示和读屏名称为「附加到草稿」。只填入当前对话，由用户决定发送。没有宿主能力时保留输入并解释原因。
 
 ## Components
 
-| 归属 | 接入方式 |
-| --- | --- |
-| [基础控件](apps/web/src/ui/base/index.ts) | 使用公开组件和语义属性。主操作传 `variant="primary"`，让控件处理悬停、按下、焦点、忙碌和禁用。 |
-| [工作台](apps/web/src/surfaces/workbench/workbench.css) | 业务样式管理布局和入口组合，按用途读取公共变量。避免在容器中给所有按钮统一换底色。 |
-| [共享顶栏](apps/web/src/ui/base/WorkHeader/WorkHeader.css) | 作品使用相同的标题和操作区域。版本号、保存结果由各业务提供。 |
-| [选区输入](apps/web/src/ui/base/WorkNoteComposer/WorkNoteComposer.tsx) | 引用内容时用 `showSubmitLabel` 显示提交动作。白板回复保留图标入口。 |
-| [画布与对象](apps/web/src/ui/domain) | 界面工具使用语义变量，纸面、图形、标签、协作身份色及作品内容保持各自的数据含义。 |
-
-组件名末尾的 `-light`、`-dark` 用于文档中关联颜色组。运行时同一控件消费同一角色。单独使用基础库时，由调用方提供主题变量和公共关键帧。只引入组件样式不会自动加载应用皮肤。
+沿用 [基础控件](apps/web/src/ui/base/index.ts)、[共享顶栏](apps/web/src/ui/base/WorkHeader/WorkHeader.css) 和 [选区输入](apps/web/src/ui/base/WorkNoteComposer/WorkNoteComposer.tsx)。组件接收语义，业务负责位置和可用性。末尾的 light 和 dark 表示明暗模式。规则线、描边、手柄和阴影以独立色块记录着色值。分享气泡的尖角指向触发按钮，滚动只影响内容。导出格式用整行下载项，图标靠左，名称和说明居中部左对齐，扩展名靠右。只在悬停时提亮行底，键盘焦点保留外框。菜单分组用细线，当前项勾选，键盘焦点用 2 px 外框。鼠标离开后选中态仍在。弹层在文档根继承主题。控制图标、文本、悬停、按下、当前、禁用、只读、加载、空状态、失败和重试均需覆盖。
 
 ## Do's and Don'ts
 
-- 修改设计值时，先确定它属于皮肤、共享尺寸、组件状态还是用户作品。新增共享角色应能指出实际使用位置。
-- 新皮肤要检查普通、悬停、按下、选中、键盘焦点、禁用、忙碌、失败与重试。特别检查选区框、文档内部工具菜单、独立弹层、表格原生控件和深浅纸面。
-- 不把内容色、SVG 填色、文档纸张与用户数据强制套成界面色。不要为了统一数值改变存储、导出、权限或交互顺序。
-- 在插件目录执行 `npx @google/design.md lint DESIGN.md` 检查格式。再按 [项目验证说明](README.md#基础控件) 检查受影响入口。格式检查不能验证浏览器里的 CSS 继承。
+- 先确定改动是界面还是作品。沿用 [应用入口](apps/web/src/app/app.css) 和 [主题变量](apps/web/src/ui/theme/tokens.css)。每种入口都要检查普通控件、独立浮层、表格、文档内部和选区状态。
+- 只为真实能力绘制入口。保留本地项目、导入、版本、明确的共享范围和数据含义。不要加入 Miro 账号、云邀请、商城或第二个 AI 输入框。
+- 在插件目录用 `pnpm exec designmd spec` 查询安装版本的格式，执行 `pnpm exec designmd lint DESIGN.md` 检查结构。修改 YAML 后运行 `pnpm design:sync` 更新 [生成的 CSS](apps/web/src/ui/theme/design.css)，用 `pnpm check:design` 核对两者。按 [基础控件检查](README.md#基础控件) 验证实际界面。

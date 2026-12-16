@@ -8,9 +8,9 @@ const cameraSettleMs = 100;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
 
 function gridSpacing(zoom: number) {
-  const spacing = 24 * zoom;
+  const spacing = 20 * zoom;
 
-  return spacing >= 8 ? spacing : spacing * 2 ** Math.ceil(Math.log2(8 / spacing));
+  return spacing >= 12 ? spacing : spacing * 4 ** Math.ceil(Math.log2(12 / spacing) / 2);
 }
 
 function createSectionOutlines() {
@@ -267,7 +267,7 @@ export function useCanvasCamera(
       if (background) {
         const spacing = gridSpacing(zoom);
         background.style.backgroundPosition = `${x}px ${y}px`;
-        background.style.backgroundSize = `${spacing}px ${spacing}px`;
+        background.style.setProperty('--canvas-grid-spacing', `${spacing}px`);
       }
     },
     [immediateStaticZoom, presentTransform, sectionOutlines, trackZoomActivity, updateRaster],

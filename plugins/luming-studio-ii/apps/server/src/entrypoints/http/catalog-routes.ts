@@ -212,6 +212,8 @@ export function createCatalogRoutes(
         ...listOptions(request),
         trashed: request.trashed,
         projectId: request.projectId,
+        folderId: request.folderId,
+        includeDescendants: request.includeDescendants,
         unassignedOnly: request.unassignedOnly,
         kinds: request.kinds.map(catalogWorkKind),
         includeWorkbooks: request.includeWorkbooks,

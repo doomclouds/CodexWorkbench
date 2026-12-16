@@ -10,7 +10,7 @@ import type {
 
 type LibraryFilter = Pick<
   CatalogListRequest,
-  'projectId' | 'tagFilter' | 'workKind' | 'unassignedOnly'
+  'projectId' | 'folderId' | 'includeDescendants' | 'tagFilter' | 'workKind' | 'unassignedOnly'
 >;
 
 export interface CatalogDirectorySnapshot extends LibraryFilter {
@@ -306,10 +306,11 @@ export function createCatalogDirectory(
     signal: AbortSignal,
   ): Promise<CatalogWorkPage> {
     const includesNonBoardWorks = includeHtmlPages || includeWorkbooks || includeDocuments;
-    if (includesNonBoardWorks && service.listWorks) {
+    if ((includesNonBoardWorks || input.folderId !== undefined) && service.listWorks) {
       return service.listWorks(
         {
           ...input,
+          ...(!includesNonBoardWorks && { workKind: 'board' as const }),
           ...(includeWorkbooks && { includeWorkbooks }),
           ...(includeDocuments && { includeDocuments }),
         },
@@ -449,7 +450,10 @@ export function createCatalogDirectory(
       const filterChanged =
         next.workKind !== filter.workKind || !sameTagFilter(next.tagFilter, filter.tagFilter);
       const scopeChanged =
-        next.projectId !== filter.projectId || next.unassignedOnly !== filter.unassignedOnly;
+        next.projectId !== filter.projectId ||
+        next.unassignedOnly !== filter.unassignedOnly ||
+        next.folderId !== filter.folderId ||
+        next.includeDescendants !== filter.includeDescendants;
 
       if (filterChanged || scopeChanged) {
         filter = next;

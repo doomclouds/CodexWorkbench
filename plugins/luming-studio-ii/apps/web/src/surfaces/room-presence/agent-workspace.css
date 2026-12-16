@@ -11,7 +11,7 @@
 }
 
 .room-presence-avatar.room-agent-avatar {
-  border-radius: 6px;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .room-agent-workspace {
@@ -20,7 +20,7 @@
   align-items: flex-start;
   gap: 7px;
   margin-block-start: 6px;
-  font-size: 11px;
+  font-size: var(--studio-ui-text-xs);
   line-height: 1.45;
 }
 
@@ -37,10 +37,10 @@
 
 .room-agent-release-button {
   max-inline-size: 90px;
-  min-block-size: 25px;
+  min-block-size: 32px;
   padding: 3px 6px;
   border: 1px solid var(--studio-ui-border);
-  border-radius: 6px;
+  border-radius: var(--studio-ui-control-radius);
   background: var(--studio-ui-soft);
   color: var(--studio-ui-text);
   font: inherit;
@@ -57,7 +57,7 @@
 }
 
 .room-agent-release-button:not(:disabled, [aria-disabled='true']):hover {
-  border-color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
+  border-color: var(--studio-ui-danger);
 }
 
 .room-agent-release-button:focus-visible {
@@ -67,8 +67,8 @@
 
 .room-agent-release-error {
   margin: 5px 0 0;
-  color: var(--studio-ui-text);
-  font-size: 11px;
+  color: var(--studio-ui-danger);
+  font-size: var(--studio-ui-text-xs);
   overflow-wrap: anywhere;
 }
 
@@ -210,7 +210,7 @@
   border-radius: 5px;
   border: 1px solid var(--studio-ui-border);
   background: var(--studio-ui-surface);
-  color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
+  color: var(--studio-ui-danger);
   white-space: normal;
 }
 

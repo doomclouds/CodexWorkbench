@@ -34,7 +34,7 @@ export function WorkNoteTools({
   annotationHint,
   annotationLabel = '备注',
 }: WorkNoteToolsProps) {
-  const hint = shortcut ? '备注（' + shortcut + '）：点击目标添加备注' : '备注：点击目标添加备注';
+  const hint = active ? '退出备注模式' : (annotationHint ?? '添加备注');
 
   return (
     <div className="work-note-tools">
@@ -44,7 +44,7 @@ export function WorkNoteTools({
           type="button"
           className="work-note-tools__annotation"
           aria-label={annotationLabel}
-          title={onAnnotate ? (annotationHint ?? hint) : unavailable}
+          title={onAnnotate ? hint : unavailable}
           aria-keyshortcuts={shortcut}
           aria-pressed={active}
           disabled={!onAnnotate}

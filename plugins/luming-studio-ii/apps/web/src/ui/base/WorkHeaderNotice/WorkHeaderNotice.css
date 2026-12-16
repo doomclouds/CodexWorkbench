@@ -3,8 +3,10 @@
   align-items: center;
   justify-content: center;
   gap: var(--studio-ui-space-2, 8px);
-  padding: 4px;
+  padding: var(--studio-ui-space-1, 4px) var(--studio-ui-space-2, 8px);
+  flex-wrap: wrap;
+  border-block-end: 1px solid var(--studio-ui-border, ButtonBorder);
   color: var(--studio-ui-text, CanvasText);
   font-size: var(--studio-ui-text-sm, 13px);
-  background: var(--studio-ui-chrome, Canvas);
+  background: var(--studio-ui-soft, Canvas);
 }

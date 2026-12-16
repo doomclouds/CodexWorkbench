@@ -1,16 +1,17 @@
 .studio-ui-anchored-popover:has(> .work-note-composer-popover) {
   padding: 0;
-  border-color: var(--studio-ui-accent);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  animation: none;
 }
 
 .studio-ui-anchored-popover > .work-note-composer-popover {
   display: block;
   box-sizing: border-box;
-  inline-size: min(328px, calc(100vw - 18px));
-  max-block-size: min(72dvh, 720px);
-  overflow: auto;
-  padding: 14px 16px 12px;
-  font-size: var(--studio-ui-text-sm, 13px);
+  inline-size: min(340px, calc(100vw - 18px));
+  font-size: var(--studio-ui-text-md, 14px);
   line-height: 1.5;
 }
 
@@ -20,18 +21,19 @@
   width: 100%;
   min-height: 48px;
   resize: vertical;
-  padding: 7px 9px;
+  padding: var(--studio-ui-space-2, 8px) var(--studio-ui-space-3, 12px);
   border: 1px solid var(--studio-ui-control-border, var(--studio-ui-border));
   border-radius: var(--studio-ui-control-radius, 8px);
   background: var(--studio-ui-surface);
   color: inherit;
   font: inherit;
-  line-height: 1.65;
+  line-height: 1.5;
 }
 
 .work-note-composer textarea:focus-visible {
   border-color: var(--studio-ui-focus-ring);
-  outline: 1px solid var(--studio-ui-focus-ring);
+  outline: 2px solid var(--studio-ui-focus-ring, Highlight);
+  outline-offset: 2px;
 }
 
 .work-note-composer textarea::placeholder {
@@ -56,8 +58,9 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 7px;
-  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: var(--studio-ui-space-2, 8px);
+  margin-top: var(--studio-ui-space-3, 12px);
 }
 
 .work-note-composer-attachment {
@@ -65,7 +68,7 @@
   align-items: center;
   margin-inline-end: auto;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs, 12px);
 }
 
 .work-note-composer-attachment input {
@@ -78,11 +81,11 @@
 }
 
 @media (max-height: 420px) {
-  .work-note-composer[data-variant='create'] {
+  .work-note-composer[data-variant='create']:not(.work-note-composer--compact) {
     margin-block: 6px;
   }
 
-  .work-note-composer[data-variant='create'] textarea {
+  .work-note-composer[data-variant='create']:not(.work-note-composer--compact) textarea {
     min-block-size: 46px;
     padding-block: 5px;
     line-height: 1.5;
@@ -94,10 +97,10 @@
 }
 
 .work-note-composer-submit {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--studio-ui-canvas-paper-2, ButtonFace);
+  width: var(--studio-ui-space-8, 32px);
+  height: var(--studio-ui-space-8, 32px);
+  border-radius: var(--studio-ui-control-radius, 8px);
+  background: var(--studio-ui-soft, ButtonFace);
 }
 
 .work-note-composer-submit:not(:disabled) {
@@ -112,15 +115,13 @@
 .work-note-composer {
   margin-block: 8px;
 }
-.work-note-composer-footer {
-  flex-wrap: wrap;
-}
 .work-note-composer-target {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
-  font-size: 12px;
+  margin-bottom: var(--studio-ui-space-2, 8px);
+  font-size: var(--studio-ui-text-sm, 13px);
+  font-weight: 600;
 }
 .work-note-composer-target span {
   flex: 1;
@@ -139,10 +140,16 @@
   color: inherit;
 }
 .work-note-composer-target button {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: var(--studio-ui-space-8, 32px);
+  height: var(--studio-ui-space-8, 32px);
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: transparent;
+}
+.work-note-composer-target button:focus-visible,
+.work-note-composer-submit:focus-visible,
+.work-note-composer-attachment input:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 2px;
 }
 .work-note-composer-target button:hover {
   background: var(--studio-ui-hover, ButtonFace);
@@ -152,13 +159,172 @@
   cursor: default;
 }
 .work-note-composer-quote {
-  margin: 0 0 10px;
-  padding: 0.375rem 0.625rem;
+  margin: 0 0 var(--studio-ui-space-3, 12px);
+  padding: var(--studio-ui-space-2, 8px) var(--studio-ui-space-3, 12px);
   border-inline-start: 2px solid var(--studio-ui-accent);
-  border-radius: 0 7px 7px 0;
-  background: var(--studio-ui-canvas-paper-2, ButtonFace);
+  border-radius: var(--studio-ui-control-radius, 8px);
+  background: var(--studio-ui-soft, ButtonFace);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   max-height: 6em;
   overflow: auto;
+}
+
+.work-note-composer--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--studio-ui-space-2, 8px);
+  margin: 0;
+  color: var(--studio-ui-text, CanvasText);
+}
+
+.work-note-composer-summary {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.work-note-composer-bar,
+.work-note-composer--compact .work-note-composer-attachment,
+.work-note-composer-notice {
+  box-sizing: border-box;
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  background: var(--studio-ui-surface, Canvas);
+  box-shadow: var(--studio-ui-elevation);
+}
+
+.work-note-composer-bar {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 5px var(--studio-ui-space-2, 8px) 5px var(--studio-ui-space-4, 16px);
+  border-radius: 22px;
+}
+
+.work-note-composer-bar textarea {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 22px;
+  max-block-size: min(8lh, max(44px, 32dvh));
+  resize: none;
+  field-sizing: content;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--studio-ui-text-md, 14px);
+  line-height: 22px;
+  overscroll-behavior: contain;
+}
+
+.work-note-composer-bar textarea:focus-visible {
+  outline: none;
+}
+
+.work-note-composer-bar:has(textarea:focus-visible:not(:placeholder-shown)) {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 1px;
+}
+
+.work-note-composer-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--studio-ui-space-6, 24px);
+  block-size: var(--studio-ui-space-6, 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--studio-ui-muted, GrayText);
+  opacity: 0;
+  font: inherit;
+  font-size: var(--studio-ui-text-lg, 16px);
+  cursor: pointer;
+}
+
+.work-note-composer-bar:hover .work-note-composer-dismiss:not([data-secondary]),
+.work-note-composer-dismiss:focus-visible {
+  opacity: 1;
+}
+
+.work-note-composer-dismiss[data-secondary]:not(:focus-visible) {
+  pointer-events: none;
+}
+
+.work-note-composer-dismiss:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+}
+
+.work-note-composer-dismiss:hover:not(:disabled) {
+  color: var(--studio-ui-text, CanvasText);
+  background: var(--studio-ui-hover, ButtonFace);
+}
+
+.work-note-composer-dismiss:disabled {
+  cursor: default;
+}
+
+.work-note-composer-bar .work-note-composer-submit {
+  flex: none;
+  border-radius: 50%;
+}
+
+.work-note-composer-bar .work-note-composer-submit:disabled {
+  color: var(--studio-ui-muted, GrayText);
+  background: transparent;
+  opacity: 0.7;
+}
+
+.work-note-composer--compact .work-note-composer-attachment {
+  justify-self: start;
+  min-block-size: var(--studio-ui-space-8, 32px);
+  padding: var(--studio-ui-space-1, 4px) var(--studio-ui-space-2, 8px);
+  border-radius: var(--studio-ui-item-radius, 12px);
+  font-size: var(--studio-ui-text-sm, 13px);
+}
+
+.work-note-composer--compact .work-note-composer-attachment input {
+  inline-size: var(--studio-ui-space-4, 16px);
+  block-size: var(--studio-ui-space-4, 16px);
+}
+
+.work-note-composer-notice {
+  display: grid;
+  gap: var(--studio-ui-space-1, 4px);
+  max-block-size: max(44px, 28dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--studio-ui-space-2, 8px) var(--studio-ui-space-3, 12px);
+  border-radius: var(--studio-ui-item-radius, 12px);
+  color: var(--studio-ui-muted, GrayText);
+  font-size: var(--studio-ui-text-sm, 13px);
+  overflow-wrap: anywhere;
+}
+
+.work-note-composer-notice:empty {
+  display: none;
+}
+
+.work-note-composer-notice > p {
+  margin: 0;
+}
+
+.work-note-composer-notice [role='alert'] {
+  color: var(--studio-ui-danger, CanvasText);
+}
+
+@media (pointer: coarse) {
+  .work-note-composer-dismiss:not([data-secondary]) {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .work-note-composer-bar:has(textarea:focus-visible) {
+    outline: 2px solid Highlight;
+  }
 }

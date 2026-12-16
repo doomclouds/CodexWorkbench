@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -72,7 +73,11 @@ function WorkbenchScrollbar({
       const viewportHeight = viewport.clientHeight;
       const contentHeight = viewport.scrollHeight;
       const maximum = Math.max(contentHeight - viewportHeight, 0);
-      if (maximum === 0 || viewportHeight === 0) {
+      if (
+        maximum === 0 ||
+        viewportHeight === 0 ||
+        getComputedStyle(viewport).overflowY === 'visible'
+      ) {
         const drag = dragRef.current;
         if (drag) {
           dragRef.current = undefined;
@@ -278,17 +283,25 @@ function WorkbenchScrollbar({
 export function WorkbenchScrollArea({
   children,
   className,
+  scope,
   label = '作品区域',
   scrollbarLabel = '作品滚动条',
 }: {
   children: ReactNode;
   className?: string;
+  scope?: string;
   label?: string;
   scrollbarLabel?: string;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const viewportId = useId();
+
+  useLayoutEffect(() => {
+    if (scope && viewportRef.current) {
+      viewportRef.current.scrollTop = 0;
+    }
+  }, [scope]);
 
   return (
     <div

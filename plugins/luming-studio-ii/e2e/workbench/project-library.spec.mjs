@@ -48,6 +48,21 @@ function filterTrigger(page) {
   return button(page, "筛选作品");
 }
 
+function scopeTrigger(page) {
+  return button(page, "筛选范围");
+}
+
+async function chooseScope(page, name) {
+  await scopeTrigger(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+async function switchProject(page, name) {
+  await button(page, "所有空间").click();
+  await project(page, name).click();
+  await expect(project(page, name)).toHaveAttribute("aria-current", "page");
+}
+
 function tagOption(page, name) {
   return page.getByRole("menuitemcheckbox", { name, exact: true });
 }
@@ -97,11 +112,12 @@ async function enterMerchant(page, studio, width, cards) {
   const merchantProject = project(page, merchant);
   await merchantProject.click();
   await expect(merchantProject).toHaveAttribute("aria-current", "page");
+  await expect(scopeTrigger(page)).toHaveText("整个项目");
 }
 
-async function setScope(page, scope) {
+async function setWorkFormat(page, name) {
   await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: scope, exact: true }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
 async function deleteDialog(page) {
@@ -144,14 +160,14 @@ test("[WB-PROJECT-01] 宽窗项目检索同时找到交互页面与子目录草�
     await screenshot(page, testInfo, "project-scoped-search");
   });
   await test.step("在同一项目、标签和标题条件下切换作品形式", async () => {
-    await setScope(page, "仅 HTML 页面");
+    await setWorkFormat(page, "仅 HTML 页面");
     await expect(sketch(page)).toHaveCount(0);
     await expect(html).toHaveCount(1);
     await screenshot(page, testInfo, "project-html-format");
-    await setScope(page, "仅白板");
+    await setWorkFormat(page, "仅白板");
     await expect(html).toHaveCount(0);
     await expect(sketch(page)).toBeVisible();
-    await setScope(page, "全部形式");
+    await setWorkFormat(page, "全部形式");
     await expect(html).toBeVisible();
   });
   await test.step("重开商户端原型并核对作品 ID", async () => {
@@ -183,9 +199,10 @@ test("[WB-PROJECT-02] 窄窗停用再撤销项目标签，保留白板、原路�
   await page.keyboard.press("Escape");
   await expect(sketch(page)).toBeVisible();
   await expect(button(page, "打开白板：付款需求")).toBeVisible();
-  await project(page, operations).click();
+  await switchProject(page, operations);
+  await expect(button(conditions(page), "移除标签：" + requirements)).toHaveCount(0);
   await expect(tagChip(page, prototype)).toBeVisible();
-  await project(page, merchant).click();
+  await switchProject(page, merchant);
   await openTagManager(page);
   await undo.click();
   await expect(undo).toHaveCount(0);
@@ -234,7 +251,7 @@ test("[WB-PROJECT-04] 递归删除后整组恢复到原目录，之前单独回�
   await button(dialog, "移到回收站").click();
   await expect(dialog).toBeHidden();
   await expect(folder(page, records)).toHaveCount(0);
-  await setScope(page, "回收站");
+  await button(page, "打开回收站").click();
   const restore = page.getByRole("button", { name: /^恢复文件夹：走查记录(?:$| · )/u });
   await expect(restore).toBeVisible();
   await screenshot(page, testInfo, "project-folder-recycle-batch");
@@ -292,15 +309,16 @@ test("[WB-PROJECT-06] 400 像素卡片视图从项目切到全库并区分同名
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(studio.url);
   await button(page, "切换为卡片视图").click();
-  await test.step("从项目卡进入商户端并检查项目入口", async () => {
-    await button(page, "进入项目：" + merchant).click();
+  await test.step("从空间列表进入商户端并检查项目入口", async () => {
     const selected = project(page, merchant);
+    await selected.click();
     await expect(selected).toHaveAttribute("aria-current", "page");
     await expect(selected.getByText("所选项目", { exact: true })).toHaveCount(0);
     await expect
       .poll(() => workTitleFits(selected.getByText(merchant, { exact: true })))
       .toBe(true);
-    await button(page, "展开项目：" + merchant).click();
+    await expect(button(page, "所有空间")).toBeVisible();
+    await expect(project(page, operations)).toHaveCount(0);
     const ordinaryFolder = folder(page, records);
     await expect(ordinaryFolder).toBeVisible();
     const manage = button(page, "管理项目：" + merchant);
@@ -315,13 +333,21 @@ test("[WB-PROJECT-06] 400 像素卡片视图从项目切到全库并区分同名
     await page.keyboard.press("Escape");
   });
 
+  await test.step("返回所有空间，按键盘再次进入同一项目", async () => {
+    await button(page, "所有空间").click();
+    await expect(button(page, "进入项目：" + merchant)).toHaveCount(0);
+    await expect(project(page, merchant)).toBeFocused();
+    await project(page, merchant).press("Enter");
+    await expect(project(page, merchant)).toHaveAttribute("aria-current", "page");
+    await expect(folder(page, records)).toBeVisible();
+  });
+
   await test.step("显式切到全库搜索，按项目区分两份同名 HTML", async () => {
     await button(page, "切换为列表视图").click();
     await button(page, "搜索作品").click();
     await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill("结算页");
     await expect(button(page, checkoutPage)).toHaveCount(1);
-    await button(page, "筛选作品").click();
-    await action(page, "全部项目").click();
+    await chooseScope(page, "全部作品");
 
     const results = page.getByRole("region", { name: "作品管理", exact: true });
     const checkout = button(results, checkoutPage);
@@ -358,9 +384,11 @@ for (const [id, layout, mode] of [
     const childHtmlInPane = button(current, "打开 HTML 页面：交付清单");
     const rootFolder = button(current, "进入文件夹：" + records);
 
-    await test.step("展开项目，核对项目名、直属节点和右侧展示", async () => {
+    await test.step("进入项目空间，核对项目名、直属节点和右侧展示", async () => {
       await expect(htmlInTree).toHaveCount(0);
       await projectEntry.click();
+      await expect(button(tree, "所有空间")).toBeVisible();
+      await expect(tree.getByText("项目直属作品", { exact: true })).toBeVisible();
       await expect(projectEntry).toHaveAttribute("aria-current", "page");
       await expect(tree.getByText("所选项目", { exact: true })).toHaveCount(0);
       const projectTitle = projectEntry.getByText(name, { exact: true });
@@ -401,7 +429,8 @@ for (const [id, layout, mode] of [
       await expect(current.getByRole("article")).toHaveCount(2);
     });
 
-    await test.step("筛选和搜索跨目录，清除条件后恢复当前目录", async () => {
+    await test.step("项目根默认跨目录搜索，清除条件后恢复直属内容", async () => {
+      await expect(scopeTrigger(page)).toHaveText("整个项目");
       await applyFilterTag(page, prototype);
       await expect(sketch(current)).toBeVisible();
       await button(page, "搜索作品").click();
@@ -436,6 +465,153 @@ for (const [id, layout, mode] of [
     });
   });
 }
+
+test("[WB-PROJECT-12] 跨目录筛选打开白板后恢复条件，清除后回到原文件夹", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const fixture = await studio.seedProjectLibrary();
+  await enterMerchant(page, studio, 1366, true);
+  const recordsFolder = folder(page, records);
+  const filter = filterTrigger(page);
+  const input = textbox(page, "搜索作品名称");
+  const state = conditions(page);
+  const child = button(page, "进入文件夹：" + nested);
+  const chip = button(state, "移除标签：" + prototype);
+  const clear = button(state, "清除全部条件");
+
+  await recordsFolder.click();
+  await expect(child).toBeVisible();
+  await expect(scopeTrigger(page)).toHaveText("当前文件夹");
+  await expect(sketch(page)).toHaveCount(0);
+  await button(page, "搜索作品").click();
+  await input.fill(checkout);
+  await expect(page.getByRole("heading", { name: "没有找到匹配的作品" })).toBeVisible();
+  await expect(sketch(page)).toHaveCount(0);
+  await expect(button(page, checkoutPage)).toHaveCount(0);
+  await expect(filter).not.toHaveAttribute("data-active", "true");
+  await applyFilterTag(page, prototype);
+  await expect(filter).toHaveAttribute("data-active", "true");
+  await expect(chip).toBeVisible();
+  await expect(input).toHaveValue(checkout);
+  await expect(sketch(page)).toHaveCount(0);
+  await expect(button(page, checkoutPage)).toHaveCount(0);
+  await screenshot(page, testInfo, "project-direct-folder-filter");
+  await chooseScope(page, "当前文件夹及子目录");
+  await expect(sketch(page)).toBeVisible();
+  await expect(button(page, checkoutPage)).toHaveCount(0);
+  await expect(chip).toBeVisible();
+  await expect(input).toHaveValue(checkout);
+  await screenshot(page, testInfo, "project-folder-and-descendants");
+  await chooseScope(page, "整个项目");
+  await expect(button(page, checkoutPage)).toHaveCount(1);
+  await expect(sketch(page)).toBeVisible();
+  await expect(chip).toBeVisible();
+  await expect(input).toHaveValue(checkout);
+  await setWorkFormat(page, "仅白板");
+  await expect(button(page, checkoutPage)).toHaveCount(0);
+  await expect(chip).toBeVisible();
+  await expect(sketch(page)).toBeVisible();
+  await screenshot(page, testInfo, "project-cross-directory-filter");
+  await sketch(page).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(fixture.sketchId);
+  await button(page, studio.workbenchBackLabel).click();
+
+  await expect(recordsFolder).toHaveAttribute("aria-current", "page");
+  await expect(input).toHaveValue(checkout);
+  await expect(state.getByText("范围：" + merchant, { exact: true })).toBeVisible();
+  await expect(state.getByText("含子目录", { exact: true })).toBeVisible();
+  await expect(project(page, merchant)).toBeVisible();
+  await expect(scopeTrigger(page)).toHaveText("整个项目");
+  await expect(chip).toBeVisible();
+  await expect(button(state, "移除作品形式")).toHaveText("白板");
+  await expect(filter).toHaveAttribute("data-active", "true");
+  await expect(sketch(page)).toBeVisible();
+  await expect(button(page, checkoutPage)).toHaveCount(0);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await screenshot(page, testInfo, "project-filter-restored");
+  await clear.click();
+  await expect(clear).toBeHidden();
+  await expect(input).toBeHidden();
+  await expect(scopeTrigger(page)).toHaveText("当前文件夹");
+  await expect(filter).not.toHaveAttribute("data-active", "true");
+  await expect(recordsFolder).toHaveAttribute("aria-current", "page");
+  await expect(child).toBeVisible();
+  await expect(button(page, "打开 HTML 页面：交付清单")).toBeVisible();
+  await expect(sketch(page)).toHaveCount(0);
+  await screenshot(page, testInfo, "project-conditions-cleared");
+});
+
+test("[WB-PROJECT-13] 子目录只筛直属同标签作品，同项目切目录保留标签和关键词", async ({
+  page,
+  studio,
+}, info) => {
+  await studio.seedProjectLibrary();
+  await enterMerchant(page, studio, 1366, false);
+  const current = button(page, "打开 HTML 页面：交付清单");
+  const root = button(page, checkoutPage);
+  const child = sketch(page);
+  const scope = scopeTrigger(page);
+  const chip = button(conditions(page), "移除标签：" + prototype);
+  await folder(page, records).click();
+  await expect(current).toBeVisible();
+  const editor = await openTagEditor(page, "交付清单");
+  const option = editor.getByRole("checkbox", { name: prototype, exact: true });
+  await expect(option).not.toBeChecked();
+  await option.click();
+  await expect(option).toBeChecked();
+  await expect(tagChip(workRow(page, current), prototype)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+
+  await test.step("目录、上级和下级都有相同标签，默认只显示直属内容", async () => {
+    await applyFilterTag(page, prototype);
+    await expect(chip).toBeVisible();
+    await expect(scope).toHaveText("当前文件夹");
+    await expect(current).toBeVisible();
+    await expect(root).toHaveCount(0);
+    await expect(child).toHaveCount(0);
+    await screenshot(page, info, "folder-direct-tag");
+    await scope.click();
+    await expect(
+      page.getByRole("menuitemradio", { name: "当前文件夹", exact: true }),
+    ).toBeChecked();
+    await screenshot(page, info, "folder-scope-options");
+    await page.keyboard.press("Escape");
+    await expect(scope).toBeFocused();
+    await chooseScope(page, "当前文件夹及子目录");
+    await expect(scope).toHaveText("当前文件夹及子目录");
+    await expect(current).toBeVisible();
+    await expect(child).toBeVisible();
+    await expect(root).toHaveCount(0);
+    await expect(chip).toBeVisible();
+    await screenshot(page, info, "folder-subtree-tag");
+  });
+
+  await test.step("切入同项目下级保留条件，扩大到项目时同名的其他项目仍被排除", async () => {
+    await button(page, "搜索作品").click();
+    const input = textbox(page, "搜索作品名称");
+    await input.fill(checkout);
+    await expect(current).toHaveCount(0);
+    await expect(child).toBeVisible();
+    await folder(page, nested).click();
+    await expect(folder(page, nested)).toHaveAttribute("aria-current", "page");
+    await expect(scope).toHaveText("当前文件夹");
+    await expect(input).toHaveValue(checkout);
+    await expect(chip).toBeVisible();
+    await expect(child).toBeVisible();
+    await expect(root).toHaveCount(0);
+    await screenshot(page, info, "folder-child-keeps-filters");
+    await chooseScope(page, "整个项目");
+    await expect(scope).toHaveText("整个项目");
+    await expect(root).toHaveCount(1);
+    await expect(child).toBeVisible();
+    await expect(current).toHaveCount(0);
+    await expect(input).toHaveValue(checkout);
+    await expect(chip).toBeVisible();
+    await screenshot(page, info, "folder-whole-project-tag");
+  });
+});
 
 test("[WB-TAG-01] 单件作品可添加已有标签及原地新建，失败后保留选择并可重试", async ({
   page,
@@ -551,7 +727,8 @@ test("[WB-TAG-02] 项目标签重命名和改色同步到作品，其他项目�
     await expect(purple).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
-    await project(page, operations).click();
+    await switchProject(page, operations);
+    await expect(button(conditions(page), "移除标签：" + renamed)).toHaveCount(0);
     await expect(tagChip(page, prototype)).toBeVisible();
     await expect(tagChip(page, renamed)).toHaveCount(0);
   });
@@ -564,6 +741,8 @@ test("[WB-TAG-03] 窄窗从子目录组合标签、关键词及形式，并可�
   await studio.seedProjectLibrary();
   await enterMerchant(page, studio, 400, false);
   await folder(page, records).click();
+  await expect(scopeTrigger(page)).toHaveText("当前文件夹");
+  await chooseScope(page, "整个项目");
   const html = button(page, checkoutPage);
   const payment = button(page, "打开白板：付款需求");
   const untagged = button(page, "打开 HTML 页面：交付清单");
@@ -581,6 +760,8 @@ test("[WB-TAG-03] 窄窗从子目录组合标签、关键词及形式，并可�
     await expect(sketch(page)).toBeVisible();
     await expect(html).toHaveCount(0);
     await expect(payment).toHaveCount(0);
+    await expect(scopeTrigger(page)).toHaveText("整个项目");
+    await expect(project(page, merchant)).toBeVisible();
     await expect(conditions(page).getByText("范围：" + merchant, { exact: true })).toBeVisible();
     await screenshot(page, testInfo, "tag-narrow-match-all");
 
@@ -598,7 +779,7 @@ test("[WB-TAG-03] 窄窗从子目录组合标签、关键词及形式，并可�
     await button(page, "搜索作品").click();
     const search = textbox(page, "搜索作品名称");
     await search.fill(checkout);
-    await setScope(page, "仅 HTML 页面");
+    await setWorkFormat(page, "仅 HTML 页面");
     await expect(html).toHaveCount(1);
     await expect(sketch(page)).toHaveCount(0);
     await expect(payment).toHaveCount(0);
@@ -618,14 +799,13 @@ test("[WB-TAG-03] 窄窗从子目录组合标签、关键词及形式，并可�
     await button(conditions(page), "移除作品形式").click();
   });
 
-  await test.step("切到全部项目后保留关键词，并清除项目标签", async () => {
+  await test.step("通过范围菜单切到全部作品后保留关键词，并清除项目标签", async () => {
     await applyFilterTag(page, prototype);
     await button(page, "搜索作品").click();
     const search = textbox(page, "搜索作品名称");
     await search.fill(checkout);
     await expect(html).toHaveCount(1);
-    await filters.click();
-    await action(page, "全部项目").click();
+    await chooseScope(page, "全部作品");
     await expect(search).toHaveValue(checkout);
     await expect(button(conditions(page), "移除标签：" + prototype)).toHaveCount(0);
     await expect(html).toHaveCount(2);

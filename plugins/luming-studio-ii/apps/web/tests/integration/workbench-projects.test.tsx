@@ -16,6 +16,7 @@ import { createControlFixture } from '../support/render-control.js';
 const origin = { folderId: '11111111-origin', projectId: '11111111-origin', name: '结算' };
 const peer = { folderId: '22222222-origin', projectId: '22222222-origin', name: '结算' };
 const folder = { folderId: 'folder-one', projectId: origin.projectId, name: '走查记录' };
+const child = { folderId: 'folder-two', projectId: origin.projectId, name: '第二轮' };
 const design = { purposeId: 'prototype', name: '设计原型', retired: false, version: 1n };
 const review = { ...design, purposeId: 'review', name: '待评审' };
 const peerDesign = { ...design, purposeId: 'peer-prototype' };
@@ -67,6 +68,18 @@ const untagged: CatalogWork = {
     projectName: origin.name,
   },
 };
+const followUp: CatalogWork = {
+  kind: 'board',
+  board: {
+    ...request,
+    boardId: 'second',
+    title: '复查记录',
+    folderId: child.folderId,
+    projectId: origin.projectId,
+    projectName: origin.name,
+    purposes: [design],
+  },
+};
 
 const noop = () => undefined;
 const unexpected = async () => {
@@ -97,7 +110,7 @@ function library(
     listBoards: unexpected,
     async listWorks(input) {
       reads.push(input);
-      const items = [sketch, html, untagged, other].filter((work) => {
+      const items = [sketch, html, untagged, other, followUp].filter((work) => {
         const entry = catalogWorkSummary(work);
         const projectMatches = !input.projectId || input.projectId === entry.projectId;
         const kindMatches = !input.workKind || input.workKind === work.kind;
@@ -106,9 +119,16 @@ function library(
           : entry.purposes;
         const tagMatches = matchesTags(tags, input.tagFilter);
         const titleMatches = entry.title.includes(input.query);
+        const inFolder =
+          !input.folderId ||
+          input.folderId === entry.folderId ||
+          (input.includeDescendants &&
+            input.folderId === folder.folderId &&
+            entry.folderId === child.folderId);
 
         return (
           projectMatches &&
+          inFolder &&
           kindMatches &&
           tagMatches &&
           titleMatches &&
@@ -130,7 +150,9 @@ function library(
           case origin.folderId:
             return { path: [origin], items: [{ kind: 'folder', folder }, html, untagged] };
           case folder.folderId:
-            return { path: [origin, folder], items: [sketch] };
+            return { path: [origin, folder], items: [{ kind: 'folder', folder: child }, sketch] };
+          case child.folderId:
+            return { path: [origin, folder, child], items: [followUp] };
           case peer.folderId:
             return { path: [peer], items: [other] };
           case undefined:
@@ -205,6 +227,73 @@ async function search(host: HTMLElement, query: string) {
   });
 }
 
+async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]) {
+  expect(button(host, '全部作品').getAttribute('aria-current')).toBe('page');
+  expect(host.querySelectorAll('article')).toHaveLength(5);
+  await click(host, '打开项目：结算 · 11111111');
+  expect(
+    button(host, '打开项目：结算 · 11111111').querySelector('span:not([aria-hidden])')?.textContent,
+  ).toBe('结算 · 11111111');
+  expect(button(host, '筛选范围').textContent).toBe('整个项目');
+  expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
+  expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
+  expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+
+  await search(host, '结算草图');
+  expect(reads.at(-1)).toMatchObject({ query: '结算草图', projectId: origin.projectId });
+  expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+  await click(host, '清除关键词');
+  expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+
+  await click(host, '打开文件夹：走查记录');
+  expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+  expect(button(host, '筛选范围').textContent).toBe('当前文件夹');
+  await click(host, '按标签筛选：设计原型');
+  expect(button(host, '打开文件夹：走查记录').getAttribute('aria-current')).toBe('page');
+  expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
+  expect(reads.at(-1)?.folderId).toBe(folder.folderId);
+  expect(reads.at(-1)?.includeDescendants).toBeFalsy();
+  expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(0);
+  expect(buttons(host, '打开白板：复查记录')).toHaveLength(0);
+  await click(host, '筛选范围');
+  await click(host, '当前文件夹及子目录');
+  expect(reads.at(-1)).toMatchObject({ folderId: folder.folderId, includeDescendants: true });
+  expect(buttons(host, '打开白板：复查记录')).toHaveLength(1);
+  expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(0);
+  await click(host, '筛选范围');
+  await click(host, '整个项目');
+  expect(reads.at(-1)?.folderId).toBeUndefined();
+  expect(reads.at(-1)?.includeDescendants).toBeUndefined();
+  expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+  expect(host.querySelector('[aria-label="筛选条件"]')?.textContent).toContain('范围：结算');
+  expect(host.querySelector('[aria-label="筛选条件"]')?.textContent).toContain('含子目录');
+  expect(host.querySelector('[aria-label="文件夹路径"]')?.textContent).toContain('走查记录');
+  expect(button(host, '打开 HTML 页面：结算交互页面').getAttribute('aria-description')).toBe(
+    '项目根目录',
+  );
+  expect(button(host, '打开白板：结算草图').getAttribute('aria-description')).toBe('走查记录');
+  await search(host, '结算');
+  await click(host, '筛选作品');
+  await click(host, '仅白板');
+  await click(host, '打开文件夹：第二轮');
+  expect(reads.at(-1)).toMatchObject({
+    folderId: child.folderId,
+    projectId: origin.projectId,
+    query: '结算',
+    tagFilter: { ids: [design.purposeId], match: 'all' },
+    workKind: 'board',
+  });
+  expect(button(host, '筛选范围').textContent).toBe('当前文件夹');
+  expect(host.textContent).toContain('没有找到匹配的作品');
+  await click(host, '打开文件夹：走查记录');
+  expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+  expect(reads.at(-1)?.folderId).toBe(folder.folderId);
+  await click(host, '清除全部条件');
+  expect(host.querySelector('[aria-label="筛选条件"]')).toBeNull();
+  expect(button(host, '打开文件夹：走查记录').getAttribute('aria-current')).toBe('page');
+  expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(0);
+}
+
 it('combines tags, titles and formats while keeping the selected directory and project scope', async () => {
   const fixture = createControlFixture();
   const { host } = fixture;
@@ -254,25 +343,10 @@ it('combines tags, titles and formats while keeping the selected directory and p
         />,
       ),
     );
-    await click(host, '打开项目：结算 · 11111111');
-    expect(button(host, '打开项目：结算 · 11111111').textContent).toBe('结算 · 11111111');
-    expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
-    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
-    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
-
-    await search(host, '结算草图');
-    expect(reads.at(-1)).toMatchObject({ query: '结算草图', projectId: origin.projectId });
-    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
-    await click(host, '清除关键词');
-    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
-
-    await click(host, '打开文件夹：走查记录');
-    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    await verifyFolderScopes(host, reads);
     await click(host, '按标签筛选：设计原型');
-    expect(button(host, '打开文件夹：走查记录').getAttribute('aria-current')).toBe('page');
-    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
-    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
-    expect(host.querySelector('[aria-label="筛选条件"]')?.textContent).toContain('范围：结算');
+    await click(host, '筛选范围');
+    await click(host, '整个项目');
     await click(host, '折叠文件夹：走查记录');
     expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
     await click(host, '展开文件夹：走查记录');
@@ -291,9 +365,14 @@ it('combines tags, titles and formats while keeping the selected directory and p
     });
     await click(host, '筛选作品');
     await click(workCard(host, '打开白板：结算草图'), '按标签筛选：设计原型');
-    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
+    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [review.purposeId], match: 'all' });
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+    await click(workCard(host, '打开 HTML 页面：结算交互页面'), '按标签筛选：设计原型');
+    expect(reads.at(-1)?.tagFilter).toEqual({
+      ids: [review.purposeId, design.purposeId],
+      match: 'all',
+    });
     await click(host, '筛选作品');
-    await click(host, '待评审');
     await click(host, '仅白板');
     expect(reads.at(-1)?.workKind).toBe('board');
     expect(host.textContent).toContain('没有找到匹配的作品');
@@ -307,10 +386,9 @@ it('combines tags, titles and formats while keeping the selected directory and p
     expect(buttons(host, '打开白板：结算走查白板')).toHaveLength(1);
     expect(reads.at(-1)?.tagFilter).toEqual({ untaggedOnly: true });
     expect(buttons(host, '移除标签：设计原型')).toHaveLength(0);
-    await click(host, '已固定');
-    expect(reads.at(-1)?.pinnedOnly).toBe(true);
     await click(host, '筛选作品');
-    await click(host, '全部项目');
+    await click(host, '筛选范围');
+    await click(host, '全部作品');
     expect(reads.at(-1)).toMatchObject({
       query: '结算',
       projectId: undefined,
@@ -318,18 +396,21 @@ it('combines tags, titles and formats while keeping the selected directory and p
       workKind: 'board',
     });
     expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
-    expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
     expect(buttons(host, '移除无标签条件')).toHaveLength(0);
     expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(1);
 
+    await click(host, '查看已固定');
+    expect(reads.at(-1)?.pinnedOnly).toBe(true);
+    expect(reads.at(-1)?.projectId).toBeUndefined();
+    expect(reads.at(-1)?.query).toBe('');
+    expect(reads.at(-1)?.workKind).toBeUndefined();
+    await search(host, '结算');
     await click(host, '筛选作品');
-    await click(host, '已固定');
-    await click(host, '筛选作品');
-    await click(host, '未归入项目');
+    await click(host, '仅白板');
+    await click(host, '查看未归入项目');
     expect(reads.at(-1)).toMatchObject({ query: '结算', workKind: 'board', unassignedOnly: true });
     expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
     expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
-    await click(host, '筛选作品');
     await click(host, '全部项目');
 
     await click(host, '移除作品形式');
@@ -363,8 +444,12 @@ it('combines tags, titles and formats while keeping the selected directory and p
       listeners.forEach((listener) => listener());
     });
     const currentProject = button(host, '打开项目：结算 · 11111111');
-    expect(currentProject.textContent).toBe('结算 · 11111111');
+    expect(currentProject.querySelector('span:not([aria-hidden])')?.textContent).toBe(
+      '结算 · 11111111',
+    );
     expect(currentProject.title).toContain('当前项目');
+    expect(currentProject.getAttribute('aria-current')).toBe('page');
+    expect(button(host, '筛选范围').textContent).toBe('整个项目');
     expect(reads.at(-1)).toMatchObject({
       projectId: origin.projectId,
       tagFilter: undefined,
@@ -387,6 +472,20 @@ it('combines tags, titles and formats while keeping the selected directory and p
     await click(host, '移除标签：设计原型（已停用）');
     expect(reads.at(-1)?.tagFilter).toBeUndefined();
     expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+    await search(host, '结算');
+    await click(host, '筛选作品');
+    await click(host, '待评审');
+    await click(host, '仅 HTML 页面');
+    await click(host, '所有空间');
+    expect(button(host, '全部作品').getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('[aria-label="筛选条件"]')).toBeNull();
+    expect(reads.at(-1)).toMatchObject({
+      query: '',
+      projectId: undefined,
+      workKind: undefined,
+      tagFilter: undefined,
+    });
+    expect(host.querySelectorAll('article')).toHaveLength(5);
   } finally {
     fixture.dispose();
   }

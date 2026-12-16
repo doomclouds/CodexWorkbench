@@ -5,13 +5,19 @@
 }
 
 .whiteboard-shared-timer__trigger {
-  inline-size: auto;
-  min-inline-size: 33px;
-  block-size: 34px;
-  gap: 5px;
-  border-radius: var(--studio-ui-control-radius);
-  color: var(--studio-ui-muted);
+  inline-size: var(--studio-ui-tool-size);
+  block-size: var(--studio-ui-tool-size);
+  border-radius: var(--studio-ui-item-radius);
+  color: var(--studio-ui-text);
   background: transparent;
+}
+
+@media (max-width: 690px) {
+  .whiteboard-shared-timer__trigger {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: var(--studio-ui-control-radius);
+  }
 }
 
 .whiteboard-shared-timer__trigger:hover {
@@ -26,43 +32,14 @@
 
 .whiteboard-shared-timer > .studio-ui-anchored-popover {
   box-sizing: border-box;
-  z-index: 2;
+  z-index: 65;
   inline-size: min(268px, calc(100vw - 16px));
   max-block-size: min(72dvh, 720px);
   overflow: visible;
   padding: 0;
   font-family: var(--studio-ui-font, system-ui, sans-serif);
-  font-size: var(--studio-ui-text-sm);
+  font-size: var(--studio-ui-text-md);
   line-height: 1.5;
-}
-
-.whiteboard-shared-timer > .studio-ui-anchored-popover[data-placement='bottom'] {
-  translate: 0 2px;
-}
-
-.whiteboard-shared-timer > .studio-ui-anchored-popover[data-placement='top'] {
-  translate: 0 -2px;
-}
-
-.whiteboard-shared-timer > .studio-ui-anchored-popover[style*='--studio-ui-anchor-offset']::before {
-  position: absolute;
-  top: -7px;
-  left: var(--studio-ui-anchor-offset);
-  box-sizing: border-box;
-  inline-size: 12px;
-  block-size: 12px;
-  border-top: 1px solid var(--studio-ui-border);
-  border-left: 1px solid var(--studio-ui-border);
-  background: var(--studio-ui-surface);
-  content: '';
-  pointer-events: none;
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.whiteboard-shared-timer > .studio-ui-anchored-popover[data-placement='top']::before {
-  top: auto;
-  bottom: -7px;
-  transform: translateX(-50%) rotate(225deg);
 }
 
 .whiteboard-shared-timer__panel {
@@ -150,7 +127,7 @@
   min-inline-size: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius);
   outline: none;
   color: transparent;
   background: transparent;
@@ -183,7 +160,7 @@
 .whiteboard-shared-timer__adjust > button {
   inline-size: 32px;
   block-size: 26px;
-  border-radius: 6px;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .whiteboard-shared-timer__reset {
@@ -203,7 +180,7 @@
 
 @media (pointer: coarse) {
   .whiteboard-shared-timer > .studio-ui-anchored-popover {
-    inline-size: min(284px, calc(100vw - 16px));
+    inline-size: min(288px, calc(100vw - 16px));
   }
 
   .whiteboard-shared-timer__layout {
@@ -211,13 +188,15 @@
   }
 
   .whiteboard-shared-timer__slot {
-    inline-size: 40px;
-    block-size: 82px;
+    inline-size: 44px;
+    block-size: 90px;
   }
 
+  .whiteboard-shared-timer__play,
+  .whiteboard-shared-timer__reset,
   .whiteboard-shared-timer__adjust > button {
-    inline-size: 40px;
-    block-size: 40px;
+    inline-size: 44px;
+    block-size: 44px;
   }
 }
 
@@ -254,7 +233,7 @@
 .whiteboard-shared-timer__adjust > button:focus-visible,
 .whiteboard-shared-timer__reset:focus-visible {
   outline: 2px solid var(--studio-ui-focus-ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .whiteboard-shared-timer__recovery {
@@ -266,7 +245,7 @@
 
 .whiteboard-shared-timer__recovery > button {
   inline-size: auto;
-  min-block-size: 28px;
+  min-block-size: 32px;
   padding-inline: 6px;
   font-size: var(--studio-ui-text-xs);
 }

@@ -92,6 +92,7 @@ export function Dialog({
     <dialog
       ref={dialog}
       className="studio-ui-dialog"
+      inert={!open}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={handleCancel}

@@ -95,9 +95,28 @@ it('keeps the arrow centered on the anchor when the popover needs no horizontal 
   expect(layer?.style.getPropertyValue(anchorOffset)).toBe('240px');
 });
 
-it('supports only end alignment as the optional public override', () => {
-  expectTypeOf<AnchoredPopoverProps['align']>().toEqualTypeOf<'end' | undefined>();
+it('supports edge alignment with centering as the default', () => {
+  expectTypeOf<AnchoredPopoverProps['align']>().toEqualTypeOf<'start' | 'end' | undefined>();
   expectTypeOf<{ align: 'center' }>().not.toExtend<Pick<AnchoredPopoverProps, 'align'>>();
+});
+
+it('aligns a side panel at the top of its trigger and points at its center', () => {
+  mockPlacement(new DOMRect(8, 84, 36, 36));
+  renderPopover({ placement: 'right', align: 'start', arrow: true });
+  const layer = findPopover();
+  expect(layer?.dataset.placement).toBe('right');
+  expect(layer?.style.left).toBe('52px');
+  expect(layer?.style.top).toBe('84px');
+  expect(layer?.style.getPropertyValue(anchorOffset)).toBe('18px');
+});
+
+it('keeps a clamped side arrow on the trigger after flipping to the left', () => {
+  mockPlacement(new DOMRect(window.innerWidth - 44, window.innerHeight - 44, 36, 36));
+  renderPopover({ placement: 'right', align: 'start', arrow: true });
+  const layer = findPopover();
+  expect(layer?.dataset.placement).toBe('left');
+  expect(layer?.style.top).toBe(window.innerHeight - 228 + 'px');
+  expect(layer?.style.getPropertyValue(anchorOffset)).toBe('202px');
 });
 
 it('shows the anchor arrow only when the caller requests it', () => {
@@ -283,6 +302,26 @@ it('hands off focus only on actual open and close transitions', () => {
   renderPopover({ open: false, restoreFocus });
   expect(restoreFocus).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(anchor);
+});
+
+it('unmounts an animating popover and releases dismissal immediately', () => {
+  const restoreFocus = vi.fn();
+  const onRequestClose = renderPopover({ restoreFocus });
+  const popover = findPopover()!;
+  act(() => {
+    popover.dispatchEvent(new Event('animationstart', { bubbles: true }));
+  });
+  renderPopover({ open: false, restoreFocus, onRequestClose });
+  expect(popover.isConnected).toBe(false);
+  expect(findPopover()).toBeNull();
+  expect(restoreFocus).toHaveBeenCalledOnce();
+  pressOutside();
+  expect(onRequestClose).not.toHaveBeenCalled();
+  const nextClose = renderPopover({ restoreFocus });
+  expect(findPopover()).not.toBe(popover);
+  pressOutside();
+  expect(nextClose).toHaveBeenCalledExactlyOnceWith('outside-press');
+  expect(onRequestClose).not.toHaveBeenCalled();
 });
 
 it('uses an explicit portal root without escaping the anchor dialog', () => {

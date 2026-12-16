@@ -40,7 +40,7 @@ export type MoveCatalogBoardResult =
 
 const folderIdentifier = /^[A-Za-z0-9_-]{1,128}$/u;
 
-function requireFolderId(value: string): string {
+export function requireFolderId(value: string): string {
   if (!folderIdentifier.test(value)) {
     throw new CatalogQueryError('The catalog folder identifier is invalid.');
   }

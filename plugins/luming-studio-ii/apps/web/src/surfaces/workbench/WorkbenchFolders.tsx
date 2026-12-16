@@ -72,7 +72,9 @@ export function FolderPageStatus({
   blocked,
   library,
   folderId,
+  moreLabel = '加载更多',
 }: {
+  readonly moreLabel?: string;
   readonly contents: FolderLibraryPage;
   readonly blocked?: boolean;
   readonly library: FolderLibrary;
@@ -106,7 +108,7 @@ export function FolderPageStatus({
   return (
     <div className="studio-workbench-load-more">
       <Button
-        label="加载更多"
+        label={moreLabel}
         icon={loadingMore ? <Loader2 size={16} className="studio-workbench-spin" /> : undefined}
         disabled={loading || loadingMore || blocked}
         onActivate={() => library.loadMore(folderId)}

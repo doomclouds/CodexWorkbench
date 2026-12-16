@@ -413,7 +413,7 @@ test('uses the saved camera ahead of fitting on a remounted guest board', async 
   }
 });
 
-test('uses authorized guest sharing scope and switches theme without leaving the board', async () => {
+test('uses authorized guest sharing scope and inherits the theme without a board switch', async () => {
   const app = createGuestAppMock(boardUrl + '#invite=' + invitationToken);
   try {
     await app.open('invited');
@@ -430,11 +430,9 @@ test('uses authorized guest sharing scope and switches theme without leaving the
     await app.refresh();
     expect(share.hasAttribute('aria-description')).toBe(false);
 
-    const theme = guestButton(app.host, '切换为明亮主题');
-    expect(share.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => theme.click());
+    expect(app.host.querySelector('button[aria-label$="主题"]')).toBeNull();
     expect(app.host.querySelector('.studio-whiteboard-app')?.getAttribute('data-theme')).toBe(
-      'light',
+      'dark',
     );
     expect(share.getAttribute('aria-expanded')).toBe('false');
     await act(async () => share.click());

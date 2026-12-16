@@ -172,7 +172,7 @@ test('keeps document paragraph annotations precise and uses an object anchor on 
       );
     });
 
-    return element(app.host, draft).querySelector('.work-note-composer-target span');
+    return element(app.host, draft).querySelector('.work-note-composer-summary span');
   }
 
   try {

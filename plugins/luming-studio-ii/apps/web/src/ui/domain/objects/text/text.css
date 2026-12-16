@@ -28,7 +28,7 @@
 
 :is(.studio-ui-rich-text, .studio-ui-inline-text-editor) a,
 .studio-ui-text-object-link-open {
-  color: var(--studio-ui-text-link, light-dark(#8a492e, #edaf98));
+  color: var(--studio-ui-text-link, LinkText);
   text-decoration: underline;
   text-underline-offset: 0.12em;
 }
@@ -83,22 +83,22 @@
   z-index: 39;
   box-sizing: border-box;
   inline-size: min(320px, calc(100vw - 30px));
-  padding: 10px;
+  padding: var(--studio-ui-space-3, 12px);
   border-color: var(--studio-ui-border, GrayText);
-  border-radius: 9px;
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
 }
 
 .studio-ui-text-object-link-fields {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--studio-ui-space-2, 8px);
 }
 
 .studio-ui-text-object-link-actions {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--studio-ui-space-2, 8px);
   flex-wrap: wrap;
 }
 

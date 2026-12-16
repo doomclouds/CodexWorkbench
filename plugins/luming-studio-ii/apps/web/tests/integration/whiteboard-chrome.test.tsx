@@ -167,7 +167,7 @@ test('keeps a confirmed rename visible while refreshing the scene', async () => 
   }
 });
 
-test('shows the original title bar actions and places export under the sharing entry', async () => {
+test('splits board identity and collaboration into floating groups and exports from share', async () => {
   const fixture = createControlFixture();
   try {
     const { header, backCount } = await openChrome(fixture, {
@@ -191,7 +191,18 @@ test('shows the original title bar actions and places export under the sharing e
     const controls = [...header.querySelectorAll('button')].map((item) =>
       item.getAttribute('aria-label'),
     );
-    expect(controls).toEqual(['返回 Luming Studio II', '版本历史', '分享', '备注', '备注列表']);
+    const groups = header.querySelectorAll('[data-floating-group]');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]?.contains(nameField(header))).toBe(true);
+    expect(groups[1]?.contains(button(header, '分享'))).toBe(true);
+    expect(controls).toEqual([
+      '返回 Luming Studio II',
+      '计时器',
+      '版本历史',
+      '备注',
+      '备注列表',
+      '分享',
+    ]);
 
     const history = button(header, '版本历史');
     await act(async () => history.click());

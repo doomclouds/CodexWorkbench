@@ -9,13 +9,13 @@ import {
   Lock,
   Maximize,
   MessageSquare,
-  Moon,
+  Share,
   Share2,
-  Sun,
 } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { WorkHeader, WorkNoteTools } from '../../ui/base/index.js';
+import { BoardTimer } from './BoardTimer.js';
 import type { BoardPresenceSlot, WhiteboardEditorFeatures } from './board-features.js';
 import type { BoardTitleEditor } from './use-board-title.js';
 import type { useBoardPanels } from './use-board-panels.js';
@@ -114,24 +114,15 @@ function FeedbackTools({ panels, annotation }: WorkspaceHeaderProps) {
   );
 }
 
-function BoardThemeButton({ theme }: Pick<WhiteboardEditorFeatures, 'theme'>) {
-  if (!theme) {
-    return null;
-  }
-
-  const dark = theme.resolvedTheme === 'dark';
-  const label = dark ? '切换为明亮主题' : '切换为暗色主题';
-
+function HeaderTimer({ features, writeAccess, panels }: WorkspaceHeaderProps) {
   return (
-    <button
-      className="whiteboard-chrome__action"
-      aria-label={label}
-      title={label}
-      type="button"
-      onClick={() => theme.onThemeChange(dark ? 'light' : 'dark')}
+    <div
+      className="whiteboard-chrome__timer"
+      hidden={panels.previewing}
+      data-canvas-toolbar-layers=""
     >
-      {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-    </button>
+      {features.renderSharedTimer?.() ?? <BoardTimer canEdit={writeAccess} />}
+    </div>
   );
 }
 
@@ -139,7 +130,7 @@ function BoardHeader(props: WorkspaceHeaderProps) {
   const { title, titleEditor, onBack, room, features, panels } = props;
   const { onOpenHistory, onOpenSuggestions, onOpenShare } = panels.actions;
   const { suggestionTrigger } = panels;
-  const { theme, consumeShareEntry } = features;
+  const { consumeShareEntry } = features;
   const lanSharing = features.lanSharing ?? panels.lanSharing;
   const canManage = (props.trashed || props.writeAccess) && Boolean(onBack || titleEditor);
   const shareButton = useRef<HTMLButtonElement>(null);
@@ -160,6 +151,7 @@ function BoardHeader(props: WorkspaceHeaderProps) {
 
   return (
     <WorkHeader
+      floating
       title={title}
       titleLabel="白板名称"
       titleEditor={canManage && !panels.previewing ? titleEditor : undefined}
@@ -184,6 +176,7 @@ function BoardHeader(props: WorkspaceHeaderProps) {
       actions={
         <>
           {room?.participants}
+          <HeaderTimer {...props} />
           {onOpenSuggestions && (
             <button
               ref={suggestionTrigger}
@@ -209,7 +202,7 @@ function BoardHeader(props: WorkspaceHeaderProps) {
           >
             <Clock3 size={20} />
           </button>
-          <BoardThemeButton theme={theme} />
+          <FeedbackTools {...props} />
           <button
             ref={shareButton}
             className="whiteboard-chrome__action whiteboard-chrome__share"
@@ -222,11 +215,10 @@ function BoardHeader(props: WorkspaceHeaderProps) {
             disabled={!onOpenShare}
             onClick={(event) => onOpenShare?.(event.currentTarget)}
           >
-            <Share2 size={19} />
+            <Share size={18} aria-hidden="true" />
             <span className="whiteboard-chrome__share-label">分享</span>
             {lanSharing && <span className="whiteboard-chrome__lan-dot" aria-hidden="true" />}
           </button>
-          <FeedbackTools {...props} />
         </>
       }
     />
@@ -234,21 +226,25 @@ function BoardHeader(props: WorkspaceHeaderProps) {
 }
 
 export function WorkspaceHeader(props: WorkspaceHeaderProps) {
-  if (props.documentReading) {
-    return (
-      <header className="whiteboard-chrome whiteboard-chrome--document">
-        <FeedbackTools {...props} />
-      </header>
-    );
-  }
-
   return (
-    <div hidden={props.watching}>
-      <BoardHeader {...props} />
-      <div className="whiteboard-editor__notices" role="region" aria-label="操作通知">
-        {props.children}
+    <>
+      {props.documentReading && (
+        <header className="whiteboard-chrome whiteboard-chrome--document">
+          <FeedbackTools {...props} />
+        </header>
+      )}
+      <div className="whiteboard-editor__floating" hidden={props.watching || props.documentReading}>
+        <BoardHeader {...props} />
+        <div
+          className="whiteboard-editor__notices"
+          role="region"
+          aria-label="操作通知"
+          data-canvas-toolbar-obstacle=""
+        >
+          {props.children}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

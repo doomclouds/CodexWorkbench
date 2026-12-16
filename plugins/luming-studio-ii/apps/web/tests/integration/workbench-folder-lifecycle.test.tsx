@@ -141,6 +141,7 @@ function renderLibrary(
 }
 
 async function openDeleteDialog(host: HTMLElement) {
+  await click(host, '展开文件夹：作品库');
   await click(host, '管理文件夹：走查记录');
   await click(document, '删除文件夹');
   const dialog = host.querySelector<HTMLDialogElement>('dialog[open]');

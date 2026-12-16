@@ -129,8 +129,7 @@ test("[WB-COLORS-01] 四类作品在明暗主题可凭颜色和图标分辨，�
   }
 
   await recycleWorks(page);
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await button(page, "打开回收站").click();
   for (const title of titles) {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }

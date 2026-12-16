@@ -129,6 +129,7 @@ const scopedFixtureImports = new Map(
         "openWorkbenchMcpHost",
         "readControlPresentation",
         "readDocumentCover",
+        "readDocumentLinkStyle",
         "readDocumentWorkDownload",
         "readDocumentContextFeedback",
         "writeAndSelectDocumentParagraph",

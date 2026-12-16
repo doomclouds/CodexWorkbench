@@ -212,8 +212,13 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
   }
 
   function stopPicking() {
-    if (!blocked) {
+    if (annotating && !blocked) {
       contentLocation.cancel();
+      setDraftOpen(composing);
+      if (!composing) {
+        setCreateDraft(undefined);
+      }
+      setDraftTargetConflict(false);
       changeAnnotation(false);
       setSelection(undefined);
     }
@@ -233,11 +238,6 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
   }
 
   function handleEscape() {
-    if (draftOpen && annotating) {
-      handleHideDraft();
-
-      return true;
-    }
     if (selectedPin) {
       handleCloseThread();
 

@@ -20,11 +20,13 @@ export interface HtmlPageContextDraft {
 }
 
 interface Props {
+  readonly collapsed: boolean;
   readonly locate: LocateTargets;
   readonly onAttach?: ((draft: HtmlPageContextDraft) => Promise<void>) | undefined;
   readonly onCancel: () => void;
   readonly onAttached: () => void;
-  readonly onDraftingChange: (drafting: boolean) => void;
+  readonly onDismiss: () => void;
+  readonly onStatusChange: (status: 'empty' | 'draft' | 'pending') => void;
 }
 
 const maxLength = 4000;
@@ -72,11 +74,13 @@ function notice(available: boolean, busy: boolean, error: string) {
 }
 
 export function HtmlContextRequest({
+  collapsed,
   locate,
   onAttach,
   onCancel,
   onAttached,
-  onDraftingChange,
+  onDismiss,
+  onStatusChange,
 }: Props) {
   const { selection, overlay } = useHtmlTargetSelection(locate, onCancel);
   const [pointAnchor, setPointAnchor] = useState<HTMLSpanElement | null>(null);
@@ -101,6 +105,7 @@ export function HtmlContextRequest({
     }
 
     pending.current = true;
+    onStatusChange('pending');
     setBusy(true);
     setError('');
     try {
@@ -110,6 +115,7 @@ export function HtmlContextRequest({
       }
     } catch (cause) {
       if (active.current) {
+        onStatusChange('draft');
         setError(cause instanceof Error ? cause.message : '未能附加到 Codex，请重试。');
       }
     } finally {
@@ -122,7 +128,11 @@ export function HtmlContextRequest({
 
   function handleChange(value: string) {
     setText(value);
-    onDraftingChange(Boolean(value.trim()));
+    onStatusChange(value.trim() ? 'draft' : 'empty');
+  }
+
+  if (collapsed) {
+    return null;
   }
 
   return (
@@ -134,10 +144,9 @@ export function HtmlContextRequest({
           className="html-context-point"
           aria-hidden="true"
           style={{
-            left:
-              (selection.area.x + (selection.side === 'right' ? selection.area.width : 0)) * 100 +
-              '%',
-            top: selection.area.y * 100 + '%',
+            left: `clamp(var(--studio-ui-space-2), ${selection.release.x * 100}%, 100% - var(--studio-ui-space-2))`,
+            top: `max(${selection.area.y * 100}%, ${selection.release.y * 100}% - 48px)`,
+            bottom: `max(${(1 - selection.area.y - selection.area.height) * 100}%, ${(1 - selection.release.y) * 100}% - 48px)`,
           }}
         />
       )}
@@ -147,13 +156,14 @@ export function HtmlContextRequest({
           label="附加页面内容"
           anchor={pointAnchor}
           portalRoot={pointAnchor.closest<HTMLElement>('.studio-html-page')}
-          placement={selection.side}
+          placement="bottom"
+          align="start"
           initialFocus={() =>
             panel.current?.querySelector('textarea')?.focus({ preventScroll: true })
           }
           onRequestClose={(reason) => {
-            if (reason === 'escape' && !request && !busy) {
-              onCancel();
+            if (reason === 'escape') {
+              onDismiss();
             }
           }}
         >
@@ -164,15 +174,14 @@ export function HtmlContextRequest({
                 ...targetDetails(selection),
                 closeIcon: <X size={15} />,
                 closeLabel: '关闭上下文',
-                onClose: onCancel,
+                onClose: onDismiss,
               }}
               notice={notice(Boolean(onAttach), busy, error)}
-              submitIcon={<ArrowUp size={20} />}
+              submitIcon={<ArrowUp size={20} aria-hidden="true" />}
               maximumLength={maxLength}
               label="修改要求"
-              placeholder="输入修改要求"
+              placeholder="输入修改要求…"
               submitLabel="附加到草稿"
-              showSubmitLabel
               value={text}
               onChange={handleChange}
               onCancel={onCancel}

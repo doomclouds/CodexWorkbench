@@ -11,7 +11,10 @@ interface TitleEditor {
 }
 
 export interface WorkHeaderProps {
+  readonly floating?: boolean;
   readonly leading?: ReactNode;
+  readonly toolbar?: ReactNode;
+  readonly toolbarOverlay?: boolean;
   readonly onBack?: () => void;
   readonly title: string;
   readonly titleEditor?: TitleEditor;
@@ -103,7 +106,10 @@ function WorkHeaderBack({ onBack }: { readonly onBack: () => void }) {
 }
 
 export function WorkHeader({
+  floating,
   leading,
+  toolbar,
+  toolbarOverlay,
   onBack,
   title,
   titleEditor,
@@ -113,9 +119,19 @@ export function WorkHeader({
   actions,
 }: WorkHeaderProps) {
   return (
-    <header className="work-header">
-      <div className="work-header__identity">
-        {onBack ? <WorkHeaderBack onBack={onBack} /> : leading}
+    <header
+      className="work-header"
+      data-floating={floating || undefined}
+      data-toolbar-overlay={toolbarOverlay || undefined}
+    >
+      <div className="work-header__identity" data-floating-group={floating || undefined}>
+        {onBack && <WorkHeaderBack onBack={onBack} />}
+        {leading}
+        {floating && (
+          <span className="work-header__brand" aria-hidden="true">
+            Studio
+          </span>
+        )}
         <h1 className="work-header__heading" aria-label={title}>
           <span className="work-header__text">{title}</span>
           <WorkTitle title={title} titleEditor={titleEditor} titleLabel={titleLabel} />
@@ -128,7 +144,16 @@ export function WorkHeader({
           </span>
         )}
       </div>
-      {actions && <div className="work-header__actions">{actions}</div>}
+      {(toolbarOverlay || toolbar) && (
+        <div className="work-header__toolbar" data-work-toolbar="">
+          {toolbar}
+        </div>
+      )}
+      {actions && (
+        <div className="work-header__actions" data-floating-group={floating || undefined}>
+          {actions}
+        </div>
+      )}
     </header>
   );
 }

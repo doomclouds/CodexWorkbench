@@ -1,20 +1,19 @@
 .note-panel-heading {
   position: relative;
   display: flex;
-  min-height: 28px;
+  min-height: var(--studio-ui-space-8, 32px);
   align-items: center;
   gap: var(--studio-ui-space-2, 8px);
-  margin: 0 0 9px;
-  padding: 0 30px 6px 2px;
-  border-bottom: 1px solid var(--studio-ui-border);
+  margin: 0 0 var(--studio-ui-space-3, 12px);
+  padding-inline-end: var(--studio-ui-tool-size, 40px);
 }
 .note-panel-heading > svg {
-  color: var(--studio-ui-accent);
+  color: var(--studio-ui-text);
 }
 .note-panel-heading h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--studio-ui-text-md, 14px);
+  font-weight: 600;
 }
 .note-panel-heading > button {
   position: absolute;
@@ -24,13 +23,17 @@
 .note-panel-heading button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: var(--studio-ui-space-8, 32px);
+  height: var(--studio-ui-space-8, 32px);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+.note-panel-heading button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 1px;
 }
 .note-panel-heading button:hover,
 .note-panel-heading button:focus-visible {

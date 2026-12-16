@@ -16,6 +16,7 @@ import {
   WorkHeader,
   WorkHeaderNotice,
   WorkHistory,
+  WorkNoteHint,
 } from '../../ui/base/index.js';
 import { DocumentBlockView, DocumentBody } from './DocumentBlocks.js';
 import {
@@ -150,12 +151,22 @@ const formatCommands = [
   { command: 'italic', label: '斜体', Icon: Italic },
 ] as const;
 
-function savedStatus(busy: boolean, dirty: boolean) {
-  if (busy) {
-    return '保存中…';
-  }
+const documentIcon = <FileText className="document-work-icon" size={18} aria-hidden="true" />;
 
-  return dirty ? '有未保存修改' : '已保存';
+function saveIndicator(busy: boolean, dirty: boolean, failed: boolean) {
+  const saved = !busy && !dirty && !failed;
+  const text = saved ? '已保存' : '有未保存修改';
+  return (
+    <span
+      role="status"
+      data-saved={saved}
+      aria-busy={busy || undefined}
+      data-save-error={failed || undefined}
+    >
+      {saved && <Check size={15} aria-hidden="true" />}
+      {busy ? '保存中…' : text}
+    </span>
+  );
 }
 
 function DocumentSession({
@@ -179,7 +190,7 @@ function DocumentSession({
     readOnly: historical,
   });
   const { saved, blocks, setBlocks, dirty, busy, error } = draft;
-  const context = useDocumentContext(saved, dirty, onAttachContext);
+  const context = useDocumentContext(saved, blocks, dirty, onAttachContext);
   const chosen = new Set(selectedBlocks(context.target?.selection, blocks));
   const [activeHeading, setActiveHeading] = useState<string>();
   const editingBlock = useRef<string | undefined>(undefined);
@@ -190,8 +201,6 @@ function DocumentSession({
   const headings = blocks.filter((block) => block.kind === 'heading');
   const currentHeading = activeHeading ?? headings[0]?.id;
   const editable = !historical && !context.selecting;
-  const status = savedStatus(busy, dirty);
-  const isSaved = status === '已保存';
 
   useEffect(() => {
     if (leaving && !dirty) {
@@ -321,23 +330,27 @@ function DocumentSession({
     return (
       <WorkExport
         title={saved.title}
+        historical={historical}
         icon={<Share size={16} aria-hidden="true" />}
         onOpen={context.close}
         formats={[
           {
-            format: 'Word 文档 (.docx)',
+            format: 'Word 文档',
+            extension: 'DOCX',
             description: '在 Word 中打开并继续编辑。',
             downloadLabel: '下载 Word',
             onDownload: (signal) => handleDownload('docx', signal),
           },
           {
-            format: 'Markdown (.md)',
+            format: 'Markdown',
+            extension: 'MD',
             description: '用于阅读正文、复制内容和引用。',
             downloadLabel: '下载 Markdown',
             onDownload: (signal) => handleDownload('markdown', signal),
           },
           {
-            format: '离线 HTML (.html)',
+            format: '离线 HTML',
+            extension: 'HTML',
             description: '在浏览器中离线阅读。',
             downloadLabel: '下载离线 HTML',
             onDownload: (signal) => handleDownload('html', signal),
@@ -368,6 +381,11 @@ function DocumentSession({
           onChange={handleBlockChange}
           onDelete={handleBlockDelete}
           onPick={context.picking ? context.pickBlock : undefined}
+          contextMarker={
+            context.target?.anchor.dataset.documentBlockId === block.id
+              ? context.contextMarker
+              : undefined
+          }
         />,
       );
     }
@@ -400,24 +418,38 @@ function DocumentSession({
       className="document-surface"
       data-document-theme={theme}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && context.picking) {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && context.picking) {
           event.preventDefault();
           context.finishSelection();
         }
       }}
     >
       <WorkHeader
+        leading={documentIcon}
         title={saved.title}
         titleEditor={editable ? draft.titleEditor : undefined}
         titleLabel="文档名称"
-        revision={revision}
         onBack={handleBack}
-        status={
-          <span role="status" data-saved={isSaved}>
-            {isSaved && <Check size={15} aria-hidden="true" />}
-            {status}
-          </span>
+        toolbar={
+          !historical && (
+            <div
+              className="document-toolbar"
+              role="toolbar"
+              aria-label="文档编辑"
+              inert={context.selecting}
+            >
+              {renderFormatTools()}
+              <span className="document-toolbar__separator" />
+              <DocumentInsert
+                disabled={!editable}
+                createId={createCommandId}
+                readImage={readImage}
+                onInsert={handleBlockInsert}
+              />
+            </div>
+          )
         }
+        status={!historical && saveIndicator(busy, dirty, Boolean(error))}
         actions={
           <>
             <DocumentHistory
@@ -427,28 +459,16 @@ function DocumentSession({
               dirty={dirty}
               onSelect={handleRevisionSelect}
             />
-            {download && renderShare(download)}
             {context.tools}
+            {download && renderShare(download)}
           </>
         }
       />
-      {historical ? (
+      {historical && (
         <WorkHeaderNotice>
           历史版 · 只读
           <Button label="返回最新版" onActivate={() => onSelectRevision()} />
         </WorkHeaderNotice>
-      ) : (
-        <div className="document-toolbar" role="toolbar" aria-label="文档编辑">
-          {renderFormatTools()}
-          <span className="document-toolbar__separator" />
-          <DocumentInsert
-            disabled={!editable}
-            createId={createCommandId}
-            readImage={readImage}
-            onInsert={handleBlockInsert}
-          />
-          {context.selecting && <span role="status">拖选文字或选取一个内容块</span>}
-        </div>
       )}
       {error && (
         <div className="document-error" role="alert">
@@ -490,6 +510,7 @@ function DocumentSession({
           </article>
         </div>
       </div>
+      {context.picking && <WorkNoteHint>点击或拖动选择文档内容，按 Esc 退出。</WorkNoteHint>}
       {context.overlay}
       <Dialog
         title={busy ? '文档正在保存' : '存在未保存的文档修改'}
@@ -556,7 +577,7 @@ function LoadDocument(props: DocumentSurfaceProps) {
 
   return (
     <main className="document-surface">
-      <WorkHeader title="文档" onBack={onBack} />
+      <WorkHeader leading={documentIcon} title="文档" onBack={onBack} />
       {problem ? (
         <StatePanel
           kind="error"

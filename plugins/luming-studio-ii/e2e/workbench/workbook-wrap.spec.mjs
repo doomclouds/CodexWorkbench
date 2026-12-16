@@ -106,10 +106,9 @@ async function baseline(page) {
 }
 
 async function chooseWrapping(page, label) {
-  await page
-    .getByRole("button", { name: /^文本换行/u })
-    .first()
-    .click();
+  const more = page.getByRole("button", { name: "更多", exact: true });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "文本换行:", exact: true }).click();
   await page.getByText(label, { exact: true }).click();
 }
 

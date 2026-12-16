@@ -1,13 +1,16 @@
 .studio-ui-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--studio-ui-space-2, 8px);
+  font-size: var(--studio-ui-text-md, 14px);
   min-inline-size: 0;
   color: var(--studio-ui-text, CanvasText);
 }
 
 .studio-ui-checkbox__input {
   flex: none;
+  inline-size: var(--studio-ui-space-4, 16px);
+  block-size: var(--studio-ui-space-4, 16px);
   margin: 0;
   accent-color: var(--studio-ui-accent, auto);
 }

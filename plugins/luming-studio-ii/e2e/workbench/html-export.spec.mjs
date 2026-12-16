@@ -37,9 +37,7 @@ test("[WB-HTML-EXPORT-01] HTML 分享下载使用正在看的保存版本，离�
     await expect(share).toBeVisible();
     await share.click();
     const popover = page.getByRole("dialog", { name: "分享与导出", exact: true });
-    await expect(
-      popover.getByText("下载 r0 的保存内容，可离线打开。", { exact: true }),
-    ).toBeVisible();
+    await expect(popover.getByText("下载后可在浏览器中离线打开。", { exact: true })).toBeVisible();
     const downloadHtml = button(page, "下载 HTML");
     await expect(downloadHtml).toBeEnabled();
     await screenshot(page, testInfo, "html-download-popover");
@@ -106,7 +104,13 @@ test("[WB-HTML-EXPORT-03] 分享弹窗在焦点移出时关闭并保留正文的
   const frame = htmlPageFrame(page);
   const share = button(page, "分享");
   const popover = page.getByRole("dialog", { name: "分享与导出" });
-  await button(page, "版本历史").focus();
+  await page.getByRole("textbox", { name: "HTML 页面名称", exact: true }).focus();
+  for (const label of ["预览尺寸", "缩小网页", "重置预览缩放", "放大网页", "版本历史"]) {
+    await page.keyboard.press("Tab");
+    await expect(button(page, label)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(button(page, "备注")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(share).toBeFocused();
   await share.click();
@@ -119,7 +123,9 @@ test("[WB-HTML-EXPORT-03] 分享弹窗在焦点移出时关闭并保留正文的
   await screenshot(page, testInfo, "html-share-download-focused");
   await page.keyboard.press("Tab");
   await expect(popover).toBeHidden();
-  await expect(button(page, "选择内容")).toBeFocused();
+  await share.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(button(page, "备注")).toBeFocused();
   await share.click();
   await page.keyboard.press("Escape");
   await expect(share).toBeFocused();

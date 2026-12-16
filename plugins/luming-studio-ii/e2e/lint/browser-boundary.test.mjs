@@ -96,6 +96,7 @@ const workbenchFixtures = [
     [
       "dragDocumentSource",
       "readControlPresentation",
+      "readDocumentLinkStyle",
       "readDocumentWorkDownload",
       "writeAndSelectDocumentParagraph",
     ],

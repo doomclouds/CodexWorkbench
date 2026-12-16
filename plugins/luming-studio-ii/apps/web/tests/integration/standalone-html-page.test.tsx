@@ -125,6 +125,11 @@ test('keeps the live preview until the user switches revisions and runs read-onl
   try {
     await act(async () => fixture.render(<StudioApp {...props} />));
     expect(host.querySelector('h1')?.textContent).toBe(first.entry.title);
+    const title = host.querySelector<HTMLInputElement>('input[aria-label="HTML 页面名称"]')!;
+    expect(title.value).toBe(first.entry.title);
+    expect(title.readOnly).toBe(false);
+    expect(host.querySelector('button[aria-label="页面信息"]')).toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('已保存');
     const frame = host.querySelector('iframe[title="HTML 页面预览"]');
     expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame?.parentElement?.style.transform).toBe('');
@@ -177,6 +182,9 @@ test('keeps the live preview until the user switches revisions and runs read-onl
     );
     expect(host.querySelector('iframe')?.getAttribute('srcdoc')).toBe(initialPreview);
     expect(host.textContent).toContain('历史版 · 只读');
+    expect(
+      host.querySelector<HTMLInputElement>('input[aria-label="HTML 页面名称"]')?.readOnly,
+    ).toBe(true);
     await act(async () =>
       buttons()
         .find((b) => b.textContent === '返回最新版')
@@ -184,9 +192,50 @@ test('keeps the live preview until the user switches revisions and runs read-onl
     );
     expect(host.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Agent 更新的按钮');
 
+    expect(
+      host.querySelector<HTMLInputElement>('input[aria-label="HTML 页面名称"]')?.readOnly,
+    ).toBe(false);
     await act(async () => back?.click());
     expect(navigation).toEqual([{ kind: 'workbench' }]);
     expect(watching()?.aborted).toBe(true);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test('keeps the same preview when choosing width and zoom and focuses the selected width', async () => {
+  const { props } = pageFixture();
+  const fixture = createControlFixture();
+  const { host } = fixture;
+  try {
+    await act(async () => fixture.render(<StudioApp {...props} />));
+    const frame = host.querySelector('iframe');
+    const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="预览尺寸"]');
+    expect(frame).toBeTruthy();
+    expect(trigger).toBeTruthy();
+    const choose = async (label: string) => {
+      const menu = host.ownerDocument.querySelector('[role="dialog"][aria-label="预览尺寸"]');
+      expect(menu).toBeTruthy();
+      const action = [...menu!.querySelectorAll('button')].find(
+        (button) => button.textContent === label,
+      );
+      expect(action).toBeTruthy();
+      await act(async () => action?.click());
+      expect(menu?.isConnected).toBe(false);
+      expect(host.ownerDocument.activeElement).toBe(trigger);
+      expect(host.querySelector('iframe')).toBe(frame);
+    };
+    await act(async () => trigger?.click());
+    expect(host.ownerDocument.activeElement?.textContent).toBe('自适应');
+    await choose('手机 · 390 px');
+    await act(async () => trigger?.click());
+    expect(host.ownerDocument.activeElement?.textContent).toBe('手机 · 390 px');
+    await choose('100%');
+    await act(async () => trigger?.click());
+    const selected = host.ownerDocument.querySelectorAll(
+      '[role="dialog"][aria-label="预览尺寸"] [role="group"] button[aria-pressed="true"]',
+    );
+    expect([...selected].map((button) => button.textContent)).toEqual(['手机 · 390 px', '100%']);
   } finally {
     fixture.dispose();
   }

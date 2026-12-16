@@ -1,7 +1,7 @@
 .studio-board-draft__entry {
   position: absolute;
-  inset-block-start: 1rem;
-  inset-inline-start: 1rem;
+  inset-block-start: var(--whiteboard-overlay-top);
+  inset-inline-start: 64px;
   z-index: 4;
   display: flex;
   align-items: center;

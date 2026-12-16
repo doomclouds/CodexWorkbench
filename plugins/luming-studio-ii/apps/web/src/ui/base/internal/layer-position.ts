@@ -6,7 +6,7 @@ interface OverlayPoint {
 export type OverlayAnchor = Element | OverlayPoint;
 
 export type OverlayPlacement = 'top' | 'bottom' | 'left' | 'right';
-export type OverlayAlignment = 'end';
+export type OverlayAlignment = 'start' | 'end';
 
 interface ViewportBounds {
   left: number;
@@ -60,14 +60,16 @@ function candidate(
   panel: DOMRectReadOnly,
   align: OverlayAlignment | undefined,
 ) {
-  const anchoredLeft =
-    align === 'end' ? anchor.right - panel.width : anchor.left + (anchor.width - panel.width) / 2;
-  const centeredTop = anchor.top + (anchor.height - panel.height) / 2;
+  const centeredLeft = anchor.left + (anchor.width - panel.width) / 2;
+  const alignedLeft = align === 'end' ? anchor.right - panel.width : anchor.left;
+  const anchoredLeft = align ? alignedLeft : centeredLeft;
+  const anchoredTop =
+    align === 'start' ? anchor.top : anchor.top + (anchor.height - panel.height) / 2;
   const positions = {
     top: { x: anchoredLeft, y: anchor.top - panel.height - gap },
     bottom: { x: anchoredLeft, y: anchor.bottom + gap },
-    left: { x: anchor.left - panel.width - gap, y: centeredTop },
-    right: { x: anchor.right + gap, y: centeredTop },
+    left: { x: anchor.left - panel.width - gap, y: anchoredTop },
+    right: { x: anchor.right + gap, y: anchoredTop },
   };
 
   return positions[placement];
@@ -98,6 +100,10 @@ function placePointLayer(root: HTMLDivElement, point: OverlayPoint, viewport: Vi
   root.style.top = top + 'px';
   root.removeAttribute('data-placement');
   root.style.removeProperty(anchorOffsetProperty);
+  root.style.setProperty(
+    '--studio-ui-point-origin',
+    point.x - left + 'px ' + (point.y - top) + 'px',
+  );
 
   return true;
 }
@@ -131,13 +137,19 @@ export function placeLayer(
   root.style.left = left + 'px';
   root.style.top = top + 'px';
   root.dataset.placement = resolvedPlacement;
-  if (resolvedPlacement === 'top' || resolvedPlacement === 'bottom') {
-    const inset = Math.min(arrowInset, panel.width / 2);
-    const offset = clamp(reference.left + reference.width / 2 - left, inset, panel.width - inset);
-    root.style.setProperty(anchorOffsetProperty, offset + 'px');
-  } else {
+  root.style.removeProperty('--studio-ui-point-origin');
+  const vertical = resolvedPlacement === 'top' || resolvedPlacement === 'bottom';
+  if (!vertical && align !== 'start') {
     root.style.removeProperty(anchorOffsetProperty);
+    return true;
   }
+
+  const length = vertical ? panel.width : panel.height;
+  const inset = Math.min(arrowInset, length / 2);
+  const center = vertical
+    ? reference.left + reference.width / 2 - left
+    : reference.top + reference.height / 2 - top;
+  root.style.setProperty(anchorOffsetProperty, clamp(center, inset, length - inset) + 'px');
 
   return true;
 }

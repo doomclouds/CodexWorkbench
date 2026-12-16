@@ -1,39 +1,35 @@
-.whiteboard-editor__toolbar > button {
-  position: relative;
-}
-
-.whiteboard-editor__tool-caret {
-  position: absolute;
-  inset-block-end: 4px;
-  inset-inline-end: 3px;
-}
-
 .whiteboard-editor__tool-shape-glyph {
   display: block;
-  inline-size: 24px;
-  block-size: 20px;
+  inline-size: 21px;
+  block-size: 18px;
 }
 
 .whiteboard-editor__tool-palette {
   position: absolute;
   z-index: 36;
+  pointer-events: auto;
 }
 
 .whiteboard-editor__tool-palette .studio-ui-anchored-popover {
   box-sizing: border-box;
-  max-inline-size: calc(100vw - 24px);
-  padding: 9px 10px;
-  color: var(--studio-ui-muted);
-  font-size: var(--studio-ui-text-xs);
-  transform: translateY(-4px);
+  max-inline-size: calc(100vw - 80px);
+  max-block-size: calc(100dvh - 80px);
+  padding: var(--studio-ui-space-2);
+  border: 0;
+  font-size: var(--studio-ui-text-md);
 }
 
 .whiteboard-editor__tool-palette[data-palette='shape'] .studio-ui-anchored-popover {
-  inline-size: 255px;
+  inline-size: 196px;
+  padding: var(--studio-ui-space-3);
+}
+
+.whiteboard-editor__tool-palette[data-palette='more'] .studio-ui-anchored-popover {
+  inline-size: 256px;
 }
 
 .whiteboard-editor__tool-palette[data-palette='draw'] .studio-ui-anchored-popover {
-  padding: 6px;
+  padding: var(--studio-ui-space-1);
 }
 
 .whiteboard-editor__tool-palette[data-palette='sticker'] .studio-ui-anchored-popover {
@@ -45,30 +41,65 @@
   overflow: hidden;
 }
 
+.whiteboard-editor__tool-palette[data-palette='note'] .studio-ui-anchored-popover {
+  padding: var(--studio-ui-space-3);
+}
+
+.whiteboard-editor__papers {
+  display: grid;
+  grid-template-columns: repeat(4, 50px);
+  gap: var(--studio-ui-space-2);
+}
+
+.whiteboard-editor__papers button {
+  display: grid;
+  place-items: center;
+  block-size: 50px;
+  border: 1px solid rgb(0 0 0 / 14%);
+  color: #191812;
+  cursor: pointer;
+}
+
+.whiteboard-editor__papers button:last-child {
+  color: white;
+}
+
+.whiteboard-editor__papers button:is(:hover, [aria-pressed='true']) {
+  outline: 2px solid var(--studio-ui-selection);
+  outline-offset: 1px;
+}
+
 .whiteboard-editor__shape-options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--studio-ui-tool-gap);
+}
+
+.whiteboard-editor__shape-options > button {
+  justify-content: flex-start;
 }
 
 .whiteboard-editor__shape-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  gap: var(--studio-ui-tool-gap);
+  padding-block-end: var(--studio-ui-space-2);
+  border-block-end: 1px solid var(--studio-ui-border);
 }
 
 .whiteboard-editor__shape-options button,
 .whiteboard-editor__draw-modes button {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px;
+  gap: var(--studio-ui-space-2);
+  min-block-size: var(--board-tool);
+  padding: var(--studio-ui-space-2);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-item-radius);
   color: var(--studio-ui-text);
   background: transparent;
   font: inherit;
-  font-size: var(--studio-ui-text-xs);
+  cursor: pointer;
 }
 
 :is(.whiteboard-editor__shape-options, .whiteboard-editor__draw-modes)
@@ -84,70 +115,74 @@
 .whiteboard-editor__shape-grid button {
   position: relative;
   min-inline-size: 0;
-  block-size: 43px;
-  border: 1px solid transparent;
-}
-
-.whiteboard-editor__shape-grid button[aria-pressed='true'] {
-  border-color: var(--studio-ui-accent);
+  justify-content: center;
 }
 
 .whiteboard-editor__shape-grid .studio-ui-canvas-shape-outline,
 .whiteboard-editor__tool-shape-glyph .studio-ui-canvas-shape-outline {
   position: static;
-  inline-size: 100%;
-  block-size: 100%;
+  inline-size: 22px;
+  block-size: 18px;
+}
+
+.whiteboard-editor__draw-options,
+.whiteboard-editor__draw-modes,
+.whiteboard-editor__draw-inks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--studio-ui-tool-gap);
 }
 
 .whiteboard-editor__draw-options {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   inline-size: max-content;
   white-space: nowrap;
 }
 
-.whiteboard-editor__draw-options .whiteboard-editor__tool-divider {
-  flex: 0 0 auto;
-  block-size: 21px;
-  margin-inline: 4px;
-}
-
-.whiteboard-editor__draw-modes,
-.whiteboard-editor__draw-inks {
-  display: flex;
-  gap: 3px;
-}
-
 .whiteboard-editor__draw-modes button {
   justify-content: center;
-  inline-size: 32px;
-  block-size: 32px;
-  padding: 7px;
-}
-
-.whiteboard-editor__draw-inks {
-  flex-wrap: nowrap;
-  gap: 10px;
-  padding-inline: 4px;
+  inline-size: var(--board-tool);
+  block-size: var(--board-tool);
+  padding: 0;
 }
 
 .whiteboard-editor__draw-inks button {
   display: grid;
-  flex-shrink: 0;
   place-items: center;
   box-sizing: border-box;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--board-tool);
+  block-size: var(--board-tool);
   padding: 0;
-  border: 1px solid var(--studio-ui-border);
+  border: 4px solid var(--studio-ui-surface);
   border-radius: 50%;
   background: var(--studio-ui-canvas-stroke, var(--geometry-ink-paint));
-  color: white;
+  background-clip: padding-box;
+  color: light-dark(white, #191812);
+  cursor: pointer;
 }
 
-.studio-whiteboard-app[data-theme='dark'] .whiteboard-editor__draw-inks button {
-  color: #2d3142;
+@media (width <= 480px), (height <= 600px) {
+  .whiteboard-editor__tool-palette .studio-ui-anchored-popover {
+    max-inline-size: calc(100vw - 16px);
+    max-block-size: max(128px, calc(100dvh - 144px));
+  }
+
+  .whiteboard-editor__draw-options,
+  .whiteboard-editor__draw-modes,
+  .whiteboard-editor__draw-inks {
+    flex-direction: row;
+    gap: 1px;
+  }
+}
+
+@media (height <= 480px) {
+  .whiteboard-editor__papers {
+    grid-template-columns: repeat(6, 36px);
+  }
+
+  .whiteboard-editor__papers button {
+    block-size: 36px;
+  }
 }
 
 .whiteboard-editor [data-canvas-stroke='#0b0b0b' i] {
@@ -171,8 +206,8 @@
 }
 
 .whiteboard-editor__draw-inks button[aria-pressed='true'] {
-  outline: 1.5px solid var(--studio-ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--studio-ui-selection);
+  outline-offset: -2px;
 }
 
 .whiteboard-editor__sticker-options,
@@ -247,7 +282,7 @@
 .whiteboard-editor__geometry-actions {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--studio-ui-tool-gap);
 }
 
 .studio-ui-canvas-selection-actions[data-canvas-toolbar-compact]
@@ -329,20 +364,20 @@
 
 .whiteboard-editor__geometry-menu .studio-ui-action-menu,
 .whiteboard-editor__geometry-actions .studio-ui-action-menu {
-  inline-size: 220px;
+  inline-size: 248px;
   max-inline-size: calc(100vw - 16px);
   max-block-size: calc(100dvh - 16px);
   gap: 0;
   padding: 4px;
   border-radius: var(--studio-ui-radius);
-  font-size: var(--studio-ui-text-xs);
+  font-size: var(--studio-ui-text-md);
 }
 
 .whiteboard-editor__geometry-menu .studio-ui-action-menu__item,
 .whiteboard-editor__geometry-actions .studio-ui-action-menu__item {
-  min-block-size: 26px;
-  padding: 4px 8px;
-  font-size: var(--studio-ui-text-xs);
+  min-block-size: clamp(28px, 4.8vh, 40px);
+  padding: 4px 10px;
+  font-size: var(--studio-ui-text-sm);
   line-height: 18px;
 }
 

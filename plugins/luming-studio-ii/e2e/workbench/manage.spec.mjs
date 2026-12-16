@@ -26,11 +26,6 @@ async function runBoardAction(page, title, operation) {
   await action(page, operation).click();
 }
 
-async function chooseDirectory(page, option) {
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
-}
-
 async function openRename(page, title) {
   await runBoardAction(page, title, "重命名");
   const dialog = page.getByRole("dialog", { name: "重命名作品", exact: true });
@@ -88,18 +83,18 @@ test("[WB-MANAGE-01] 三点菜单固定和取消固定，固定范围与刷新�
   ]);
   await page.goto(studio.url);
   await runBoardAction(page, selected.title, "固定");
-  await chooseDirectory(page, "已固定");
+  await button(page, "查看已固定").click();
   await expect(openButton(page, selected.title)).toBeVisible();
   await expect(openButton(page, control.title)).toHaveCount(0);
   await screenshot(page, testInfo, "pinned-workbench-board");
 
   await page.reload();
-  await chooseDirectory(page, "已固定");
+  await button(page, "查看已固定").click();
   await expect(openButton(page, selected.title)).toBeVisible();
   await runBoardAction(page, selected.title, "取消固定");
   await expect(openButton(page, selected.title)).toHaveCount(0);
 
-  await chooseDirectory(page, "最近作品");
+  await button(page, "首页").click();
   await expect(openButton(page, selected.title)).toBeVisible();
   await expect(openButton(page, control.title)).toBeVisible();
   await openBoardMenu(page, selected.title);
@@ -189,7 +184,7 @@ test("[WB-MANAGE-04] 从工作台移入回收站并保留原作品记录", async
   await action(page, "移入回收站").click();
   await expect(openButton(page, removed.title)).toHaveCount(0);
   await expect(openButton(page, control.title)).toBeVisible();
-  await chooseDirectory(page, "回收站");
+  await button(page, "打开回收站").click();
   await expect(page.getByRole("heading", { name: "回收站", exact: true })).toBeVisible();
   await expect(openButton(page, removed.title)).toBeDisabled();
   await expect(button(page, "恢复作品：" + removed.title)).toBeEnabled();

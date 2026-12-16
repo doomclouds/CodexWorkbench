@@ -5,6 +5,7 @@ import {
   type CatalogWork,
 } from '../../data/catalog/index.js';
 import { workKindIcons } from './work.js';
+import { TagDot } from './WorkbenchTags.js';
 import type { useWorkbenchFilters } from './useWorkbenchProject.js';
 
 export type WorkbenchFilters = ReturnType<typeof useWorkbenchFilters>;
@@ -93,11 +94,15 @@ export function WorkbenchTagMenu({ options }: { readonly options: WorkbenchFilte
 
 export function WorkbenchFilterConditions({
   scopeName,
+  projectWide,
+  count,
   query,
   filters,
   restoreFocus,
 }: {
   readonly scopeName?: string;
+  readonly projectWide: boolean;
+  readonly count?: number;
   readonly query: string;
   readonly filters: WorkbenchFilters;
   readonly restoreFocus: () => void;
@@ -112,13 +117,13 @@ export function WorkbenchFilterConditions({
     label: string,
     value: string,
     remove: () => void,
-    options?: { readonly key?: string; readonly kind?: CatalogWork['kind'] },
+    options?: { readonly tag?: CatalogPurpose; readonly kind?: CatalogWork['kind'] },
   ) {
     const Icon = options?.kind ? workKindIcons[options.kind] : undefined;
 
     return (
       <button
-        key={options?.key}
+        key={options?.tag?.purposeId}
         type="button"
         data-work-kind={options?.kind}
         aria-label={label}
@@ -129,6 +134,7 @@ export function WorkbenchFilterConditions({
         }}
       >
         {Icon && <Icon className="studio-work-type-icon" size={14} aria-hidden="true" />}
+        {options?.tag && <TagDot color={options.tag.color} />}
         <span>{value}</span>
         <X size={12} />
       </button>
@@ -138,15 +144,22 @@ export function WorkbenchFilterConditions({
   return (
     <div className="studio-workbench-filter-conditions" role="group" aria-label="筛选条件">
       {scopeName && <span className="studio-workbench-filter-scope">范围：{scopeName}</span>}
+      {projectWide && <span className="studio-workbench-filter-scope">含子目录</span>}
       {keyword && condition('清除关键词', keyword, clearQuery)}
       {workKind &&
         condition('移除作品形式', catalogWorkLabels[workKind], () => filters.setWorkKind(), {
           kind: workKind,
         })}
+      {tags.length > 0 && (
+        <span className="studio-space-tag-title">
+          <Tag size={15} aria-hidden="true" />
+          标签
+        </span>
+      )}
       {tags.map((tag) => {
         const label = tagLabel(tag);
         return condition('移除标签：' + label, label, () => removeTag(tag.purposeId), {
-          key: tag.purposeId,
+          tag,
         });
       })}
       {tags.length > 1 && (
@@ -155,6 +168,18 @@ export function WorkbenchFilterConditions({
         </span>
       )}
       {untaggedOnly && condition('移除无标签条件', '无标签', clearTags)}
+      <button
+        type="button"
+        className="studio-workbench-clear-all"
+        aria-label="清除全部条件"
+        onClick={() => {
+          filters.clearAll();
+          restoreFocus();
+        }}
+      >
+        清除
+      </button>
+      {count !== undefined && <span className="studio-space-count">{count} 件作品</span>}
     </div>
   );
 }

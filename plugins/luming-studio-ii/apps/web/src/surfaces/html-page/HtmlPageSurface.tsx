@@ -1,13 +1,16 @@
-import { Clock3, FileCode2, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+  Check,
+  ChevronDown,
+  Minus,
+  Plus,
+  Clock3,
+  FileCode2,
+  MessageSquare,
+  Monitor,
+  Share,
+  Smartphone,
+} from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
 import {
@@ -17,6 +20,7 @@ import {
   WorkHeader,
   WorkHeaderNotice,
   WorkHistory,
+  WorkNoteTools,
 } from '../../ui/base/index.js';
 import { HtmlContextRequest, type HtmlPageContextDraft } from './HtmlContextRequest.js';
 import { HtmlPagePreview, locateHtmlTargets, type PreviewArea } from './HtmlPagePreview.js';
@@ -47,6 +51,19 @@ type ReadyProps = HtmlPageSurfaceProps &
   };
 type Menu = 'history' | 'size';
 
+const htmlIcon = <FileCode2 className="html-type-icon" size={18} aria-hidden="true" />;
+
+function titleStatus(saving: boolean, dirty: boolean) {
+  const saved = !saving && !dirty;
+  const label = saved ? '已保存' : '未保存';
+  return (
+    <span role="status" data-saved={saved} aria-busy={saving || undefined}>
+      {saved && <Check size={15} aria-hidden="true" />}
+      {saving ? '保存中…' : label}
+    </span>
+  );
+}
+
 function HtmlPageViewer({
   state,
   service,
@@ -69,13 +86,21 @@ function HtmlPageViewer({
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState<{ kind: Menu; anchor: HTMLButtonElement }>();
   const [width, setWidth] = useState(0);
-  const [fit, setFit] = useState(true);
-  const [context, setContext] = useState<{ anchor: HTMLButtonElement; showNewer: boolean }>();
-  const contextDrafting = useRef(false);
+  const [zoom, setZoom] = useState<number>();
+  const [context, setContext] = useState<{
+    anchor: HTMLButtonElement;
+    showNewer: boolean;
+    collapsed: boolean;
+  }>();
+  const selecting = Boolean(context && !context.collapsed);
+  const contextStatus = useRef<'empty' | 'draft' | 'pending'>('empty');
   const stage = useRef<HTMLDivElement>(null);
+  const sizes = useRef<HTMLDivElement>(null);
 
   const [size, setSize] = useState<Viewport>({ width: 0, height: 0 });
-  const scale = fit && width && size.width ? Math.min(1, size.width / width) : 1;
+  const fit = zoom === undefined;
+  const natural = width && size.width ? Math.min(1, size.width / width) : 1;
+  const scale = zoom ?? natural;
   const viewport = { width: width || size.width, height: Math.round(size.height / scale) };
   const newer = latest > revision;
   const canModify = entry.canManage && !historical && !newer;
@@ -192,22 +217,33 @@ function HtmlPageViewer({
     return locateHtmlTargets(frame, selection);
   }
   function handleCloseContext() {
-    contextDrafting.current = false;
+    contextStatus.current = 'empty';
     setContext(undefined);
     context?.anchor.focus({ preventScroll: true });
   }
 
-  function handleContextTrigger(event: MouseEvent<HTMLButtonElement>) {
-    if (context) {
-      if (!contextDrafting.current) {
-        handleCloseContext();
-      }
+  function handleDismissContext() {
+    if (!context || contextStatus.current === 'pending') {
+      return;
+    }
 
+    if (contextStatus.current === 'empty') {
+      handleCloseContext();
+      return;
+    }
+
+    setContext({ ...context, collapsed: true });
+    context.anchor.focus({ preventScroll: true });
+  }
+
+  function handleContextTrigger(anchor: HTMLButtonElement) {
+    if (selecting) {
+      handleDismissContext();
       return;
     }
 
     setMenu(undefined);
-    setContext({ anchor: event.currentTarget, showNewer: newer });
+    setContext({ anchor, showNewer: context?.showNewer ?? newer, collapsed: false });
   }
 
   function handleContextAttached() {
@@ -220,7 +256,7 @@ function HtmlPageViewer({
     select(target, historical)
       .then((selected) => {
         if (selected) {
-          contextDrafting.current = false;
+          contextStatus.current = 'empty';
           setContext(undefined);
         }
       })
@@ -230,10 +266,13 @@ function HtmlPageViewer({
   function trigger(kind: Menu, label: string, content: ReactNode) {
     return (
       <button
-        className={kind === 'history' ? 'work-history-trigger' : 'html-control'}
+        className="html-control"
+        data-action={kind}
         type="button"
         title={label}
         aria-label={label}
+        aria-description={kind === 'history' ? '当前版本 r' + String(revision) : undefined}
+        aria-haspopup="dialog"
         aria-expanded={menu?.kind === kind}
         onClick={(event) => {
           setMenu(menu?.kind === kind ? undefined : { kind, anchor: event.currentTarget });
@@ -243,7 +282,7 @@ function HtmlPageViewer({
       </button>
     );
   }
-  function item(label: string, action: () => void, pressed?: boolean) {
+  function item(label: string, action: () => void, pressed: boolean) {
     return (
       <button
         type="button"
@@ -254,87 +293,141 @@ function HtmlPageViewer({
         }}
       >
         {label}
+        {pressed && <Check size={16} aria-hidden="true" />}
       </button>
     );
   }
-  function renderHeader() {
-    const sizeLabel = ({ 390: '手机', 1280: '桌面' } as Record<number, string>)[width] ?? '自适应';
-    const commands = (
-      <>
-        {!page.starter &&
-          trigger(
-            'size',
-            '预览尺寸',
-            <>
-              {width === 390 ? <Smartphone /> : <Monitor />}
-              <span className="html-wide">
-                {sizeLabel} · {Math.round(scale * 100)}%
-              </span>
-            </>,
-          )}
-        {trigger('history', '版本历史', <Clock3 />)}
-
-        {!page.starter && download && service.exportHtml && (
-          <WorkExport
-            key={String(revision)}
-            title={entry.title}
-            formats={[
-              {
-                format: 'HTML 页面 (.html)',
-                description: '下载 r' + String(revision) + ' 的保存内容，可离线打开。',
-                downloadLabel: '下载 HTML',
-                onDownload: handleDownload,
-              },
-            ]}
-            icon={<Share size={16} aria-hidden="true" />}
-            onOpen={() => setMenu(undefined)}
-          />
-        )}
-        {!page.starter && (
-          <button
-            className="html-control html-context-trigger"
-            type="button"
-            title="选择内容"
-            aria-label="选择内容"
-            aria-pressed={Boolean(context)}
-            onClick={handleContextTrigger}
-          >
-            <MessageSquare aria-hidden="true" fill={context ? 'currentColor' : 'none'} />
-          </button>
-        )}
-      </>
-    );
-
+  function renderZoom() {
+    const percent = Math.round(scale * 100);
+    function step(delta: number) {
+      setZoom(Math.min(2, Math.max(0.1, (percent + delta) / 100)));
+    }
     return (
-      <div className="html-controls">
-        <WorkHeader
-          onBack={onBack}
-          title={entry.title}
-          titleLabel="HTML 页面名称"
-          titleEditor={
-            entry.canManage && createCommandId && !historical
-              ? {
-                  draft: draft ?? entry.title,
-                  saving,
-                  change: setDraft,
-                  submit: () => void rename(),
-                  discard: () => setDraft(undefined),
-                }
-              : undefined
-          }
-          revision={revision}
-          actions={commands}
-        />
+      <div className="html-zoom" role="group" aria-label="预览缩放">
+        <button
+          className="html-control"
+          type="button"
+          aria-label="缩小网页"
+          title="缩小网页"
+          disabled={percent <= 10}
+          onClick={() => step(-10)}
+        >
+          <Minus size={18} />
+        </button>
+        <button
+          className="html-control"
+          type="button"
+          aria-label="重置预览缩放"
+          title="重置预览缩放"
+          onClick={() => setZoom(undefined)}
+        >
+          {percent}%
+        </button>
+        <button
+          className="html-control"
+          type="button"
+          aria-label="放大网页"
+          title="放大网页"
+          disabled={percent >= 200}
+          onClick={() => step(10)}
+        >
+          <Plus size={18} />
+        </button>
       </div>
     );
   }
+
+  function renderTools() {
+    const preset = width === 0 ? '自适应' : width + ' px';
+    return (
+      <div className="html-tools" role="toolbar" aria-label="HTML 页面工具">
+        {trigger(
+          'size',
+          '预览尺寸',
+          <>
+            {width === 390 ? <Smartphone size={18} /> : <Monitor size={18} />}
+            {preset}
+            <ChevronDown size={14} />
+          </>,
+        )}
+        {renderZoom()}
+      </div>
+    );
+  }
+
+  function renderHeader() {
+    const editable = entry.canManage && Boolean(createCommandId) && !historical;
+    const titleEditor = editable
+      ? {
+          draft: draft ?? entry.title,
+          saving,
+          change: setDraft,
+          submit: () => {
+            void rename().catch(failed);
+          },
+          discard: () => setDraft(undefined),
+        }
+      : undefined;
+
+    return (
+      <WorkHeader
+        onBack={onBack}
+        leading={htmlIcon}
+        title={entry.title}
+        titleLabel="HTML 页面名称"
+        titleEditor={titleEditor}
+        status={!historical && titleStatus(saving, draft !== undefined)}
+        toolbar={!page.starter && renderTools()}
+        actions={
+          <>
+            {trigger('history', '版本历史', <Clock3 size={18} />)}
+            {!page.starter && (
+              <WorkNoteTools
+                annotationIcon={
+                  <MessageSquare
+                    size={18}
+                    aria-hidden="true"
+                    fill={selecting ? 'currentColor' : 'none'}
+                  />
+                }
+                active={selecting}
+                listIcon={null}
+                open={false}
+                hideList
+                onAnnotate={handleContextTrigger}
+              />
+            )}
+            {!page.starter && download && service.exportHtml && (
+              <WorkExport
+                key={String(revision)}
+                title={entry.title}
+                historical={historical}
+                formats={[
+                  {
+                    format: 'HTML 页面',
+                    extension: 'HTML',
+                    description: '下载后可在浏览器中离线打开。',
+                    downloadLabel: '下载 HTML',
+                    onDownload: handleDownload,
+                  },
+                ]}
+                icon={<Share size={18} aria-hidden="true" />}
+                onOpen={() => setMenu(undefined)}
+              />
+            )}
+          </>
+        }
+      />
+    );
+  }
+
   function renderFeedback() {
     const showUpdate = context?.showNewer ?? newer;
     return (
       <>
         {(historical || showUpdate) && (
           <WorkHeaderNotice>
-            {historical ? '历史版 · 只读' : 'r' + latest + ' 已保存'} · 切换将重新运行
+            {historical ? '历史版 · 只读' : '有新版本'} · 切换将重新运行
             <Button
               label={historical ? '返回最新版' : '查看新版'}
               onActivate={() => switchVersion(latest, false)}
@@ -353,9 +446,10 @@ function HtmlPageViewer({
   }
   function renderPreview() {
     return (
-      <div ref={stage} className="html-stage" data-selecting={Boolean(context)}>
+      <div ref={stage} className="html-stage" data-selecting={selecting}>
         {page.starter ? (
           <div className="studio-html-page__status">
+            <h2>空白 HTML 页面</h2>
             <p>在 Codex 对话里描述你想要的页面，Agent 会更新这里。</p>
             {canModify && onDraft && (
               <Button
@@ -366,11 +460,15 @@ function HtmlPageViewer({
             )}
           </div>
         ) : (
-          <div className="html-viewport" style={{ width: width ? width * scale : '100%' }}>
+          <div
+            className="html-viewport"
+            data-fixed={width > 0 || scale !== 1 || undefined}
+            style={{ width: width || scale !== 1 ? viewport.width * scale : '100%' }}
+          >
             <div
               className="html-document"
               style={{
-                width: width || '100%',
+                width: width || scale !== 1 ? viewport.width : '100%',
                 height: 100 / scale + '%',
                 transform: scale === 1 ? undefined : 'scale(' + scale + ')',
               }}
@@ -380,12 +478,14 @@ function HtmlPageViewer({
             {context && (
               <HtmlContextRequest
                 key={String(revision)}
+                collapsed={context.collapsed}
                 locate={locateTargets}
                 onAttach={onAttachContext && ((draft) => onAttachContext(page, draft))}
                 onCancel={handleCloseContext}
+                onDismiss={handleDismissContext}
                 onAttached={handleContextAttached}
-                onDraftingChange={(drafting) => {
-                  contextDrafting.current = drafting;
+                onStatusChange={(status) => {
+                  contextStatus.current = status;
                 }}
               />
             )}
@@ -417,7 +517,13 @@ function HtmlPageViewer({
 
     return (
       <AnchoredPopover
+        label="预览尺寸"
+        placement="bottom"
+        align="start"
         arrow
+        initialFocus={() =>
+          sizes.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+        }
         open
         anchor={menu.anchor}
         onRequestClose={() => setMenu(undefined)}
@@ -432,11 +538,15 @@ function HtmlPageViewer({
           <span>
             {viewport.width} × {viewport.height} · {Math.round(scale * 100)}%
           </span>
-          {item('自适应', () => setWidth(0), width === 0)}
-          {item('手机 · 390 px', () => setWidth(390), width === 390)}
-          {item('桌面 · 1280 px', () => setWidth(1280), width === 1280)}
-          {item('适合窗口', () => setFit(true), fit)}
-          {item('100%', () => setFit(false), !fit)}
+          <div ref={sizes} role="group" aria-label="页面宽度">
+            {item('自适应', () => setWidth(0), width === 0)}
+            {item('手机 · 390 px', () => setWidth(390), width === 390)}
+            {item('桌面 · 1280 px', () => setWidth(1280), width === 1280)}
+          </div>
+          <div role="group" aria-label="缩放方式">
+            {item('适合窗口', () => setZoom(undefined), fit)}
+            {item('100%', () => setZoom(1), zoom === 1)}
+          </div>
         </div>
       </AnchoredPopover>
     );
@@ -444,8 +554,10 @@ function HtmlPageViewer({
   return (
     <>
       {renderHeader()}
-      {renderFeedback()}
-      {renderPreview()}
+      <div className="html-workspace">
+        {renderFeedback()}
+        {renderPreview()}
+      </div>
       {renderMenu()}
     </>
   );
@@ -460,7 +572,7 @@ function Loader(props: HtmlPageSurfaceProps & { service: HtmlPageService }) {
 
   return (
     <>
-      <WorkHeader onBack={props.onBack} title="HTML 页面" />
+      <WorkHeader leading={htmlIcon} title="HTML 页面" onBack={props.onBack} />
       {state.kind === 'error' ? (
         <div className="studio-html-page__status" role="alert">
           {state.message}
@@ -480,7 +592,7 @@ export function HtmlPageSurface(props: HtmlPageSurfaceProps) {
         <Loader key={props.pageId} {...props} service={props.service} />
       ) : (
         <>
-          <WorkHeader title="HTML 页面" onBack={props.onBack} />
+          <WorkHeader leading={htmlIcon} title="HTML 页面" onBack={props.onBack} />
           <p role="alert">当前无法打开 HTML 页面。</p>
         </>
       )}

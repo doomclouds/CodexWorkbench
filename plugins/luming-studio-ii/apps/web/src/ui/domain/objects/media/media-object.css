@@ -12,7 +12,7 @@
 
 .luming-image-frame {
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius, 8px);
 }
 
 .luming-image-frame img,
@@ -41,9 +41,14 @@
   block-size: 28px;
   place-items: center;
   border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
+  box-shadow: var(--studio-ui-elevation, 0 2px 6px #0002);
+}
+
+.luming-image-link:hover {
+  background: var(--studio-ui-hover, ButtonFace);
 }
 
 .luming-media-placeholder {
@@ -59,12 +64,12 @@
 }
 
 :is(.luming-media-placeholder, .luming-media-object[data-media-loading]) {
-  background-color: var(--studio-ui-canvas-paper-secondary, light-dark(#f1eae2, #382d26));
+  background-color: var(--studio-ui-canvas-paper-secondary, var(--studio-ui-soft, ButtonFace));
 }
 
 dialog:has(.luming-image-crop, .luming-link-dialog) {
-  --studio-ui-dialog-padding: 22px;
-  --studio-ui-dialog-gap: 18px;
+  --studio-ui-dialog-padding: var(--studio-ui-space-6, 24px);
+  --studio-ui-dialog-gap: var(--studio-ui-space-4, 16px);
   --studio-ui-dialog-close-color: var(--studio-ui-muted);
   inline-size: min(660px, calc(100% - 44px));
   max-block-size: calc(100dvh - 44px);
@@ -76,7 +81,7 @@ dialog:has(.luming-link-dialog) {
 
 .luming-link-dialog {
   display: grid;
-  gap: 13px;
+  gap: var(--studio-ui-space-3, 12px);
 }
 
 .luming-link-dialog__actions {
@@ -95,8 +100,8 @@ dialog:has(.luming-link-dialog) {
   justify-self: center;
   max-inline-size: 100%;
   overflow: hidden;
-  background: var(--studio-ui-canvas-paper-secondary, light-dark(#f1eae2, #382d26));
-  border-radius: 7px;
+  background: var(--studio-ui-canvas-paper-secondary, var(--studio-ui-soft, ButtonFace));
+  border-radius: var(--studio-ui-item-radius, 12px);
   border: 1px solid var(--studio-ui-border, GrayText);
 }
 
@@ -112,7 +117,7 @@ dialog:has(.luming-link-dialog) {
   --link-ink: var(--studio-ui-text, CanvasText);
   --link-muted: var(--studio-ui-muted, GrayText);
   --link-rule: var(--studio-ui-border, GrayText);
-  --link-accent: var(--studio-ui-accent, Highlight);
+  --link-accent: var(--studio-ui-link, LinkText);
   --link-focus: var(--studio-ui-focus, Highlight);
   display: flex;
   align-items: center;
@@ -125,43 +130,35 @@ dialog:has(.luming-link-dialog) {
   margin-block-start: 8px;
 }
 
-.luming-link-dialog__actions > button,
-.luming-image-crop__actions > button {
-  padding: 8px 13px;
-  font-size: 12px;
-}
-
-.luming-image-crop__actions > button[data-variant='primary'] {
-  border-color: var(--studio-ui-accent, Highlight);
-}
-
 .luming-media-link {
   box-sizing: border-box;
   padding: 16px;
   min-inline-size: 0;
   inline-size: 100%;
   block-size: 100%;
-  gap: 14px;
+  gap: var(--studio-ui-space-3, 12px);
   border: 1px solid var(--link-rule);
-  border-radius: 7px;
+  border-radius: var(--studio-ui-item-radius, 12px);
   background: var(--studio-ui-canvas-object-fill, var(--studio-ui-surface, Canvas));
   color: var(--link-ink);
 }
 
 .luming-media-link[data-link-paper-scheme='light'] {
-  --link-ink: #2c2622;
-  --link-muted: #6e5d51;
-  --link-rule: #e1d7cf;
-  --link-accent: #96482f;
-  --link-focus: #96482f;
+  --link-ink: var(--studio-ui-paper-text);
+  --link-muted: var(--studio-ui-paper-muted);
+  --link-rule: var(--studio-ui-paper-border);
+  --link-accent: var(--studio-ui-paper-link);
+  --link-focus: var(--studio-ui-paper-focus);
+  color-scheme: light;
 }
 
 .luming-media-link[data-link-paper-scheme='dark'] {
-  --link-ink: #f6eee8;
-  --link-muted: #c7b7a9;
-  --link-rule: #524039;
-  --link-accent: #ebaa92;
-  --link-focus: #ebaa92;
+  --link-ink: var(--studio-ui-paper-dark-text);
+  --link-muted: var(--studio-ui-paper-dark-muted);
+  --link-rule: var(--studio-ui-paper-dark-border);
+  --link-accent: var(--studio-ui-paper-dark-link);
+  --link-focus: var(--studio-ui-paper-dark-focus);
+  color-scheme: dark;
 }
 
 .luming-media-link__icon {
@@ -172,9 +169,9 @@ dialog:has(.luming-link-dialog) {
   max-block-size: 100%;
   place-items: center;
   overflow: hidden;
-  border-radius: 10px;
-  background-color: #96482f;
-  color: #fffdf9;
+  border-radius: var(--studio-ui-item-radius, 12px);
+  background-color: color-mix(in srgb, var(--link-accent) 12%, transparent);
+  color: var(--link-accent);
 }
 
 .luming-media-link__icon > svg {
@@ -215,7 +212,7 @@ dialog:has(.luming-link-dialog) {
   display: flex;
   flex: none;
   padding: 8px;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   color: var(--link-accent);
 }
 

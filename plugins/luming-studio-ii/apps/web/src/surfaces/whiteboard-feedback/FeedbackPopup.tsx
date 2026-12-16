@@ -5,9 +5,11 @@ import type { CanvasRect } from '../../ui/domain/canvas/index.js';
 import {
   commentPopupGutter,
   commentPopupWidth,
-  commentsPanelWidth,
+  clusterPopupWidth,
+  draftPopupWidth,
   placeComment,
-  placeCommentsList,
+  placeCommentCluster,
+  placeDraft,
 } from './feedback-layer-position.js';
 
 interface FeedbackPopupProps {
@@ -16,6 +18,7 @@ interface FeedbackPopupProps {
   readonly anchor?: HTMLElement | null;
   readonly canvas: RefObject<HTMLDivElement | null>;
   readonly point?: FeedbackPoint;
+  readonly draftOffset?: number;
   readonly readingBounds?: CanvasRect;
   readonly onClose: () => void;
   readonly onOutside?: () => void;
@@ -32,7 +35,7 @@ function addPixelPosition(
   layer.style.maxHeight = position.maxHeight + 'px';
 }
 
-function listAnchor(
+function clusterAnchor(
   anchor: HTMLElement | null | undefined,
   canvas: DOMRect,
   viewportWidth: number,
@@ -63,10 +66,11 @@ function visibleCanvas(bounds: DOMRectReadOnly, viewport: { width: number; heigh
 function positionPopup(
   layer: HTMLElement,
   canvas: HTMLDivElement,
-  kind: FeedbackPopupProps['kind'],
+  kind: Exclude<FeedbackPopupProps['kind'], 'list'>,
   anchor: HTMLElement | null | undefined,
   point: FeedbackPoint | undefined,
   readingBounds: CanvasRect | undefined,
+  draftOffset: number,
 ) {
   const view = layer.ownerDocument.defaultView;
   if (!view) {
@@ -75,7 +79,7 @@ function positionPopup(
 
   const viewport = { width: view.innerWidth, height: view.innerHeight };
   const bounds = canvas.getBoundingClientRect();
-  const anchored = kind === 'list' || kind === 'cluster';
+  const anchored = kind === 'cluster';
   const region = readingBounds
     ? new DOMRect(
         bounds.left + readingBounds.x,
@@ -90,14 +94,20 @@ function positionPopup(
   }
   const frame = layer.getBoundingClientRect();
   const contentHeight = layer.firstElementChild?.scrollHeight || frame.height;
-  const kindWidth = anchored ? commentsPanelWidth : commentPopupWidth;
+  const kindWidth = { cluster: clusterPopupWidth, draft: draftPopupWidth, pin: commentPopupWidth }[
+    kind
+  ];
   const availableWidth = anchored
     ? viewport.width - 24
     : canvasViewport.width - commentPopupGutter * 2;
   const width = frame.width || Math.max(0, Math.min(kindWidth, availableWidth));
-  const size = { width, height: contentHeight + 2 };
+  const size = { width, height: contentHeight + (kind === 'draft' ? 0 : 2) };
   if (anchored) {
-    const position = placeCommentsList(listAnchor(anchor, bounds, viewport.width), size, viewport);
+    const position = placeCommentCluster(
+      clusterAnchor(anchor, bounds, viewport.width),
+      size,
+      viewport,
+    );
     addPixelPosition(layer, position);
     layer.dataset.above = String(position.above);
     layer.style.setProperty('--feedback-popup-arrow', position.arrow + 'px');
@@ -109,7 +119,11 @@ function positionPopup(
       x: Math.max(0, Math.min(canvasViewport.width, bounds.left + point.x - canvasViewport.left)),
       y: Math.max(0, Math.min(canvasViewport.height, bounds.top + point.y - canvasViewport.top)),
     };
-    const position = placeComment(local, size, canvasViewport);
+    const position =
+      kind === 'draft'
+        ? placeDraft(local, size, canvasViewport, draftOffset)
+        : placeComment(local, size, canvasViewport);
+    layer.toggleAttribute('data-constrained', size.height > position.maxHeight);
     addPixelPosition(layer, {
       left: position.left + canvasViewport.left,
       top: position.top + canvasViewport.top,
@@ -124,6 +138,7 @@ export function FeedbackPopup({
   anchor,
   canvas,
   point,
+  draftOffset = 0,
   readingBounds,
   onClose,
   onOutside,
@@ -132,8 +147,8 @@ export function FeedbackPopup({
 }: FeedbackPopupProps) {
   const root = useRef<HTMLDivElement>(null);
   const place = useEffectEvent(() => {
-    if (root.current && canvas.current) {
-      positionPopup(root.current, canvas.current, kind, anchor, point, readingBounds);
+    if (kind !== 'list' && root.current && canvas.current) {
+      positionPopup(root.current, canvas.current, kind, anchor, point, readingBounds, draftOffset);
     }
   });
   const closeFromOutside = useEffectEvent(() => onOutside?.());
@@ -164,7 +179,7 @@ export function FeedbackPopup({
   useEffect(() => {
     const layer = root.current;
     const view = layer?.ownerDocument.defaultView;
-    if (!layer || !view) {
+    if (!layer || !view || kind === 'list') {
       return;
     }
 
@@ -195,15 +210,13 @@ export function FeedbackPopup({
     if (anchor) {
       observer?.observe(anchor);
     }
-    if (canvas.current && kind !== 'list') {
+    if (canvas.current) {
       observer?.observe(canvas.current);
     }
 
     view.addEventListener('resize', handlePlacement);
     ownerDocument.addEventListener('scroll', handlePlacement, true);
-    if (kind !== 'list') {
-      ownerDocument.addEventListener('pointerdown', handleOutside, true);
-    }
+    ownerDocument.addEventListener('pointerdown', handleOutside, true);
 
     return () => {
       observer?.disconnect();
@@ -217,7 +230,8 @@ export function FeedbackPopup({
     const nested =
       event.target instanceof Element && event.target.closest('dialog[open], [role="menu"]');
 
-    if (event.key === 'Escape' && !nested && !event.defaultPrevented) {
+    const handled = nested || event.defaultPrevented || event.nativeEvent.isComposing;
+    if (event.key === 'Escape' && !handled) {
       event.preventDefault();
       event.stopPropagation();
       onClose();

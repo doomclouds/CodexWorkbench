@@ -16,6 +16,7 @@ interface Revisions {
 
 export interface WorkHistoryProps {
   readonly anchor: HTMLButtonElement;
+  readonly side?: boolean;
   readonly list: (
     query: { beforeRevision?: bigint; pageSize: number },
     signal: AbortSignal,
@@ -62,8 +63,13 @@ function groupRevisions(revisions: readonly Entry[]) {
   return groups;
 }
 
+function hasNewerRevision(page: Revisions | undefined, revision: bigint, historical: boolean) {
+  return !historical && page?.latestRevision !== undefined && page.latestRevision > revision;
+}
+
 export function WorkHistory({
   anchor,
+  side,
   list,
   icon,
   saveLabel,
@@ -111,7 +117,7 @@ export function WorkHistory({
   }, [list, query]);
 
   const latest = page?.latestRevision ?? initialLatest;
-  const newer = !historical && page?.latestRevision !== undefined && latest > revision;
+  const newer = hasNewerRevision(page, revision, historical);
   const activeLabel = historical ? '正在预览' : '正在查看';
   const groups = groupRevisions(page?.revisions ?? []);
   return (
@@ -120,7 +126,8 @@ export function WorkHistory({
       arrow
       anchor={anchor}
       label="版本历史面板"
-      placement="bottom"
+      placement={side ? 'right' : 'bottom'}
+      align={side ? 'start' : undefined}
       initialFocus={() => close.current?.focus({ preventScroll: true })}
       restoreFocus={() => {
         const active = anchor.ownerDocument.activeElement;
@@ -139,7 +146,7 @@ export function WorkHistory({
         }
       }}
     >
-      <section className="work-history-panel">
+      <section className="work-history-panel" data-side={side || undefined}>
         <header>
           <h2>版本历史</h2>
           <button
@@ -156,7 +163,9 @@ export function WorkHistory({
           </button>
         </header>
         <div className="work-history-tools">
-          <span>每次修改都留下记录</span>
+          <span>
+            {activeLabel} r{String(revision)}
+          </span>
           <button type="button" disabled={busy} onClick={() => load()}>
             <span aria-hidden="true">↻</span>
             刷新

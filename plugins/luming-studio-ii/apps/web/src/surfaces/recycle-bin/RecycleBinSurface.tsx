@@ -94,6 +94,12 @@ function PurgeDialog({
       dismissPolicy={{ escape: !purging, backdrop: !purging }}
       onRequestClose={handleDismiss}
     >
+      {scope.all && (
+        <p className="studio-recycle-purge-target">
+          清空范围包括所有页面，不受当前搜索条件限制。
+          {worksOnly && '随文件夹一起回收的作品不在此范围内。'}
+        </p>
+      )}
       {single && (
         <p className="studio-recycle-purge-target">
           <strong>{single.title}</strong>
@@ -287,7 +293,6 @@ function LiveRecycleBin(props: LiveRecycleBinProps) {
 
       return (
         <div className="studio-recycle-empty">
-          <Trash2 size={32} />
           <h3>{directory.query ? '没有找到匹配的作品' : '回收站为空'}</h3>
           <p>{directory.query ? '试试其他名称。' : '移入回收站的作品可以在这里恢复。'}</p>
         </div>

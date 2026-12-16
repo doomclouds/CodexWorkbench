@@ -29,7 +29,7 @@ export function useFeedbackShortcut({
   onCancel,
 }: FeedbackShortcutOptions) {
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !event.defaultPrevented) {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
       if (onCancel()) {
         event.preventDefault();
       }

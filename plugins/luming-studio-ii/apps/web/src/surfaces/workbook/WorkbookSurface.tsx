@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Share } from 'lucide-react';
+import { Check, Share, Table2 } from 'lucide-react';
 import { readNativeWorkbook } from '../../data/workbooks/editor.js';
 import type { Workbook, WorkbookService } from '../../data/workbooks/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
@@ -31,12 +31,20 @@ export interface WorkbookSurfaceProps {
 
 type Loaded = Awaited<ReturnType<typeof readNativeWorkbook>> & { readonly book: Workbook };
 
-function savedStatus(busy: boolean, dirty: boolean) {
-  if (busy) {
-    return '保存中…';
-  }
-
-  return dirty ? '未保存' : '已保存';
+function saveIndicator(busy: boolean, dirty: boolean, failed: boolean) {
+  const saved = !busy && !dirty && !failed;
+  const text = saved ? '已保存' : '未保存';
+  return (
+    <span
+      role="status"
+      data-saved={saved}
+      aria-busy={busy || undefined}
+      data-save-error={failed || undefined}
+    >
+      {saved && <Check size={15} aria-hidden="true" />}
+      {busy ? '保存中…' : text}
+    </span>
+  );
 }
 
 function WorkbookSession({
@@ -71,8 +79,6 @@ function WorkbookSession({
   });
   const busy = saving || title.editor.saving;
   const dirty = draft || title.dirty || busy || Boolean(error);
-  const status = savedStatus(busy, dirty);
-  const isSaved = status === '已保存';
   const context = useWorkbookContext({
     workbook: saved,
     source: savedSource,
@@ -130,23 +136,24 @@ function WorkbookSession({
       return downloadWork(download, file, signal);
     }
 
-    const { revision, title, sheets } = saved;
-    const exportVersion = (historical ? '历史版 r' : '保存版 r') + String(revision);
+    const { title, sheets } = saved;
 
     return (
       <WorkExport
-        title={historical ? title + ' · r' + String(revision) : title}
+        title={title}
+        historical={historical}
         formats={[
           {
-            format: 'Excel 工作簿 (.xlsx)',
-            description:
-              exportVersion + ' · 全部 ' + String(sheets.length) + ' 张工作表，包含筛选隐藏的行。',
+            format: 'Excel 工作簿',
+            extension: 'XLSX',
+            description: '导出全部 ' + String(sheets.length) + ' 张工作表，包含筛选隐藏的行。',
             downloadLabel: '下载工作簿',
             onDownload: (signal) => handleDownload('xlsx', signal),
           },
           {
-            format: '离线工作簿 (.html)',
-            description: exportVersion + ' · 在浏览器中离线查看全部工作表和基本格式。',
+            format: '离线工作簿',
+            extension: 'HTML',
+            description: '在浏览器中离线查看全部工作表和基本格式。',
             downloadLabel: '下载离线 HTML',
             onDownload: (signal) => handleDownload('html', signal),
           },
@@ -158,16 +165,19 @@ function WorkbookSession({
   return (
     <main className="workbook-surface">
       <WorkHeader
+        leading={
+          <Table2
+            className="studio-work-type-icon"
+            data-work-kind="workbook"
+            size={18}
+            aria-hidden="true"
+          />
+        }
+        toolbarOverlay
         title={saved.title}
         titleEditor={historical ? undefined : title.editor}
         onBack={handleBack}
-        revision={historical ? saved.revision : undefined}
-        status={
-          <span role="status" data-saved={isSaved}>
-            {isSaved && <Check size={15} aria-hidden="true" />}
-            {status}
-          </span>
-        }
+        status={!historical && saveIndicator(busy, dirty, Boolean(error || title.failure))}
         actions={
           <>
             <WorkbookHistory
@@ -181,8 +191,8 @@ function WorkbookSession({
                 }
               }}
             />
-            {download && renderShare(download)}
             {context.tools}
+            {download && renderShare(download)}
           </>
         }
       />
@@ -290,7 +300,18 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
 
   return (
     <main className="workbook-surface">
-      <WorkHeader title="表格工作簿" onBack={onBack} />
+      <WorkHeader
+        title="表格工作簿"
+        leading={
+          <Table2
+            className="studio-work-type-icon"
+            data-work-kind="workbook"
+            size={18}
+            aria-hidden="true"
+          />
+        }
+        onBack={onBack}
+      />
       {failure ? (
         <StatePanel
           kind="error"

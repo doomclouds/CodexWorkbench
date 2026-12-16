@@ -155,15 +155,17 @@ export async function sampleWorkbookDropdownGlyph(page, rowOffset = 0) {
   }, image.toString("base64"));
 }
 
-export async function sampleWorkbookToolbarGlyph(page, control) {
-  const glyph = control.locator("svg:has(> use)").first();
+export async function sampleWorkbookToolbarGlyph(page, control, { tooltip = false } = {}) {
+  const glyph = tooltip ? control : control.locator("svg:has(> use)").first();
   const bounds = await glyph.boundingBox();
   assert.ok(bounds && bounds.width >= 8, "The toolbar glyph must be visible to sample its paint.");
+  const insetX = tooltip ? 8 : 1;
+  const insetY = tooltip ? 4 : 1;
   const clip = {
-    x: Math.ceil(bounds.x + 1),
-    y: Math.ceil(bounds.y + 1),
-    width: Math.floor(bounds.width - 3),
-    height: Math.floor(bounds.height - 3),
+    x: Math.ceil(bounds.x + insetX),
+    y: Math.ceil(bounds.y + insetY),
+    width: Math.floor(bounds.width - 2 * insetX - 1),
+    height: Math.floor(bounds.height - 2 * insetY - 1),
   };
   const image = await page.screenshot({ clip, scale: "css", animations: "disabled" });
   const colors = await page.evaluate(async (data) => {
@@ -204,15 +206,34 @@ export async function sampleWorkbookToolbarGlyph(page, control) {
       }
     }
 
-    return { background, contrast, contrastingPixels };
+    const crossingRows = [];
+    for (let row = 0; row < picture.height; row += 1) {
+      const left = row * picture.width * 4;
+      const right = left + (picture.width - 1) * 4;
+      const changed = (index) => pixels.slice(index, index + 3).join(",") !== background;
+      if (changed(left) && changed(right)) {
+        crossingRows.push(row);
+      }
+    }
+    return { background, contrast, contrastingPixels, crossingRows };
   }, image.toString("base64"));
+
+  if (tooltip) {
+    return colors;
+  }
+
   const state = await control.evaluate((element) => ({
     hovered: element.matches(":hover"),
     focused: element.matches(":focus-visible"),
     pressed: element.getAttribute("aria-pressed"),
   }));
 
-  return { ...colors, ...state };
+  return {
+    background: colors.background,
+    contrast: colors.contrast,
+    contrastingPixels: colors.contrastingPixels,
+    ...state,
+  };
 }
 
 async function ledgerPointerPoint(page, row, column) {

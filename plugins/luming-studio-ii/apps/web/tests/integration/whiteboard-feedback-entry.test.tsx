@@ -140,14 +140,11 @@ test('opens discussion through the assembled Studio board and transfers focus to
 
     const notes = findButton(fixture.host, notesLabel);
     expect(notes.disabled).toBe(false);
-    Object.defineProperty(notes, 'getBoundingClientRect', {
-      value: () => new DOMRect(820, 6, 36, 32),
-    });
     await click(notes);
     expect(notes.getAttribute('aria-expanded')).toBe('true');
     const list = fixture.host.querySelector<HTMLElement>('[role="dialog"][aria-label="所有备注"]');
-    expect(list?.style.left).toBe('496px');
-    expect(list?.style.top).toBe('48px');
+    expect(document.activeElement).toBe(list);
+    expect(list?.textContent).toContain(noteThread.first.text);
 
     const pin = findButton(fixture.host, '[data-feedback-pin="first-review"]');
     await click(pin);

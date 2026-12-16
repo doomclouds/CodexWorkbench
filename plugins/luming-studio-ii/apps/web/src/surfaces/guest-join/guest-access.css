@@ -7,22 +7,23 @@
   padding: 16px;
   background: var(--studio-ui-canvas);
   color: var(--studio-ui-text);
-  font: 15px/1.5 var(--studio-ui-font);
+  font: var(--studio-ui-text-md)/1.5 var(--studio-ui-font);
 }
 
 .guest-access__card {
   box-sizing: border-box;
   inline-size: min(420px, 100%);
-  padding: clamp(20px, 5vw, 28px);
+  padding: clamp(20px, 5vw, var(--studio-ui-space-8));
   border: 1px solid var(--studio-ui-border);
   border-radius: var(--studio-ui-radius);
   background: var(--studio-ui-surface);
+  box-shadow: var(--studio-ui-elevation);
 }
 
 .guest-access__card h1 {
   margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 650;
+  font-size: var(--studio-ui-text-section);
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -61,15 +62,15 @@
 .guest-access__card :is(input, button) {
   box-sizing: border-box;
   inline-size: 100%;
+  min-block-size: 44px;
   border-radius: var(--studio-ui-control-radius);
   font: inherit;
 }
 
 .guest-access__card input {
-  min-block-size: 42px;
-  padding: 10px 11px;
+  padding: 10px 12px;
   border: 1px solid var(--studio-ui-control-border);
-  background: transparent;
+  background: var(--studio-ui-soft);
   color: inherit;
 }
 
@@ -137,7 +138,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--studio-ui-link);
   font: inherit;
   text-decoration: underline;
   white-space: nowrap;

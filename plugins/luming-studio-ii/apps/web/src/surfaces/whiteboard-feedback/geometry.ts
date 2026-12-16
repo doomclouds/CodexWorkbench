@@ -49,11 +49,7 @@ function objectFractions(
   return { u: local.x / width + centerFraction, v: local.y / height + centerFraction };
 }
 
-function visibleTopRight(
-  geometry: FeedbackCanvasObject['geometry'],
-  viewport: FeedbackViewport,
-  size?: ViewportSize,
-) {
+function screenBounds(geometry: FeedbackCanvasObject['geometry'], viewport: FeedbackViewport) {
   const corners = [
     objectPoint(geometry, 0, 0),
     objectPoint(geometry, 1, 0),
@@ -62,12 +58,35 @@ function visibleTopRight(
   ].map((point) => screenPoint(point, viewport));
   const x = corners.map(({ left }) => left);
   const y = corners.map(({ top }) => top);
-  const bounds = {
+  return {
     left: Math.min(...x),
     top: Math.min(...y),
     right: Math.max(...x),
     bottom: Math.max(...y),
   };
+}
+
+export function draftOffset(
+  target: FeedbackTarget,
+  point: FeedbackPoint,
+  objects: ObjectIndex,
+  viewport: FeedbackViewport,
+) {
+  const object = target.kind === 'object' ? objects.get(target.objectId) : undefined;
+  if (!object) {
+    return 0;
+  }
+
+  const distance = screenBounds(object.geometry, viewport).bottom - point.y;
+  return distance > 0 && distance <= 112 ? distance : 0;
+}
+
+function visibleTopRight(
+  geometry: FeedbackCanvasObject['geometry'],
+  viewport: FeedbackViewport,
+  size?: ViewportSize,
+) {
+  const bounds = screenBounds(geometry, viewport);
   const clipped = {
     left: Math.max(bounds.left, 0),
     top: Math.max(bounds.top, 0),

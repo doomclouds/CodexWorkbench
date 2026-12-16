@@ -106,7 +106,15 @@ async function openProjectCards(page, studio, directoryCount) {
   await project.click();
   await expect(project).toHaveAttribute("aria-current", "page");
   const viewport = page.getByRole("region", { name: "作品区域", exact: true });
-  const cards = page.getByRole("region", { name: "当前文件夹", exact: true });
+  const projectCards = page.getByRole("region", { name: "当前文件夹", exact: true });
+  await expect(projectCards.getByRole("button", { name: /^打开白板：/u })).toHaveCount(24);
+  await directory.getByRole("button", { name: "所有空间", exact: true }).click();
+  await expect(project).toBeFocused();
+  await expect(directory.getByRole("button", { name: "全部作品", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const cards = page.getByRole("region", { name: "作品管理", exact: true });
   const firstCard = cards.getByRole("button", { name: /^打开白板：/u }).first();
   await expect(firstCard).toBeVisible();
   return { toolbar, directory, project, viewport, cards, firstCard };
@@ -167,9 +175,9 @@ test("[WB-DISPLAY-08] 作品单侧溢出时，滚动后项目入口和工具栏�
   studio,
 }, testInfo) => {
   const panes = await openProjectCards(page, studio, 0);
-  await panes.directory
-    .getByRole("button", { name: "折叠项目：滚动验收项目", exact: true })
-    .click();
+  await expect(
+    panes.directory.getByRole("button", { name: "展开文件夹：作品库", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await scrollCards(page, panes, testInfo, "workbench-right-scroll-short-directory");
   await expect(rail(page, "目录滚动条")).toHaveCount(0);
   await expect(rail(page, "当前文件夹滚动条")).toHaveCount(1);
@@ -180,6 +188,7 @@ test("[WB-DISPLAY-09] 两栏溢出时分别滚动和拖动，缩到窄窗后使�
   studio,
 }, testInfo) => {
   const panes = await openProjectCards(page, studio, 23);
+  await panes.directory.getByRole("button", { name: "展开文件夹：作品库", exact: true }).click();
   await expect(
     panes.directory.getByRole("button", { name: "打开文件夹：资料目录 17" }),
   ).toHaveCount(1);

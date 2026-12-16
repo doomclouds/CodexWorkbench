@@ -36,10 +36,6 @@ import './document-object.css';
 
 const vendorMenu =
   '.bn-suggestion-menu,[role="menu"],[role="listbox"],.bn-container [role="dialog"]';
-const paperColors = {
-  light: { fill: '#fffdf9', ink: '#2c2622' },
-  dark: { fill: '#2d2621', ink: '#f6eee8' },
-};
 
 function usePanelPresentation(
   {
@@ -51,16 +47,15 @@ function usePanelPresentation(
 ) {
   const canvasLayout = useContext(CanvasDocumentLayout);
   const scheme = paper?.scheme ?? 'light';
-  const defaults = scheme === 'dark' ? paperColors.dark : paperColors.light;
-  const backgroundColor = paper?.fill ?? defaults.fill;
-  const color = paper?.ink ?? defaults.ink;
+  const backgroundColor = paper?.fill ?? 'var(--studio-ui-paper, Canvas)';
+  const color = paper?.ink ?? 'var(--studio-ui-paper-text, CanvasText)';
   const inline = expanded ? undefined : canvas;
   const layout = expanded ? undefined : (canvasLayout ?? (inline && documentLayout(inline)));
   const shell = { backgroundColor, color, colorScheme: scheme };
   const headingStyle = inline && documentHeadingStyle(inline.zoom);
   const style = {
     backgroundColor: focusedReading
-      ? 'var(--studio-ui-canvas, Canvas)'
+      ? 'var(--studio-ui-document-desk, Canvas)'
       : (paper?.backdrop ?? backgroundColor),
     color: focusedReading ? 'var(--board-chrome-text, CanvasText)' : color,
     colorScheme: focusedReading ? undefined : scheme,

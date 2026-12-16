@@ -12,3 +12,9 @@
   max-width: min(650px, 90%);
   transform: translateX(-50%);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-shell-operation-notice[data-placement='toast'] {
+    animation: studio-ui-notice-in var(--studio-ui-motion-notice);
+  }
+}

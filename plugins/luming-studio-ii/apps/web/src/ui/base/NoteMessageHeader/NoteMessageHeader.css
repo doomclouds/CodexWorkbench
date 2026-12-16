@@ -16,12 +16,12 @@
   justify-content: space-between;
 }
 .note-message-header__author strong {
-  font-size: var(--studio-ui-text-xs, 12px);
+  font-size: var(--studio-ui-text-sm, 13px);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .note-message-header__author time {
-  font-size: 10px;
+  font-size: var(--studio-ui-text-xs, 12px);
   color: var(--studio-ui-muted);
   white-space: nowrap;
 }

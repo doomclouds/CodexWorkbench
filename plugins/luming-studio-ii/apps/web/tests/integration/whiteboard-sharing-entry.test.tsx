@@ -138,6 +138,43 @@ function appFixture(
   return { ...fixture, mount, open, copied, downloads };
 }
 
+test.each([
+  { y: 16, placement: 'bottom' },
+  { y: 700, placement: 'top' },
+])(
+  'points the $placement share panel at its trigger and restores focus on Escape',
+  async ({ y, placement }) => {
+    const app = appFixture(fixtureService({}));
+    try {
+      const trigger = await app.mount();
+      Object.defineProperty(trigger, 'getBoundingClientRect', {
+        value: () => new DOMRect(720, y, 80, 32),
+      });
+      await click(trigger);
+      const layer = app.host.querySelector<HTMLElement>('[role="dialog"][aria-label="分享"]');
+      Object.defineProperty(layer, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 0, 600, 320),
+      });
+      await act(async () => {
+        window.dispatchEvent(new Event('resize'));
+        await new Promise(window.requestAnimationFrame.bind(window));
+      });
+      expect(layer?.dataset.arrow).toBe('true');
+      expect(layer?.dataset.placement).toBe(placement);
+      expect(layer?.style.left).toBe('200px');
+      expect(layer?.style.getPropertyValue('--studio-ui-anchor-offset')).toBe('560px');
+      const close = button(app.host, '关闭分享');
+      expect(document.activeElement).toBe(close);
+      await act(async () => {
+        close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      app.dispose();
+    }
+  },
+);
+
 test('shows why an enabled listener is unavailable and retries before copying the original link', async () => {
   const link = { ...viewerLink, url: localLink.replace('127.0.0.1', '192.168.1.18') };
   let sharing: BoardSharingState = {

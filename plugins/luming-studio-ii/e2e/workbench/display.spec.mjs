@@ -146,7 +146,7 @@ test("[WB-DISPLAY-04] 有内容和空白的已保存白板都显示真实封面"
         state: "ready",
         width: 960,
         height: 540,
-        padding: "14px",
+        padding: "0px",
       });
   } finally {
     await screenshot(page, testInfo, "workbench-saved-covers");
@@ -259,4 +259,78 @@ test("[WB-DISPLAY-11] 720 像素作品库首屏容纳四件作品，筛选可用
   await page.keyboard.press("Escape");
   await expect(filter).toHaveAttribute("aria-expanded", "false");
   await expect(filter).toBeFocused();
+});
+
+function expectMenuOpening(opening) {
+  expect(opening.duration).toBe("0.3s");
+  expect(opening.easing).toBe("cubic-bezier(0.19, 1, 0.22, 1)");
+  expect(opening.frames).toEqual([
+    { offset: 0, opacity: "1", scale: "0.96" },
+    { offset: 1, opacity: "1", scale: "1" },
+  ]);
+  expect(opening.origin.x).toBeCloseTo(opening.center, 0);
+  expect(opening.origin.y).toBe(0);
+}
+
+test("[WB-DISPLAY-12] 新建与筛选从各自按钮展开，立即取消再打开仍能用键盘操作", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(studio.url);
+  const create = button(page, "新建作品");
+  const menu = page.getByRole("menu", { name: "新建作品", exact: true });
+  const openings = await readControlPresentation(create, {
+    openMenu: async () => {
+      await create.press("ArrowDown");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+    },
+  });
+  await observe(testInfo, "create-menu-openings", openings);
+  expect(openings).toHaveLength(2);
+  openings.forEach(expectMenuOpening);
+  await expect(menu).toHaveCount(1);
+  await expect(menu.getByRole("menuitem", { name: "白板", exact: true })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("menuitem", { name: "导入作品", exact: true })).toBeFocused();
+  await expect(menu).toHaveCSS("opacity", "1");
+  await screenshot(page, testInfo, "create-menu-reopened");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(create).toBeFocused();
+
+  const filter = button(page, "筛选作品");
+  const filterOpenings = await readControlPresentation(filter, { openMenu: () => filter.click() });
+  await observe(testInfo, "filter-menu-opening", filterOpenings);
+  expect(filterOpenings).toHaveLength(1);
+  expectMenuOpening(filterOpenings[0]);
+  await page.keyboard.press("Escape");
+  await expect(filter).toHaveAttribute("aria-expanded", "false");
+  await expect(filter).toBeFocused();
+});
+
+test("[WB-DISPLAY-13] 减少动态效果时菜单立即可用，关闭仍回到触发按钮", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(studio.url);
+  for (const [name, role, first, scene] of [
+    ["新建作品", "menuitem", "白板", "create"],
+    ["筛选作品", "menuitemradio", "全部形式", "filter"],
+  ]) {
+    const trigger = button(page, name);
+    const menu = page.getByRole("menu", { name, exact: true });
+    await trigger.click();
+    await expect(menu).toHaveCSS("animation-name", "none");
+    await expect(menu).toHaveCSS("opacity", "1");
+    await expect(menu).toHaveCSS("scale", "none");
+    await page.keyboard.press("Home");
+    await expect(menu.getByRole(role, { name: first, exact: true })).toBeFocused();
+    await screenshot(page, testInfo, "reduced-motion-" + scene);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
 });

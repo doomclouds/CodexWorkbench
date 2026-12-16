@@ -25,18 +25,25 @@
 .studio-document-reference__scroller {
   max-block-size: 55vh;
   overflow: auto;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .studio-document-reference__table {
   inline-size: 100%;
   border-collapse: collapse;
-  line-height: 1.35;
+  line-height: 1.5;
+  font-size: var(--studio-ui-text-md);
+}
+
+.studio-document-reference__table th {
+  background: var(--studio-ui-soft);
+  font-weight: 600;
 }
 
 .studio-document-reference__table :is(th, td) {
   min-inline-size: 2.5rem;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--studio-ui-border, GrayText);
+  padding: var(--studio-ui-space-2) var(--studio-ui-space-3);
+  border-block-end: 1px solid var(--studio-ui-border, GrayText);
   text-align: start;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

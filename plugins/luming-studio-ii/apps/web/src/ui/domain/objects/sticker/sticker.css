@@ -32,7 +32,7 @@
   min-inline-size: 0;
   padding: 4px;
   border: 1px solid var(--studio-ui-focus, Highlight);
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: var(--studio-ui-surface, Canvas);
   color: inherit;
   font: inherit;
@@ -43,18 +43,18 @@
   display: grid;
   inline-size: min(330px, 100%);
   min-inline-size: 0;
-  gap: 9px;
+  gap: var(--studio-ui-space-2, 8px);
 }
 
 .luming-sticker-palette__search {
   display: flex;
-  block-size: 35px;
+  block-size: var(--studio-ui-tool-size, 40px);
   align-items: center;
   gap: 7px;
   padding-inline: 8px;
-  border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: 7px;
-  background: var(--studio-ui-surface, Canvas);
+  border: 1px solid transparent;
+  border-radius: var(--studio-ui-item-radius, 12px);
+  background: var(--studio-ui-soft, Canvas);
 }
 
 .luming-sticker-palette__search > .studio-ui-search-field {
@@ -75,13 +75,13 @@
   padding: 5px 0;
   border: 0;
   background: transparent;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-md, 14px);
 }
 
 .luming-sticker-palette__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  gap: var(--studio-ui-tool-gap, 4px);
   min-block-size: 0;
   max-block-size: 19rem;
   overflow-y: auto;
@@ -95,7 +95,7 @@
   min-inline-size: 0;
   padding: 3px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-item-radius, 12px);
   background: transparent;
   cursor: pointer;
 }
@@ -107,12 +107,11 @@
 
 .luming-sticker-palette__preview:hover {
   background: var(--studio-ui-hover, ButtonFace);
-  border-color: var(--studio-ui-border, GrayText);
 }
 
 .luming-sticker-palette__preview[aria-pressed='true'] {
-  border-color: var(--studio-ui-accent, Highlight);
-  background: color-mix(in srgb, var(--studio-ui-accent, Highlight) 13%, transparent);
+  border-color: var(--studio-ui-selection, Highlight);
+  background: var(--studio-ui-selected, ButtonFace);
 }
 
 .luming-sticker-palette__preview:focus-visible {
@@ -137,4 +136,6 @@
 
 .luming-sticker-palette__search:focus-within {
   border-color: var(--studio-ui-focus, Highlight);
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 2px;
 }

@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { Fragment, useContext, useState } from 'react';
 import type { MouseEvent } from 'react';
-import type { FeedbackPoint, FeedbackThread } from '../../data/feedback/index.js';
+import type { FeedbackPoint, FeedbackTarget, FeedbackThread } from '../../data/feedback/index.js';
 import { FeedbackPinCluster } from './FeedbackPinCluster.js';
 import type { WhiteboardFeedbackSurfaceProps } from './contracts.js';
 import type { useFeedbackSurface } from './use-feedback-surface.js';
@@ -14,6 +14,32 @@ import {
 import { commentPinSize, constrainCommentPin } from './feedback-layer-position.js';
 import { groupFeedbackPins, type PositionedFeedbackPin } from './feedback-pin-groups.js';
 import { locateAnchor, screenPoint, worldPoint } from './geometry.js';
+
+function draftRange(target: FeedbackTarget, viewport: WhiteboardFeedbackSurfaceProps['viewport']) {
+  if (target.kind !== 'selection' || !target.bounds) {
+    return null;
+  }
+
+  const { bounds, point, objects } = target;
+  const { left, top } = screenPoint(bounds, viewport);
+  const width = bounds.width * viewport.zoom;
+  const height = bounds.height * (viewport.zoomY ?? viewport.zoom);
+  return (
+    <div
+      className="whiteboard-feedback__range"
+      role="group"
+      aria-label="备注选区"
+      style={{ left, top, width, height }}
+    >
+      <span
+        data-pin-left={point.x <= bounds.x + bounds.width / 2 || undefined}
+        data-inside={top < 28 || undefined}
+      >
+        {objects.length} 个对象
+      </span>
+    </div>
+  );
+}
 
 function pinLabel(thread: FeedbackThread) {
   const author = feedbackAuthorName(thread.first);
@@ -159,6 +185,10 @@ export function FeedbackPins({
 
   return (
     <div className="whiteboard-feedback__pin-layer" style={layerStyle}>
+      {surface.draftShown &&
+        surface.createDraft &&
+        !focusedObjectId &&
+        draftRange(surface.createDraft.target, viewport)}
       {groups.map(({ id, pins, selected }) => {
         const first = pins[0];
         if (!id) {
@@ -197,11 +227,6 @@ export function FeedbackPins({
           tabIndex={-1}
           aria-label="在白板选取备注位置"
           onClick={handlePickPoint}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              surface.stopPicking();
-            }
-          }}
         />
       )}
     </div>

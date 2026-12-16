@@ -116,6 +116,7 @@ interface WorkspaceAnnotationOptions {
   readonly selection: readonly string[];
   readonly onActivate: () => void;
   readonly onToggle: () => void;
+  readonly onExit: () => void;
 }
 
 export function useWorkspaceAnnotation({
@@ -131,6 +132,7 @@ export function useWorkspaceAnnotation({
   selection,
   onActivate,
   onToggle,
+  onExit,
 }: WorkspaceAnnotationOptions) {
   const [annotationActive, setAnnotationActive] = useState(false);
   const [unresolvedFeedback, setUnresolvedFeedback] = useState(false);
@@ -146,6 +148,9 @@ export function useWorkspaceAnnotation({
   function changeAnnotation(active: boolean) {
     if (active) {
       onActivate();
+    } else {
+      annotationRange.cancel();
+      onExit();
     }
 
     setAnnotationActive(active);

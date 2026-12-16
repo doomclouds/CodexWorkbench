@@ -1,10 +1,11 @@
 .studio-ui-state-panel {
   display: grid;
   justify-items: start;
-  gap: 0.875rem;
-  padding: 1rem 1.25rem;
+  gap: var(--studio-ui-space-4, 16px);
+  padding: var(--studio-ui-space-6, 24px);
+  font-size: var(--studio-ui-text-md, 14px);
   border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: var(--studio-ui-radius, 0.75rem);
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
 }
@@ -22,6 +23,7 @@
 }
 
 .studio-ui-state-panel__title {
+  font-size: var(--studio-ui-text-lg, 16px);
   font-weight: 600;
 }
 

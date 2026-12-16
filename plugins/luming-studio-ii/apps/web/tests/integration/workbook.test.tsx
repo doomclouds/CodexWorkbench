@@ -388,7 +388,7 @@ async function attachPreview(rows: WorkbookRow[], address: string, columns: numb
         />,
       );
     });
-    await click(fixture.host, '选取上下文');
+    await click(fixture.host, '备注');
     await select(fixture.host, address);
     const instruction = fixture.host.querySelector<HTMLTextAreaElement>('[aria-label="修改指令"]');
     expect(instruction).not.toBeNull();

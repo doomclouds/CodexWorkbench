@@ -56,6 +56,7 @@ type Task = Extract<DocumentBlock, { readonly kind: 'task' }>;
 type Reference = Extract<DocumentBlock, { readonly kind: 'reference' }>;
 
 interface BlockProps {
+  readonly contextMarker?: ReactNode;
   readonly block: DocumentBlock;
   readonly editable: boolean;
   readonly selecting: boolean;
@@ -66,7 +67,9 @@ interface BlockProps {
   readonly chosen: boolean;
   readonly onFocus: (block: DocumentBlock, sectionId: string | undefined) => void;
   readonly onDelete: (id: string) => void;
-  readonly onPick: ((block: DocumentBlock, element: HTMLElement) => void) | undefined;
+  readonly onPick:
+    | ((block: DocumentBlock, element: HTMLElement, event: MouseEvent) => void)
+    | undefined;
 }
 
 type EditableBlock<T extends DocumentBlock> = Pick<BlockProps, 'editable' | 'onChange'> & {
@@ -531,7 +534,7 @@ function BlockView(props: BlockProps) {
       return;
     }
 
-    onPick(block, currentTarget);
+    onPick(block, currentTarget, event);
   }
 
   return (
@@ -544,6 +547,7 @@ function BlockView(props: BlockProps) {
       onClick={handlePick}
     >
       <BlockContent {...props} />
+      {props.contextMarker}
       {onPick && pickerLabel && (
         <>
           <span className="document-block__pick-label" aria-hidden="true">
@@ -557,7 +561,7 @@ function BlockView(props: BlockProps) {
             onClick={(event) => {
               const anchor = event.currentTarget.closest<HTMLElement>('[data-document-block-id]');
               if (anchor) {
-                onPick(block, anchor);
+                onPick(block, anchor, event);
               }
             }}
           >

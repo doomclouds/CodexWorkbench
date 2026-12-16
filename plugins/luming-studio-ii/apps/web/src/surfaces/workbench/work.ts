@@ -17,7 +17,7 @@ export interface WorkCreators {
 }
 
 export function creationOptions(creators: WorkCreators, folderId?: string) {
-  const kinds = ['board', 'htmlPage', 'workbook', 'document'] as const;
+  const kinds = ['board', 'document', 'workbook', 'htmlPage'] as const;
 
   return kinds.flatMap((kind) => {
     const create = creators[kind];

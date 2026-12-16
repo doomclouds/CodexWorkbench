@@ -5,17 +5,33 @@
   min-inline-size: 0;
   inline-size: 100%;
   min-block-size: var(--studio-ui-control-height, 2.25rem);
-  padding: 0.375rem 0.625rem;
+  padding: 6px var(--studio-ui-space-3, 12px);
   border: 1px solid var(--studio-ui-control-border, var(--studio-ui-border, ButtonBorder));
-  border-radius: var(--studio-ui-control-radius, 0.375rem);
+  border-radius: var(--studio-ui-control-radius, 8px);
   background-color: var(--studio-ui-surface, Canvas);
   color: inherit;
   font: inherit;
+  font-size: var(--studio-ui-text-md, 14px);
+  line-height: 1.5;
+}
+
+.studio-ui-text-field__input::placeholder,
+.studio-ui-text-area::placeholder {
+  color: var(--studio-ui-muted, GrayText);
+  opacity: 1;
+}
+
+:is(.studio-ui-text-field__input, .studio-ui-select, .studio-ui-text-area):hover:not(
+    :disabled,
+    [aria-invalid='true']
+  ) {
+  border-color: var(--studio-ui-muted, GrayText);
 }
 
 .studio-ui-text-field__input:focus-visible,
 .studio-ui-select:focus-visible,
 .studio-ui-text-area:focus-visible {
+  border-color: var(--studio-ui-focus, Highlight);
   outline: 2px solid var(--studio-ui-focus, Highlight);
   outline-offset: 2px;
 }

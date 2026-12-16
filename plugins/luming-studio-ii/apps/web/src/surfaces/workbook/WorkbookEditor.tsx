@@ -15,7 +15,7 @@ import {
   type RefObject,
   type WheelEvent,
 } from 'react';
-import { JapaneseYen, Plus, SquarePen } from 'lucide-react';
+import { Ellipsis, JapaneseYen, Plus, SquarePen } from 'lucide-react';
 import { readNativeCellValue, renameFormulaSheetReferences } from '../../data/workbooks/editor.js';
 import type { WorkbookChart, WorkbookSelectionTarget } from '../../data/workbooks/index.js';
 import { Button, Dialog, Tabs, TextField } from '../../ui/base/index.js';
@@ -57,9 +57,14 @@ interface EditorProps {
   readonly onDismissContext: () => void;
 }
 
-const toolbarItems = [
+const compactToolbarItems = [
   'undo',
   'redo',
+  'filter',
+  'text-wrap',
+  'dataVerification',
+  'search',
+  'studio-more',
   '|',
   'format',
   'studio-renminbi',
@@ -75,15 +80,19 @@ const toolbarItems = [
   'font-color',
   'background',
   'border',
+  '|',
   'horizontal-align',
   'vertical-align',
-  'text-wrap',
-  '|',
   'freeze',
-  'filter',
-  'dataVerification',
-  'search',
 ];
+const frequentFormats = ['bold', 'background', 'horizontal-align'];
+const wideToolbarItems = [
+  'undo',
+  'redo',
+  ...frequentFormats,
+  ...compactToolbarItems.slice(2).filter((name) => !frequentFormats.includes(name)),
+];
+const wideToolbarWidth = 960;
 const cellMenu = [
   'copy',
   'paste',
@@ -98,6 +107,86 @@ const headingMenu = ['copy', 'paste', '|', 'clear', 'set-row-height', 'set-colum
 const filters = ['filter-by-value', 'filter-by-color'];
 const contextMenuKey = 'studio-attach-context';
 const sheetNameLimit = 31;
+
+function FormattingIcon({ expanded }: { readonly expanded: boolean }) {
+  const attach = useCallback(
+    (icon: SVGSVGElement | null) => {
+      const button = icon?.closest<HTMLElement>('[role="button"]');
+      button?.setAttribute('aria-label', '更多');
+      button?.setAttribute('aria-expanded', String(expanded));
+      const search = button?.previousElementSibling;
+      if (search?.matches('[role="button"]:not([aria-label])')) {
+        search.setAttribute('aria-label', '查找和替换');
+        search.setAttribute('title', '查找和替换');
+      }
+    },
+    [expanded],
+  );
+
+  return <Ellipsis ref={attach} size={18} aria-hidden="true" />;
+}
+
+function useFormattingTools(engine: RefObject<HTMLDivElement | null>) {
+  const [expanded, setExpanded] = useState(false);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const container = engine.current;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const reader = new ResizeObserver(() => setWide(container.clientWidth >= wideToolbarWidth));
+    reader.observe(container);
+    return () => reader.disconnect();
+  }, [engine]);
+
+  useEffect(() => {
+    const button = engine.current?.querySelector<HTMLElement>('[data-tips="更多"]');
+    const toolbar = button?.closest('.fortune-toolbar');
+    if (!expanded || !button || !toolbar) {
+      return;
+    }
+
+    const root = button.ownerDocument;
+    function outside(event: Event) {
+      if (event.target instanceof Node && !toolbar?.contains(event.target)) {
+        setExpanded(false);
+      }
+    }
+
+    function escape(event: globalThis.KeyboardEvent) {
+      if (
+        event.key === 'Escape' &&
+        !event.isComposing &&
+        !root.querySelector('.fortune-modal-container')
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        toolbar
+          ?.querySelector<HTMLElement>('.fortune-toolbar-combo-arrow[aria-expanded="true"]')
+          ?.click();
+        setExpanded(false);
+        button?.focus({ preventScroll: true });
+      }
+    }
+
+    root.addEventListener('pointerdown', outside, true);
+    root.addEventListener('focusin', outside, true);
+    root.addEventListener('keydown', escape, true);
+    return () => {
+      root.removeEventListener('pointerdown', outside, true);
+      root.removeEventListener('focusin', outside, true);
+      root.removeEventListener('keydown', escape, true);
+    };
+  }, [engine, expanded]);
+
+  return {
+    expanded,
+    wide,
+    items: wide ? wideToolbarItems : compactToolbarItems,
+    toggle: () => setExpanded((open) => !open),
+  };
+}
 
 function selectionArea(selection: Selection): Area | undefined {
   const r = selection.row[0];
@@ -124,7 +213,7 @@ function contextTargetFromSelection(
 
 function contextMenu(select: EditorProps['onContextSelected'], disabled: boolean) {
   if (!select) {
-    return { cellContextMenu: cellMenu };
+    return { cellContextMenu: cellMenu, customCellContextMenuItems: [] };
   }
 
   return {
@@ -160,23 +249,30 @@ function contextRangeForCell(sheet: Sheet | undefined, { row, column }: Workshee
   };
 }
 
+type ContextRelease = WorksheetPoint & { readonly range: Area };
+
 function ContextTargets({
   ranges,
   geometry,
   locked,
   anchor,
+  release,
 }: {
   readonly ranges: readonly Area[];
   readonly geometry: WorksheetGeometry | undefined;
   readonly locked: boolean;
   readonly anchor?: Ref<HTMLSpanElement> | undefined;
+  readonly release: ContextRelease | undefined;
 }) {
   const locations = ranges.flatMap((range) => {
     const bounds = geometry?.getContextBounds(range);
-    return bounds ? [{ address: selectionAddress(range), bounds }] : [];
+    return bounds ? [{ address: selectionAddress(range), bounds, range }] : [];
   });
   const reference = locations.at(-1);
   const point = reference?.bounds;
+  const origin = release && reference?.range === release.range ? release : undefined;
+  const x = point && point.left + point.width * (origin?.x ?? 0.5);
+  const y = point && point.height * (origin?.y ?? 1);
   return (
     <>
       {locations.map(({ address, bounds }) => (
@@ -192,11 +288,16 @@ function ContextTargets({
           )}
         </div>
       ))}
-      {locked && point && (
+      {locked && point && x !== undefined && y !== undefined && (
         <span
+          key={x + ':' + point.top}
           ref={anchor}
           className="workbook-context-anchor"
-          style={{ left: point.left + point.width - 1, top: point.top }}
+          style={{
+            left: x,
+            top: point.top + Math.max(0, y - 48),
+            height: Math.min(48, y) + Math.min(48, point.height - y),
+          }}
           aria-hidden="true"
         />
       )}
@@ -235,6 +336,39 @@ function editorInput(target: EventTarget): target is HTMLElement {
       '.fortune-fx-input, .luckysheet-rich-text-editor, .fortune-sheet-overlay [contenteditable="true"]',
     )
   );
+}
+
+function handleToolbarTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== 'Tab' || event.nativeEvent.isComposing) {
+    return;
+  }
+
+  const { target, currentTarget, shiftKey } = event;
+  const modified = event.altKey || event.ctrlKey || event.metaKey;
+  if (!(target instanceof HTMLElement) || modified) {
+    return;
+  }
+
+  const more = '.fortune-toolbar > [data-tips="更多"][aria-expanded="false"]';
+  const chart = '.workbook-chart-trigger:enabled';
+  const address = '.workbook-editor__address input';
+  let destination: string;
+  if (target.matches(more) && !shiftKey) {
+    destination = chart;
+  } else if (target.matches(chart)) {
+    destination = shiftKey ? more : address;
+  } else if (target.matches(address)) {
+    destination = shiftKey ? chart : '.fortune-fx-input';
+  } else {
+    return;
+  }
+
+  const next = currentTarget.querySelector<HTMLElement>(destination);
+  if (next) {
+    event.preventDefault();
+    event.stopPropagation();
+    next.focus({ preventScroll: true });
+  }
 }
 
 function handleCellWheel(event: WheelEvent<HTMLDivElement>) {
@@ -313,7 +447,7 @@ function selectionScrollOffset(
 function useContextCellGesture(
   engine: RefObject<HTMLDivElement | null>,
   enabled: boolean,
-  pick: () => void,
+  pick: (event: globalThis.PointerEvent) => void,
 ) {
   const pointer = useRef<number | undefined>(undefined);
   const pickSelection = useEffectEvent(pick);
@@ -329,7 +463,7 @@ function useContextCellGesture(
       if (event.pointerId === pointer.current && view) {
         pointer.current = undefined;
         view.cancelAnimationFrame(frame);
-        frame = view.requestAnimationFrame(() => pickSelection());
+        frame = view.requestAnimationFrame(() => pickSelection(event));
       }
     }
 
@@ -436,6 +570,7 @@ export function WorkbookEditor({
 }: EditorProps) {
   const workbook = useRef<WorkbookInstance>(null);
   const engine = useRef<HTMLDivElement>(null);
+  const tools = useFormattingTools(engine);
   const addressField = useRef<HTMLInputElement>(null);
   const [sheets, setSheets] = useState(initial);
   const [charts, setCharts] = useState(initialCharts);
@@ -481,9 +616,23 @@ export function WorkbookEditor({
     return cell ? [contextRangeForCell(active, cell)] : [];
   }
 
-  function pickSelectedContext() {
+  const [release, setRelease] = useState<ContextRelease>();
+
+  function pickSelectedContext(event?: globalThis.PointerEvent) {
     const target = contextTargetFromSelection(selectedId, workbook.current?.getSelection() ?? []);
     if (target) {
+      const range = target.ranges.at(-1);
+      if (event && range && engine.current) {
+        const bounds = geometry?.getContextBounds(range);
+        const grid = engine.current.getBoundingClientRect();
+        if (bounds?.width && bounds.height) {
+          setRelease({
+            range,
+            x: Math.min(1, Math.max(0, (event.clientX - grid.left - bounds.left) / bounds.width)),
+            y: Math.min(1, Math.max(0, (event.clientY - grid.top - bounds.top) / bounds.height)),
+          });
+        }
+      }
       onContextSelected?.(target);
     }
   }
@@ -748,10 +897,16 @@ export function WorkbookEditor({
 
   const customToolbarItems = [
     {
+      key: 'studio-more',
+      tooltip: '更多',
+      icon: <FormattingIcon expanded={tools.expanded} />,
+      onClick: tools.toggle,
+    },
+    {
       key: 'studio-renminbi',
       tooltip: '人民币金额',
       icon: <JapaneseYen size={15} aria-hidden="true" />,
-      children: '人民币',
+      children: <span className="sr-only">人民币</span>,
       onClick: handleCurrencyFormat,
     },
     {
@@ -782,6 +937,10 @@ export function WorkbookEditor({
       event.preventDefault();
       event.stopPropagation();
       item.onClick();
+    } else if (target.matches('.fortune-toolbar [role="button"]:not([aria-pressed])')) {
+      event.preventDefault();
+      event.stopPropagation();
+      target.click();
     }
   }
 
@@ -843,7 +1002,13 @@ export function WorkbookEditor({
   }
 
   return (
-    <div className="workbook-editor" data-context-selecting={selectingContext || undefined}>
+    <div
+      className="workbook-editor"
+      data-context-selecting={selectingContext || undefined}
+      data-tools-expanded={tools.expanded}
+      data-wide-tools={tools.wide}
+      onKeyDownCapture={handleToolbarTab}
+    >
       <div
         ref={engine}
         className="workbook-editor__engine"
@@ -873,7 +1038,7 @@ export function WorkbookEditor({
           defaultColWidth={worksheetGrid.columnWidth}
           defaultFontSize={11}
           allowEdit={!disabled && !selectingContext}
-          toolbarItems={toolbarItems}
+          toolbarItems={tools.items}
           customToolbarItems={customToolbarItems}
           headerContextMenu={headingMenu}
           {...contextMenu(onContextSelected, cellDraft)}
@@ -919,6 +1084,7 @@ export function WorkbookEditor({
         geometry={geometry}
         locked={locked}
         anchor={contextAnchor}
+        release={release}
       />
       <WorkbookChartLayer
         charts={activeCharts}

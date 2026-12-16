@@ -210,6 +210,7 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
       label="分享"
       placement="bottom"
       align="end"
+      arrow
       initialFocus={() => closeButton.current?.focus()}
       onRequestClose={(reason) => close(reason !== 'outside-press')}
     >

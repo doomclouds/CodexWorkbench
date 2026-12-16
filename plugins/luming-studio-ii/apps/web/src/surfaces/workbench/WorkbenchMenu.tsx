@@ -19,6 +19,7 @@ interface WorkbenchMenuProps {
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly toolbar?: boolean;
+  readonly align?: 'start' | 'end';
 }
 
 type ActionAnchor = { readonly button: HTMLButtonElement; readonly focus: 'first' | 'last' };
@@ -121,7 +122,13 @@ function focusMenu(menu: HTMLDivElement, policy: WorkbenchMenuProps['initialFocu
   ((policy === 'selected' ? selected : undefined) ?? target ?? menu).focus();
 }
 
-function positionMenu(menu: HTMLDivElement, anchor: DOMRect, host: HTMLElement, view: Window) {
+function positionMenu(
+  menu: HTMLDivElement,
+  anchor: DOMRect,
+  host: HTMLElement,
+  view: Window,
+  align: WorkbenchMenuProps['align'],
+) {
   const bounds = host.getBoundingClientRect();
   const left = Math.max(0, bounds.width ? bounds.left : 0);
   const right = Math.min(view.innerWidth, bounds.width ? bounds.right : view.innerWidth);
@@ -131,9 +138,8 @@ function positionMenu(menu: HTMLDivElement, anchor: DOMRect, host: HTMLElement, 
 
   menu.style.maxWidth = maxWidth + 'px';
   menu.style.maxHeight = '';
-  const rect = menu.getBoundingClientRect();
-  const width = Math.min(rect.width, maxWidth);
-  const height = menu.scrollHeight || rect.height;
+  const width = Math.min(menu.offsetWidth, maxWidth);
+  const height = menu.scrollHeight || menu.offsetHeight;
   const below = Math.max(0, bottom - menuInset - anchor.bottom - menuGap);
   const above = Math.max(0, anchor.top - menuGap - top - menuInset);
   const fitsBelow = height <= below || below >= above;
@@ -141,8 +147,11 @@ function positionMenu(menu: HTMLDivElement, anchor: DOMRect, host: HTMLElement, 
     ? anchor.bottom + menuGap
     : anchor.top - menuGap - Math.min(height, above);
 
-  menu.style.left =
-    Math.max(left + menuInset, Math.min(anchor.right - width, right - menuInset - width)) + 'px';
+  const start = align === 'start' ? anchor.left : anchor.right - width;
+  const menuLeft = Math.max(left + menuInset, Math.min(start, right - menuInset - width));
+  const pivot = Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - menuLeft));
+  menu.style.transformOrigin = pivot + 'px ' + (fitsBelow ? 'top' : 'bottom');
+  menu.style.left = menuLeft + 'px';
   menu.style.top = placement + 'px';
   menu.style.maxHeight = (fitsBelow ? below : above) + 'px';
   menu.style.visibility = 'visible';
@@ -181,6 +190,7 @@ export function WorkbenchMenu({
   onClose,
   children,
   toolbar = false,
+  align = 'end',
 }: WorkbenchMenuProps) {
   const host = anchor.closest<HTMLElement>('.studio-workbench') ?? anchor.ownerDocument.body;
   const portalRoot = anchor.closest('dialog[open]') ?? host;
@@ -206,7 +216,7 @@ export function WorkbenchMenu({
         return;
       }
 
-      positionMenu(menu, rect, host, view);
+      positionMenu(menu, rect, host, view, align);
     };
 
     const dismissOutside = (event: Event) => {
@@ -234,7 +244,7 @@ export function WorkbenchMenu({
       }
     };
 
-    positionMenu(menu, anchor.getBoundingClientRect(), host, view);
+    positionMenu(menu, anchor.getBoundingClientRect(), host, view, align);
     if (initialFocus === 'trigger') {
       anchor.addEventListener('keydown', handleTriggerKeys);
     } else {
@@ -252,7 +262,7 @@ export function WorkbenchMenu({
       doc.removeEventListener('scroll', reposition, true);
       view.removeEventListener('resize', reposition);
     };
-  }, [anchor, host, initialFocus]);
+  }, [align, anchor, host, initialFocus]);
 
   function handleKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {

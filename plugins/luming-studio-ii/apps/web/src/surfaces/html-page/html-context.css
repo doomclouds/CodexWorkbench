@@ -10,6 +10,10 @@
   touch-action: none;
   user-select: none;
 }
+.html-context-overlay:focus-visible {
+  outline: 2px solid var(--studio-ui-focus);
+  outline-offset: -2px;
+}
 .html-context-target {
   position: absolute;
   box-sizing: border-box;
@@ -20,15 +24,14 @@
   box-shadow: var(--studio-pick-ring);
   pointer-events: none;
 }
-.html-context-hint,
-.html-context-help {
+.html-context-hint {
   position: fixed;
   z-index: 2;
   pointer-events: none;
   border-radius: var(--studio-ui-control-radius);
   color: var(--studio-pick-label-ink);
   background: var(--studio-pick-label-bg);
-  padding: 0.4rem 0.65rem;
+  padding: var(--studio-ui-space-2) var(--studio-ui-space-3);
   max-width: min(240px, 90vw);
   box-sizing: border-box;
   font-size: var(--studio-ui-text-sm);
@@ -36,22 +39,18 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.html-context-help {
-  bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 90vw;
-}
 
 .html-context-point {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
   inline-size: 1px;
-  block-size: 1px;
+  min-block-size: 1px;
   pointer-events: none;
 }
 
 .studio-ui-anchored-popover:has(> .html-context-request) {
   z-index: 65;
+}
+
+.studio-ui-anchored-popover > .html-context-request {
+  max-inline-size: calc(100vw - 2 * var(--studio-ui-space-2));
 }

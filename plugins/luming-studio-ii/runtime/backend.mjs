@@ -15039,22 +15039,36 @@ function catalogTagFilter({
   }
   return { ids: [...new Set(ids)].sort(), match };
 }
+function catalogFolderFilter({ folderId, includeDescendants }) {
+  if (folderId !== void 0) {
+    return {
+      folderId: requireFolderId(folderId),
+      ...includeDescendants && { includeDescendants: true }
+    };
+  }
+  if (includeDescendants) {
+    throw new CatalogQueryError("Selecting descendants requires a folder.");
+  }
+  return void 0;
+}
 function catalogWorkFilters(request) {
   const { projectId, unassignedOnly } = request;
   if (projectId !== void 0 && (!projectId.trim() || unassignedOnly)) {
     throw new CatalogQueryError("The catalog project filter is invalid.");
   }
   const tags = catalogTagFilter(request);
+  const folder = catalogFolderFilter(request);
   const kinds2 = [...new Set(request.kinds)].sort();
   const includeWorkbooks = request.includeWorkbooks || kinds2.includes("workbook");
   const includeDocuments = request.includeDocuments || kinds2.includes("document");
   const includeExtraKinds = includeWorkbooks || includeDocuments;
-  const hasWorkFilters = tags || kinds2.length || includeExtraKinds;
+  const hasWorkFilters = folder || tags || kinds2.length || includeExtraKinds;
   if (!projectId && !unassignedOnly && !hasWorkFilters) {
     return void 0;
   }
   return {
     ...projectId && { projectId },
+    ...folder,
     ...unassignedOnly && { unassignedOnly: true },
     ...tags && { tagFilter: tags },
     ...kinds2.length && { kinds: kinds2 },
@@ -15064,6 +15078,8 @@ function catalogWorkFilters(request) {
 }
 function compatibleWorkFilterKey({
   projectId,
+  folderId,
+  includeDescendants,
   unassignedOnly,
   tagFilter,
   kinds: kinds2,
@@ -15073,6 +15089,8 @@ function compatibleWorkFilterKey({
   const filter = tagFilter && "match" in tagFilter && tagFilter.match === "any" ? { purposeIds: tagFilter.ids } : { tagFilter };
   return JSON.stringify({
     projectId,
+    folderId,
+    includeDescendants,
     unassignedOnly,
     ...filter,
     kinds: kinds2,
@@ -27259,6 +27277,8 @@ function createCatalogRoutes(application, changes, readPreviews) {
         ...listOptions(request),
         trashed: request.trashed,
         projectId: request.projectId,
+        folderId: request.folderId,
+        includeDescendants: request.includeDescendants,
         unassignedOnly: request.unassignedOnly,
         kinds: request.kinds.map(catalogWorkKind),
         includeWorkbooks: request.includeWorkbooks,
@@ -40950,6 +40970,13 @@ function selectedWorkKinds(allWorks, scope2) {
   return selected;
 }
 var caselessTitleQuery = /^[\p{Unified_Ideograph}0-9 ._-]+$/u;
+var directFolder = "SELECT folder_id FROM catalog_active_folders WHERE actor_id=$actor AND folder_id=?";
+var folderSubtree = `WITH RECURSIVE subtree(folder_id) AS (
+  ${directFolder}
+  UNION ALL
+  SELECT f.folder_id FROM catalog_active_folders AS f
+  JOIN subtree ON f.parent_folder_id=subtree.folder_id WHERE f.actor_id=$actor
+) SELECT folder_id FROM subtree`;
 function catalogFilter(lookup, allWorks, ordering, columns4) {
   const { query, pinnedOnly, after } = lookup;
   const scope2 = allWorks ? lookup.workFilters : void 0;
@@ -40970,6 +40997,10 @@ function catalogFilter(lookup, allWorks, ordering, columns4) {
   }
   if (scope2?.unassignedOnly) {
     filters.push("places.project_id IS NULL");
+  }
+  if (scope2?.folderId) {
+    filters.push(`page_folder_id IN (${scope2.includeDescendants ? folderSubtree : directFolder})`);
+    values.push(scope2.folderId);
   }
   const tagCondition = workTagCondition(scope2?.tagFilter);
   if (tagCondition) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { WorkNoteHint } from '../../ui/base/index.js';
 import type {
   LocatedHtmlTarget,
   PreviewArea as Area,
@@ -6,10 +7,13 @@ import type {
 } from './HtmlPagePreview.js';
 
 type LocatedSelection = Awaited<ReturnType<typeof locateHtmlTargets>>;
+
+const pickHint = '点击或拖动选择网页内容，按 Esc 退出。';
+
 export type LocateTargets = (area: Area) => Promise<LocatedSelection>;
 export interface Selection extends LocatedSelection {
   area: Area;
-  side: 'left' | 'right';
+  release: Pick<Area, 'x' | 'y'>;
 }
 
 function point(e: PointerEvent<HTMLDivElement>): Area {
@@ -56,7 +60,7 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [hover, setHover] = useState<{ target: LocatedHtmlTarget; x: number; y: number }>();
   const [drag, setDrag] = useState<Area>();
-  const [message, setMessage] = useState('点击或拖动框选 · Esc 取消');
+  const [message, setMessage] = useState(pickHint);
   useEffect(
     () => () => {
       clearTimeout(timeout.current);
@@ -101,7 +105,7 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
     }, 65);
   }
 
-  function choose(area: Area, x: number) {
+  function choose(area: Area, release: Selection['release']) {
     clearHover();
     const id = request.current;
     setMessage('正在定位…');
@@ -116,9 +120,9 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
         setSelection({
           area: chosen,
           ...located,
-          side: x < 0 ? 'right' : 'left',
+          release,
         });
-        setMessage('点击或拖动框选 · Esc 取消');
+        setMessage(pickHint);
         setDrag(undefined);
       })
       .catch((e: unknown) => {
@@ -137,12 +141,8 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
     const here = point(event);
     const area = between(start.current, here);
     const rect = event.currentTarget.getBoundingClientRect();
-    const stage = event.currentTarget.closest('.html-stage')?.getBoundingClientRect() ?? rect;
     start.current = null;
-    choose(
-      area.width * rect.width >= 4 && area.height * rect.height >= 4 ? area : here,
-      event.clientX - stage.left - stage.width / 2,
-    );
+    choose(area.width * rect.width >= 4 && area.height * rect.height >= 4 ? area : here, here);
   }
 
   const overlay = (
@@ -176,12 +176,25 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
         }
       }}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) {
+          return;
+        }
+
         if (event.key === 'Escape' && !selection) {
           onClose();
         }
         if (event.key === 'Enter' && !selection) {
           event.preventDefault();
-          choose({ x: 0, y: 0, width: 1, height: 1 }, 0);
+          const rect = event.currentTarget.getBoundingClientRect();
+          const stage = event.currentTarget.closest('.html-stage')?.getBoundingClientRect() ?? rect;
+          const center = Math.max(rect.left, stage.left) + Math.min(rect.right, stage.right);
+          choose(
+            { x: 0, y: 0, width: 1, height: 1 },
+            {
+              x: rect.width ? (center / 2 - rect.left) / rect.width : 0.5,
+              y: 0.5,
+            },
+          );
         }
       }}
     >
@@ -203,11 +216,7 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
           </span>
         </>
       )}
-      {!selection && !hover && (
-        <span className="html-context-help" role="status">
-          {message}
-        </span>
-      )}
+      {!selection && <WorkNoteHint>{message}</WorkNoteHint>}
     </div>
   );
 

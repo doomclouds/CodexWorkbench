@@ -69,6 +69,7 @@ export type { WorkExportProps } from './WorkExport/WorkExport.js';
 export { WorkHistory } from './WorkHistory/WorkHistory.js';
 export type { WorkHistoryProps } from './WorkHistory/WorkHistory.js';
 export type { WorkHeaderProps } from './WorkHeader/WorkHeader.js';
+export { WorkNoteHint, type WorkNoteHintProps } from './WorkNoteHint/WorkNoteHint.js';
 export { WorkNoteTools } from './WorkNoteTools/WorkNoteTools.js';
 export type { WorkNoteToolsProps } from './WorkNoteTools/WorkNoteTools.js';
 export { NoteMessageHeader } from './NoteMessageHeader/NoteMessageHeader.js';

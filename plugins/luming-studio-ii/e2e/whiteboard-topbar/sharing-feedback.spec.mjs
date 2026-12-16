@@ -156,6 +156,45 @@ async function chooseMemberRole(page, studio, name, role) {
   await expect(control).toContainText(role);
 }
 
+test("[TOPBAR-SHARE-07] 窄短窗分享气泡锚定按钮，切换分享与导出只滚动内容", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await openBoard(page, studio, "分享浮层边界");
+  const trigger = button(page, "分享");
+  const panel = page.getByRole("dialog", { name: "分享", exact: true });
+  for (const size of [
+    { width: 614, height: 480 },
+    { width: 320, height: 345 },
+  ]) {
+    await page.setViewportSize(size);
+    await openShare(page);
+    await expect(panel).toHaveAttribute("data-arrow", "true");
+    await expect(panel).toHaveAttribute("data-placement", "bottom");
+    await expect(panel).toHaveCSS("overflow-y", "visible");
+    const body = panel.getByRole("tabpanel", { name: "分享", exact: true });
+    await expect(body).toHaveCSS("overflow-y", "auto");
+    const tab = panel.getByRole("tab", { name: "导出", exact: true });
+    const before = await tab.boundingBox();
+    await button(panel, "复制仅查看链接").scrollIntoViewIfNeeded();
+    expect(await tab.boundingBox()).toEqual(before);
+    const frame = await panel.boundingBox();
+    const buttonBox = await trigger.boundingBox();
+    const content = await body.boundingBox();
+    expect(frame.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height + 8);
+    expect(frame.x + frame.width).toBeLessThanOrEqual(size.width - 8);
+    expect(frame.y + frame.height).toBeLessThanOrEqual(size.height - 8);
+    expect(content.x + content.width).toBeLessThanOrEqual(frame.x + frame.width - 8);
+    expect(content.y + content.height).toBeLessThanOrEqual(frame.y + frame.height - 12);
+    await screenshot(page, testInfo, "sharing-scroll-" + size.width);
+    await tab.click();
+    await expect(panel.getByRole("tabpanel", { name: "导出", exact: true })).toBeVisible();
+    await screenshot(page, testInfo, "sharing-export-" + size.width);
+    await closeShare(page);
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("[TOPBAR-SHARE-01] 顶部分享生成三种本机邀请，来宾各自执行权限内操作", async ({
   page,
   browser,
@@ -295,12 +334,36 @@ test("[TOPBAR-NOTE-01] 切换备注模式，从对象创建讨论并用顶部列
 }, testInfo) => {
   await openBoard(page, studio, "白板顶部备注与定位");
   const toggle = button(page, "备注");
+  const canvas = page.getByRole("region", { name: "白板顶部备注与定位", exact: true });
+  const hint = page.getByRole("status").filter({ hasText: /点击或拖动选择白板区域.*按 Esc 退出/u });
+  await expect(toggle).toHaveAttribute("title", "添加备注");
+  await expect(hint).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("title", "退出备注模式");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  expect((await hint.boundingBox()).y).toBeGreaterThan(page.viewportSize().height * 0.8);
+  await screenshot(page, testInfo, "whiteboard-note-hint");
   await page.keyboard.press("Escape");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toHaveAttribute("title", "添加备注");
+  await expect(hint).toBeHidden();
+  await expect(canvas).toBeFocused();
+  await toggle.click();
+  await page.getByText(object.label, { exact: true }).click();
+  await expect(noteEditor(page)).toBeFocused();
+  await closeNoteDraft(page);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(hint).toBeHidden();
+  await expect(canvas).toBeFocused();
   const text = "这段发布范围还需复核";
-  await postBoardNote(page, studio, text, true);
+  await openNoteMode(page);
+  await page.getByText(object.label, { exact: true }).click();
+  await expect(noteEditor(page)).toBeFocused();
+  await expect(hint).toBeHidden();
+  await screenshot(page, testInfo, "whiteboard-note-composer");
+  await saveBoardNote(page, text);
+  await expect(notePin(page, text)).toBeVisible();
 
   await openNoteList(page);
   await threadText(page, text).click();
@@ -574,6 +637,14 @@ test("[TOPBAR-NOTE-03] 备注移出画布顶边时顶栏仍可操作", async ({ 
   await screenshot(page, testInfo, "note-with-anchor-above-canvas");
   await openNoteList(page);
   await expect(threadText(page, text)).toBeVisible();
+  const viewport = page.viewportSize();
+  expect(await noteList(page).boundingBox()).toEqual({
+    x: viewport.width - 8 - 340,
+    y: 64,
+    width: 340,
+    height: viewport.height - 64 - 80,
+  });
+  await screenshot(page, testInfo, "note-docked-above-zoom");
   await button(page, "备注列表").click();
   await expect(noteList(page)).toBeHidden();
   await drag(upper, lower);
@@ -699,7 +770,88 @@ async function checkNoteDraft(page, target) {
 async function closeNoteDraft(page) {
   await noteEditor(page).press("Escape");
   await expect(noteEditor(page)).toHaveCount(0);
+  await expect(button(page, "备注")).toHaveAttribute("aria-pressed", "false");
 }
+
+test("[TOPBAR-NOTE-11] 新备注贴近点击位置，在画布右下角向上翻转", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await openBoard(page, studio, "新备注定位");
+  const { bounds } = await readCanvas(page, studio);
+  const right = bounds.x + bounds.width;
+  const bottom = bounds.y + bounds.height;
+  for (const edge of [false, true]) {
+    const x = right - (edge ? 64 : 400);
+    const y = edge ? bottom - 68 : bounds.y + 200;
+    await openNoteMode(page);
+    await page.mouse.click(x, y);
+    await checkNoteDraft(page, "画板位置");
+    await expect(page.getByRole("group", { name: "备注选区", exact: true })).toHaveCount(0);
+    const draft = await noteDraft(page).boundingBox();
+    expect(draft.x).toBeLessThan(x);
+    expect(draft.x + draft.width).toBeGreaterThan(x);
+    expect(draft.x + draft.width).toBeLessThanOrEqual(right - 8);
+    expect(draft.height).toBeLessThan(116);
+    if (edge) {
+      const gap = y - (draft.y + draft.height);
+      expect(gap).toBeGreaterThanOrEqual(28);
+      expect(gap).toBeLessThanOrEqual(44);
+    } else {
+      expect(draft.y - y).toBeCloseTo(10, 0);
+    }
+    await screenshot(page, testInfo, edge ? "draft-flipped" : "draft-at-click");
+    await closeNoteDraft(page);
+  }
+});
+
+test("[TOPBAR-NOTE-12] 拖选松手后保留范围和命中数，取消时清除", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await openBoard(page, studio, "拖选备注范围");
+  await openNoteMode(page);
+  const { objects } = await readCanvas(page, studio);
+  const { box } = objects.find(({ id }) => id === object.id);
+  const x = Math.floor(box.x) - 20;
+  const y = Math.floor(box.y) - 20;
+  const width = Math.ceil(box.width) + 40;
+  const height = Math.ceil(box.height) + 40;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + width, y + height, { steps: 12 });
+  await screenshot(page, testInfo, "note-range-drag");
+  await page.mouse.up();
+  await checkNoteDraft(page, "画板范围");
+  const range = page.getByRole("group", { name: "备注选区", exact: true });
+  await expect(range).toHaveText("1 个对象");
+  await expect(range).toHaveCSS("pointer-events", "none");
+  await noteEditor(page).fill("核对选区里的流程");
+  expect(await range.boundingBox()).toEqual({ x, y, width, height });
+  await screenshot(page, testInfo, "note-range-edit");
+  const position = await noteDraft(page).boundingBox();
+  await closeNoteDraft(page);
+  const toggle = button(page, "备注");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(range).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /按 Esc 退出/u })).toBeHidden();
+  await expect(page.getByRole("region", { name: "拖选备注范围", exact: true })).toBeFocused();
+  await screenshot(page, testInfo, "note-range-escape");
+  await toggle.click();
+  await expect(noteEditor(page)).toBeFocused();
+  await expect(noteEditor(page)).toHaveValue("核对选区里的流程");
+  expect(await range.boundingBox()).toEqual({ x, y, width, height });
+  expect(await noteDraft(page).boundingBox()).toEqual(position);
+  await screenshot(page, testInfo, "note-range-reopen");
+  await button(noteDraft(page), "取消").click();
+  await expect(range).toHaveCount(0);
+  await expect(noteEditor(page)).toHaveCount(0);
+  await screenshot(page, testInfo, "note-range-cancelled");
+  await page.keyboard.press("Escape");
+  await openNoteMode(page);
+  await expect(noteEditor(page)).toHaveCount(0);
+  await expect(range).toHaveCount(0);
+});
 
 test("[TOPBAR-NOTE-04] 文档优先精确引用，标题和留白可回退到对象备注", async ({
   page,
@@ -991,7 +1143,6 @@ test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢
   await clickNativeNotePoint(page, studio, "note-video", 0.055, 0.92);
   await checkNoteDraft(page, "视频 · 播放样例");
   await closeNoteDraft(page);
-  await page.getByRole("button", { name: "备注", exact: true, pressed: true }).click();
 
   await expect.poll(() => mediaDisplaySize(canvas)).toMatchObject(nativeVideo);
   await clickNativeNotePoint(page, studio, "note-video", 0.5, 0.5);

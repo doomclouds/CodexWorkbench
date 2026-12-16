@@ -14,19 +14,20 @@
 
 .studio-ui-tabs__tab {
   flex: 0 0 auto;
-  min-block-size: var(--studio-ui-control-height, 2.25rem);
-  padding: 0.375rem 0.625rem;
-  border: 1px solid transparent;
-  border-radius: var(--studio-ui-control-radius, 0.375rem);
+  min-block-size: var(--studio-ui-space-8, 32px);
+  padding: 4px var(--studio-ui-space-3, 12px);
+  border: 0;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background-color: transparent;
-  color: inherit;
+  color: var(--studio-ui-muted, GrayText);
   font: inherit;
+  font-size: var(--studio-ui-text-md, 14px);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .studio-ui-tabs__tab[aria-selected='true'] {
-  border-color: var(--studio-ui-accent, ButtonBorder);
   color: var(--studio-ui-selected-text, CanvasText);
   background-color: var(--studio-ui-selected, ButtonFace);
   font-weight: 600;
@@ -34,6 +35,7 @@
 
 .studio-ui-tabs__tab:disabled {
   color: var(--studio-ui-muted, GrayText);
+  opacity: 0.6;
   cursor: default;
 }
 
@@ -49,5 +51,6 @@
 }
 
 .studio-ui-tabs__tab:hover:not(:disabled, [aria-selected='true']) {
+  color: var(--studio-ui-text, CanvasText);
   background-color: var(--studio-ui-hover, ButtonFace);
 }

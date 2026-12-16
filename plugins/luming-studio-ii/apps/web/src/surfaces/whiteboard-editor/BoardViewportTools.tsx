@@ -1,7 +1,6 @@
-import { ChevronDown, Maximize, Minus, Plus, Redo2, RotateCcw } from 'lucide-react';
-import { useRef, useState, type ReactNode, useSyncExternalStore } from 'react';
+import { ChevronDown, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AnchoredPopover } from '../../ui/base/index.js';
-import { BoardTimer } from './BoardTimer.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
 import './board-viewport-tools.css';
 
@@ -24,8 +23,6 @@ interface BoardViewportToolsProps {
   readonly singleKeys: boolean;
   readonly onSingleKeysChange: (enabled: boolean) => void;
   readonly history?: ViewportHistory;
-  readonly timerEditable?: boolean;
-  readonly timer?: ReactNode;
 }
 
 type ViewSettingsProps = Pick<
@@ -36,30 +33,51 @@ type ViewSettingsProps = Pick<
 const zoomStep = 1.2;
 const zoomPresets = [25, 50, 75, 100, 150, 200];
 
-function HistoryButtons({ history }: { readonly history?: ViewportHistory }) {
+type HistoryProps = Pick<BoardViewportToolsProps, 'history'>;
+
+function HistoryButtons({ history, menu }: HistoryProps & { readonly menu?: boolean }) {
   return (
     <>
       <button
         type="button"
-        role="menuitem"
+        role={menu ? 'menuitem' : undefined}
         aria-label="撤销"
+        title="撤销（Ctrl/⌘ Z）"
         disabled={!history?.canUndo}
         onClick={() => history?.onChange('undo')}
       >
-        <RotateCcw size={15} />
-        撤销<span>⌘/Ctrl Z</span>
+        <Undo2 size={menu ? 18 : 20} />
+        {menu && (
+          <>
+            撤销<span>⌘/Ctrl Z</span>
+          </>
+        )}
       </button>
       <button
         type="button"
-        role="menuitem"
+        role={menu ? 'menuitem' : undefined}
         aria-label="重做"
+        title="重做"
         disabled={!history?.canRedo}
         onClick={() => history?.onChange('redo')}
       >
-        <Redo2 size={15} />
-        重做
+        <Redo2 size={menu ? 18 : 20} />
+        {menu && '重做'}
       </button>
     </>
+  );
+}
+
+export function BoardHistoryTools({ history }: HistoryProps) {
+  return (
+    <div
+      className="whiteboard-editor__history-tools"
+      data-canvas-toolbar-obstacle=""
+      role="group"
+      aria-label="撤销与重做"
+    >
+      <HistoryButtons history={history} />
+    </div>
   );
 }
 
@@ -104,13 +122,24 @@ export function BoardViewportTools({
   onFit,
   hasSelection,
   history,
-  timerEditable = true,
-  timer,
   ...settings
 }: BoardViewportToolsProps) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+
+  function handleToggleViews(event: MouseEvent<HTMLButtonElement>) {
+    trigger.current = event.currentTarget;
+    setOpen((value) => !value);
+  }
+
+  function zoomOut() {
+    onZoom(viewportFeed.read().zoom / zoomStep);
+  }
+
+  function zoomIn() {
+    onZoom(viewportFeed.read().zoom * zoomStep);
+  }
 
   function closeAndFocus() {
     setOpen(false);
@@ -129,25 +158,43 @@ export function BoardViewportTools({
 
   return (
     <div className="whiteboard-viewport-tools" data-canvas-toolbar-obstacle="">
-      {timer ?? <BoardTimer canEdit={timerEditable} />}
-      <span className="whiteboard-viewport-tools__divider" aria-hidden="true" />
-      <div ref={setAnchor} className="whiteboard-viewport-tools__zoom">
+      <div
+        ref={setAnchor}
+        className="whiteboard-viewport-tools__zoom"
+        data-canvas-toolbar-layers=""
+      >
+        <button type="button" aria-label="缩小白板" title="缩小" onClick={zoomOut}>
+          <Minus size={20} />
+        </button>
         <button
-          ref={trigger}
           className="whiteboard-viewport-tools__zoom-value"
           type="button"
           aria-label="缩放菜单"
+          aria-haspopup="menu"
           aria-expanded={open}
           title="缩放与视图"
-          onClick={() => setOpen((value) => !value)}
+          onClick={handleToggleViews}
         >
           <ZoomReadout feed={viewportFeed} />
-          <ChevronDown size={14} />
+        </button>
+        <button type="button" aria-label="放大白板" title="放大" onClick={zoomIn}>
+          <Plus size={20} />
+        </button>
+        <button
+          type="button"
+          className="whiteboard-viewport-tools__views"
+          aria-label="视图菜单"
+          title="缩放与视图"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={handleToggleViews}
+        >
+          <ChevronDown size={20} />
         </button>
         <AnchoredPopover
           open={open}
           anchor={anchor}
-          placement="bottom"
+          placement="top"
           align="end"
           onRequestClose={(reason) => {
             if (reason === 'escape') {
@@ -160,21 +207,13 @@ export function BoardViewportTools({
         >
           <div className="whiteboard-viewport-tools__menu" role="menu" aria-label="缩放与视图">
             <div className="whiteboard-viewport-tools__steps">
-              <button
-                type="button"
-                aria-label="缩小"
-                onClick={() => onZoom(viewportFeed.read().zoom / zoomStep)}
-              >
+              <button type="button" aria-label="缩小" onClick={zoomOut}>
                 <Minus size={16} />
               </button>
               <span>
                 <ZoomReadout feed={viewportFeed} />
               </span>
-              <button
-                type="button"
-                aria-label="放大"
-                onClick={() => onZoom(viewportFeed.read().zoom * zoomStep)}
-              >
+              <button type="button" aria-label="放大" onClick={zoomIn}>
                 <Plus size={16} />
               </button>
             </div>
@@ -197,7 +236,7 @@ export function BoardViewportTools({
               适应选区
             </button>
             <hr />
-            <HistoryButtons history={history} />
+            <HistoryButtons menu history={history} />
             <ViewSettings {...settings} />
           </div>
         </AnchoredPopover>

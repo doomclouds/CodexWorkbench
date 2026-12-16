@@ -251,6 +251,21 @@ describe('Canvas selection chrome', () => {
     }
   });
 
+  it('uses the remaining space between the floating header and handles in a short canvas', () => {
+    canvasBounds = new DOMRect(0, 0, 420, 345);
+    controlBounds = new DOMRect(8, 8, 404, 40);
+    handleBounds = new DOMRect(80, 92, 245, 144);
+    dockBounds = new DOMRect(8, 233, 404, 104);
+    toolbarWidth = 320;
+    renderCanvas({ selectionActions: <button>编辑 SVG 源码</button> });
+    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
+
+    expect(toolbar?.style.visibility).toBe('visible');
+    const top = Number.parseFloat(toolbar?.style.top ?? '');
+    expect(top).toBeGreaterThanOrEqual(controlBounds.bottom);
+    expect(top + 42).toBeLessThanOrEqual(handleBounds.top);
+  });
+
   it('keeps neighboring section titles and the selected object handles clear', () => {
     handleBounds = new DOMRect(80, 100, 10, 26);
     titleBounds = new DOMRect(100, 42, 90, 33);

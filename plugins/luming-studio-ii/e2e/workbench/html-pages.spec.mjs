@@ -17,6 +17,7 @@ const source = `<!doctype html>
   body { margin: 0; padding: 24px; color: #213655; background: #eef3fc; font: 18px system-ui; }
   main { padding: 24px; background: white; border-top: 8px solid #2863ac; }
   input, button { font: inherit; padding: 8px; max-width: 90%; }
+  #add { display: block; margin-inline: auto; }
   #phone { display: none; }
   @media (width: 390px) { #phone { display: block; } }
   #desktop { display: none; }
@@ -49,14 +50,62 @@ function heading(scope, name) {
   return scope.getByRole("heading", { name, exact: true });
 }
 
+function pageName(page) {
+  return page.getByRole("textbox", { name: "HTML 页面名称", exact: true });
+}
+
+async function expectHtmlHeader(page, narrow) {
+  const title = pageName(page);
+  const tools = page.getByRole("toolbar", { name: "HTML 页面工具", exact: true });
+  const back = button(page, "返回工作台");
+  const actions = ["版本历史", "备注", "分享"].map((label) => button(page, label));
+  const sizes = ["预览尺寸", "缩小网页", "重置预览缩放", "放大网页"].map((label) =>
+    button(tools, label),
+  );
+  await expect(button(page, "页面信息")).toHaveCount(0);
+  await expect(title).toBeEditable();
+  const select = button(page, "备注");
+  await select.click();
+  const surface = selectionLayer(page);
+  await expect(surface).toBeInViewport({ ratio: 1 });
+  const area = await surface.boundingBox();
+  await surface.press("Escape");
+  await expect(surface).toHaveCount(0);
+  await expect(select).toBeFocused();
+  expect(area.x).toBe(0);
+  expect(area.width).toBe(page.viewportSize().width);
+  expect(area.height + area.y).toBe(page.viewportSize().height);
+  if (narrow) {
+    expect(area.y).toBeGreaterThanOrEqual(80);
+    expect(area.y).toBeLessThanOrEqual(96);
+  } else {
+    expect(area.y).toBe(48);
+    await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeVisible();
+  }
+
+  const rows = narrow ? [[back, title, ...actions], sizes] : [[back, title, ...sizes, ...actions]];
+  let previousBottom = 0;
+  for (const row of rows) {
+    let right = 0;
+    const boxes = [];
+    for (const control of row) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = await control.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(right);
+      expect(box.y).toBeGreaterThanOrEqual(previousBottom);
+      expect(box.y + box.height).toBeLessThanOrEqual(area.y);
+      right = box.x + box.width;
+      boxes.push(box);
+    }
+    const centers = boxes.map((box) => box.y + box.height / 2);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
+    previousBottom = Math.max(...boxes.map((box) => box.y + box.height));
+  }
+}
+
 async function runMenuAction(page, label, action) {
   await button(page, label).click();
   await page.getByRole("menuitem", { name: action, exact: true }).click();
-}
-
-async function chooseScope(page, name) {
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
 function openFolder(scope, name) {
@@ -89,7 +138,8 @@ async function newPageAddress(page) {
   await expect(heading(page, untitledPage)).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBeTruthy();
   await expect(button(page, "编辑源码")).toHaveCount(0);
-  await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+  await expect(button(page, "版本历史")).toHaveAccessibleDescription("当前版本 r0");
+  await expect(page.getByText("r0", { exact: true })).toHaveCount(0);
 
   return page.url();
 }
@@ -124,6 +174,7 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
   const url = page.url();
 
   await test.step("浏览器界面提供隔离查看和页面内部交互", async () => {
+    await expectHtmlHeader(page, false);
     await expect(button(page, "编辑源码")).toHaveCount(0);
     await expect(button(page, "版本历史")).toBeVisible();
     await expect(button(page, "导入 HTML")).toHaveCount(0);
@@ -134,6 +185,20 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
 
   const frame = htmlPageFrame(page);
   const name = frame.getByRole("textbox", { name: "姓名" });
+  await test.step("直接编辑顶栏标题，回车保存和失焦保存均不重启网页", async () => {
+    const title = pageName(page);
+    await title.fill("计数器预览");
+    await expect(page.getByRole("status").filter({ hasText: "未保存" })).toBeVisible();
+    await title.press("Enter");
+    await expect(heading(page, "计数器预览")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeVisible();
+    await title.fill(workTitle);
+    await title.press("Tab");
+    await expect(button(page, "预览尺寸")).toBeFocused();
+    await expect(heading(page, workTitle)).toBeVisible();
+    await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(url);
+  });
   await test.step("切换实际视口，保留姓名和计数", async () => {
     await name.fill("测试访客");
     for (const [size, layout] of [
@@ -151,6 +216,14 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
       );
     }
     await expect(button(page, "演示")).toHaveCount(0);
+    const percent = button(page, "重置预览缩放");
+    await button(page, "放大网页").click();
+    await expect(percent).toHaveText("110%");
+    await button(page, "缩小网页").click();
+    await expect(percent).toHaveText("100%");
+    await percent.click();
+    await expect(name).toHaveValue("测试访客");
+    await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
     await expect(button(page, "更多操作")).toHaveCount(0);
     await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
   });
@@ -159,11 +232,13 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
   await test.step("保存后旧版继续运行，点查看新版才重置", async () => {
     await studio.saveHtmlPage(work, source.replace("发布计数器", updatedTitle));
     await expect(button(page, "查看新版")).toBeVisible();
+    await expect(page.getByText("有新版本 · 切换将重新运行")).toBeVisible();
     await expect(name).toHaveValue("测试访客");
     await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
     await screenshot(page, testInfo, "html-revision-pending");
     await button(page, "查看新版").click();
-    await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+    await expect(button(page, "版本历史")).toHaveAccessibleDescription("当前版本 r1");
+    await expect(page.getByText("r1", { exact: true })).toHaveCount(0);
     await expect(name).toHaveValue("");
     await expectSavedPage(page, updatedTitle);
     await expect(heading(htmlPageFrame(page), "发布计数器")).toHaveCount(0);
@@ -175,9 +250,11 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
     await button(page, "版本历史").click();
     const panel = page.getByRole("dialog", { name: "版本历史面板" });
     await expect(heading(panel, "版本历史")).toBeVisible();
+    await expect(panel.getByText("正在查看 r1", { exact: true })).toBeVisible();
     await expect(panel).toHaveCSS("content", '""', { pseudo: "before" });
     await button(frame, "增加次数").click();
     await expect(panel).toBeHidden();
+    await expect(frame.getByText("次数：2", { exact: true })).toBeVisible();
     await button(page, "版本历史").click();
     await button(panel, "关闭版本历史").click();
     await expect(button(page, "版本历史")).toBeFocused();
@@ -186,6 +263,7 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换�
     await screenshot(page, testInfo, "html-history-panel");
     await button(panel, "预览版本").click();
     await expect(button(panel, "返回当前版本").first()).toBeVisible();
+    await expect(pageName(page)).toHaveJSProperty("readOnly", true);
     await expect(heading(htmlPageFrame(page), "发布计数器")).toBeVisible();
     await screenshot(page, testInfo, "html-readonly-history");
     await page.keyboard.press("Escape");
@@ -239,7 +317,8 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
     await expect(pageCard(page, untitledPage)).toBeVisible();
     await expect(button(page, "打开白板：未命名白板")).toBeVisible();
     await screenshot(page, testInfo, "html-page-created-in-folder");
-    await openFolder(page, library).click();
+    await button(page, "查看未归入项目").click();
+    await expect(button(page, "查看未归入项目")).toHaveAttribute("aria-current", "page");
     await expect(pageCard(page, untitledPage)).toHaveCount(0);
   });
 
@@ -267,14 +346,14 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
     await button(page, "返回工作台").click();
     await pageCard(page, folderPageTitle).hover();
     await runMenuAction(page, "管理作品：" + folderPageTitle, "固定");
-    await chooseScope(page, "已固定");
+    await button(page, "查看已固定").click();
     await expect(pageCard(page, folderPageTitle)).toBeVisible();
     await expect(button(page, "打开白板：未命名白板")).toHaveCount(0);
 
     await pageCard(page, folderPageTitle).hover();
     await runMenuAction(page, "管理作品：" + folderPageTitle, "移入回收站");
     await expect(pageCard(page, folderPageTitle)).toHaveCount(0);
-    await chooseScope(page, "回收站");
+    await button(page, "打开回收站").click();
     await expect(heading(page, "回收站")).toBeVisible();
     const restore = button(page, "恢复作品：" + folderPageTitle);
     await expect(restore).toBeEnabled();
@@ -283,7 +362,7 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
     await expect(restore).toHaveCount(0);
 
     await button(page, studio.workbenchBackLabel).click();
-    await chooseScope(page, "已固定");
+    await button(page, "查看已固定").click();
     await pageCard(page, folderPageTitle).click();
     await expect(page).toHaveURL(url);
     await expect(heading(htmlPageFrame(page), "发布检查清单")).toBeVisible();
@@ -333,9 +412,14 @@ test("[WB-HTML-WORK-04] 窄窗的长作品名不裁切 HTML 正文右侧控件",
     await pageCard(page, title).click();
     await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(work.id);
     await expect(heading(page, title)).toBeInViewport({ ratio: 1 });
-    for (const label of ["预览尺寸", "版本历史", "选择内容"]) {
-      await expect(button(page, label)).toBeInViewport({ ratio: 1 });
-    }
+    await expectHtmlHeader(page, true);
+    const titleField = pageName(page);
+    await expect(titleField).toHaveValue(title);
+    await titleField.fill("临时标题");
+    await titleField.press("Escape");
+    await expect(heading(page, title)).toBeVisible();
+    await expect(titleField).toHaveValue(title);
+    await expect(titleField).not.toBeFocused();
     await expect(button(page, "切换为暗色主题")).toHaveCount(0);
     await expect(button(page, "切换为明亮主题")).toHaveCount(0);
     const authored = htmlPageFrame(page);
@@ -345,7 +429,7 @@ test("[WB-HTML-WORK-04] 窄窗的长作品名不裁切 HTML 正文右侧控件",
     await run.click();
     const active = button(authored, "已运行");
     await expect(active).toBeVisible();
-    await button(page, "选择内容").click();
+    await button(page, "备注").click();
     const box = await active.boundingBox();
     await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
     const hint = page.getByRole("tooltip");
@@ -353,6 +437,10 @@ test("[WB-HTML-WORK-04] 窄窗的长作品名不裁切 HTML 正文右侧控件",
     await expect(hint).toBeInViewport({ ratio: 1 });
     await pointAt(page, active);
     await expect(attachment(page)).toBeInViewport({ ratio: 1 });
+    const bubble = await attachment(page).boundingBox();
+    const preview = await selectionLayer(page).boundingBox();
+    expect(bubble.y).toBeGreaterThanOrEqual(preview.y);
+    expect(bubble.y + bubble.height).toBeLessThanOrEqual(box.y);
     await expect(button(attachment(page), "取消")).toBeInViewport({ ratio: 1 });
     await screenshot(page, testInfo, "html-edge-attachment-" + colorScheme);
     await button(attachment(page), "取消").click();
@@ -427,7 +515,7 @@ test("[WB-HTML-WORK-05] 缩放和滚动后框选动态内容，纯 Web 不会复
     await button(frame, "提交报名").click();
     const result = heading(frame, "报名成功");
     await result.scrollIntoViewIfNeeded();
-    const select = button(page, "选择内容");
+    const select = button(page, "备注");
     await expect(select).toBeVisible();
     await select.click();
     await expect(selectionLayer(page)).toBeVisible();
@@ -448,7 +536,16 @@ test("[WB-HTML-WORK-05] 缩放和滚动后框选动态内容，纯 Web 不会复
     );
     await expect(button(attachment(page), "附加到草稿")).toBeDisabled();
     await editRequest(page).press("Escape");
-    await heading(page, workTitle).click();
+    const trigger = button(page, "备注");
+    await expect(attachment(page)).toHaveCount(0);
+    await expect(selectionLayer(page)).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-pressed", "false");
+    await button(frame, "测试计数").click();
+    await expect(frame.getByLabel("测试计数结果")).toHaveText("1");
+    await screenshot(page, testInfo, "html-draft-collapsed-preview-interactive");
+    await trigger.click();
+    await expect(editRequest(page)).toBeFocused();
     await expect(editRequest(page)).toHaveValue(request);
     await expect(attachment(page)).toContainText("报名成功");
     await expect(page.getByText("已附加到 Codex 草稿。", { exact: true })).toHaveCount(0);
@@ -485,7 +582,7 @@ test("[WB-HTML-WORK-07] 点选具名输入框，选择信息不包含输入值",
   const work = await openReviewPage(page, studio);
   const input = htmlPageFrame(page).getByRole("textbox", { name: "收件人" });
   await input.fill("合成输入值");
-  await button(page, "选择内容").click();
+  await button(page, "备注").click();
   await pointAt(page, input);
   await expect(attachment(page)).toBeVisible();
   await expect(attachment(page)).not.toContainText("合成输入值");
@@ -499,7 +596,7 @@ test("[WB-HTML-WORK-07] 点选具名输入框，选择信息不包含输入值",
 
 test("[WB-HTML-WORK-08] 留白可以框选，取消后不留页面标记", async ({ page, studio }, testInfo) => {
   const work = await openReviewPage(page, studio);
-  await button(page, "选择内容").click();
+  await button(page, "备注").click();
   const overlay = await selectionLayer(page).boundingBox();
   const x = overlay.x + overlay.width * 0.6;
   const y = overlay.y + overlay.height * 0.55;
@@ -526,7 +623,7 @@ test("[WB-HTML-WORK-10] 在另一窗口恢复后原预览自动重新打开", as
     await pageCard(peer, reviewTitle).hover();
     await runMenuAction(peer, "管理作品：" + reviewTitle, "移入回收站");
     await expect(page.getByRole("alert")).toContainText("找不到这个 HTML 页面");
-    await chooseScope(peer, "回收站");
+    await button(peer, "打开回收站").click();
     const restore = button(peer, "恢复作品：" + reviewTitle);
     await restore.click();
     await expect(restore).toBeHidden();
@@ -543,7 +640,7 @@ test("[WB-HTML-WORK-12] 选择模式可切换，取消后不会残留上次修�
   studio,
 }, testInfo) => {
   const work = await openReviewPage(page, studio);
-  const select = button(page, "选择内容");
+  const select = button(page, "备注");
   const overlay = selectionLayer(page);
   const save = button(htmlPageFrame(page), "保存申请");
   await select.click();
@@ -554,7 +651,23 @@ test("[WB-HTML-WORK-12] 选择模式可切换，取消后不会残留上次修�
   await pointAt(page, save);
   await expect(editRequest(page)).toBeFocused();
   await expect(button(attachment(page), "附加到草稿")).toBeDisabled();
-  await editRequest(page).fill("取消后不恢复这一条");
+  await editRequest(page).press("Escape");
+  await expect(select).toBeFocused();
+  await expect(overlay).toHaveCount(0);
+  await select.click();
+  await expect(overlay).toBeVisible();
+  await expect(attachment(page)).toHaveCount(0);
+  await pointAt(page, save);
+  await editRequest(page).fill("112121");
+  await editRequest(page).press("Escape");
+  await expect(select).toBeFocused();
+  await expect(attachment(page)).toHaveCount(0);
+  await expect(overlay).toHaveCount(0);
+  await select.click();
+  await expect(editRequest(page)).toHaveValue("112121");
+  await expect(editRequest(page)).toBeFocused();
+  await expect(attachment(page)).toContainText("保存申请");
+  await screenshot(page, testInfo, "html-draft-restored");
   await button(attachment(page), "取消").click();
   await expect(attachment(page)).toBeHidden();
   await expect(overlay).toBeHidden();
@@ -588,7 +701,7 @@ test("[WB-HTML-WORK-13] 选择内容跟随实际预览版本，旧版动态元�
   await page.goto(studio.url);
   await pageCard(page, accountPageTitle).click();
   const frame = htmlPageFrame(page);
-  const select = button(page, "选择内容");
+  const select = button(page, "备注");
   const account = frame.getByRole("combobox", { name: "账号" });
 
   await test.step("新版本已保存时仍从当前运行的旧版选择下拉", async () => {
@@ -598,11 +711,11 @@ test("[WB-HTML-WORK-13] 选择内容跟随实际预览版本，旧版动态元�
     await select.click();
     await pointAt(page, account);
     await expect(attachment(page)).toBeVisible();
-    await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+    await expect(button(page, "版本历史")).toHaveAccessibleDescription("当前版本 r0");
     await button(attachment(page), "取消").click();
     await button(page, "查看新版").click();
     await expect(account).toHaveCount(0);
-    await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+    await expect(button(page, "版本历史")).toHaveAccessibleDescription("当前版本 r1");
   });
 
   await test.step("查看原版，运行页面脚本后点选实际生成的内容", async () => {

@@ -1,5 +1,5 @@
 import { ArrowUp, MessageSquare, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import type {
   DocumentBlock,
   DocumentSelection,
@@ -20,6 +20,10 @@ export interface DocumentContextDraft {
 interface Target {
   readonly selection: DocumentSelection;
   readonly anchor: HTMLElement;
+  readonly position?:
+    | { readonly x: number; readonly y: number; readonly height: number }
+    | undefined;
+  readonly backwards?: boolean;
   readonly excerpt: string;
   readonly label: string;
 }
@@ -31,6 +35,19 @@ type SelectionBoundary = {
 };
 
 const blockSelector = '[data-document-block-id]';
+
+function localPosition(block: HTMLElement, x: number, top: number, bottom: number) {
+  const rect = block.getBoundingClientRect();
+  if (!rect.width || !rect.height) {
+    return;
+  }
+
+  return {
+    x: Math.max(0, Math.min(1, (x - rect.left) / rect.width)),
+    y: Math.max(0, (top - rect.top) / rect.height),
+    height: Math.min(1, (bottom - top) / rect.height),
+  };
+}
 
 function rangeBoundary(
   root: HTMLElement,
@@ -105,6 +122,11 @@ export function pickDocumentRange(
     return;
   }
 
+  const backwards =
+    selected.focusNode === range.startContainer && selected.focusOffset === range.startOffset;
+  const anchor = backwards ? first.block : last.block;
+  const lines = range.getClientRects?.();
+  const line = lines?.[backwards ? 0 : lines.length - 1];
   return {
     selection: {
       range: {
@@ -114,7 +136,10 @@ export function pickDocumentRange(
         endOffset: last.offset,
       },
     },
-    anchor: first.block,
+    anchor,
+    backwards,
+    position:
+      line && localPosition(anchor, backwards ? line.left : line.right, line.top, line.bottom),
     excerpt,
     label: first.id === last.id ? '选中文字' : '跨段落选区',
   };
@@ -122,19 +147,30 @@ export function pickDocumentRange(
 
 export function useDocumentContext(
   snapshot: DocumentSnapshot,
+  blocks: readonly DocumentBlock[],
   dirty: boolean,
   onAttach: ((draft: DocumentContextDraft) => Promise<void>) | undefined,
 ) {
   const [toolbar, setToolbar] = useState<HTMLButtonElement>();
-  const [target, setTarget] = useState<Target>();
+  const [draft, setDraft] = useState<
+    Target & { readonly revision: bigint; readonly blocks: readonly DocumentBlock[] }
+  >();
+  const [marker, setMarker] = useState<HTMLSpanElement | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const composer = useRef<HTMLDivElement>(null);
   const selecting = Boolean(toolbar);
+  const target = selecting ? draft : undefined;
+  const resumable = draft?.revision === snapshot.revision && draft.blocks === blocks;
   const picking = selecting && !target;
 
-  function handleClose() {
+  function clearDraft() {
+    setDraft(undefined);
+    setText('');
+  }
+
+  function handleClose(discard = false) {
     const selection = target?.anchor.ownerDocument.getSelection();
     const paper = target?.anchor.closest('.document-paper');
     if (selection?.anchorNode && paper?.contains(selection.anchorNode)) {
@@ -142,27 +178,43 @@ export function useDocumentContext(
     }
 
     setToolbar(undefined);
-    setTarget(undefined);
-    setText('');
+    if (discard || !text) {
+      clearDraft();
+    }
     setProblem('');
   }
 
-  function finishSelection() {
-    handleClose();
-    toolbar?.focus();
+  function finishSelection(discard = false) {
+    handleClose(discard);
+    toolbar?.focus({ preventScroll: true });
   }
 
   function select(value: Target | undefined) {
     if (picking && value) {
-      setTarget(value);
+      setDraft({ ...value, revision: snapshot.revision, blocks });
       setProblem('');
     }
   }
 
-  function pickBlock(block: DocumentBlock, anchor: HTMLElement) {
+  function pickBlock(block: DocumentBlock, anchor: HTMLElement, event: MouseEvent) {
     const label = blockLabel(block);
     const selection = semanticSelection(block);
-    select({ selection, anchor, label, excerpt: label });
+    const bounds = anchor.getBoundingClientRect();
+    const position = event.detail
+      ? localPosition(
+          anchor,
+          event.clientX,
+          Math.max(bounds.top, event.clientY - 48),
+          Math.min(bounds.bottom, event.clientY + 48),
+        )
+      : undefined;
+    select({ selection, anchor, position, label, excerpt: label });
+  }
+
+  function handleCancel() {
+    if (!busy) {
+      finishSelection(true);
+    }
   }
 
   async function handleAttach() {
@@ -185,7 +237,7 @@ export function useDocumentContext(
         excerpt: target.excerpt,
         text: instruction,
       });
-      finishSelection();
+      finishSelection(true);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : '附加失败，请重试。');
     } finally {
@@ -201,6 +253,11 @@ export function useDocumentContext(
     if (selecting) {
       finishSelection();
     } else {
+      if (resumable && draft.anchor.isConnected) {
+        draft.anchor.scrollIntoView({ block: 'nearest' });
+      } else {
+        clearDraft();
+      }
       setToolbar(anchor);
       anchor.focus({ preventScroll: true });
     }
@@ -214,24 +271,36 @@ export function useDocumentContext(
 
   const tools = (
     <WorkNoteTools
-      annotationIcon={<MessageSquare size={18} aria-hidden="true" />}
+      annotationIcon={
+        <MessageSquare size={18} aria-hidden="true" fill={selecting ? 'currentColor' : 'none'} />
+      }
       listIcon={null}
       active={selecting}
       open={Boolean(target)}
       hideList
-      annotationLabel="附加到 Codex"
-      annotationHint="选取文档内容并附加到 Codex"
+      annotationHint={resumable ? '继续填写备注' : undefined}
       onAnnotate={handleAnnotate}
     />
   );
 
+  const contextMarker = target?.position && (
+    <span
+      aria-hidden="true"
+      className="document-context-anchor"
+      ref={setMarker}
+      style={{
+        left: target.position.x * 100 + '%',
+        top: target.position.y * 100 + '%',
+        height: target.position.height * 100 + '%',
+      }}
+    />
+  );
   const overlay = target && (
     <AnchoredPopover
-      open
-      anchor={target.anchor}
+      open={!target.position || Boolean(marker)}
+      anchor={target.position ? marker : target.anchor}
       dismissAnchor={toolbar}
-      placement="top"
-      arrow
+      placement={target.backwards ? 'top' : 'bottom'}
       label="附加文档上下文"
       onRequestClose={handlePopoverClose}
       initialFocus={() => {
@@ -244,11 +313,11 @@ export function useDocumentContext(
         <WorkNoteComposer
           formless
           target={{
-            label: target.label + ' · r' + snapshot.revision,
+            label: target.label,
             excerpt: target.excerpt.slice(0, 240),
             closeIcon: <X size={15} aria-hidden="true" />,
             closeLabel: '关闭上下文',
-            onClose: () => !busy && finishSelection(),
+            onClose: () => finishSelection(),
           }}
           notice={
             <>
@@ -260,13 +329,12 @@ export function useDocumentContext(
           submitIcon={<ArrowUp size={20} aria-hidden="true" />}
           maximumLength={4000}
           label="修改指令"
-          placeholder="输入修改要求"
+          placeholder="输入修改要求…"
           submitLabel="附加到草稿"
-          showSubmitLabel
           value={text}
           onChange={setText}
           onSubmit={() => void handleAttach()}
-          onCancel={() => !busy && finishSelection()}
+          onCancel={handleCancel}
           disabled={busy}
           submitDisabled={!onAttach || dirty}
         />
@@ -278,6 +346,7 @@ export function useDocumentContext(
     selecting,
     picking,
     target,
+    contextMarker,
     close: handleClose,
     finishSelection,
     select,

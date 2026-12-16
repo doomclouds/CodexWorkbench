@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnchoredPopover } from '../AnchoredPopover/AnchoredPopover.js';
-import { Button, type ButtonHandle } from '../Button/Button.js';
 import { StatusText } from '../StatusText/StatusText.js';
 import './WorkExport.css';
 
 interface WorkExportFormat {
   readonly format: string;
+  readonly extension?: string;
   readonly description: string;
   readonly downloadLabel: string;
   readonly onDownload: (signal: AbortSignal) => Promise<string | void>;
@@ -13,16 +13,25 @@ interface WorkExportFormat {
 
 export interface WorkExportProps {
   readonly title: string;
+  readonly historical?: boolean;
   readonly formats: readonly WorkExportFormat[];
   readonly icon?: ReactNode;
+  readonly iconOnly?: boolean;
   readonly onOpen?: () => void;
 }
 
-export function WorkExport({ title, formats, icon, onOpen }: WorkExportProps) {
+export function WorkExport({
+  title,
+  formats,
+  icon,
+  iconOnly = false,
+  onOpen,
+  historical,
+}: WorkExportProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [busyFormat, setBusyFormat] = useState<string>();
   const [feedback, setFeedback] = useState<{ readonly message: string; readonly error: boolean }>();
-  const firstDownload = useRef<ButtonHandle>(null);
+  const firstDownload = useRef<HTMLButtonElement>(null);
   const triggerButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
 
@@ -78,19 +87,23 @@ export function WorkExport({ title, formats, icon, onOpen }: WorkExportProps) {
       <button
         ref={triggerButton}
         className="studio-ui-button work-export__trigger"
+        data-variant="ghost"
+        data-icon-only={iconOnly || undefined}
+        aria-label={iconOnly ? '分享' : undefined}
+        title={iconOnly ? '分享' : undefined}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)}
         onClick={(event) => handleOpen(event.currentTarget)}
       >
         {icon}
-        分享
+        {!iconOnly && '分享'}
       </button>
       <AnchoredPopover
         open={Boolean(anchor)}
         anchor={anchor}
-        placement="bottom"
-        align="end"
+        placement={iconOnly ? 'right' : 'bottom'}
+        align={iconOnly ? 'start' : 'end'}
         arrow
         label="分享与导出"
         dismissOnFocusOutside
@@ -102,26 +115,48 @@ export function WorkExport({ title, formats, icon, onOpen }: WorkExportProps) {
         }}
         initialFocus={() => firstDownload.current?.focus()}
       >
-        <section className="work-export">
+        <section className="work-export" data-side={iconOnly || undefined}>
           <header>
             <h2>{title}</h2>
           </header>
-          {formats.map((item, index) => (
-            <div className="work-export__option" key={item.format}>
-              <div className="work-export__format">
-                <strong>{item.format}</strong>
-                <p>{item.description}</p>
-              </div>
-              <Button
+          <div className="work-export__formats">
+            <span className="work-export__label">
+              {historical ? '正在导出历史版本' : '选择导出格式'}
+            </span>
+            {formats.map((item, index) => (
+              <button
+                type="button"
+                className="work-export__option"
+                key={item.format}
                 ref={index === 0 ? firstDownload : null}
-                label={item.downloadLabel}
-                variant="primary"
-                busy={busyFormat === item.format}
+                aria-label={item.downloadLabel}
+                aria-description={item.description}
+                aria-busy={busyFormat === item.format || undefined}
+                aria-disabled={busyFormat === item.format || undefined}
                 disabled={busyFormat !== undefined && busyFormat !== item.format}
-                onActivate={() => void handleDownload(item)}
-              />
-            </div>
-          ))}
+                onClick={() => void handleDownload(item)}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
+                </svg>
+                <span className="work-export__format">
+                  {item.format}
+                  <span>{item.description}</span>
+                </span>
+                <small>{busyFormat === item.format ? '下载中…' : item.extension}</small>
+              </button>
+            ))}
+          </div>
           {feedback && (
             <StatusText
               message={feedback.message}

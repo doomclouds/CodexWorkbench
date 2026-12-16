@@ -3,8 +3,9 @@ import type { CanvasRect } from '../../ui/domain/canvas/index.js';
 
 export const commentPinSize = 28;
 export const commentPopupGutter = 8;
-export const commentsPanelWidth = 360;
+export const clusterPopupWidth = 332;
 export const commentPopupWidth = 330;
+export const draftPopupWidth = 300;
 
 export function constrainCommentPin(
   position: { left: number; top: number },
@@ -32,7 +33,7 @@ interface LayerSize {
   readonly height: number;
 }
 
-interface ListPlacement {
+interface ClusterPlacement {
   readonly left: number;
   readonly top: number;
   readonly maxHeight: number;
@@ -40,11 +41,11 @@ interface ListPlacement {
   readonly above: boolean;
 }
 
-export function placeCommentsList(
+export function placeCommentCluster(
   anchor: DOMRectReadOnly,
   size: LayerSize,
   viewport: LayerSize,
-): ListPlacement {
+): ClusterPlacement {
   const margin = 12;
   const availableGap = 22;
   const anchorGap = 10;
@@ -66,6 +67,29 @@ export function placeCommentsList(
     arrow: Math.max(16, Math.min(size.width - 16, anchor.left + anchor.width / 2 - left)),
     above: useAbove,
   };
+}
+
+export function placeDraft(
+  point: FeedbackPoint,
+  size: LayerSize,
+  viewport: LayerSize,
+  offset: number,
+) {
+  const gap = 10;
+  const gutter = commentPopupGutter;
+  const below = viewport.height - point.y - gap - gutter;
+  const above = point.y - commentPinSize - gap - gutter;
+  if (Math.max(below, above) < size.height) {
+    return placeComment(point, size, viewport);
+  }
+
+  const left = Math.max(gutter, Math.min(point.x - 48, viewport.width - size.width - gutter));
+  if (below >= size.height) {
+    const shift = offset <= below - size.height ? offset : 0;
+    return { left, top: point.y + gap + shift, maxHeight: below - shift };
+  }
+
+  return { left, top: point.y - commentPinSize - gap - size.height, maxHeight: above };
 }
 
 export function placeComment(point: FeedbackPoint, size: LayerSize, viewport: LayerSize) {

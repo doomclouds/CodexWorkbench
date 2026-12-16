@@ -103,6 +103,9 @@ function workbench(loseFirstReply = false) {
   let commandNumber = 0;
 
   const catalog: BoardCatalogService = {
+    async listWorks() {
+      return { items: [{ kind: 'board', board }] };
+    },
     async listBoards() {
       if (rejectList) {
         rejectList = false;
@@ -247,7 +250,7 @@ describe('Workbench management through the public Surface', () => {
   it('keeps the filter trigger focused on keyboard open and enters the menu with Tab', async () => {
     const fixture = workbench();
     try {
-      await fixture.mount();
+      await fixture.mount('grid', { createWorkbook: async () => 'workbook' });
       const { host } = fixture;
       const filter = findButton(host, '筛选作品');
       await act(async () => filter.focus());
@@ -261,16 +264,16 @@ describe('Workbench management through the public Surface', () => {
       }
 
       await press(filter, 'ArrowDown');
-      const recent = findButton(host, '最近作品');
-      const trash = findButton(host, '回收站');
+      const all = findButton(host, '全部形式');
+      const last = findButton(host, '仅表格工作簿');
       expect(document.activeElement).toBe(filter);
       await press(filter, 'End');
       expect(document.activeElement).toBe(filter);
       await press(filter, 'Tab');
-      expect(document.activeElement).toBe(recent);
-      await press(recent, 'End');
-      expect(document.activeElement).toBe(trash);
-      await press(trash, 'Escape');
+      expect(document.activeElement).toBe(all);
+      await press(all, 'End');
+      expect(document.activeElement).toBe(last);
+      await press(last, 'Escape');
       expect(host.querySelector('[role="menu"]')).toBeNull();
       expect(document.activeElement).toBe(filter);
 
@@ -283,23 +286,25 @@ describe('Workbench management through the public Surface', () => {
     }
   });
 
-  it('opens the recycle bin from the filter menu and returns focus to its trigger', async () => {
+  it('keeps navigation outside the filter menu and opens the recycle bin from the sidebar', async () => {
     const fixture = workbench();
     try {
       const { host } = fixture;
-      await fixture.mount();
+      await fixture.mount('grid', { createWorkbook: async () => 'workbook' });
       await click(host, '筛选作品');
-      const currentOrder = findButton(host, '最近作品');
-      expect(document.activeElement).toBe(currentOrder);
+      const first = findButton(host, '全部形式');
+      expect(document.activeElement).toBe(first);
+      const menu = host.querySelector('[role="menu"]');
+      expect(menu?.textContent).not.toContain('回收站');
+      expect(menu?.textContent).not.toContain('已固定');
       await act(async () => {
-        currentOrder.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
       });
-
-      expect(document.activeElement).toBe(findButton(host, '回收站'));
-      expect(findButton(host, '回收站').dataset.tone).toBeUndefined();
-      await click(host, '回收站');
+      expect(document.activeElement).toBe(findButton(host, '仅表格工作簿'));
+      await click(host, '筛选作品');
+      expect(findButton(host, '打开回收站').dataset.tone).toBeUndefined();
+      await click(host, '打开回收站');
       expect(fixture.navigation).toEqual(['trash']);
-      expect(document.activeElement).toBe(findButton(host, '筛选作品'));
     } finally {
       fixture.dispose();
     }

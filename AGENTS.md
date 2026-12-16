@@ -4,7 +4,9 @@
 
 规划、开发或评审工作台插件前，使用 [workbench-plugin-development](.agents/skills/workbench-plugin-development/SKILL.md)，按任务读取其参考。技术栈、扩展点与工程约定由该 Skill 维护；本文件只保留仓库执行规则。
 
-设计、修改或评审 Studio II 界面前，先读 [Studio II 设计规范](plugins/luming-studio-ii/DESIGN.md)。复用共享控件和语义 Token。调整皮肤、共享样式或交互规则时，同步更新规范中的对应值和使用说明，核对明暗模式与受影响的控件状态。
+设计、修改或评审 Studio II 界面前，先读 [Studio II 设计规范](plugins/luming-studio-ii/DESIGN.md)。复用共享控件和语义 Token。调整皮肤、共享样式或交互规则时，同步更新 YAML 取值和正文中的使用条件。
+
+在 `plugins/luming-studio-ii/` 用项目锁定的 Google `@google/design.md` 工具。`pnpm exec designmd spec` 查看格式，`pnpm exec designmd lint DESIGN.md` 检查规范。改完取值运行 `pnpm design:sync` 生成主题 CSS，随规范一起交付。用 `pnpm check:design` 核对规范与生成结果，Web Lint 也会执行。另在实际页面核对明暗模式、窄窗、键盘焦点和受影响的控件状态。
 
 编写、修改或评审本仓库的 Skill 时，先读取并使用 [luming-writing-style](plugins/luming-skills/skills/luming-writing-style/SKILL.md)。按它的写作约定处理技能名称、触发描述、正文、界面简介和默认提示词。
 

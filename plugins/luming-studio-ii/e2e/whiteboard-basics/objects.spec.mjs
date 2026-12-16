@@ -205,8 +205,9 @@ test("[WB-OBJECT-11] 明暗主题下的暖色便签在低倍仍可选中和编�
   await expect(label(page, custom)).toBeVisible();
   await screenshot(page, testInfo, "native-notes-light-at-35");
 
-  await button(page, "切换为暗色主题").click();
-  await expect(button(page, "切换为明亮主题")).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(canvas(page, studio, board)).toHaveCSS("background-color", "rgb(31, 31, 29)");
+  await expect(zoom).toHaveText("35%");
   await screenshot(page, testInfo, "native-notes-dark-at-35");
   await expect(label(page, legacy)).toHaveCSS("color", "rgb(59, 44, 29)", { timeout: 1000 });
   await expect(label(page, custom)).toHaveCSS("color", "rgb(245, 245, 245)");

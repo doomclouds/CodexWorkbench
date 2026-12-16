@@ -300,12 +300,7 @@ test('restores the chosen workbench layout, theme and fixed scope in a new MCP p
       await renderWorkbench(bridge, fixture);
       await act(async () => workbenchButton(fixture, '切换为卡片视图').click());
       await act(async () => workbenchButton(fixture, '切换为暗色主题').click());
-      await act(async () => workbenchButton(fixture, '筛选作品').click());
-      const pinned = Array.from(
-        fixture.host.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]'),
-      ).find((button) => button.textContent === '已固定');
-      expect(pinned).toBeDefined();
-      await act(async () => pinned?.click());
+      await act(async () => workbenchButton(fixture, '查看已固定').click());
     } finally {
       fixture.dispose();
     }
@@ -970,7 +965,10 @@ test.each([
         bridge.navigation.write({ kind: 'workbook', workbookId: ledgerId });
         const preferences = bridge.preferences;
         const workbooks = createWorkbookService(bridge.postProtobuf);
-        await import('../../src/pages/workbook/index.js');
+        await Promise.all([
+          import('../../src/pages/workbook/index.js'),
+          import('../../src/surfaces/workbook/index.js'),
+        ]);
         await act(async () => {
           fixture.render(
             <StudioApp
@@ -985,7 +983,7 @@ test.each([
           );
         });
         await expect.poll(() => fixture.host.textContent).toContain('项目收支明细');
-        await clickControl(fixture.host, '选取上下文');
+        await clickControl(fixture.host, '备注');
         await selectWorkbookAddress(fixture.host, address);
         const bubble = dialog('附加表格上下文');
         expect(bubble.textContent).toContain(address);
@@ -1157,7 +1155,7 @@ test('HTML 选区直接附加指定保存版，宿主拒绝后可重试', async 
         });
         await expect.poll(() => fixture.host.textContent).toContain(prototypeTitle);
         emulatePreviewLocation(fixture.host);
-        await clickControl(fixture.host, '选择内容');
+        await clickControl(fixture.host, '备注');
         const choose = fixture.host.querySelector(
           '[aria-label="点击或拖动框选内容，按 Enter 选择整个画面"]',
         );

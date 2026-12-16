@@ -51,6 +51,7 @@ export function RecycleSelection({
         disabled={busy || visible.length === 0}
         onCheckedChange={(checked) => toggleSelection(visible, checked)}
       />
+      <span>已加载 {visible.length} 项作品</span>
       <span>{selected.size} 项已选</span>
       <button
         type="button"

@@ -1,11 +1,11 @@
 import { useRef, useState, type SubmitEvent } from 'react';
-import { ImagePlus, Table2 } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import {
   parseDocumentContent,
   type DocumentBlock,
   type DocumentSource,
 } from '../../data/documents/index.js';
-import { Button, Dialog } from '../../ui/base/index.js';
+import { ActionMenu, Button, Dialog } from '../../ui/base/index.js';
 
 type ImageRead = Pick<Extract<DocumentBlock, { readonly kind: 'image' }>, 'base64' | 'mimeType'>;
 export type ReadDocumentImage = (file: File) => Promise<ImageRead>;
@@ -251,10 +251,17 @@ export function DocumentInsert({
   readonly readImage: ReadDocumentImage | undefined;
   readonly onInsert: (block: DocumentBlock) => void;
 }) {
-  const [kind, setKind] = useState<InsertType>('text');
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [details, setDetails] = useState<{ readonly kind: InsertDetails; readonly id: string }>();
+  const items = Object.entries(labels).map(([id, label]) => ({
+    id,
+    label,
+    disabled: id === 'image' && !readImage,
+    separatorBefore: id === 'table' || id === 'reference',
+  }));
 
   function insertType(next: InsertType) {
+    setAnchor(null);
     const id = createId();
     if (next === 'figure' || next === 'image' || next === 'reference') {
       setDetails({ kind: next, id });
@@ -270,41 +277,34 @@ export function DocumentInsert({
 
   return (
     <>
-      <div className="document-insert">
-        <select
-          aria-label="插入内容类型"
-          value={kind}
-          disabled={disabled}
-          onChange={(event) => setKind(event.currentTarget.value as InsertType)}
-        >
-          {Object.entries(labels).map(([value, label]) => (
-            <option key={value} value={value} disabled={value === 'image' && !readImage}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <Button
-          label="插入内容"
-          onActivate={() => insertType(kind)}
-          disabled={disabled}
-          variant="ghost"
-        />
-        <span className="document-toolbar__separator" />
-        <Button
-          label="插图"
-          icon={<ImagePlus size={17} aria-hidden="true" />}
-          onActivate={() => insertType('figure')}
-          disabled={disabled}
-          variant="ghost"
-        />
-        <Button
-          label="表格"
-          icon={<Table2 size={17} aria-hidden="true" />}
-          onActivate={() => insertType('table')}
-          disabled={disabled}
-          variant="ghost"
-        />
-      </div>
+      <button
+        type="button"
+        className="document-insert"
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setAnchor(anchor ? null : event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setAnchor(event.currentTarget);
+          }
+        }}
+      >
+        插入
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <ActionMenu
+        open={anchor !== null && !disabled}
+        anchor={anchor}
+        label="插入内容"
+        items={items}
+        onAction={(id) => insertType(id as InsertType)}
+        onRequestClose={() => setAnchor(null)}
+      />
       {details && (
         <InsertDetailsDialog
           {...details}

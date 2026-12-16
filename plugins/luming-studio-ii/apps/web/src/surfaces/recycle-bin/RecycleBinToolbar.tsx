@@ -51,7 +51,9 @@ export function RecycleBinToolbar({
   const searchVisible = searchOpen || query !== '';
   const grid = layout === 'grid';
   const dark = resolvedTheme === 'dark';
-  const layoutLabel = grid ? '切换为列表视图' : '切换为卡片视图';
+  const gridLabel = grid ? '卡片视图' : '切换为卡片视图';
+  const listLabel = grid ? '切换为列表视图' : '列表视图';
+  const emptyLabel = worksOnly ? '清空单独回收的作品' : '清空回收站';
   const themeLabel = dark ? '切换为明亮主题' : '切换为暗色主题';
 
   useEffect(() => {
@@ -112,14 +114,15 @@ export function RecycleBinToolbar({
           <button
             ref={searchButton}
             type="button"
-            className="studio-recycle-icon"
+            className="studio-recycle-icon studio-recycle-search-trigger"
             aria-label="搜索回收站"
             title="搜索回收站"
             aria-expanded={searchVisible}
             disabled={busy || !available}
             onClick={handleOpenSearch}
           >
-            <Search size={18} />
+            <Search size={16} />
+            {!searchVisible && <span>搜索回收站</span>}
           </button>
           {searchVisible && (
             <div className="studio-recycle-search">
@@ -148,11 +151,22 @@ export function RecycleBinToolbar({
         <button
           type="button"
           className="studio-recycle-icon"
-          aria-label={layoutLabel}
-          title={layoutLabel}
-          onClick={() => onLayoutChange(grid ? 'list' : 'grid')}
+          aria-label={gridLabel}
+          title={gridLabel}
+          aria-pressed={grid}
+          onClick={() => !grid && onLayoutChange('grid')}
         >
-          {grid ? <List size={19} /> : <LayoutGrid size={18} />}
+          <LayoutGrid size={16} />
+        </button>
+        <button
+          type="button"
+          className="studio-recycle-icon"
+          aria-label={listLabel}
+          title={listLabel}
+          aria-pressed={!grid}
+          onClick={() => grid && onLayoutChange('list')}
+        >
+          <List size={16} />
         </button>
         <button
           type="button"
@@ -165,15 +179,16 @@ export function RecycleBinToolbar({
         </button>
         <button
           type="button"
-          className="studio-recycle-icon"
+          className="studio-recycle-icon studio-recycle-empty-trigger"
           data-tone="danger"
-          aria-label={worksOnly ? '清空单独回收的作品' : '清空回收站'}
-          title={worksOnly ? '清空单独回收的作品' : '清空回收站'}
+          aria-label={emptyLabel}
+          title={emptyLabel}
           disabled={busy || !available}
           ref={emptyButton}
           onClick={(event) => onEmpty?.(event.currentTarget)}
         >
-          <Trash2 size={18} />
+          <Trash2 size={16} />
+          <span>{emptyLabel}</span>
         </button>
       </div>
     </header>

@@ -103,6 +103,10 @@ it('requests Escape and close-button dismissal without changing the controlled o
 
   renderDialog({ open: false });
   expect(dialog.open).toBe(false);
+  expect(dialog.hasAttribute('inert')).toBe(true);
+  renderDialog();
+  expect(dialog.open).toBe(true);
+  expect(dialog.hasAttribute('inert')).toBe(false);
 });
 
 it('honors the dismissal policy and recognizes pointer gestures on the backdrop', () => {

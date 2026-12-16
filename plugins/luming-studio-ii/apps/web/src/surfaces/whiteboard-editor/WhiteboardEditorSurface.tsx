@@ -25,7 +25,7 @@ import { BoardDraftRecovery } from './BoardDraftRecovery.js';
 import { BoardSectionNameDialog } from './BoardSectionNameDialog.js';
 import { BoardSvgCreation, useBoardSvgCreation } from './BoardSvgCreation.js';
 import { BoardSvgSourceEditor, useBoardSvgSourceEditor } from './BoardSvgSourceEditor.js';
-import { BoardViewportTools } from './BoardViewportTools.js';
+import { BoardHistoryTools, BoardViewportTools } from './BoardViewportTools.js';
 import { BoardWelcome } from './BoardWelcome.js';
 import { renderBoardHistoryCanvas } from './HistoryCanvasView.js';
 import type { BoardPresenceSlot, WhiteboardEditorFeatures } from './board-features.js';
@@ -415,6 +415,7 @@ function BoardWorkspace({
       setTool('select');
     },
     onToggle: () => panels.setFeedbackOpen(false),
+    onExit: focusCanvas,
   });
   const annotationActive = annotation.active;
   const annotationRange = annotation.range;
@@ -724,7 +725,7 @@ function BoardWorkspace({
           />
           <div
             className="whiteboard-editor__live-canvas"
-            data-canvas-toolbar-scope=""
+            data-history-preview={panels.historyPreview || undefined}
             inert={previewing}
             {...clipboard.handlers}
             onKeyDown={handleHistoryKey}
@@ -773,11 +774,10 @@ function BoardWorkspace({
                 onShowGridChange={setShowGrid}
                 singleKeys={singleKeys}
                 onSingleKeysChange={setSingleKeys}
-                timerEditable={writeAccess}
-                timer={features.renderSharedTimer?.()}
                 history={viewportHistory}
               />
               <WorkspaceToolbar
+                historyTools={<BoardHistoryTools history={viewportHistory} />}
                 boardId={board.boardId}
                 tool={tool}
                 viewport={viewport}
@@ -935,7 +935,6 @@ function LoadedBoard({ state, session, features, ...board }: BoardSurfaceProps) 
         Viewing: features.Viewing,
         fitOnMount: features.fitOnMount,
         initialBoardView: features.initialBoardView,
-        theme: features.theme,
         readDocumentAsset: features.readDocumentAsset,
         clipboard: features.clipboard,
       }
@@ -962,7 +961,7 @@ export function WhiteboardEditorSurface({ boardId, ...board }: WhiteboardEditorS
   const { session, state } = useWhiteboardSession(board.service, boardId);
 
   return (
-    <section className="whiteboard-editor" aria-label="白板编辑">
+    <section className="whiteboard-editor" aria-label="白板编辑" data-canvas-toolbar-scope="">
       {state.kind === 'loading' && (
         <div className="whiteboard-editor__state">
           <StatePanel kind="initial-loading" title="正在打开白板" />

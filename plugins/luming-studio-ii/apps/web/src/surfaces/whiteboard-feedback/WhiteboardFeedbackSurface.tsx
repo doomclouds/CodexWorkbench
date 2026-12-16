@@ -1,7 +1,7 @@
 import { ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FeedbackPoint } from '../../data/feedback/index.js';
-import { StatusText, WorkNoteComposer } from '../../ui/base/index.js';
+import { StatusText, WorkNoteComposer, WorkNoteHint } from '../../ui/base/index.js';
 import type { FeedbackViewport, WhiteboardFeedbackSurfaceProps } from './contracts.js';
 import { FeedbackAttachmentNotice } from './FeedbackAttachmentNotice.js';
 import { FeedbackList } from './FeedbackList.js';
@@ -10,7 +10,7 @@ import { FeedbackThreadView } from './FeedbackThreadView.js';
 import { FeedbackPins } from './FeedbackPins.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
 import { constrainCommentPin } from './feedback-layer-position.js';
-import { screenPoint } from './geometry.js';
+import { draftOffset, screenPoint } from './geometry.js';
 import { FeedbackAuthorColor } from './feedback-author.js';
 import { useFeedbackSurface } from './use-feedback-surface.js';
 import './whiteboard-feedback.css';
@@ -77,6 +77,13 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
     <FeedbackAuthorColor value={colorForAuthor}>
       <div className="whiteboard-feedback" ref={stage} tabIndex={-1}>
         <FeedbackPins view={props} surface={surface} />
+        {surface.picking && !surface.draftShown && !surface.selectedPin && !panelOpen && (
+          <WorkNoteHint>
+            {readingBounds
+              ? '点击选择文档内容，按 Esc 退出。'
+              : '点击或拖动选择白板区域，按 Esc 退出。'}
+          </WorkNoteHint>
+        )}
         {panelOpen && (
           <FeedbackPanel
             anchor={anchor}
@@ -120,8 +127,9 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             label="新建备注"
             canvas={stage}
             point={draftPoint}
+            draftOffset={draftOffset(createDraft.target, draftPoint, objectsById, viewport)}
             readingBounds={readingBounds ?? undefined}
-            onClose={surface.handleHideDraft}
+            onClose={surface.stopPicking}
             onOutside={surface.handleDraftOutside}
             restoreFocus={surface.restoreCanvasFocus}
           >

@@ -21,6 +21,29 @@ const input = {
   cursor: 'page-2',
 } satisfies CatalogListRequest;
 
+test.each([false, true])(
+  'preserves the selected folder on the wire with includeDescendants=%s',
+  async (includeDescendants) => {
+    const scope = { folderId: 'checkout', includeDescendants };
+    const catalog = createBoardCatalogService(async (path, bytes) => {
+      expect(path).toBe('/luming.studio.v1.BoardCatalogService/ListWorks');
+      const request = fromBinary(listWorks.input, bytes);
+      expect(request).toMatchObject({
+        ...scope,
+        projectId: input.projectId,
+        query: input.query,
+        cursor: input.cursor,
+        kinds: [CatalogWorkKind.HTML_PAGE],
+        tagFilter: { ids: ['design'], match: CatalogTagMatch.ALL },
+      });
+
+      return toBinary(listWorks.output, create(listWorks.output));
+    });
+
+    await catalog.listWorks({ ...input, ...scope, tagFilter: { ids: ['design'], match: 'all' } });
+  },
+);
+
 test.each([
   [{ tagFilter: { ids: ['a', 'b'], match: 'all' } }, CatalogTagMatch.ALL, ['a', 'b'], false],
   [{ tagFilter: { ids: ['a', 'b'], match: 'any' } }, CatalogTagMatch.ANY, ['a', 'b'], false],

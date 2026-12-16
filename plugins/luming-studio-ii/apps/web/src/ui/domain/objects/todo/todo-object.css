@@ -12,9 +12,13 @@
   --todo-action-size: max(28px, calc(22 * var(--todo-screen-unit)));
   --todo-control-icon-size: max(16px, calc(13 * var(--todo-screen-unit)));
   --todo-rule: var(--studio-ui-border, GrayText);
-  --todo-link: var(--studio-ui-text-link, light-dark(#8a492e, #edaf98));
-  --todo-success: var(--studio-ui-success, light-dark(#3f6351, #a9cdb4));
-  --todo-highlight: color-mix(in srgb, var(--studio-ui-accent) 11%, var(--todo-paper));
+  --todo-link: var(--studio-ui-text-link, LinkText);
+  --todo-success: var(--studio-ui-success, Highlight);
+  --todo-highlight: color-mix(
+    in srgb,
+    var(--studio-ui-selection, Highlight) 11%,
+    var(--todo-paper)
+  );
   position: relative;
   display: flex;
   flex-direction: column;
@@ -25,35 +29,40 @@
   min-block-size: 0;
   overflow: hidden;
   border: 1px solid var(--todo-rule);
-  border-radius: 8px;
+  border-radius: var(--studio-ui-item-radius, 12px);
   background: var(--todo-paper);
   color: var(--studio-ui-text, CanvasText);
-  font:
-    var(--todo-body-size) / 1.4 Arial,
-    'Microsoft YaHei',
-    sans-serif;
+  font: var(--todo-body-size) / 1.4 var(--studio-ui-font, system-ui, sans-serif);
+}
+
+.studio-object-todo[data-todo-scheme] {
+  --studio-ui-focus-ring: var(--studio-ui-focus);
+  --studio-ui-hover: color-mix(in srgb, var(--studio-ui-text) 5%, var(--todo-paper));
+  --studio-ui-selected: color-mix(in srgb, var(--studio-ui-text) 9%, var(--todo-paper));
 }
 
 .studio-object-todo[data-todo-scheme='light'] {
-  --studio-ui-text: #2c2622;
-  --studio-ui-muted: #6e5d51;
-  --studio-ui-accent: #96482f;
-  --studio-ui-focus: #96482f;
-  --todo-success: #3f6351;
-  --todo-link: #8a492e;
-  --studio-ui-danger: #a53131;
-  --todo-rule: #e1d7cf;
+  --studio-ui-text: var(--studio-ui-paper-text);
+  --studio-ui-muted: var(--studio-ui-paper-muted);
+  --studio-ui-border: var(--studio-ui-paper-border);
+  --studio-ui-accent: var(--studio-ui-paper-selection);
+  --studio-ui-selection: var(--studio-ui-paper-selection);
+  --studio-ui-focus: var(--studio-ui-paper-focus);
+  --studio-ui-text-link: var(--studio-ui-paper-link);
+  --studio-ui-success: var(--studio-ui-paper-success);
+  --studio-ui-danger: var(--studio-ui-paper-danger);
 }
 
 .studio-object-todo[data-todo-scheme='dark'] {
-  --studio-ui-text: #f6eee8;
-  --studio-ui-muted: #c7b7a9;
-  --studio-ui-accent: #ebaa92;
-  --studio-ui-focus: #ebaa92;
-  --todo-success: #a9cdb4;
-  --todo-link: #edaf98;
-  --studio-ui-danger: #ff9b9b;
-  --todo-rule: #524039;
+  --studio-ui-text: var(--studio-ui-paper-dark-text);
+  --studio-ui-muted: var(--studio-ui-paper-dark-muted);
+  --studio-ui-border: var(--studio-ui-paper-dark-border);
+  --studio-ui-accent: var(--studio-ui-paper-dark-selection);
+  --studio-ui-selection: var(--studio-ui-paper-dark-selection);
+  --studio-ui-focus: var(--studio-ui-paper-dark-focus);
+  --studio-ui-text-link: var(--studio-ui-paper-dark-link);
+  --studio-ui-success: var(--studio-ui-paper-dark-success);
+  --studio-ui-danger: var(--studio-ui-paper-dark-danger);
 }
 
 .studio-object-todo[data-todo-focused-reading] {
@@ -114,7 +123,7 @@
   min-block-size: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: transparent;
   color: var(--studio-ui-muted, GrayText);
 }
@@ -350,6 +359,10 @@
   background: var(--todo-highlight);
 }
 
+.studio-object-todo__row:hover:not(:focus-within) {
+  background: color-mix(in srgb, var(--studio-ui-text, CanvasText) 4%, var(--todo-paper));
+}
+
 .studio-object-todo[data-todo-annotating] .studio-object-todo__row {
   cursor: var(--canvas-comment-cursor, pointer);
 }
@@ -366,7 +379,7 @@
 
 .studio-object-todo[aria-busy='true'] .studio-object-todo__remove,
 .studio-object-todo__remove:not(:disabled) {
-  color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
+  color: var(--studio-ui-danger, light-dark(#b32a31, #ff979c));
 }
 
 .studio-object-todo__row:is(:hover, :focus-within) .studio-object-todo__remove {
@@ -525,6 +538,7 @@
 .studio-object-todo__status .studio-ui-button {
   min-block-size: 0;
   padding: 4px 5px;
+  font-size: inherit;
 }
 
 .studio-object-todo__add .studio-ui-button {

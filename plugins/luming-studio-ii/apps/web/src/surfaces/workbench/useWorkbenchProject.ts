@@ -103,8 +103,10 @@ function useWorkbenchProject(
 }
 
 type TagMatch = 'all' | 'any';
+export type SearchRange = 'folder' | 'subtree' | 'project';
 
-interface FilterSelection {
+export interface FilterSelection {
+  readonly range?: SearchRange;
   readonly projectId?: string;
   readonly tags: readonly CatalogPurpose[];
   readonly match: TagMatch;
@@ -134,10 +136,21 @@ export function useWorkbenchFilters(
   projectId: string | undefined,
   unassignedOnly: boolean | undefined,
   service: CatalogProjectService | undefined,
+  saved?: FilterSelection,
+  onChange?: (changes: { selection: FilterSelection }) => void,
+  selectedFolderId?: string,
 ) {
   const { info, reload } = useWorkbenchProject(service, directory, projectId);
-  const [selection, setSelection] = useState<FilterSelection>({ ...noFilters, projectId });
+  const [localSelection, setLocalSelection] = useState<FilterSelection>(noFilters);
+  const selection = saved ?? localSelection;
+  const setSelection = onChange
+    ? (next: FilterSelection) => onChange({ selection: next })
+    : setLocalSelection;
   const active = selection.projectId === projectId ? selection : noFilters;
+  const folderSelected = Boolean(selectedFolderId && selectedFolderId !== projectId);
+  const range = folderSelected ? (active.range ?? 'folder') : undefined;
+  const folderId = range && range !== 'project' ? selectedFolderId : undefined;
+  const includeDescendants = range === 'subtree' || undefined;
   const { workKind, untaggedOnly } = active;
   const availableTags = useMemo(
     () => (info?.error ? undefined : info?.purposes.filter((tag) => !tag.retired)),
@@ -160,8 +173,15 @@ export function useWorkbenchFilters(
   }, [active.tags, match, untaggedOnly]);
 
   useEffect(() => {
-    directory.setLibraryFilter?.({ projectId, unassignedOnly, workKind, tagFilter });
-  }, [directory, projectId, tagFilter, unassignedOnly, workKind]);
+    directory.setLibraryFilter?.({
+      projectId,
+      unassignedOnly,
+      workKind,
+      tagFilter,
+      folderId,
+      includeDescendants,
+    });
+  }, [directory, projectId, tagFilter, unassignedOnly, workKind, folderId, includeDescendants]);
 
   function update(next: Partial<FilterSelection>) {
     setSelection({ ...active, projectId, tags, match, ...next });
@@ -181,17 +201,27 @@ export function useWorkbenchFilters(
   }
 
   function selectWorkTag(nextProjectId: string, tag: CatalogPurpose) {
+    if (nextProjectId === projectId) {
+      toggleTag(tag);
+      return;
+    }
     setSelection({ ...noFilters, projectId: nextProjectId, tags: [tag], workKind });
   }
 
-  const fallback = unassignedOnly ? '未归入项目' : '全部项目';
+  const fallback = unassignedOnly ? '未归入项目' : '全部作品';
   return {
+    range,
+    setRange: (next: SearchRange) => update({ range: next }),
     project: info?.project,
     active: Boolean(workKind || tags.length || untaggedOnly),
     scopeName: projectId ? (info?.project?.name ?? '当前项目') : fallback,
     error: info?.error,
     retry: reload,
     clearQuery: () => directory.setQuery(''),
+    clearAll() {
+      directory.setQuery('');
+      setSelection({ ...noFilters, projectId });
+    },
     tags,
     availableTags,
     untaggedOnly: Boolean(untaggedOnly),
@@ -211,6 +241,8 @@ export function useWorkbenchFilters(
         workKind: keepFormat ? workKind : undefined,
       }),
     matches: (snapshot: CatalogDirectorySnapshot) =>
+      snapshot.folderId === folderId &&
+      snapshot.includeDescendants === includeDescendants &&
       snapshot.projectId === projectId &&
       snapshot.unassignedOnly === unassignedOnly &&
       snapshot.workKind === workKind &&

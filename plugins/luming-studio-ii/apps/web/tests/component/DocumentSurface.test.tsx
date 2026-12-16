@@ -34,6 +34,14 @@ if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
   });
 }
 
+if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    value: () => undefined,
+    configurable: true,
+    writable: true,
+  });
+}
+
 function serviceStub(save?: DocumentService['save']): DocumentService {
   const unavailable = () => Promise.reject(new Error('该用例不应调用此操作。'));
 
@@ -148,11 +156,15 @@ test('scrolling tracks the last heading above the reading edge and focus selects
 test('the bubble anchors a draft to the exact chosen heading substring', async () => {
   const { host, render, dispose } = createControlFixture();
   const attachments: DocumentContextDraft[] = [];
+  let accept!: () => void;
+  const receipt = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
 
   function handleAttach(draft: DocumentContextDraft) {
     attachments.push(draft);
 
-    return Promise.resolve();
+    return receipt;
   }
 
   try {
@@ -167,7 +179,7 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
         />,
       ),
     );
-    click(host, '附加到 Codex');
+    const trigger = click(host, '备注');
     const source = host.querySelector('[data-document-block-id="check"] [data-document-source]')!;
     const text = source.firstChild!;
     const selection = document.getSelection()!;
@@ -191,7 +203,31 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
       );
       instruction.dispatchEvent(new InputEvent('input', { bubbles: true }));
     });
-    await act(async () => click(composer, '附加到草稿'));
+    const escape = (isComposing: boolean) =>
+      instruction.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing }),
+      );
+    act(() => {
+      escape(true);
+    });
+    expect(composer.isConnected).toBe(true);
+    act(() => {
+      escape(false);
+    });
+    expect(composer.isConnected).toBe(false);
+    expect(trigger.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    expect(attachments).toHaveLength(0);
+    click(host, '备注');
+    const restored = document.querySelector('[aria-label="附加文档上下文"]')!;
+    expect(restored.querySelector('textarea')?.value).toBe('补充复跑步骤');
+    click(restored, '附加到草稿');
+    act(() => {
+      restored.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(restored.isConnected).toBe(true);
+    expect(restored.querySelector('textarea')?.disabled).toBe(true);
+    await act(async () => accept());
 
     expect(attachments).toEqual([
       {
@@ -206,6 +242,45 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
       },
     ]);
     expect(document.querySelector('[aria-label="附加文档上下文"]')).toBeNull();
+    click(host, '备注');
+    expect(document.querySelector('[aria-label="附加文档上下文"]')).toBeNull();
+  } finally {
+    dispose();
+  }
+});
+
+test('the insert menu keeps unavailable images disabled and opens details or inserts directly', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'inserted'}
+          onBack={() => undefined}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    const header = host.querySelector('header')!;
+    const trigger = click(header, '插入');
+    const menu = () => host.querySelector('[role="menu"][aria-label="插入内容"]');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const image = click(menu()!, '截图');
+    expect(image.getAttribute('aria-disabled')).toBe('true');
+    expect(menu()).not.toBeNull();
+    click(menu()!, 'SVG 插图');
+    expect(menu()).toBeNull();
+    const dialog = document.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('SVG 源码');
+    click(dialog, '取消');
+    expect(document.activeElement).toBe(trigger);
+    click(header, '插入');
+    click(menu()!, '表格');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(menu()).toBeNull();
+    expect(host.querySelectorAll('article table')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('第 1 列标题');
   } finally {
     dispose();
   }
@@ -226,10 +301,16 @@ test('leaving selection by keyboard restores the loaded task editor for immediat
     );
     await act(async () => vi.dynamicImportSettled());
     const task = host.querySelector<HTMLElement>('[data-document-block-id="T-07"]')!;
+    const insert = () =>
+      host.querySelector<HTMLButtonElement>(
+        'header [role="toolbar"][aria-label="文档编辑"] [aria-haspopup="menu"]',
+      );
+    expect(insert()?.disabled).toBe(false);
     const title = () => task.querySelector<HTMLInputElement>('[aria-label="任务标题"]');
     expect(title()?.value).toBe('实现校验失败处理');
-    const trigger = click(host, '附加到 Codex');
+    const trigger = click(host, '备注');
     expect(title()).toBeNull();
+    expect(insert()?.disabled).toBe(true);
     const changes = new MutationObserver(() => undefined);
     changes.observe(task, { childList: true, subtree: true });
     act(() => {
@@ -241,6 +322,8 @@ test('leaving selection by keyboard restores the loaded task editor for immediat
       false,
     );
     expect(document.activeElement).toBe(trigger);
+    expect(insert()?.disabled).toBe(false);
+    expect(insert()?.getAttribute('aria-expanded')).toBe('false');
     expect(task.querySelector('[aria-label="任务说明与验收"]')?.textContent).toContain(
       '只输出后一帧',
     );
@@ -267,13 +350,13 @@ test('clicking a task in selection mode chooses the whole numbered task', async 
         />,
       ),
     );
-    const trigger = click(host, '附加到 Codex');
+    const trigger = click(host, '备注');
     expect(document.activeElement).toBe(trigger);
     act(() => {
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     expect(trigger.getAttribute('aria-pressed')).toBe('false');
-    click(host, '附加到 Codex');
+    click(host, '备注');
     const task = host.querySelector<HTMLElement>('[data-document-block-id="T-07"]')!;
     const heading = task.querySelector<HTMLElement>('strong')!;
     expect(task.querySelector('.document-block__pick-label')?.textContent).toContain(
@@ -287,10 +370,45 @@ test('clicking a task in selection mode chooses the whole numbered task', async 
     act(() => other.click());
     expect(other.getAttribute('data-chosen')).toBe('false');
     expect(composer.textContent).toContain('T-07 实现校验失败处理');
+    setInput(composer.querySelector('textarea')!, '这条将被取消');
     click(composer, '取消');
     expect(task.getAttribute('data-chosen')).toBe('false');
     expect(trigger.getAttribute('aria-pressed')).toBe('false');
     expect(document.activeElement).toBe(trigger);
+    click(host, '备注');
+    expect(document.querySelector('[aria-label="附加文档上下文"]')).toBeNull();
+  } finally {
+    dispose();
+  }
+});
+
+test('a suspended instruction never attaches to a changed document block', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'changed'}
+          onBack={() => undefined}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    const trigger = click(host, '备注');
+    const block = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
+    act(() => block.click());
+    const composer = () => document.querySelector('[aria-label="附加文档上下文"]');
+    setInput(composer()!.querySelector('textarea')!, '只改原来的标题');
+    click(composer()!, '关闭上下文');
+    expect(trigger.title).toBe('继续填写备注');
+    setInput(block.querySelector('input')!, '已替换的标题');
+    expect(trigger.title).toBe('添加备注');
+    click(host, '备注');
+    expect(composer()).toBeNull();
+    act(() => block.click());
+    expect(composer()?.textContent).toContain('已替换的标题');
+    expect(composer()?.querySelector('textarea')?.value).toBe('');
   } finally {
     dispose();
   }
@@ -395,7 +513,7 @@ test('a task saves prerequisites separately from its design references and shows
     expand('T2', '关联设计依据');
     expect(option('T2', '验收范围')?.checked).toBe(true);
     expect(summary().value).toBe('重复写入仅保留一条记录。');
-    const trigger = click(host, '附加到 Codex');
+    const trigger = click(host, '备注');
     expect(summary()).toBeNull();
     expect(task('T2').textContent).toContain('T1');
     expect(task('T2').textContent).toContain('重复写入仅保留一条记录。');

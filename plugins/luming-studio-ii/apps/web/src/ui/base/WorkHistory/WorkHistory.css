@@ -2,23 +2,22 @@
   z-index: 65;
   overflow: visible;
   padding: 0;
-  border-radius: 16px;
-  background: var(--studio-ui-surface);
-  border-color: var(--studio-ui-border);
-  color: var(--studio-ui-text);
-  box-shadow: var(--studio-ui-elevation, 0 12px 36px var(--studio-ui-shadow, rgb(0 0 0 / 16%)));
 }
 .work-history-panel {
   box-sizing: border-box;
-  inline-size: min(360px, calc(100vw - 26px));
+  inline-size: min(340px, calc(100vw - 26px));
   max-block-size: min(72dvh, 720px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 18px 20px 20px;
+  padding: var(--studio-ui-space-4, 16px) var(--studio-ui-space-6, 24px);
   border-radius: inherit;
-  font-size: var(--studio-ui-text-sm, 13px);
+  font-size: var(--studio-ui-text-md, 14px);
   line-height: 1.5;
 }
+.work-history-panel[data-side] {
+  inline-size: min(340px, calc(100vw - 72px));
+}
+
 .work-history-panel button:where(:not(.studio-ui-button)) {
   background: transparent;
   border: 0;
@@ -41,21 +40,21 @@
 }
 .work-history-panel h2 {
   margin: 0;
-  font-size: var(--studio-ui-text-xl, 18px);
+  font-size: var(--studio-ui-text-lg, 16px);
   font-weight: 600;
 }
 .work-history-panel .work-history-close {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--studio-ui-control-radius, 9px);
+  width: var(--studio-ui-space-8, 32px);
+  height: var(--studio-ui-space-8, 32px);
+  border-radius: var(--studio-ui-control-radius, 8px);
   margin: -6px -6px -6px 0;
 }
 .work-history-tools {
   margin: 6px 0 16px;
   color: var(--studio-ui-muted);
-  font-size: 11px;
+  font-size: var(--studio-ui-text-xs, 12px);
 }
 .work-history-tools button,
 .work-history-actions button,
@@ -63,7 +62,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--studio-ui-space-1, 4px);
-  color: var(--studio-ui-accent);
+  color: var(--studio-ui-link, LinkText);
 }
 .work-history-panel h3 {
   margin: 19px 0 9px;
@@ -74,15 +73,14 @@
 .work-history-panel article {
   margin-inline: -10px;
   padding-inline: 10px;
-  border-radius: 12px;
+  border-radius: var(--studio-ui-item-radius, 12px);
 }
-.work-history-panel article:hover,
-.work-history-panel article[data-expanded],
+.work-history-panel article:hover:not([data-expanded]),
 .work-history-close:hover {
   background: var(--studio-ui-hover);
 }
 .work-history-panel article[data-expanded] {
-  box-shadow: inset 0 0 0 1px var(--studio-ui-border);
+  background: var(--studio-ui-soft);
 }
 .work-history-panel article[data-previewed] {
   box-shadow: inset 2px 0 var(--studio-ui-accent);
@@ -115,7 +113,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--studio-ui-selected);
-  color: var(--studio-ui-accent);
+  color: var(--studio-ui-link, LinkText);
 }
 .work-history-body {
   display: flex;
@@ -134,11 +132,11 @@
 }
 .work-history-current {
   align-self: flex-start;
-  color: var(--studio-ui-accent);
+  color: var(--studio-ui-link, LinkText);
   background: var(--studio-ui-selected);
-  border-radius: 12px;
+  border-radius: var(--studio-ui-item-radius, 12px);
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: var(--studio-ui-text-xs, 12px);
 }
 .work-history-actions {
   margin-inline-start: 38px;
@@ -154,23 +152,31 @@
   opacity: 0.55;
   cursor: default;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .work-history-panel {
+    position: relative;
+    animation: studio-ui-history-in var(--studio-ui-motion-view, 0s);
+  }
+}
 .work-history-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 36px;
-  block-size: 38px;
-  padding: 0 7px;
+  min-inline-size: var(--studio-ui-space-8, 32px);
+  block-size: var(--studio-ui-space-8, 32px);
+  padding: 0;
   border: 0;
-  border-radius: var(--studio-ui-control-radius, 7px);
+  border-radius: var(--studio-ui-control-radius, 8px);
   color: inherit;
   background: transparent;
   cursor: pointer;
 }
 
-.work-history-trigger:hover,
-.work-history-trigger[aria-expanded='true'] {
+.work-history-trigger:hover {
   background: var(--studio-ui-hover, ButtonFace);
+}
+.work-history-trigger[aria-expanded='true'] {
+  background: var(--studio-ui-selected, ButtonFace);
 }
 
 .work-history-trigger:focus-visible {
@@ -178,14 +184,6 @@
 }
 
 .work-history-trigger svg {
-  inline-size: 19px;
-  block-size: 19px;
-}
-
-@media (max-width: 850px) {
-  .work-history-trigger {
-    min-inline-size: 32px;
-    block-size: 34px;
-    padding-inline: 4px;
-  }
+  inline-size: var(--studio-ui-icon-size, 18px);
+  block-size: var(--studio-ui-icon-size, 18px);
 }

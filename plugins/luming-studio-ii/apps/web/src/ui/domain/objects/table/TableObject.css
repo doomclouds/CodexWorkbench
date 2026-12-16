@@ -4,6 +4,7 @@
   flex-direction: column;
   color: var(--studio-ui-text, CanvasText);
   background-color: var(--studio-ui-surface, Canvas);
+  font: var(--studio-ui-text-md, 14px) / 1.4 var(--studio-ui-font, system-ui, sans-serif);
 }
 
 .studio-object-table-content {
@@ -20,7 +21,7 @@
   place-items: center;
   overflow: hidden;
   border: solid var(--studio-ui-border, GrayText);
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
 }
 
 .studio-object-table-frame {
@@ -83,7 +84,7 @@
   display: block;
   block-size: 100%;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
 }
 
 .studio-object-table[data-table-canvas-frame]:not([data-table-detail='full'])
@@ -101,7 +102,7 @@
   overflow: hidden;
   border: 1px solid var(--studio-ui-border, GrayText);
   border-collapse: separate;
-  border-radius: 5px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   border-spacing: 0;
   table-layout: fixed;
   line-height: 1.4;
@@ -113,7 +114,7 @@
   box-sizing: border-box;
   min-block-size: 2rem;
   padding: 11px 13px;
-  border-inline-end: 1px solid var(--studio-ui-border, GrayText);
+  border-inline-end: 1px solid var(--studio-ui-grid, GrayText);
   border-block-end: 1px solid var(--studio-ui-border, GrayText);
   overflow-wrap: anywhere;
   text-align: start;
@@ -127,6 +128,10 @@
 
 .studio-object-table-grid tr:last-child td {
   border-block-end: 0;
+}
+
+.studio-object-table[data-table-static='false'] .studio-object-table-grid tr:hover td {
+  background: var(--studio-ui-hover, ButtonFace);
 }
 
 .studio-object-table-placement {
@@ -226,7 +231,11 @@
 
 .studio-object-table-controls [role='toolbar'] {
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--studio-ui-tool-gap, 4px);
+  padding: var(--studio-ui-space-1, 4px);
+  border-radius: var(--studio-ui-radius, 16px);
+  background: var(--studio-ui-surface, Canvas);
+  box-shadow: var(--studio-ui-elevation, 0 2px 6px #0002);
   white-space: nowrap;
 }
 
@@ -243,41 +252,57 @@
 }
 
 .studio-object-table-controls [role='toolbar'] > button {
-  min-inline-size: 30px;
-  min-block-size: 30px;
-  padding: 5px 8px;
-  border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: 4px;
-  background: var(--studio-ui-surface, Canvas);
-  color: var(--studio-ui-button-foreground, var(--studio-ui-text, CanvasText));
-  font: 12px/1.35 var(--studio-ui-font, system-ui, sans-serif);
+  min-inline-size: var(--studio-ui-tool-size, 40px);
+  min-block-size: var(--studio-ui-tool-size, 40px);
+  padding: var(--studio-ui-space-1, 4px) var(--studio-ui-space-2, 8px);
+  border: 0;
+  border-radius: var(--studio-ui-item-radius, 12px);
+  background: transparent;
+  font: var(--studio-ui-text-sm, 13px) / 1.4 var(--studio-ui-font, system-ui, sans-serif);
+}
+
+.studio-object-table-controls [role='toolbar'] > button[aria-pressed] {
+  color: var(--studio-ui-text, CanvasText);
+  cursor: pointer;
+}
+
+.studio-object-table-controls [role='toolbar'] > button:hover:not(:disabled) {
+  background: var(--studio-ui-hover, ButtonFace);
 }
 
 .studio-object-table-controls [role='toolbar'] > button[aria-pressed='true'] {
-  background: var(--studio-ui-hover, ButtonFace);
+  background: var(--studio-ui-selected, ButtonFace);
+  color: var(--studio-ui-selected-text, ButtonText);
+}
+
+.studio-object-table-controls [role='toolbar'] > button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
+}
+
+.studio-object-table-controls [role='toolbar'] > button[aria-pressed]:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .studio-ui-anchored-popover:has(> .studio-object-table-link) {
   z-index: 39;
   inline-size: min(260px, calc(100vw - 30px));
-  padding: 10px;
+  padding: var(--studio-ui-space-3, 12px);
   border-color: var(--studio-ui-border, GrayText);
-  border-radius: 9px;
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
 }
 
 [data-table-floating-menu] .studio-ui-action-menu {
   gap: 0;
-  padding: 5px;
-  border-radius: 7px;
-  box-shadow: 0 8px 24px rgb(28 19 14 / 20%);
+  padding: var(--studio-ui-space-2, 8px);
 }
 
 [data-table-floating-menu] .studio-ui-action-menu__item {
-  min-block-size: 0;
-  padding: 7px;
-  font-size: 12px;
+  min-block-size: var(--studio-ui-control-height, 36px);
+  border-radius: var(--studio-ui-control-radius, 8px);
 }
 
 .studio-object-table-editor {

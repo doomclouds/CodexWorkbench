@@ -19,7 +19,7 @@ import {
 
 const title = "项目收支明细";
 const request = "把验收尾款改成 2,500 元，并核对期末余额。";
-const workTitle = "选取上下文";
+const workTitle = "备注";
 const submit = "附加到草稿";
 
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
@@ -40,10 +40,17 @@ async function expectAnchored(page, scope, info, address, tag) {
   const dialog = composer(scope);
   await expect(dialog).toContainText(address);
   await expect(instructionInput(dialog)).toBeFocused();
+  await expect(instructionInput(dialog)).toHaveAttribute("placeholder", "输入修改要求…");
   const geometry = await readWorkbookContextPlacement(page, dialog, scope);
   await observe(info, tag, geometry);
   expect(geometry).toMatchObject({ inside: true, modal: false, overlaps: false });
   expect(geometry.gap).toBeLessThanOrEqual(24);
+  if (address === "D8") {
+    const { target, popover } = geometry;
+    expect(popover.height).toBeLessThanOrEqual(48);
+    expect(popover.y).toBeGreaterThanOrEqual(target.y + target.height - 1);
+    expect(popover.x + popover.width / 2).toBeLessThan(target.x + target.width / 2);
+  }
 }
 
 function attachment(attempt) {
@@ -81,10 +88,25 @@ test("[WB-WORKBOOK-25] 点击或拖选工作簿后只附加当前 Codex 草稿�
   expect(startingHost.attempts).toEqual([]);
 
   await test.step("先进入选取，从一个实际单元格生成当前草稿", async () => {
+    const trigger = button(frame, workTitle);
+    const hint = frame
+      .getByRole("status")
+      .filter({ hasText: /点击或拖动选择单元格.*按 Esc 退出/u });
+    await expect(trigger).toHaveAttribute("title", "添加备注");
+    await expect(hint).toBeHidden();
     await expectWorkbookContextHover(page, frame, info);
+    await expect(trigger).toHaveAttribute("title", "退出备注模式");
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    const hintBox = await hint.boundingBox();
+    const tab = frame.getByRole("tab", { name: "收支明细", exact: true });
+    await expect(tab).toBeInViewport();
+    expect(hintBox.y).toBeGreaterThan(page.viewportSize().height * 0.8);
+    expect(hintBox.y + hintBox.height).toBeLessThanOrEqual((await tab.boundingBox()).y);
+    await screenshot(page, info, "workbook-note-hint");
     await clickLedgerCell(page, 8, 4, frame);
     await expect(addressBox(frame)).toHaveValue("D8");
     await expectAnchored(page, frame, info, "D8", "workbook-context-single-position");
+    await expect(hint).toBeHidden();
     const pointer = await hoverLedgerCell(page, 8, 5, frame);
     await expect
       .poll(() => readWorkbookContextFeedback(frame, pointer))
@@ -98,9 +120,11 @@ test("[WB-WORKBOOK-25] 点击或拖选工作簿后只附加当前 Codex 草稿�
     await input.fill(request);
     expect((await host.inspect()).attempts).toEqual([]);
     await screenshot(page, info, "workbook-context-single-host");
-    await expect(button(dialog, submit)).toHaveText(submit);
+    await expect(button(dialog, submit)).toHaveText("");
+    await expect(button(dialog, submit)).toHaveAttribute("title", submit);
     await button(dialog, submit).click();
     await expect(dialog).toBeHidden();
+    await expect(trigger).toHaveAttribute("title", "添加备注");
     const { attempts } = await host.inspect();
     expect(attempts).toHaveLength(1);
     expect(attempts[0].accepted).toBe(true);
@@ -283,6 +307,16 @@ test("[WB-WORKBOOK-27] 独立 Web 缺少 Codex 附加能力时保留窄屏单格
   expect(await studio.readWorkbookRange(workbookId, sheetId, { address })).toEqual(before);
   await screenshot(page, info, "workbook-context-web-unavailable");
 
+  const annotation = button(page, workTitle);
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(annotation).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await readWorkbookContextFocus(page)).sheet).toBe(true);
+  await annotation.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(request);
+  await expect(dialog).toContainText(address);
+  await screenshot(page, info, "workbook-context-resume");
   await button(dialog, "取消").click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await readWorkbookContextFocus(page)).sheet).toBe(true);
@@ -295,7 +329,9 @@ test("[WB-WORKBOOK-27] 独立 Web 缺少 Codex 附加能力时保留窄屏单格
   await enterSelection(page);
   await clickLedgerCell(page, 17, 1);
   await expect(input).toHaveValue("");
-  await button(dialog, "取消").click();
+  await input.press("Escape");
+  await expect(annotation).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog).toBeHidden();
   await verifyScrolledWorkbookHover(page, info);
 });
 

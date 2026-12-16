@@ -566,7 +566,9 @@ test.each([
   const captionText = caption + ' · ' + object.label;
   const draftSelector = '.whiteboard-feedback__draft-pin';
   const position = { left: '332px', top: '158px' };
-  expect(element('.work-note-composer-target span').textContent).toBe(captionText);
+  const summary = element('.work-note-composer-summary');
+  expect(element('textarea').getAttribute('aria-describedby')).toBe(summary.id);
+  expect(summary.querySelector('span')?.textContent).toBe(captionText);
   expect(element('blockquote').textContent).toBe('选取的原文');
   expect(element(draftSelector).style).toMatchObject(position);
 
@@ -613,6 +615,91 @@ test('clips saved pins above the whiteboard while keeping the open thread and li
   expect(element(pin).getAttribute('data-selected')).toBe('true');
   await click('打开备注');
   expect(element('[aria-label="备注讨论"]').textContent).toContain(sample.first.text);
+});
+
+test('keeps a dragged note range in world space through zoom and pan until cancel or save', async () => {
+  const service = testService();
+  const target = {
+    kind: 'selection',
+    point: { x: 260, y: 160 },
+    bounds: { x: 90, y: 40, width: 170, height: 120 },
+    objects: [{ objectId: card.id, geometryVersion: card.geometryVersion }],
+    expectedBoardRevision: 4n,
+  } as const;
+  const selection = '[aria-label="备注选区"]';
+  const options = { selectionAnnotationRequest: { sequence: 1, target } };
+  await render(service, options);
+  expect(element(selection).textContent).toBe('1 个对象');
+  expect(element(selection).style).toMatchObject({
+    left: '200px',
+    top: '110px',
+    width: '340px',
+    height: '240px',
+  });
+  await render(service, { ...options, viewport: { x: -20, y: 24, zoom: 0.5 } });
+  expect(element(selection).style).toMatchObject({
+    left: '25px',
+    top: '44px',
+    width: '85px',
+    height: '60px',
+  });
+  await click('取消');
+  expect(fixture.host.querySelector(selection)).toBeNull();
+  expect(service.apply).not.toHaveBeenCalled();
+
+  await render(service, { selectionAnnotationRequest: { sequence: 2, target } });
+  await typeMessage('保留画板范围');
+  expect(element(selection).textContent).toBe('1 个对象');
+  await click('保存备注');
+  expect(fixture.host.querySelector(selection)).toBeNull();
+  expect(service.apply.mock.calls[0]?.[0].operation).toEqual({
+    kind: 'create',
+    anchor: target,
+    text: '保留画板范围',
+  });
+});
+
+test('places the new note below the clicked point and flips above the pin at the lower edge', async () => {
+  const service = testService();
+  const options = {
+    annotationActive: true,
+    hostPicking: true,
+    pointAnnotationRequest: { sequence: 1, point: { x: 260, y: 160 } },
+    viewport: { x: 0, y: 0, zoom: 1 },
+  };
+  await render(service, options);
+  const draft = element('[aria-label="新建备注"]');
+  expect(fixture.host.querySelector('[aria-label="备注选区"]')).toBeNull();
+  const field = element<HTMLTextAreaElement>('textarea');
+  vi.spyOn(element('.whiteboard-feedback'), 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(16, 24, 600, 400),
+  );
+  vi.spyOn(draft, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 84));
+  await typeMessage('跟随点击位置');
+  expect(draft.style).toMatchObject({ left: '228px', top: '194px' });
+
+  await render(service, { ...options, viewport: { x: 20, y: 36, zoom: 2 } });
+  expect(element('.whiteboard-feedback__draft-pin').style).toMatchObject({
+    left: '540px',
+    top: '356px',
+  });
+  expect(draft.style).toMatchObject({ left: '308px', top: '258px' });
+  expect(field.value).toBe('跟随点击位置');
+  expect(document.activeElement).toBe(field);
+  await render(service, options);
+  expect(draft.style).toMatchObject({ left: '228px', top: '194px' });
+});
+
+test('aligns a draft below a nearby rotated object and preserves the selected anchor', async () => {
+  await render(testService(), {
+    annotationRequest: { objectId: card.id, sequence: 1, u: 0.5, v: 0.5 },
+  });
+  const draft = element('[aria-label="新建备注"]');
+  expect(element('.whiteboard-feedback__draft-pin').style).toMatchObject({
+    left: '320px',
+    top: '170px',
+  });
+  expect(draft.style).toMatchObject({ left: '272px', top: '280px' });
 });
 
 test('clips the draft pin after panning and keeps the draft available in the whiteboard', async () => {
@@ -664,7 +751,6 @@ test('lets the host pick directly, keeps Escape and applies only a new point req
     );
   await escape();
   expect(fixture.host.querySelector('[aria-label="新建备注"]')).toBeNull();
-  await escape();
   expect(onAnnotationActiveChange).toHaveBeenLastCalledWith(false);
 
   await render(service, { ...options, pointAnnotationRequest: { sequence: 1, point } });
@@ -682,6 +768,50 @@ test('lets the host pick directly, keeps Escape and applies only a new point req
     kind: 'create',
     anchor: { kind: 'object', objectId: card.id, geometryVersion: 7n, u: 0.5, v: 0.5 },
   });
+});
+
+test('Escape preserves a new note and its point without closing on composition or an unknown save', async () => {
+  const service = testService();
+  service.apply.mockRejectedValueOnce(new Error('未收到确认'));
+  const onAnnotationActiveChange = vi.fn<(active: boolean) => void>();
+  await render(service, {
+    onAnnotationActiveChange,
+    annotationRequest: { objectId: card.id, sequence: 1 },
+  });
+  const message = '待核对内容';
+  await typeMessage(message);
+  const pin = '.whiteboard-feedback__draft-pin';
+  const point = element(pin).style.cssText;
+  const escape = (isComposing = false) =>
+    act(async () => {
+      element('textarea').dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          isComposing,
+        }),
+      );
+    });
+  await escape(true);
+  expect(document.activeElement).toBe(element('textarea'));
+  expect(onAnnotationActiveChange).not.toHaveBeenCalledWith(false);
+  await escape();
+  expect(fixture.host.querySelector(pin)).toBeNull();
+  expect(fixture.host.querySelector('textarea')).toBeNull();
+  expect(fixture.host.querySelector('[aria-label="在白板选取备注位置"]')).toBeNull();
+  expect(onAnnotationActiveChange).toHaveBeenLastCalledWith(false);
+  expect(service.apply).not.toHaveBeenCalled();
+  await act(async () => {
+    button('画布').dispatchEvent(new KeyboardEvent('keydown', { key: '9', bubbles: true }));
+  });
+  expect(element<HTMLTextAreaElement>('textarea').value).toBe(message);
+  expect(element(pin).style.cssText).toBe(point);
+  await click('保存备注');
+  await escape();
+  expect(button('查询原回执')).toBeDefined();
+  expect(element<HTMLTextAreaElement>('textarea').value).toBe(message);
+  expect(onAnnotationActiveChange).toHaveBeenLastCalledWith(true);
 });
 
 test('projects only the focused document pins with independent vertical zoom and keeps other notes listed', async () => {
@@ -1173,6 +1303,12 @@ test('keeps the catalog panel open for outside presses and gives a pin its own f
   await click('打开备注');
   const list = element('[role="dialog"][aria-label="所有备注"]');
   expect(document.activeElement).toBe(list);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(list.style.left).toBe('');
+  expect(list.style.top).toBe('');
+  expect(list.style.maxHeight).toBe('');
 
   await act(async () => {
     button('画布').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));

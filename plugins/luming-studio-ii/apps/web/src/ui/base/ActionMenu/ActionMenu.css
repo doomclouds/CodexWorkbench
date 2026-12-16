@@ -1,16 +1,23 @@
-.studio-ui-action-menu {
+.studio-ui-action-menu-layer {
   position: fixed;
   z-index: var(--studio-ui-menu-layer, 10);
+  inline-size: max-content;
+  border-radius: var(--studio-ui-radius, 16px);
+}
+
+.studio-ui-action-menu {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--studio-ui-space-1, 4px);
+  overscroll-behavior: contain;
   box-sizing: border-box;
-  min-inline-size: min(10rem, 100vw);
+  min-inline-size: min(180px, 100vw);
   max-inline-size: min(24rem, 100vw);
   max-block-size: 100dvh;
   overflow: auto;
-  padding: 0.25rem;
+  padding: var(--studio-ui-space-3, 12px);
+  font-size: var(--studio-ui-text-md, 14px);
   border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: var(--studio-ui-control-radius, 0.375rem);
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
   box-shadow: var(
@@ -22,10 +29,10 @@
 .studio-ui-action-menu__item {
   box-sizing: border-box;
   min-inline-size: 0;
-  min-block-size: var(--studio-ui-control-height, 2.25rem);
+  min-block-size: var(--studio-ui-tool-size, 40px);
   padding: 0.375rem 0.625rem;
   border: 0;
-  border-radius: var(--studio-ui-control-radius, 0.375rem);
+  border-radius: var(--studio-ui-item-radius, 12px);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -43,13 +50,13 @@
 
 .studio-ui-action-menu__shortcut {
   color: var(--studio-ui-muted, GrayText);
-  font-size: 0.625rem;
+  font-size: var(--studio-ui-text-xs, 12px);
   white-space: nowrap;
 }
 
 .studio-ui-action-menu__separator {
   block-size: 1px;
-  margin: 0.25rem;
+  margin-block: 2px;
   background: var(--studio-ui-border, GrayText);
 }
 
@@ -66,7 +73,11 @@
   background: var(--studio-ui-hover, ButtonFace);
 }
 
-.studio-ui-action-menu:focus-visible,
+.studio-ui-action-menu__item:not([aria-disabled='true']):active {
+  background: var(--studio-ui-selected, ButtonFace);
+}
+
+.studio-ui-action-menu-layer:focus-visible,
 .studio-ui-action-menu__item:focus-visible {
   outline: 2px solid var(--studio-ui-focus-ring, Highlight);
   outline-offset: -2px;
@@ -74,6 +85,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .studio-ui-action-menu {
-    animation: studio-ui-fade-in var(--studio-ui-motion-enter, 0s);
+    transform-origin: var(--studio-ui-point-origin, var(--studio-ui-anchor-offset, 50%) top);
+    animation: studio-ui-menu-in var(--studio-ui-motion-enter, 0s);
+  }
+
+  .studio-ui-action-menu-layer[data-placement='top'] > .studio-ui-action-menu {
+    transform-origin: var(--studio-ui-anchor-offset, 50%) bottom;
   }
 }

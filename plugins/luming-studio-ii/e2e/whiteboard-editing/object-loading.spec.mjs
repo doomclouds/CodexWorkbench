@@ -40,7 +40,7 @@ const samples = [
   },
   { kind: "image", label: "配图", mediaFixture: "board-svg" },
   { kind: "video", label: "无海报视频", mediaFixture: "blue-frame" },
-  { kind: "link", label: "参考链接", href: "https://example.test/reference" },
+  { kind: "link", label: "参考链接", href: "https://example.test/reference", fill: "#EBF1FF" },
   { kind: "text", label: "说明文字" },
   { kind: "shape", label: "流程节点", outline: "rounded", fill: "#e6eeff" },
   { kind: "note", label: "计划便签", fill: "#f9e56f" },
@@ -76,18 +76,27 @@ function buildObjects(scale) {
   });
 }
 
-function waitingLook(dark) {
+function expectedCards() {
   const result = Object.fromEntries(
     bodyIds.map((id) => [id, { ownsFrame: true, genericTitle: false }]),
   );
+  result["todo-colored"].cardInk = "rgb(241, 241, 239)";
+  result["todo-colored"].cardPaper = "rgb(22, 37, 52)";
+  result.link.cardInk = "rgb(25, 24, 18)";
+  result.link.cardPaper = "rgb(235, 241, 255)";
+  return result;
+}
 
-  const themedPaper = dark ? "rgb(45, 38, 33)" : "rgb(255, 253, 249)";
-  result.document.waitingPaint = "rgb(255, 253, 249)";
+function waitingLook(dark) {
+  const result = expectedCards();
+
+  const themedPaper = dark ? "rgb(45, 45, 43)" : "rgb(255, 255, 255)";
+  result.document.waitingPaint = "rgb(255, 255, 255)";
   result.todo.waitingPaint = themedPaper;
   result["document-colored"].waitingPaint = "rgb(22, 37, 52)";
   result["todo-colored"].waitingPaint = "rgb(22, 37, 52)";
   for (const id of ["image", "video"]) {
-    result[id].waitingPaint = dark ? "rgb(52, 43, 37)" : "rgb(242, 236, 230)";
+    result[id].waitingPaint = dark ? "rgb(35, 35, 33)" : "rgb(244, 244, 241)";
     result[id].waitingMessage = expect.stringContaining("正在加载媒体");
   }
   result.table.waitingPaint = themedPaper;
@@ -95,9 +104,10 @@ function waitingLook(dark) {
 }
 
 function loadedLook() {
-  const result = Object.fromEntries(
-    bodyIds.map((id) => [id, { ownsFrame: true, genericTitle: false, waiting: false }]),
-  );
+  const result = expectedCards();
+  for (const id of bodyIds) {
+    result[id].waiting = false;
+  }
 
   result.image.imageReady = true;
   result.video.videoReady = true;

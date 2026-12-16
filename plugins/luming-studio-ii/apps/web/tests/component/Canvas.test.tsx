@@ -168,6 +168,17 @@ describe('Canvas', () => {
     };
   }
 
+  it.each([
+    [1, '20px'],
+    [0.43, '34.4px'],
+    [0.25, '20px'],
+  ])('anchors the tiered grid to the viewport at zoom %s', (zoom, spacing) => {
+    const { root } = renderCanvas({ initialViewport: { x: -17, y: 23, zoom } });
+    const grid = root.querySelector<HTMLElement>('.studio-canvas__background');
+    expect(grid?.style.backgroundPosition).toBe('-17px 23px');
+    expect(grid?.style.getPropertyValue('--canvas-grid-spacing')).toBe(spacing);
+  });
+
   it('releases the camera raster hint after wheel movement stops or the canvas unmounts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

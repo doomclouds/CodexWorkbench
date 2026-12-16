@@ -77,75 +77,17 @@
   border: var(--studio-ui-canvas-object-stroke-width, 1px)
     var(--studio-ui-canvas-object-line-style, solid)
     var(--studio-ui-canvas-object-stroke, var(--studio-ui-border, GrayText));
-  border-radius: var(--studio-ui-radius, 0.5rem);
+  border-radius: var(--studio-ui-item-radius, 12px);
   background-color: var(--studio-ui-canvas-object-fill, var(--studio-ui-surface, Canvas));
 }
 
 .studio-ui-canvas-object--note {
-  --studio-ui-canvas-note-fold: min(15px, 22%);
-  --studio-ui-canvas-note-lift-width: min(26px, 35%);
-  --studio-ui-canvas-note-lift-height: min(6px, 14%);
-  --studio-ui-canvas-note-paper: var(--studio-ui-canvas-object-fill, #fce9c2);
-
-  border-radius: 6px;
-  box-shadow: 0 3px 5px -3px light-dark(#69452942, #160e0970);
+  background: var(--studio-ui-canvas-object-fill, #fce9c2);
+  box-shadow:
+    0 2px 4px var(--studio-ui-shadow, #0002),
+    0 6px 10px -4px var(--studio-ui-shadow, #0002);
   color: #3b2c1d;
   font-size: 22px;
-}
-
-.studio-ui-canvas-object--note::before,
-.studio-ui-canvas-object--note::after {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  content: '';
-}
-
-.studio-ui-canvas-object--note::before {
-  inset-inline-end: 1px;
-  inset-block-end: -5px;
-  inline-size: min(48px, 38%);
-  block-size: 13px;
-  background: radial-gradient(ellipse, light-dark(#69452936, #10080593), transparent 72%);
-}
-
-.studio-ui-canvas-object--note::after {
-  inset: 0;
-  border-radius: inherit;
-  background:
-    linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 78%, #aa723b),
-        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 62%, white) 60%,
-        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 92%, #aa723b)
-      )
-      right top / var(--studio-ui-canvas-note-fold) var(--studio-ui-canvas-note-fold) no-repeat,
-    radial-gradient(
-        ellipse at right bottom,
-        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 69%, white),
-        transparent 75%
-      )
-      right bottom / min(30px, 40%) min(16px, 30%) no-repeat,
-    var(--studio-ui-canvas-note-paper);
-  clip-path: polygon(
-    0 0,
-    calc(100% - var(--studio-ui-canvas-note-fold)) 0,
-    100% var(--studio-ui-canvas-note-fold),
-    100% 100%,
-    0 100%
-  );
-  clip-path: shape(
-    from 0 0,
-    hline to calc(100% - var(--studio-ui-canvas-note-fold)),
-    line to 100% var(--studio-ui-canvas-note-fold),
-    vline to calc(100% - var(--studio-ui-canvas-note-lift-height)),
-    curve to calc(100% - var(--studio-ui-canvas-note-lift-width)) 100% with
-      calc(100% - var(--studio-ui-canvas-note-lift-width) * 0.2)
-      calc(100% - var(--studio-ui-canvas-note-lift-height) * 0.25) /
-      calc(100% - var(--studio-ui-canvas-note-lift-width) * 0.65) 100%,
-    hline to 0,
-    close
-  );
 }
 
 .studio-ui-canvas-object:has(> .studio-ui-canvas-native-content[data-canvas-owned-frame]) {
@@ -170,7 +112,7 @@
 .studio-ui-canvas-object--section {
   --studio-ui-canvas-section-border: var(
     --studio-ui-canvas-object-stroke,
-    light-dark(#d6b9a9, #76584b)
+    var(--studio-ui-canvas-rule, GrayText)
   );
 }
 

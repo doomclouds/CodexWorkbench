@@ -8,8 +8,7 @@ test("[TRASH-ERR-01] 回收站读取失败后重试并显示实际作品", async
   await page.goto(studio.url);
   await expect(page.getByRole("button", { name: "打开白板：" + active })).toBeVisible();
   await failNextRecycleBinRead(page, studio);
-  await page.getByRole("button", { name: "筛选作品", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await page.getByRole("button", { name: "打开回收站", exact: true }).click();
   const retry = page.getByRole("button", { name: "重试", exact: true });
   await expect(retry).toBeVisible();
   await screenshot(page, testInfo, "trash-load-failed");

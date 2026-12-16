@@ -65,7 +65,7 @@ test("[WB-WORKBOOK-24] 打开历史工作簿，以只读方式查看并导出当
     await panel.getByRole("button", { name: "展开版本 0" }).click();
     await screenshot(page, testInfo, "workbook-history-versions");
     await panel.getByRole("button", { name: "预览版本", exact: true }).click();
-    await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+    await expect(page.getByText("r0", { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("status").filter({ has: button(page, "返回最新版") }),
     ).toContainText("历史版 · 只读");
@@ -80,7 +80,9 @@ test("[WB-WORKBOOK-24] 打开历史工作簿，以只读方式查看并导出当
   await test.step("当前预览版的 Excel 和离线 HTML 都保留初版金额", async () => {
     await button(page, "分享").click();
     const share = page.getByRole("dialog", { name: "分享与导出", exact: true });
-    await expect(share.getByRole("heading", { name: title + " · r0" })).toBeVisible();
+    await expect(share.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(share.getByText("正在导出历史版本", { exact: true })).toBeVisible();
+    await expect(share).not.toContainText("r0");
     await screenshot(page, testInfo, "workbook-history-share");
     const excel = await download(page, "下载工作簿");
     const sheets = await readWorkbookDownload(page, excel, testInfo, title + ".xlsx");
@@ -190,7 +192,7 @@ test("[WB-WORKBOOK-28] 表格历史预览与 HTML 页的提示条及按钮高度
       await button(page, "关闭版本历史").click();
       const htmlSize = await measureHistory(page, testInfo, "html-" + sample.name);
       await button(page, "返回最新版").click();
-      await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+      await expect(button(page, "版本历史")).toHaveAccessibleDescription("当前版本 r1");
       await button(page, "返回工作台").click();
       await button(page, "打开表格工作簿：" + wbTitle).click();
       await openOriginalVersion(page);
@@ -201,6 +203,12 @@ test("[WB-WORKBOOK-28] 表格历史预览与 HTML 页的提示条及按钮高度
     });
   }
   for (const { name, htmlSize, workbookSize } of comparisons) {
-    expect(workbookSize, name).toEqual(htmlSize);
+    if (name === "desktop") {
+      expect(htmlSize.topbar, name).toBe(48);
+    } else {
+      expect(htmlSize.topbar, name).toBeGreaterThanOrEqual(80);
+      expect(htmlSize.topbar, name).toBeLessThanOrEqual(96);
+    }
+    expect(workbookSize, name).toEqual({ ...htmlSize, topbar: 48 });
   }
 });

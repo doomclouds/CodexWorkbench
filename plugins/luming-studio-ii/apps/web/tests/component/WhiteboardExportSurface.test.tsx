@@ -129,7 +129,7 @@ test('shows the frozen selection file in a dialog and only downloads on confirma
   const request = holdExport();
   const exportBoard = vi.fn<ExportBoard>().mockReturnValue(request.promise);
   const surface = mount(exportBoard);
-  expect(fixture.host.textContent).toContain('保存版次 12');
+  expect(fixture.host.textContent).not.toContain('保存版次 12');
   expect(document.activeElement).toBe(readElement(formatRows));
 
   act(chooseSelection);

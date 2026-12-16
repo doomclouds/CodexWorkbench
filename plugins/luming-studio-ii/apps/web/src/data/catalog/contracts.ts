@@ -162,6 +162,8 @@ export type CatalogTagFilter =
   | { readonly untaggedOnly: true };
 
 export interface CatalogListRequest {
+  readonly folderId?: string;
+  readonly includeDescendants?: boolean;
   readonly includeWorkbooks?: boolean;
   readonly includeDocuments?: boolean;
   readonly projectId?: string;

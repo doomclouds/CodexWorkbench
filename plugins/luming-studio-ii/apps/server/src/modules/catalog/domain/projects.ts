@@ -37,6 +37,8 @@ export type CatalogTagFilter =
 
 export interface ProjectScope {
   readonly projectId?: string;
+  readonly folderId?: string;
+  readonly includeDescendants?: boolean;
   readonly unassignedOnly?: boolean;
   readonly tagFilter?: CatalogTagFilter;
   readonly includeWorkbooks?: boolean;

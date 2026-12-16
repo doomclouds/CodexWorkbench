@@ -29,7 +29,14 @@ import {
   writeDeletedFoldersCursor,
 } from './cursor.js';
 import { duplicateBoard, type DuplicateBoardCommand } from './duplicate-board.js';
-import { createFolder, hasFolder, listFolder, moveBoardToFolder, renameFolder } from './folders.js';
+import {
+  createFolder,
+  hasFolder,
+  listFolder,
+  moveBoardToFolder,
+  renameFolder,
+  requireFolderId,
+} from './folders.js';
 import {
   manageBoard,
   purgeBoards,
@@ -219,6 +226,20 @@ function catalogTagFilter({
   return { ids: [...new Set(ids)].sort(), match };
 }
 
+function catalogFolderFilter({ folderId, includeDescendants }: CatalogWorksRequest) {
+  if (folderId !== undefined) {
+    return {
+      folderId: requireFolderId(folderId),
+      ...(includeDescendants && { includeDescendants: true }),
+    };
+  }
+  if (includeDescendants) {
+    throw new CatalogQueryError('Selecting descendants requires a folder.');
+  }
+
+  return undefined;
+}
+
 function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefined {
   const { projectId, unassignedOnly } = request;
   if (projectId !== undefined && (!projectId.trim() || unassignedOnly)) {
@@ -226,17 +247,19 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
   }
 
   const tags = catalogTagFilter(request);
+  const folder = catalogFolderFilter(request);
   const kinds = [...new Set(request.kinds)].sort();
   const includeWorkbooks = request.includeWorkbooks || kinds.includes('workbook');
   const includeDocuments = request.includeDocuments || kinds.includes('document');
   const includeExtraKinds = includeWorkbooks || includeDocuments;
-  const hasWorkFilters = tags || kinds.length || includeExtraKinds;
+  const hasWorkFilters = folder || tags || kinds.length || includeExtraKinds;
   if (!projectId && !unassignedOnly && !hasWorkFilters) {
     return undefined;
   }
 
   return {
     ...(projectId && { projectId }),
+    ...folder,
     ...(unassignedOnly && { unassignedOnly: true }),
     ...(tags && { tagFilter: tags }),
     ...(kinds.length && { kinds }),
@@ -247,6 +270,8 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
 
 function compatibleWorkFilterKey({
   projectId,
+  folderId,
+  includeDescendants,
   unassignedOnly,
   tagFilter,
   kinds,
@@ -260,6 +285,8 @@ function compatibleWorkFilterKey({
 
   return JSON.stringify({
     projectId,
+    folderId,
+    includeDescendants,
     unassignedOnly,
     ...filter,
     kinds,

@@ -5,7 +5,7 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: var(--studio-ui-radius, 0.75rem);
+  border-radius: var(--studio-ui-radius, 16px);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
 }
@@ -31,7 +31,7 @@
   flex-wrap: nowrap;
   border: 0;
   color: var(--studio-ui-notice-foreground);
-  font: var(--studio-ui-text-xs, 12px)/1.5 var(--studio-ui-font, system-ui, sans-serif);
+  font: var(--studio-ui-text-sm, 13px)/1.5 var(--studio-ui-font, system-ui, sans-serif);
 }
 
 .studio-ui-operation-notice[data-presentation] .studio-ui-operation-notice__message {
@@ -40,8 +40,8 @@
 
 .studio-ui-operation-notice[data-presentation='banner'] {
   --studio-ui-notice-foreground: var(--studio-ui-operation-notice-error, #be4247);
-  gap: 9px;
-  padding: 9px 18px;
+  gap: var(--studio-ui-space-2, 8px);
+  padding: var(--studio-ui-space-2, 8px) var(--studio-ui-space-4, 16px);
   border-bottom: 1px solid color-mix(in srgb, var(--studio-ui-notice-foreground) 40%, transparent);
   border-radius: 0;
   background: color-mix(
@@ -53,9 +53,9 @@
 
 .studio-ui-operation-notice[data-presentation='toast'] {
   --studio-ui-notice-foreground: var(--studio-ui-operation-notice-surface, #fff);
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 9px;
+  gap: var(--studio-ui-space-2, 8px);
+  padding: var(--studio-ui-space-2, 8px) var(--studio-ui-space-3, 12px);
+  border-radius: var(--studio-ui-item-radius, 12px);
   background: var(--studio-ui-operation-notice-text, #25282d);
   box-shadow: var(--studio-ui-operation-notice-shadow, 0 10px 36px #171a2020);
 }
@@ -69,15 +69,15 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   color: inherit;
   background: transparent;
   cursor: pointer;
 }
 
 .studio-ui-operation-notice[data-presentation='banner'] .studio-ui-operation-notice__compact-close {
-  width: 33px;
-  height: 33px;
+  width: var(--studio-ui-space-8, 32px);
+  height: var(--studio-ui-space-8, 32px);
 }
 
 .studio-ui-operation-notice__compact-close:hover {
@@ -85,6 +85,6 @@
 }
 
 .studio-ui-operation-notice__compact-close:focus-visible {
-  outline: 2px solid var(--studio-ui-operation-notice-focus, #7962ba);
+  outline: 2px solid var(--studio-ui-operation-notice-focus, Highlight);
   outline-offset: 3px;
 }

@@ -241,10 +241,6 @@ export interface WhiteboardEditorFeatures {
   ) => Promise<PreparedSvgPreview>;
   readonly fitOnMount?: boolean;
   readonly initialBoardView?: InitialBoardView;
-  readonly theme?: {
-    readonly resolvedTheme: 'light' | 'dark';
-    readonly onThemeChange: (theme: 'light' | 'dark') => void;
-  };
   readonly Viewing: ComponentType<BoardViewingFrame>;
   readonly editService?: WhiteboardEditService;
   readonly downloadObjectFile?: CanvasProps['downloadFile'];

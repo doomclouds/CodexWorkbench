@@ -333,6 +333,16 @@ describe('recycle bin through the Studio app', () => {
         expect(app.listRequests[0]?.pageSize).toBe(60);
         expect(app.host.querySelector('h1')?.textContent).toBe('回收站');
         expect(
+          button(app.host, layout === 'grid' ? '卡片视图' : '列表视图').getAttribute(
+            'aria-pressed',
+          ),
+        ).toBe('true');
+        expect(
+          button(app.host, layout === 'grid' ? '切换为列表视图' : '切换为卡片视图').getAttribute(
+            'aria-pressed',
+          ),
+        ).toBe('false');
+        expect(
           app.host.querySelector('[aria-label="筛选作品"], [aria-label="新建作品"]'),
         ).toBeNull();
         expect(app.host.querySelectorAll('.studio-recycle-preview')).toHaveLength(
@@ -527,6 +537,7 @@ describe('recycle bin through the Studio app', () => {
       await click(app.host, '搜索回收站');
       await enterSearch(app.host, '唯一匹配');
       expect(app.host.querySelectorAll('.studio-recycle-card')).toHaveLength(1);
+      expect(app.host.textContent).toContain('已加载 1 项作品');
       await click(app.host, '清空回收站');
       expect(
         app.listRequests
@@ -537,6 +548,9 @@ describe('recycle bin through the Studio app', () => {
         { query: '', cursor: '100' },
       ]);
       expect(dialog(app.host).textContent).toContain('永久删除 105 项作品');
+      expect(dialog(app.host).textContent).toContain(
+        '清空范围包括所有页面，不受当前搜索条件限制。',
+      );
       expect(app.purgeRequests).toEqual([]);
 
       app.trash.set('later', trashBoard('later', '确认后移入'));

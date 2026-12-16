@@ -13,27 +13,14 @@
   margin: 0;
 }
 
-.workbook-context-popover .work-note-composer-quote {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.workbook-surface {
+  --work-note-inset: calc(var(--studio-ui-toolbar-height) + var(--studio-ui-space-2));
 }
 
-.workbook-context-hint {
-  position: fixed;
-  z-index: 65;
-  inset-inline-start: 50%;
-  inset-block-end: 3rem;
-  max-inline-size: calc(100% - 1rem);
-  margin: 0;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--studio-ui-border);
-  border-radius: var(--studio-ui-control-radius);
-  background: var(--studio-ui-surface);
-  color: var(--studio-ui-text);
-  font-size: var(--studio-ui-text-sm);
-  pointer-events: none;
-  transform: translateX(-50%);
+@media (width <= 850px) {
+  .workbook-surface {
+    --work-note-inset: 70px;
+  }
 }
 
 .workbook-editor[data-context-selecting='true'] :is(.fortune-cell-area, .fortune-sheet-canvas),

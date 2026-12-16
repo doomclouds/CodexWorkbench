@@ -12,8 +12,7 @@ const selection = (page, title) =>
   page.getByRole("checkbox", { name: "选择作品：" + title, exact: true });
 
 async function openTrash(page) {
-  await page.getByRole("button", { name: "筛选作品", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await page.getByRole("button", { name: "打开回收站", exact: true }).click();
   await expect(page.getByRole("heading", { name: "回收站", exact: true })).toBeVisible();
 }
 

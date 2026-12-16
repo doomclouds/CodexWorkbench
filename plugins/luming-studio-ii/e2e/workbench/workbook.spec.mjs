@@ -117,6 +117,78 @@ function addressSheet(name) {
   );
 }
 
+async function expectReplaceField(field) {
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(field).toHaveCSS("height", "36px");
+  await expect(field).toHaveCSS("border-width", "1px");
+  await expect(field).toHaveCSS("border-style", "solid");
+  await expect(field).toHaveCSS("border-color", /^rgb\(\d+, \d+, \d+\)$/u);
+  await expect(field).toHaveCSS("border-radius", "8px");
+  await expect(field).toHaveCSS("background-image", "none");
+  await expect(field).toHaveCSS("box-shadow", "none");
+}
+
+test("[WB-WORKBOOK-35] 明暗主题查找替换框边线完整，Tab 切换并替换后可保存重开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  for (const theme of ["light", "dark"]) {
+    const title = "复核记录 · " + theme;
+    const book = await studio.seedWorkbook({
+      title,
+      sheets: [
+        ledgerSheet(
+          "验收",
+          ["项目", "进度"],
+          [
+            ["外观", "初审"],
+            ["交互", "待复核"],
+          ],
+        ),
+      ],
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await openWorkbook(page, studio, title);
+    await selectCells(page, "A2");
+    await button(page, "查找和替换").click();
+    const search = page.getByText("查找内容：", { exact: true }).getByRole("textbox");
+    const replacement = page.getByText("替换内容：", { exact: true }).getByRole("textbox");
+    await expect(search).toBeFocused();
+    await expect(replacement).toBeHidden();
+    await page.getByText("替换", { exact: true }).click();
+    await expectReplaceField(search);
+    await expectReplaceField(replacement);
+    await search.fill("待复核");
+    await search.press("Tab");
+    await expect(replacement).toBeFocused();
+    await replacement.fill("已复核");
+    await expectReplaceField(replacement);
+    await screenshot(page, testInfo, "replace-input-" + theme);
+    await replacement.press("Shift+Tab");
+    await expect(search).toBeFocused();
+    await expectReplaceField(search);
+    await screenshot(page, testInfo, "find-input-" + theme);
+    await page.getByText("查找下一个", { exact: true }).click();
+    await expect(formulaBar(page)).toHaveText("待复核");
+    await page.getByText("替换", { exact: true }).last().click();
+    await page.getByText("关闭", { exact: true }).click();
+    await expect(search).toBeHidden();
+    await expect
+      .poll(async () => {
+        const range = await studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId, {
+          rowLimit: 2,
+        });
+
+        return range.rows.map(({ values }) => values[1]);
+      })
+      .toEqual(["初审", "已复核"]);
+    await page.reload();
+    await selectCells(page, "B3");
+    await expect(formulaBar(page)).toHaveText("已复核");
+    await screenshot(page, testInfo, "replacement-reopened-" + theme);
+  }
+});
+
 test("[WB-WORKBOOK-32] 短区间与长区间的合计分别更新，复制结果与保存后重开一致", async ({
   page,
   studio,
@@ -433,7 +505,7 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     const back = button(page, "返回工作台");
     await expect(back).toHaveAttribute("data-icon-only", "true");
     await expect(page.getByText("Studio II", { exact: true })).toHaveCount(0);
-    const actions = ["版本历史", "分享", "选取上下文"];
+    const actions = ["版本历史", "备注", "分享"];
     const bounds = await Promise.all(actions.map((label) => button(page, label).boundingBox()));
     for (const [index, box] of bounds.entries()) {
       expect(box).not.toBeNull();
@@ -452,6 +524,7 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     const card = workbookCard(page, title);
     await expect(card).toHaveCount(1);
     await page.reload();
+    await button(page, "展开文件夹：作品库").click();
     await button(page, "打开文件夹：通讯协议").click();
     await expect(card).toBeVisible();
     await card.click();
@@ -468,6 +541,9 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     await page.setViewportSize({ width: 400, height: 740 });
     const back = button(page, "返回工作台");
     await expect(back).toBeInViewport();
+    await expect(button(page, "文本换行: 下拉菜单")).toBeInViewport({ ratio: 1 });
+    await expect(button(page, "数据验证")).toBeInViewport({ ratio: 1 });
+    await expect(button(page, "更多")).toHaveAttribute("aria-expanded", "false");
     expect((await readWorkbookViewport(page)).documentWidth).toBe(400);
     await selectCells(page, "A2");
     const editing = formulaBar(page);
@@ -945,31 +1021,86 @@ async function expectCurrencyPrecision(studio, workbook, digits) {
     .toMatch(format);
 }
 
+async function openFormatTools(page) {
+  const more = button(page, "更多");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+}
+
+async function closeFormatTools(page) {
+  const more = button(page, "更多");
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toBeFocused();
+}
+
+async function expectToolbarOrder(page, controls) {
+  for (const control of controls) {
+    await expect(control).toBeInViewport();
+  }
+  const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
+  for (const [index, current] of bounds.entries()) {
+    expect(current.x).toBeGreaterThanOrEqual(0);
+    if (index > 0) {
+      const previous = bounds[index - 1];
+      const nextRow = current.y >= previous.y + previous.height;
+      if (!nextRow) {
+        expect(current.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+      }
+    }
+  }
+  await controls[0].focus();
+  for (const control of controls.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+  }
+  return bounds;
+}
+
 async function checkNumberToolbar(page, testInfo, theme) {
   await page.emulateMedia({ colorScheme: theme });
   const toolbar = page.getByRole("toolbar", { name: "工具栏", exact: true });
-  const undo = button(toolbar, "撤销");
-  const redo = button(toolbar, "重做");
+  const more = button(toolbar, "更多");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(button(page, "插入图表")).toBeInViewport();
+  await expect(toolbar.getByRole("button")).toHaveCount(14);
+  const main = await expectToolbarOrder(page, [
+    button(toolbar, "撤销"),
+    button(toolbar, "重做"),
+    button(toolbar, "粗体 (Ctrl+B)"),
+    button(toolbar, "背景色:"),
+    button(toolbar, "背景色: 下拉菜单"),
+    button(toolbar, "水平对齐:"),
+    button(toolbar, "水平对齐: 下拉菜单"),
+    button(toolbar, "排序和筛选:"),
+    button(toolbar, "排序和筛选: 下拉菜单"),
+    button(toolbar, "文本换行:"),
+    button(toolbar, "文本换行: 下拉菜单"),
+    button(toolbar, "数据验证"),
+    button(toolbar, "查找和替换"),
+    more,
+  ]);
+  await expect(more).toBeFocused();
+  await more.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
   const format = toolbar.getByRole("button", { name: /^格式: (?!下拉菜单)/u });
   const dropdown = button(toolbar, "格式: 下拉菜单");
   const currency = button(toolbar, "人民币");
   const decrease = button(toolbar, "减少小数位数");
   const increase = button(toolbar, "增加小数位数");
   const font = toolbar.getByRole("button", { name: /^字体: (?!下拉菜单)/u });
-  const controls = [undo, redo, format, dropdown, currency, decrease, increase, font];
-  const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
-  const positions = bounds.map((bound) => bound?.x ?? -1);
-  expect(positions).toEqual(positions.toSorted((left, right) => left - right));
-  expect(new Set(positions).size).toBe(controls.length);
-  expect(positions[0]).toBeGreaterThanOrEqual(0);
-  await undo.focus();
-  for (const control of controls.slice(1)) {
-    await page.keyboard.press("Tab");
-    await expect(control).toBeFocused();
-  }
+  const positions = await expectToolbarOrder(page, [
+    format,
+    dropdown,
+    currency,
+    decrease,
+    increase,
+    font,
+  ]);
   const accessibility = await toolbar.ariaSnapshot();
   expect(accessibility).toMatch(
-    /撤销[\s\S]*重做[\s\S]*格式: [\s\S]*人民币[\s\S]*减少小数位数[\s\S]*增加小数位数[\s\S]*字体:/u,
+    /撤销[\s\S]*重做[\s\S]*粗体[\s\S]*背景色[\s\S]*水平对齐[\s\S]*排序和筛选[\s\S]*文本换行[\s\S]*数据验证[\s\S]*查找[\s\S]*更多[\s\S]*格式: [\s\S]*人民币[\s\S]*减少小数位数[\s\S]*增加小数位数[\s\S]*字体:/u,
   );
   const glyphs = await Promise.all(
     [decrease, increase].map((control) => sampleWorkbookToolbarGlyph(page, control)),
@@ -978,8 +1109,22 @@ async function checkNumberToolbar(page, testInfo, theme) {
   for (const glyph of glyphs) {
     expect(glyph.contrast).toBeGreaterThanOrEqual(4.5);
   }
-  await observe(testInfo, "number-toolbar-" + theme, { positions, accessibility, glyphs });
+  await observe(testInfo, "number-toolbar-" + theme, { main, positions, accessibility, glyphs });
   await screenshot(page, testInfo, "number-toolbar-" + theme);
+  const currencyBounds = await currency.boundingBox();
+  await currency.hover();
+  const hint = page.getByText("人民币金额", { exact: true });
+  await expect(hint).toBeVisible();
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  const hintBounds = await hint.boundingBox();
+  expect(hintBounds.y).toBeGreaterThanOrEqual(currencyBounds.y + currencyBounds.height);
+  await screenshot(page, testInfo, "number-toolbar-hint-" + theme);
+  const paint = await sampleWorkbookToolbarGlyph(page, hint, { tooltip: true });
+  await observe(testInfo, "number-toolbar-hint-" + theme, { currencyBounds, hintBounds, paint });
+  expect(paint.crossingRows).toEqual([]);
+  expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
+  await restWorkbookPointer(page);
+  await closeFormatTools(page);
 }
 
 test("[WB-WORKBOOK-07] 数字工具按顺序操作，重命名工作表保留跨表引用", async ({
@@ -996,26 +1141,38 @@ test("[WB-WORKBOOK-07] 数字工具按顺序操作，重命名工作表保留跨
   });
 
   await selectCells(page, "D8");
+  await openFormatTools(page);
   await button(page, "人民币").click();
   await expectCurrencyPrecision(studio, workbook, 2);
   await button(page, "减少小数位数").press("Enter");
   await expectCurrencyPrecision(studio, workbook, 1);
   await button(page, "增加小数位数").press("Space");
   await expectCurrencyPrecision(studio, workbook, 2);
+  await closeFormatTools(page);
 
   await test.step("窄窗内通过更多菜单访问数字组", async () => {
     const wide = page.viewportSize();
     await page.setViewportSize({ width: 340, height: 650 });
+    const toolbar = page.getByRole("toolbar", { name: "工具栏", exact: true });
+    await expect(toolbar.getByRole("button")).toHaveCount(9);
+    await expect(button(page, "文本换行:")).toBeInViewport({ ratio: 1 });
+    await expect(button(page, "数据验证")).toBeInViewport({ ratio: 1 });
+    const compact = ["粗体 (Ctrl+B)", "背景色: 下拉菜单", "水平对齐: 下拉菜单"];
+    for (const label of compact) {
+      await expect(button(toolbar, label)).toBeHidden();
+    }
     await button(page, "更多").press("Enter");
-    for (const label of ["人民币", "减少小数位数", "增加小数位数"]) {
+    for (const label of [...compact, "人民币", "减少小数位数", "增加小数位数"]) {
       await expect(button(page, label)).toBeInViewport();
     }
     await screenshot(page, testInfo, "number-toolbar-narrow-overflow");
     await button(page, "减少小数位数").click();
     await expectCurrencyPrecision(studio, workbook, 1);
     await page.setViewportSize(wide);
+    await expect(button(page, "增加小数位数")).toHaveCount(1);
     await button(page, "增加小数位数").click();
     await expectCurrencyPrecision(studio, workbook, 2);
+    await closeFormatTools(page);
   });
 
   await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
@@ -1205,6 +1362,7 @@ test("[WB-WORKBOOK-09] 拖动图表后保留独立位置，横纵滚动和缩放
 
 async function openValidation(page) {
   await selectCells(page, "H6");
+  await expect(button(page, "更多")).toHaveAttribute("aria-expanded", "false");
   await button(page, "数据验证").click();
   const dialog = workbookValidationDialog(page);
   await expect(dialog).toBeVisible();
@@ -1293,14 +1451,14 @@ test("[WB-WORKBOOK-11] 图表选择器遮住底层选框，关闭后仍保留选
   const trigger = button(page, "插入图表");
   const picker = page.getByRole("dialog", { name: "插入图表", exact: true });
   const nameBox = page.getByRole("textbox", { name: "名称框", exact: true });
-  await selectCells(page, "A1:E8");
+  await selectCells(page, "A1:C8");
   await trigger.click();
   await expect(picker).toBeVisible();
   const ordinary = await captureChartPickerInterior(page);
   await screenshot(page, testInfo, "chart-picker-with-selection-away");
   await page.keyboard.press("Escape");
 
-  await selectCells(page, "I2:K5");
+  await selectCells(page, "D2:F5");
   await trigger.click();
   await expect(picker).toBeVisible();
   const overlap = await readChartPickerOverlap(page);
@@ -1324,7 +1482,7 @@ test("[WB-WORKBOOK-11] 图表选择器遮住底层选框，关闭后仍保留选
   }
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
-  await expect(nameBox).toHaveValue("I2:K5");
+  await expect(nameBox).toHaveValue("D2:F5");
   await expect(trigger).toBeFocused();
 });
 
@@ -1570,7 +1728,9 @@ test("[WB-WORKBOOK-16] 真鼠标框选复制九格，关闭浮层后首击与键
   });
 
   await test.step("工具和弹窗关后第一次指针点击就选对格子", async () => {
+    await openFormatTools(page);
     await button(page, "人民币").click();
+    await closeFormatTools(page);
     await clickLedgerCell(page, 3, 1);
     await expect(nameBox).toHaveValue("A3");
     await button(page, "插入图表").click();
@@ -1696,6 +1856,7 @@ test("[WB-WORKBOOK-15] 边框点线与虚线的 SVG 画线在明暗主题下清�
     await page.emulateMedia({ colorScheme: theme });
     await openWorkbook(page, studio, title);
     await selectCells(page, "B6");
+    await openFormatTools(page);
     await button(page, "边框: 下拉菜单").click();
     const controls = workbookBorderControls(page);
     await controls.style.hover({ position: { x: 1, y: 1 } });
@@ -1756,7 +1917,7 @@ async function verifyFormatToggle(page, label) {
   await restWorkbookPointer(page);
   const selected = await verifyToolbarGlyph(page, control, { pressed: "true", hovered: false });
   expect(selected.background).not.toBe(plain.background);
-  await button(page, "分享").focus();
+  await button(page, "更多").focus();
   await page.keyboard.press("Tab");
   await control.focus();
   const focused = await verifyToolbarGlyph(page, control, { pressed: "true", focused: true });
@@ -1773,6 +1934,7 @@ async function verifyHeaderColors(page, studio, workbook) {
   expect(initial).toMatchObject({ bg: "#2b5352", fc: "#ffffff", bl: 1 });
   await button(page, "粗体 (Ctrl+B)").click();
   await expect.poll(readStyle).toMatchObject({ bg: initial.bg, fc: initial.fc, bl: 0 });
+  await openFormatTools(page);
   await button(page, "斜体 (Ctrl+I)").click();
   await expect.poll(readStyle).toMatchObject({ bg: initial.bg, fc: initial.fc, bl: 0, it: 1 });
 }
@@ -1791,11 +1953,14 @@ test("[WB-WORKBOOK-17] 加粗斜体下划线和展开控件的真实图标在明
     await page.emulateMedia({ colorScheme: theme });
     await openWorkbook(page, studio, title);
     await selectCells(page, "D8");
-    const measurements = [];
-    for (const label of ["粗体 (Ctrl+B)", "斜体 (Ctrl+I)", "下划线"]) {
+    await restWorkbookPointer(page);
+    const measurements = [await verifyFormatToggle(page, "粗体 (Ctrl+B)")];
+    await openFormatTools(page);
+    for (const label of ["斜体 (Ctrl+I)", "下划线"]) {
       await restWorkbookPointer(page);
       measurements.push(await verifyFormatToggle(page, label));
     }
+    await closeFormatTools(page);
     await verifyHeaderColors(page, studio, workbook);
     const arrow = button(page, "边框: 下拉菜单");
     await expect(arrow).toHaveAttribute("aria-expanded", "false");
@@ -1804,7 +1969,10 @@ test("[WB-WORKBOOK-17] 加粗斜体下划线和展开控件的真实图标在明
     const expanded = await verifyToolbarGlyph(page, arrow, { hovered: true });
     await screenshot(page, testInfo, "toolbar-expanded-" + theme);
     await clickLedgerCell(page, 1, 1);
+    await expect(button(page, "更多")).toHaveAttribute("aria-expanded", "false");
+    await openFormatTools(page);
     await expect(arrow).toHaveAttribute("aria-expanded", "false");
+    await closeFormatTools(page);
     await button(page, "粗体 (Ctrl+B)").click();
     await restWorkbookPointer(page);
     await screenshot(page, testInfo, "toolbar-bold-active-" + theme);

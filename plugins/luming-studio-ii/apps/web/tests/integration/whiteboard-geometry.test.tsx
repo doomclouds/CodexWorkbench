@@ -638,6 +638,41 @@ test.each(['conflict', 'rejected'] as const)(
   },
 );
 
+test('choosing a paper queues its colour until the note is placed', async () => {
+  const app = geometryFixture();
+  try {
+    await app.open();
+    await app.click('便签');
+    await app.click('便签 天蓝');
+    expect(app.host.querySelector('[aria-label="便签纸色"]')).toBeNull();
+    expect(app.commands).toHaveLength(0);
+    await app.place();
+    expect(app.commands[0]?.operation).toMatchObject({
+      kind: 'create',
+      object: { kind: 'note', appearance: { fill: '#91BDFA' } },
+    });
+  } finally {
+    app.dispose();
+  }
+});
+
+test('opens the insert palette from more tools without placing an object', async () => {
+  const app = geometryFixture();
+  try {
+    await app.open();
+    await app.click('更多工具');
+    await app.click('表格');
+    expect(app.commands).toHaveLength(0);
+    await app.place();
+    expect(app.commands[0]?.operation).toMatchObject({
+      kind: 'create',
+      object: { kind: 'table' },
+    });
+  } finally {
+    app.dispose();
+  }
+});
+
 test('cancels a placement with Escape and retries an unknown save with the original command', async () => {
   const app = geometryFixture({ failFirst: true });
   try {

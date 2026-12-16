@@ -62,10 +62,16 @@
   cursor: pointer;
 }
 
-@media (width > 690px) {
-  .studio-ui-canvas-selection-actions .whiteboard-editor__selection-icon {
-    min-inline-size: 28px;
-    min-block-size: 30px;
+@media (width > 690px) and (height > 420px) {
+  .studio-ui-canvas-selection-actions:not([data-canvas-toolbar-compact])
+    :is(
+      .whiteboard-editor__selection-icon,
+      .whiteboard-chrome__selection-viewing,
+      .geometry-format-shape-picker
+    ) {
+    min-inline-size: var(--studio-ui-tool-size);
+    block-size: var(--studio-ui-tool-size);
+    border-radius: var(--studio-ui-item-radius);
   }
 }
 
@@ -114,7 +120,7 @@
   min-inline-size: min(220px, calc(100vw - 30px));
   max-inline-size: min(320px, calc(100vw - 30px));
   padding: 10px;
-  font-size: var(--studio-ui-text-xs);
+  font-size: var(--studio-ui-text-sm);
 }
 
 .geometry-format-panel {

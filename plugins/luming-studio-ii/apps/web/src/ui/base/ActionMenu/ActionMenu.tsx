@@ -30,7 +30,7 @@ export interface ActionMenuProps {
 }
 
 function getMenuItems(menu: HTMLElement) {
-  return Array.from(menu.querySelectorAll<HTMLButtonElement>(':scope > [role="menuitem"]'));
+  return Array.from(menu.querySelectorAll<HTMLButtonElement>(':scope > div > [role="menuitem"]'));
 }
 
 function focusFirstItem(menu: HTMLElement) {
@@ -147,41 +147,43 @@ export function ActionMenu({
   return (
     <div
       ref={menu}
-      className="studio-ui-action-menu"
+      className="studio-ui-action-menu-layer"
       role="menu"
       aria-label={label}
       tabIndex={-1}
       onFocus={handleMenuFocus}
       onKeyDown={handleKeyDown}
     >
-      {items.map((item) => (
-        <Fragment key={item.id}>
-          {item.separatorBefore && (
-            <div className="studio-ui-action-menu__separator" role="separator" />
-          )}
-          <button
-            className="studio-ui-action-menu__item"
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            data-tone={item.tone}
-            aria-label={
-              item.shortcut
-                ? item.label + (announceShortcuts ? ' ' + item.shortcut : '')
-                : undefined
-            }
-            aria-disabled={item.disabled || undefined}
-            onClick={() => handleAction(item)}
-          >
-            {item.label}
-            {item.shortcut && (
-              <small className="studio-ui-action-menu__shortcut" aria-hidden="true">
-                {item.shortcut}
-              </small>
+      <div className="studio-ui-action-menu">
+        {items.map((item) => (
+          <Fragment key={item.id}>
+            {item.separatorBefore && (
+              <div className="studio-ui-action-menu__separator" role="separator" />
             )}
-          </button>
-        </Fragment>
-      ))}
+            <button
+              className="studio-ui-action-menu__item"
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              data-tone={item.tone}
+              aria-label={
+                item.shortcut
+                  ? item.label + (announceShortcuts ? ' ' + item.shortcut : '')
+                  : undefined
+              }
+              aria-disabled={item.disabled || undefined}
+              onClick={() => handleAction(item)}
+            >
+              {item.label}
+              {item.shortcut && (
+                <small className="studio-ui-action-menu__shortcut" aria-hidden="true">
+                  {item.shortcut}
+                </small>
+              )}
+            </button>
+          </Fragment>
+        ))}
+      </div>
     </div>
   );
 }

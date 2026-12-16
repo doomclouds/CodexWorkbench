@@ -27,14 +27,9 @@ function allCurrent(page) {
   return selection(page).getByRole("checkbox", { name: "全选当前页", exact: true });
 }
 
-function enterWorkbenchScope(page, name) {
-  return page.getByRole("menuitemradio", { name, exact: true }).click();
-}
-
 async function openRecycleBin(page, studio) {
   await page.goto(studio.url);
-  await button(page, "筛选作品").click();
-  await enterWorkbenchScope(page, "回收站");
+  await button(page, "打开回收站").click();
   await expect(page.getByRole("heading", { level: 1, name: "回收站" })).toBeVisible();
 }
 
@@ -84,15 +79,15 @@ test.describe("回收站界面", () => {
     await page.goto(studio.url);
     const filter = button(page, "筛选作品");
     const menu = page.getByRole("menu", { name: "筛选作品", exact: true });
-    const trash = menu.getByRole("menuitemradio", { name: "回收站" });
+    const trash = button(page, "打开回收站");
 
     await filter.press("ArrowDown");
     await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitemradio", { name: "回收站" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(filter).toBeFocused();
 
-    await filter.press("ArrowDown");
     await trash.click();
     await expect(page).toHaveURL(/[?&]view=trash(?:&|$)/u);
     await expect(row(page, alpha)).toBeVisible();
@@ -292,17 +287,14 @@ test.describe("回收站双版本一致性", () => {
       { title: "Beta 未固定的活动板" },
     ]);
     await page.goto(studio.url);
-    const filter = button(page, "筛选作品");
-    await filter.click();
-    await enterWorkbenchScope(page, "已固定");
+    await button(page, "查看已固定").click();
     await expect(page.getByRole("heading", { name: "已固定", level: 1 })).toBeVisible();
     await button(page, "搜索作品").click();
     const workbenchSearch = page.getByRole("textbox", { name: "搜索作品名称" });
     await workbenchSearch.fill("Alpha");
     await expect(workbenchSearch).toHaveValue("Alpha");
 
-    await filter.click();
-    await enterWorkbenchScope(page, "回收站");
+    await button(page, "打开回收站").click();
     await expect(row(page, alpha)).toBeVisible();
     const trash = await searchState(page.getByRole("textbox", { name: "搜索回收站名称" }));
     const visibleTrash = await recycleRegion(page)
@@ -406,8 +398,7 @@ test.describe("回收站双版本一致性", () => {
     await button(page, "管理作品：" + newest).click();
     await page.getByRole("menuitem", { name: "移入回收站", exact: true }).click();
     await expect(button(page, "打开白板：" + newest)).toHaveCount(0);
-    await button(page, "筛选作品").click();
-    await enterWorkbenchScope(page, "回收站");
+    await button(page, "打开回收站").click();
 
     const rows = recycleRegion(page).getByRole("article");
     await expect(rows).toHaveCount(2);
@@ -419,26 +410,34 @@ test.describe("回收站双版本一致性", () => {
     expect(titles).toEqual([old, newest]);
   });
 
-  test("[TRASH-UI-09] 记录键盘打开筛选时的焦点和 End 导航", async ({ page, studio }, testInfo) => {
+  test("[TRASH-UI-09] 筛选只列条件，键盘退出后从侧栏进入回收站", async ({
+    page,
+    studio,
+  }, testInfo) => {
     await studio.seedBoards([{ title: alpha, trashed: true }]);
     await page.goto(studio.url);
     const filter = button(page, "筛选作品");
     const menu = page.getByRole("menu", { name: "筛选作品", exact: true });
-    const recent = menu.getByRole("menuitemradio", { name: "最近作品" });
-    const trash = menu.getByRole("menuitemradio", { name: "回收站" });
+    const all = menu.getByRole("menuitemradio", { name: "全部形式", exact: true });
+    const trash = button(page, "打开回收站");
     await filter.press("ArrowDown");
-    await expect(recent).toBeVisible();
-    const openFocus = await focusTarget({ filter, recent, trash });
+    await expect(all).toBeVisible();
+    await expect(
+      menu.getByRole("menuitemradio", { name: /最近作品|已固定|未归入项目|回收站/u }),
+    ).toHaveCount(0);
+    const openFocus = await focusTarget({ filter, all, trash });
     await page.keyboard.press("End");
-    const endFocus = await focusTarget({ filter, recent, trash });
+    const endFocus = await focusTarget({ filter, all, trash });
+    await page.keyboard.press("Tab");
+    await expect(all).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitemradio", { name: "仅文档", exact: true })).toBeFocused();
     await screenshot(page, testInfo, "recycle-filter-menu-focus");
-    if (endFocus === "trash") {
-      await page.keyboard.press("Enter");
-      await expect(row(page, alpha)).toBeVisible();
-    } else {
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-    }
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(filter).toBeFocused();
+    await trash.press("Enter");
+    await expect(row(page, alpha)).toBeVisible();
 
     await observe(testInfo, "filter-menu-focus", { openFocus, endFocus });
     expect(openFocus).toBe("filter");

@@ -1,14 +1,17 @@
 .workbook-chart-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.6rem;
+  justify-content: center;
+  gap: var(--studio-ui-space-1);
+  padding: 0 var(--studio-ui-space-1);
+  block-size: var(--studio-ui-control-height);
   border: 0;
   border-radius: var(--studio-ui-control-radius);
   inline-size: 100%;
   background: var(--studio-ui-chrome);
   color: var(--studio-ui-text);
   font: inherit;
+  font-size: var(--studio-ui-text-md);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -18,7 +21,7 @@
 }
 
 .workbook-chart-trigger[aria-expanded='true'] {
-  color: var(--studio-ui-workbook-primary);
+  color: var(--studio-ui-workbook-tool-selected-mark);
   background: var(--studio-ui-workbook-tool-selected);
 }
 
@@ -43,29 +46,30 @@
 }
 
 .workbook-chart-picker h2 {
-  margin: 0.35rem 0.45rem 0.65rem;
+  margin: var(--studio-ui-space-1) var(--studio-ui-space-2) var(--studio-ui-space-3);
   font-size: var(--studio-ui-text-lg);
 }
 
 .workbook-chart-picker__options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  padding: 0 0.35rem 0.35rem;
+  gap: var(--studio-ui-space-2);
+  padding: 0 var(--studio-ui-space-1) var(--studio-ui-space-1);
 }
 
 .workbook-chart-picker__options button {
   display: grid;
   justify-items: center;
   align-content: end;
-  gap: 0.35rem;
-  min-block-size: 5.8rem;
-  padding: 0.35rem 0.55rem;
+  gap: var(--studio-ui-space-2);
+  min-block-size: 6rem;
+  padding: var(--studio-ui-space-2);
   border: 1px solid var(--studio-ui-border, ButtonBorder);
-  border-radius: var(--studio-ui-control-radius);
+  border-radius: var(--studio-ui-item-radius);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
   font: inherit;
+  font-size: var(--studio-ui-text-md);
   cursor: pointer;
 }
 
@@ -73,10 +77,16 @@
   background: var(--studio-ui-hover, ButtonFace);
 }
 
+.workbook-chart-picker__options button:focus-visible,
+.workbook-chart__header button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus-ring);
+  outline-offset: 1px;
+}
+
 .workbook-chart-picker__preview {
-  --chart-preview-gold: #c7841a;
-  --chart-preview-teal: #287675;
-  --chart-preview-blue: #6f8eaf;
+  --chart-preview-gold: var(--studio-ui-board-ink);
+  --chart-preview-teal: var(--studio-ui-workbook-ink);
+  --chart-preview-blue: var(--studio-ui-document-ink);
   display: flex;
   align-items: end;
   justify-content: center;
@@ -194,7 +204,7 @@
   block-size: min(15rem, 100%);
   overflow: hidden;
   border: 1px solid var(--studio-ui-border, ButtonBorder);
-  border-radius: var(--studio-ui-control-radius);
+  border-radius: var(--studio-ui-radius);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
   box-shadow: var(--studio-ui-elevation);
@@ -206,14 +216,15 @@
 .workbook-chart:focus-within,
 .workbook-chart[data-moving] {
   z-index: 1;
+  border-color: var(--studio-ui-focus-ring);
 }
 
 .workbook-chart__header {
   display: flex;
   justify-content: end;
   align-items: start;
-  gap: 0.2rem;
-  padding: 0.45rem 0.65rem 0.2rem;
+  gap: var(--studio-ui-space-1);
+  padding: var(--studio-ui-space-3) var(--studio-ui-space-3) var(--studio-ui-space-1);
 }
 
 .workbook-chart__header h2 {
@@ -268,8 +279,8 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  min-inline-size: 1.85rem;
-  min-block-size: 1.85rem;
+  min-inline-size: var(--studio-ui-space-8);
+  min-block-size: var(--studio-ui-space-8);
   border: 0;
   border-radius: var(--studio-ui-control-radius);
   background: transparent;
@@ -294,7 +305,7 @@
 
 .workbook-chart-form {
   display: grid;
-  gap: 0.65rem;
+  gap: var(--studio-ui-space-3);
   min-inline-size: min(20rem, 65vw);
 }
 

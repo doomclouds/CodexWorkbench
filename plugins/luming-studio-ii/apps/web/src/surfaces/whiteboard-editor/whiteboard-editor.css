@@ -1,16 +1,51 @@
 .whiteboard-editor {
+  --board-tool: var(--studio-ui-tool-size);
+  --whiteboard-overlay-top: calc(var(--studio-ui-toolbar-height) + 2 * var(--studio-ui-edge));
+  position: relative;
   display: flex;
   flex-direction: column;
   inline-size: 100%;
   block-size: 100%;
   min-block-size: 18rem;
   overflow: hidden;
-  background: var(--studio-ui-surface, Canvas);
-  color: var(--studio-ui-text, CanvasText);
+  background: var(--studio-ui-board-canvas);
+  color: var(--studio-ui-text);
+}
+
+@media (width <= 365px) {
+  .whiteboard-editor {
+    --whiteboard-overlay-top: 104px;
+  }
+}
+
+.whiteboard-editor:has(.whiteboard-chrome--document) {
+  --whiteboard-overlay-top: 0px;
+}
+
+.whiteboard-editor__live-canvas[data-history-preview] {
+  visibility: hidden;
+}
+
+.whiteboard-editor__floating {
+  position: absolute;
+  z-index: 36;
+  inset-block-start: var(--studio-ui-edge);
+  inset-inline: var(--studio-ui-edge);
+  pointer-events: none;
+}
+
+@media (width <= 690px) and (height <= 420px) and (pointer: fine) {
+  .whiteboard-editor__floating {
+    inset-block-start: var(--studio-ui-space-1);
+  }
 }
 
 .whiteboard-editor__notices {
   --studio-ui-operation-notice-surface: var(--studio-ui-chrome);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  pointer-events: auto;
 }
 
 .whiteboard-editor__state {
@@ -19,74 +54,131 @@
   padding: 1rem;
 }
 
-.whiteboard-editor__toolbar {
+.whiteboard-editor__creation {
   position: absolute;
-  inset-inline-start: 50%;
-  inset-block-end: 20px;
   z-index: 35;
+  inset-inline-start: var(--studio-ui-edge);
+  inset-block: 64px var(--studio-ui-edge);
   display: flex;
-  max-inline-size: calc(100% - 28px);
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--studio-ui-edge);
+  pointer-events: none;
+}
+
+.whiteboard-editor__toolbar,
+.whiteboard-editor__history-tools {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 7px;
-  overflow-x: auto;
-  border: 1px solid var(--studio-ui-border);
-  border-radius: calc(var(--studio-ui-radius) + 6px);
+  gap: var(--studio-ui-tool-gap);
+  padding: var(--studio-ui-space-1);
+  border-radius: var(--studio-ui-radius);
   color: var(--studio-ui-text);
   background: var(--studio-ui-surface);
   box-shadow: var(--studio-ui-elevation);
-  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.whiteboard-editor__toolbar {
+  overflow: auto;
   scrollbar-width: thin;
 }
 
-.whiteboard-editor__toolbar button {
+.whiteboard-editor__toolbar button,
+.whiteboard-editor__history-tools button {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 46px;
-  block-size: 46px;
+  inline-size: var(--board-tool);
+  block-size: var(--board-tool);
   padding: 0;
   border: 0;
-  border-radius: var(--studio-ui-control-radius);
+  border-radius: var(--studio-ui-item-radius);
   color: inherit;
   background: transparent;
   line-height: 1;
+  cursor: pointer;
 }
 
 .whiteboard-editor__toolbar button:is([aria-pressed='true'], [aria-expanded='true']) {
-  background: light-dark(var(--studio-ui-selected), var(--studio-ui-accent, Highlight));
-  color: light-dark(var(--studio-ui-accent), var(--studio-ui-accent-text));
+  background: var(--studio-ui-selected);
+  color: var(--studio-ui-selected-text);
+}
+
+.whiteboard-editor__toolbar button[aria-keyshortcuts='1'][aria-pressed='true'] svg {
+  fill: currentColor;
 }
 
 .whiteboard-editor__toolbar
-  button:hover:not(:disabled, [aria-pressed='true'], [aria-expanded='true']) {
+  button:hover:not(:disabled, [aria-pressed='true'], [aria-expanded='true']),
+.whiteboard-editor__history-tools button:hover:not(:disabled) {
   background: var(--studio-ui-hover);
 }
 
-.whiteboard-editor__toolbar button:focus-visible {
+.whiteboard-editor__creation button:disabled {
+  opacity: var(--studio-ui-disabled-opacity, 0.45);
+  cursor: default;
+}
+
+.whiteboard-editor__creation button:focus-visible {
   outline: 2px solid var(--studio-ui-focus, Highlight);
   outline-offset: -2px;
 }
 
 .whiteboard-editor__tool-divider {
+  flex: none;
   inline-size: 1px;
-  block-size: 23px;
+  block-size: 24px;
   background: var(--studio-ui-border);
 }
 
-@media (max-width: 640px) {
-  .whiteboard-editor__toolbar {
-    inset-block-end: 15px;
-    max-inline-size: calc(100% - 20px);
-    padding: 4px;
-    gap: 1px;
-    border-radius: var(--studio-ui-radius);
+@media (width > 480px) and (height > 600px) {
+  .whiteboard-editor__draw-options > .whiteboard-editor__tool-divider {
+    inline-size: 32px;
+    block-size: 1px;
+  }
+}
+
+@media (pointer: coarse) {
+  .whiteboard-editor {
+    --board-tool: 44px;
+  }
+}
+
+@media (width <= 480px), (height <= 600px) {
+  .whiteboard-editor__creation {
+    inset: auto var(--studio-ui-edge) var(--studio-ui-edge);
+    flex-direction: row;
+    justify-content: center;
   }
 
-  .whiteboard-editor__toolbar button {
-    inline-size: 34px;
-    block-size: 36px;
+  .whiteboard-editor__toolbar,
+  .whiteboard-editor__history-tools {
+    flex-direction: row;
+    min-inline-size: 0;
+    gap: 1px;
+    border-radius: var(--studio-ui-item-radius);
+  }
+
+  .whiteboard-editor__history-tools {
+    flex: none;
+  }
+}
+
+@media (width <= 900px) and (height <= 600px), (width <= 480px) {
+  .whiteboard-editor__history-tools {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: calc(100% + var(--studio-ui-edge));
+  }
+}
+
+@media (width <= 480px) and (pointer: fine) {
+  .whiteboard-editor {
+    --board-tool: clamp(30px, calc((100vw - 32px) / 9), var(--studio-ui-tool-size));
   }
 }
 

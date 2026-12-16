@@ -53,6 +53,7 @@ export {
   hoverDocumentContextBlock,
   readDocumentCover,
   readDocumentContextFeedback,
+  readDocumentLinkStyle,
   readDocumentWorkDownload,
   writeAndSelectDocumentParagraph,
 } from "./document-work.mjs";

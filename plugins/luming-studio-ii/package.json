@@ -1,10 +1,12 @@
 {
   "name": "@codexworkbench/luming-studio-ii",
-  "version": "1.0.41",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Luming Studio II plugin workspace",
   "scripts": {
+    "design:sync": "node design.mjs --write",
+    "check:design": "node design.mjs",
     "build:runtime": "pnpm --filter @codexworkbench/luming-studio-ii-contracts check && pnpm --filter @codexworkbench/luming-studio-ii-server check && pnpm --filter @codexworkbench/luming-studio-ii-web check && node ../../tooling/build-luming-studio-ii.mjs",
     "check:e2e": "eslint --config e2e/eslint.config.mjs --max-warnings 0 e2e && oxfmt --check e2e && node --test \"e2e/lint/*.test.mjs\" \"e2e/support/*.test.mjs\"",
     "check:benchmarks": "eslint --config benchmarks/eslint.config.mjs --max-warnings 0 benchmarks && oxfmt --check benchmarks && node --test \"benchmarks/**/*.test.mjs\"",
@@ -16,6 +18,7 @@
     "node": ">=24"
   },
   "devDependencies": {
+    "@google/design.md": "0.5.0",
     "@playwright/test": "1.65.1",
     "@stylistic/eslint-plugin": "6.0.1",
     "eslint": "10.15.0",

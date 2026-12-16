@@ -10,8 +10,9 @@
 }
 
 .studio-ui-svg-object[data-svg-loading] {
-  --studio-ui-text: #2c2622;
-  background-color: #fffdf9;
+  --studio-ui-text: var(--studio-ui-paper-text, #191812);
+  color-scheme: light;
+  background-color: var(--studio-ui-paper, white);
 }
 
 .studio-ui-svg-object > img {

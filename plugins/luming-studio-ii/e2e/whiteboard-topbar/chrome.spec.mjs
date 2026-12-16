@@ -77,7 +77,7 @@ test("[TOPBAR-CHROME-01] 白板标题支持确认、失焦与撤销，返回工�
   await observe(testInfo, "title-after-reopen", { title: final, status: "已保存" });
 });
 
-test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好", async ({
+test("[TOPBAR-CHROME-02] 白板仅沿用工作台的明暗偏好，重开后保留", async ({
   page,
   studio,
 }, testInfo) => {
@@ -92,15 +92,20 @@ test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好"
   const toDark = button(page, "切换为暗色主题");
   const toLight = button(page, "切换为明亮主题");
 
-  await expect(toDark).toBeVisible();
-  await expect(canvas).toHaveCSS("background-color", "rgb(248, 245, 241)");
-  await expect(selectedTool).toHaveCSS("color", "rgb(150, 72, 47)");
+  await expect(page.getByRole("button", { name: /^切换为.*主题$/u })).toHaveCount(0);
+  await expect(canvas).toHaveCSS("background-color", "rgb(242, 242, 242)");
+  await expect(saved(page)).toHaveCSS("color", "rgb(23, 112, 82)");
+  await expect(selectedTool).toHaveCSS("color", "rgb(25, 24, 18)");
+  await expect(selectedTool).toHaveCSS("background-color", "rgb(238, 238, 235)");
   await screenshot(page, testInfo, "chrome-light-theme-entry");
+  await openWorkbench(page, studio);
   await toDark.click();
   await expect(toLight).toBeVisible();
-  await expect(canvas).toHaveCSS("background-color", "rgb(34, 30, 27)");
-  await expect(selectedTool).toHaveCSS("color", "rgb(44, 38, 34)");
-  await expect(selectedTool).toHaveCSS("background-color", "rgb(235, 170, 146)");
+  await button(page, "打开白板：" + title).click();
+  await expect(canvas).toHaveCSS("background-color", "rgb(31, 31, 29)");
+  await expect(saved(page)).toHaveCSS("color", "rgb(131, 220, 182)");
+  await expect(selectedTool).toHaveCSS("color", "rgb(241, 241, 239)");
+  await expect(selectedTool).toHaveCSS("background-color", "rgb(66, 66, 64)");
   await screenshot(page, testInfo, "chrome-dark-theme-entry");
 
   await share.click();
@@ -110,14 +115,37 @@ test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好"
   await screenshot(page, testInfo, "chrome-share-without-theme");
 
   await page.reload();
-  await expect(canvas).toHaveCSS("background-color", "rgb(34, 30, 27)");
-  await expect(toLight).toBeVisible();
+  await expect(canvas).toHaveCSS("background-color", "rgb(31, 31, 29)");
+  await expect(page.getByRole("button", { name: /^切换为.*主题$/u })).toHaveCount(0);
   await openWorkbench(page, studio);
   await expect(toLight).toBeVisible();
   await toLight.click();
   await button(page, "打开白板：" + title).click();
-  await expect(canvas).toHaveCSS("background-color", "rgb(248, 245, 241)");
+  await expect(canvas).toHaveCSS("background-color", "rgb(242, 242, 242)");
   await observe(testInfo, "theme-shared-preference", { persisted: true, canvasTheme: "light" });
+});
+
+test("[TOPBAR-CHROME-05] 更多工具中的上传与插入操作沿同一列排列", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const board = await studio.seedBasicBoard({ title: "白板工具检查", objects: [shape] });
+  await page.goto(board.url);
+  const trigger = button(page, "更多工具");
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "更多工具", exact: true });
+  const insert = button(panel, "表格");
+  const upload = button(panel, "上传图片或视频");
+  await expect(upload).toBeVisible();
+  const first = await insert.boundingBox();
+  const last = await upload.boundingBox();
+  expect(last.x).toBeCloseTo(first.x, 0);
+  expect(last.width).toBeCloseTo(first.width, 0);
+  await expect(upload).toHaveCSS("justify-content", /^(?:flex|flow)-start$/u);
+  await upload.hover();
+  await screenshot(page, testInfo, "board-more-upload-aligned");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
 });
 
 async function moveAndCheckStatus(page, studio, board, testInfo, view, expectedX) {
@@ -183,4 +211,70 @@ test("[TOPBAR-CHROME-03] 真实移动回执到达前后，顶栏状态和画布�
   await expect(button(page, "重试原移动")).toBeVisible();
   expect((await statusLayout(page, board.title, failed)).slice(0, 3)).toEqual(before.slice(0, 3));
   await screenshot(page, testInfo, "chrome-save-interrupted");
+});
+
+async function expectFloatingTools(page, title) {
+  const tools = page.getByRole("toolbar", { name: "白板工具", exact: true });
+  const history = page.getByRole("group", { name: "撤销与重做", exact: true });
+  await expect(history).toBeVisible();
+  const [field, name, share, dock, undo, zoom] = await Promise.all(
+    [
+      page.getByRole("region", { name: title, exact: true }),
+      boardName(page),
+      button(page, "分享"),
+      tools,
+      history,
+      button(page, "缩放菜单"),
+    ].map((target) => target.boundingBox()),
+  );
+  const center = field.x + field.width / 2;
+  expect(name.x + name.width).toBeLessThan(center);
+  expect(share.x).toBeGreaterThan(center);
+  expect(name.y).toBeGreaterThan(field.y);
+  expect(name.y + name.height).toBeLessThan(dock.y);
+  expect(share.y + share.height).toBeLessThan(dock.y);
+  expect(dock.x - field.x).toBeCloseTo(8, 0);
+  expect(dock.width).toBeCloseTo(48, 0);
+  expect(dock.height).toBeGreaterThan(dock.width);
+  expect(undo.x).toBeCloseTo(dock.x, 0);
+  expect(undo.y).toBeGreaterThan(dock.y + dock.height);
+  expect(zoom.x).toBeGreaterThan(center);
+  expect(zoom.y).toBeGreaterThan(undo.y + undo.height);
+  expect(zoom.y + zoom.height).toBeLessThanOrEqual(field.y + field.height);
+}
+
+test("[TOPBAR-CHROME-04] 左侧工具支持撤销、重做，右下缩放菜单向上展开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "浮动工具验收";
+  const board = await studio.seedBasicBoard({ title, objects: [shape] });
+  await page.goto(studio.url);
+  await button(page, "打开白板：" + title).click();
+  await expect(saved(page)).toBeVisible();
+  await expectFloatingTools(page, title);
+  const readX = async () =>
+    (await studio.readBoard(board)).objects.find(({ id }) => id === shape.id)?.x;
+  await page.getByText(shape.label, { exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(readX).toBe(shape.x + 1);
+  await button(page, "撤销").click();
+  await expect.poll(readX).toBe(shape.x);
+  await button(page, "重做").click();
+  await expect.poll(readX).toBe(shape.x + 1);
+  await screenshot(page, testInfo, "floating-history-redone");
+
+  const zoom = button(page, "缩放菜单");
+  await zoom.click();
+  const menu = page.getByRole("menu", { name: "缩放与视图", exact: true });
+  await expect(menu).toBeVisible();
+  const popover = await menu.boundingBox();
+  expect(popover.y + popover.height).toBeLessThanOrEqual((await zoom.boundingBox()).y);
+  await screenshot(page, testInfo, "floating-zoom-open");
+  await menu.getByRole("menuitem", { name: "75%", exact: true }).click();
+  await expect(menu).toBeHidden();
+  await button(page, "放大白板").click();
+  await expect(zoom).toHaveText("90%");
+  await button(page, "缩小白板").click();
+  await expect(zoom).toHaveText("75%");
 });

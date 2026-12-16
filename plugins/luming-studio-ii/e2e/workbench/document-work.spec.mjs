@@ -9,6 +9,7 @@ import {
   readControlPresentation,
   readDocumentCover,
   readDocumentContextFeedback,
+  readDocumentLinkStyle,
   readDocumentWorkDownload,
   screenshot,
   test,
@@ -147,15 +148,83 @@ test("[WB-DOCUMENT-11] 两段正文分别撤销和重做，重开后仍保留各
   await screenshot(page, info, "independent-undo-reopened");
 });
 
+test("[WB-DOCUMENT-12] 明暗主题下列表链接的占位文字、网址和光标清晰", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "文档链接样例";
+  await studio.seedDocumentWork({
+    title: name,
+    blocks: [{ id: "items", kind: "text", markdown: "- V07 校验失败\n- V08 输出数据" }],
+  });
+  await page.goto(studio.url);
+  await button(page, "打开文档：" + name).click();
+  for (const theme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: theme });
+    const row = page.getByText("V07", { exact: false }).last();
+    await row.click();
+    await row.selectText();
+    await button(page, "添加链接").click();
+    const field = page.getByRole("textbox", { name: "编辑链接地址", exact: true });
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ ratio: 0.99 });
+    const appearance = await readDocumentLinkStyle(field);
+    expect(appearance.placeholder).toBe(
+      theme === "dark" ? "rgb(184, 184, 182)" : "rgb(100, 99, 93)",
+    );
+    expect(appearance.opacity).toBe("1");
+    expect(appearance.text).toBe(theme === "dark" ? "rgb(241, 241, 239)" : "rgb(25, 24, 18)");
+    expect(appearance.caret).toBe(appearance.text);
+    expect(appearance.shadow).toBe("none");
+    expect(appearance.gap).toBeGreaterThanOrEqual(3);
+    await screenshot(page, info, "document-link-empty-" + theme);
+    await field.fill("https://example.com/review/07");
+    await screenshot(page, info, "document-link-url-" + theme);
+    await field.press("Escape");
+    await expect(field).toBeHidden();
+  }
+});
+
+async function insertFirstHeading(page, info) {
+  const toolbar = page.getByRole("toolbar", { name: "文档编辑", exact: true });
+  const insert = button(toolbar, "插入");
+  const menu = page.getByRole("menu", { name: "插入内容", exact: true });
+  const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+  await expect(toolbar.getByRole("combobox")).toHaveCount(0);
+  await expect(button(toolbar, "表格")).toHaveCount(0);
+  await expect(button(toolbar, "插图")).toHaveCount(0);
+  await insert.click();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "正文",
+    "一级标题",
+    "二级标题",
+    "三级标题",
+    "表格",
+    "SVG 插图",
+    "截图",
+    "来源引用",
+    "实施任务",
+  ]);
+  await expect(item("正文")).toBeFocused();
+  await screenshot(page, info, "document-insert-menu");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(insert).toBeFocused();
+  await insert.press("ArrowDown");
+  await expect(item("正文")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(item("一级标题")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+}
+
 test("[WB-DOCUMENT-01] 从新建作品创建独立文档并从目录重开", async ({ page, studio }, info) => {
   await page.goto(studio.url);
   const name = "接收端联调记录";
   await createWork(page, name, "blank");
   await expect.poll(() => new URL(page.url()).searchParams.get("document")).toBeTruthy();
   const url = page.url();
-  const type = page.getByRole("combobox", { name: "插入内容类型", exact: true });
-  await type.selectOption("heading-1");
-  await button(page, "插入内容").click();
+  await insertFirstHeading(page, info);
   const heading = page.getByRole("textbox", { name: "标题内容", exact: true });
   await heading.fill("接收端验收");
   await heading.press("Tab");
@@ -164,8 +233,8 @@ test("[WB-DOCUMENT-01] 从新建作品创建独立文档并从目录重开", asy
   await expect
     .poll(async () => exactMarkdown(await studio.readDocumentContext({ documentId })))
     .toContain("接收端验收");
-  await type.selectOption("text");
-  await button(page, "插入内容").click();
+  await button(page, "插入").click();
+  await page.getByRole("menuitem", { name: "正文", exact: true }).click();
   await writeAndSelectDocumentParagraph(page, "先验证校验码");
   await button(page, "粗体").click();
   const body = page.getByRole("article", { name: "文档正文", exact: true });
@@ -177,7 +246,15 @@ test("[WB-DOCUMENT-01] 从新建作品创建独立文档并从目录重开", asy
   await expect(page).toHaveURL(url);
   await expect(button(outline(page), "接收端验收")).toBeVisible();
   await button(page, "返回工作台").click();
-  await button(page, "打开目录中的文档：" + name).click();
+  const directoryDocument = button(page, "打开目录中的文档：" + name);
+  await button(page, "查看未归入项目").click();
+  await expect(directoryDocument).toBeVisible();
+  await button(page, "折叠文件夹：作品库").click();
+  await expect(directoryDocument).toBeHidden();
+  await expect(button(page, "打开文档：" + name)).toBeVisible();
+  await button(page, "展开文件夹：作品库").click();
+  await expect(button(page, "折叠文件夹：作品库")).toHaveAttribute("aria-expanded", "true");
+  await directoryDocument.click();
   await expect(page).toHaveURL(url);
   await expect(button(outline(page), "接收端验收")).toBeVisible();
   const share = page.getByRole("dialog", { name: "分享与导出", exact: true });
@@ -259,7 +336,7 @@ test("[WB-DOCUMENT-03] 气泡选中文字按版次回读 Markdown，并将指令
   await expect(frame.getByRole("article", { name: "文档正文", exact: true })).toBeVisible();
   await expectDocumentContextHover(page, frame, draft, info);
   const start = rule.indexOf(selected);
-  await dragDocumentSource(
+  const release = await dragDocumentSource(
     page,
     frame,
     { blockId: "rule", offset: start },
@@ -268,7 +345,27 @@ test("[WB-DOCUMENT-03] 气泡选中文字按版次回读 Markdown，并将指令
   await expect(draft).toContainText(selected);
   const input = draft.getByRole("textbox", { name: "修改指令", exact: true });
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("placeholder", "输入修改要求…");
+  await expect(draft).toBeInViewport({ ratio: 1 });
+  const bubble = await draft.boundingBox();
+  expect(bubble.height).toBeLessThanOrEqual(48);
+  expect(Math.abs(bubble.x + bubble.width / 2 - release.x)).toBeLessThanOrEqual(8);
+  expect(
+    Math.min(Math.abs(bubble.y - release.y), Math.abs(bubble.y + bubble.height - release.y)),
+  ).toBeLessThanOrEqual(32);
   await input.fill(request);
+  await test.step("Esc 收起已填写的备注后，再次打开恢复选区和指令", async () => {
+    const trigger = button(frame, "备注");
+    await input.press("Escape");
+    await expect(draft).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-pressed", "false");
+    await expect(trigger).toHaveAttribute("title", "继续填写备注");
+    await trigger.click();
+    await expect(draft).toContainText(selected);
+    await expect(input).toHaveValue(request);
+    await expect(input).toBeFocused();
+  });
   await expect.poll(async () => (await host.inspect()).attempts).toHaveLength(0);
   await screenshot(page, info, "document-context-anchored-composer");
   const attached = await attachWithRetry(host, draft, input, info);
@@ -286,7 +383,7 @@ test("[WB-DOCUMENT-03] 气泡选中文字按版次回读 Markdown，并将指令
   await attachTask(page, studio, host, draft, work, info);
   await attachAcrossBlocks(page, studio, host, draft, work, info);
   const reference = button(frame, "查看来源");
-  await button(frame, "附加到 Codex").hover();
+  await button(frame, "备注").hover();
   await reference.scrollIntoViewIfNeeded();
   await expect(reference).toBeInViewport();
   await captureSourceButton(page, info, reference, "document-workbook-reference-panel");
@@ -300,14 +397,24 @@ test("[WB-DOCUMENT-03] 气泡选中文字按版次回读 Markdown，并将指令
 
 async function expectDocumentContextHover(page, frame, draft, info) {
   const feedback = (id) => readDocumentContextFeedback(frame, id);
-  const trigger = button(frame, "附加到 Codex");
+  const trigger = button(frame, "备注");
+  const hint = frame
+    .getByRole("status")
+    .filter({ hasText: /点击或拖动选择文档内容.*按 Esc 退出/u });
   await test.step("悬停反馈只在选取模式出现，跟随鼠标移动到另一个块", async () => {
     await hoverDocumentContextBlock(frame, "rule", rule);
     const normal = await feedback("rule");
     expect(normal).toMatchObject({ label: "", outlined: false });
     expect(normal.cursor).not.toMatch(/url\(/u);
 
+    await expect(trigger).toHaveAttribute("title", "添加备注");
+    await expect(hint).toBeHidden();
     await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-pressed", "true");
+    await expect(trigger).toHaveAttribute("title", "退出备注模式");
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    expect((await hint.boundingBox()).y).toBeGreaterThan(page.viewportSize().height * 0.8);
+    await screenshot(page, info, "document-note-hint");
     await expect(draft).toBeHidden();
     await hoverDocumentContextBlock(frame, "rule", rule);
     await screenshot(page, info, "document-context-hover-paragraph");
@@ -336,8 +443,17 @@ async function expectDocumentContextHover(page, frame, draft, info) {
     await frame.getByText(taskTitle, { exact: true }).click();
     await expect(draft).toContainText("T-07");
     await expect(draft.getByRole("textbox", { name: "修改指令", exact: true })).toBeFocused();
+    await expect(hint).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(draft).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(hint).toBeVisible();
+    await frame.getByText(taskTitle, { exact: true }).click();
+    await draft.getByRole("textbox", { name: "修改指令", exact: true }).fill("临时指令");
     await button(draft, "取消").click();
     await expect(draft).toBeHidden();
+    await expect(trigger).toHaveAttribute("title", "添加备注");
     await hoverDocumentContextBlock(frame, "rule", rule);
     const restored = await feedback("rule");
     expect(restored).toMatchObject({ label: "", outlined: false, chosen: false });
@@ -347,7 +463,7 @@ async function expectDocumentContextHover(page, frame, draft, info) {
 }
 
 async function attachTask(page, studio, host, draft, work, info) {
-  await button(host.frame, "附加到 Codex").click();
+  await button(host.frame, "备注").click();
   await host.frame.getByText(taskTitle, { exact: true }).click();
   await expect(draft).toContainText("T-07");
   await expect(draft).toContainText(taskTitle);
@@ -392,7 +508,7 @@ async function attachTask(page, studio, host, draft, work, info) {
 async function attachAcrossBlocks(page, studio, host, draft, work, info) {
   const start = rule.indexOf("继续");
   const end = extraRule.indexOf("校验");
-  await button(host.frame, "附加到 Codex").click();
+  await button(host.frame, "备注").click();
   await dragDocumentSource(
     page,
     host.frame,
@@ -423,7 +539,8 @@ async function attachAcrossBlocks(page, studio, host, draft, work, info) {
 
 async function attachWithRetry(host, draft, input, info) {
   const submit = button(draft, "附加到草稿");
-  await expect(submit).toHaveText("附加到草稿");
+  await expect(submit).toHaveText("");
+  await expect(submit).toHaveAttribute("title", "附加到草稿");
   await host.rejectNext();
   await submit.click();
   await expect(input).toHaveValue(request);
@@ -587,8 +704,8 @@ async function inspectOfficeAndMarkdown(page, share, info) {
 }
 
 for (const [colorScheme, selectedTextColor, selectedBackground] of [
-  ["dark", "rgb(245, 187, 163)", "rgb(73, 49, 41)"],
-  ["light", "rgb(129, 57, 33)", "rgb(243, 225, 214)"],
+  ["dark", "rgb(241, 241, 239)", "rgb(66, 66, 64)"],
+  ["light", "rgb(25, 24, 18)", "rgb(238, 238, 235)"],
 ]) {
   test(
     "[WB-DOCUMENT-06] 历史预览区分顶栏和正文 · " + colorScheme,
@@ -600,7 +717,17 @@ for (const [colorScheme, selectedTextColor, selectedBackground] of [
       const originalHeading = "接收流程";
       const changedHeading = "最新版接收流程";
       const toolbar = page.getByRole("toolbar", { name: "文档编辑", exact: true });
+      const paper = page.getByRole("article", { name: "文档正文", exact: true });
+      const checkPaper = async () => {
+        await expect(paper).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(paper.getByText(rule, { exact: true })).toHaveCSS("color", "rgb(25, 24, 18)");
+      };
       await expect(toolbar).toBeVisible();
+      await expect(page.getByRole("status").getByText("已保存", { exact: true })).toHaveCSS(
+        "color",
+        colorScheme === "dark" ? "rgb(131, 220, 182)" : "rgb(23, 112, 82)",
+      );
+      await checkPaper();
       await page
         .getByRole("textbox", { name: "标题内容", exact: true })
         .first()
@@ -618,6 +745,7 @@ for (const [colorScheme, selectedTextColor, selectedBackground] of [
       await screenshot(page, info, "document-history-header-" + colorScheme);
       await expect(toolbar).toBeHidden();
       await expect(notice).toHaveCSS("border-block-end-width", "1px");
+      await checkPaper();
       await expect(selectedSection).toHaveCSS("color", selectedTextColor);
       await expect(selectedSection).toHaveCSS("background-color", selectedBackground);
       await expect(selectedSection).toHaveAttribute("aria-current", "location");
@@ -626,6 +754,7 @@ for (const [colorScheme, selectedTextColor, selectedBackground] of [
       await expect(button(outline(page), changedHeading)).toBeVisible();
       await expect(notice).toBeHidden();
       await expect(toolbar).toBeVisible();
+      await checkPaper();
     },
   );
 }
@@ -668,7 +797,7 @@ test("[WB-DOCUMENT-08] 作品库封面显示保存内容并随文档更新", asy
 
   await page.emulateMedia({ colorScheme: "light" });
   await expect(button(page, "切换为暗色主题")).toBeVisible();
-  expect(await readDocumentCover(card)).toMatchObject({ color: "rgb(45, 49, 66)" });
+  expect(await readDocumentCover(card)).toMatchObject({ color: "rgb(25, 24, 18)" });
   await screenshot(page, info, "document-cover-light");
   await button(page, "切换为列表视图").click();
   await expect(card).not.toContainText(changedHeading);
@@ -676,8 +805,7 @@ test("[WB-DOCUMENT-08] 作品库封面显示保存内容并随文档更新", asy
   await button(page, "管理作品：" + name).click();
   await page.getByRole("menuitem", { name: "移入回收站", exact: true }).click();
   await expect(card).toHaveCount(0);
-  await button(page, "筛选作品").click();
-  await page.getByRole("menuitemradio", { name: "回收站", exact: true }).click();
+  await button(page, "打开回收站").click();
   const recycleCard = button(page, "打开文档：" + name);
   const toGrid = button(page, "切换为卡片视图");
   if (await toGrid.isVisible()) {

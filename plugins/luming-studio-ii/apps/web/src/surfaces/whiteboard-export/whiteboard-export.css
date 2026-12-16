@@ -1,6 +1,6 @@
 .whiteboard-export {
   display: grid;
-  gap: 10px;
+  gap: var(--studio-ui-space-3);
   width: min(300px, calc(100vw - 3rem));
 }
 
@@ -13,6 +13,7 @@
 
 .whiteboard-export__title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--studio-ui-text-md);
   font-weight: 600;
 }
@@ -47,30 +48,32 @@
   display: flex;
   box-sizing: border-box;
   align-items: center;
-  gap: 11px;
+  gap: var(--studio-ui-space-3);
   width: 100%;
-  padding: 11px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--studio-ui-control-radius);
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--studio-ui-item-radius);
   background: transparent;
   color: inherit;
   text-align: left;
   font: inherit;
-  font-size: var(--studio-ui-text-sm);
+  font-size: var(--studio-ui-text-md);
+  cursor: pointer;
 }
 
 .whiteboard-export__format:not(:disabled):hover {
-  border-color: var(--studio-ui-border);
   background: var(--studio-ui-hover);
 }
 
 .whiteboard-export__format:focus-visible {
   outline: 2px solid var(--studio-ui-focus-ring, Highlight);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 .whiteboard-export__format:disabled {
   opacity: var(--studio-ui-disabled-opacity, 0.55);
+  cursor: default;
 }
 
 .whiteboard-export__format > svg,
@@ -80,11 +83,11 @@
 }
 
 .whiteboard-export__format > svg {
-  color: var(--studio-ui-accent, Highlight);
+  color: var(--studio-ui-text);
 }
 
 .whiteboard-export__format > small {
-  font-size: 10px;
+  font-size: var(--studio-ui-text-xs);
 }
 
 .whiteboard-export__format > span {
@@ -103,6 +106,6 @@
   display: block;
   margin-top: 4px;
   color: var(--studio-ui-muted);
-  font-size: 11px;
+  font-size: var(--studio-ui-text-xs);
   line-height: 1.5;
 }

@@ -245,6 +245,8 @@ message ListWorksRequest {
   bool include_workbooks = 14;
   bool include_workbook_previews = 15;
   bool include_documents = 16;
+  optional string folder_id = 17;
+  bool include_descendants = 18;
 }
 
 enum CatalogTagMatch {

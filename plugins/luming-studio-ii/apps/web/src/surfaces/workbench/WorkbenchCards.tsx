@@ -82,22 +82,111 @@ function relativeTime(updatedAt?: bigint): string {
   return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
 }
 
+function CreationSketch({ kind }: { readonly kind: CatalogWork['kind'] }) {
+  const sheet = 'var(--studio-ui-surface)';
+  const muted = 'var(--studio-ui-muted)';
+  const blue = 'var(--studio-ui-document-ink)';
+  const green = 'var(--studio-ui-workbook-ink)';
+  const violet = 'var(--studio-ui-html-ink)';
+  return (
+    <svg viewBox="0 0 160 100" fill="none" aria-hidden="true">
+      {kind === 'board' && (
+        <>
+          <path
+            d="M47 50h11m-4-3 4 3-4 3m34-3h6q7 0 7-7V34q0-7 7-7h6m-4-3 4 3-4 3M94 50q7 0 7 7v9q0 7 7 7h6m-4-3 4 3-4 3"
+            stroke="var(--studio-ui-text)"
+            strokeWidth="1.3"
+          />
+          <rect x="10" y="40" width="37" height="20" rx="4" fill={violet} opacity=".25" />
+          <path d="M73 35l15 15-15 15-15-15z" fill="var(--studio-ui-board-ink)" opacity=".3" />
+          <g fill="var(--studio-ui-danger)" opacity=".24">
+            <rect x="115" y="17" width="35" height="20" rx="4" />
+            <rect x="115" y="63" width="35" height="20" rx="4" />
+          </g>
+        </>
+      )}
+      {kind === 'document' && (
+        <>
+          <path d="M22 22h46" stroke={blue} strokeWidth="7" strokeLinecap="round" />
+          <path
+            d="M22 38h115M22 49h98M22 60h111M22 71h89M22 82h68"
+            stroke={muted}
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity=".34"
+          />
+        </>
+      )}
+      {kind === 'workbook' && (
+        <>
+          <rect x="12" y="18" width="135" height="12" fill={green} opacity=".32" />
+          <path d="M12 30h21v52H12z" fill={green} opacity=".1" />
+          <path
+            d="M12 18h135v64H12zM12 30h135M12 43h135M12 56h135M12 69h135M33 18v64M54 18v64M75 18v64M96 18v64M117 18v64"
+            stroke={muted}
+            opacity=".24"
+          />
+          <rect
+            x="98"
+            y="38"
+            width="53"
+            height="46"
+            rx="3"
+            fill={sheet}
+            stroke="var(--studio-ui-border)"
+          />
+          <path
+            d="M109 75V61M119 75V52M129 75V57M139 75V45"
+            stroke={green}
+            opacity=".48"
+            strokeWidth="6"
+          />
+        </>
+      )}
+      {kind === 'htmlPage' && (
+        <>
+          <rect x="9" y="10" width="142" height="80" rx="5" stroke="var(--studio-ui-border)" />
+          <path d="M10 11h140v12H10z" fill={blue} opacity=".12" />
+          <path d="M18 17h.1m6 0h.1m6 0h.1" stroke={blue} strokeWidth="4" strokeLinecap="round" />
+          <rect x="18" y="32" width="64" height="49" rx="4" fill={violet} opacity=".26" />
+          <circle cx="65" cy="45" r="6" fill={sheet} opacity=".65" />
+          <path d="M22 76 44 48l14 18 8-8 12 18z" fill={sheet} opacity=".65" />
+          <path
+            d="M94 38h45M94 47h45M94 56h30"
+            stroke={muted}
+            strokeWidth="3"
+            strokeLinecap="round"
+            opacity=".34"
+          />
+          <rect x="92" y="66" width="36" height="10" rx="5" fill={blue} />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function NewWorkCards({
   disabled,
   inFolder = false,
+  featured = false,
   creators,
   folderId,
 }: {
   readonly disabled: boolean;
   readonly inFolder?: boolean;
+  readonly featured?: boolean;
   readonly creators: WorkCreators;
   readonly folderId?: string;
 }) {
   const location = inFolder ? '在当前文件夹' : '';
 
   return (
-    <section className="studio-workbench-create" aria-label="新建作品">
-      <h2>新建</h2>
+    <section
+      className="studio-workbench-create"
+      aria-label="新建作品"
+      data-featured={featured || undefined}
+    >
+      <h2>{featured ? '新建作品' : '新建'}</h2>
       <div className="studio-workbench-create-cards">
         {creationOptions(creators, folderId).map(({ kind, label, title, Icon, create }) => (
           <button
@@ -110,7 +199,8 @@ export function NewWorkCards({
             onClick={create}
           >
             <span className="studio-workbench-create-art">
-              <Icon size={31} strokeWidth={1.55} />
+              <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
+              {featured && <CreationSketch kind={kind} />}
             </span>
             <span className="studio-workbench-create-label">{title}</span>
           </button>
@@ -327,6 +417,28 @@ function TagPills({
   );
 }
 
+export function WorkListHeader({
+  showProject,
+  projectHeading = '所属项目',
+}: {
+  readonly showProject?: boolean;
+  readonly projectHeading?: string;
+}) {
+  return (
+    <div
+      className="studio-workbench-list-heading"
+      aria-hidden="true"
+      data-project-details={showProject || undefined}
+    >
+      <span>名称</span>
+      {showProject && <span>{projectHeading}</span>}
+      <span>类型</span>
+      <span>修改时间</span>
+      <span className="studio-workbench-list-tag-heading">标签</span>
+    </div>
+  );
+}
+
 export function WorkCard(props: WorkCardProps) {
   const { work, layout, projectLabel, drag, renderHtmlThumbnail, renderEditTags, onTagClick } =
     props;
@@ -357,12 +469,14 @@ export function WorkCard(props: WorkCardProps) {
         onClick={props.onOpen}
       >
         {layout === 'grid' && (
-          <WorkPreview
-            key={attempt}
-            work={work}
-            renderThumbnail={props.renderThumbnail}
-            renderHtmlThumbnail={renderHtmlThumbnail}
-          />
+          <div className="studio-workbench-cover">
+            <WorkPreview
+              key={attempt}
+              work={work}
+              renderThumbnail={props.renderThumbnail}
+              renderHtmlThumbnail={renderHtmlThumbnail}
+            />
+          </div>
         )}
         <div className="studio-workbench-card-details">
           <span className="studio-workbench-card-icon">
@@ -370,7 +484,15 @@ export function WorkCard(props: WorkCardProps) {
           </span>
           <div className="studio-workbench-card-copy">
             <h3 title={title}>{title}</h3>
-            {!hasTags && details && <p>{details}</p>}
+            {layout === 'list' ? (
+              <>
+                {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
+                <p>{catalogWorkLabels[work.kind]}</p>
+                <p>{time}</p>
+              </>
+            ) : (
+              details && <p title={details}>{details}</p>
+            )}
           </div>
         </div>
       </button>
@@ -390,7 +512,6 @@ export function WorkCard(props: WorkCardProps) {
       {hasTags && (
         <div className="studio-workbench-card-tag-footer">
           <TagPills tags={tags} onTagClick={onTagClick} />
-          {details && <p title={details}>{details}</p>}
         </div>
       )}
       {layout === 'grid' && work.kind === 'htmlPage' && renderHtmlThumbnail && (
