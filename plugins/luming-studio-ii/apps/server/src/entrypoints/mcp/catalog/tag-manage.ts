@@ -7,6 +7,7 @@ import * as z from 'zod';
 import { artifactIdentifier, artifactVersion, modelVersion } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
 import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
+import { toolInput } from '../tool-input.js';
 import { describePurpose, describeTag, purposeName, workKindSchema, workKinds } from './project.js';
 
 const tagActions = {
@@ -35,15 +36,14 @@ const optionalEdits = { name: purposeName.optional(), color: color.optional() };
 const tagSchema = z.strictObject({
   action: z.enum(Object.keys(tagActions) as (keyof typeof tagActions)[]),
   ...project,
-  tagId: tag.tagId.optional().describe('本项目的标签 ID。除 list 和 create 外必填。'),
-  commandId: mutation.commandId.optional().describe('写入必填。重试使用相同 ID 和参数。'),
-  name: optionalEdits.name.describe('create 必填。update 可改名。'),
-  color: optionalEdits.color.describe('create 或 update 使用的颜色，格式为 #RRGGBB。'),
-  workId: optionalWork.workId.describe('作品 ID。attach 和 detach 必填，create 可指定。'),
-  workKind: optionalWork.workKind.describe('作品形式。与 workId 同时提供。'),
+  tagId: tag.tagId.optional().describe('除 list 和 create 外必填。'),
+  commandId: mutation.commandId.optional().describe('写入必填，重试沿用。'),
+  name: optionalEdits.name,
+  color: optionalEdits.color,
+  ...optionalWork,
   expectedVersion: versionedMutation.expectedVersion
     .optional()
-    .describe('update、retire 或 undo_retire 必填，使用标签当前 version。'),
+    .describe('update、retire、undo_retire 传标签 version。'),
 });
 
 const purposeSchema = z.strictObject({
@@ -114,10 +114,9 @@ export function registerTagManage(server: McpServer, options: ModelToolOptions) 
   server.registerTool(
     'purpose_manage',
     {
-      title: '管理项目内的作品用途',
-      description:
-        'list 查看项目用途，enable 按名称启用用途，attach 和 detach 只调整单件作品。撤掉整个项目的某一用途时，先用 preview_retire 核对用途及受影响作品数，再用 retire 和返回的用途版本停用。undo_retire 恢复该次停用的关联。写入重试沿用相同 commandId。',
-      inputSchema: purposeSchema,
+      title: '旧版项目用途兼容入口',
+      description: '旧用途与项目标签共用数据。新调用请用 tag_manage。',
+      inputSchema: toolInput(purposeSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     dataTool(options, async (input, client) => {
@@ -139,8 +138,8 @@ export function registerTagManage(server: McpServer, options: ModelToolOptions) 
     {
       title: '管理项目作品标签',
       description:
-        'list 查看项目标签。create 按名称新建或复用活跃标签，可同时给一件作品加上标签。update 修改标签名称或颜色。attach 和 detach 调整单件作品。停用前先用 preview_retire 核对影响件数和版本，再用 retire，undo_retire 可撤销这次停用。写入重试使用相同 commandId 和参数。',
-      inputSchema: tagSchema,
+        'create 按 name 新建或复用标签，update 改名或颜色。关联本项目作品需成对传 workKind 和 workId，attach、detach 必填，create 可选。停用前先用 preview_retire 核对影响和版本。',
+      inputSchema: toolInput(tagSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     dataTool(options, async (input, client) => {

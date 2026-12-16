@@ -716,23 +716,206 @@ test('recalculates explicit ledger formulas on MCP edits and keeps legacy formul
   }
 });
 
-test('applies discoverable model workbook batches, reads A1 layout and rejects conflicted writes', async () => {
+test('discovers separate inputs for structure, cell values and typed batch edits', async () => {
   const studio = await connect();
   try {
     const { tools } = await studio.listTools();
-    const schema = tools.find(({ name }) => name === 'workbook_manage')?.inputSchema;
+    const schema = (tool: string) => tools.find(({ name }) => name === tool)?.inputSchema;
+    const structure = schema('workbook_manage');
+    expect(structure?.properties?.action).toMatchObject({
+      enum: [
+        'create',
+        'add_sheet',
+        'append_rows',
+        'append_columns',
+        'rename_column',
+        'rename_sheet',
+      ],
+    });
+    expect(structure?.properties).not.toHaveProperty('cells');
+    expect(structure?.properties).not.toHaveProperty('edits');
+    const write = schema('workbook_write');
+    expect(write?.required).toEqual(
+      expect.arrayContaining(['commandId', 'workbookId', 'sheetId', 'expectedRevision']),
+    );
+    expect(write?.properties).toMatchObject({
+      address: { type: 'string' },
+      values: { type: 'array', items: { type: 'array' } },
+      cells: { type: 'array', items: { type: 'object' } },
+    });
+    expect(JSON.stringify(write)).toContain('formula');
+    expect(JSON.stringify(write)).not.toContain('chart');
+    const batch = schema('workbook_batch');
+    expect(batch?.properties).not.toHaveProperty('action');
+    expect(batch?.properties?.edits).toMatchObject({ type: 'array' });
     for (const field of [
-      'apply_batch',
+      'write_range',
       'format_range',
       'set_validation',
+      'clear_validation',
+      'resize',
+      'freeze',
       'create_chart',
       'update_chart',
+      'delete_chart',
+      'decimalPlaces',
+      'chartId',
+      'position',
     ]) {
-      expect(JSON.stringify(schema)).toContain(field);
+      expect(JSON.stringify(batch?.properties?.edits)).toContain(field);
     }
-    const readSchema = tools.find(({ name }) => name === 'workbook_read')?.inputSchema;
+    const readSchema = schema('workbook_read');
     expect(readSchema?.properties).toHaveProperty('address');
     expect(readSchema?.properties).toHaveProperty('includePresentation');
+  } finally {
+    await studio.close();
+  }
+});
+
+test('writes a rectangle or stable IDs and preserves formula, version and replay semantics', async () => {
+  const studio = await connect();
+  const stranger = await connect('workbook-write-outsider');
+  try {
+    const { workbookId, revision, sheets } = await ledgerFixture(studio);
+    const [ledger, summary] = sheets;
+    assert.ok(ledger && summary);
+    const { sheetId } = ledger;
+    const target = { workbookId, sheetId };
+    const write = {
+      ...target,
+      expectedRevision: revision,
+      commandId: 'income-d8',
+      address: 'D8',
+      values: [[2500]],
+    };
+    expect((await stranger.call('workbook_write', write)).isError).toBe(true);
+    const receipt = data<{ revision: string }>(await studio.call('workbook_write', write));
+    expect(receipt).toEqual({ ...target, revision: expect.any(String), address: 'D8' });
+    expect(receipt.revision).not.toBe(revision);
+    expect(data(await studio.call('workbook_write', write))).toEqual(receipt);
+    const stale = await studio.call('workbook_write', { ...write, commandId: 'stale-d8' });
+    expect(stale.structuredContent).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    const read = { action: 'range', ...target, address: 'D8:E8' };
+    const updated = data<Range>(
+      await studio.call('workbook_read', { ...read, revision: receipt.revision }),
+    );
+    expect(updated.rows[0]?.values).toEqual([2500, 10900]);
+    expect(
+      data(
+        await studio.call('workbook_read', {
+          ...read,
+          sheetId: summary.sheetId,
+          address: 'A2',
+          revision: receipt.revision,
+        }),
+      ),
+    ).toMatchObject({ rows: [{ values: [10900] }] });
+    const stable = {
+      ...target,
+      commandId: 'income-id',
+      expectedRevision: receipt.revision,
+      cells: [
+        { rowId: updated.rows[0]?.rowId, columnId: ledger.columns[3]?.columnId, value: 2200 },
+      ],
+    };
+    const second = data<{ revision: string }>(await studio.call('workbook_write', stable));
+    expect(second).toEqual({ ...target, revision: expect.any(String) });
+    const legacy = data<{ workbook: WorkbookHead }>(
+      await studio.call('workbook_manage', { action: 'set_cells', ...stable }),
+    );
+    expect(legacy.workbook).toMatchObject({ workbookId, revision: second.revision, sheets });
+    expect(
+      data(await studio.call('workbook_read', { ...read, revision: second.revision })),
+    ).toMatchObject({ rows: [{ values: [2200, 10600] }] });
+    const rectangle = data<{ revision: string }>(
+      await studio.call('workbook_write', {
+        ...target,
+        commandId: 'rectangle',
+        expectedRevision: second.revision,
+        address: 'F2',
+        values: [
+          ['=D8+1', { formula: '=D8+1' }],
+          [true, null],
+        ],
+      }),
+    );
+    expect(rectangle).toEqual({ ...target, revision: expect.any(String), address: 'F2:G3' });
+    expect(
+      data(await studio.call('workbook_read', { action: 'range', ...rectangle })),
+    ).toMatchObject({
+      rows: [
+        { values: ['=D8+1', 2201], formulas: [{ formula: '=D8+1' }] },
+        { values: [true, null] },
+      ],
+    });
+  } finally {
+    await stranger.close();
+    await studio.close();
+  }
+});
+
+test('rejects mixed, missing or malformed write inputs without changing the saved version', async () => {
+  const studio = await connect();
+  try {
+    const { workbookId, revision, sheets } = await ledgerFixture(studio);
+    const ledger = sheets[0];
+    assert.ok(ledger);
+    const target = { workbookId, sheetId: ledger.sheetId };
+    const read = { action: 'range', ...target, address: 'D8' };
+    const original = data<Range>(await studio.call('workbook_read', read));
+    const cells = [
+      { rowId: original.rows[0]?.rowId, columnId: ledger.columns[3]?.columnId, value: 1234 },
+    ];
+    const range = { address: 'D8', values: [[2500]] };
+    const invalid = [
+      {},
+      { address: 'D8' },
+      { values: [[1]] },
+      { cells: [] },
+      { cells, ...range },
+      { cells, address: 'D8' },
+      { cells, values: [[1]] },
+      { ...range, action: 'set_cells' },
+      { ...range, values: [] },
+      { ...range, values: [[]] },
+      { ...range, values: [1] },
+      { ...range, values: [[{ formula: 'D2+1' }]] },
+    ];
+
+    for (const [index, payload] of invalid.entries()) {
+      const result = await studio.call('workbook_write', {
+        ...target,
+        expectedRevision: revision,
+        commandId: 'invalid-' + index,
+        ...payload,
+      });
+      expect(result.isError, JSON.stringify(payload)).toBe(true);
+    }
+    for (const [payload, hint] of [
+      [{ ...range, values: [[1, 2], [3]] }, '矩形'],
+      [{ ...range, address: 'D8:E9' }, '行列数'],
+      [{ ...range, address: 'D1' }, '表头'],
+    ] as const) {
+      const result = await studio.call('workbook_write', {
+        ...target,
+        expectedRevision: revision,
+        commandId: 'invalid-shape',
+        ...payload,
+      });
+      expect(result.structuredContent).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_ARGUMENT', message: expect.stringContaining(hint) },
+      });
+    }
+    expect(data(await studio.call('workbook_read', read))).toEqual(original);
+  } finally {
+    await studio.close();
+  }
+});
+
+test('applies discoverable model workbook batches, reads A1 layout and rejects conflicted writes', async () => {
+  const studio = await connect();
+  try {
     const { workbookId, revision, sheets } = await ledgerFixture(studio);
     const ledger = sheets[0];
     const summary = sheets[1];
@@ -776,8 +959,17 @@ test('applies discoverable model workbook batches, reads A1 layout and rejects c
         { kind: 'update_chart', sheetId, chartId, position: 'H5' },
       ],
     };
+    const batch = {
+      commandId: request.commandId,
+      workbookId,
+      expectedRevision: revision,
+      edits: request.edits,
+    };
+    const receipt = data(await studio.call('workbook_batch', batch));
+    expect(data(await studio.call('workbook_batch', batch))).toEqual(receipt);
     const committed = await studio.call('workbook_manage', request);
     const { workbook: edited } = data<{ workbook: WorkbookHead }>(committed);
+    expect(receipt).toEqual({ workbookId, revision: edited.revision });
     expect(edited.revision).not.toBe(revision);
     expect(data(await studio.call('workbook_manage', request))).toEqual(data(committed));
     const stale = await studio.call('workbook_manage', {
@@ -867,6 +1059,16 @@ test('applies discoverable model workbook batches, reads A1 layout and rejects c
       ],
     });
     expect(rejected.isError).toBe(true);
+    const failedBatch = await studio.call('workbook_batch', {
+      workbookId,
+      commandId: 'rollback-chart-missing',
+      expectedRevision: newest,
+      edits: [
+        { kind: 'write_range', sheetId, address: 'D8', rows: [{ values: [9999] }] },
+        { kind: 'delete_chart', sheetId, chartId: 'missing-chart' },
+      ],
+    });
+    expect(failedBatch.isError).toBe(true);
     expect(data(await studio.call('workbook_read', { ...read, address: 'D8' }))).toMatchObject({
       revision: newest,
       rows: [{ values: [2500] }],

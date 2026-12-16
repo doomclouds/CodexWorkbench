@@ -126,16 +126,25 @@ async function privateHttpStatus(service, token, method, body, instanceId = serv
 }
 
 async function verifyAppTools(client) {
-  const { tools } = await client.listTools();
+  const tools = [];
+  let cursor;
+  do {
+    const page = await client.listTools({ cursor });
+    tools.push(...page.tools);
+    cursor = page.nextCursor;
+  } while (cursor);
   const expectedTools = [
     'artifact_activity',
     'artifact_apply',
+    'artifact_assets',
     'artifact_context',
     'artifact_export',
     'artifact_feedback',
     'artifact_list',
     'artifact_manage',
+    'artifact_proposal',
     'artifact_read',
+    'artifact_receipt',
     'artifact_share',
     'artifact_suggest',
     'artifact_tag_list',
@@ -145,6 +154,7 @@ async function verifyAppTools(client) {
     'folder_manage',
     'html_page_manage',
     'html_page_read',
+    'html_page_write',
     'project_catalog',
     'project_sync',
     'purpose_manage',
@@ -152,11 +162,34 @@ async function verifyAppTools(client) {
     'studio_mentions',
     'studio_open',
     'tag_manage',
+    'workbook_batch',
     'workbook_export',
     'workbook_manage',
     'workbook_read',
+    'workbook_write',
   ];
   assert.deepEqual(tools.map(({ name }) => name).sort(), expectedTools);
+  const schema = (name) => tools.find((tool) => tool.name === name).inputSchema;
+  assert.deepEqual(schema('artifact_receipt'), schema('artifact_apply'));
+  assert.equal(schema('artifact_activity').properties.activeObjectIds.maxItems, 24);
+  assert.deepEqual(schema('html_page_write').properties.action.enum, ['create', 'save']);
+  const scenarioExclusions = {
+    artifact_read: ['operations', 'commandId', 'generation', 'taskId'],
+    artifact_manage: ['assetId', 'assetPath'],
+    artifact_feedback: ['proposalId', 'optionId'],
+    html_page_manage: ['source', 'expectedRevision'],
+    workbook_manage: ['edits', 'cells'],
+    workbook_write: ['edits', 'sheets'],
+  };
+
+  for (const [name, fields] of Object.entries(scenarioExclusions)) {
+    for (const field of fields) {
+      assert.ok(
+        !Object.hasOwn(schema(name).properties, field),
+        `${name} leaked ${field} into discovery.`,
+      );
+    }
+  }
   const projectInputs = {
     artifact_context: [
       'boardId',
@@ -168,15 +201,19 @@ async function verifyAppTools(client) {
       'blockIds',
       'revision',
     ],
-    artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds'],
+    artifact_list: ['projectId', 'tagFilter', 'kinds'],
     artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
-    artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds'],
+    artifact_manage: ['projectId', 'hostRef', 'tagIds'],
+    artifact_assets: ['action', 'boardId', 'assetId', 'assetPath'],
+    artifact_proposal: ['action', 'boardId', 'proposalId', 'optionId'],
+    artifact_receipt: ['boardId', 'taskId', 'generation', 'commandId', 'operations'],
     document_read: ['action', 'documentId', 'revision'],
     document_write: ['action', 'title', 'blocks', 'expectedRevision', 'commandId'],
     studio_mentions: ['query'],
     folder_list: ['projectId', 'trashed', 'cursor', 'includeWorkbooks'],
     folder_manage: ['action', 'projectId', 'recursive', 'expectedVersion', 'batchId'],
-    html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds'],
+    html_page_manage: ['action', 'pageId', 'expectedEntryVersion', 'folderId'],
+    html_page_write: ['action', 'projectId', 'hostRef', 'tagIds', 'source', 'expectedRevision'],
     html_page_read: ['action', 'pageId', 'revision'],
     workbook_export: ['workbookId', 'revision', 'format'],
     workbook_manage: [
@@ -186,8 +223,9 @@ async function verifyAppTools(client) {
       'workbookId',
       'sheets',
       'expectedRevision',
-      'cells',
     ],
+    workbook_write: ['workbookId', 'sheetId', 'expectedRevision', 'cells', 'address', 'values'],
+    workbook_batch: ['workbookId', 'expectedRevision', 'edits'],
     workbook_read: ['action', 'workbookId', 'sheetId', 'revision', 'rowOffset', 'columnOffset'],
     project_catalog: ['action', 'projectId', 'hostRef'],
     project_sync: ['hostRef'],

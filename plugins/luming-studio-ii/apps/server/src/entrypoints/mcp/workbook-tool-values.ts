@@ -3,12 +3,15 @@ import type { WorkbookValueSchema } from '@codexworkbench/luming-studio-ii-contr
 import * as z from 'zod';
 
 const formulaSchema = z.strictObject({ formula: z.string().min(2).max(8192).startsWith('=') });
-export const valueSchema = z
-  .union([z.string().max(32_767), z.number(), z.boolean(), z.null(), formulaSchema])
-  .describe('字符串按字面保存，数字用 JSON number。公式用 {formula:"=SUM(A2:A8)"}，清空用 null。');
-export const workbookInputRows = z
-  .array(z.strictObject({ values: z.array(valueSchema).max(128) }))
-  .max(10_000);
+export const valueSchema = z.union([
+  z.string().max(32_767),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  formulaSchema,
+]);
+export const rowValues = z.array(valueSchema).max(128);
+export const workbookInputRows = z.array(z.strictObject({ values: rowValues })).max(10_000);
 
 export function valueToMessage(
   input: z.infer<typeof valueSchema>,

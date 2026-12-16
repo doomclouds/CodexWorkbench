@@ -35,43 +35,31 @@ const modes = [
   'diff',
   'assets',
   'resource',
-  'operation-receipt',
 ] as const;
 
 const receiptFields = artifactApplySchema
   .pick({ taskId: true, generation: true, commandId: true, operations: true })
   .partial().shape;
 
-export const artifactReadSchema = z.strictObject({
-  ...receiptFields,
-  operationId: receiptFields.commandId,
-  boardId: boardId.optional().describe('白板 ID'),
-  artifactId: boardId.optional().describe('同一白板的作品 ID'),
-  mode: z
-    .enum(modes)
-    .optional()
-    .describe('默认 summary。source 用 elementId 或 regionId，objects 用 ids。'),
-  ids: identifiers
-    .optional()
-    .describe(
-      '批量读取用 mode: objects，最多 10 个稳定对象 ID。source 使用 elementId 或 regionId。',
-    ),
-  elementId: identifier
-    .optional()
-    .describe('source、blocks 或 tasks 的稳定对象 ID，等同于 regionId。'),
-  regionId: identifier.optional().describe('elementId 的同值别名。source 至少传两者之一。'),
+export const readDiscoverySchema = z.strictObject({
+  boardId: boardId.optional(),
+  artifactId: boardId.optional().describe('boardId 别名'),
+  mode: z.enum(modes).optional(),
+  ids: identifiers.optional().describe('objects、units、diff 的对象 ID'),
+  elementId: identifier.optional().describe('source、blocks、tasks 的对象 ID'),
+  regionId: identifier.optional().describe('elementId 别名'),
   blockIds: identifiers.optional(),
   itemIds: identifiers.optional(),
   checked: z.boolean().optional(),
   query: z.string().trim().min(1).max(200).optional(),
-  rect: rect.optional().describe('白板世界坐标与尺寸，不是屏幕像素'),
+  rect: rect.optional().describe('白板世界坐标'),
   type: identifier.optional(),
   parentId: identifier.optional(),
-  atRevision: revision.optional().describe('保留的白板修订，uint64 十进制字符串或安全整数'),
-  sourceRevision: revision.optional(),
-  feedbackId: identifier.optional(),
-  contextId: identifier.optional(),
-  viewId: identifier.optional(),
+  atRevision: revision.optional().describe('白板保存版次'),
+  sourceRevision: revision.optional().describe('SVG 源码版本'),
+  feedbackId: identifier.optional().describe('备注冻结来源'),
+  contextId: identifier.optional().describe('feedbackId 别名'),
+  viewId: identifier.optional().describe('context 读取面板选区和视口'),
   fromVersionId: versionId.optional(),
   toVersionId: versionId.optional(),
   versionId: versionId.optional(),
@@ -85,8 +73,14 @@ export const artifactReadSchema = z.strictObject({
   limit: z.number().int().min(1).max(maxRows).optional(),
 });
 
+export const artifactReadSchema = readDiscoverySchema.extend({
+  mode: z.enum([...modes, 'operation-receipt']).optional(),
+  ...receiptFields,
+  operationId: receiptFields.commandId,
+});
+
 type ReadInput = z.infer<typeof artifactReadSchema>;
-export type ReadMode = (typeof modes)[number];
+export type ReadMode = NonNullable<ReadInput['mode']>;
 export type ReadArguments = ReadInput & {
   readonly boardId: string;
   readonly mode: ReadMode;

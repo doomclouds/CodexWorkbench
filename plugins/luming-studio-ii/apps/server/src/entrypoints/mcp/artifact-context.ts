@@ -51,6 +51,7 @@ import {
   withAgentRead,
   type ModelToolOptions,
 } from './model-tool.js';
+import { toolInput } from './tool-input.js';
 
 const sceneMethods = WhiteboardService.method;
 const historyMethods = BoardHistoryService.method;
@@ -603,8 +604,8 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
     {
       title: '读取作品任务上下文',
       description:
-        '文档链接传 workUri 取任务索引，无任务时取目录。也可传 documentId、revision 查看章节和任务。将 tasks 中的 read 交给独立执行者。已知任务传 taskId，同一会话用 taskIds 合并去重。按 sectionId、blockIds 或 startBlockId 和 endBlockId 读 Markdown，可附 startOffset、endOffset。按需将 media 中的参数传给 document_read。工作簿传链接或 workbookId，可用 sheetId、address、revision 缩小 CSV 范围。白板传 boardId 或备注 sourceRef，按需加 scope、include。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
-      inputSchema: artifactContextSchema,
+        '读文档 Markdown、工作簿 CSV、白板选区或备注来源。文档 workUri 取索引，按 tasks[].read 读任务。白板 pageSize 1–12，默认 8，续页把 nextCursor 传为 cursor。',
+      inputSchema: toolInput(artifactContextSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },

@@ -12,7 +12,7 @@
 2. 保留改动之外的块、顺序、子树、属性和样式。在读到的原始 JSON 上按 `blockId` 局部计算新增、修改、移动或删除。新增用唯一的稳定 ID，移动沿用原块和子树身份。部分 `props` 修改也保留该块其余属性。
 3. 用 `artifact_activity` 声明该文档对象。将计算出的完整文档负载交给 `artifact_apply.operations[].content.document`，并提供实际读取的 `expectedPayloadVersion`。II 的该工具接收完整负载，段落局部修改体现在所构造的块树差异中。它使用对象级正文 CAS，与其他成员同编时须比较新旧内容，保留各自改动后再提交。
 
-例如当前文档只含下列两个根块，修改第二段只需更改 `paragraph-a.content`。下面是带回其余块的完整正文操作片段，外层工作区绑定和命令 ID 见[批量与并发](operations.md#批量与并发)。
+例如当前文档只含下列两个根块，修改第二段只需更改 `paragraph-a.content`。下面是带回其余块的完整正文操作片段，外层工作区绑定和命令 ID 见[批量与并发](collaboration.md#批量与并发)。
 
 ```json
 {
@@ -43,6 +43,6 @@
 
 ## 图片、备份与导出
 
-图片块的 `props.url` 指向程序上传或 `artifact_manage action: "asset-import"` 返回的已保存 `asset.src`。完整作品 ZIP 保留媒体、文档、历史与冻结备注。导入作为一个新作品，资源归属随服务迁移。使用程序返回的新 ID 和素材引用。
+图片块的 `props.url` 指向程序上传或 `artifact_assets({action:"import", boardId, commandId, assetPath})` 返回的已保存 `asset.src`。完整作品 ZIP 保留媒体、文档、历史与冻结备注。导入作为一个新作品，资源归属随服务迁移。使用程序返回的新 ID 和素材引用。
 
 文档的下载菜单提供「全文 Markdown」「全文 HTML」「块 JSON」。白板工具 `artifact_export` 支持以 `ids: [文档ID]` 导出该区域的白板表示，以及通过白板导出界面生成 PNG、SVG 或整板。需要可编辑的段落或离线完整阅读时，使用对应正文格式，按下载实际文件核对内容和素材。

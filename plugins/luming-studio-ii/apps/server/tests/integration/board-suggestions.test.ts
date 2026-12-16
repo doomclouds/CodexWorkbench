@@ -25,7 +25,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, test } from 'vitest';
 import { createWhiteboardServer } from '../../src/bootstrap/index.js';
-import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
+import {
+  createModelSuggestionSubmitter,
+  createStudioMcpServer,
+} from '../../src/entrypoints/mcp/index.js';
 import { pngImage } from '../fixtures/board-image-bytes.js';
 import {
   interruptSuggestionAcceptance,
@@ -973,7 +976,97 @@ test('rejects switching or withdrawing an option whose inverse would change an u
   assert.equal(proposals.proposals[0]?.proposalVersion, 1n);
 });
 
-test('routes model choice through the protected workspace endpoint using the same session Agent identity', async () => {
+test('previews and closes a legacy suggestion through both MCP routes without changing the board', async () => {
+  const boardId = await boardWithText();
+  const { sourceId } = await captureSource(boardId);
+  const before = await currentBoard(boardId);
+  const post = (path: string, actor: string, body: Uint8Array, signal: AbortSignal) =>
+    fetch(new URL(path, server.address), {
+      method: 'POST',
+      headers: { 'content-type': 'application/protobuf', [actorHeader]: actor },
+      body: Buffer.from(body),
+      signal,
+    });
+  const mcp = createStudioMcpServer({
+    html: '<html></html>',
+    pluginVersion: '1.0.0',
+    now: Date.now,
+    allocateId: () => 'proposal-integration',
+    createFile: () => Promise.reject(new Error('Unexpected temporary file.')),
+    dispatch: ({ route, body }, signal) => {
+      assert.ok(body instanceof Uint8Array);
+
+      return post(route, owner, body, signal);
+    },
+    submitSuggestion: createModelSuggestionSubmitter((body, signal) =>
+      post(
+        '/' + submitBoardSuggestion.parent.typeName + '/' + submitBoardSuggestion.name,
+        agentCredential,
+        body,
+        signal,
+      ),
+    ),
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const sdk = new Client({ name: 'proposal-check', version: '1.0.0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await mcp.connect(serverTransport);
+  await sdk.connect(clientTransport);
+  try {
+    const options = ['first', 'second'].map((optionId) => ({
+      optionId,
+      label: optionId,
+      edit: { content: { objectId, expectedPayloadVersion: '0', text: { text: optionId } } },
+    }));
+    const result = await sdk.callTool({
+      name: 'artifact_feedback',
+      arguments: {
+        action: 'suggest',
+        artifactId: boardId,
+        operationId: 'legacy',
+        sourceId,
+        text: observation,
+        options,
+      },
+    });
+    const content = result.structuredContent as {
+      data?: { suggestion?: { proposalId: string; proposalVersion: string } };
+    };
+    const proposal = content.data?.suggestion;
+    assert.ok(proposal?.proposalId);
+    assert.equal(proposal.proposalVersion, '0');
+    const target = {
+      boardId,
+      proposalId: proposal.proposalId,
+      expectedProposalVersion: proposal.proposalVersion,
+    };
+    const preview = { ...target, action: 'preview', optionId: 'first' };
+    const current = await sdk.callTool({ name: 'artifact_proposal', arguments: preview });
+    const legacy = await sdk.callTool({ name: 'artifact_feedback', arguments: preview });
+    assert.deepEqual(current.structuredContent, legacy.structuredContent);
+    assert.equal((current.structuredContent as { ok: boolean }).ok, true);
+    const withdraw = { ...target, action: 'withdraw', commandId: 'close' };
+    const closed = await sdk.callTool({ name: 'artifact_proposal', arguments: withdraw });
+    const replay = await sdk.callTool({ name: 'artifact_feedback', arguments: withdraw });
+    assert.deepEqual(closed.structuredContent, replay.structuredContent);
+    assert.equal((closed.structuredContent as { ok: boolean }).ok, true);
+    assert.deepEqual(await currentBoard(boardId), before);
+    const list = await callWhiteboard(server.address, owner, listBoardSuggestions, { boardId });
+    assert.deepEqual(list.proposals, []);
+  } finally {
+    await sdk.close();
+    await mcp.close();
+  }
+});
+
+test.each(['artifact_feedback', 'artifact_proposal'])(
+  '%s routes model choice through the protected workspace endpoint using the same session Agent identity',
+  checkModelChoice,
+);
+
+async function checkModelChoice(name: string) {
   const boardId = await boardWithText();
   const proposal = await privateProposal(boardId, resizeAlternatives());
   const agentCalls: string[] = [];
@@ -1017,7 +1110,7 @@ test('routes model choice through the protected workspace endpoint using the sam
       taskId,
       expectedProposalVersion: '0',
     };
-    const unbound = await sdk.callTool({ name: 'artifact_feedback', arguments: choice });
+    const unbound = await sdk.callTool({ name, arguments: choice });
     assert.equal(unbound.isError, true);
     assert.deepEqual(agentCalls, []);
 
@@ -1036,7 +1129,7 @@ test('routes model choice through the protected workspace endpoint using the sam
     const data = announcement?.data;
     assert.ok(data?.generation);
     const decided = await sdk.callTool({
-      name: 'artifact_feedback',
+      name,
       arguments: {
         ...choice,
         generation: data.generation,
@@ -1050,7 +1143,7 @@ test('routes model choice through the protected workspace endpoint using the sam
     await sdk.close();
     await mcp.close();
   }
-});
+}
 
 test('keeps a later object change intact when someone clicks the older active option', async () => {
   const boardId = await boardWithText();

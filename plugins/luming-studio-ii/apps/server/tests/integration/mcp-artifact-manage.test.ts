@@ -32,6 +32,7 @@ interface FixtureOptions {
   readonly actor?: string;
   readonly agentIdentity?: string;
   readonly loseCreateResponse?: boolean;
+  readonly loseAssetResponse?: boolean;
   readonly readArchiveFile?: Options['readArchiveFile'];
   readonly readAssetFile?: Options['readAssetFile'];
 }
@@ -50,6 +51,7 @@ async function fixture({
   actor = owner,
   agentIdentity,
   loseCreateResponse,
+  loseAssetResponse,
   readArchiveFile,
   readAssetFile,
 }: FixtureOptions = {}) {
@@ -75,7 +77,11 @@ async function fixture({
       signal,
     });
 
-    if (loseCreateResponse && !responseLost && request.route.endsWith('/CreateBoard')) {
+    const loseResponse =
+      (loseCreateResponse && request.route.endsWith('/CreateBoard')) ||
+      (loseAssetResponse && request.route.endsWith('/ImportBoardAsset'));
+
+    if (loseResponse && !responseLost) {
       responseLost = true;
       await response.body?.cancel();
 
@@ -611,51 +617,176 @@ test('uploads an explicitly picked backup through the archive route and reads th
   }
 });
 
-test('imports a media asset once, lists it and removes it with the same stable identifier', async () => {
-  const bytes = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9Efp8AAAAASUVORK5CYII=',
-    'base64',
-  );
+test('advertises separate board and asset actions while keeping the catalog receipt fields', async () => {
+  const connection = await fixture();
+  try {
+    const { tools } = await connection.client.listTools();
+    const properties = (name: string) =>
+      tools.find((tool) => tool.name === name)?.inputSchema.properties;
+    const manage = properties('artifact_manage');
+    expect(manage?.action).toMatchObject({
+      enum: [
+        'create',
+        'move',
+        'duplicate',
+        'rename',
+        'pin',
+        'trash',
+        'restore',
+        'purge',
+        'receipt',
+        'import',
+      ],
+    });
+    expect(manage).toMatchObject({
+      commandId: { type: 'string' },
+      expectedEntryVersion: expect.any(Object),
+      expectedEntryVersions: expect.any(Object),
+      receiptKind: { enum: ['catalog', 'archive'] },
+      archivePath: { type: 'string' },
+    });
+
+    for (const key of [
+      'assetPath',
+      'assetId',
+      'assetCursor',
+      'assetLimit',
+      'entryVersion',
+      'purposeNames',
+    ]) {
+      expect(manage).not.toHaveProperty(key);
+    }
+    for (const name of [
+      'artifact_manage',
+      'artifact_export',
+      'artifact_share',
+      'artifact_assets',
+    ]) {
+      expect(properties(name)).toHaveProperty('boardId');
+      expect(properties(name)).not.toHaveProperty('artifactId');
+      expect(properties(name)).not.toHaveProperty('operationId');
+    }
+    const assets = tools.find((tool) => tool.name === 'artifact_assets');
+    expect(assets?.inputSchema.required).toEqual(expect.arrayContaining(['action', 'boardId']));
+    expect(assets?.inputSchema.properties).toMatchObject({
+      action: { enum: ['list', 'import', 'delete'] },
+      assetPath: { type: 'string' },
+      commandId: { type: 'string' },
+      assetId: { type: 'string' },
+      assetCursor: { type: 'string' },
+      assetLimit: { maximum: 100 },
+    });
+    expect(assets?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  } finally {
+    await connection.close();
+  }
+});
+
+test('rejects invalid or mixed asset commands before reading a file or sending a request', async () => {
   const paths: string[] = [];
   const client = await fixture({
     readAssetFile(path) {
       paths.push(path);
-
-      return Promise.resolve(bytes);
+      return Promise.resolve(new Uint8Array(1));
     },
   });
 
   try {
-    const created = board(await create(client, 'assets-board', '素材样例'));
-    const command = {
-      action: 'asset-import',
-      boardId: created.id,
-      commandId: 'asset-one',
-      assetPath: 'C:/user/artwork.png',
-    };
-    const imported = await client.call(command);
-    const frame = imported.structuredContent as { data?: { asset?: ModelAsset } } | undefined;
-    const assetId = frame?.data?.asset?.assetId;
-    expect(assetId).toBeTruthy();
-    expect((await client.call(command)).structuredContent).toEqual(imported.structuredContent);
-    const listing = await client.call({ action: 'asset-list', artifactId: created.id });
-    expect(listing.structuredContent).toMatchObject({
-      ok: true,
-      data: { assets: [{ assetId, mediaType: 'image/png', byteLength: bytes.byteLength }] },
-    });
-    expect(paths).toEqual([command.assetPath, command.assetPath]);
-
-    const remove = { action: 'asset-delete', boardId: created.id, assetId };
-    const removed = await client.call(remove);
-    expect(removed.structuredContent).toMatchObject({
-      ok: true,
-      data: { status: 'removed', assetId },
-    });
-    expect((await client.call(remove)).structuredContent).toEqual(removed.structuredContent);
-    expect(
-      (await client.call({ action: 'asset-list', artifactId: created.id })).structuredContent,
-    ).toMatchObject({ ok: true, data: { assets: [] } });
+    for (const input of [
+      { action: 'list', assetId: 'unexpected' },
+      { action: 'delete' },
+      { action: 'delete', assetId: 'asset', assetLimit: 1 },
+      { action: 'import', assetPath: 'image.png' },
+      { action: 'import', commandId: 'archive', archivePath: 'backup.zip' },
+      { action: 'asset-list' },
+      { action: 'trash', commandId: 'board', expectedEntryVersion: '1' },
+    ]) {
+      const result = await client.client.callTool({
+        name: 'artifact_assets',
+        arguments: { boardId: 'board', ...input },
+      });
+      expect(result.isError).toBe(true);
+    }
+    expect(paths).toEqual([]);
+    expect(client.requests).toEqual([]);
   } finally {
     await client.close();
   }
 });
+
+test.each(['artifact_assets', 'artifact_manage'])(
+  'recovers an ambiguous import via %s and shares assets across both tools',
+  async (name) => {
+    const bytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9Efp8AAAAASUVORK5CYII=',
+      'base64',
+    );
+    const paths: string[] = [];
+    const client = await fixture({
+      loseAssetResponse: true,
+      readAssetFile(path) {
+        paths.push(path);
+
+        return Promise.resolve(bytes);
+      },
+    });
+
+    try {
+      const created = board(await create(client, 'assets-board', '素材样例'));
+      const command = {
+        action: 'asset-import',
+        boardId: created.id,
+        commandId: 'asset-one',
+        assetPath: 'C:/user/artwork.png',
+      };
+      const assets = (input: Record<string, unknown>) =>
+        client.client.callTool({
+          name: 'artifact_assets',
+          arguments: { boardId: created.id, ...input },
+        });
+      const legacy = name === 'artifact_manage';
+      const request = legacy ? command : { ...command, action: 'import' };
+      const submit = () => client.client.callTool({ name, arguments: request });
+      expect((await submit()).structuredContent).toMatchObject({
+        ok: false,
+        error: { code: 'COMMIT_RESULT_UNKNOWN' },
+        data: { action: request.action, commandId: request.commandId },
+      });
+      const imported = await submit();
+      const frame = imported.structuredContent as { data?: { asset?: ModelAsset } } | undefined;
+      const assetId = frame?.data?.asset?.assetId;
+      expect(assetId).toBeTruthy();
+      const replay = legacy
+        ? await assets({ ...command, action: 'import' })
+        : await client.call(command);
+      expect(replay.structuredContent).toEqual(imported.structuredContent);
+      const listing = await client.call({ action: 'asset-list', artifactId: created.id });
+      expect((await assets({ action: 'list', assetLimit: 10 })).structuredContent).toEqual(
+        listing.structuredContent,
+      );
+      expect(listing.structuredContent).toMatchObject({
+        ok: true,
+        data: { assets: [{ assetId, mediaType: 'image/png', byteLength: bytes.byteLength }] },
+      });
+      expect(paths).toEqual([command.assetPath, command.assetPath, command.assetPath]);
+
+      const remove = { action: 'asset-delete', boardId: created.id, assetId };
+      const removed = legacy
+        ? await client.call(remove)
+        : await assets({ action: 'delete', assetId });
+      expect(removed.structuredContent).toMatchObject({
+        ok: true,
+        data: { status: 'removed', assetId },
+      });
+      const retry = legacy
+        ? await assets({ action: 'delete', assetId })
+        : await client.call(remove);
+      expect(retry.structuredContent).toEqual(removed.structuredContent);
+      expect(
+        (await client.call({ action: 'asset-list', artifactId: created.id })).structuredContent,
+      ).toMatchObject({ ok: true, data: { assets: [] } });
+    } finally {
+      await client.close();
+    }
+  },
+);

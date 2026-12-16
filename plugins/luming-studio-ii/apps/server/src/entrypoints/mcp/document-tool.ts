@@ -11,6 +11,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
+import { toolInput } from './tool-input.js';
 import {
   action,
   actionNames,
@@ -263,8 +264,8 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
     {
       title: '定位或精读文档',
       description:
-        '分派任务、阅读正文先用 artifact_context。精读原始块或修改前用 blocks 传 blockIds。用 blockId 指定单张图，svg 取插图源码，image 取 PNG 或 JPEG 原图。info 查看章节和正文块 ID，versions 查看保存版次。',
-      inputSchema: readSchema,
+        '查看目录、版次和原始块。改前用 blocks 按 blockIds 读取。任务与选区用 artifact_context。',
+      inputSchema: toolInput(readSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     modelTool(options, async (input, client) => {
@@ -294,8 +295,8 @@ export function registerDocumentTools(server: McpServer, options: ModelToolOptio
     {
       title: '创建或保存文档',
       description:
-        'create 创建文档，replace_blocks 按现有 ID 替换指定正文块，save 用 blocks 保存整份正文。任务块可用 dependsOn 标明本文档的前置任务 ID，空数组表示无前置，acceptanceSummary 填验收摘要。relatedBlockIds 关联所需依据。更新需要 expectedRevision，重试沿用 commandId。用 document_read 查看原始块。',
-      inputSchema: writeSchema,
+        '按原 ID 局部更新用 replace_blocks。save 覆盖全文。更新传 expectedRevision，重试沿用 commandId。',
+      inputSchema: toolInput(writeSchema),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     operationTool(

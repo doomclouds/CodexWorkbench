@@ -39,49 +39,41 @@ const cursorSchema = z.strictObject({
 });
 
 export const contextSchema = z.strictObject({
-  boardId: id.optional().describe('白板 ID。使用备注 sourceRef 时可以省略。'),
-  scope: scope.optional().describe('范围默认为整板，所选对象只取指定 ID。'),
-  sourceRef: sourceRef
-    .optional()
-    .describe('备注附件提供的来源引用，按备注记录的保存版次和目标读取。'),
-  revision: revision.optional().describe('指定已保存版次，使用十进制字符串。'),
+  boardId: id.optional(),
+  scope: scope.optional().describe('白板范围，默认整板'),
+  sourceRef: sourceRef.optional().describe('原样传白板备注附件的冻结引用'),
+  revision: revision.optional().describe('保存版次，十进制字符串'),
   include: z
     .array(z.enum(contextRepresentations))
     .min(1)
     .max(6)
     .optional()
-    .describe('首次建议只取 overview，按任务加正文、结构、保存态图、原图或源码。'),
+    .describe('白板默认 overview'),
   pageSize: z
     .number({ error: contextPageSizeHint })
     .int({ error: contextPageSizeHint })
     .min(1, { error: contextPageSizeHint })
     .max(12, { error: contextPageSizeHint })
     .optional()
-    .describe('每页 1–12 项，省略时默认 8 项。'),
+    .describe('白板默认 8 项'),
   cursor: z
     .string()
     .max(16_384)
     .regex(/^[A-Za-z0-9_-]+$/u)
     .optional()
-    .describe('续读时传上次返回的 nextCursor，沿用白板、范围和 include。'),
+    .describe('沿用白板、范围和 include，把 nextCursor 传为 cursor'),
 });
 
 export type ContextInput = z.infer<typeof contextSchema>;
 
 export const workbookContextSchema = z.strictObject({
-  workbookId: id.describe('独立工作簿 ID。可通过 artifact_list 查找。'),
-  sheetId: id.optional().describe('指定工作表，不传时读取全簿的紧凑预览。'),
-  address: workbookAddress
-    .optional()
-    .describe('工作表的 A1 范围，如 A1:E9。指定范围时传 sheetId。'),
+  workbookId: id,
+  sheetId: id.optional().describe('省略时预览全簿'),
+  address: workbookAddress.optional().describe('与 sheetId 同传，如 A1:E9'),
   revision: revision.optional(),
 });
 export const artifactContextSchema = contextSchema.extend({
-  workUri: z
-    .string()
-    .max(256)
-    .optional()
-    .describe('Studio 文档或工作簿链接，已含作品 ID 和保存版次。与显式 ID、revision 二选一。'),
+  workUri: z.string().max(256).optional().describe('文档或工作簿链接，已含 ID 和版次'),
   ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
   documentId: documentContextSchema.shape.documentId.optional(),
   workbookId: workbookContextSchema.shape.workbookId.optional(),

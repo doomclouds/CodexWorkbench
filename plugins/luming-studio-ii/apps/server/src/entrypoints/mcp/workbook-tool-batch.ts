@@ -19,10 +19,7 @@ import { inputRow, workbookInputRows } from './workbook-tool-values.js';
 const sheet = { sheetId: artifactIdentifier };
 const range = { ...sheet, address: workbookAddress };
 const chart = { ...sheet, chartId: artifactIdentifier };
-const color = z
-  .string()
-  .regex(/^(?:#[0-9a-fA-F]{6})?$/u)
-  .describe('六位十六进制 RGB 颜色，例如 #1F4D43。');
+const color = z.string().regex(/^(?:#[0-9a-fA-F]{6})?$/u);
 const title = z.string().trim().min(1).max(200);
 
 function wireCode<Name extends string, Code extends number>(
@@ -78,19 +75,19 @@ const style = z
       })
       .optional(),
   })
-  .refine((value) => Object.keys(value).length > 0)
-  .describe(
-    '仅更新传入的样式。人民币两位小数用 {numberFormat:{kind:"currency",currencySymbol:"¥",decimalPlaces:2}}。',
-  );
+  .refine((value) => Object.keys(value).length > 0);
 const chartType = z.enum(['column', 'bar', 'line', 'pie']);
 
 export function workbookChartTypeName(type: WorkbookChartType) {
   return chartType.safeParse(WorkbookChartType[type]?.toLowerCase()).data;
 }
 
-const chartRange = workbookAddress.describe('图表数据矩形，首行为标题，首列为分类。');
-const position = workbookSingleCell.describe('图表左上角的工作表地址，例如 F2。');
-const chartFields = z.object({ title, type: chartType, source: chartRange, position });
+const chartFields = z.object({
+  title,
+  type: chartType,
+  source: workbookAddress,
+  position: workbookSingleCell,
+});
 const size = z.number().int().min(1).max(10_001);
 const batchEdit = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -126,11 +123,7 @@ const batchEdit = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('update_chart'), ...chart, ...chartFields.partial().shape }),
   z.strictObject({ kind: z.literal('delete_chart'), ...chart }),
 ]);
-export const workbookBatchEdits = z
-  .array(batchEdit)
-  .min(1)
-  .max(128)
-  .describe('依次执行并一次提交。每项用 sheetId 定位；图表创建用唯一 chartId，后续编辑沿用。');
+export const workbookBatchEdits = z.array(batchEdit).min(1).max(128);
 
 function rangeStyle(input: z.infer<typeof style>) {
   const { numberFormat, horizontalAlign, verticalAlign, wrap, border, ...other } = input;

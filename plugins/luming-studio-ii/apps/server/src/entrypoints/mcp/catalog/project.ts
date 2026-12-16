@@ -9,9 +9,14 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
 import { artifactIdentifier } from '../artifact-tool-input.js';
 import { dataTool, parseOperation, type ModelToolOptions } from '../model-tool.js';
+import { toolInput } from '../tool-input.js';
 
 const withoutControlCharacters = /^[^\p{Cc}]*$/u;
-const hostIdentity = z.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
+const hostIdentity = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine((value) => withoutControlCharacters.test(value) && /\S/u.test(value));
 export const purposeName = z.string().trim().min(1).max(200).regex(withoutControlCharacters);
 export const hostReference = z.strictObject({
   hostId: hostIdentity,
@@ -100,8 +105,8 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
     {
       title: '查找作品库项目',
       description:
-        'list 浏览已建档项目，可用 includeArchived 查看归档项。resolve 按 Studio 项目 ID 或当前聊天已确认的宿主引用查项目和用途。未建档时返回 unbound。hostMetadataChanged 为 true 时，可用 project_sync 更新已建档项目的名称和路径。',
-      inputSchema,
+        'list 浏览项目。resolve 按 Studio projectId 或当前聊天已确认的 hostRef 查归属。未建档返回 unbound，宿主信息变化时返回 hostMetadataChanged。',
+      inputSchema: toolInput(inputSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     dataTool(options, async (input, client) => {
@@ -139,8 +144,8 @@ export function registerProjectCatalog(server: McpServer, options: ModelToolOpti
     {
       title: '同步已建档的宿主项目',
       description:
-        '使用当前已核对的宿主项目引用，同步已绑定 Studio 项目的名称和路径。保留 Studio 项目 ID 及作品归属。未提供 path 时保留已有路径。',
-      inputSchema: z.strictObject({ hostRef: hostReference }),
+        '用已核实的 hostRef 更新已绑定项目名称和路径。省略 path 保留原路径，作品归属不变。',
+      inputSchema: toolInput(z.strictObject({ hostRef: hostReference })),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     dataTool(options, async ({ hostRef }, client) => {

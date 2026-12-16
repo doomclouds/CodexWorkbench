@@ -24,11 +24,13 @@ import {
 import { folderIdSchema } from './catalog/folder-list.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { type ModelRequest, dataTool, operationTool, type ModelToolOptions } from './model-tool.js';
+import { toolInput } from './tool-input.js';
 import { bounds, workbookAddress } from './workbook-tool-address.js';
 import { batchMessage, workbookBatchEdits } from './workbook-tool-batch.js';
 import { sheetPresentation } from './workbook-tool-presentation.js';
 import {
   inputRow,
+  rowValues,
   valueSchema,
   valueToMessage,
   workbookInputRows as rows,
@@ -45,13 +47,10 @@ const rangeFields = {
 };
 const addressRead = {
   address: workbookAddress.optional(),
-  includePresentation: z
-    .boolean()
-    .optional()
-    .describe('按地址同时读取单元格样式、验证和图表清单。'),
+  includePresentation: z.boolean().optional(),
 };
 const findFields = {
-  query: z.string().trim().min(1).max(256).describe('按字面子串查找，例如「尾款」。'),
+  query: z.string().trim().min(1).max(256),
   matchIn: z.enum(['value', 'formula', 'both']).optional(),
   matchCase: z.boolean().optional(),
   pageSize: z.number().int().min(1).max(100).optional(),
@@ -97,18 +96,16 @@ const createFields = {
 const command = { commandId: artifactIdentifier };
 const update = { ...command, ...workbookIdentity, expectedRevision: artifactVersion };
 const updateSheet = { ...update, sheetId: artifactIdentifier };
-const writeOperations = z.discriminatedUnion('action', [
+const structureOperations = [
   action('create', { ...command, ...createFields }),
-  action('set_cells', { ...updateSheet, cells }),
-  action('apply_batch', { ...update, edits: workbookBatchEdits }),
   action('add_sheet', { ...update, sheet }),
   action('append_rows', { ...updateSheet, rows: rows.min(1) }),
   action('append_columns', { ...updateSheet, columnNames: columnNames.min(1) }),
   action('rename_column', { ...updateSheet, columnId: artifactIdentifier, name: title }),
   action('rename_sheet', { ...updateSheet, name: sheetName }),
-]);
-const writeSchema = z.strictObject({
-  action: actionNames(writeOperations),
+] as const;
+const structureSchema = z.strictObject({
+  action: actionNames({ options: structureOperations }),
   ...command,
   ...createFields,
   title: title.optional(),
@@ -118,14 +115,30 @@ const writeSchema = z.strictObject({
   columnId: artifactIdentifier.optional(),
   name: title.optional(),
   sheet: sheet.optional(),
-  cells: cells.optional(),
-  edits: workbookBatchEdits.optional(),
   rows: rows.optional(),
   columnNames: columnNames.optional(),
 });
+const batchSchema = z.strictObject({ ...update, edits: workbookBatchEdits });
+const writeSchema = z.strictObject({
+  ...updateSheet,
+  address: workbookAddress.optional(),
+  values: z.array(rowValues.min(1)).min(1).max(10_000).optional(),
+  cells: cells.optional(),
+});
+
+const manageOperations = z.discriminatedUnion('action', [
+  ...structureOperations,
+  action('set_cells', { ...updateSheet, cells }),
+  action('apply_batch', batchSchema.shape),
+]);
+const manageSchema = structureSchema.extend({
+  action: actionNames(manageOperations),
+  cells: cells.optional(),
+  edits: workbookBatchEdits.optional(),
+});
 
 type ReadInput = z.infer<typeof readOperations>;
-type WriteInput = z.infer<typeof writeOperations>;
+type WriteInput = z.infer<typeof manageOperations>;
 type UpdateInput = Exclude<WriteInput, { action: 'create' }>;
 
 function describeRow(
@@ -152,13 +165,17 @@ function publicColumns(columns: Workbook['sheets'][number]['columns']) {
   return columns.map(({ columnId, name }) => ({ columnId, name }));
 }
 
-function describeWorkbook(workbook: Workbook | undefined) {
+function requireWorkbook(workbook: Workbook | undefined) {
   if (!workbook) {
     throw new BridgeError('UNAVAILABLE', '本机目录未返回工作簿摘要。');
   }
 
+  return workbook;
+}
+
+function describeWorkbook(workbook: Workbook | undefined) {
   const { workbookId, title, revision, sheets, folderId, projectId, tagIds, entryVersion } =
-    workbook;
+    requireWorkbook(workbook);
 
   return {
     workbookId,
@@ -400,11 +417,10 @@ function updateOperation(
   }
 }
 
-async function writeWorkbook(input: WriteInput, client: ModelRequest) {
-  const { createWorkbook, updateWorkbook } = WorkbookService.method;
+async function manageWorkbook(input: WriteInput, client: ModelRequest) {
   if (input.action === 'create') {
     const { commandId, title, projectId, folderId, tagIds, sheets } = input;
-    const { workbook } = await client.rpc(createWorkbook, {
+    const { workbook } = await client.rpc(WorkbookService.method.createWorkbook, {
       commandId,
       title,
       projectId,
@@ -416,15 +432,69 @@ async function writeWorkbook(input: WriteInput, client: ModelRequest) {
     return { workbook: describeWorkbook(workbook) };
   }
 
+  return { workbook: describeWorkbook(await updateWorkbook(input, client)) };
+}
+
+async function updateWorkbook(input: UpdateInput, client: ModelRequest) {
   const { commandId, workbookId, expectedRevision } = input;
-  const { workbook } = await client.rpc(updateWorkbook, {
+  const { workbook } = await client.rpc(WorkbookService.method.updateWorkbook, {
     commandId,
     workbookId,
     expectedRevision: modelVersion(expectedRevision),
     operation: updateOperation(input),
   });
 
-  return { workbook: describeWorkbook(workbook) };
+  return requireWorkbook(workbook);
+}
+
+async function applyBatch(input: z.infer<typeof batchSchema>, client: ModelRequest) {
+  const { workbookId, revision } = await updateWorkbook(
+    { ...input, action: 'apply_batch' },
+    client,
+  );
+
+  return { workbookId, revision: revision.toString() };
+}
+
+async function writeCells(input: z.infer<typeof writeSchema>, client: ModelRequest) {
+  const { sheetId, address, values, cells, ...target } = input;
+  if (cells && address === undefined && values === undefined) {
+    const { workbookId, revision } = await updateWorkbook(
+      { ...target, action: 'set_cells', sheetId, cells },
+      client,
+    );
+
+    return { workbookId, revision: revision.toString(), sheetId };
+  }
+  if (cells || !address || !values?.[0]) {
+    throw invalidArgument('请同时提供 address 和 values，或只用 cells 按行列 ID 写入。');
+  }
+
+  const { startRow, startColumn, endRow, endColumn } = bounds(address);
+  const width = values[0].length;
+  if (values.some((row) => row.length !== width)) {
+    throw invalidArgument('values 必须是矩形，每行的单元格数需相同。');
+  }
+  if (startRow === 0 && values[0].some((value) => value !== null && typeof value !== 'string')) {
+    throw invalidArgument('第 1 行是表头，只能写入文本或用 null 清空。');
+  }
+
+  const lastRow = startRow + values.length - 1;
+  const lastColumn = startColumn + width - 1;
+  if (address.includes(':') && (lastRow !== endRow || lastColumn !== endColumn)) {
+    throw invalidArgument('values 的行列数须与指定范围一致，也可只传左上角地址。');
+  }
+
+  const writtenAddress = rangeAddress({
+    startRow,
+    startColumn,
+    endRow: lastRow,
+    endColumn: lastColumn,
+  });
+  const rows = values.map((row) => ({ values: row }));
+  const edits = [{ kind: 'write_range' as const, sheetId, address, rows }];
+  const receipt = await applyBatch({ ...target, edits }, client);
+  return { ...receipt, sheetId, address: writtenAddress };
 }
 
 function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
@@ -432,13 +502,14 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
     'workbook_export',
     {
       title: '导出工作簿保存版本',
-      description:
-        '传 workbookId 和已读取的 revision。默认导出可编辑的 Excel 工作簿，format 传 html 则生成可离线切换工作表的阅读页。返回文件名、版次、大小与下载路径。',
-      inputSchema: z.strictObject({
-        ...workbookIdentity,
-        revision: artifactVersion,
-        format: z.enum(['xlsx', 'html']).optional(),
-      }),
+      description: '导出指定版次为 Excel（默认）或离线 HTML，返回下载路径。',
+      inputSchema: toolInput(
+        z.strictObject({
+          ...workbookIdentity,
+          revision: artifactVersion,
+          format: z.enum(['xlsx', 'html']).optional(),
+        }),
+      ),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     dataTool(options, async ({ workbookId, revision, format = 'xlsx' }, client) => {
@@ -490,8 +561,8 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取表格工作簿',
       description:
-        'info 列出工作表、列 ID 和行数。find 按 query 查找值、公式或两者（matchIn），可指定 sheetId，限制 A1 地址时须指定工作表。只返回命中地址和稳定行列 ID，按 nextCursor 在相同查找条件和保存版上续读。长文本按标记截取。range 精确读取 A1 范围或从 0 开始的偏移，A1 的第 1 行是表头。每行 values 与 columns 对齐，公式格也返回 formulas 原文。A1 与 includePresentation:true 可检查范围格式、验证与工作表图表。旧附件带有 noteId 时，用 note 按 workbookId 和 noteId 读取原保存版本、工作表和选区。仅在用户明确要求修改后写入。',
-      inputSchema: readSchema,
+        '已知 sheetId 直接 range 读值、公式与 revision，用 A1 地址（首行表头）或从 0 起的偏移。地址配 includePresentation 可查样式、验证和图表。find 按 query 查子串和行列 ID，限区域须传 sheetId，翻页沿用版次与条件。note 按 noteId 读原选区。info 查表和列 ID。',
+      inputSchema: toolInput(readSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     operationTool(
@@ -504,17 +575,39 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
   server.registerTool(
     'workbook_manage',
     {
-      title: '创建和编辑表格工作簿',
+      title: '创建工作簿或调整表结构',
       description:
-        'create 用 title 创建工作簿，可传 projectId、folderId、tagIds 和初始 sheets。set_cells 只更新 cells 指定的稳定 rowId、columnId 对。值可以是字符串、数值、布尔值、清空用的 null 或显式公式对象 {formula:"=SUM(A2:A8)"}。以 "=" 开头的字符串仍按文字保存。apply_batch 用 edits 一次提交 A1 写值、格式、类别下拉、冻结、行列尺寸和图表增删改。add_sheet、append_rows、append_columns、rename_column、rename_sheet 编辑结构。使用读取到的 expectedRevision 和稳定 commandId。冲突时重新读回核对。保存后按返回的 revision 核对编辑格和依赖它的计算格。',
-      inputSchema: writeSchema,
+        '用 title 创建，或按已读版次增表、追加行列、重命名。返回工作簿结构和版次。改值用 workbook_write。',
+      inputSchema: toolInput(manageSchema, structureSchema),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     operationTool(
       options,
-      writeOperations,
+      manageOperations,
       '请按工作簿操作提供名称、目标、稳定命令 ID 和保存版本。',
-      writeWorkbook,
+      manageWorkbook,
     ),
+  );
+  server.registerTool(
+    'workbook_write',
+    {
+      title: '写入单元格',
+      description:
+        '按 A1 起点或等大范围传 address 和矩形 values（如 D8 与 [[2500]]），或用 cells 按行列 ID 写入。首行为文本表头。字符串原样保存，公式用 {formula:"=A2+1"}，null 清空。按返回的 revision 核对结果。',
+      inputSchema: toolInput(writeSchema),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    dataTool(options, writeCells),
+  );
+  server.registerTool(
+    'workbook_batch',
+    {
+      title: '批量编辑工作簿',
+      description:
+        '按序原子提交格式、验证、冻结、尺寸、图表和写值，返回 revision。新图指定唯一 chartId，source 首行标题、首列分类，position 为左上角地址。只改值用 workbook_write。',
+      inputSchema: toolInput(batchSchema),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    dataTool(options, applyBatch),
   );
 }

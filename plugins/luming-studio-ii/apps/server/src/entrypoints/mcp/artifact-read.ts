@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Buffer } from 'node:buffer';
-import type { AgentReceiptLookup } from './artifact-apply.js';
+import { artifactApplySchema, type AgentReceiptLookup } from './artifact-apply.js';
 import { readContent, readObjects, readUnits, contentBytes } from './artifact-read-content.js';
 import {
   ArtifactReadData,
@@ -12,6 +12,7 @@ import {
   artifactReadSchema,
   parseRevision,
   readArguments,
+  readDiscoverySchema,
   readOriginalEdit,
   readPage,
   requireReadBudget,
@@ -30,6 +31,7 @@ import {
   withAgentRead,
   type ModelToolOptions,
 } from './model-tool.js';
+import { toolInput } from './tool-input.js';
 
 const overviewBytes = 16 * 1024;
 const maximumAssetBytes = 20 * 1024 * 1024;
@@ -332,19 +334,22 @@ export function registerArtifactRead(
     {
       title: '按精确范围读取白板',
       description:
-        '按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。读取 SVG 源码或对象原文用 mode: source，传 elementId 或 regionId，并把 nextCursor 传为 cursor 续读。批量读取对象结构用 mode: objects 和 ids。history 和 diff 核对修订，operation-receipt 核对写入。',
-      inputSchema: artifactReadSchema.meta({
-        allOf: [
-          {
-            if: { properties: { mode: { const: 'source' } }, required: ['mode'] },
-            then: { anyOf: [{ required: ['elementId'] }, { required: ['regionId'] }] },
-          },
-          {
-            if: { properties: { mode: { const: 'objects' } }, required: ['mode'] },
-            then: { required: ['ids'] },
-          },
-        ],
-      }),
+        '白板默认 summary 定位。objects 加 ids 读原始对象和版本，source 传 elementId 或 regionId 读源码。续读保留原参数，把 nextCursor 传为 cursor。',
+      inputSchema: toolInput(
+        artifactReadSchema,
+        readDiscoverySchema.meta({
+          allOf: [
+            {
+              if: { properties: { mode: { const: 'source' } }, required: ['mode'] },
+              then: { anyOf: [{ required: ['elementId'] }, { required: ['regionId'] }] },
+            },
+            {
+              if: { properties: { mode: { const: 'objects' } }, required: ['mode'] },
+              then: { required: ['ids'] },
+            },
+          ],
+        }),
+      ),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
@@ -353,4 +358,20 @@ export function registerArtifactRead(
       return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
     }),
   );
+
+  if (lookupReceipt) {
+    server.registerTool(
+      'artifact_receipt',
+      {
+        title: '核对白板写入回执',
+        description: '提交结果不明时，原样传入 artifact_apply 的全部参数。只查已提交回执。',
+        inputSchema: toolInput(artifactApplySchema),
+        annotations: { readOnlyHint: true, openWorldHint: false },
+        _meta: { ui: { visibility: ['model'] } },
+      },
+      dataTool(options, (input, client) =>
+        withAgentRead(client, input.boardId, () => lookupReceipt(input, client.signal)),
+      ),
+    );
+  }
 }

@@ -7446,29 +7446,29 @@ var require_polyfills = __commonJS({
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length, position3, callback_) {
+        function read(fd, buffer, offset2, length, position2, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length, position3, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length, position2, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length, position3, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length, position2, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length, position3) {
+        return function(fd, buffer, offset2, length, position2) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length, position3);
+              return fs$readSync.call(fs, fd, buffer, offset2, length, position2);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -18894,6 +18894,35 @@ var StdioServerTransport = class {
 // src/entrypoints/mcp/index.ts
 import { Buffer as Buffer10 } from "node:buffer";
 
+// src/entrypoints/mcp/tool-input.ts
+var identifierPatterns = /* @__PURE__ */ new Set([
+  /^[^\p{Cc}]+$/u.source,
+  /^[A-Za-z0-9_-]{1,128}$/u.source,
+  /^[\p{L}\p{N}_-]{1,128}$/u.source
+]);
+var revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u.source;
+function compactField(field) {
+  if (typeof field.pattern === "string" && identifierPatterns.has(field.pattern)) {
+    delete field.pattern;
+    delete field.minLength;
+    delete field.maxLength;
+  }
+  if (field.pattern === revisionPattern) {
+    delete field.pattern;
+  }
+  if (field.type === "integer" && field.maximum === Number.MAX_SAFE_INTEGER) {
+    delete field.maximum;
+  }
+}
+function toolInput(validation2, discovery = validation2) {
+  const shape = toJSONSchema(discovery, {
+    target: "draft-07",
+    io: "input",
+    override: ({ jsonSchema }) => compactField(jsonSchema)
+  });
+  return validation2.meta(shape);
+}
+
 // src/entrypoints/mcp/errors.ts
 var BridgeError = class extends Error {
   constructor(code, message, options) {
@@ -18962,7 +18991,7 @@ function sharedIdentifier(current, legacy) {
 function modelBoardId(value) {
   const boardId2 = sharedIdentifier(value.boardId, value.artifactId);
   if (!boardId2) {
-    throw invalidArgument("\u8BF7\u6307\u5B9A\u767D\u677F artifactId\u3002");
+    throw invalidArgument("\u8BF7\u6307\u5B9A\u767D\u677F boardId\u3002");
   }
   return boardId2;
 }
@@ -19141,7 +19170,7 @@ function operationTool(options, operations5, message, run) {
 var rpc = BoardRoomService.method.changeAgentActivity;
 var maximumBytes = 32 * 1024;
 var cleanupMillis = 2e3;
-var objectIds = array(agentIdentifier).max(32);
+var objectIds = array(agentIdentifier).max(24);
 var scope = union([
   strictObject({ objectIds: objectIds.min(1) }),
   strictObject({ bounds: boardBounds })
@@ -19161,13 +19190,13 @@ var operations = discriminatedUnion("action", [
   action("status", task)
 ]);
 var inputSchema = strictObject({
-  boardId: studioId.describe("\u76EE\u6807\u767D\u677F ID"),
-  taskId: agentIdentifier.describe("\u5F53\u524D Agent \u5185\u7A33\u5B9A\u7684\u4EFB\u52A1 ID"),
+  boardId: studioId,
+  taskId: agentIdentifier,
   action: actionNames(operations),
   scope: scope.optional().describe("begin \u5FC5\u586B\u3002\u5BF9\u8C61 ID \u4E0E\u4E16\u754C\u5750\u6807\u77E9\u5F62\u4E8C\u9009\u4E00"),
   label: begin.label.describe("begin \u7684\u4EFB\u52A1\u540D\u79F0"),
   previousGeneration: begin.previousGeneration.describe("\u540C\u4E00\u4EFB\u52A1\u91CD\u5F00\u65F6\u643A\u5E26\u4E0A\u4E00\u4EE3"),
-  generation: agentIdentifier.optional().describe("\u4EC5 update \u548C end \u4F7F\u7528\uFF0C\u4E14\u5FC5\u987B\u643A\u5E26\u5F53\u524D\u5DE5\u4F5C\u533A\u4EE3\u6B21"),
+  generation: agentIdentifier.optional().describe("\u4EC5 update \u548C end \u4F7F\u7528\u5F53\u524D\u4EE3\u6B21"),
   phase: phase.optional().describe("update \u5FC5\u586B\u3002\u51C6\u5907\u3001\u5904\u7406\u6216\u9A8C\u8BC1\u9636\u6BB5"),
   activeObjectIds: objectIds.optional().describe("update \u5FC5\u586B\u3002\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u6B63\u5728\u5904\u7406\u7684\u5BF9\u8C61\uFF0C\u53EF\u4E3A\u7A7A")
 });
@@ -19316,8 +19345,8 @@ function registerAgentActivity(server2, options) {
     "artifact_activity",
     {
       title: "\u767B\u8BB0 Agent \u767D\u677F\u5DE5\u4F5C\u533A",
-      description: "\u767B\u8BB0\u3001\u66F4\u65B0\u3001\u7ED3\u675F\u6216\u67E5\u8BE2\u5F53\u524D Agent \u5728\u6307\u5B9A\u767D\u677F\u7684\u5DE5\u4F5C\u8303\u56F4\u3002begin \u9700\u8981\u5BF9\u8C61 ID \u6216\u4E16\u754C\u5750\u6807\u77E9\u5F62\u3002update \u548C end \u9700\u8981\u5F53\u524D\u4EE3\u6B21\u3002status \u53EA\u4F20 action\u3001boardId \u548C taskId\u3002\u767B\u8BB0\u4EC5\u7528\u4E8E\u534F\u4F5C\u8DDF\u968F\u3002",
-      inputSchema,
+      description: "\u767D\u677F\u5199\u5165\u524D begin \u767B\u8BB0\u8303\u56F4\u3002update\u3001end \u6CBF\u7528 generation\u3002status \u53EA\u4F20 action\u3001boardId \u548C taskId\u3002",
+      inputSchema: toolInput(inputSchema),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
@@ -19477,8 +19506,8 @@ function registerArtifactApply(server2, options) {
     "artifact_apply",
     {
       title: "\u63D0\u4EA4\u5DE5\u4F5C\u533A\u5185\u7684\u767D\u677F\u4FEE\u6539",
-      description: "\u4F7F\u7528 artifact_activity \u7684 taskId \u4E0E generation \u539F\u5B50\u63D0\u4EA4\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u4FEE\u6539\u3002operations \u6BCF\u9879\u4E3A Protobuf JSON geometry \u6216 content\u3002\u65B0\u5EFA\u56FE\u89E3\u7528 kind=svg \u4E0E geometry.create.initialPayload.svg.source \u76F4\u63A5\u4F20\u9759\u6001 SVG \u6E90\u7801\uFF0C\u6539\u6E90\u7528 content.svgSource\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section \u548C\u975E\u7A7A geometry.create.object.label\u3002\u4ECE\u9009\u533A\u521B\u5EFA\u5206\u533A\u5FC5\u586B geometry.createSection.title\u3002\u5206\u533A\u540D\u79F0\u4E0D\u53EF\u6E05\u7A7A\u3002\u72EC\u7ACB HTML \u4F5C\u54C1\u7528 html_page_manage\u3002\u4EE5 receipt.applied.boardRevision \u6838\u5BF9\u4FDD\u5B58\u7ED3\u679C\uFF0C\u5931\u8054\u5148\u67E5\u539F operation-receipt\u3002",
-      inputSchema: artifactApplySchema,
+      description: "\u7528\u5DE5\u4F5C\u533A taskId \u548C generation \u539F\u5B50\u63D0\u4EA4 geometry \u6216 content\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section \u4E0E label\u3002\u5931\u8054\u7528\u539F\u8BF7\u6C42\u67E5 artifact_receipt\u3002",
+      inputSchema: toolInput(artifactApplySchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
     async (input, { signal }) => {
@@ -19502,7 +19531,7 @@ function registerArtifactApply(server2, options) {
           isError: !ok
         };
       } catch (error) {
-        return reportedFailure(error, onError, "\u5199\u5165\u7ED3\u679C\u5F85\u6838\u5BF9\uFF0C\u8BF7\u4EE5\u76F8\u540C\u547D\u4EE4 ID \u91CD\u9001\u539F\u8BF7\u6C42\u3002");
+        return reportedFailure(error, onError, "\u5199\u5165\u7ED3\u679C\u5F85\u6838\u5BF9\uFF0C\u8BF7\u7528\u539F\u8BF7\u6C42\u67E5 artifact_receipt\u3002");
       }
     }
   );
@@ -28638,12 +28667,12 @@ function bounds(address) {
   }
   return result;
 }
-var workbookAddress = string().trim().max(30).refine((value) => Boolean(addressBounds(value))).describe("A1 \u5730\u5740\u6216\u77E9\u5F62\u8303\u56F4\uFF0C\u4F8B\u5982 E8\u3001A1:E8\u3002\u7B2C 1 \u884C\u662F\u8868\u5934\u3002");
+var workbookAddress = string().trim().max(30).refine((value) => Boolean(addressBounds(value)));
 var workbookSingleCell = workbookAddress.refine((value) => !value.includes(":"));
 
 // src/entrypoints/mcp/catalog/project.ts
 var withoutControlCharacters = /^[^\p{Cc}]*$/u;
-var hostIdentity = string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
+var hostIdentity = string().min(1).max(256).refine((value) => withoutControlCharacters.test(value) && /\S/u.test(value));
 var purposeName = string().trim().min(1).max(200).regex(withoutControlCharacters);
 var hostReference = strictObject({
   hostId: hostIdentity,
@@ -28721,8 +28750,8 @@ function registerProjectCatalog(server2, options) {
     "project_catalog",
     {
       title: "\u67E5\u627E\u4F5C\u54C1\u5E93\u9879\u76EE",
-      description: "list \u6D4F\u89C8\u5DF2\u5EFA\u6863\u9879\u76EE\uFF0C\u53EF\u7528 includeArchived \u67E5\u770B\u5F52\u6863\u9879\u3002resolve \u6309 Studio \u9879\u76EE ID \u6216\u5F53\u524D\u804A\u5929\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u5F15\u7528\u67E5\u9879\u76EE\u548C\u7528\u9014\u3002\u672A\u5EFA\u6863\u65F6\u8FD4\u56DE unbound\u3002hostMetadataChanged \u4E3A true \u65F6\uFF0C\u53EF\u7528 project_sync \u66F4\u65B0\u5DF2\u5EFA\u6863\u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002",
-      inputSchema: inputSchema2,
+      description: "list \u6D4F\u89C8\u9879\u76EE\u3002resolve \u6309 Studio projectId \u6216\u5F53\u524D\u804A\u5929\u5DF2\u786E\u8BA4\u7684 hostRef \u67E5\u5F52\u5C5E\u3002\u672A\u5EFA\u6863\u8FD4\u56DE unbound\uFF0C\u5BBF\u4E3B\u4FE1\u606F\u53D8\u5316\u65F6\u8FD4\u56DE hostMetadataChanged\u3002",
+      inputSchema: toolInput(inputSchema2),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     dataTool(options, async (input, client) => {
@@ -28756,8 +28785,8 @@ function registerProjectCatalog(server2, options) {
     "project_sync",
     {
       title: "\u540C\u6B65\u5DF2\u5EFA\u6863\u7684\u5BBF\u4E3B\u9879\u76EE",
-      description: "\u4F7F\u7528\u5F53\u524D\u5DF2\u6838\u5BF9\u7684\u5BBF\u4E3B\u9879\u76EE\u5F15\u7528\uFF0C\u540C\u6B65\u5DF2\u7ED1\u5B9A Studio \u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002\u4FDD\u7559 Studio \u9879\u76EE ID \u53CA\u4F5C\u54C1\u5F52\u5C5E\u3002\u672A\u63D0\u4F9B path \u65F6\u4FDD\u7559\u5DF2\u6709\u8DEF\u5F84\u3002",
-      inputSchema: strictObject({ hostRef: hostReference }),
+      description: "\u7528\u5DF2\u6838\u5B9E\u7684 hostRef \u66F4\u65B0\u5DF2\u7ED1\u5B9A\u9879\u76EE\u540D\u79F0\u548C\u8DEF\u5F84\u3002\u7701\u7565 path \u4FDD\u7559\u539F\u8DEF\u5F84\uFF0C\u4F5C\u54C1\u5F52\u5C5E\u4E0D\u53D8\u3002",
+      inputSchema: toolInput(strictObject({ hostRef: hostReference })),
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
     },
     dataTool(options, async ({ hostRef }, client) => {
@@ -28962,8 +28991,8 @@ function registerDocumentTools(server2, options) {
     "document_read",
     {
       title: "\u5B9A\u4F4D\u6216\u7CBE\u8BFB\u6587\u6863",
-      description: "\u5206\u6D3E\u4EFB\u52A1\u3001\u9605\u8BFB\u6B63\u6587\u5148\u7528 artifact_context\u3002\u7CBE\u8BFB\u539F\u59CB\u5757\u6216\u4FEE\u6539\u524D\u7528 blocks \u4F20 blockIds\u3002\u7528 blockId \u6307\u5B9A\u5355\u5F20\u56FE\uFF0Csvg \u53D6\u63D2\u56FE\u6E90\u7801\uFF0Cimage \u53D6 PNG \u6216 JPEG \u539F\u56FE\u3002info \u67E5\u770B\u7AE0\u8282\u548C\u6B63\u6587\u5757 ID\uFF0Cversions \u67E5\u770B\u4FDD\u5B58\u7248\u6B21\u3002",
-      inputSchema: readSchema,
+      description: "\u67E5\u770B\u76EE\u5F55\u3001\u7248\u6B21\u548C\u539F\u59CB\u5757\u3002\u6539\u524D\u7528 blocks \u6309 blockIds \u8BFB\u53D6\u3002\u4EFB\u52A1\u4E0E\u9009\u533A\u7528 artifact_context\u3002",
+      inputSchema: toolInput(readSchema),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     modelTool(options, async (input, client) => {
@@ -28986,8 +29015,8 @@ function registerDocumentTools(server2, options) {
     "document_write",
     {
       title: "\u521B\u5EFA\u6216\u4FDD\u5B58\u6587\u6863",
-      description: "create \u521B\u5EFA\u6587\u6863\uFF0Creplace_blocks \u6309\u73B0\u6709 ID \u66FF\u6362\u6307\u5B9A\u6B63\u6587\u5757\uFF0Csave \u7528 blocks \u4FDD\u5B58\u6574\u4EFD\u6B63\u6587\u3002\u4EFB\u52A1\u5757\u53EF\u7528 dependsOn \u6807\u660E\u672C\u6587\u6863\u7684\u524D\u7F6E\u4EFB\u52A1 ID\uFF0C\u7A7A\u6570\u7EC4\u8868\u793A\u65E0\u524D\u7F6E\uFF0CacceptanceSummary \u586B\u9A8C\u6536\u6458\u8981\u3002relatedBlockIds \u5173\u8054\u6240\u9700\u4F9D\u636E\u3002\u66F4\u65B0\u9700\u8981 expectedRevision\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002\u7528 document_read \u67E5\u770B\u539F\u59CB\u5757\u3002",
-      inputSchema: writeSchema,
+      description: "\u6309\u539F ID \u5C40\u90E8\u66F4\u65B0\u7528 replace_blocks\u3002save \u8986\u76D6\u5168\u6587\u3002\u66F4\u65B0\u4F20 expectedRevision\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002",
+      inputSchema: toolInput(writeSchema),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     operationTool(
@@ -29490,22 +29519,22 @@ var cursorSchema = strictObject({
   offset: number().int().positive().max(1e5)
 });
 var contextSchema = strictObject({
-  boardId: studioId.optional().describe("\u767D\u677F ID\u3002\u4F7F\u7528\u5907\u6CE8 sourceRef \u65F6\u53EF\u4EE5\u7701\u7565\u3002"),
-  scope: scope2.optional().describe("\u8303\u56F4\u9ED8\u8BA4\u4E3A\u6574\u677F\uFF0C\u6240\u9009\u5BF9\u8C61\u53EA\u53D6\u6307\u5B9A ID\u3002"),
-  sourceRef: sourceRef.optional().describe("\u5907\u6CE8\u9644\u4EF6\u63D0\u4F9B\u7684\u6765\u6E90\u5F15\u7528\uFF0C\u6309\u5907\u6CE8\u8BB0\u5F55\u7684\u4FDD\u5B58\u7248\u6B21\u548C\u76EE\u6807\u8BFB\u53D6\u3002"),
-  revision: revision.optional().describe("\u6307\u5B9A\u5DF2\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
-  include: array(_enum(contextRepresentations)).min(1).max(6).optional().describe("\u9996\u6B21\u5EFA\u8BAE\u53EA\u53D6 overview\uFF0C\u6309\u4EFB\u52A1\u52A0\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002"),
-  pageSize: number({ error: contextPageSizeHint }).int({ error: contextPageSizeHint }).min(1, { error: contextPageSizeHint }).max(12, { error: contextPageSizeHint }).optional().describe("\u6BCF\u9875 1\u201312 \u9879\uFF0C\u7701\u7565\u65F6\u9ED8\u8BA4 8 \u9879\u3002"),
-  cursor: string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional().describe("\u7EED\u8BFB\u65F6\u4F20\u4E0A\u6B21\u8FD4\u56DE\u7684 nextCursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002")
+  boardId: studioId.optional(),
+  scope: scope2.optional().describe("\u767D\u677F\u8303\u56F4\uFF0C\u9ED8\u8BA4\u6574\u677F"),
+  sourceRef: sourceRef.optional().describe("\u539F\u6837\u4F20\u767D\u677F\u5907\u6CE8\u9644\u4EF6\u7684\u51BB\u7ED3\u5F15\u7528"),
+  revision: revision.optional().describe("\u4FDD\u5B58\u7248\u6B21\uFF0C\u5341\u8FDB\u5236\u5B57\u7B26\u4E32"),
+  include: array(_enum(contextRepresentations)).min(1).max(6).optional().describe("\u767D\u677F\u9ED8\u8BA4 overview"),
+  pageSize: number({ error: contextPageSizeHint }).int({ error: contextPageSizeHint }).min(1, { error: contextPageSizeHint }).max(12, { error: contextPageSizeHint }).optional().describe("\u767D\u677F\u9ED8\u8BA4 8 \u9879"),
+  cursor: string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional().describe("\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\uFF0C\u628A nextCursor \u4F20\u4E3A cursor")
 });
 var workbookContextSchema = strictObject({
-  workbookId: studioId.describe("\u72EC\u7ACB\u5DE5\u4F5C\u7C3F ID\u3002\u53EF\u901A\u8FC7 artifact_list \u67E5\u627E\u3002"),
-  sheetId: studioId.optional().describe("\u6307\u5B9A\u5DE5\u4F5C\u8868\uFF0C\u4E0D\u4F20\u65F6\u8BFB\u53D6\u5168\u7C3F\u7684\u7D27\u51D1\u9884\u89C8\u3002"),
-  address: workbookAddress.optional().describe("\u5DE5\u4F5C\u8868\u7684 A1 \u8303\u56F4\uFF0C\u5982 A1:E9\u3002\u6307\u5B9A\u8303\u56F4\u65F6\u4F20 sheetId\u3002"),
+  workbookId: studioId,
+  sheetId: studioId.optional().describe("\u7701\u7565\u65F6\u9884\u89C8\u5168\u7C3F"),
+  address: workbookAddress.optional().describe("\u4E0E sheetId \u540C\u4F20\uFF0C\u5982 A1:E9"),
   revision: revision.optional()
 });
 var artifactContextSchema = contextSchema.extend({
-  workUri: string().max(256).optional().describe("Studio \u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u94FE\u63A5\uFF0C\u5DF2\u542B\u4F5C\u54C1 ID \u548C\u4FDD\u5B58\u7248\u6B21\u3002\u4E0E\u663E\u5F0F ID\u3001revision \u4E8C\u9009\u4E00\u3002"),
+  workUri: string().max(256).optional().describe("\u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u94FE\u63A5\uFF0C\u5DF2\u542B ID \u548C\u7248\u6B21"),
   ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
   documentId: documentContextSchema.shape.documentId.optional(),
   workbookId: workbookContextSchema.shape.workbookId.optional(),
@@ -29630,33 +29659,28 @@ var modes = [
   "history",
   "diff",
   "assets",
-  "resource",
-  "operation-receipt"
+  "resource"
 ];
 var receiptFields = artifactApplySchema.pick({ taskId: true, generation: true, commandId: true, operations: true }).partial().shape;
-var artifactReadSchema = strictObject({
-  ...receiptFields,
-  operationId: receiptFields.commandId,
-  boardId: boardId.optional().describe("\u767D\u677F ID"),
-  artifactId: boardId.optional().describe("\u540C\u4E00\u767D\u677F\u7684\u4F5C\u54C1 ID"),
-  mode: _enum(modes).optional().describe("\u9ED8\u8BA4 summary\u3002source \u7528 elementId \u6216 regionId\uFF0Cobjects \u7528 ids\u3002"),
-  ids: identifiers.optional().describe(
-    "\u6279\u91CF\u8BFB\u53D6\u7528 mode: objects\uFF0C\u6700\u591A 10 \u4E2A\u7A33\u5B9A\u5BF9\u8C61 ID\u3002source \u4F7F\u7528 elementId \u6216 regionId\u3002"
-  ),
-  elementId: identifier.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
-  regionId: identifier.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
+var readDiscoverySchema = strictObject({
+  boardId: boardId.optional(),
+  artifactId: boardId.optional().describe("boardId \u522B\u540D"),
+  mode: _enum(modes).optional(),
+  ids: identifiers.optional().describe("objects\u3001units\u3001diff \u7684\u5BF9\u8C61 ID"),
+  elementId: identifier.optional().describe("source\u3001blocks\u3001tasks \u7684\u5BF9\u8C61 ID"),
+  regionId: identifier.optional().describe("elementId \u522B\u540D"),
   blockIds: identifiers.optional(),
   itemIds: identifiers.optional(),
   checked: boolean().optional(),
   query: string().trim().min(1).max(200).optional(),
-  rect: boardRect.optional().describe("\u767D\u677F\u4E16\u754C\u5750\u6807\u4E0E\u5C3A\u5BF8\uFF0C\u4E0D\u662F\u5C4F\u5E55\u50CF\u7D20"),
+  rect: boardRect.optional().describe("\u767D\u677F\u4E16\u754C\u5750\u6807"),
   type: identifier.optional(),
   parentId: identifier.optional(),
-  atRevision: artifactVersion.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
-  sourceRevision: artifactVersion.optional(),
-  feedbackId: identifier.optional(),
-  contextId: identifier.optional(),
-  viewId: identifier.optional(),
+  atRevision: artifactVersion.optional().describe("\u767D\u677F\u4FDD\u5B58\u7248\u6B21"),
+  sourceRevision: artifactVersion.optional().describe("SVG \u6E90\u7801\u7248\u672C"),
+  feedbackId: identifier.optional().describe("\u5907\u6CE8\u51BB\u7ED3\u6765\u6E90"),
+  contextId: identifier.optional().describe("feedbackId \u522B\u540D"),
+  viewId: identifier.optional().describe("context \u8BFB\u53D6\u9762\u677F\u9009\u533A\u548C\u89C6\u53E3"),
   fromVersionId: versionId.optional(),
   toVersionId: versionId.optional(),
   versionId: versionId.optional(),
@@ -29664,6 +29688,11 @@ var artifactReadSchema = strictObject({
   assetId: studioId.optional(),
   cursor: string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
   limit: number().int().min(1).max(maxRows).optional()
+});
+var artifactReadSchema = readDiscoverySchema.extend({
+  mode: _enum([...modes, "operation-receipt"]).optional(),
+  ...receiptFields,
+  operationId: receiptFields.commandId
 });
 var elementIdHint = "\u6B64\u6A21\u5F0F\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002";
 var elementModes = /* @__PURE__ */ new Map([
@@ -29795,7 +29824,7 @@ function readPage(args, revision3, bytes) {
 }
 function readPageForScope(scope3, revision3, bytes, limit, cursor2) {
   const encode2 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision3, offset2, inner]), "utf8").toString("base64url");
-  let position3 = { offset: 0 };
+  let position2 = { offset: 0 };
   if (cursor2) {
     const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor2);
     if (scope3 !== previousScope) {
@@ -29804,9 +29833,9 @@ function readPageForScope(scope3, revision3, bytes, limit, cursor2) {
     if (revision3 !== previousRevision) {
       throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
     }
-    position3 = { offset: offset2, inner };
+    position2 = { offset: offset2, inner };
   }
-  return { position: position3, limit, bytes, next: encode2 };
+  return { position: position2, limit, bytes, next: encode2 };
 }
 function readBytes(value) {
   return Buffer6.byteLength(JSON.stringify(value), "utf8");
@@ -29894,9 +29923,9 @@ function fitSourcePage(text, length, key, metadata2, page) {
   }
   return requireReadBudget(response(best), bytes);
 }
-function splitSurrogate(text, position3) {
-  const high = text.charCodeAt(position3 - 1);
-  const low = text.charCodeAt(position3);
+function splitSurrogate(text, position2) {
+  const high = text.charCodeAt(position2 - 1);
+  const low = text.charCodeAt(position2);
   const lead = high >= 55296 && high <= 56319;
   return lead && low >= 56320 && low <= 57343;
 }
@@ -30512,8 +30541,8 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u4F5C\u54C1\u4EFB\u52A1\u4E0A\u4E0B\u6587",
-      description: "\u6587\u6863\u94FE\u63A5\u4F20 workUri \u53D6\u4EFB\u52A1\u7D22\u5F15\uFF0C\u65E0\u4EFB\u52A1\u65F6\u53D6\u76EE\u5F55\u3002\u4E5F\u53EF\u4F20 documentId\u3001revision \u67E5\u770B\u7AE0\u8282\u548C\u4EFB\u52A1\u3002\u5C06 tasks \u4E2D\u7684 read \u4EA4\u7ED9\u72EC\u7ACB\u6267\u884C\u8005\u3002\u5DF2\u77E5\u4EFB\u52A1\u4F20 taskId\uFF0C\u540C\u4E00\u4F1A\u8BDD\u7528 taskIds \u5408\u5E76\u53BB\u91CD\u3002\u6309 sectionId\u3001blockIds \u6216 startBlockId \u548C endBlockId \u8BFB Markdown\uFF0C\u53EF\u9644 startOffset\u3001endOffset\u3002\u6309\u9700\u5C06 media \u4E2D\u7684\u53C2\u6570\u4F20\u7ED9 document_read\u3002\u5DE5\u4F5C\u7C3F\u4F20\u94FE\u63A5\u6216 workbookId\uFF0C\u53EF\u7528 sheetId\u3001address\u3001revision \u7F29\u5C0F CSV \u8303\u56F4\u3002\u767D\u677F\u4F20 boardId \u6216\u5907\u6CE8 sourceRef\uFF0C\u6309\u9700\u52A0 scope\u3001include\u3002\u767D\u677F pageSize \u9ED8\u8BA4 8\uFF0C\u53EF\u4F20 1\u201312\uFF1B\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
-      inputSchema: artifactContextSchema,
+      description: "\u8BFB\u6587\u6863 Markdown\u3001\u5DE5\u4F5C\u7C3F CSV\u3001\u767D\u677F\u9009\u533A\u6216\u5907\u6CE8\u6765\u6E90\u3002\u6587\u6863 workUri \u53D6\u7D22\u5F15\uFF0C\u6309 tasks[].read \u8BFB\u4EFB\u52A1\u3002\u767D\u677F pageSize 1\u201312\uFF0C\u9ED8\u8BA4 8\uFF0C\u7EED\u9875\u628A nextCursor \u4F20\u4E3A cursor\u3002",
+      inputSchema: toolInput(artifactContextSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
@@ -30569,8 +30598,8 @@ var tagFilterSchema = union([
     match: _enum(["all", "any"])
   }),
   strictObject({ untaggedOnly: literal(true) })
-]).describe("\u9879\u76EE\u5185\u6807\u7B7E\u7B5B\u9009\u3002\u4F20 ids \u548C match\uFF0C\u6216\u4EC5\u4F20 untaggedOnly:true\u3002\u987B\u6307\u5B9A projectId\u3002");
-var artifactListSchema = strictObject({
+]).describe("\u987B\u6307\u5B9A projectId\u3002");
+var listSchema = strictObject({
   query: string().max(512).optional(),
   trashed: boolean().optional(),
   pinned: boolean().optional(),
@@ -30587,6 +30616,15 @@ var artifactListSchema = strictObject({
   limit: pageSize2,
   pageSize: pageSize2
 });
+var artifactListSchema = toolInput(
+  listSchema,
+  listSchema.omit({
+    includeHtmlPages: true,
+    includeDocuments: true,
+    purposeIds: true,
+    limit: true
+  })
+);
 function describeArtifact(board, trashedAtMillis) {
   if (!board) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
@@ -30767,8 +30805,8 @@ function registerArtifactTagList(server2, options) {
     "artifact_tag_list",
     {
       title: "\u8BFB\u53D6\u4F5C\u54C1\u6807\u7B7E",
-      description: "\u6309\u4F5C\u54C1\u8BFB\u53D6\u5F53\u524D\u542F\u7528\u7684\u6807\u7B7E\u3002\u4F7F\u7528 artifact_list \u8FD4\u56DE\u7684 projectId\u3001type \u548C id \u4F5C\u4E3A projectId\u3001workKind \u548C workId\u3002\u9ED8\u8BA4\u4ECE\u9996\u4E2A\u6807\u7B7E\u5F00\u59CB\uFF0C\u6BCF\u9875 10 \u4E2A\uFF0C\u6700\u591A 20 \u4E2A\u3002\u4F7F\u7528 nextOffset \u7EED\u9875\uFF0C\u4E5F\u53EF\u4ECE\u4F5C\u54C1\u6458\u8981\u7684 nextTagOffset \u7EE7\u7EED\u8BFB\u3002",
-      inputSchema: artifactTagListSchema,
+      description: "\u6309 artifact_list \u7684 projectId\u3001type\u3001id \u8BFB\u53D6\u5355\u4EF6\u4F5C\u54C1\u6807\u7B7E\u3002\u4ECE\u6458\u8981\u7684 nextTagOffset \u6216\u672C\u9875 nextOffset \u7EE7\u7EED\u3002",
+      inputSchema: toolInput(artifactTagListSchema),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     dataTool(
@@ -31043,8 +31081,8 @@ function registerFolderList(server2, options) {
     "folder_list",
     {
       title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
-      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002\u6307\u5B9A projectId \u4F1A\u5217\u51FA\u9879\u76EE\u5185\u7684\u767D\u677F\u3001HTML \u9875\u9762\u3001\u5DE5\u4F5C\u7C3F\u548C\u6587\u6863\u3002\u6D4F\u89C8\u672A\u5F52\u5C5E\u9879\u76EE\u7684\u76EE\u5F55\u65F6\uFF0C\u53EF\u7528 includeHtmlPages\u3001includeWorkbooks \u6216 includeDocuments \u52A0\u5165\u5BF9\u5E94\u4F5C\u54C1\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u65F6\u6309\u9879\u76EE\u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002",
-      inputSchema: folderListSchema,
+      description: "\u5217\u4E00\u5C42\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u4ECE\u6839\u5F00\u59CB\uFF0C\u6309 nextOffset \u7EED\u9875\u3002\u6307\u5B9A projectId \u9ED8\u8BA4\u542B\u56DB\u7C7B\u4F5C\u54C1\uFF0C\u672A\u5F52\u5C5E\u76EE\u5F55\u9ED8\u8BA4\u4EC5\u542B\u767D\u677F\u548C\u6587\u4EF6\u5939\u3002trashed=true \u6309\u9879\u76EE\u67E5\u56DE\u6536\u6279\u6B21\uFF0C\u6309 nextCursor \u7EED\u9875\u3002",
+      inputSchema: toolInput(folderListSchema),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     dataTool(
@@ -31226,8 +31264,8 @@ function registerFolderManage(server2, options) {
     "folder_manage",
     {
       title: "\u7BA1\u7406\u666E\u901A\u6587\u4EF6\u5939",
-      description: "create \u65B0\u5EFA\u76EE\u5F55\uFF0Crename \u6539\u540D\u3002\u5220\u9664\u524D\u7528 delete_preview \u8BFB\u53D6\u76F4\u63A5\u5B50\u9879\u3001\u5168\u90E8\u540E\u4EE3\u548C\u7248\u672C\u3002delete \u4F20 expectedVersion\u3001\u7A33\u5B9A commandId \u548C\u660E\u786E\u7684 recursive\uFF1Afalse \u4FDD\u7559\u5185\u5BB9\u5E76\u4E0A\u79FB\u76F4\u63A5\u5B50\u9879\uFF0Ctrue \u5C06\u5168\u90E8\u540E\u4EE3\u4E00\u8D77\u79FB\u5165\u56DE\u6536\u7AD9\u3002restore \u6309 batchId \u6062\u590D\u3002\u6C38\u4E45\u5220\u9664\u524D\u6309 batchId \u7528 purge_preview \u8BFB\u53D6\u5F53\u524D\u8303\u56F4\u548C\u7248\u672C\uFF0C\u53D6\u5F97\u7528\u6237\u786E\u8BA4\u540E\u7528 purge \u63D0\u4EA4 batchId\u3001expectedVersion \u548C\u7A33\u5B9A commandId\u3002\u9879\u76EE\u4E0D\u63A5\u53D7\u5220\u9664\u3002",
-      inputSchema: inputSchema3,
+      description: "create\u3001rename \u4F20 folderId \u548C name\u3002delete\u3001purge \u5148\u7528\u5BF9\u5E94\u7684 _preview\uFF0C\u5E26 expectedVersion \u548C\u7A33\u5B9A commandId \u63D0\u4EA4\u3002delete \u7684 recursive \u5FC5\u586B\uFF0Cfalse \u4E0A\u79FB\u5B50\u9879\uFF0Ctrue \u4E00\u5E76\u56DE\u6536\u3002restore\u3001purge \u7528 batchId\uFF0C\u6C38\u4E45\u5220\u9664\u987B\u786E\u8BA4\u3002",
+      inputSchema: toolInput(inputSchema3),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
     operationTool(
@@ -31263,13 +31301,12 @@ var optionalEdits = { name: purposeName.optional(), color: color.optional() };
 var tagSchema = strictObject({
   action: _enum(Object.keys(tagActions)),
   ...project,
-  tagId: tag.tagId.optional().describe("\u672C\u9879\u76EE\u7684\u6807\u7B7E ID\u3002\u9664 list \u548C create \u5916\u5FC5\u586B\u3002"),
-  commandId: mutation.commandId.optional().describe("\u5199\u5165\u5FC5\u586B\u3002\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C ID \u548C\u53C2\u6570\u3002"),
-  name: optionalEdits.name.describe("create \u5FC5\u586B\u3002update \u53EF\u6539\u540D\u3002"),
-  color: optionalEdits.color.describe("create \u6216 update \u4F7F\u7528\u7684\u989C\u8272\uFF0C\u683C\u5F0F\u4E3A #RRGGBB\u3002"),
-  workId: optionalWork.workId.describe("\u4F5C\u54C1 ID\u3002attach \u548C detach \u5FC5\u586B\uFF0Ccreate \u53EF\u6307\u5B9A\u3002"),
-  workKind: optionalWork.workKind.describe("\u4F5C\u54C1\u5F62\u5F0F\u3002\u4E0E workId \u540C\u65F6\u63D0\u4F9B\u3002"),
-  expectedVersion: versionedMutation.expectedVersion.optional().describe("update\u3001retire \u6216 undo_retire \u5FC5\u586B\uFF0C\u4F7F\u7528\u6807\u7B7E\u5F53\u524D version\u3002")
+  tagId: tag.tagId.optional().describe("\u9664 list \u548C create \u5916\u5FC5\u586B\u3002"),
+  commandId: mutation.commandId.optional().describe("\u5199\u5165\u5FC5\u586B\uFF0C\u91CD\u8BD5\u6CBF\u7528\u3002"),
+  name: optionalEdits.name,
+  color: optionalEdits.color,
+  ...optionalWork,
+  expectedVersion: versionedMutation.expectedVersion.optional().describe("update\u3001retire\u3001undo_retire \u4F20\u6807\u7B7E version\u3002")
 });
 var purposeSchema = strictObject({
   action: _enum(["list", "enable", "attach", "detach", "preview_retire", "retire", "undo_retire"]),
@@ -31322,9 +31359,9 @@ function registerTagManage(server2, options) {
   server2.registerTool(
     "purpose_manage",
     {
-      title: "\u7BA1\u7406\u9879\u76EE\u5185\u7684\u4F5C\u54C1\u7528\u9014",
-      description: "list \u67E5\u770B\u9879\u76EE\u7528\u9014\uFF0Cenable \u6309\u540D\u79F0\u542F\u7528\u7528\u9014\uFF0Cattach \u548C detach \u53EA\u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u64A4\u6389\u6574\u4E2A\u9879\u76EE\u7684\u67D0\u4E00\u7528\u9014\u65F6\uFF0C\u5148\u7528 preview_retire \u6838\u5BF9\u7528\u9014\u53CA\u53D7\u5F71\u54CD\u4F5C\u54C1\u6570\uFF0C\u518D\u7528 retire \u548C\u8FD4\u56DE\u7684\u7528\u9014\u7248\u672C\u505C\u7528\u3002undo_retire \u6062\u590D\u8BE5\u6B21\u505C\u7528\u7684\u5173\u8054\u3002\u5199\u5165\u91CD\u8BD5\u6CBF\u7528\u76F8\u540C commandId\u3002",
-      inputSchema: purposeSchema,
+      title: "\u65E7\u7248\u9879\u76EE\u7528\u9014\u517C\u5BB9\u5165\u53E3",
+      description: "\u65E7\u7528\u9014\u4E0E\u9879\u76EE\u6807\u7B7E\u5171\u7528\u6570\u636E\u3002\u65B0\u8C03\u7528\u8BF7\u7528 tag_manage\u3002",
+      inputSchema: toolInput(purposeSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
     dataTool(options, async (input, client) => {
@@ -31344,8 +31381,8 @@ function registerTagManage(server2, options) {
     "tag_manage",
     {
       title: "\u7BA1\u7406\u9879\u76EE\u4F5C\u54C1\u6807\u7B7E",
-      description: "list \u67E5\u770B\u9879\u76EE\u6807\u7B7E\u3002create \u6309\u540D\u79F0\u65B0\u5EFA\u6216\u590D\u7528\u6D3B\u8DC3\u6807\u7B7E\uFF0C\u53EF\u540C\u65F6\u7ED9\u4E00\u4EF6\u4F5C\u54C1\u52A0\u4E0A\u6807\u7B7E\u3002update \u4FEE\u6539\u6807\u7B7E\u540D\u79F0\u6216\u989C\u8272\u3002attach \u548C detach \u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u505C\u7528\u524D\u5148\u7528 preview_retire \u6838\u5BF9\u5F71\u54CD\u4EF6\u6570\u548C\u7248\u672C\uFF0C\u518D\u7528 retire\uFF0Cundo_retire \u53EF\u64A4\u9500\u8FD9\u6B21\u505C\u7528\u3002\u5199\u5165\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C commandId \u548C\u53C2\u6570\u3002",
-      inputSchema: tagSchema,
+      description: "create \u6309 name \u65B0\u5EFA\u6216\u590D\u7528\u6807\u7B7E\uFF0Cupdate \u6539\u540D\u6216\u989C\u8272\u3002\u5173\u8054\u672C\u9879\u76EE\u4F5C\u54C1\u9700\u6210\u5BF9\u4F20 workKind \u548C workId\uFF0Cattach\u3001detach \u5FC5\u586B\uFF0Ccreate \u53EF\u9009\u3002\u505C\u7528\u524D\u5148\u7528 preview_retire \u6838\u5BF9\u5F71\u54CD\u548C\u7248\u672C\u3002",
+      inputSchema: toolInput(tagSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
     dataTool(options, async (input, client) => {
@@ -31849,11 +31886,11 @@ function* matches(object3, payload, query) {
     }
   }
 }
-function candidatesInPage(objects, position3) {
-  if (position3.offset > objects.length || position3.offset === objects.length && position3.inner) {
+function candidatesInPage(objects, position2) {
+  if (position2.offset > objects.length || position2.offset === objects.length && position2.inner) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u641C\u7D22\u6E38\u6807\u8D85\u8FC7\u5F53\u524D\u7ED3\u679C\u8303\u56F4\u3002");
   }
-  return objects.slice(position3.offset, position3.offset + scanLimit);
+  return objects.slice(position2.offset, position2.offset + scanLimit);
 }
 async function* searchRows(data, snapshot, objects, query) {
   for (let start = 0; start < objects.length; start += scanBatchSize) {
@@ -32222,19 +32259,22 @@ function registerArtifactRead(server2, options, lookupReceipt) {
     "artifact_read",
     {
       title: "\u6309\u7CBE\u786E\u8303\u56F4\u8BFB\u53D6\u767D\u677F",
-      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002\u8BFB\u53D6 SVG \u6E90\u7801\u6216\u5BF9\u8C61\u539F\u6587\u7528 mode: source\uFF0C\u4F20 elementId \u6216 regionId\uFF0C\u5E76\u628A nextCursor \u4F20\u4E3A cursor \u7EED\u8BFB\u3002\u6279\u91CF\u8BFB\u53D6\u5BF9\u8C61\u7ED3\u6784\u7528 mode: objects \u548C ids\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002",
-      inputSchema: artifactReadSchema.meta({
-        allOf: [
-          {
-            if: { properties: { mode: { const: "source" } }, required: ["mode"] },
-            then: { anyOf: [{ required: ["elementId"] }, { required: ["regionId"] }] }
-          },
-          {
-            if: { properties: { mode: { const: "objects" } }, required: ["mode"] },
-            then: { required: ["ids"] }
-          }
-        ]
-      }),
+      description: "\u767D\u677F\u9ED8\u8BA4 summary \u5B9A\u4F4D\u3002objects \u52A0 ids \u8BFB\u539F\u59CB\u5BF9\u8C61\u548C\u7248\u672C\uFF0Csource \u4F20 elementId \u6216 regionId \u8BFB\u6E90\u7801\u3002\u7EED\u8BFB\u4FDD\u7559\u539F\u53C2\u6570\uFF0C\u628A nextCursor \u4F20\u4E3A cursor\u3002",
+      inputSchema: toolInput(
+        artifactReadSchema,
+        readDiscoverySchema.meta({
+          allOf: [
+            {
+              if: { properties: { mode: { const: "source" } }, required: ["mode"] },
+              then: { anyOf: [{ required: ["elementId"] }, { required: ["regionId"] }] }
+            },
+            {
+              if: { properties: { mode: { const: "objects" } }, required: ["mode"] },
+              then: { required: ["ids"] }
+            }
+          ]
+        })
+      ),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
@@ -32243,6 +32283,22 @@ function registerArtifactRead(server2, options, lookupReceipt) {
       return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
     })
   );
+  if (lookupReceipt) {
+    server2.registerTool(
+      "artifact_receipt",
+      {
+        title: "\u6838\u5BF9\u767D\u677F\u5199\u5165\u56DE\u6267",
+        description: "\u63D0\u4EA4\u7ED3\u679C\u4E0D\u660E\u65F6\uFF0C\u539F\u6837\u4F20\u5165 artifact_apply \u7684\u5168\u90E8\u53C2\u6570\u3002\u53EA\u67E5\u5DF2\u63D0\u4EA4\u56DE\u6267\u3002",
+        inputSchema: toolInput(artifactApplySchema),
+        annotations: { readOnlyHint: true, openWorldHint: false },
+        _meta: { ui: { visibility: ["model"] } }
+      },
+      dataTool(
+        options,
+        (input, client) => withAgentRead(client, input.boardId, () => lookupReceipt(input, client.signal))
+      )
+    );
+  }
 }
 
 // ../../packages/contracts/src/mcp-panel.ts
@@ -32545,8 +32601,11 @@ function registerArtifactExportTool(server2, options) {
     "artifact_export",
     {
       title: "\u5BFC\u51FA\u767D\u677F\u4F5C\u54C1",
-      description: "\u6309\u5F53\u524D\u6216\u6307\u5B9A\u5386\u53F2\u7248\u6B21\u5BFC\u51FA\u6574\u677F\u6216\u5BF9\u8C61 ID \u9009\u533A\u3002PNG \u652F\u6301\u6309\u4E16\u754C\u5750\u6807\u77E9\u5F62\u88C1\u5207\u548C\u50CF\u7D20\u500D\u7387\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6E32\u67D3\u65F6\u63D0\u793A\u901A\u8FC7\u5DF2\u6253\u5F00\u7684 Studio \u767D\u677F\u5B8C\u6210\u3002ZIP \u4EC5\u9650\u6709\u6743\u9650\u7684\u5F53\u524D\u6574\u677F\u3002",
-      inputSchema: exportSchema,
+      description: "\u5BFC\u51FA\u6574\u677F\u6216\u9009\u533A\u3002ids\u3001regionId\u3001rect \u4E09\u9009\u4E00\uFF0Crect \u548C scale \u4EC5\u7528\u4E8E PNG\u3002ZIP \u9650\u5F53\u524D\u6574\u677F\u3002browserRenderRequired \u9700\u5728\u6D4F\u89C8\u5668\u5B8C\u6210\u3002",
+      inputSchema: toolInput(
+        exportSchema,
+        exportSchema.omit({ artifactId: true }).required({ boardId: true })
+      ),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
@@ -32555,23 +32614,25 @@ function registerArtifactExportTool(server2, options) {
 }
 
 // src/entrypoints/mcp/artifact-feedback-tool.ts
+var discussionActions = [
+  "list",
+  "get",
+  "create",
+  "reply",
+  "edit",
+  "delete",
+  "resolve",
+  "reopen",
+  "receipt"
+];
+var proposalActions = ["preview", "choose", "withdraw"];
 var feedbackSchema = strictObject({
   artifactId: artifactIdentifier.optional(),
   boardId: artifactIdentifier.optional(),
   action: _enum([
-    "list",
-    "get",
-    "create",
-    "reply",
-    "edit",
-    "delete",
-    "resolve",
-    "reopen",
-    "receipt",
+    ...discussionActions,
     "suggest",
-    "preview",
-    "choose",
-    "withdraw",
+    ...proposalActions,
     "send",
     "attached",
     "processing"
@@ -32599,6 +32660,34 @@ var feedbackSchema = strictObject({
   generation: artifactIdentifier.optional(),
   expectedProposalVersion: artifactVersion.optional(),
   options: suggestionOptions(artifactIdentifier).optional()
+});
+var discussionSchema = strictObject({
+  action: _enum(discussionActions),
+  boardId: artifactIdentifier,
+  threadId: artifactIdentifier.optional().describe("\u9664 list\u3001create\u3001receipt \u5916\u5FC5\u586B\u3002"),
+  operationId: artifactIdentifier.optional().describe("\u5199\u5165\u5FC5\u586B\u3002\u91CD\u8BD5\u548C\u67E5 receipt \u65F6\u6CBF\u7528\u539F\u503C\u3002"),
+  expectedThreadVersion: artifactVersion.optional().describe("resolve\u3001reopen\u3001delete \u7528 get \u8FD4\u56DE\u7684 thread.version\u3002"),
+  text: feedbackSchema.shape.text.describe("create\u3001reply\u3001edit \u5FC5\u586B\u3002"),
+  messageId: artifactIdentifier.optional().describe("edit \u7684\u76EE\u6807\u6D88\u606F\uFF0C\u7701\u7565\u65F6\u7F16\u8F91\u9996\u6761\u3002"),
+  expectedMessageVersion: artifactVersion.optional().describe("edit \u7528\u6D88\u606F\u7684 version\u3002"),
+  expectedText: feedbackSchema.shape.expectedText.describe(
+    "\u65E7\u8C03\u7528\u6838\u5BF9\u539F\u6587\u3002edit \u9996\u9009\u6D88\u606F ID \u548C\u7248\u672C\uFF0C\u7ED3\u679C\u672A\u77E5\u5148\u67E5 receipt\u3002"
+  ),
+  anchor: feedbackAnchor.omit({ regionId: true, sourceVersion: true }).optional().describe("create \u7684\u4F4D\u7F6E\u3002\u767D\u677F\u7528 x/y\uFF0C\u5BF9\u8C61\u7528 objectId \u548C\u76F8\u5BF9\u4F4D\u7F6E u/v\u3002"),
+  versions: feedbackSchema.shape.versions.describe("create \u65F6\u6309\u5BF9\u8C61 ID \u6307\u5B9A\u51E0\u4F55\u7248\u672C\u3002"),
+  cursor: feedbackSchema.shape.cursor,
+  limit: feedbackSchema.shape.limit,
+  status: _enum(["all", "open", "resolved"]).optional().describe("\u4EC5\u7528\u4E8E list\u3002")
+});
+var proposalSchema = strictObject({
+  action: _enum(proposalActions),
+  boardId: artifactIdentifier,
+  proposalId: artifactIdentifier,
+  expectedProposalVersion: artifactVersion.describe("\u5F53\u524D\u5EFA\u8BAE\u7684 proposalVersion\u3002"),
+  optionId: artifactIdentifier.optional().describe("preview\u3001choose \u5FC5\u586B\u3002"),
+  commandId: artifactIdentifier.optional().describe("choose\u3001withdraw \u5FC5\u586B\u3002\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002"),
+  taskId: artifactIdentifier.optional().describe("choose \u9700\u8981\u8986\u76D6\u6539\u52A8\u8303\u56F4\u7684\u5DE5\u4F5C\u533A\u4EFB\u52A1\u3002"),
+  generation: artifactIdentifier.optional().describe("choose \u7528 artifact_activity \u8FD4\u56DE\u7684\u5F53\u524D\u4EE3\u6B21\u3002")
 });
 function feedbackClient(client) {
   const { dispatchFeedback } = client.options;
@@ -32631,10 +32720,10 @@ function threadId(input) {
   if (input.threadId && input.feedbackId && input.threadId !== input.feedbackId) {
     throw invalidArgument("threadId \u548C feedbackId \u5E94\u6307\u5411\u540C\u4E00\u6761\u5907\u6CE8\u3002");
   }
-  return required2(input.threadId ?? input.feedbackId, "\u8BF7\u6307\u5B9A feedbackId\u3002");
+  return required2(input.threadId ?? input.feedbackId, "\u8BF7\u6307\u5B9A\u8BA8\u8BBA threadId\u3002");
 }
 function actionText(input) {
-  return required2(input.text, "\u8BF7\u586B\u5199\u5907\u6CE8\u6587\u672C\u3002");
+  return required2(input.text, "\u8BF7\u586B\u5199\u5907\u6CE8\u6587\u672C text\u3002");
 }
 function readThread(client, boardId2, input) {
   return feedbackClient(client).rpc(
@@ -32671,7 +32760,10 @@ async function messageEdit(client, boardId2, input) {
   const { thread, replies } = await readThread(client, boardId2, input);
   const message = messageId ? [thread?.first, ...replies].find((candidate) => candidate?.messageId === messageId) : thread?.first;
   if (!message) {
-    throw new BridgeError("NOT_FOUND", "\u6CA1\u6709\u8BFB\u5230\u8981\u7F16\u8F91\u7684\u56DE\u590D\uFF0C\u8BF7\u63D0\u4F9B\u56DE\u590D ID \u548C\u7248\u672C\u3002");
+    throw new BridgeError(
+      "NOT_FOUND",
+      "\u672A\u8BFB\u5230\u8981\u7F16\u8F91\u7684\u6D88\u606F\uFF0C\u8BF7\u6838\u5BF9 messageId \u548C expectedMessageVersion\u3002"
+    );
   }
   if (expected === void 0 && input.expectedText === void 0) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B expectedMessageVersion \u6216\u8BFB\u53D6\u65F6\u7684 expectedText\u3002");
@@ -32745,6 +32837,9 @@ function proposalTarget(input) {
     )
   };
 }
+function proposalCommandId(input) {
+  return input.operationId ? modelCommandId(input) : required2(input.commandId, "\u8BF7\u63D0\u4F9B\u7A33\u5B9A\u7684 commandId\uFF0C\u91CD\u8BD5\u65F6\u4F7F\u7528\u540C\u4E00 ID\u3002");
+}
 async function previewSuggestion(client, boardId2, input) {
   const method = BoardSuggestionService.method.previewBoardSuggestion;
   const result = await client.rpc(
@@ -32783,7 +32878,7 @@ async function chooseSuggestion(client, boardId2, input) {
     );
   }
   const method = BoardSuggestionService.method.chooseAgentBoardSuggestion;
-  const commandId2 = modelCommandId(input);
+  const commandId2 = proposalCommandId(input);
   const choice = client.withDispatch((request, requestSignal) => {
     if (!(request.body instanceof Uint8Array)) {
       throw invalidArgument("Agent \u91C7\u7EB3\u8BF7\u6C42\u5FC5\u987B\u4F7F\u7528\u767D\u677F\u534F\u8BAE\u3002");
@@ -32824,7 +32919,7 @@ async function chooseSuggestion(client, boardId2, input) {
 }
 async function withdrawSuggestion(client, boardId2, input) {
   const method = BoardSuggestionService.method.rejectBoardSuggestion;
-  const commandId2 = modelCommandId(input);
+  const commandId2 = proposalCommandId(input);
   const result = await client.rpc(method, { ...proposalTarget(input), boardId: boardId2, commandId: commandId2 });
   if (!result.suggestion) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u5EFA\u8BAE\u5173\u95ED\u786E\u8BA4\u3002");
@@ -32944,11 +33039,13 @@ async function listFeedback(client, boardId2, input) {
     },
     maximumFeedbackReply
   );
-  return success(toJson(method.output, result));
+  const page = toJson(method.output, result);
+  return success({ threads: [], ...page, canWrite: result.canWrite });
 }
 async function readFeedback(client, boardId2, input) {
   const result = await readThread(client, boardId2, input);
-  return success(toJson(FeedbackService.method.getThread.output, result));
+  const page = toJson(FeedbackService.method.getThread.output, result);
+  return success({ replies: [], ...page, canWrite: result.canWrite });
 }
 async function runFeedback(client, input) {
   const boardId2 = modelBoardId(input);
@@ -33001,9 +33098,20 @@ function registerArtifactFeedbackTool(server2, options) {
   server2.registerTool(
     "artifact_feedback",
     {
-      title: "\u8BFB\u53D6\u4E0E\u7BA1\u7406\u767D\u677F\u5907\u6CE8",
-      description: "\u6309\u9875\u8BFB\u53D6\u5907\u6CE8\u4E0E\u56DE\u590D\uFF0C\u521B\u5EFA\u3001\u7F16\u8F91\u3001\u89E3\u51B3\u548C\u5220\u9664\u8BA8\u8BBA\uFF0C\u6216\u901A\u8FC7\u51BB\u7ED3\u6765\u6E90\u8BFB\u5199\u5EFA\u8BAE\u3002\u6B63\u6587\u4F4D\u7F6E\u7ED1\u5B9A\u7A33\u5B9A\u5BF9\u8C61\u53CA\u5176\u7248\u672C\u3002\u5199\u5165\u4FDD\u7559\u540C\u4E00 operationId\uFF0C\u8D85\u65F6\u540E\u5148\u67E5\u8BE2 receipt\u3002",
-      inputSchema: feedbackSchema,
+      title: "\u8BFB\u53D6\u4E0E\u7BA1\u7406\u767D\u677F\u8BA8\u8BBA",
+      description: "\u6309\u9875\u67E5\u9605\u767D\u677F\u5907\u6CE8\u548C\u56DE\u590D\u3002\u89E3\u51B3\u8BA8\u8BBA\u65E0\u9700\u5DE5\u4F5C\u533A\uFF0C\u5148 get \u6838\u5BF9 thread.canResolve \u548C\u7248\u672C\uFF0C\u518D resolve\uFF0C\u6700\u540E get \u786E\u8BA4\u3002\u5199\u5165\u8D85\u65F6\u7528\u539F operationId \u67E5 receipt\u3002",
+      inputSchema: toolInput(feedbackSchema, discussionSchema),
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      _meta: { ui: { visibility: ["model"] } }
+    },
+    modelTool(options, (input, client) => runFeedback(client, input))
+  );
+  server2.registerTool(
+    "artifact_proposal",
+    {
+      title: "\u9884\u89C8\u3001\u9009\u62E9\u6216\u5173\u95ED\u767D\u677F\u5EFA\u8BAE",
+      description: "preview \u53EA\u8BFB\u3002\u4EC5\u6309\u7528\u6237\u660E\u786E\u6307\u793A choose \u6216 withdraw\uFF0C\u7981\u6B62\u81EA\u52A8\u51B3\u5B9A\u3002choose \u4F1A\u5E94\u7528\u65B9\u6848\uFF0C\u518D\u6B21\u9009\u62E9\u5DF2\u5E94\u7528\u9879\u4F1A\u5C1D\u8BD5\u64A4\u9500\u3002withdraw \u5173\u95ED\u5EFA\u8BAE\u5E76\u4FDD\u7559\u5DF2\u5E94\u7528\u5185\u5BB9\u3002\u63D0\u4EA4\u65B0\u5EFA\u8BAE\u7528 artifact_suggest\u3002",
+      inputSchema: toolInput(proposalSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
@@ -33020,7 +33128,7 @@ var commandFields = ["commandId", "operationId"];
 var targetFields = ["boardId", "artifactId"];
 var versionFields = ["expectedEntryVersion", "entryVersion"];
 var managementFields = [...commandFields, ...targetFields, ...versionFields];
-var permittedFields = {
+var catalogFields = {
   create: [
     ...commandFields,
     "title",
@@ -33039,7 +33147,10 @@ var permittedFields = {
   restore: managementFields,
   purge: [...managementFields, "artifactIds", "expectedEntryVersions"],
   receipt: [...commandFields, "receiptKind"],
-  import: [...commandFields, "archivePath", "title"],
+  import: [...commandFields, "archivePath", "title"]
+};
+var permittedFields = {
+  ...catalogFields,
   "asset-import": [...commandFields, ...targetFields, "assetPath"],
   "asset-list": [...targetFields, "assetCursor", "assetLimit"],
   "asset-delete": [...targetFields, "assetId"]
@@ -33054,9 +33165,9 @@ var inputSchema4 = strictObject({
   type: literal("whiteboard").optional(),
   title: string().trim().max(200).optional(),
   pinned: boolean().optional(),
-  commandId: studioId.optional().describe("\u7A33\u5B9A\u547D\u4EE4 ID\u3002\u5199\u5165\u548C receipt \u67E5\u8BE2\u4F7F\u7528\u540C\u4E00\u4E2A ID\u3002"),
+  commandId: studioId.optional().describe("\u91CD\u8BD5\u548C\u67E5\u56DE\u6267\u6CBF\u7528\u539F ID\u3002"),
   operationId: studioId.optional().describe("commandId \u7684\u521D\u4EE3\u522B\u540D\u3002"),
-  expectedEntryVersion: version.optional().describe("\u76EE\u6807\u76EE\u5F55\u9879\u7684 entryVersion\u3002"),
+  expectedEntryVersion: version.optional().describe("\u6539\u540D\u3001\u7F6E\u9876\u3001\u56DE\u6536\u3001\u6062\u590D\u3001\u6C38\u4E45\u5220\u9664\u7528 entryVersion\u3002"),
   entryVersion: version.optional(),
   expectedEntryVersions: record(studioId, version).optional().describe("\u6279\u91CF purge \u7684\u5404\u76EE\u6807\u76EE\u5F55\u9879\u7248\u672C\u3002"),
   archivePath: string().max(4096).optional(),
@@ -33065,6 +33176,26 @@ var inputSchema4 = strictObject({
   assetId: studioId.optional(),
   assetCursor: studioId.optional(),
   assetLimit: number().int().min(1).max(100).optional()
+});
+var catalogSchema = inputSchema4.omit({
+  artifactId: true,
+  type: true,
+  operationId: true,
+  entryVersion: true,
+  purposeNames: true,
+  assetPath: true,
+  assetId: true,
+  assetCursor: true,
+  assetLimit: true
+}).extend({ action: _enum(Object.keys(catalogFields)) });
+var assetSchema = strictObject({
+  action: _enum(["list", "import", "delete"]),
+  boardId: studioId,
+  commandId: studioId.optional(),
+  assetPath: inputSchema4.shape.assetPath,
+  assetId: inputSchema4.shape.assetId,
+  assetCursor: inputSchema4.shape.assetCursor,
+  assetLimit: inputSchema4.shape.assetLimit
 });
 var routes = BoardCatalogService.method;
 var maximumCatalogResponse = 128 * 1024;
@@ -33337,16 +33468,6 @@ async function decodeArchiveReply(response) {
 function writeFailure(error, options, commandId2, receiptKind) {
   const result = modelToolFailure(error, options.onError);
   if (result.structuredContent.error.code === "UNAVAILABLE") {
-    if (receiptKind === "asset") {
-      return failure2(
-        "COMMIT_RESULT_UNKNOWN",
-        "\u5BFC\u5165\u7ED3\u679C\u672A\u786E\u8BA4\u3002\u8BF7\u7528\u540C\u4E00\u547D\u4EE4 ID \u4E0E\u539F\u59CB\u6587\u4EF6\u91CD\u8BD5\uFF0C\u6216\u67E5\u8BE2\u8D44\u4EA7\u5217\u8868\u3002",
-        {
-          commandId: commandId2,
-          action: "asset-import"
-        }
-      );
-    }
     return failure2("COMMIT_RESULT_UNKNOWN", "\u547D\u4EE4\u7ED3\u679C\u672A\u786E\u8BA4\u3002\u8BF7\u4F7F\u7528\u540C\u4E00\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002", {
       commandId: commandId2,
       receiptKind
@@ -33440,7 +33561,15 @@ async function importAsset(client, input, boardId2) {
       commandId: commandId2
     });
   } catch (error) {
-    return writeFailure(error, client.options, commandId2, "asset");
+    const result = modelToolFailure(error, client.options.onError);
+    if (result.structuredContent.error.code !== "UNAVAILABLE") {
+      return result;
+    }
+    return failure2(
+      "COMMIT_RESULT_UNKNOWN",
+      "\u5BFC\u5165\u7ED3\u679C\u672A\u786E\u8BA4\u3002\u8BF7\u7528\u540C\u4E00\u547D\u4EE4 ID \u4E0E\u539F\u59CB\u6587\u4EF6\u91CD\u8BD5\uFF0C\u6216\u67E5\u8BE2\u8D44\u4EA7\u5217\u8868\u3002",
+      { commandId: commandId2, action: input.action }
+    );
   }
 }
 function assetDeleteUnknown(boardId2, assetId) {
@@ -33470,10 +33599,10 @@ async function deleteAsset(client, boardId2, assetId) {
 }
 async function manageAsset(client, input) {
   const boardId2 = requireAlias(input.boardId, input.artifactId, "\u76EE\u6807\u767D\u677F ID");
-  if (input.action === "asset-import") {
+  if (input.action === "import" || input.action === "asset-import") {
     return importAsset(client, input, boardId2);
   }
-  if (input.action === "asset-list") {
+  if (input.action === "list" || input.action === "asset-list") {
     const { assets, nextCursor } = await client.rpc(
       BoardArchiveService.method.listBoardAssets,
       { boardId: boardId2, cursor: input.assetCursor, limit: input.assetLimit },
@@ -33563,7 +33692,7 @@ async function moveBoard(client, input) {
 async function manageArtifact(client, input) {
   validateFields(input);
   if (input.action === "asset-import" || input.action === "asset-delete" || input.action === "asset-list") {
-    return manageAsset(client, input);
+    return manageAsset(client, { ...input, action: input.action });
   }
   if (input.action === "move") {
     return moveBoard(client, input);
@@ -33587,8 +33716,8 @@ function registerArtifactManageTool(server2, options) {
     "artifact_manage",
     {
       title: "\u7BA1\u7406\u767D\u677F\u53CA\u56DE\u6536\u7AD9",
-      description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002create \u53EF\u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u6309\u9700\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u56DE\u6267\u8FD4\u56DE\u5B9E\u9645\u5F52\u5C5E\u3002move \u6309 boardId \u548C\u76EE\u6807 projectId \u6216\u5DF2\u6838\u5B9E\u7684 hostRef \u8BBE\u7F6E\u5F52\u5C5E\uFF0C\u53EF\u6307\u5B9A\u76EE\u6807\u9879\u76EE\u5185\u7684 folderId\uFF0C\u7701\u7565\u65F6\u79FB\u5230\u76EE\u6807\u6839\u3002\u9996\u6B21\u4F7F\u7528\u5DF2\u6838\u5B9E\u7684 hostRef \u65F6\uFF0C\u5EFA\u6863\u548C\u79FB\u52A8\u4E00\u8D77\u63D0\u4EA4\u3002\u7ED3\u679C\u672A\u77E5\u65F6\u5148\u7528 project_catalog \u548C folder_list \u6838\u5BF9\u3002\u5176\u4ED6\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u5404\u76EE\u6807\u7248\u672C\u3002\u9664 move \u5916\u7684\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF0C\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002",
-      inputSchema: inputSchema4,
+      description: "create\u3001move \u7701\u7565 folderId \u5230\u6839\u76EE\u5F55\u3002\u5DF2\u7ED1\u5B9A\u7528 projectId\uFF0C\u9996\u6B21\u4F20\u5DF2\u6838\u5B9E\u7684 hostRef \u53EF\u540C\u65F6\u5EFA\u6863\u3002\u9664 move \u5916\u5747\u4F20 commandId\u3002import \u672C\u673A ZIP \u67E5\u56DE\u6267\u7528 receipt \u548C receiptKind=archive\u3002\u6C38\u4E45\u5220\u9664\u987B\u786E\u8BA4\uFF0C\u6838\u5BF9 deletedIds \u548C failures\u3002\u5A92\u4F53\u7528 artifact_assets\u3002",
+      inputSchema: toolInput(inputSchema4, catalogSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -33598,6 +33727,25 @@ function registerArtifactManageTool(server2, options) {
       _meta: { ui: { visibility: ["model"] } }
     },
     modelTool(options, (input, client) => manageArtifact(client, input))
+  );
+  server2.registerTool(
+    "artifact_assets",
+    {
+      title: "\u7BA1\u7406\u767D\u677F\u5A92\u4F53",
+      description: "list \u7528 nextCursor \u7EED\u9875\u3002import \u4F20\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u56FE\u7247\u6216\u89C6\u9891 assetPath \u548C\u7A33\u5B9A commandId\uFF0C\u4E0A\u9650 20 MiB\u3002delete \u6309 assetId \u79FB\u9664\uFF0C\u5F53\u524D\u6216\u5386\u53F2\u5185\u5BB9\u5F15\u7528\u7684\u8D44\u6E90\u4E0D\u53EF\u5220\u3002",
+      inputSchema: toolInput(assetSchema),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: { ui: { visibility: ["model"] } }
+    },
+    modelTool(options, (input, client) => {
+      validateFields({ ...input, action: `asset-${input.action}` });
+      return manageAsset(client, input);
+    })
   );
 }
 
@@ -33619,13 +33767,13 @@ var inputSchema5 = strictObject({
   artifactId: studioId.optional(),
   boardId: studioId.optional(),
   action: _enum(Object.keys(fieldsByAction)).default("status"),
-  access: _enum(["local", "lan"]).optional().describe("\u5F00\u59CB\u5206\u4EAB\u65F6\u7701\u7565\u4E3A\u4EC5\u672C\u673A\u3002\u663E\u5F0F\u9009\u62E9 lan \u624D\u5141\u8BB8\u5C40\u57DF\u7F51\u3002"),
+  access: _enum(["local", "lan"]).optional().describe("start \u9ED8\u8BA4\u4EC5\u672C\u673A\uFF0Clan \u5F00\u542F\u5C40\u57DF\u7F51\u3002"),
   role: _enum(["editor", "commenter", "viewer", "all"]).optional(),
   on: boolean().optional(),
   memberId: studioId.optional(),
   commandId: studioId.optional(),
   operationId: studioId.optional(),
-  expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
+  expectedVersion: artifactVersion.optional().describe("\u5199\u5165\u6307\u5B9A commandId \u65F6\u5FC5\u586B\u539F\u5206\u4EAB\u7248\u672C\u3002")
 });
 var methods3 = BoardSharingService.method;
 var wireRole = {
@@ -33884,8 +34032,11 @@ function registerArtifactShareTool(server2, options) {
     "artifact_share",
     {
       title: "\u7BA1\u7406\u767D\u677F\u5206\u4EAB",
-      description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002\u82E5\u8FD4\u56DE listenerFailure\uFF0C\u6392\u9664\u6545\u969C\u540E\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
-      inputSchema: inputSchema5,
+      description: "\u4EC5\u6240\u6709\u8005\u53EF\u4FEE\u6539\u5206\u4EAB\u3002status \u6307\u5B9A role \u53EF\u8BFB\u9080\u8BF7\u94FE\u63A5\u3002link \u4F20 role \u548C on\u3002reset \u7701\u7565 role \u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002receipt \u7528\u539F commandId\u3002",
+      inputSchema: toolInput(
+        inputSchema5,
+        inputSchema5.omit({ artifactId: true, operationId: true }).required({ boardId: true })
+      ),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -33922,15 +34073,21 @@ var entryTarget = { ...target2, expectedEntryVersion: artifactVersion };
 var title = string().trim().min(1).max(200);
 var source = string().min(1).max(900 * 1024);
 var placement2 = { ...projectCreateFields, folderId: folderIdSchema.optional() };
-var writeOperations2 = discriminatedUnion("action", [
+var sourceOperations = discriminatedUnion("action", [
   action("create", { commandId: artifactIdentifier, title, source, ...placement2 }),
-  action("save", { ...target2, expectedRevision: artifactVersion, source }),
+  action("save", { ...target2, expectedRevision: artifactVersion, source })
+]);
+var entryOperations = discriminatedUnion("action", [
   action("rename", { ...entryTarget, title }),
   action("pin", { ...entryTarget, pinned: boolean() }),
   action("move", { ...entryTarget, projectId: placement2.projectId, folderId: placement2.folderId }),
   action("trash", entryTarget),
   action("restore", entryTarget),
   action("purge", entryTarget)
+]);
+var writeOperations2 = discriminatedUnion("action", [
+  ...sourceOperations.options,
+  ...entryOperations.options
 ]);
 var writeSchema2 = strictObject({
   action: actionNames(writeOperations2),
@@ -34044,8 +34201,8 @@ function registerHtmlPageTools(server2, options) {
     "html_page_read",
     {
       title: "\u8BFB\u53D6 HTML \u9875\u9762",
-      description: "\u8BFB\u53D6\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002source \u6309\u4FEE\u8BA2\u8FD4\u56DE\u6E90\u7801\uFF0C\u7EED\u9875\u7528\u76F8\u540C pageId \u548C\u4FEE\u8BA2\u5E76\u4F20 nextCursor\u3002versions \u6309 beforeRevision \u5206\u9875\u8FD4\u56DE\u4FEE\u8BA2\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 pageId\u3001noteId \u8BFB\u53D6\u539F\u7248\u6B21\u3001\u9009\u533A\u548C\u9875\u9762\u5143\u7D20\u6458\u5F55\u3002",
-      inputSchema: readSchema2,
+      description: "\u6309\u7248\u6B21\u8BFB\u6E90\u7801\u3002\u7EED\u9875\u4FDD\u6301 pageId\u3001revision\uFF0C\u5C06 nextCursor \u4F20\u4E3A cursor\u3002note \u8BFB\u53D6\u65E7\u5907\u6CE8\u3002",
+      inputSchema: toolInput(readSchema2),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     operationTool(
@@ -34088,11 +34245,37 @@ function registerHtmlPageTools(server2, options) {
     )
   );
   server2.registerTool(
+    "html_page_write",
+    {
+      title: "\u5199\u5165 HTML \u6E90\u7801",
+      description: "\u521B\u5EFA\u4F20 title\uFF0C\u4FDD\u5B58\u4F20 pageId \u548C expectedRevision\u3002source \u662F\u5B8C\u6574\u9875\u9762\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002",
+      inputSchema: toolInput(
+        writeSchema2.omit({ expectedEntryVersion: true, pinned: true, purposeNames: true }).extend({
+          action: actionNames(sourceOperations),
+          source
+        })
+      ),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    operationTool(
+      options,
+      sourceOperations,
+      "\u521B\u5EFA\u9700\u6807\u9898\uFF0C\u66F4\u65B0\u9700\u9875\u9762 ID \u548C\u5DF2\u8BFB\u53D6\u7684\u4FDD\u5B58\u7248\u6B21\u3002",
+      writeHtmlPage
+    )
+  );
+  server2.registerTool(
     "html_page_manage",
     {
-      title: "\u7BA1\u7406 HTML \u9875\u9762",
-      description: "\u521B\u5EFA\u3001\u4FDD\u5B58\u548C\u6574\u7406\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002create \u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u53EF\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u521B\u5EFA\u548C\u4FDD\u5B58\u63A5\u6536 HTML \u6E90\u7801\u3002\u4FDD\u5B58\u6821\u9A8C expectedRevision\uFF0C\u76EE\u5F55\u64CD\u4F5C\u6821\u9A8C expectedEntryVersion\u3002\u6BCF\u6B21\u5199\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u91CD\u8BD5\u4F20\u76F8\u540C\u8BF7\u6C42\u3002\u6C38\u4E45\u5220\u9664\u53EA\u7528\u4E8E\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u4E14\u7528\u6237\u786E\u8BA4\u7684\u9875\u9762\u3002",
-      inputSchema: writeSchema2,
+      title: "\u6574\u7406 HTML \u9875\u9762",
+      description: "\u4FEE\u6539\u76EE\u5F55\u9879\u7528 expectedEntryVersion\u3002\u6C38\u4E45\u5220\u9664\u987B\u786E\u8BA4\u4E14\u5DF2\u56DE\u6536\u3002\u6539\u6E90\u7801\u7528 html_page_write\u3002",
+      inputSchema: toolInput(
+        writeSchema2,
+        writeSchema2.pick({ title: true, folderId: true, projectId: true, pinned: true }).extend({
+          ...entryTarget,
+          action: actionNames(entryOperations)
+        })
+      ),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     operationTool(
@@ -34106,8 +34289,15 @@ function registerHtmlPageTools(server2, options) {
 
 // src/entrypoints/mcp/workbook-tool-values.ts
 var formulaSchema = strictObject({ formula: string().min(2).max(8192).startsWith("=") });
-var valueSchema = union([string().max(32767), number(), boolean(), _null(), formulaSchema]).describe('\u5B57\u7B26\u4E32\u6309\u5B57\u9762\u4FDD\u5B58\uFF0C\u6570\u5B57\u7528 JSON number\u3002\u516C\u5F0F\u7528 {formula:"=SUM(A2:A8)"}\uFF0C\u6E05\u7A7A\u7528 null\u3002');
-var workbookInputRows = array(strictObject({ values: array(valueSchema).max(128) })).max(1e4);
+var valueSchema = union([
+  string().max(32767),
+  number(),
+  boolean(),
+  _null(),
+  formulaSchema
+]);
+var rowValues = array(valueSchema).max(128);
+var workbookInputRows = array(strictObject({ values: rowValues })).max(1e4);
 function valueToMessage(input) {
   if (input === null) {
     return {};
@@ -34131,7 +34321,7 @@ function inputRow({ values }) {
 var sheet = { sheetId: artifactIdentifier };
 var range = { ...sheet, address: workbookAddress };
 var chart = { ...sheet, chartId: artifactIdentifier };
-var color2 = string().regex(/^(?:#[0-9a-fA-F]{6})?$/u).describe("\u516D\u4F4D\u5341\u516D\u8FDB\u5236 RGB \u989C\u8272\uFF0C\u4F8B\u5982 #1F4D43\u3002");
+var color2 = string().regex(/^(?:#[0-9a-fA-F]{6})?$/u);
 var title2 = string().trim().min(1).max(200);
 function wireCode(values, name3) {
   return values[name3.toUpperCase()];
@@ -34169,16 +34359,17 @@ var style = strictObject({
     color: string().regex(/^#[0-9a-fA-F]{6}$/u).optional(),
     lineStyle: _enum(["thin", "dotted", "dashed", "medium", "thick"]).optional()
   }).optional()
-}).refine((value) => Object.keys(value).length > 0).describe(
-  '\u4EC5\u66F4\u65B0\u4F20\u5165\u7684\u6837\u5F0F\u3002\u4EBA\u6C11\u5E01\u4E24\u4F4D\u5C0F\u6570\u7528 {numberFormat:{kind:"currency",currencySymbol:"\xA5",decimalPlaces:2}}\u3002'
-);
+}).refine((value) => Object.keys(value).length > 0);
 var chartType = _enum(["column", "bar", "line", "pie"]);
 function workbookChartTypeName(type) {
   return chartType.safeParse(WorkbookChartType[type]?.toLowerCase()).data;
 }
-var chartRange = workbookAddress.describe("\u56FE\u8868\u6570\u636E\u77E9\u5F62\uFF0C\u9996\u884C\u4E3A\u6807\u9898\uFF0C\u9996\u5217\u4E3A\u5206\u7C7B\u3002");
-var position = workbookSingleCell.describe("\u56FE\u8868\u5DE6\u4E0A\u89D2\u7684\u5DE5\u4F5C\u8868\u5730\u5740\uFF0C\u4F8B\u5982 F2\u3002");
-var chartFields = object({ title: title2, type: chartType, source: chartRange, position });
+var chartFields = object({
+  title: title2,
+  type: chartType,
+  source: workbookAddress,
+  position: workbookSingleCell
+});
 var size = number().int().min(1).max(10001);
 var batchEdit = discriminatedUnion("kind", [
   strictObject({
@@ -34212,7 +34403,7 @@ var batchEdit = discriminatedUnion("kind", [
   strictObject({ kind: literal("update_chart"), ...chart, ...chartFields.partial().shape }),
   strictObject({ kind: literal("delete_chart"), ...chart })
 ]);
-var workbookBatchEdits = array(batchEdit).min(1).max(128).describe("\u4F9D\u6B21\u6267\u884C\u5E76\u4E00\u6B21\u63D0\u4EA4\u3002\u6BCF\u9879\u7528 sheetId \u5B9A\u4F4D\uFF1B\u56FE\u8868\u521B\u5EFA\u7528\u552F\u4E00 chartId\uFF0C\u540E\u7EED\u7F16\u8F91\u6CBF\u7528\u3002");
+var workbookBatchEdits = array(batchEdit).min(1).max(128);
 function rangeStyle(input) {
   const { numberFormat, horizontalAlign, verticalAlign, wrap, border, ...other } = input;
   return {
@@ -34320,8 +34511,8 @@ var nativeStyle = object({
   tb: nativeNumber.optional(),
   ct: object({ fa: string().max(250).optional() }).optional()
 });
-var position2 = number().int().nonnegative();
-var nativeCell = object({ r: position2, c: position2, v: nativeStyle });
+var position = number().int().nonnegative();
+var nativeCell = object({ r: position, c: position, v: nativeStyle });
 var cellEntries = array(unknown());
 var validationRule = object({
   type: string(),
@@ -34330,10 +34521,10 @@ var validationRule = object({
 });
 var paneSchema = object({
   type: string(),
-  range: object({ row_focus: position2.optional(), column_focus: position2.optional() }).optional()
+  range: object({ row_focus: position.optional(), column_focus: position.optional() }).optional()
 });
 var dimensionsSchema = record(string(), number());
-var axisRange = tuple([position2, position2]);
+var axisRange = tuple([position, position]);
 var borderRange = object({ row: axisRange, column: axisRange });
 var borderSchema = object({
   rangeType: literal("range"),
@@ -34406,8 +34597,8 @@ function validation(rect, address, input) {
   const choices = type === "dropdown" && value1 ? value1.split(",") : void 0;
   return [{ address: cellAddress(r, c), type, choices, rejectInvalid: prohibitInput }];
 }
-function chartEntry({ id, title: title4, type, source: source2, position: position3 }) {
-  if (!source2 || !position3) {
+function chartEntry({ id, title: title4, type, source: source2, position: position2 }) {
+  if (!source2 || !position2) {
     return [];
   }
   return [
@@ -34416,9 +34607,9 @@ function chartEntry({ id, title: title4, type, source: source2, position: positi
       title: title4,
       type: workbookChartTypeName(type),
       source: rangeAddress(source2),
-      position: cellAddress(position3.row, position3.column),
-      offsetX: position3.offsetX,
-      offsetY: position3.offsetY
+      position: cellAddress(position2.row, position2.column),
+      offsetX: position2.offsetX,
+      offsetY: position2.offsetY
     }
   ];
 }
@@ -34463,7 +34654,7 @@ function sheetPresentation({ nativeJson, charts }, rect) {
   const output = {
     styles: (celldata ?? []).flatMap((entry) => format(rect, entry)),
     validations: Object.entries(dataVerification ?? {}).flatMap(
-      ([position3, entry]) => validation(rect, position3, entry)
+      ([position2, entry]) => validation(rect, position2, entry)
     ),
     charts: charts.flatMap(chartEntry),
     frozen: nativeJson === void 0 ? { rows: 1, columns: 0 } : frozenCounts(frozen),
@@ -34489,10 +34680,10 @@ var rangeFields = {
 };
 var addressRead = {
   address: workbookAddress.optional(),
-  includePresentation: boolean().optional().describe("\u6309\u5730\u5740\u540C\u65F6\u8BFB\u53D6\u5355\u5143\u683C\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u6E05\u5355\u3002")
+  includePresentation: boolean().optional()
 };
 var findFields = {
-  query: string().trim().min(1).max(256).describe("\u6309\u5B57\u9762\u5B50\u4E32\u67E5\u627E\uFF0C\u4F8B\u5982\u300C\u5C3E\u6B3E\u300D\u3002"),
+  query: string().trim().min(1).max(256),
   matchIn: _enum(["value", "formula", "both"]).optional(),
   matchCase: boolean().optional(),
   pageSize: number().int().min(1).max(100).optional(),
@@ -34534,18 +34725,16 @@ var createFields = {
 var command = { commandId: artifactIdentifier };
 var update2 = { ...command, ...workbookIdentity, expectedRevision: artifactVersion };
 var updateSheet = { ...update2, sheetId: artifactIdentifier };
-var writeOperations3 = discriminatedUnion("action", [
+var structureOperations = [
   action("create", { ...command, ...createFields }),
-  action("set_cells", { ...updateSheet, cells }),
-  action("apply_batch", { ...update2, edits: workbookBatchEdits }),
   action("add_sheet", { ...update2, sheet: sheet2 }),
   action("append_rows", { ...updateSheet, rows: workbookInputRows.min(1) }),
   action("append_columns", { ...updateSheet, columnNames: columnNames.min(1) }),
   action("rename_column", { ...updateSheet, columnId: artifactIdentifier, name: title3 }),
   action("rename_sheet", { ...updateSheet, name: sheetName })
-]);
-var writeSchema3 = strictObject({
-  action: actionNames(writeOperations3),
+];
+var structureSchema = strictObject({
+  action: actionNames({ options: structureOperations }),
   ...command,
   ...createFields,
   title: title3.optional(),
@@ -34555,10 +34744,25 @@ var writeSchema3 = strictObject({
   columnId: artifactIdentifier.optional(),
   name: title3.optional(),
   sheet: sheet2.optional(),
-  cells: cells.optional(),
-  edits: workbookBatchEdits.optional(),
   rows: workbookInputRows.optional(),
   columnNames: columnNames.optional()
+});
+var batchSchema = strictObject({ ...update2, edits: workbookBatchEdits });
+var writeSchema3 = strictObject({
+  ...updateSheet,
+  address: workbookAddress.optional(),
+  values: array(rowValues.min(1)).min(1).max(1e4).optional(),
+  cells: cells.optional()
+});
+var manageOperations = discriminatedUnion("action", [
+  ...structureOperations,
+  action("set_cells", { ...updateSheet, cells }),
+  action("apply_batch", batchSchema.shape)
+]);
+var manageSchema = structureSchema.extend({
+  action: actionNames(manageOperations),
+  cells: cells.optional(),
+  edits: workbookBatchEdits.optional()
 });
 function describeRow({ rowId, values }, columns) {
   const formulas = values.flatMap(({ formula }, index) => {
@@ -34577,11 +34781,14 @@ function inputSheet({ name: name3, columnNames: columnNames2, rows }) {
 function publicColumns(columns) {
   return columns.map(({ columnId, name: name3 }) => ({ columnId, name: name3 }));
 }
-function describeWorkbook2(workbook) {
+function requireWorkbook(workbook) {
   if (!workbook) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u5DE5\u4F5C\u7C3F\u6458\u8981\u3002");
   }
-  const { workbookId, title: title4, revision: revision3, sheets: sheets2, folderId: folderId2, projectId, tagIds, entryVersion } = workbook;
+  return workbook;
+}
+function describeWorkbook2(workbook) {
+  const { workbookId, title: title4, revision: revision3, sheets: sheets2, folderId: folderId2, projectId, tagIds, entryVersion } = requireWorkbook(workbook);
   return {
     workbookId,
     title: title4,
@@ -34792,40 +34999,87 @@ function updateOperation(input) {
       return { case: "renameSheet", value: { sheetId: input.sheetId, name: input.name } };
   }
 }
-async function writeWorkbook(input, client) {
-  const { createWorkbook, updateWorkbook } = WorkbookService.method;
+async function manageWorkbook(input, client) {
   if (input.action === "create") {
-    const { commandId: commandId3, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2 } = input;
-    const { workbook: workbook2 } = await client.rpc(createWorkbook, {
-      commandId: commandId3,
+    const { commandId: commandId2, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2 } = input;
+    const { workbook } = await client.rpc(WorkbookService.method.createWorkbook, {
+      commandId: commandId2,
       title: title4,
       projectId,
       folderId: folderId2,
       tagIds,
       sheets: sheets2?.map(inputSheet)
     });
-    return { workbook: describeWorkbook2(workbook2) };
+    return { workbook: describeWorkbook2(workbook) };
   }
+  return { workbook: describeWorkbook2(await updateWorkbook(input, client)) };
+}
+async function updateWorkbook(input, client) {
   const { commandId: commandId2, workbookId, expectedRevision } = input;
-  const { workbook } = await client.rpc(updateWorkbook, {
+  const { workbook } = await client.rpc(WorkbookService.method.updateWorkbook, {
     commandId: commandId2,
     workbookId,
     expectedRevision: modelVersion(expectedRevision),
     operation: updateOperation(input)
   });
-  return { workbook: describeWorkbook2(workbook) };
+  return requireWorkbook(workbook);
+}
+async function applyBatch(input, client) {
+  const { workbookId, revision: revision3 } = await updateWorkbook(
+    { ...input, action: "apply_batch" },
+    client
+  );
+  return { workbookId, revision: revision3.toString() };
+}
+async function writeCells(input, client) {
+  const { sheetId: sheetId2, address, values, cells: cells2, ...target3 } = input;
+  if (cells2 && address === void 0 && values === void 0) {
+    const { workbookId, revision: revision3 } = await updateWorkbook(
+      { ...target3, action: "set_cells", sheetId: sheetId2, cells: cells2 },
+      client
+    );
+    return { workbookId, revision: revision3.toString(), sheetId: sheetId2 };
+  }
+  if (cells2 || !address || !values?.[0]) {
+    throw invalidArgument("\u8BF7\u540C\u65F6\u63D0\u4F9B address \u548C values\uFF0C\u6216\u53EA\u7528 cells \u6309\u884C\u5217 ID \u5199\u5165\u3002");
+  }
+  const { startRow, startColumn, endRow, endColumn } = bounds(address);
+  const width = values[0].length;
+  if (values.some((row) => row.length !== width)) {
+    throw invalidArgument("values \u5FC5\u987B\u662F\u77E9\u5F62\uFF0C\u6BCF\u884C\u7684\u5355\u5143\u683C\u6570\u9700\u76F8\u540C\u3002");
+  }
+  if (startRow === 0 && values[0].some((value) => value !== null && typeof value !== "string")) {
+    throw invalidArgument("\u7B2C 1 \u884C\u662F\u8868\u5934\uFF0C\u53EA\u80FD\u5199\u5165\u6587\u672C\u6216\u7528 null \u6E05\u7A7A\u3002");
+  }
+  const lastRow = startRow + values.length - 1;
+  const lastColumn = startColumn + width - 1;
+  if (address.includes(":") && (lastRow !== endRow || lastColumn !== endColumn)) {
+    throw invalidArgument("values \u7684\u884C\u5217\u6570\u987B\u4E0E\u6307\u5B9A\u8303\u56F4\u4E00\u81F4\uFF0C\u4E5F\u53EF\u53EA\u4F20\u5DE6\u4E0A\u89D2\u5730\u5740\u3002");
+  }
+  const writtenAddress = rangeAddress({
+    startRow,
+    startColumn,
+    endRow: lastRow,
+    endColumn: lastColumn
+  });
+  const rows = values.map((row) => ({ values: row }));
+  const edits = [{ kind: "write_range", sheetId: sheetId2, address, rows }];
+  const receipt = await applyBatch({ ...target3, edits }, client);
+  return { ...receipt, sheetId: sheetId2, address: writtenAddress };
 }
 function registerWorkbookExport(server2, options) {
   server2.registerTool(
     "workbook_export",
     {
       title: "\u5BFC\u51FA\u5DE5\u4F5C\u7C3F\u4FDD\u5B58\u7248\u672C",
-      description: "\u4F20 workbookId \u548C\u5DF2\u8BFB\u53D6\u7684 revision\u3002\u9ED8\u8BA4\u5BFC\u51FA\u53EF\u7F16\u8F91\u7684 Excel \u5DE5\u4F5C\u7C3F\uFF0Cformat \u4F20 html \u5219\u751F\u6210\u53EF\u79BB\u7EBF\u5207\u6362\u5DE5\u4F5C\u8868\u7684\u9605\u8BFB\u9875\u3002\u8FD4\u56DE\u6587\u4EF6\u540D\u3001\u7248\u6B21\u3001\u5927\u5C0F\u4E0E\u4E0B\u8F7D\u8DEF\u5F84\u3002",
-      inputSchema: strictObject({
-        ...workbookIdentity,
-        revision: artifactVersion,
-        format: _enum(["xlsx", "html"]).optional()
-      }),
+      description: "\u5BFC\u51FA\u6307\u5B9A\u7248\u6B21\u4E3A Excel\uFF08\u9ED8\u8BA4\uFF09\u6216\u79BB\u7EBF HTML\uFF0C\u8FD4\u56DE\u4E0B\u8F7D\u8DEF\u5F84\u3002",
+      inputSchema: toolInput(
+        strictObject({
+          ...workbookIdentity,
+          revision: artifactVersion,
+          format: _enum(["xlsx", "html"]).optional()
+        })
+      ),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     },
     dataTool(options, async ({ workbookId, revision: revision3, format: format2 = "xlsx" }, client) => {
@@ -34868,8 +35122,8 @@ function registerWorkbookTools(server2, options) {
     "workbook_read",
     {
       title: "\u8BFB\u53D6\u8868\u683C\u5DE5\u4F5C\u7C3F",
-      description: "info \u5217\u51FA\u5DE5\u4F5C\u8868\u3001\u5217 ID \u548C\u884C\u6570\u3002find \u6309 query \u67E5\u627E\u503C\u3001\u516C\u5F0F\u6216\u4E24\u8005\uFF08matchIn\uFF09\uFF0C\u53EF\u6307\u5B9A sheetId\uFF0C\u9650\u5236 A1 \u5730\u5740\u65F6\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u3002\u53EA\u8FD4\u56DE\u547D\u4E2D\u5730\u5740\u548C\u7A33\u5B9A\u884C\u5217 ID\uFF0C\u6309 nextCursor \u5728\u76F8\u540C\u67E5\u627E\u6761\u4EF6\u548C\u4FDD\u5B58\u7248\u4E0A\u7EED\u8BFB\u3002\u957F\u6587\u672C\u6309\u6807\u8BB0\u622A\u53D6\u3002range \u7CBE\u786E\u8BFB\u53D6 A1 \u8303\u56F4\u6216\u4ECE 0 \u5F00\u59CB\u7684\u504F\u79FB\uFF0CA1 \u7684\u7B2C 1 \u884C\u662F\u8868\u5934\u3002\u6BCF\u884C values \u4E0E columns \u5BF9\u9F50\uFF0C\u516C\u5F0F\u683C\u4E5F\u8FD4\u56DE formulas \u539F\u6587\u3002A1 \u4E0E includePresentation:true \u53EF\u68C0\u67E5\u8303\u56F4\u683C\u5F0F\u3001\u9A8C\u8BC1\u4E0E\u5DE5\u4F5C\u8868\u56FE\u8868\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 workbookId \u548C noteId \u8BFB\u53D6\u539F\u4FDD\u5B58\u7248\u672C\u3001\u5DE5\u4F5C\u8868\u548C\u9009\u533A\u3002\u4EC5\u5728\u7528\u6237\u660E\u786E\u8981\u6C42\u4FEE\u6539\u540E\u5199\u5165\u3002",
-      inputSchema: readSchema3,
+      description: "\u5DF2\u77E5 sheetId \u76F4\u63A5 range \u8BFB\u503C\u3001\u516C\u5F0F\u4E0E revision\uFF0C\u7528 A1 \u5730\u5740\uFF08\u9996\u884C\u8868\u5934\uFF09\u6216\u4ECE 0 \u8D77\u7684\u504F\u79FB\u3002\u5730\u5740\u914D includePresentation \u53EF\u67E5\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u3002find \u6309 query \u67E5\u5B50\u4E32\u548C\u884C\u5217 ID\uFF0C\u9650\u533A\u57DF\u987B\u4F20 sheetId\uFF0C\u7FFB\u9875\u6CBF\u7528\u7248\u6B21\u4E0E\u6761\u4EF6\u3002note \u6309 noteId \u8BFB\u539F\u9009\u533A\u3002info \u67E5\u8868\u548C\u5217 ID\u3002",
+      inputSchema: toolInput(readSchema3),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     operationTool(
@@ -34882,17 +35136,37 @@ function registerWorkbookTools(server2, options) {
   server2.registerTool(
     "workbook_manage",
     {
-      title: "\u521B\u5EFA\u548C\u7F16\u8F91\u8868\u683C\u5DE5\u4F5C\u7C3F",
-      description: 'create \u7528 title \u521B\u5EFA\u5DE5\u4F5C\u7C3F\uFF0C\u53EF\u4F20 projectId\u3001folderId\u3001tagIds \u548C\u521D\u59CB sheets\u3002set_cells \u53EA\u66F4\u65B0 cells \u6307\u5B9A\u7684\u7A33\u5B9A rowId\u3001columnId \u5BF9\u3002\u503C\u53EF\u4EE5\u662F\u5B57\u7B26\u4E32\u3001\u6570\u503C\u3001\u5E03\u5C14\u503C\u3001\u6E05\u7A7A\u7528\u7684 null \u6216\u663E\u5F0F\u516C\u5F0F\u5BF9\u8C61 {formula:"=SUM(A2:A8)"}\u3002\u4EE5 "=" \u5F00\u5934\u7684\u5B57\u7B26\u4E32\u4ECD\u6309\u6587\u5B57\u4FDD\u5B58\u3002apply_batch \u7528 edits \u4E00\u6B21\u63D0\u4EA4 A1 \u5199\u503C\u3001\u683C\u5F0F\u3001\u7C7B\u522B\u4E0B\u62C9\u3001\u51BB\u7ED3\u3001\u884C\u5217\u5C3A\u5BF8\u548C\u56FE\u8868\u589E\u5220\u6539\u3002add_sheet\u3001append_rows\u3001append_columns\u3001rename_column\u3001rename_sheet \u7F16\u8F91\u7ED3\u6784\u3002\u4F7F\u7528\u8BFB\u53D6\u5230\u7684 expectedRevision \u548C\u7A33\u5B9A commandId\u3002\u51B2\u7A81\u65F6\u91CD\u65B0\u8BFB\u56DE\u6838\u5BF9\u3002\u4FDD\u5B58\u540E\u6309\u8FD4\u56DE\u7684 revision \u6838\u5BF9\u7F16\u8F91\u683C\u548C\u4F9D\u8D56\u5B83\u7684\u8BA1\u7B97\u683C\u3002',
-      inputSchema: writeSchema3,
+      title: "\u521B\u5EFA\u5DE5\u4F5C\u7C3F\u6216\u8C03\u6574\u8868\u7ED3\u6784",
+      description: "\u7528 title \u521B\u5EFA\uFF0C\u6216\u6309\u5DF2\u8BFB\u7248\u6B21\u589E\u8868\u3001\u8FFD\u52A0\u884C\u5217\u3001\u91CD\u547D\u540D\u3002\u8FD4\u56DE\u5DE5\u4F5C\u7C3F\u7ED3\u6784\u548C\u7248\u6B21\u3002\u6539\u503C\u7528 workbook_write\u3002",
+      inputSchema: toolInput(manageSchema, structureSchema),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     operationTool(
       options,
-      writeOperations3,
+      manageOperations,
       "\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002",
-      writeWorkbook
+      manageWorkbook
     )
+  );
+  server2.registerTool(
+    "workbook_write",
+    {
+      title: "\u5199\u5165\u5355\u5143\u683C",
+      description: '\u6309 A1 \u8D77\u70B9\u6216\u7B49\u5927\u8303\u56F4\u4F20 address \u548C\u77E9\u5F62 values\uFF08\u5982 D8 \u4E0E [[2500]]\uFF09\uFF0C\u6216\u7528 cells \u6309\u884C\u5217 ID \u5199\u5165\u3002\u9996\u884C\u4E3A\u6587\u672C\u8868\u5934\u3002\u5B57\u7B26\u4E32\u539F\u6837\u4FDD\u5B58\uFF0C\u516C\u5F0F\u7528 {formula:"=A2+1"}\uFF0Cnull \u6E05\u7A7A\u3002\u6309\u8FD4\u56DE\u7684 revision \u6838\u5BF9\u7ED3\u679C\u3002',
+      inputSchema: toolInput(writeSchema3),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    dataTool(options, writeCells)
+  );
+  server2.registerTool(
+    "workbook_batch",
+    {
+      title: "\u6279\u91CF\u7F16\u8F91\u5DE5\u4F5C\u7C3F",
+      description: "\u6309\u5E8F\u539F\u5B50\u63D0\u4EA4\u683C\u5F0F\u3001\u9A8C\u8BC1\u3001\u51BB\u7ED3\u3001\u5C3A\u5BF8\u3001\u56FE\u8868\u548C\u5199\u503C\uFF0C\u8FD4\u56DE revision\u3002\u65B0\u56FE\u6307\u5B9A\u552F\u4E00 chartId\uFF0Csource \u9996\u884C\u6807\u9898\u3001\u9996\u5217\u5206\u7C7B\uFF0Cposition \u4E3A\u5DE6\u4E0A\u89D2\u5730\u5740\u3002\u53EA\u6539\u503C\u7528 workbook_write\u3002",
+      inputSchema: toolInput(batchSchema),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    dataTool(options, applyBatch)
   );
 }
 
@@ -35356,8 +35630,8 @@ function registerSuggestions(server2, options) {
     "artifact_suggest",
     {
       title: "\u63D0\u4EA4\u767D\u677F\u5EFA\u8BAE",
-      description: "\u4E3A\u7528\u6237\u5DF2\u51BB\u7ED3\u7684\u6765\u6E90\u63D0\u4EA4 2 \u81F3 4 \u4E2A\u5F85\u4EBA\u5DE5\u63A5\u53D7\u7684\u65B9\u6848\u3002\u6BCF\u9879\u7528 edit \u63CF\u8FF0\u5355\u4E2A Protobuf JSON \u51E0\u4F55\u6216\u6B63\u6587\u64CD\u4F5C\uFF0C\u6216\u7528 operations \u63CF\u8FF0 1 \u81F3 60 \u4E2A\u6309\u987A\u5E8F\u4E14\u539F\u5B50\u751F\u6548\u7684\u64CD\u4F5C\u3002\u5185\u5C42\u547D\u4EE4\u53EA\u643A\u5E26\u76EE\u6807\u548C\u5DF2\u51BB\u7ED3\u7684\u57FA\u7EBF\u3002",
-      inputSchema: suggestionSchema,
+      description: "\u4EC5\u5BF9\u51BB\u7ED3\u7684 sourceId \u63D0\u4EA4 2\u20134 \u4E2A\u5019\u9009\u4F9B\u623F\u4E3B\u9884\u89C8\u3002\u6BCF\u9879\u7528 edit \u6216\u539F\u5B50 operations\u3002\u65B0\u677F\u53D1\u6563\u7528 artifact_apply\u3002",
+      inputSchema: toolInput(suggestionSchema),
       annotations: { openWorldHint: false, destructiveHint: false }
     },
     modelTool(
@@ -35449,7 +35723,7 @@ function createStudioMcpServer(options) {
     "artifact_list",
     {
       title: "\u67E5\u627E\u4F5C\u54C1",
-      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u67E5\u8BE2\u767D\u677F\u3001HTML \u9875\u9762\u548C\u8868\u683C\u5DE5\u4F5C\u7C3F\u3002tagFilter \u53EF\u5728\u9879\u76EE\u5185\u5339\u914D\u6807\u7B7E\u6216\u67E5\u8BE2\u65E0\u6807\u7B7E\u4F5C\u54C1\u3002kinds \u53EF\u6307\u5B9A whiteboard\u3001html-page\u3001workbook \u6216 document\u3002\u7528 includeDocuments:true \u5C06\u6587\u6863\u52A0\u5165\u5E38\u89C4\u67E5\u8BE2\u3002\u672A\u6307\u5B9A\u76EE\u5F55\u8303\u56F4\u6216\u4F5C\u54C1\u5F62\u5F0F\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0C\u517C\u5BB9 includeHtmlPages=true \u4E00\u5E76\u67E5\u8BE2 HTML\u3002trashed:true \u67E5\u56DE\u6536\u7AD9\uFF0Cpinned:true \u67E5\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
+      description: "\u5168\u5E93\u9ED8\u8BA4\u767D\u677F\uFF0C\u9879\u76EE\u6216\u672A\u5F52\u5165\u8303\u56F4\u53E6\u542B HTML\u3001\u5DE5\u4F5C\u7C3F\u3002\u67E5\u56DB\u7C7B\u8BF7\u663E\u5F0F\u7ED9 kinds\u3002tagFilter \u9650\u9879\u76EE\u3002\u6CBF\u7528\u6761\u4EF6\u6309 nextCursor \u7EED\u9875\u3002",
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },

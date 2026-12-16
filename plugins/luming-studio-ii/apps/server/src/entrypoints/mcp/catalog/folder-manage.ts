@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { action, actionNames, artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError } from '../errors.js';
 import { type ModelRequest, operationTool, type ModelToolOptions } from '../model-tool.js';
+import { toolInput } from '../tool-input.js';
 import { describeBatch, describeCounts, describeFolder, folderIdSchema } from './folder-list.js';
 
 const folderId = folderIdSchema;
@@ -169,8 +170,8 @@ export function registerFolderManage(server: McpServer, options: ModelToolOption
     {
       title: '管理普通文件夹',
       description:
-        'create 新建目录，rename 改名。删除前用 delete_preview 读取直接子项、全部后代和版本。delete 传 expectedVersion、稳定 commandId 和明确的 recursive：false 保留内容并上移直接子项，true 将全部后代一起移入回收站。restore 按 batchId 恢复。永久删除前按 batchId 用 purge_preview 读取当前范围和版本，取得用户确认后用 purge 提交 batchId、expectedVersion 和稳定 commandId。项目不接受删除。',
-      inputSchema,
+        'create、rename 传 folderId 和 name。delete、purge 先用对应的 _preview，带 expectedVersion 和稳定 commandId 提交。delete 的 recursive 必填，false 上移子项，true 一并回收。restore、purge 用 batchId，永久删除须确认。',
+      inputSchema: toolInput(inputSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     operationTool(

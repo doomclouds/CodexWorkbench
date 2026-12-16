@@ -14,6 +14,7 @@ import { BridgeError, invalidArgument } from '../errors.js';
 import { type ModelRequest, dataTool, type ModelToolOptions } from '../model-tool.js';
 
 import { artifactIdentifier } from '../artifact-tool-input.js';
+import { toolInput } from '../tool-input.js';
 import { describePurpose, describeTag, workKindSchema, workKinds } from './project.js';
 
 const maxResponseBytes = 16 * 1024;
@@ -30,9 +31,9 @@ const tagFilterSchema = z
     }),
     z.strictObject({ untaggedOnly: z.literal(true) }),
   ])
-  .describe('项目内标签筛选。传 ids 和 match，或仅传 untaggedOnly:true。须指定 projectId。');
+  .describe('须指定 projectId。');
 
-export const artifactListSchema = z.strictObject({
+const listSchema = z.strictObject({
   query: z.string().max(512).optional(),
   trashed: z.boolean().optional(),
   pinned: z.boolean().optional(),
@@ -49,6 +50,16 @@ export const artifactListSchema = z.strictObject({
   limit: pageSize,
   pageSize,
 });
+
+export const artifactListSchema = toolInput(
+  listSchema,
+  listSchema.omit({
+    includeHtmlPages: true,
+    includeDocuments: true,
+    purposeIds: true,
+    limit: true,
+  }),
+);
 
 type ArtifactListInput = z.infer<typeof artifactListSchema>;
 
@@ -269,8 +280,8 @@ export function registerArtifactTagList(server: McpServer, options: ModelToolOpt
     {
       title: '读取作品标签',
       description:
-        '按作品读取当前启用的标签。使用 artifact_list 返回的 projectId、type 和 id 作为 projectId、workKind 和 workId。默认从首个标签开始，每页 10 个，最多 20 个。使用 nextOffset 续页，也可从作品摘要的 nextTagOffset 继续读。',
-      inputSchema: artifactTagListSchema,
+        '按 artifact_list 的 projectId、type、id 读取单件作品标签。从摘要的 nextTagOffset 或本页 nextOffset 继续。',
+      inputSchema: toolInput(artifactTagListSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     dataTool(

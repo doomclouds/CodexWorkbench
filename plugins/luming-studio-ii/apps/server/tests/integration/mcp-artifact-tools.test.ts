@@ -126,7 +126,176 @@ async function fixture(actor = editorId, artifactId = mainBoardId, agentWrites?:
 }
 
 const feedbackTool = 'artifact_feedback';
+const proposalTool = 'artifact_proposal';
 const exportTool = 'artifact_export';
+
+test('discovers discussion and proposal inputs separately and preserves private action guards', async () => {
+  const client = await fixture();
+  try {
+    const { tools } = await client.list();
+    const feedback = tools.find(({ name }) => name === feedbackTool);
+    const proposal = tools.find(({ name }) => name === proposalTool);
+    assert.ok(feedback && proposal);
+    expect(feedback.description).toContain('无需工作区');
+    expect(feedback.inputSchema.required?.toSorted()).toEqual(['action', 'boardId']);
+    expect(feedback.inputSchema.properties?.action).toMatchObject({
+      enum: ['list', 'get', 'create', 'reply', 'edit', 'delete', 'resolve', 'reopen', 'receipt'],
+    });
+    expect(Object.keys(feedback.inputSchema.properties ?? {}).toSorted()).toEqual([
+      'action',
+      'anchor',
+      'boardId',
+      'cursor',
+      'expectedMessageVersion',
+      'expectedText',
+      'expectedThreadVersion',
+      'limit',
+      'messageId',
+      'operationId',
+      'status',
+      'text',
+      'threadId',
+      'versions',
+    ]);
+    expect(proposal._meta).toEqual({ ui: { visibility: ['model'] } });
+    expect(proposal.inputSchema.required?.toSorted()).toEqual([
+      'action',
+      'boardId',
+      'expectedProposalVersion',
+      'proposalId',
+    ]);
+    expect(proposal.inputSchema.properties?.action).toMatchObject({
+      enum: ['preview', 'choose', 'withdraw'],
+    });
+    expect(Object.keys(proposal.inputSchema.properties ?? {}).toSorted()).toEqual([
+      'action',
+      'boardId',
+      'commandId',
+      'expectedProposalVersion',
+      'generation',
+      'optionId',
+      'proposalId',
+      'taskId',
+    ]);
+
+    for (const action of ['send', 'attached', 'processing']) {
+      const result = await client.call(feedbackTool, { action });
+      expect(result.structuredContent).toMatchObject({
+        ok: false,
+        error: { code: action === 'processing' ? 'USE_ARTIFACT_ACTIVITY' : 'APP_ONLY' },
+      });
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test('requires canonical identifiers and versions without accepting conflicting aliases', async () => {
+  const session = await fixture();
+  const { client } = session;
+  try {
+    const boardId = mainBoardId;
+    const threadId = 'thread-id';
+    const proposal = { boardId, proposalId: 'proposal-id', expectedProposalVersion: '0' };
+    const invalid = async (name: string, args: Record<string, unknown>, field: string) => {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.structuredContent).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_ARGUMENT', message: expect.stringContaining(field) },
+      });
+    };
+    await invalid(feedbackTool, { action: 'list' }, 'boardId');
+    await invalid(feedbackTool, { action: 'get', boardId }, 'threadId');
+    await invalid(
+      feedbackTool,
+      { action: 'get', boardId, threadId, feedbackId: 'other' },
+      'threadId',
+    );
+    await invalid(feedbackTool, { action: 'receipt', boardId }, 'operationId');
+    await invalid(feedbackTool, { action: 'resolve', boardId, threadId }, 'expectedThreadVersion');
+    await invalid(proposalTool, { ...proposal, action: 'preview' }, 'optionId');
+    await invalid(proposalTool, { ...proposal, action: 'withdraw' }, 'commandId');
+    const forbidden = await client.callTool({
+      name: proposalTool,
+      arguments: { ...proposal, action: 'choose', optionId: 'first', commandId: 'choose' },
+    });
+    expect(forbidden.structuredContent).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    const unrelated = await client.callTool({
+      name: proposalTool,
+      arguments: { ...proposal, action: 'resolve', threadId },
+    });
+    expect(unrelated.isError).toBe(true);
+  } finally {
+    await session.close();
+  }
+});
+
+test('resolves a thread on an empty board without opening an editing workspace or replying', async () => {
+  const { receipt } = await callWhiteboard(
+    http.address,
+    editorId,
+    BoardCatalogService.method.createBoard,
+    {
+      commandId: 'empty-discussion-board',
+      title: '仅有讨论',
+    },
+  );
+  assert.ok(receipt?.outcome.case === 'created');
+  const { boardId } = receipt.outcome.value;
+  const session = await fixture();
+  const call = (args: Record<string, unknown>) =>
+    session.client.callTool({ name: feedbackTool, arguments: { boardId, ...args } });
+
+  try {
+    expect((await call({ action: 'list' })).structuredContent).toMatchObject({
+      ok: true,
+      data: { threads: [], canWrite: true },
+    });
+    const text = '请确认留白。';
+    const { threadId } = applied(
+      await call({
+        action: 'create',
+        operationId: 'comment',
+        text,
+        anchor: { coordinateSpace: 'board', x: 10, y: 5 },
+      }),
+    );
+    const before = await call({ action: 'get', threadId });
+    const { data } = before.structuredContent as {
+      data: { thread: { version: string; anchor: object } };
+    };
+    expect(data).toMatchObject({
+      canWrite: true,
+      replies: [],
+      thread: { canResolve: true, first: { text } },
+    });
+    const operationId = 'resolve';
+    const resolved = applied(
+      await call({
+        action: 'resolve',
+        threadId,
+        operationId,
+        expectedThreadVersion: data.thread.version,
+      }),
+    );
+    expect(applied(await call({ action: 'receipt', operationId }))).toEqual(resolved);
+    expect((await call({ action: 'get', threadId })).structuredContent).toMatchObject({
+      ok: true,
+      data: {
+        replies: [],
+        thread: {
+          threadId,
+          version: resolved.threadVersion,
+          status: 'FEEDBACK_THREAD_STATUS_RESOLVED',
+          first: { text },
+          anchor: data.thread.anchor,
+        },
+      },
+    });
+  } finally {
+    await session.close();
+  }
+});
 
 test('rejects retired whiteboard HTML source, exports and node feedback in MCP', async () => {
   const client = await fixture();
@@ -674,7 +843,7 @@ test('leaves feedback write permissions to the authenticated whiteboard actor', 
   const readOnly = await fixture(viewerId);
   try {
     const list = await readOnly.call(feedbackTool, { action: 'list' });
-    expect(list.structuredContent).toMatchObject({ ok: true });
+    expect(list.structuredContent).toMatchObject({ ok: true, data: { canWrite: false } });
     const comment = await createComment(readOnly);
     expect(comment.structuredContent).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
     const pending = await readOnly.call(feedbackTool, { action: 'receipt', operationId: 'absent' });

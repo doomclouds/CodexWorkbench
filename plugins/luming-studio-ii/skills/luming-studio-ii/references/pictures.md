@@ -1,6 +1,6 @@
 # 图片与素描
 
-绘制或重绘实物、场景、图标、平面图和分镜时使用这份参考。普通插图可以直接完成。新建专业图解按[主技能的绘图流程](../SKILL.md#按工作任务查参考)使用 Diagram Design。
+绘制或重绘实物、场景、图标、平面图和分镜时使用这份参考。普通插图可以直接完成。新建或重绘专业图解时按[图解样式与验收](appearance.md#新建专业-svg-图解的默认样式)选择绘图方式。
 
 ## 一张图应当包含什么
 
@@ -16,23 +16,23 @@
 | --- | --- |
 | 已有图片、独立插画和非交互 SVG | 原生图片对象，保留独立移动和裁剪 |
 | 可精确定位内部文字或部件的图解 | SVG 源码，用 `data-studio-id` 给部件分配稳定 ID |
-| 投票、计算器、可操作原型 | [独立 HTML 页面](operations.md#独立-html-页面) |
+| 投票、计算器、可操作原型 | [独立 HTML 页面](html.md) |
 | 实拍、位图或参考素材 | 实际取得的授权素材，或当前可用的图像生成能力 |
 
-在白板界面附加图片可同时上传资源并放置可移动对象。能读取用户指定本机文件的入口，也可用 `artifact_manage` 的 `asset-import` 导入白板资源，记录回执里的 `asset.assetId`、`asset.src` 和 `asset.mediaType`。导入资源和放置图片是两个动作。原生图片请走界面媒体入口。已导入的资源可按对象载荷能力复用，例如文档图片块的 `props.url`。详见 [媒体与绘图](operations.md#媒体与绘图)。
+在白板界面附加图片可同时上传资源并放置可移动对象。能读取用户指定本机文件的入口，也可用 `artifact_assets` 的 `import` 导入白板资源，记录回执里的 `asset.assetId`、`asset.src` 和 `asset.mediaType`。导入资源和放置图片是两个动作。原生图片请走界面媒体入口。已导入的资源可按对象载荷能力复用，例如文档图片块的 `props.url`。详见 [媒体与绘图](operations.md#媒体与绘图)。
 
 示例把一个本机制作完成的 SVG 导入白板资源。请替换板 ID、稳定命令 ID 和实际文件路径，随后核对回执。
 
 ```json
 {
-  "action": "asset-import",
+  "action": "import",
   "boardId": "rainwater-board",
   "commandId": "import-rainwater-tank",
   "assetPath": "D:/StudioAssets/rainwater-tank.svg"
 }
 ```
 
-图解的事实来源是保存的 SVG 源。布局、文字和主题沿用 Diagram Design 规则。核对实际宿主、共享和离线导出。可运行页面的源代码与白板几何分别保存，参见[独立 HTML 页面](operations.md#独立-html-页面)。
+图解的事实来源是保存的 SVG 源。修改时沿用原图布局、文字层级和主题。核对实际宿主、共享和离线导出。可运行页面的源代码与白板几何分别保存，参见[独立 HTML 页面](html.md)。
 
 ## 先列清楚看得见的东西
 

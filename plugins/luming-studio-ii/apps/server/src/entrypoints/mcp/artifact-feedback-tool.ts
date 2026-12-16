@@ -39,24 +39,28 @@ import {
   failure,
   type ModelToolOptions,
 } from './model-tool.js';
+import { toolInput } from './tool-input.js';
+
+const discussionActions = [
+  'list',
+  'get',
+  'create',
+  'reply',
+  'edit',
+  'delete',
+  'resolve',
+  'reopen',
+  'receipt',
+] as const;
+const proposalActions = ['preview', 'choose', 'withdraw'] as const;
 
 const feedbackSchema = z.strictObject({
   artifactId: artifactIdentifier.optional(),
   boardId: artifactIdentifier.optional(),
   action: z.enum([
-    'list',
-    'get',
-    'create',
-    'reply',
-    'edit',
-    'delete',
-    'resolve',
-    'reopen',
-    'receipt',
+    ...discussionActions,
     'suggest',
-    'preview',
-    'choose',
-    'withdraw',
+    ...proposalActions,
     'send',
     'attached',
     'processing',
@@ -84,6 +88,43 @@ const feedbackSchema = z.strictObject({
   generation: artifactIdentifier.optional(),
   expectedProposalVersion: artifactVersion.optional(),
   options: suggestionOptions(artifactIdentifier).optional(),
+});
+
+const discussionSchema = z.strictObject({
+  action: z.enum(discussionActions),
+  boardId: artifactIdentifier,
+  threadId: artifactIdentifier.optional().describe('除 list、create、receipt 外必填。'),
+  operationId: artifactIdentifier.optional().describe('写入必填。重试和查 receipt 时沿用原值。'),
+  expectedThreadVersion: artifactVersion
+    .optional()
+    .describe('resolve、reopen、delete 用 get 返回的 thread.version。'),
+  text: feedbackSchema.shape.text.describe('create、reply、edit 必填。'),
+  messageId: artifactIdentifier.optional().describe('edit 的目标消息，省略时编辑首条。'),
+  expectedMessageVersion: artifactVersion.optional().describe('edit 用消息的 version。'),
+  expectedText: feedbackSchema.shape.expectedText.describe(
+    '旧调用核对原文。edit 首选消息 ID 和版本，结果未知先查 receipt。',
+  ),
+  anchor: feedbackAnchor
+    .omit({ regionId: true, sourceVersion: true })
+    .optional()
+    .describe('create 的位置。白板用 x/y，对象用 objectId 和相对位置 u/v。'),
+  versions: feedbackSchema.shape.versions.describe('create 时按对象 ID 指定几何版本。'),
+  cursor: feedbackSchema.shape.cursor,
+  limit: feedbackSchema.shape.limit,
+  status: z.enum(['all', 'open', 'resolved']).optional().describe('仅用于 list。'),
+});
+
+const proposalSchema = z.strictObject({
+  action: z.enum(proposalActions),
+  boardId: artifactIdentifier,
+  proposalId: artifactIdentifier,
+  expectedProposalVersion: artifactVersion.describe('当前建议的 proposalVersion。'),
+  optionId: artifactIdentifier.optional().describe('preview、choose 必填。'),
+  commandId: artifactIdentifier.optional().describe('choose、withdraw 必填。重试沿用原值。'),
+  taskId: artifactIdentifier.optional().describe('choose 需要覆盖改动范围的工作区任务。'),
+  generation: artifactIdentifier
+    .optional()
+    .describe('choose 用 artifact_activity 返回的当前代次。'),
 });
 
 type FeedbackInput = z.infer<typeof feedbackSchema>;
@@ -135,11 +176,11 @@ function threadId(input: FeedbackInput) {
     throw invalidArgument('threadId 和 feedbackId 应指向同一条备注。');
   }
 
-  return required(input.threadId ?? input.feedbackId, '请指定 feedbackId。');
+  return required(input.threadId ?? input.feedbackId, '请指定讨论 threadId。');
 }
 
 function actionText(input: FeedbackInput) {
-  return required(input.text, '请填写备注文本。');
+  return required(input.text, '请填写备注文本 text。');
 }
 
 function readThread(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
@@ -188,7 +229,10 @@ async function messageEdit(
     : thread?.first;
 
   if (!message) {
-    throw new BridgeError('NOT_FOUND', '没有读到要编辑的回复，请提供回复 ID 和版本。');
+    throw new BridgeError(
+      'NOT_FOUND',
+      '未读到要编辑的消息，请核对 messageId 和 expectedMessageVersion。',
+    );
   }
   if (expected === undefined && input.expectedText === undefined) {
     throw invalidArgument('请提供 expectedMessageVersion 或读取时的 expectedText。');
@@ -281,6 +325,12 @@ function proposalTarget(input: FeedbackInput) {
   };
 }
 
+function proposalCommandId(input: FeedbackInput) {
+  return input.operationId
+    ? modelCommandId(input)
+    : required(input.commandId, '请提供稳定的 commandId，重试时使用同一 ID。');
+}
+
 async function previewSuggestion(client: ModelRequest, boardId: string, input: FeedbackInput) {
   const method = BoardSuggestionService.method.previewBoardSuggestion;
   const result = await client.rpc(
@@ -324,7 +374,7 @@ async function chooseSuggestion(client: FeedbackRequest, boardId: string, input:
   }
 
   const method = BoardSuggestionService.method.chooseAgentBoardSuggestion;
-  const commandId = modelCommandId(input);
+  const commandId = proposalCommandId(input);
   const choice = client.withDispatch((request, requestSignal) => {
     if (!(request.body instanceof Uint8Array)) {
       throw invalidArgument('Agent 采纳请求必须使用白板协议。');
@@ -370,7 +420,7 @@ async function chooseSuggestion(client: FeedbackRequest, boardId: string, input:
 
 async function withdrawSuggestion(client: ModelRequest, boardId: string, input: FeedbackInput) {
   const method = BoardSuggestionService.method.rejectBoardSuggestion;
-  const commandId = modelCommandId(input);
+  const commandId = proposalCommandId(input);
   const result = await client.rpc(method, { ...proposalTarget(input), boardId, commandId });
 
   if (!result.suggestion) {
@@ -519,13 +569,17 @@ async function listFeedback(client: FeedbackRequest, boardId: string, input: Fee
     maximumFeedbackReply,
   );
 
-  return success(toJson(method.output, result));
+  const page = toJson(method.output, result) as JsonObject;
+
+  return success({ threads: [], ...page, canWrite: result.canWrite });
 }
 
 async function readFeedback(client: FeedbackRequest, boardId: string, input: FeedbackInput) {
   const result = await readThread(client, boardId, input);
 
-  return success(toJson(FeedbackService.method.getThread.output, result));
+  const page = toJson(FeedbackService.method.getThread.output, result) as JsonObject;
+
+  return success({ replies: [], ...page, canWrite: result.canWrite });
 }
 
 async function runFeedback(client: FeedbackRequest, input: FeedbackInput) {
@@ -583,10 +637,22 @@ export function registerArtifactFeedbackTool(server: McpServer, options: Feedbac
   server.registerTool(
     'artifact_feedback',
     {
-      title: '读取与管理白板备注',
+      title: '读取与管理白板讨论',
       description:
-        '按页读取备注与回复，创建、编辑、解决和删除讨论，或通过冻结来源读写建议。正文位置绑定稳定对象及其版本。写入保留同一 operationId，超时后先查询 receipt。',
-      inputSchema: feedbackSchema,
+        '按页查阅白板备注和回复。解决讨论无需工作区，先 get 核对 thread.canResolve 和版本，再 resolve，最后 get 确认。写入超时用原 operationId 查 receipt。',
+      inputSchema: toolInput(feedbackSchema, discussionSchema),
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      _meta: { ui: { visibility: ['model'] } },
+    },
+    modelTool(options, (input, client) => runFeedback(client, input)),
+  );
+  server.registerTool(
+    'artifact_proposal',
+    {
+      title: '预览、选择或关闭白板建议',
+      description:
+        'preview 只读。仅按用户明确指示 choose 或 withdraw，禁止自动决定。choose 会应用方案，再次选择已应用项会尝试撤销。withdraw 关闭建议并保留已应用内容。提交新建议用 artifact_suggest。',
+      inputSchema: toolInput(proposalSchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },

@@ -3,6 +3,7 @@ import { create, fromBinary, fromJson, toBinary, toJson, type JsonValue } from '
 import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
+import { toolInput } from './tool-input.js';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import { agentIdentifier as identifier } from './artifact-tool-input.js';
 import { readModelBytes, reportedFailure } from './model-tool.js';
@@ -119,8 +120,8 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
     {
       title: '提交工作区内的白板修改',
       description:
-        '使用 artifact_activity 的 taskId 与 generation 原子提交工作范围内的修改。operations 每项为 Protobuf JSON geometry 或 content。新建图解用 kind=svg 与 geometry.create.initialPayload.svg.source 直接传静态 SVG 源码，改源用 content.svgSource。创建 kind=section 的分区必填 geometry.create.object.section 和非空 geometry.create.object.label。从选区创建分区必填 geometry.createSection.title。分区名称不可清空。独立 HTML 作品用 html_page_manage。以 receipt.applied.boardRevision 核对保存结果，失联先查原 operation-receipt。',
-      inputSchema: artifactApplySchema,
+        '用工作区 taskId 和 generation 原子提交 geometry 或 content。创建 kind=section 的分区必填 geometry.create.object.section 与 label。失联用原请求查 artifact_receipt。',
+      inputSchema: toolInput(artifactApplySchema),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     async (input, { signal }) => {
@@ -145,7 +146,7 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
           isError: !ok,
         };
       } catch (error) {
-        return reportedFailure(error, onError, '写入结果待核对，请以相同命令 ID 重送原请求。');
+        return reportedFailure(error, onError, '写入结果待核对，请用原请求查 artifact_receipt。');
       }
     },
   );

@@ -20,6 +20,7 @@ import {
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { type ModelRequest, modelTool, success, type ModelToolOptions } from './model-tool.js';
+import { toolInput } from './tool-input.js';
 
 const fields = ['access', 'role', 'on', 'memberId'] as const;
 
@@ -42,18 +43,13 @@ const inputSchema = z.strictObject({
   artifactId: id.optional(),
   boardId: id.optional(),
   action: z.enum(Object.keys(fieldsByAction) as (keyof typeof fieldsByAction)[]).default('status'),
-  access: z
-    .enum(['local', 'lan'])
-    .optional()
-    .describe('开始分享时省略为仅本机。显式选择 lan 才允许局域网。'),
+  access: z.enum(['local', 'lan']).optional().describe('start 默认仅本机，lan 开启局域网。'),
   role: z.enum(['editor', 'commenter', 'viewer', 'all']).optional(),
   on: z.boolean().optional(),
   memberId: id.optional(),
   commandId: id.optional(),
   operationId: id.optional(),
-  expectedVersion: artifactVersion
-    .optional()
-    .describe('分享配置版本。调用方提供 commandId 时同时填写，重试沿用原值。'),
+  expectedVersion: artifactVersion.optional().describe('写入指定 commandId 时必填原分享版本。'),
 });
 
 type Input = z.infer<typeof inputSchema>;
@@ -367,8 +363,11 @@ export function registerArtifactShareTool(server: McpServer, options: ModelToolO
     {
       title: '管理白板分享',
       description:
-        '查询状态、开启或停止分享、重置邀请、启用或关闭角色链接、修改或移除成员，以及恢复访问或删除已移除成员记录。status 指定 role 可读取该邀请链接。若返回 listenerFailure，排除故障后用相同 access 执行 start 重试。start 缺省仅本机，只有指定 access=lan 才开启局域网。reset 不指定 role 时重置全部邀请。写操作须由所有者调用。可用 receipt 和原命令 ID 查询回执。',
-      inputSchema,
+        '仅所有者可修改分享。status 指定 role 可读邀请链接。link 传 role 和 on。reset 省略 role 重置全部邀请。receipt 用原 commandId。',
+      inputSchema: toolInput(
+        inputSchema,
+        inputSchema.omit({ artifactId: true, operationId: true }).required({ boardId: true }),
+      ),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

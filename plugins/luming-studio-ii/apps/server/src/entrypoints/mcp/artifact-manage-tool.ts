@@ -28,7 +28,7 @@ import {
   type ModelToolOptions,
 } from './model-tool.js';
 import { archiveMediaType, protobufMediaType } from './media-types.js';
-
+import { toolInput } from './tool-input.js';
 import { describePurpose, describeTag, projectCreateFields } from './catalog/project.js';
 
 const version = z.union([
@@ -39,7 +39,7 @@ const commandFields = ['commandId', 'operationId'];
 const targetFields = ['boardId', 'artifactId'];
 const versionFields = ['expectedEntryVersion', 'entryVersion'];
 const managementFields = [...commandFields, ...targetFields, ...versionFields];
-const permittedFields = {
+const catalogFields = {
   create: [
     ...commandFields,
     'title',
@@ -59,6 +59,9 @@ const permittedFields = {
   purge: [...managementFields, 'artifactIds', 'expectedEntryVersions'],
   receipt: [...commandFields, 'receiptKind'],
   import: [...commandFields, 'archivePath', 'title'],
+};
+const permittedFields = {
+  ...catalogFields,
   'asset-import': [...commandFields, ...targetFields, 'assetPath'],
   'asset-list': [...targetFields, 'assetCursor', 'assetLimit'],
   'asset-delete': [...targetFields, 'assetId'],
@@ -74,9 +77,11 @@ const inputSchema = z.strictObject({
   type: z.literal('whiteboard').optional(),
   title: z.string().trim().max(200).optional(),
   pinned: z.boolean().optional(),
-  commandId: id.optional().describe('稳定命令 ID。写入和 receipt 查询使用同一个 ID。'),
+  commandId: id.optional().describe('重试和查回执沿用原 ID。'),
   operationId: id.optional().describe('commandId 的初代别名。'),
-  expectedEntryVersion: version.optional().describe('目标目录项的 entryVersion。'),
+  expectedEntryVersion: version
+    .optional()
+    .describe('改名、置顶、回收、恢复、永久删除用 entryVersion。'),
   entryVersion: version.optional(),
   expectedEntryVersions: z
     .record(id, version)
@@ -90,7 +95,35 @@ const inputSchema = z.strictObject({
   assetLimit: z.number().int().min(1).max(100).optional(),
 });
 
+const catalogSchema = inputSchema
+  .omit({
+    artifactId: true,
+    type: true,
+    operationId: true,
+    entryVersion: true,
+    purposeNames: true,
+    assetPath: true,
+    assetId: true,
+    assetCursor: true,
+    assetLimit: true,
+  })
+  .extend({ action: z.enum(Object.keys(catalogFields) as (keyof typeof catalogFields)[]) });
+
+const assetSchema = z.strictObject({
+  action: z.enum(['list', 'import', 'delete']),
+  boardId: id,
+  commandId: id.optional(),
+  assetPath: inputSchema.shape.assetPath,
+  assetId: inputSchema.shape.assetId,
+  assetCursor: inputSchema.shape.assetCursor,
+  assetLimit: inputSchema.shape.assetLimit,
+});
+
 type Input = z.infer<typeof inputSchema>;
+type AssetAction = z.infer<typeof assetSchema>['action'];
+type AssetCommand = Omit<Input, 'action'> & {
+  action: AssetAction | `asset-${AssetAction}`;
+};
 type ToolFrame = Readonly<Record<string, unknown>>;
 type Outcome = CatalogCommandReceipt['outcome'];
 type ManagementOperation = ManageBoardRequest['operation'];
@@ -408,21 +441,10 @@ function writeFailure(
   error: unknown,
   options: ModelToolOptions,
   commandId: string,
-  receiptKind: 'catalog' | 'archive' | 'asset',
+  receiptKind: 'catalog' | 'archive',
 ) {
   const result = modelToolFailure(error, options.onError);
   if (result.structuredContent.error.code === 'UNAVAILABLE') {
-    if (receiptKind === 'asset') {
-      return failure(
-        'COMMIT_RESULT_UNKNOWN',
-        '导入结果未确认。请用同一命令 ID 与原始文件重试，或查询资产列表。',
-        {
-          commandId,
-          action: 'asset-import',
-        },
-      );
-    }
-
     return failure('COMMIT_RESULT_UNKNOWN', '命令结果未确认。请使用同一命令 ID 查询回执。', {
       commandId,
       receiptKind,
@@ -489,7 +511,7 @@ function assetReference({ assetId, src, mediaType, byteLength }: BoardAssetRefer
   return { assetId, src, mediaType, byteLength };
 }
 
-async function importAsset(client: ModelRequest, input: Input, boardId: string) {
+async function importAsset(client: ModelRequest, input: AssetCommand, boardId: string) {
   if (!client.options.readAssetFile) {
     return failure('UNSUPPORTED', '当前模型入口没有本机媒体文件读取能力。可在白板中附加媒体。');
   }
@@ -530,7 +552,16 @@ async function importAsset(client: ModelRequest, input: Input, boardId: string) 
       commandId,
     });
   } catch (error) {
-    return writeFailure(error, client.options, commandId, 'asset');
+    const result = modelToolFailure(error, client.options.onError);
+    if (result.structuredContent.error.code !== 'UNAVAILABLE') {
+      return result;
+    }
+
+    return failure(
+      'COMMIT_RESULT_UNKNOWN',
+      '导入结果未确认。请用同一命令 ID 与原始文件重试，或查询资产列表。',
+      { commandId, action: input.action },
+    );
   }
 }
 
@@ -566,13 +597,13 @@ async function deleteAsset(client: ModelRequest, boardId: string, assetId: strin
   }
 }
 
-async function manageAsset(client: ModelRequest, input: Input) {
+async function manageAsset(client: ModelRequest, input: AssetCommand) {
   const boardId = requireAlias(input.boardId, input.artifactId, '目标白板 ID');
-  if (input.action === 'asset-import') {
+  if (input.action === 'import' || input.action === 'asset-import') {
     return importAsset(client, input, boardId);
   }
 
-  if (input.action === 'asset-list') {
+  if (input.action === 'list' || input.action === 'asset-list') {
     const { assets, nextCursor } = await client.rpc(
       BoardArchiveService.method.listBoardAssets,
       { boardId, cursor: input.assetCursor, limit: input.assetLimit },
@@ -682,7 +713,7 @@ async function manageArtifact(client: ModelRequest, input: Input) {
     input.action === 'asset-delete' ||
     input.action === 'asset-list'
   ) {
-    return manageAsset(client, input);
+    return manageAsset(client, { ...input, action: input.action });
   }
   if (input.action === 'move') {
     return moveBoard(client, input);
@@ -713,8 +744,8 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
     {
       title: '管理白板及回收站',
       description:
-        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可按 projectId 或已确认的 hostRef 归入项目，按需传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。回执返回实际归属。move 按 boardId 和目标 projectId 或已核实的 hostRef 设置归属，可指定目标项目内的 folderId，省略时移到目标根。首次使用已核实的 hostRef 时，建档和移动一起提交。结果未知时先用 project_catalog 和 folder_list 核对。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
-      inputSchema,
+        'create、move 省略 folderId 到根目录。已绑定用 projectId，首次传已核实的 hostRef 可同时建档。除 move 外均传 commandId。import 本机 ZIP 查回执用 receipt 和 receiptKind=archive。永久删除须确认，核对 deletedIds 和 failures。媒体用 artifact_assets。',
+      inputSchema: toolInput(inputSchema, catalogSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -724,5 +755,26 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
       _meta: { ui: { visibility: ['model'] } },
     },
     modelTool(options, (input, client) => manageArtifact(client, input)),
+  );
+  server.registerTool(
+    'artifact_assets',
+    {
+      title: '管理白板媒体',
+      description:
+        'list 用 nextCursor 续页。import 传用户指定的本机图片或视频 assetPath 和稳定 commandId，上限 20 MiB。delete 按 assetId 移除，当前或历史内容引用的资源不可删。',
+      inputSchema: toolInput(assetSchema),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: { ui: { visibility: ['model'] } },
+    },
+    modelTool(options, (input, client) => {
+      validateFields({ ...input, action: `asset-${input.action}` });
+
+      return manageAsset(client, input);
+    }),
   );
 }

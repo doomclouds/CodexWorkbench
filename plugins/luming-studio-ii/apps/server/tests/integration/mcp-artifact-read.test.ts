@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 import { BoardArchiveService } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
@@ -35,10 +37,19 @@ let nextFixture = 0;
 
 type AssetResponse = (range?: { start: number; length: number }) => Response;
 
-async function fixture(actor = editorId, now = Date.now, assetResponse?: AssetResponse) {
+async function fixture(
+  actor = editorId,
+  now = Date.now,
+  assetResponse?: AssetResponse,
+  agent?: Pick<
+    Parameters<typeof createStudioMcpServer>[0],
+    'dispatchAgentWrite' | 'dispatchAgentReceipt'
+  >,
+) {
   const fixtureId = ++nextFixture;
   let count = 0;
   const mcp = createStudioMcpServer({
+    ...agent,
     html: '<html></html>',
     pluginVersion: '1.0.0',
     now,
@@ -419,6 +430,75 @@ async function commentOnSvg() {
   return receipt.outcome.value.threadId;
 }
 
+test('isolates receipt lookup from board reads and never resubmits the original command', async () => {
+  const lookup = BoardAgentWriteService.method.getAgentBoardEditReceipt;
+  const requests: Uint8Array[] = [];
+  const writes: Uint8Array[] = [];
+  const commandId = 'check-saved-command';
+  const mcp = await fixture(editorId, Date.now, undefined, {
+    dispatchAgentWrite(body) {
+      writes.push(body);
+
+      return Promise.reject(new Error('Unexpected write'));
+    },
+    dispatchAgentReceipt(body) {
+      requests.push(body);
+      const response = create(lookup.output, { receipt: { boardId, commandId } });
+
+      return Promise.resolve(new Response(new Uint8Array(toBinary(lookup.output, response))));
+    },
+  });
+
+  try {
+    const { tools } = await mcp.client.listTools();
+    const read = tools.find(({ name }) => name === 'artifact_read');
+    const receipt = tools.find(({ name }) => name === 'artifact_receipt');
+    expect(receipt?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+    const original = {
+      boardId,
+      taskId: 'task',
+      generation: 'generation',
+      commandId,
+      operations: [{ geometry: {} }],
+    };
+    expect(receipt?.inputSchema.required?.toSorted()).toEqual(Object.keys(original).sort());
+    expect(read?.inputSchema.properties?.mode).toMatchObject({
+      enum: expect.arrayContaining(['summary', 'source', 'context', 'objects', 'history', 'diff']),
+    });
+    expect(read?.inputSchema.properties?.mode).not.toMatchObject({
+      enum: expect.arrayContaining(['operation-receipt']),
+    });
+
+    for (const key of ['taskId', 'generation', 'commandId', 'operationId', 'operations']) {
+      expect(read?.inputSchema.properties).not.toHaveProperty(key);
+    }
+    await mcp.denied({ ...original, mode: 'summary' }, 'INVALID_ARGUMENT');
+    const check = (input: Record<string, unknown>) =>
+      mcp.client.callTool({ name: 'artifact_receipt', arguments: input });
+    expect((await check({ ...original, operations: [{ unrelated: {} }] })).isError).toBe(true);
+    expect(requests).toHaveLength(0);
+
+    const expected = { ok: true, data: { receipt: { boardId, commandId } } };
+    expect((await check(original)).structuredContent).toMatchObject(expected);
+    const { commandId: operationId, boardId: artifactId, ...fields } = original;
+    const legacy = { ...fields, mode: 'operation-receipt', artifactId, operationId };
+    expect((await mcp.result(legacy)).structuredContent).toMatchObject(expected);
+    await mcp.denied({ ...legacy, commandId: 'conflict' }, 'INVALID_ARGUMENT');
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual(requests[1]);
+    expect(fromBinary(lookup.input, requests[0]!).original).toMatchObject({
+      boardId,
+      taskId: 'task',
+      generation: 'generation',
+      commandId,
+      operations: [{ edit: { case: 'geometry' } }],
+    });
+    expect(writes).toHaveLength(0);
+  } finally {
+    await mcp.close();
+  }
+});
+
 test('advertises exact source and batch inputs and tells callers how to correct source ids', async () => {
   const svg = svgMarkup('工作台 · SVG 原图');
   await createSvg(svg);
@@ -549,8 +629,12 @@ test('reads only the authorized frozen feedback target after the same block chan
   const mcp = await fixture();
   const outsider = await fixture(outsiderId);
   try {
-    const context = await mcp.read({ boardId, mode: 'context', feedbackId });
+    const context = await mcp.read({ boardId, mode: 'context', contextId: feedbackId });
     expect(context).toMatchObject({ feedbackId, atRevision: '0' });
+    await mcp.denied(
+      { boardId, mode: 'context', feedbackId, contextId: 'different' },
+      'INVALID_ARGUMENT',
+    );
     const block = { boardId, mode: 'blocks', elementId: documentId };
     expect(await mcp.read(block)).toMatchObject({
       blocks: [{ content: 'Replacement content.' }],

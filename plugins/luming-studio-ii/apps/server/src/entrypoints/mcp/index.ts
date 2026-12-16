@@ -27,6 +27,7 @@ import { studioMcpIcon } from './branding.js';
 import { createAppBridge, type AppBridgeOptions } from './bridge.js';
 import type { LocalRequest } from './local-request.js';
 import { BridgeError } from './errors.js';
+import { toolInput } from './tool-input.js';
 import { modelTool, success, reportedFailure, type ModelToolOptions } from './model-tool.js';
 import { bridgeSchema, openSchema } from './schema.js';
 
@@ -75,8 +76,8 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
     {
       title: '提交白板建议',
       description:
-        '为用户已冻结的来源提交 2 至 4 个待人工接受的方案。每项用 edit 描述单个 Protobuf JSON 几何或正文操作，或用 operations 描述 1 至 60 个按顺序且原子生效的操作。内层命令只携带目标和已冻结的基线。',
-      inputSchema: suggestionSchema,
+        '仅对冻结的 sourceId 提交 2–4 个候选供房主预览。每项用 edit 或原子 operations。新板发散用 artifact_apply。',
+      inputSchema: toolInput(suggestionSchema),
       annotations: { openWorldHint: false, destructiveHint: false },
     },
     modelTool(
@@ -185,7 +186,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     {
       title: '查找作品',
       description:
-        '按标题查找作品。projectId 限定项目内所有子目录，默认查询白板、HTML 页面和表格工作簿。tagFilter 可在项目内匹配标签或查询无标签作品。kinds 可指定 whiteboard、html-page、workbook 或 document。用 includeDocuments:true 将文档加入常规查询。未指定目录范围或作品形式时默认查白板，兼容 includeHtmlPages=true 一并查询 HTML。trashed:true 查回收站，pinned:true 查置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。',
+        '全库默认白板，项目或未归入范围另含 HTML、工作簿。查四类请显式给 kinds。tagFilter 限项目。沿用条件按 nextCursor 续页。',
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

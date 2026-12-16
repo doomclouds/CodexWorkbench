@@ -17,8 +17,8 @@
 | 在同一维度逐项比较 | 表格 |
 | 机器、器件、场所和自然过程中的实物 | 可移动的独立图片，见 [图片与素描](pictures.md) |
 | 示意界面和线框 | 文字与形状，实际交互用独立 HTML 页面 |
-| 信息密集的架构、数据可视化和专业图解 | 按[主技能的绘图流程](../SKILL.md#按工作任务查参考)用 Diagram Design 生成 SVG 源码图解 |
-| 投票、计算器和可操作原型 | [独立 HTML 页面](operations.md#独立-html-页面) |
+| 信息密集的架构、数据可视化和专业图解 | 按[专业图解的绘图流程](appearance.md#新建专业-svg-图解的默认样式)生成 SVG 源码图解 |
+| 投票、计算器和可操作原型 | [独立 HTML 页面](html.md) |
 
 抽象概念和软件关系通常用原生图形就能讲清楚。解释实物时保留关键部件，用户要求作品本身时直接交付图、草图、场景或可操作内容。
 
@@ -92,7 +92,7 @@
 ### 分区派工与验收
 
 1. **主 Agent 排版并派工。** 读取白板后，按同层的兄弟分区划分互不重叠的范围。派工单给出白板 ID、负责分区的实际 ID 或拟建 ID 和标题、包含整块分区框的世界坐标、图单与阅读顺序、统一画幅和样式、验收要求。主 Agent 若先建分区框，读回实际 ID 和边界后结束自己的工作区，再交给子 Agent。跨区连线和共用对象留给主 Agent 在相关工作区结束后处理。
-2. **子 Agent 认领并逐图落板。** 确认当前会话可调用 `artifact_activity`、`artifact_apply` 和 `artifact_read`，重读负责区后按[工作区规则](operations.md#多-agent-身份与活动)认领。SVG 图解完成一张就提交源码，原生图按能独立检查的对象批次保存。用 `receipt.applied.boardRevision` 回读对象 ID、`parentId` 和世界坐标。遇到工具缺失或写入受阻时报告任务和具体原因，由主 Agent 协调。
+2. **子 Agent 认领并逐图落板。** 确认当前会话可调用 `artifact_activity`、`artifact_apply` 和 `artifact_read`，重读负责区后按[工作区规则](collaboration.md#多-agent-身份与活动)认领。SVG 图解完成一张就提交源码，原生图按能独立检查的对象批次保存。用 `receipt.applied.boardRevision` 回读对象 ID、`parentId` 和世界坐标。遇到工具缺失或写入受阻时报告任务和具体原因，由主 Agent 协调。
 3. **分区自检，整板复核。** 子 Agent 在正常阅读倍率和低倍率概览检查实际标题、遮挡、裁切、连线和层级，修正后用新回执复核，将对象 ID、保存版次和验证结果交给主 Agent。需要浏览器渲染时，打开已保存的白板取实际画面。只有源码或坐标证据时，将视觉验收标为待核。主 Agent 根据各批保存版次核对历史作者，检查整板顺序、间距和跨区衔接，再把局部调整交给负责该区的 Agent。
 
 ## SVG 图解的统一画幅
@@ -109,7 +109,7 @@
 
 II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent:true` 和 `appearance.fill:"transparent"`。新图解的 `parentId` 指向分区的实际对象 ID，所有 `geometry` 使用白板世界坐标。
 
-下面是同一项 `artifact_apply` 的 `operations`，依次创建分区与第一张 SVG 源码图解。执行前按照实际白板空白确定范围和实际 SVG 源码，在包含两者的授权矩形内取得 `artifact_activity` 返回的 `taskId` 与 `generation`。完整写入与版本规则见 [操作语义](operations.md#批量与并发)。
+下面是同一项 `artifact_apply` 的 `operations`，依次创建分区与第一张 SVG 源码图解。执行前按照实际白板空白确定范围和实际 SVG 源码，在包含两者的授权矩形内取得 `artifact_activity` 返回的 `taskId` 与 `generation`。完整写入与版本规则见 [操作语义](collaboration.md#批量与并发)。
 
 ```json
 [
@@ -143,7 +143,7 @@ II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent
         "initialPayload": {
           "payloadVersion": "0",
           "svg": {
-            "source": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\" role=\"img\" aria-labelledby=\"overview-title\"><title id=\"overview-title\">发布总览</title><rect width=\"1280\" height=\"720\" fill=\"#f5f5f5\"/><g data-studio-id=\"overview\"><text x=\"64\" y=\"100\" fill=\"#2d3142\" font-family=\"system-ui, sans-serif\" font-size=\"32\">提交变更、核对结果、完成发布</text></g></svg>"
+            "source": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\" role=\"img\" aria-labelledby=\"overview-title overview-desc\"><title id=\"overview-title\">发布总览</title><desc id=\"overview-desc\">从提交变更、核对结果到完成发布的三个步骤。</desc><rect width=\"1280\" height=\"720\" fill=\"#f5f5f5\"/><g data-studio-id=\"overview\"><text x=\"64\" y=\"100\" fill=\"#2d3142\" font-family=\"system-ui, sans-serif\" font-size=\"32\">提交变更、核对结果、完成发布</text></g></svg>"
           }
         }
       }

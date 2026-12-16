@@ -32,6 +32,7 @@ import {
   success,
   type ModelToolOptions,
 } from './model-tool.js';
+import { toolInput } from './tool-input.js';
 
 const exportSchema = z.strictObject({
   artifactId: artifactIdentifier.optional(),
@@ -261,8 +262,11 @@ export function registerArtifactExportTool(server: McpServer, options: ModelTool
     {
       title: '导出白板作品',
       description:
-        '按当前或指定历史版次导出整板或对象 ID 选区。PNG 支持按世界坐标矩形裁切和像素倍率。需要浏览器渲染时提示通过已打开的 Studio 白板完成。ZIP 仅限有权限的当前整板。',
-      inputSchema: exportSchema,
+        '导出整板或选区。ids、regionId、rect 三选一，rect 和 scale 仅用于 PNG。ZIP 限当前整板。browserRenderRequired 需在浏览器完成。',
+      inputSchema: toolInput(
+        exportSchema,
+        exportSchema.omit({ artifactId: true }).required({ boardId: true }),
+      ),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },

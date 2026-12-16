@@ -15,6 +15,5 @@ export const workbookAddress = z
   .string()
   .trim()
   .max(30)
-  .refine((value) => Boolean(addressBounds(value)))
-  .describe('A1 地址或矩形范围，例如 E8、A1:E8。第 1 行是表头。');
+  .refine((value) => Boolean(addressBounds(value)));
 export const workbookSingleCell = workbookAddress.refine((value) => !value.includes(':'));

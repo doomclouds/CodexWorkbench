@@ -474,12 +474,21 @@ test('publishes project, tag, legacy purpose and directory inputs in the MCP too
   try {
     const { tools } = await studio.listTools();
     const requiredFields = {
-      artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds', 'unassignedOnly'],
+      artifact_list: ['projectId', 'tagFilter', 'kinds', 'unassignedOnly', 'pageSize', 'cursor'],
       artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
-      artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds', 'folderId'],
+      artifact_manage: ['projectId', 'hostRef', 'tagIds', 'folderId'],
       folder_list: ['projectId', 'trashed', 'cursor'],
       folder_manage: ['action', 'projectId', 'folderId', 'recursive', 'expectedVersion', 'batchId'],
-      html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds', 'folderId'],
+      html_page_write: [
+        'action',
+        'source',
+        'expectedRevision',
+        'projectId',
+        'hostRef',
+        'tagIds',
+        'folderId',
+      ],
+      html_page_manage: ['action', 'pageId', 'projectId', 'expectedEntryVersion', 'folderId'],
       html_page_read: ['action', 'pageId', 'revision', 'cursor'],
       project_catalog: ['action', 'hostRef', 'projectId', 'includeArchived'],
       project_sync: ['hostRef'],
@@ -536,6 +545,9 @@ test('publishes project, tag, legacy purpose and directory inputs in the MCP too
       maxLength: 200,
     });
     const tags = tools.find((tool) => tool.name === 'tag_manage');
+    expect(tools.find((tool) => tool.name === 'purpose_manage')?.description).toContain(
+      'tag_manage',
+    );
     expect(tags?.inputSchema.required).toEqual(['action', 'projectId']);
     expect(tags?.inputSchema.properties?.action).toMatchObject({
       enum: [
@@ -549,8 +561,10 @@ test('publishes project, tag, legacy purpose and directory inputs in the MCP too
         'undo_retire',
       ],
     });
-    const artifactList = tools.find((tool) => tool.name === 'artifact_list');
-    expect(artifactList?.inputSchema.properties?.tagFilter).toMatchObject({
+    const listFields = tools.find((tool) => tool.name === 'artifact_list')?.inputSchema.properties;
+    expect(listFields).not.toHaveProperty('purposeIds');
+    expect(listFields).not.toHaveProperty('limit');
+    expect(listFields?.tagFilter).toMatchObject({
       anyOf: [
         {
           additionalProperties: false,
@@ -802,6 +816,11 @@ test('uses the bound project for both work kinds and keeps purpose changes withi
     expect(binding).toMatchObject({ status: 'bound', project: { projectId, hostRef } });
     const purposeId = binding.purposes.find((purpose) => purpose.name === prototype)?.purposeId;
     expect(purposeId).toBeTypeOf('string');
+    expect(data(await studio.call('tag_manage', { action: 'list', projectId }))).toMatchObject({
+      tags: expect.arrayContaining([
+        expect.objectContaining({ tagId: purposeId, name: prototype }),
+      ]),
+    });
     const renamedHost = { ...hostRef, label: '商户平台', path: '/moved/merchant' };
     expect(
       data(await studio.call('project_catalog', { action: 'resolve', hostRef: renamedHost })),
@@ -900,6 +919,15 @@ test('uses the bound project for both work kinds and keeps purpose changes withi
     });
 
     const target = { projectId, purposeId };
+    const wrongProject = await studio.call('tag_manage', {
+      action: 'attach',
+      projectId,
+      tagId: purposeId,
+      workKind: 'html-page',
+      workId: ops.id,
+      commandId: 'cross-project-tag',
+    });
+    expect(wrongProject.isError).toBe(true);
     const preview = await studio.call('purpose_manage', { ...target, action: 'preview_retire' });
     const { purpose } = data<{ purpose: { version: string } }>(preview);
     expect(data(preview)).toMatchObject({ affectedWorks: 2 });
@@ -942,7 +970,7 @@ test('creates and reads an independent HTML page through MCP while the workbench
         .structuredContent,
     ).toMatchObject({ ok: true });
     const input = { action: 'create', commandId: 'page-mcp-create', title, source, folderId };
-    const created = await studio.call('html_page_manage', input);
+    const created = await studio.call('html_page_write', input);
     const record = data<{ page: Artifact; revision: string }>(created);
     const pageId = record.page.id;
     expect(record).toMatchObject({ page: { id: pageId, type: 'html-page', title }, revision: '0' });
@@ -988,14 +1016,28 @@ test('creates and reads an independent HTML page through MCP while the workbench
       await studio.call('html_page_read', { action: 'source', pageId }),
     );
     expect(first.nextCursor).toBeTypeOf('string');
-    const save = await studio.call('html_page_manage', {
+    const update = {
       action: 'save',
       pageId,
       commandId: 'page-mcp-save',
       expectedRevision: record.revision,
       source: '<button>新版</button>',
-    });
+    };
+    const save = await studio.call('html_page_write', update);
     expect(save.structuredContent).toMatchObject({ ok: true, data: { revision: '1' } });
+    expect((await studio.call('html_page_manage', update)).structuredContent).toEqual(
+      save.structuredContent,
+    );
+    expect(
+      (
+        await studio.call('html_page_write', {
+          action: 'trash',
+          pageId,
+          commandId: 'not-a-source-change',
+          expectedEntryVersion: '1',
+        })
+      ).isError,
+    ).toBe(true);
     const stale = await studio.call('html_page_read', {
       action: 'source',
       pageId,

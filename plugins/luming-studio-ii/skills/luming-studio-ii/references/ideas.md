@@ -1,6 +1,6 @@
 # 建议方案与预览
 
-用户要比较可选改法、了解下一步或审阅候选方案时使用这份参考。已有明确执行指令时按 [操作语义](operations.md) 处理。
+要提交可预览的候选时，先看[从冻结选区或备注提交候选](propose.md)。明确要求直接编辑时按[画布操作](board.md)处理。
 
 ## 从当前白板提出建议
 
@@ -10,25 +10,21 @@
 
 ## 冻结来源和私有入口
 
-在 Codex 面板打开白板，从具体备注使用「附加到 Codex 对话」，检查对话草稿后发送。建议使用该附件中的白板 ID 和 `sourceId`。`sourceRef` 用于追溯冻结备注的内容，`sourceId` 用于提交可审阅方案。需要补读冻结摘录时按 [上下文读取指引](context-reading.md) 操作。
-
-房主在白板「备注列表」查看与备注关联的私人建议。其他分享角色使用普通备注流程。暂时缺少支持的宿主、冻结来源、所需方案能力或权限时，可在聊天中给出完整选项，说明建议会在哪里看到。用户选定可执行的方案后，再读取当前对象并按授权范围实施。
+冻结选区和冻结备注都能产生私人建议。选区可以没有对应的讨论。其他分享角色使用普通备注流程。暂时缺少支持的宿主、冻结来源、所需方案能力或权限时，可在聊天中给出完整选项，说明建议会在哪里看到。用户选定可执行的方案后，再读取当前对象并按授权范围实施。
 
 ## 公开操作
 
-| 操作 | 使用方式 |
-| --- | --- |
-| 提交 | `artifact_suggest` 接受 `boardId`、`sourceId`、稳定的 `commandId`、`observation` 和两至四项 `options`。观察简短具体。`artifact_feedback` 的 `action:"suggest"` 使用 `text` 提供观察，其余建议字段相同。 |
-| 预览 | 悬停或键盘聚焦未应用的选项可查看效果。房主端也可调用 `artifact_feedback` 的 `action:"preview"`，提供 `boardId`、`proposalId`、`optionId`、`expectedProposalVersion`，取得只读变更投影。 |
-| 应用或撤回选项 | 房主点击选项，或在用户明确确认后用 `artifact_feedback` 的 `action:"choose"` 加同一组标识、版本和独立 `commandId`。再次明确选择已应用项会尝试安全撤回。 |
-| 清除 | 「清除建议，保留已应用内容」或 `artifact_feedback` 的 `action:"withdraw"` 加 `boardId`、`proposalId`、`expectedProposalVersion`、`commandId`。该操作关闭提案。 |
-| 查阅 | 房主从备注列表查阅当前建议。`artifact_feedback` 的 `action:"list"` 分页列出备注线程。 |
+房主打开「备注列表」，在「私人建议」卡片上悬停或用键盘聚焦选项即可预览，点击选项才会应用。Agent 不替用户选择。仅在房主明确指定操作、选项和目标时，使用 `artifact_proposal` 处理相应动作。
 
-每个候选需要唯一的 `optionId`、`label`、可选 `description`。单个操作用 `edit`，需要多步时用有序的 `operations`，每项接受 1 至 60 步；两者选择其中一个。每步按 II Protobuf JSON 表达为 `geometry` 或 `content`。内层省略白板和命令 ID。传输结果待确认时，原样重试同一命令。版本冲突时重新读取，必要时重新附加来源并形成新提案。
+| 动作 | 需要的参数和结果 |
+| --- | --- |
+| `preview` | 传 `boardId`、`proposalId`、`optionId` 和当前 `expectedProposalVersion`。检查只读预览的变化范围。 |
+| `choose` | 预览确认范围后，按[工作区规则](collaboration.md#多-agent-身份与活动)登记实际目标。在上述参数外加 `commandId`、`taskId` 和 `generation`，回读后结束工作区。再次选择已应用项会尝试安全撤回，禁止把它当成刷新。 |
+| `withdraw` | 传 `boardId`、`proposalId`、`expectedProposalVersion` 和 `commandId`，关闭提案并保留已应用内容。 |
 
 ## 示例
 
-假设用户的冻结备注包含对象 `handoff-card`，它的几何版本为 `5`、正文版本为 `3`，表述缺少验收方。下面是 `artifact_suggest` 的完整请求示例。运行时用附件和实际读取值替换示例中的 ID、版本与文字。
+假设用户的冻结备注包含对象 `handoff-card`，它的几何版本为 `5`、正文版本为 `3`，表述缺少验收方。每项使用唯一的 `optionId`。下面是 `artifact_suggest` 的完整请求示例。运行时用附件和实际读取值替换示例中的 ID、版本与文字。
 
 ```json
 {

@@ -296,10 +296,27 @@ test('registers model-only read and pins a bounded outline continuation to its s
   const fixture = await contextFixture();
   try {
     const { tools } = await fixture.client.listTools();
-    expect(tools.find(({ name }) => name === 'artifact_context')).toMatchObject({
-      description: expect.stringContaining('nextCursor 传为 cursor'),
+    const context = tools.find(({ name }) => name === 'artifact_context');
+    expect(context?.description).toContain('nextCursor 传为 cursor');
+    expect(context?.description).toContain('1–12');
+    expect(context).toMatchObject({
+      description: expect.stringContaining('tasks[].read'),
       inputSchema: {
         properties: {
+          workUri: { type: 'string' },
+          documentId: { type: 'string' },
+          taskId: { type: 'string' },
+          taskIds: { type: 'array', items: { type: 'string' } },
+          knownBlocks: { required: ['documentId', 'revision', 'blockIds'] },
+          startBlockId: { type: 'string' },
+          endBlockId: { type: 'string' },
+          startOffset: { type: 'integer' },
+          endOffset: { type: 'integer' },
+          workbookId: { type: 'string' },
+          sheetId: { type: 'string' },
+          address: { type: 'string' },
+          sourceRef: { required: ['kind', 'boardId', 'feedbackThreadId'] },
+          revision: { type: 'string' },
           pageSize: { type: 'integer', minimum: 1, maximum: 12 },
           cursor: { description: expect.stringContaining('nextCursor') },
         },

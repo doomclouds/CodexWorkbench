@@ -60,7 +60,7 @@ luming-studio-ii/
 
 打开已保存的 HTML 页面后，点右上角的「备注」，在预览中点选元素或框选区域，写下修改说明，再点向上箭头「附加到草稿」。说明和所选位置进入当前 Codex 对话草稿，用户查看后自行发送。选区说明只进入草稿，页面中不新增备注记录。
 
-Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码和修订。已有备注仍可凭 `pageId` 和 `noteId` 用旧读取接口查看。项目内搜索可以找到白板、HTML 页面、文档和工作簿。全库查询可通过 `kinds` 指定作品类型。
+Agent 用 `html_page_write` 创建和保存完整源码，用 `html_page_read` 查源码和修订，改名、移动和回收用 `html_page_manage`。已有备注仍可凭 `pageId` 和 `noteId` 用旧读取接口查看。项目内搜索可以找到白板、HTML 页面、文档和工作簿。全库查询可通过 `kinds` 指定作品类型。
 
 ### 文档、选区与任务交接
 
@@ -80,7 +80,7 @@ Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源
 
 在数据区输入 `=E7+D8-C8` 可计算余额。修改引用的收入或支出时，余额会重算；跨工作表引用可写为 `='收支明细'!E9`。保存状态显示为「已保存」后再导出。金额格式、下拉验证和图表跟随工作表保存。「插入图表」可为范围选择柱状图、条形图、折线图或饼图。范围首行为系列名称，首列为类别。
 
-要让 Codex 用表格里的信息回答问题或完成任务，可以在请求中指定工作簿、工作表和范围。Codex 用 `artifact_context` 获取带保存版本和范围的 CSV，按需用 `workbook_read` 查找关键词或逐格核对公式和格式。只有用户要求修改时，才按回执中的版本、行 ID 和列 ID 用 `workbook_manage` 写入。收到版本冲突时，重新读取目标范围，再根据当前值决定改动。
+要让 Codex 用表格里的信息回答问题或完成任务，可以在请求中指定工作簿、工作表和范围。Codex 用 `artifact_context` 获取带保存版本和范围的 CSV，按需用 `workbook_read` 查找关键词或逐格核对公式和格式。用户要求修改时，用范围返回的 `revision` 作为 `expectedRevision`。用 `workbook_write` 按地址写值或按稳定行列 ID 修改离散格，用 `workbook_batch` 一次提交数据、格式和图表，用 `workbook_manage` 建表或改结构。保存后按回执的 `revision` 回读核对。收到版本冲突时，重新读取目标范围，再根据当前值决定改动。
 
 Agent 还可用 `apply_batch` 在一个保存版本内批量写入矩形区域、设置单元格格式、类别验证、冻结、行列尺寸和图表。用 `workbook_read` 核对值、公式、格式及图表范围，完成后用 `workbook_export` 导出核对过的版本。
 

@@ -8,6 +8,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
+import { toolInput } from './tool-input.js';
 import {
   action,
   actionNames,
@@ -21,7 +22,7 @@ import { BridgeError, tooLarge } from './errors.js';
 const rpc = BoardRoomService.method.changeAgentActivity;
 const maximumBytes = 32 * 1024;
 const cleanupMillis = 2_000;
-const objectIds = z.array(identifier).max(32);
+const objectIds = z.array(identifier).max(24);
 const scope = z.union([
   z.strictObject({ objectIds: objectIds.min(1) }),
   z.strictObject({ bounds }),
@@ -41,13 +42,13 @@ const operations = z.discriminatedUnion('action', [
   action('status', task),
 ]);
 const inputSchema = z.strictObject({
-  boardId: boardId.describe('目标白板 ID'),
-  taskId: identifier.describe('当前 Agent 内稳定的任务 ID'),
+  boardId,
+  taskId: identifier,
   action: actionNames(operations),
   scope: scope.optional().describe('begin 必填。对象 ID 与世界坐标矩形二选一'),
   label: begin.label.describe('begin 的任务名称'),
   previousGeneration: begin.previousGeneration.describe('同一任务重开时携带上一代'),
-  generation: identifier.optional().describe('仅 update 和 end 使用，且必须携带当前工作区代次'),
+  generation: identifier.optional().describe('仅 update 和 end 使用当前代次'),
   phase: phase.optional().describe('update 必填。准备、处理或验证阶段'),
   activeObjectIds: objectIds.optional().describe('update 必填。当前工作区内正在处理的对象，可为空'),
 });
@@ -248,8 +249,8 @@ export function registerAgentActivity(server: McpServer, options: ActivityOption
     {
       title: '登记 Agent 白板工作区',
       description:
-        '登记、更新、结束或查询当前 Agent 在指定白板的工作范围。begin 需要对象 ID 或世界坐标矩形。update 和 end 需要当前代次。status 只传 action、boardId 和 taskId。登记仅用于协作跟随。',
-      inputSchema,
+        '白板写入前 begin 登记范围。update、end 沿用 generation。status 只传 action、boardId 和 taskId。',
+      inputSchema: toolInput(inputSchema),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },

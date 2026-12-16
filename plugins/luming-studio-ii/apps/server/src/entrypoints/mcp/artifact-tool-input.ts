@@ -70,7 +70,7 @@ function sharedIdentifier(current: string | undefined, legacy: string | undefine
 export function modelBoardId(value: { readonly boardId?: string; readonly artifactId?: string }) {
   const boardId = sharedIdentifier(value.boardId, value.artifactId);
   if (!boardId) {
-    throw invalidArgument('请指定白板 artifactId。');
+    throw invalidArgument('请指定白板 boardId。');
   }
 
   return boardId;

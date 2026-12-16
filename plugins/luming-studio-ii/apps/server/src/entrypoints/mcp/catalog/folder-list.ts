@@ -10,6 +10,7 @@ import * as z from 'zod';
 import { artifactIdentifier, studioId } from '../artifact-tool-input.js';
 import { invalidArgument } from '../errors.js';
 import { dataTool, type ModelToolOptions } from '../model-tool.js';
+import { toolInput } from '../tool-input.js';
 
 export const folderIdSchema = studioId;
 
@@ -86,8 +87,8 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
     {
       title: '浏览作品文件夹',
       description:
-        '查看一层文件夹。指定 projectId 会列出项目内的白板、HTML 页面、工作簿和文档。浏览未归属项目的目录时，可用 includeHtmlPages、includeWorkbooks 或 includeDocuments 加入对应作品。省略 folderId 从根目录开始，使用 nextOffset 续页。trashed=true 时按项目列出文件夹回收批次，使用 nextCursor 续页。默认每页 10 条，最多 20 条。',
-      inputSchema: folderListSchema,
+        '列一层目录，默认从根开始，按 nextOffset 续页。指定 projectId 默认含四类作品，未归属目录默认仅含白板和文件夹。trashed=true 按项目查回收批次，按 nextCursor 续页。',
+      inputSchema: toolInput(folderListSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     dataTool(

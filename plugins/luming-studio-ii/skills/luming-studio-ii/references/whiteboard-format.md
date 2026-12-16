@@ -18,7 +18,7 @@
 | 样式与名称 | `geometry.style.targets[]` 中嵌套目标及适用的 `expectedPayloadVersion`，`patch` 仅填实际变化的样式和 `label` |
 | 正文 | `content` 带对象 ID 和正文版本，依类型使用 `text`、`document`、`todo`、`table`、`svgSource`、`sticker`、`crop` 或 `link` |
 
-锁定保护位置、尺寸、旋转、连接和相关结构。解锁须有明确授权，按实际服务支持的操作核对。源文件、状态、视觉填充和正文各自提交。Agent 写入有真实范围校验，跨板粘贴和全局调色板交由白板界面处理。恢复旧版和撤销通过[历史和恢复](operations.md#分享历史与恢复)入口。
+锁定保护位置、尺寸、旋转、连接和相关结构。解锁须有明确授权，按实际服务支持的操作核对。源文件、状态、视觉填充和正文各自提交。Agent 写入有真实范围校验，跨板粘贴和全局调色板交由白板界面处理。恢复旧版和撤销通过[历史和恢复](collaboration.md#分享历史与恢复)入口。
 
 下面创建两个节点和一根关联线。先在包含它们的空白区域申请 `scope.bounds`，如 `x: 40, y: 120, width: 640, height: 200`。替换为实际白板 ID 和 `begin` 返回的 `generation`。对象 ID 与命令 ID 供演示，本次运行需按方案查重并替换。
 
@@ -131,16 +131,35 @@
 
 使用 `kind: "svg"`，填写对象 ID、外层 `label`、真实几何和分区。初始正文是 `geometry.create.initialPayload.svg: {source}`，传入带命名空间和 `viewBox` 的完整 SVG。读取使用 `artifact_read mode: "source"`。改源提交 `content.svgSource: {source}` 和实际 `expectedPayloadVersion`。
 
-使用 Diagram Design 的语义主题、文字层级、正交连线和图种布局。保留 `<title>`、说明及区内唯一的 `data-studio-id`。使用系统字体和同一图内的局部引用。提交前检查脚本、活动文档、事件属性、外部地址及 `data:` 资源。
+按[图解样式与验收](appearance.md#新建专业-svg-图解的默认样式)确定主题和布局。用 `<title>` 和 `<desc>` 说明图意，保留图内唯一且稳定的 `data-studio-id`。使用系统字体和局部引用，如 `url(#arrow)`。提交前排除脚本、活动文档、事件属性、外部地址和 `data:` 资源。
 
 创建或调整图解时，按实际正文区域核对图面边界与画布验收。[SVG 图解的统一画幅](whiteboard-craft.md#svg-图解的统一画幅)
 
 ### 文档区域
 
-创建 `kind: "document"` 时先留空正文，读回版本后用 `content.document: {title, schemaVersion: 1, blocks}` 写入段落。块 JSON 是正文的权威数据，局部修改及导出见[文档区域与段落修改](document-regions.md)。
+创建 `kind: "document"` 时省略 `geometry.create.initialPayload`，传空对象 `{}` 会被拒绝。读回正文版本后用 `content.document: {title, schemaVersion: 1, blocks}` 写入段落。块 JSON 是正文的权威数据，局部修改及导出见[文档区域与段落修改](document-regions.md)。
+
+## 元素的用途和保留字段
+
+| 类型 | 核对重点 |
+| --- | --- |
+| 文字、形状、便签 | 标题层次、字号、换行、对齐、填充及语义标签 |
+| 分区和组 | 表达范围、阶段及归属，内部成员、附属对象和实际世界边界 |
+| 笔迹和连接线 | 保留原始点、端点、侧边、路由、线宽、箭头方向及标签 |
+| 图片和视频 | 保持原资源、裁剪、宽高比例、视频源与封面 |
+| 表格和待办 | 稳定行列或任务身份、文字、状态和来源引用 |
+| 链接和贴纸 | 真实目标 URL、合法贴纸 ID、附着关系与真实作者 |
+| SVG 图解 | 外层几何、可编辑源码、正文版本和稳定的节点标识 |
+| 文档 | 纸张外观、正文块的身份、结构、样式和图片资源 |
+
+## 箭头的构成与路线
+
+先确定两端表达的关系，然后选择对象绑定或自由坐标。绑定关系随实际对象位置变化。对称、双向与单向关系分别选对应头部。修正方向时同时核实起终点、端口、头部、转折与标签位置。尽量让有意义的端口接触节点边缘，并留出标签宽度与展现空间。
+
+直线与正交折线优先。已有 `bends` 或 `relativeBends` 时沿用它的表示方式。复杂的绕障以实际画面为依据。图解内部节点用于图面关系，只有实际存在的原生目标才能获得对象绑定。字段见[箭头对象格式](#箭头)。
 
 ## 资源和备份
 
-本地媒体通过 `artifact_manage action: "asset-import"` 和用户授权的绝对 `assetPath` 导入，用返回的 `asset.src`。文档图片和保存态媒体沿用该资源引用。普通资源路径、局部读取和移除流程见[媒体与绘图](operations.md#媒体与绘图)。
+本地媒体通过 `artifact_assets({action:"import", boardId, commandId, assetPath})` 和用户授权的绝对 `assetPath` 导入，用返回的 `asset.src`。文档图片和保存态媒体沿用该资源引用。普通资源路径、局部读取和移除流程见[媒体与绘图](operations.md#媒体与绘图)。
 
-完整 `.studio.zip` 为 `luming-studio-archive` v4，保存作品历史、备注、素材等完整备份。当前整板可由界面或 `artifact_export format: "zip"` 导出。按授权用 `artifact_manage action: "import"` 和绝对 `archivePath` 导入为新白板，结果以返回的新 ID 和当前格式核对。局部和历史版本文件通过相应导出选项处理。
+完整 `.studio.zip` 为 `luming-studio-archive` v4，保存作品历史、备注、素材等完整备份。当前整板可由界面或 `artifact_export({boardId, format:"zip"})` 导出。按授权用 `artifact_manage({action:"import", archivePath, commandId})` 传绝对路径导入为新白板，结果以返回的新 ID 和当前格式核对。局部和历史版本文件通过相应导出选项处理。

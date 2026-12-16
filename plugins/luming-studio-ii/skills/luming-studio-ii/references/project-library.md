@@ -1,15 +1,15 @@
 # 项目归属、标签和文件夹
 
-每件作品归入一个 Studio 项目，或留在「未归入项目」。普通文件夹记录作品的位置。同一项目里的白板、HTML 页面和工作簿共用标签。一件作品可以同时带有「设计原型」和「待评审」。
+每件作品归入一个 Studio 项目，或留在「未归入项目」。普通文件夹记录作品的位置。同一项目里的白板、HTML 页面、文档和工作簿共用标签。一件作品可以同时带有「设计原型」和「待评审」。
 
 ## 从当前对话创建作品
 
-1. 已有用户指定的 Studio 项目 ID 时直接使用。用户说「当前项目」时，从宿主给出的当前聊天 ID 查对应的项目，再在项目清单中核对同一宿主的项目 ID 和名称。Codex 桌面的 `list_threads` 和 `list_projects` 可用于这次匹配。不要取最近的聊天、同名文件夹或 Git 根目录当作项目身份。
-2. 用 `project_catalog({action:"resolve",hostRef})` 解析已确认的宿主项目。`hostRef` 包含宿主提供的 `hostId`、`projectId`、`label`，有路径时可加 `path`。宿主的 `projectId` 位于 `hostRef` 中；其他鹿鸣工具顶层的 `projectId` 使用服务返回的 Studio ID。查询不会创建项目。已绑定且返回 `hostMetadataChanged:true` 时，先用 `project_sync({hostRef})` 同步刚核实的宿主名称和路径，再沿用原 Studio 项目 ID。宿主没有提供路径时保留原记录。身份不明且用户要求归入当前项目时，请用户从可辨认的候选项中选择。已确认在无项目聊天中创建时，可留在未归属目录。
-3. 白板用 `artifact_manage` 创建，HTML 页面用 `html_page_manage`，工作簿用 `workbook_manage`。每次 `create` 使用稳定的 `commandId`，读回回执里的项目和作品 ID。工作簿归档时传已绑定的 Studio `projectId`。白板和 HTML 创建还可以传已核对的 `hostRef`，该引用返回 `unbound` 时会随首件作品建档。
-4. 已建档项目用 `tag_manage({action:"list",projectId})` 读取标签。创建时用 `tagIds` 传已确认、仍启用的标签 ID。任务没有明确依据时可留空。首件作品建档后，用返回的项目 ID 读取标签，并按下文规则补齐归类。创建、查询和整理走后台工具，用户要求看界面时才打开工作台。
+1. 有 Studio 项目 ID 时直接使用。只有宿主项目时，按[当前项目定位](find.md)核对身份和绑定。已确认是无项目聊天时，可留在未归属目录。
+2. 已授权创建时，已绑定项目若返回 `hostMetadataChanged:true`，用 `project_sync({hostRef})` 同步核实过的宿主信息，沿用原 Studio 项目 ID。宿主没有提供路径时保留原记录。
+3. 白板用 `artifact_manage` 创建，HTML 页面用 `html_page_write`，文档用 `document_write`，工作簿用 `workbook_manage`。每次 `create` 使用稳定的 `commandId`，读回回执里的项目和作品 ID。工作簿归档时传已绑定的 Studio `projectId`。白板、HTML 和文档创建还可以传已核对的 `hostRef`，该引用返回 `unbound` 时会随首件作品建档。
+4. 已建档项目用 `tag_manage({action:"list",projectId})` 读取标签。白板、HTML 和工作簿创建时可用 `tagIds` 传已确认、仍启用的标签 ID。文档创建后用 `tag_manage` 关联。任务没有明确依据时可留空。首件作品建档后，用返回的项目 ID 读取标签，并按下文规则补齐归类。创建、查询和整理走后台工具，用户要求看界面时才打开工作台。
 
-项目自动归属用于新建白板和 HTML。复制白板或导入备份仍按原入口创建，整理这些作品时按实际目录回读。
+复制白板或导入备份后，按实际目录回读，再按用户要求整理。
 
 ## 迁入已有白板
 
@@ -19,10 +19,12 @@
 
 ## 整理已有作品
 
+从 `folder_list` 按路径逐层取得 ID。改文件夹名用 `folder_manage({action:"rename", folderId, name})`，按父目录回读原 ID。移动白板用 `artifact_manage({action:"move", boardId, folderId})`，项目内同时传 `projectId`。移回根目录时省略 `folderId`，仍要保留目标项目 ID。只改标签时保留原位置和内容。
+
 1. 移动前记录本次作品的稳定 ID、作品形式、当前位置，以及要保留的标签或已确认的用途。作品已归入项目时，用 `artifact_tag_list` 读回该作品的标签，按 `nextOffset` 续页。先核对这批作品的范围和移动授权。
 2. 按[迁入已有白板](#迁入已有白板)或相应作品的移动入口操作。用回执里的 Studio `projectId` 和 `folderId` 调用 `folder_list`，逐个核对本次作品的实际位置。项目根省略 `folderId`，按返回的 `nextOffset` 续页。有多个目的地时分别回读。
 3. 任务包含分类时，按作品内容和用户意图确定用途，保留仍有效的标签。从 `tag_manage({action:"list",projectId})` 取得目标项目的标签，优先使用含义相符的活跃标签 ID。补标签按[打标签与组合检索](#打标签与组合检索)操作。缺少依据的用途或状态可以留空。
-4. 交付前，用 `artifact_list({projectId,tagFilter:{ids:[tagId],match:"all"}})` 按每个应有的实际标签 ID 查找，再和应带该标签的本批作品 ID 对照。再用 `artifact_list({projectId,tagFilter:{untaggedOnly:true}})` 查无标签作品。两种查询都沿用原条件，把 `nextCursor` 传给 `cursor` 读到末页。只对照第一步记录的作品 ID。对本批应有标签却没查到的作品，核对并补齐后重查；按任务允许留空的作品说明原因，范围之外的结果无需处理。
+4. 交付前按[四类作品的查询条件](find.md)逐个标签核对本批作品。再用 `tagFilter:{untaggedOnly:true}` 检查漏标。只处理本批 ID，记录有理由留空的条目。
 
 ## 选择需求文件夹
 
@@ -35,7 +37,7 @@
 | 有多个合理的目标 | 列出能区分它们的项目内路径，一次问清放在哪里，再创建作品。目录读取失败时先解决读取问题。 |
 | 需要为明确的新需求归集一组作品，已查过目标父目录且没有对应目录 | 用需求名创建一个普通文件夹。一次性的单件作品，或只有「做个 PPT」这样宽泛的描述，沿用已选目录；没有选定目录时放在项目根。 |
 
-建文件夹用 `folder_manage` 的 `create`，传 Studio 的 `projectId`、`name` 和稳定的 `folderId`；建在子目录下再传 `parentFolderId`。各件作品用自己的创建命令 ID，传同一目标 `folderId`。若项目尚未建档，先用已确认的 `hostRef` 创建首件作品，从回执取得 Studio 项目 ID，再建需求目录，把首件移入，后续作品直接在该目录创建。最后读回目标文件夹，核对各件作品的 ID；中途失败从已成功的步骤接续。
+建文件夹用 `folder_manage` 的 `create`，传 Studio 的 `projectId`、`name` 和稳定的 `folderId`；建在子目录下再传 `parentFolderId`。各件作品用自己的创建命令 ID，传同一目标 `folderId`。若项目尚未建档，且本次要在新目录里创建多件作品，可用已确认的 `hostRef` 创建用户已要求的白板或 HTML 页面，再按返回的项目 ID 建目录并移入首件。文档可建档但不能用 MCP 移动。工作簿只能传已绑定项目的 `projectId`。无法放入指定目录时说明限制，别为了建档额外创建作品。最后读回目标文件夹，核对各件作品的 ID；中途失败从已成功的步骤接续。
 
 例如，「继续 Studio 2 的 PPT 编辑器需求，做设计白板和翻页原型」对应已有的 `Studio 2 / PPT 编辑器` 时，两件作品都归入这个文件夹，均可标「设计原型」。如果只是「在 Studio 2 下面帮我做一份 PPT 的白板和原型」，两件直接放在 `Studio 2`；这句话本身没有提出「PPT 编辑器」这个产品需求。
 
@@ -60,7 +62,7 @@
 
 例如，用户说「给 Studio 2 的 PPT 翻页原型加上待评审」。找到对应的 HTML 页面后，已有「待评审」就用 `tag_manage` 的 `attach`，传 `projectId`、`tagId`、`workId`、`workKind:"html-page"` 和稳定的 `commandId`。如果用户点名的标签尚未建立，用 `create` 传名称、同一作品的 ID 和形式，一次创建并关联。遇到同名停用项，说明其状态，确认用户要恢复后再处理。读回该作品的标签，原有「设计原型」应仍在。用户说「把它的待评审去掉」时对这件作品做 `detach`。
 
-**查找作品。** 先解析当前项目和标签 ID，再调 `artifact_list`。「既是设计原型又待评审的 PPT」传 `projectId`、`query:"PPT"` 和 `tagFilter:{ids:[…],match:"all"}`；「有其中一个就行」传 `match:"any"`。找尚未整理的作品用 `tagFilter:{untaggedOnly:true}`。默认查项目及其子目录内的全部作品，只查指定形式时传 `kinds`。续页保留查询条件，读完后说明范围和件数。作品摘要的 `nextTagOffset` 表示还有标签。要核对完整集合，用 `artifact_tag_list` 传该行的 `projectId`、`id` 作为 `workId`、`type` 作为 `workKind`，从 `nextTagOffset` 对应的 `offset` 开始，按返回的 `nextOffset` 读完。作品列表用自己的 `nextCursor` 续页。空结果不自动扩大范围；改为全库搜索时移除项目标签条件。旧的 `purposeIds` 使用任一匹配，同次查询只用一套筛选字段。
+**查找作品。** 见[按项目与标签查找](find.md)。作品摘要的 `nextTagOffset` 表示还有标签。要核对完整集合，用 `artifact_tag_list` 传该行的 `projectId`、`id` 作为 `workId`、`type` 作为 `workKind`，从 `nextTagOffset` 对应的 `offset` 开始，按返回的 `nextOffset` 读完。作品列表用自己的 `nextCursor` 续页。空结果不自动扩大范围；改为全库搜索时移除项目标签条件。旧用途按任一匹配迁移为 `tagFilter:{ids, match:"any"}`。
 
 **设置项目标签。** 用户要改名称或颜色时，用 `tag_manage.update`（即 `action:"update"`）传原标签 ID、读到的 `expectedVersion` 和新值；颜色使用六位十六进制色值。用户要在整个项目停用某个标签时，先用 `preview_retire` 查看影响件数，再按已授权范围用 `retire` 提交。撤销停用用 `undo_retire`。旧操作回执若未记录关联件数，保留为未知；用户要看现在的件数时，重新列出本项目的标签。所有标签写入使用稳定的命令 ID；结果未知先重试同一次操作，出现版本冲突先重读。普通整理应尊重已移除的关联和已停用的标签。
 

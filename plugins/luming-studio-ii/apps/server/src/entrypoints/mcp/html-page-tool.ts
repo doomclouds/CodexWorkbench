@@ -7,6 +7,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod';
+import { toolInput } from './tool-input.js';
 import { readPageForScope, sourcePage } from './artifact-read-page.js';
 import {
   action,
@@ -47,15 +48,22 @@ const source = z
   .min(1)
   .max(900 * 1024);
 const placement = { ...projectCreateFields, folderId: folderIdSchema.optional() };
-const writeOperations = z.discriminatedUnion('action', [
+const sourceOperations = z.discriminatedUnion('action', [
   action('create', { commandId: artifactIdentifier, title, source, ...placement }),
   action('save', { ...target, expectedRevision: artifactVersion, source }),
+]);
+
+const entryOperations = z.discriminatedUnion('action', [
   action('rename', { ...entryTarget, title }),
   action('pin', { ...entryTarget, pinned: z.boolean() }),
   action('move', { ...entryTarget, projectId: placement.projectId, folderId: placement.folderId }),
   action('trash', entryTarget),
   action('restore', entryTarget),
   action('purge', entryTarget),
+]);
+const writeOperations = z.discriminatedUnion('action', [
+  ...sourceOperations.options,
+  ...entryOperations.options,
 ]);
 const writeSchema = z.strictObject({
   action: actionNames(writeOperations),
@@ -191,8 +199,8 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取 HTML 页面',
       description:
-        '读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。旧附件带有 noteId 时，用 note 按 pageId、noteId 读取原版次、选区和页面元素摘录。',
-      inputSchema: readSchema,
+        '按版次读源码。续页保持 pageId、revision，将 nextCursor 传为 cursor。note 读取旧备注。',
+      inputSchema: toolInput(readSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     operationTool(
@@ -237,12 +245,39 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
     ),
   );
   server.registerTool(
+    'html_page_write',
+    {
+      title: '写入 HTML 源码',
+      description:
+        '创建传 title，保存传 pageId 和 expectedRevision。source 是完整页面，重试沿用 commandId。',
+      inputSchema: toolInput(
+        writeSchema.omit({ expectedEntryVersion: true, pinned: true, purposeNames: true }).extend({
+          action: actionNames(sourceOperations),
+          source,
+        }),
+      ),
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    operationTool(
+      options,
+      sourceOperations,
+      '创建需标题，更新需页面 ID 和已读取的保存版次。',
+      writeHtmlPage,
+    ),
+  );
+  server.registerTool(
     'html_page_manage',
     {
-      title: '管理 HTML 页面',
+      title: '整理 HTML 页面',
       description:
-        '创建、保存和整理当前账号的独立 HTML 作品。create 按 projectId 或已确认的 hostRef 归入项目，可传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。创建和保存接收 HTML 源码。保存校验 expectedRevision，目录操作校验 expectedEntryVersion。每次写入使用稳定 commandId，重试传相同请求。永久删除只用于已移入回收站且用户确认的页面。',
-      inputSchema: writeSchema,
+        '修改目录项用 expectedEntryVersion。永久删除须确认且已回收。改源码用 html_page_write。',
+      inputSchema: toolInput(
+        writeSchema,
+        writeSchema.pick({ title: true, folderId: true, projectId: true, pinned: true }).extend({
+          ...entryTarget,
+          action: actionNames(entryOperations),
+        }),
+      ),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     operationTool(
