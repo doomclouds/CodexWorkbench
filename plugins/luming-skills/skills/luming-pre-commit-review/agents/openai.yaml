@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 提交前审查"
-  short_description: "审查待提交的改动，或补审历史提交中遗漏和审后改过的部分，分别给出两轮结论"
-  default_prompt: "请用 $luming-pre-commit-review 审查这批改动。先查架构与 Lint，再查代码，分别给出两轮结论，按影响列出发现的问题。补审时请写清哪些结论可以沿用，哪些改动是这次补审的。"
+  short_description: "按版本补齐漏审，分别验证能否收拢职责、减少规则和删减实现"
+  default_prompt: "请用 $luming-pre-commit-review 审查这批改动。先挑战架构与 Lint，再尝试用一半实现保留功能。分别给出两轮的证据和结论，补审时标明覆盖的版本和遗漏。"
 policy:
   allow_implicit_invocation: true
