@@ -260,7 +260,7 @@ export function gestureFrame(
 ): CanvasFrame {
   const { action, start, viewport } = session;
   if (action.kind === 'pan') {
-    return { viewport: panViewport(viewport, offset(start, screen)) };
+    return { viewport: panViewport(viewport, offset(start, screen)), panning: true };
   }
   if (action.kind === 'ink') {
     return inkFrame(action, viewport);

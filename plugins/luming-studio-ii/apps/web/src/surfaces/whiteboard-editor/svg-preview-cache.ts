@@ -18,6 +18,7 @@ const maximumPixels = 16 * 1024 * 1024;
 const maximumEntries = 768;
 const maximumPageSize = 96;
 const decoders = 5;
+const previewBatchSize = 32;
 
 export function previewKey({ objectId, payloadVersion, edge }: SvgPreviewTarget) {
   return objectId + '/' + payloadVersion.toString() + '/' + String(edge);
@@ -199,9 +200,27 @@ export function createSvgPreviewCache(boardId: string, load: Load, prepare: Prep
 
       await decodePng(target, png, signal);
     }
-    for (let offset = 0; offset < prefix.length && !signal.aborted; offset += decoders) {
-      await Promise.all(prefix.slice(offset, offset + decoders).map(processTarget));
+    const remaining = prefix.values();
+    let resolved = 0;
+    async function decodeAvailable() {
+      for (const target of remaining) {
+        if (signal.aborted) {
+          return;
+        }
+
+        await processTarget(target);
+        const key = previewKey(target);
+        if (!signal.aborted && required.has(key) && entries.has(key)) {
+          resolved += 1;
+          if (resolved === previewBatchSize) {
+            resolved = 0;
+            publish();
+          }
+        }
+      }
     }
+
+    await Promise.all(Array.from({ length: Math.min(decoders, prefix.length) }, decodeAvailable));
     if (!signal.aborted) {
       publish();
     }

@@ -31,11 +31,13 @@ function previewFixture(
   {
     enabled = true,
     hit = true,
+    missingFirst = 0,
     width = object.geometry.width,
     objects = [object],
     squarePreviews = false,
     missedEdge = 0,
     devicePixelRatio = 1,
+    beforeDecode = undefined as (() => Promise<void>) | undefined,
   } = {},
   refresh?: {
     room: BoardRoomSession;
@@ -87,6 +89,7 @@ function previewFixture(
         processedCount: targets.length,
         previews: hit
           ? targets
+              .slice(missingFirst)
               .filter(({ edge, payloadVersion }) => {
                 const replaceFromSource = payloadVersion > 0n && refresh?.source;
                 return edge !== missedEdge && !replaceFromSource;
@@ -112,6 +115,10 @@ function previewFixture(
     devicePixelRatio,
     room: refresh?.room,
     async prepareSvgPreview(bytes) {
+      if (beforeDecode) {
+        await beforeDecode();
+      }
+
       const size = squarePreviews ? bytes[0]! * 128 : 256;
       const overview = squarePreviews ? 'blob:preview-' + String(size) : 'blob:preview';
       const url = bytes === revisedPng ? 'blob:revised-preview' : overview;
@@ -128,6 +135,76 @@ function previewFixture(
 
   return { app, released, payloadReads, previewReads };
 }
+
+test('fills a free preview decoder without waiting for a slower image', async () => {
+  const gates: (() => void)[] = [];
+  const objects = Array.from({ length: 7 }, (_, index) => ({
+    ...object,
+    id: 'item-' + String(index),
+  }));
+  const { app, released, previewReads } = previewFixture({
+    objects,
+    beforeDecode: () =>
+      new Promise<void>((resolve) => {
+        gates.push(resolve);
+      }),
+  });
+
+  try {
+    await app.open(boardId);
+    expect(gates).toHaveLength(5);
+    await app.update(() => gates[2]!());
+    expect(gates).toHaveLength(6);
+    await app.update(() => gates[5]!());
+    expect(gates).toHaveLength(7);
+    await app.update(() => gates.forEach((resume) => resume()));
+    expect(previewReads).toHaveLength(1);
+    expect(app.host.querySelectorAll('[data-svg-preview-edge="256"] img')).toHaveLength(7);
+  } finally {
+    app.dispose();
+  }
+  expect(released).toHaveLength(7);
+});
+
+test.each([0, 5])(
+  'displays a partial preview page with %i misses and releases late images',
+  async (missingFirst) => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const objects = Array.from({ length: 37 }, (_, index) => ({
+      ...object,
+      id: 'preview-' + String(index),
+    }));
+    let started = 0;
+    const { app, released, previewReads, payloadReads } = previewFixture({
+      missingFirst,
+      objects,
+      beforeDecode: async () => {
+        started += 1;
+        if (started > 32 - missingFirst) {
+          await pending;
+        }
+      },
+    });
+
+    try {
+      await app.open(boardId);
+      await expect.poll(() => started).toBe(37 - missingFirst);
+      expect(previewReads).toHaveLength(1);
+      expect(app.host.querySelectorAll('[data-svg-preview-edge="256"] img')).toHaveLength(
+        32 - missingFirst,
+      );
+      expect(payloadReads.flatMap((request) => request.ids)).toHaveLength(missingFirst);
+      expect(released).toHaveLength(0);
+    } finally {
+      app.dispose();
+      finish();
+    }
+    await expect.poll(() => released).toHaveLength(37 - missingFirst);
+  },
+);
 
 test('opens the whiteboard with a versioned overview PNG and releases it on close', async () => {
   const { app, released, payloadReads, previewReads } = previewFixture();

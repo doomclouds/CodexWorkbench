@@ -340,6 +340,30 @@ describe('Canvas legacy native content parity', () => {
     expect(wheel(video)).toBe(true);
   });
 
+  it('holds offscreen layouts until the same document and todo come back into view', async () => {
+    render({ initialViewport: { x: 0, y: 0, zoom: 0.1 } });
+    const doc = element(fixture.host, '.studio-document-surface');
+    const todo = element(fixture.host, '[data-todo-id="todo"]');
+    expect(doc.dataset.documentLayout).toBe('outline');
+    expect(todo.dataset.todoHeadingLayout).toBe('outline');
+
+    render({
+      viewportRequest: { requestId: 'away', viewport: { x: -9000, y: 0, zoom: 2 } },
+    });
+    await flushFrame();
+    expect(doc.dataset.documentLayout).toBe('outline');
+    expect(todo.dataset.todoHeadingLayout).toBe('outline');
+
+    render({
+      viewportRequest: { requestId: 'back', viewport: { x: 0, y: 0, zoom: 1 } },
+    });
+    await flushFrame();
+    expect(element(fixture.host, '.studio-document-surface')).toBe(doc);
+    expect(element(fixture.host, '[data-todo-id="todo"]')).toBe(todo);
+    expect(doc.dataset.documentLayout).toBe('detail');
+    expect(todo.dataset.todoHeadingLayout).toBeUndefined();
+  });
+
   it('caps only visited offscreen bodies after shrinking a cached overview', async () => {
     const tableGeometry = { x: 0, y: 70, width: 12, height: 12, rotation: 0 };
     const table = { kind: 'table', label: '表格', version: 1 } as const;

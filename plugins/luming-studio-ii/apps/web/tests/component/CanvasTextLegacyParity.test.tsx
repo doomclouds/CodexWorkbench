@@ -2,8 +2,10 @@ import { expect, test, vi } from 'vitest';
 import { Canvas, type CanvasScene } from '../../src/ui/domain/canvas/index.js';
 import {
   connectorExtension,
+  noteExtension,
   sectionExtension,
   shapeExtension,
+  textExtension,
 } from '../../src/ui/domain/objects/text/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
@@ -35,6 +37,68 @@ const scene: CanvasScene = {
     },
   ],
 };
+
+test('zooming the canvas keeps mounted text and note content and still accepts new payloads', () => {
+  const fixture = createControlFixture();
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 720, 500));
+  const read = vi.fn((id: string) => ({ text: '原文' + id }));
+  const objects = (['text', 'note'] as const).map((kind, i) => ({
+    id: kind,
+    kind,
+    label: kind,
+    version: 1,
+    geometry: { x: 40, y: i * 100 + 40, width: 160, height: 80, rotation: 0 },
+  }));
+  const payloadById = new Map(
+    objects.map(({ id }) => [
+      id,
+      {
+        version: 1,
+        get value() {
+          return read(id);
+        },
+      },
+    ]),
+  );
+  const props = {
+    scene: { ...scene, objects },
+    viewId: 'text-zoom',
+    label: '缩放文字与便签',
+    selection: [],
+    tool: 'select' as const,
+    canEdit: false,
+    objectExtensions: [textExtension, noteExtension],
+    onSelectionChange: vi.fn(),
+    onEditIntent: vi.fn(),
+  };
+
+  try {
+    fixture.render(<Canvas {...props} payloadById={payloadById} />);
+    expect(fixture.host.textContent).toContain('原文text');
+    expect(fixture.host.textContent).toContain('原文note');
+    const world = fixture.host.querySelector<HTMLElement>('.studio-canvas__world');
+    read.mockClear();
+    for (const zoom of [0.125, 1.25, 0.5]) {
+      const viewportRequest = { requestId: String(zoom), viewport: { x: 0, y: 0, zoom } };
+      fixture.render(
+        <Canvas {...props} payloadById={payloadById} viewportRequest={viewportRequest} />,
+      );
+      expect(world?.style.transform).toContain('scale(' + zoom + ')');
+    }
+    expect(read).not.toHaveBeenCalled();
+    const updated = new Map(payloadById);
+    updated.set('text', { version: 2, value: { text: '已更新' } });
+    fixture.render(<Canvas {...props} payloadById={updated} />);
+    expect(fixture.host.textContent).toContain('已更新');
+    expect(fixture.host.textContent).toContain('原文note');
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    fixture.dispose();
+    bounds.mockRestore();
+  }
+});
 
 test('renders the persisted shape, section, and connector caption once through the Canvas extensions', () => {
   const fixture = createControlFixture();

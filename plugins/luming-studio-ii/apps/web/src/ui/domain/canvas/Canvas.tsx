@@ -144,11 +144,20 @@ function CanvasSession(props: CanvasProps) {
     pending,
     selected,
     painted,
+    offscreenZooms,
     visibleIds,
     translate,
     projectedMove,
     presentationIds,
-  } = useCanvasModel(props, modelFrame, size, focusedId ?? retainedId, retainedIds, registry);
+  } = useCanvasModel(
+    props,
+    modelFrame,
+    size,
+    focusedId ?? retainedId,
+    retainedIds,
+    registry,
+    detailZoom,
+  );
   const visibleInMode = useMemo(
     () => (focusedId ? [focusedId] : visibleIds),
     [focusedId, visibleIds],
@@ -494,6 +503,7 @@ function CanvasSession(props: CanvasProps) {
         >
           <CanvasObjects
             objects={layer}
+            offscreenZooms={offscreenZooms}
             store={objectStore}
             contentById={props.contentById}
             drafts={drafts}

@@ -20,6 +20,7 @@ type CanvasRoot = RefObject<HTMLDivElement | null>;
 export interface CanvasFrame {
   viewport: CanvasViewport;
   continuousZoom?: boolean;
+  panning?: boolean;
   localMove?: CanvasMoveIntent;
   gesturePointer?: CanvasPoint;
   preview?: Extract<CanvasEditIntent, { changes: readonly unknown[] }>;
@@ -60,6 +61,16 @@ function sameBareViewport(previous: CanvasFrame, next: CanvasFrame) {
   const bare = Object.keys(previous).length === 1 && Object.keys(next).length === 1;
 
   return bare && previous.viewport === next.viewport;
+}
+
+function continueZoomDuringPan(next: CanvasFrame, previous: CanvasViewport) {
+  const { viewport } = next;
+  if (!next.panning || viewport.zoom !== previous.zoom) {
+    return next;
+  }
+
+  const stationary = viewport.x === previous.x && viewport.y === previous.y;
+  return { ...next, continuousZoom: true, viewport: stationary ? previous : viewport };
 }
 
 export function useCanvasFrame(
@@ -217,9 +228,13 @@ export function useCanvasFrame(
       }
     }
 
-    const frame = current.current;
+    const frame = zoomActive.current
+      ? continueZoomDuringPan(current.current, committed.current.viewport)
+      : current.current;
+
+    const trackZoom = onZoomActivity || !immediateStaticZoom;
     if (
-      onZoomActivity &&
+      trackZoom &&
       (!frame.continuousZoom || frame.viewport.zoom !== committed.current.viewport.zoom)
     ) {
       reportZoomActivity(Boolean(frame.continuousZoom));

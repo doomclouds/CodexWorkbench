@@ -44,6 +44,72 @@ async function replaceText(value: string) {
 }
 
 describe('registered canvas text objects', () => {
+  it('checks the shape box before accessing its payload and only needs the passive font size', () => {
+    const { geometry, object } = textViewProps();
+    const readText = vi.fn(() => '形状标签');
+    const readBody = vi.fn(() => ({
+      fontSize: 20,
+      get text() {
+        return readText();
+      },
+    }));
+    const visible = (zoom: number, version = 2) =>
+      shapeExtension.isPassiveContentVisible!({
+        object: { ...object, kind: 'shape' },
+        geometry,
+        payload: {
+          version,
+          get value() {
+            return readBody();
+          },
+        },
+        zoom,
+      });
+
+    expect(visible(0.125)).toBe(false);
+    expect(readBody).not.toHaveBeenCalled();
+    expect(visible(0.39)).toBe(false);
+    expect(visible(0.4)).toBe(true);
+    expect(visible(0.4, -1)).toBe(false);
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft, focus and caret when zooming an active text editor', async () => {
+    const props = textViewProps();
+    await act(async () => root.render(<CanvasText {...props} />));
+    await replaceText('缩放中的草稿');
+    const active = editor();
+    active.focus();
+    const selection = window.getSelection()!;
+    selection.collapse(active.firstChild!, 2);
+    const anchor = selection.anchorNode;
+    await act(async () => root.render(<CanvasText {...props} zoom={0.25} />));
+    expect(editor()).toBe(active);
+    expect(document.activeElement).toBe(active);
+    expect(active.textContent).toContain('缩放中的草稿');
+    expect(selection.anchorNode).toBe(anchor);
+    expect(selection.anchorOffset).toBe(2);
+    expect(props.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps placement feedback at the current scale before text has an id', async () => {
+    const props = textViewProps();
+    const placement = {
+      ...props,
+      id: undefined,
+      payload: undefined,
+      object: { ...props.object, label: '文本' },
+    };
+    const marker = () => host.querySelector<HTMLElement>('.studio-ui-canvas-text-placement');
+    await act(async () => root.render(<CanvasText {...placement} zoom={0.125} />));
+    expect(marker()?.style.height).toBe('16px');
+    await act(async () => root.render(<CanvasText {...placement} zoom={0.25} />));
+    expect(marker()?.style.height).toBe('8px');
+    await act(async () => root.render(<CanvasText {...placement} zoom={0.5} />));
+    expect(marker()).toBeNull();
+    expect(host.textContent).toBe('文本');
+  });
+
   it('mounts shape caption content when legible and keeps an active editor through zoom changes', async () => {
     const props = textViewProps();
     const object = { ...props.object, kind: 'shape' as const };

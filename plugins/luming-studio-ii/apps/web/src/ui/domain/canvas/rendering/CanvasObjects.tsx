@@ -40,6 +40,7 @@ interface CanvasObjectsProps {
   onObjectRetentionChange?: (id: string, retain: boolean) => void;
   onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   objects: readonly ProjectedCanvasObject[];
+  offscreenZooms?: ReadonlyMap<string, number>;
   store: CanvasObjectStore;
   registry: CanvasObjectRegistry;
   selection: readonly string[];
@@ -117,6 +118,10 @@ const RasterHitTargets = memo(
 
       return <RasterHitTarget key={id} entry={entry} locked={Boolean(locked || isLocked?.(id))} />;
     }),
+  (before, after) =>
+    before.isLocked === after.isLocked &&
+    before.entries.length === after.entries.length &&
+    before.entries.every((entry, index) => entry === after.entries[index]),
 );
 
 interface CanvasObjectStyle extends CSSProperties {
@@ -259,7 +264,7 @@ function hoverTitle(
   return available && hasTitle ? label : undefined;
 }
 
-const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
+const CanvasObjectView = memo((props: CanvasRenderedObjectProps & { concealed?: boolean }) => {
   const {
     id,
     object,
@@ -292,7 +297,8 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
     focusedReading,
   });
   const bodySelected = [singleSelected, focusedReading, props.expanded, revealing].some(Boolean);
-  const showBody = showObjectBody(props, bodySelected);
+  const showBody =
+    props.concealed === undefined ? showObjectBody(props, bodySelected) : !props.concealed;
   const View = showBody ? extension?.View : undefined;
   const interactive = nativeBodyActive(props, bodySelected);
   const canMove = useEditPermission(canEdit);
@@ -385,19 +391,28 @@ const SubscribedCanvasObject = memo(
     );
     const { preview, payload, zoom: exactZoom } = useSyncExternalStore(subscribe, read, read);
 
+    const zoom = objectZoom(
+      props.frame,
+      props.extension,
+      props.hidden ? props.zoom : (exactZoom ?? props.zoom),
+    );
+    const view = {
+      ...props,
+      id,
+      payload,
+      zoom,
+      object: preview?.object ?? props.object,
+      geometry: preview?.geometry ?? props.geometry,
+      connectorRoute: preview ? preview.connectorRoute : props.connectorRoute,
+    };
+    const active = Boolean(props.singleSelected || props.focusedReading || props.expanded);
+    const concealed = !showObjectBody(view, active);
+
     return (
       <CanvasObjectView
-        {...props}
-        id={id}
-        payload={payload}
-        zoom={objectZoom(
-          props.frame,
-          props.extension,
-          props.hidden ? props.zoom : (exactZoom ?? props.zoom),
-        )}
-        object={preview?.object ?? props.object}
-        geometry={preview?.geometry ?? props.geometry}
-        connectorRoute={preview ? preview.connectorRoute : props.connectorRoute}
+        {...view}
+        concealed={concealed}
+        zoom={concealed && !props.frame?.usesZoom ? 1 : zoom}
       />
     );
   },
@@ -498,11 +513,12 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
 
   function objectPresentation(id: string) {
     const hidden = props.presentationIds?.has(id) === false;
+    const retainedZoom = selectedIds.has(id) || viewing ? undefined : props.offscreenZooms?.get(id);
 
     return {
       hidden,
       viewing: Boolean(viewing && !hidden),
-      zoom: hidden ? (props.backgroundZoom ?? zoom) : zoom,
+      zoom: hidden ? (props.backgroundZoom ?? zoom) : (retainedZoom ?? zoom),
     };
   }
 

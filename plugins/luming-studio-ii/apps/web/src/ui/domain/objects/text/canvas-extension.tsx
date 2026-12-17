@@ -1,6 +1,7 @@
 import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import {
   createContext,
+  memo,
   useContext,
   useEffectEvent,
   useLayoutEffect,
@@ -80,31 +81,39 @@ function textCommit(mode: SaveMode, base: TextSource, text: string, kind: TextKi
   return { mode, base, text, close, clearsText, adjacent: mode === 'adjacent' && !clearsText };
 }
 
+function hasTextFields(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function textSize(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
 function readTextBody(value: unknown, fallback: string): TextBody {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!hasTextFields(value)) {
     return { text: fallback };
   }
 
-  const { text, color, fontFamily, fontSize, align, bold, italic } = value as Record<
-    string,
-    unknown
-  >;
-  const validSize = typeof fontSize === 'number' && Number.isFinite(fontSize) && fontSize > 0;
+  const { text, color, fontFamily, fontSize, align, bold, italic } = value;
   const validAlignment = align === 'left' || align === 'center' || align === 'right';
 
   return {
     text: typeof text === 'string' ? text : fallback,
     color: typeof color === 'string' ? color : undefined,
     fontFamily: typeof fontFamily === 'string' ? fontFamily : undefined,
-    fontSize: validSize ? fontSize : undefined,
+    fontSize: textSize(fontSize),
     align: validAlignment ? align : undefined,
     bold: bold === true,
     italic: italic === true,
   };
 }
 
+function hasTextVersion(payload?: CanvasObjectPayload): payload is CanvasObjectPayload {
+  return !!payload && Number.isSafeInteger(payload.version) && payload.version >= 0;
+}
+
 function readTextSource(payload: CanvasObjectPayload | undefined, fallback: string) {
-  if (!payload || !Number.isSafeInteger(payload.version) || payload.version < 0) {
+  if (!hasTextVersion(payload)) {
     return undefined;
   }
 
@@ -253,13 +262,16 @@ function canvasLabelState(
     object,
     geometry,
     zoom,
+    payload,
     expanded,
     focusedReading,
-  }: Pick<CanvasObjectViewProps, 'object' | 'geometry' | 'zoom' | 'expanded' | 'focusedReading'>,
-  fontSize: number | undefined,
-  { editing, saving, failure }: { editing: boolean; saving?: SaveMode; failure?: SaveFailure },
+  }: Pick<
+    CanvasObjectViewProps,
+    'object' | 'geometry' | 'zoom' | 'payload' | 'expanded' | 'focusedReading'
+  >,
+  state?: { editing: boolean; saving?: SaveMode; failure?: SaveFailure; fontSize?: number },
 ) {
-  if (editing || saving !== undefined || failure !== undefined) {
+  if (state?.editing || state?.saving !== undefined || state?.failure !== undefined) {
     return 'active';
   }
   if (object.kind !== 'shape' || expanded || focusedReading) {
@@ -267,7 +279,16 @@ function canvasLabelState(
   }
 
   const boxFits = geometry.width * zoom >= 32 && geometry.height * zoom >= 12;
-  if (!boxFits || (fontSize ?? 16) * zoom < 8) {
+  if (!boxFits) {
+    return 'concealed';
+  }
+
+  let fontSize = state?.fontSize;
+  if (!state && hasTextVersion(payload)) {
+    const value = payload.value;
+    fontSize = hasTextFields(value) ? textSize(value.fontSize) : undefined;
+  }
+  if ((fontSize ?? 16) * zoom < 8) {
     return 'concealed';
   }
 }
@@ -561,7 +582,12 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
   }
 
   const finishing = saving !== undefined && saving !== 'autosave';
-  const captionState = canvasLabelState(props, body.fontSize, { editing, saving, failure });
+  const captionState = canvasLabelState(props, {
+    editing,
+    saving,
+    failure,
+    fontSize: body.fontSize,
+  });
 
   if (captionState === 'concealed') {
     return null;
@@ -603,6 +629,8 @@ const richLabelCapabilities: CanvasObjectExtension['capabilities'] = {
   inlineFormats: ['link', 'bullets'],
 };
 
+const MemoizedCanvasTextBody = memo(CanvasTextBody);
+
 function CanvasTextView(props: CanvasObjectViewProps) {
   const { id, object, geometry, zoom } = props;
   const newText = id === undefined && object.kind === 'text';
@@ -616,7 +644,8 @@ function CanvasTextView(props: CanvasObjectViewProps) {
     );
   }
 
-  return <CanvasTextBody {...props} />;
+  const scaledByCamera = id !== undefined && (object.kind === 'text' || object.kind === 'note');
+  return <MemoizedCanvasTextBody {...props} zoom={scaledByCamera ? 1 : zoom} />;
 }
 
 export const textExtension: CanvasObjectExtension = {
@@ -636,10 +665,7 @@ export const noteExtension: CanvasObjectExtension = {
 
 export const shapeExtension: CanvasObjectExtension = {
   kind: 'shape',
-  isPassiveContentVisible: (view) =>
-    canvasLabelState(view, readTextSource(view.payload, view.object.label)?.body.fontSize, {
-      editing: false,
-    }) !== 'concealed',
+  isPassiveContentVisible: (view) => canvasLabelState(view) !== 'concealed',
   capabilities: { ...richLabelCapabilities, rendersMultiSelection: false },
   placement: {
     kind: 'shape',

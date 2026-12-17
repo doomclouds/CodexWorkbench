@@ -31,6 +31,8 @@ import type { CanvasViewportSize } from './viewport/index.js';
 
 const viewOverscan = 128;
 const windowBucket = 64;
+const zoomOverscan = 80;
+const zoomBucket = 32;
 const visitedOffscreenBodyLimit = 256;
 const noObjectChanges: ReadonlyMap<string, CanvasObjectChange> = new Map();
 const visitedBodyKinds = new Set<CanvasObjectKind>(['document', 'todo', 'table', 'video']);
@@ -107,8 +109,9 @@ function useVisitedBodies(
   index: SceneIndex,
   registry: CanvasObjectRegistry,
   payloadById: CanvasProps['payloadById'],
+  detailZoom: number,
 ) {
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const [seen, setSeen] = useState<ReadonlyMap<string, number>>(() => new Map());
   const cached = useCallback(
     (id: string) => {
       const kind = index.get(id)?.kind;
@@ -118,14 +121,23 @@ function useVisitedBodies(
     },
     [index, registry, payloadById],
   );
-  const retained = useMemo(() => [...seen].filter(cached), [seen, cached]);
+  const retained = useMemo(() => [...seen].filter(([id]) => cached(id)), [seen, cached]);
   const entering = useMemo(
-    () => windowed.filter(({ object }) => !seen.has(object.id) && cached(object.id)),
-    [windowed, seen, cached],
+    () =>
+      windowed.filter(
+        ({ object }) =>
+          visitedBodyKinds.has(object.kind) &&
+          seen.get(object.id) !== detailZoom &&
+          cached(object.id),
+      ),
+    [windowed, seen, cached, detailZoom],
   );
 
   if (retained.length !== seen.size || entering.length) {
-    const next = new Set([...retained, ...entering.map(({ object }) => object.id)]);
+    const next = new Map(retained);
+    for (const { object } of entering) {
+      next.set(object.id, detailZoom);
+    }
     setSeen(next);
 
     return next;
@@ -134,9 +146,11 @@ function useVisitedBodies(
   return seen;
 }
 
-function useWindowBounds(viewport: CanvasViewport, size: CanvasViewportSize) {
-  const bounds = getViewportBounds(viewport, size, viewOverscan);
-  const step = windowBucket / 2 ** Math.floor(Math.log2(viewport.zoom));
+function useWindowBounds(viewport: CanvasViewport, size: CanvasViewportSize, zooming: boolean) {
+  const overscan = zooming ? zoomOverscan : viewOverscan;
+  const bucket = zooming ? zoomBucket : windowBucket;
+  const bounds = getViewportBounds(viewport, size, overscan);
+  const step = bucket / 2 ** Math.floor(Math.log2(viewport.zoom));
   const x = Math.floor(bounds.x / step) * step;
   const y = Math.floor(bounds.y / step) * step;
   const right = Math.ceil((bounds.x + bounds.width) / step) * step;
@@ -148,7 +162,8 @@ function useWindowBounds(viewport: CanvasViewport, size: CanvasViewportSize) {
   );
   const [mounted, setMounted] = useState(candidate);
   const bounded = mounted.width <= candidate.width * 2 && mounted.height <= candidate.height * 2;
-  if (bounded && rectContainsRect(mounted, getViewportBounds(viewport, size, windowBucket / 2))) {
+  const buffer = zooming ? zoomOverscan - zoomBucket : windowBucket / 2;
+  if (bounded && rectContainsRect(mounted, getViewportBounds(viewport, size, buffer))) {
     return mounted;
   }
 
@@ -263,6 +278,7 @@ export function useCanvasModel(
   retainedId: string | undefined,
   retainedIds: ReadonlySet<string>,
   registry: CanvasObjectRegistry,
+  detailZoom: number,
 ) {
   const index = useMemo(() => createSceneIndex(scene.objects, registry), [scene.objects, registry]);
   const pending = useMemo(
@@ -275,7 +291,11 @@ export function useCanvasModel(
     [index, pending, preview],
   );
   const viewport = frame.viewport;
-  const bounds = useWindowBounds(presentation?.returnViewport ?? viewport, size);
+  const bounds = useWindowBounds(
+    presentation?.returnViewport ?? viewport,
+    size,
+    Boolean(frame.continuousZoom && !presentation && scene.objects.length >= 256),
+  );
   const visibleBounds = useMemo(() => getViewportBounds(viewport, size), [viewport, size]);
   const moveFrame = !preview || preview.kind === 'move';
   const pendingMovesOnly = !pendingEdits?.some(({ kind }) => kind !== 'move');
@@ -323,7 +343,7 @@ export function useCanvasModel(
     [index, displayCandidates, foreground],
   );
   const displayWindow = useStableWindow(mounted);
-  const visitedBodies = useVisitedBodies(windowed, index, registry, payloadById);
+  const visitedBodies = useVisitedBodies(windowed, index, registry, payloadById, detailZoom);
   const visibleIds = useMemo(() => {
     if (!foreground && windowChanges.size === 0 && index.fullyWithin(visibleBounds)) {
       return index.objectIds;
@@ -343,9 +363,9 @@ export function useCanvasModel(
     () => projectObjects(index, changes, selection, projectedMove),
     [selection, index, changes, projectedMove],
   );
-  const painted = useMemo(() => {
+  const { painted, offscreenZooms } = useMemo(() => {
     if (!retainedId && retainedIds.size === 0 && visitedBodies.size === 0) {
-      return displayWindow;
+      return { painted: displayWindow };
     }
 
     const ids = new Set(retainedIds);
@@ -358,17 +378,18 @@ export function useCanvasModel(
       ids.delete(id);
     }
 
-    const offscreenVisits = [...visitedBodies].filter((id) => !windowIds.has(id) && !ids.has(id));
-    for (const id of offscreenVisits.slice(-visitedOffscreenBodyLimit)) {
+    const offscreenVisits = [...visitedBodies].filter(([id]) => !windowIds.has(id) && !ids.has(id));
+    const offscreenZooms = new Map(offscreenVisits.slice(-visitedOffscreenBodyLimit));
+    for (const id of offscreenZooms.keys()) {
       ids.add(id);
     }
 
     const additions = projectObjects(index, displayChanges, [...ids]);
     if (additions.length === 0) {
-      return displayWindow;
+      return { painted: displayWindow };
     }
 
-    return inLayerOrder(index, [...displayWindow, ...additions]);
+    return { painted: inLayerOrder(index, [...displayWindow, ...additions]), offscreenZooms };
   }, [displayWindow, retainedId, retainedIds, visitedBodies, index, displayChanges]);
 
   const translate =
@@ -381,6 +402,7 @@ export function useCanvasModel(
     pending,
     selected,
     painted,
+    offscreenZooms,
     visibleIds,
     translate,
     projectedMove: translate ? undefined : projectedMove,

@@ -225,6 +225,45 @@ describe('Canvas', () => {
     }
   });
 
+  it('finishes zoom detail once after an immediate pan, including release at the last point', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activity = vi.fn<(active: boolean) => void>();
+      const { root, onViewportChange } = renderCanvas({ tool: 'pan', onZoomActivity: activity });
+      act(() => {
+        wheel(root, { ctrlKey: true, deltaY: -90, clientX: 220, clientY: 130 });
+      });
+      await flushFrame();
+      const zoomed = onViewportChange.mock.lastCall![0];
+      expect(zoomed.zoom).toBeGreaterThan(1);
+      expect(activity.mock.calls).toEqual([[true]]);
+      const start = { x: 180, y: 140 };
+      const end = { x: 220, y: 170 };
+      act(() => {
+        vi.advanceTimersByTime(60);
+        pointer(root, 'pointerdown', start);
+        pointer(root, 'pointermove', end);
+      });
+      await flushFrame();
+      act(() => {
+        pointer(root, 'pointerup', end);
+        vi.advanceTimersByTime(60);
+      });
+      expect(activity.mock.calls).toEqual([[true]]);
+      const panned = onViewportChange.mock.lastCall![0];
+      expect(panned.x - zoomed.x).toBeCloseTo(40);
+      expect(panned.y - zoomed.y).toBeCloseTo(30);
+      expect(panned.zoom).toBe(zoomed.zoom);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(activity.mock.calls).toEqual([[true], [false]]);
+      expect(onViewportChange.mock.lastCall![0]).toEqual(panned);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('updates static preview visibility and hit testing during a retained zoom window', async () => {
     const visual: CanvasViewport[] = [];
     const visible: (readonly string[])[] = [];

@@ -664,7 +664,7 @@ export function useCanvasInput({
 
   function complete(session: CapturedPointerSession, next: CanvasFrame) {
     end(session);
-    update({ viewport: next.viewport }, 'now');
+    update(next.panning ? next : { viewport: next.viewport }, 'now');
     if (session.action.kind === 'marquee' && next.marquee) {
       const objects = queryScene(index, next.marquee, pending);
       onSelectionChange(marqueeSelection(objects, next.marquee, session.action.selection));
