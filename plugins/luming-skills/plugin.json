@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-skills",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "二十二项 Luming 技能，用于讲解专业术语、整理需求和协作习惯，同步全局约定，编写和执行任务提示词，撰写中文文稿与技能说明，讲解代码，比较方案，绘制界面原型，设计模块职责和接口，审查待提交的改动或补审历史提交，分析变更影响，优化运行性能，核验性能数据，设计工程护栏、防止同类错误再犯，以及用实测证据交付验收报告。",
   "author": {
     "name": "doomclouds"

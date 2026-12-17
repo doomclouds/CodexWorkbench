@@ -1,0 +1,4 @@
+interface:
+  display_name: "Luming · 许愿编程"
+  short_description: "从真实操作定位性能瓶颈，逐项优化并实测用户和协作者少等了多久"
+  default_prompt: "请用 $luming-vibe-coding-performance 优化当前项目，以提速 1000 倍为挑战目标，找出重复工作，逐项验证改动，分别报告核心计算、服务端和用户实际操作的耗时及代价。"
