@@ -14,16 +14,24 @@ interface MoveScope {
   requiredObjects(objects: readonly BoardObject[]): readonly BoardObject[];
 }
 
-function ancestorsLocked(object: BoardObject, getObject: (id: string) => BoardObject | undefined) {
+function ancestorsLocked(
+  object: BoardObject,
+  getObject: (id: string) => BoardObject | undefined,
+  unlocked: Set<string>,
+) {
   const visited = new Set<string>();
   let current: BoardObject | undefined = object;
-  while (current && !visited.has(current.objectId)) {
+  while (current && !visited.has(current.objectId) && !unlocked.has(current.objectId)) {
     if (current.locked) {
       return true;
     }
 
     visited.add(current.objectId);
     current = current.parentId === undefined ? undefined : getObject(current.parentId);
+  }
+
+  for (const id of visited) {
+    unlocked.add(id);
   }
 
   return false;
@@ -38,6 +46,7 @@ export function createMoveScope(
   const cachedObjects = new Map<string, BoardObject | undefined>(ids.map((id) => [id, undefined]));
   remember(writer.getObjects(boardId, ids));
   const visitedGroups = new Set<string>();
+  const unlocked = new Set<string>();
   let scene: readonly BoardObject[] | undefined;
 
   function remember(objects: readonly BoardObject[]) {
@@ -70,23 +79,26 @@ export function createMoveScope(
       : undefined;
   }
 
-  function sectionMembers(object: BoardObject) {
-    if (object.kind !== 'section') {
-      return [];
-    }
-
-    scene ??= remember(writer.listObjects(boardId));
-
-    return scene.filter((member) => sectionContains(object.geometry, member.geometry));
-  }
-
   function requiredObjects(initial: readonly BoardObject[]) {
     const pending = byObjectId(initial);
+    let remaining: Map<string, BoardObject> | undefined;
+
     function include(candidates: readonly BoardObject[], next: BoardObject[]) {
       for (const candidate of candidates) {
         if (!pending.has(candidate.objectId) && !isLocked(candidate)) {
           pending.set(candidate.objectId, candidate);
+          remaining?.delete(candidate.objectId);
           next.push(candidate);
+        }
+      }
+    }
+
+    function includeSection(section: BoardObject, next: BoardObject[]) {
+      scene ??= remember(writer.listObjects(boardId));
+      remaining ??= byObjectId(scene.filter((member) => !pending.has(member.objectId)));
+      for (const member of remaining.values()) {
+        if (sectionContains(section.geometry, member.geometry)) {
+          include([member], next);
         }
       }
     }
@@ -106,7 +118,9 @@ export function createMoveScope(
           include(groups.get(groupId) ?? [], next);
           groups.delete(groupId);
         }
-        include(sectionMembers(object), next);
+        if (object.kind === 'section') {
+          includeSection(object, next);
+        }
       }
       batch = next;
     }
@@ -115,7 +129,7 @@ export function createMoveScope(
   }
 
   function isLocked(object: BoardObject) {
-    return ancestorsLocked(object, getObject);
+    return ancestorsLocked(object, getObject, unlocked);
   }
 
   return {

@@ -21464,15 +21464,18 @@ async function renderExportPng(source2, render2, assertAccess) {
 }
 
 // src/modules/whiteboard/application/move-scope.ts
-function ancestorsLocked(object4, getObject2) {
+function ancestorsLocked(object4, getObject2, unlocked) {
   const visited = /* @__PURE__ */ new Set();
   let current = object4;
-  while (current && !visited.has(current.objectId)) {
+  while (current && !visited.has(current.objectId) && !unlocked.has(current.objectId)) {
     if (current.locked) {
       return true;
     }
     visited.add(current.objectId);
     current = current.parentId === void 0 ? void 0 : getObject2(current.parentId);
+  }
+  for (const id of visited) {
+    unlocked.add(id);
   }
   return false;
 }
@@ -21481,6 +21484,7 @@ function createMoveScope(writer2, boardId, targets2) {
   const cachedObjects = new Map(ids.map((id) => [id, void 0]));
   remember(writer2.getObjects(boardId, ids));
   const visitedGroups = /* @__PURE__ */ new Set();
+  const unlocked = /* @__PURE__ */ new Set();
   let scene;
   function remember(objects) {
     for (const object4 of objects) {
@@ -21504,20 +21508,24 @@ function createMoveScope(writer2, boardId, targets2) {
     }
     return groups.length ? byRelationId(remember(writer2.listGroupObjects(boardId, groups)), "groupId") : void 0;
   }
-  function sectionMembers(object4) {
-    if (object4.kind !== "section") {
-      return [];
-    }
-    scene ??= remember(writer2.listObjects(boardId));
-    return scene.filter((member) => sectionContains(object4.geometry, member.geometry));
-  }
   function requiredObjects(initial) {
     const pending2 = byObjectId(initial);
+    let remaining;
     function include(candidates2, next) {
       for (const candidate of candidates2) {
         if (!pending2.has(candidate.objectId) && !isLocked(candidate)) {
           pending2.set(candidate.objectId, candidate);
+          remaining?.delete(candidate.objectId);
           next.push(candidate);
+        }
+      }
+    }
+    function includeSection(section, next) {
+      scene ??= remember(writer2.listObjects(boardId));
+      remaining ??= byObjectId(scene.filter((member) => !pending2.has(member.objectId)));
+      for (const member of remaining.values()) {
+        if (sectionContains(section.geometry, member.geometry)) {
+          include([member], next);
         }
       }
     }
@@ -21536,14 +21544,16 @@ function createMoveScope(writer2, boardId, targets2) {
           include(groups.get(groupId) ?? [], next);
           groups.delete(groupId);
         }
-        include(sectionMembers(object4), next);
+        if (object4.kind === "section") {
+          includeSection(object4, next);
+        }
       }
       batch = next;
     }
     return [...pending2.values()].filter(canTranslate);
   }
   function isLocked(object4) {
-    return ancestorsLocked(object4, getObject2);
+    return ancestorsLocked(object4, getObject2, unlocked);
   }
   return {
     targets: new Map(ids.map((id) => [id, getObject2(id)])),

@@ -345,6 +345,32 @@ describe('Move objects', () => {
     expect(repository.geometryWrites).toEqual([['section', 'inside']]);
   });
 
+  it('expands overlapping sections in order and checks inherited locks again on the next move', () => {
+    const left = object('left', {
+      kind: 'section',
+      geometry: { x: 0, y: 0, width: 60, height: 60, rotation: 0 },
+    });
+    const right = object('right', { kind: 'section', geometry: { ...left.geometry, x: 30 } });
+    const shared = object('shared', { geometry: { ...object('shared').geometry, x: 35 } });
+    const extra = object('extra', { geometry: { ...shared.geometry, x: 70 } });
+    const child = object('child', { parentId: left.objectId });
+    const repository = new TestWhiteboardRepository([left, right, extra, shared, child]);
+    const board = createWhiteboardApplication(repository);
+
+    expect(board.moveObjects(editor, move('left', 'right')).outcome).toMatchObject({
+      kind: 'conflict',
+      reason: 'targetsChanged',
+      currentObjects: [left, right, child, shared, extra],
+    });
+    expect(repository.sceneReads).toBe(1);
+    repository.objects.set(left.objectId, { ...left, locked: true });
+    expect(board.moveObjects(editor, move('child')).outcome).toMatchObject({
+      kind: 'rejected',
+      reason: 'geometryLocked',
+    });
+    expect(repository.geometryWrites).toEqual([]);
+  });
+
   it('translates only free connector points and absolute bends', () => {
     const connection = object('connector', {
       kind: 'connector',
