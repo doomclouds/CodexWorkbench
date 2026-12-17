@@ -1,4 +1,6 @@
 declare module '@fortune-sheet/formula-parser' {
+  export function columnLabelToIndex(label: string): number;
+
   export interface CellAddress {
     readonly row: { readonly index: number };
     readonly column: { readonly index: number };

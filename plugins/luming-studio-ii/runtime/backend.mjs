@@ -4937,9 +4937,9 @@ var require_criteria_eval = __commonJS({
             break;
         }
       }
-      return evaluate2(values, operator);
+      return evaluate(values, operator);
     }
-    function evaluate2(values, operator) {
+    function evaluate(values, operator) {
       var result = false;
       switch (operator) {
         case ">":
@@ -7755,12 +7755,12 @@ var require_math_trig = __commonJS({
       });
       return result;
     };
-    exports.SUMIF = function(range2, criteria, sumRange) {
+    exports.SUMIF = function(range2, criteria, sumRange2) {
       range2 = utils.flatten(range2);
-      if (sumRange) {
-        sumRange = utils.flatten(sumRange);
+      if (sumRange2) {
+        sumRange2 = utils.flatten(sumRange2);
       } else {
-        sumRange = range2;
+        sumRange2 = range2;
       }
       if (range2 instanceof Error) {
         return range2;
@@ -7773,7 +7773,7 @@ var require_math_trig = __commonJS({
       var tokenizedCriteria = isWildcard ? null : evalExpression.parse(criteria + "");
       for (var i3 = 0; i3 < range2.length; i3++) {
         var value = range2[i3];
-        var sumValue = sumRange[i3];
+        var sumValue = sumRange2[i3];
         if (isWildcard) {
           result += value;
         } else {
@@ -13068,7 +13068,7 @@ var require_cell = __commonJS({
       value: true
     });
     exports.columnIndexToLabel = columnIndexToLabel;
-    exports.columnLabelToIndex = columnLabelToIndex;
+    exports.columnLabelToIndex = columnLabelToIndex2;
     exports.extractLabel = extractLabel;
     exports.rowIndexToLabel = rowIndexToLabel;
     exports.rowLabelToIndex = rowLabelToIndex;
@@ -13139,7 +13139,7 @@ var require_cell = __commonJS({
     }
     var COLUMN_LABEL_BASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     var COLUMN_LABEL_BASE_LENGTH = COLUMN_LABEL_BASE.length;
-    function columnLabelToIndex(label2) {
+    function columnLabelToIndex2(label2) {
       var result = 0;
       if (typeof label2 === "string") {
         label2 = label2.toUpperCase();
@@ -13174,7 +13174,7 @@ var require_cell = __commonJS({
         label: row,
         isAbsolute: rowAbs === "$"
       }, {
-        index: columnLabelToIndex(column),
+        index: columnLabelToIndex2(column),
         label: column,
         isAbsolute: columnAbs === "$"
       }, sheetName];
@@ -29859,7 +29859,7 @@ function collectCalculations(sheets) {
     sheet.rows.forEach((row, r) => {
       row.values.forEach((cell3, c) => {
         if (cell3 && typeof cell3 === "object") {
-          const calculation = { sheet, cell: cell3, dependents: [], waiting: 0 };
+          const calculation = { sheet, column: c, cell: cell3, dependents: [], waiting: 0 };
           cells.set((r + 1) * maxWorkbookColumns + c, calculation);
           pending2.push(calculation);
         }
@@ -29877,24 +29877,60 @@ function rangeBounds(start, end2, filled, limit) {
   }
   return { start, end: end2 };
 }
-var directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/iu;
+var directRangeSum = /^=[Ss][Uu][Mm]\(\$?([A-Za-z]{1,2})\$?([1-9]\d{0,4}):\$?([A-Za-z]{1,2})\$?([1-9]\d{0,4})\)$/u;
+function sumRange(calculation) {
+  const match = directRangeSum.exec(calculation.cell.formula);
+  if (!match) {
+    return;
+  }
+  const a = (0, import_formula_parser.columnLabelToIndex)(match[1]);
+  const b = (0, import_formula_parser.columnLabelToIndex)(match[3]);
+  const r = Number(match[2]) - 1;
+  const s = Number(match[4]) - 1;
+  if (Math.max(a, b) >= maxWorkbookColumns || Math.max(r, s) > maxWorkbookRows) {
+    return;
+  }
+  return {
+    calculation,
+    firstRow: Math.min(r, s),
+    lastRow: Math.max(r, s),
+    firstColumn: Math.min(a, b),
+    lastColumn: Math.max(a, b)
+  };
+}
 function completedPrefix(previous, next) {
   if (!previous || previous.calculation.sheet !== next.calculation.sheet) {
     return;
   }
   const value = previous.calculation.value;
-  const sameColumns = previous.first.column.index === next.first.column.index && previous.last.column.index === next.last.column.index;
-  const extendsRows = previous.first.row.index === next.first.row.index && previous.last.row.index <= next.last.row.index;
+  const sameColumns = previous.firstColumn === next.firstColumn && previous.lastColumn === next.lastColumn;
+  const extendsRows = previous.firstRow === next.firstRow && previous.lastRow <= next.lastRow;
   if (sameColumns && extendsRows && typeof value === "number") {
-    return { value, nextRow: previous.last.row.index + 1 };
+    return { value, nextRow: previous.lastRow + 1 };
   }
 }
-function evaluate(parser2, item, lastSum) {
-  const previous = lastSum?.calculation;
-  if (previous?.sheet === item.sheet && previous.cell.formula === item.cell.formula && typeof previous.value === "number") {
-    return { error: null, result: previous.value };
+function sumNumericRows(range2, prefix) {
+  const rows3 = range2.calculation.sheet.rows;
+  let total = prefix?.value ?? 0;
+  const start = prefix?.nextRow ?? range2.firstRow;
+  if (start === 0) {
+    return;
   }
-  return parser2.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+  const last = Math.min(range2.lastRow, rows3.length);
+  for (let r = start; r <= last; r += 1) {
+    const values = rows3[r - 1].values;
+    let subtotal = 0;
+    for (let c = range2.firstColumn; c <= range2.lastColumn; c += 1) {
+      const value = values[c];
+      if (typeof value === "number") {
+        subtotal += value;
+      } else if (value != null) {
+        return;
+      }
+    }
+    total += subtotal;
+  }
+  return total;
 }
 function readRange(sheet, first, last, read, prefix) {
   const rows3 = rangeBounds(
@@ -29927,7 +29963,9 @@ function recalculateWorkbook(sheets) {
   const names = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const parser2 = new import_formula_parser.Parser();
   let current = pending2[0];
+  const columnSums = [];
   let previousSum;
+  let prefix;
   const required2 = /* @__PURE__ */ new Set();
   function reference2(address) {
     const sheet = address.sheetName ? names.get(address.sheetName.toLowerCase()) : current.sheet;
@@ -29964,19 +30002,30 @@ function recalculateWorkbook(sheets) {
   });
   parser2.on("callRangeValue", (first, last, _options, supply) => {
     const sheet = reference2(first);
-    if (!directRangeSum.test(current.cell.formula)) {
-      supply(readRange(sheet, first, last, read));
-      return;
-    }
-    const next = { calculation: current, first, last };
-    const prefix = completedPrefix(previousSum, next);
-    previousSum = next;
     supply(readRange(sheet, first, last, read, prefix));
   });
+  function evaluate(item) {
+    prefix = void 0;
+    const previous = columnSums[item.column]?.calculation;
+    if (previous?.sheet === item.sheet && previous.cell.formula === item.cell.formula && typeof previous.value === "number") {
+      return { error: null, result: previous.value };
+    }
+    const range2 = sumRange(item);
+    if (range2) {
+      prefix = completedPrefix(columnSums[item.column], range2) ?? completedPrefix(previousSum, range2);
+      columnSums[item.column] = range2;
+      previousSum = range2;
+      const value = sumNumericRows(range2, prefix);
+      if (value !== void 0) {
+        return { error: null, result: value };
+      }
+    }
+    return parser2.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+  }
   for (const item of pending2) {
     current = item;
     required2.clear();
-    const parsed2 = evaluate(parser2, item, previousSum);
+    const parsed2 = evaluate(item);
     if (required2.size) {
       item.waiting = required2.size;
       required2.forEach((dependency) => dependency.dependents.push(item));
@@ -38159,7 +38208,8 @@ function writePublication(connection, command, archive, publication) {
   }
 }
 var rangedMedia = [...webMediaTypes].filter((type) => type !== "image/svg+xml");
-var windowBytes = 384 * 1024;
+var initialWindowBytes = 384 * 1024;
+var maximumWindowBytes = 4 * initialWindowBytes;
 var readAssetRange = `
   SELECT mime_type, length(bytes) AS total_bytes,
     CASE WHEN mime_type IN (${rangedMedia.map(() => "?").join(",")}) AND length(bytes) > ?
@@ -38167,6 +38217,10 @@ var readAssetRange = `
   FROM board_archive_assets WHERE board_id = ? AND asset_id = ?
 `;
 var lastWindow = /* @__PURE__ */ new WeakMap();
+function assetWindowBytes({ start, expectedRevision }) {
+  const continuing = expectedRevision !== void 0 && start > 0 && start % initialWindowBytes === 0;
+  return continuing ? maximumWindowBytes : initialWindowBytes;
+}
 function assetSnapshot(connection, actorId2, boardId, assetId, allowTrashedOwner) {
   const query = connection.prepare(`
     SELECT revision, total_changes() || ':' || data_version AS stamp
@@ -38186,7 +38240,7 @@ function readWindow(connection, window, range2) {
   if (offset2 < 0 || length <= 0 || offset2 + length > window.bytes.byteLength) {
     return;
   }
-  if (offset2 + length < window.bytes.byteLength && window.bytes.buffer.byteLength <= windowBytes) {
+  if (offset2 + length < window.bytes.byteLength && window.bytes.buffer.byteLength <= maximumWindowBytes) {
     lastWindow.set(connection, window);
   } else {
     lastWindow.delete(connection);
@@ -38219,7 +38273,14 @@ function readStoredAsset(connection, boardId, assetId, range2, key) {
     }
   }
   lastWindow.delete(connection);
-  const row = range2 ? connection.prepare(readAssetRange).get(...rangedMedia, range2.start, range2.start + 1, windowBytes, boardId, assetId) : connection.prepare(
+  const row = range2 ? connection.prepare(readAssetRange).get(
+    ...rangedMedia,
+    range2.start,
+    range2.start + 1,
+    assetWindowBytes(range2),
+    boardId,
+    assetId
+  ) : connection.prepare(
     "SELECT mime_type, bytes FROM board_archive_assets WHERE board_id = ? AND asset_id = ?"
   ).get(boardId, assetId);
   if (!row) {
@@ -41535,11 +41596,14 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
 function isScalar(value) {
   return value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
 }
+function isStoredCell(cell3) {
+  return isScalar(cell3) || typeof cell3 === "object" && cell3 !== null && "formula" in cell3 && typeof cell3.formula === "string" && "value" in cell3 && isScalar(cell3.value) && Object.keys(cell3).length === 2;
+}
 var scalar2 = custom(isScalar);
-var plainRow = custom(
-  (values) => Array.isArray(values) && values.every(isScalar)
+var canonicalRow = custom(
+  (values) => Array.isArray(values) && values.every(isStoredCell)
 );
-var mixedRow = array(union([scalar2, object({ formula: string(), value: scalar2 })]));
+var normalizedRow = array(union([scalar2, object({ formula: string(), value: scalar2 })]));
 var chart = object({
   id: string(),
   title: string(),
@@ -41567,7 +41631,7 @@ var storedSheets = array(
     rows: array(
       object({
         rowId: string(),
-        values: union([plainRow, mixedRow])
+        values: union([canonicalRow, normalizedRow])
       })
     )
   })

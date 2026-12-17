@@ -179,7 +179,29 @@ test('validates stored formula results as well as plain row values on every revi
     value: { case: 'number', value: 0 },
   });
 
-  for (const invalid of [[], { formula: '=1-1', value: {} }, { value: false }]) {
+  replaceWorkbookRevision(server.databasePath, workbookId, {
+    formula: '=1=2',
+    value: false,
+    extra: 1,
+  });
+  const normalized = await callWhiteboard(
+    server.address,
+    owner,
+    methods.readWorkbookRange,
+    request,
+  );
+  expect(normalized.rows[0]?.values[0]).toMatchObject({
+    formula: '=1=2',
+    value: { case: 'boolean', value: false },
+  });
+
+  for (const invalid of [
+    [],
+    { formula: '=1-1', value: {} },
+    { value: false },
+    { formula: 1, value: 0 },
+    { formula: '=1', extra: 0 },
+  ]) {
     replaceWorkbookRevision(server.databasePath, workbookId, invalid);
     const response = await sendWhiteboardRequest(
       server.address,

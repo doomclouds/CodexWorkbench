@@ -163,6 +163,49 @@ test('invalidates a byte window when another connection replaces the same asset'
   expect((await readAsset(src, owner, 'bytes=10-19')).status).toBe(404);
 });
 
+test('rechecks guarded asset reads across consecutive windows and external replacement', async () => {
+  const boardId = await board(owner, 'range-continuation');
+  const { src, assetId } = await addAsset(boardId, 'range-continuation');
+  const page = 12 * 1024;
+  const length = 160 * page + 19;
+  replaceArchiveAssetBytes(server.databasePath, boardId, assetId, length);
+  const read = (index: number, actor = owner, revision = '0') =>
+    fetch(new URL(src, server.address), {
+      headers: {
+        [actorHeader]: actor,
+        'x-studio-asset-range': 'bytes=' + index * page + '-' + ((index + 1) * page - 1),
+        'x-studio-asset-revision': revision,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+
+  for (const index of [0, 31, 32, 33, 159, 160]) {
+    const response = await read(index);
+    const start = index * page;
+    const end = Math.min(length, start + page);
+    expect(response.status).toBe(206);
+    expect(response.headers.get('content-range')).toBe(
+      'bytes ' + start + '-' + (end - 1) + '/' + length,
+    );
+    expect((await response.arrayBuffer()).byteLength).toBe(end - start);
+  }
+  async function startContinuation() {
+    const response = await read(32);
+    expect(response.status).toBe(206);
+    expect((await response.arrayBuffer()).byteLength).toBe(page);
+  }
+
+  await startContinuation();
+  expect((await read(96, other)).status).toBe(403);
+  await startContinuation();
+  expect((await read(96, owner, '1')).status).toBe(412);
+  await startContinuation();
+  replaceArchiveAssetBytes(server.databasePath, boardId, assetId, 96 * page + 11);
+  const tail = await read(96);
+  expect(tail.status).toBe(206);
+  expect((await tail.arrayBuffer()).byteLength).toBe(11);
+});
+
 test('invalidates a byte window on same-connection delete and recreation with the same id', async () => {
   const boardId = await board(owner, 'range-recreated');
   const { src, assetId } = await addAsset(boardId, 'range-recreated');

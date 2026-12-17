@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import {
+  type WorkbookCell,
   WorkbookError,
   type WorkbookEntry,
   type WorkbookScalar,
@@ -22,11 +23,24 @@ function isScalar(value: unknown): value is WorkbookScalar {
   );
 }
 
+function isStoredCell(cell: unknown): cell is WorkbookCell {
+  return (
+    isScalar(cell) ||
+    (typeof cell === 'object' &&
+      cell !== null &&
+      'formula' in cell &&
+      typeof cell.formula === 'string' &&
+      'value' in cell &&
+      isScalar(cell.value) &&
+      Object.keys(cell).length === 2)
+  );
+}
+
 const scalar = z.custom<WorkbookScalar>(isScalar);
-const plainRow = z.custom<WorkbookScalar[]>(
-  (values) => Array.isArray(values) && values.every(isScalar),
+const canonicalRow = z.custom<WorkbookCell[]>(
+  (values) => Array.isArray(values) && values.every(isStoredCell),
 );
-const mixedRow = z.array(z.union([scalar, z.object({ formula: z.string(), value: scalar })]));
+const normalizedRow = z.array(z.union([scalar, z.object({ formula: z.string(), value: scalar })]));
 const chart = z.object({
   id: z.string(),
   title: z.string(),
@@ -55,7 +69,7 @@ const storedSheets = z.array(
     rows: z.array(
       z.object({
         rowId: z.string(),
-        values: z.union([plainRow, mixedRow]),
+        values: z.union([canonicalRow, normalizedRow]),
       }),
     ),
   }),

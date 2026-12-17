@@ -1,4 +1,4 @@
-import { Parser, type CellAddress } from '@fortune-sheet/formula-parser';
+import { Parser, columnLabelToIndex, type CellAddress } from '@fortune-sheet/formula-parser';
 import {
   maxWorkbookColumns,
   maxWorkbookRows,
@@ -9,6 +9,7 @@ import {
 
 interface Calculation {
   readonly sheet: WorkbookSheet;
+  readonly column: number;
   readonly cell: WorkbookFormulaCell;
   readonly dependents: Calculation[];
   waiting: number;
@@ -42,7 +43,7 @@ function collectCalculations(sheets: readonly WorkbookSheet[]) {
     sheet.rows.forEach((row, r) => {
       row.values.forEach((cell, c) => {
         if (cell && typeof cell === 'object') {
-          const calculation: Calculation = { sheet, cell, dependents: [], waiting: 0 };
+          const calculation: Calculation = { sheet, column: c, cell, dependents: [], waiting: 0 };
           cells.set((r + 1) * maxWorkbookColumns + c, calculation);
           pending.push(calculation);
         }
@@ -66,12 +67,38 @@ function rangeBounds(start: number, end: number, filled: number, limit: number) 
 
 type ReadValue = (sheet: WorkbookSheet, row: number, column: number) => WorkbookScalar;
 
-const directRangeSum = /^=SUM\(\$?[A-Z]{1,3}\$?[1-9]\d{0,4}:\$?[A-Z]{1,3}\$?[1-9]\d{0,4}\)$/iu;
+const directRangeSum =
+  /^=[Ss][Uu][Mm]\(\$?([A-Za-z]{1,2})\$?([1-9]\d{0,4}):\$?([A-Za-z]{1,2})\$?([1-9]\d{0,4})\)$/u;
 
 interface RangeSum {
   readonly calculation: Calculation;
-  readonly first: CellAddress;
-  readonly last: CellAddress;
+  readonly firstRow: number;
+  readonly lastRow: number;
+  readonly firstColumn: number;
+  readonly lastColumn: number;
+}
+
+function sumRange(calculation: Calculation): RangeSum | undefined {
+  const match = directRangeSum.exec(calculation.cell.formula);
+  if (!match) {
+    return;
+  }
+
+  const a = columnLabelToIndex(match[1]!);
+  const b = columnLabelToIndex(match[3]!);
+  const r = Number(match[2]) - 1;
+  const s = Number(match[4]) - 1;
+  if (Math.max(a, b) >= maxWorkbookColumns || Math.max(r, s) > maxWorkbookRows) {
+    return;
+  }
+
+  return {
+    calculation,
+    firstRow: Math.min(r, s),
+    lastRow: Math.max(r, s),
+    firstColumn: Math.min(a, b),
+    lastColumn: Math.max(a, b),
+  };
 }
 
 function completedPrefix(previous: RangeSum | undefined, next: RangeSum) {
@@ -81,28 +108,39 @@ function completedPrefix(previous: RangeSum | undefined, next: RangeSum) {
 
   const value = previous.calculation.value;
   const sameColumns =
-    previous.first.column.index === next.first.column.index &&
-    previous.last.column.index === next.last.column.index;
-  const extendsRows =
-    previous.first.row.index === next.first.row.index &&
-    previous.last.row.index <= next.last.row.index;
+    previous.firstColumn === next.firstColumn && previous.lastColumn === next.lastColumn;
+  const extendsRows = previous.firstRow === next.firstRow && previous.lastRow <= next.lastRow;
 
   if (sameColumns && extendsRows && typeof value === 'number') {
-    return { value, nextRow: previous.last.row.index + 1 };
+    return { value, nextRow: previous.lastRow + 1 };
   }
 }
 
-function evaluate(parser: Parser, item: Calculation, lastSum?: RangeSum) {
-  const previous = lastSum?.calculation;
-  if (
-    previous?.sheet === item.sheet &&
-    previous.cell.formula === item.cell.formula &&
-    typeof previous.value === 'number'
-  ) {
-    return { error: null, result: previous.value };
+type SumPrefix = ReturnType<typeof completedPrefix>;
+
+function sumNumericRows(range: RangeSum, prefix: SumPrefix) {
+  const rows = range.calculation.sheet.rows;
+  let total = prefix?.value ?? 0;
+  const start = prefix?.nextRow ?? range.firstRow;
+  if (start === 0) {
+    return;
   }
 
-  return parser.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+  const last = Math.min(range.lastRow, rows.length);
+  for (let r = start; r <= last; r += 1) {
+    const values = rows[r - 1]!.values;
+    let subtotal = 0;
+    for (let c = range.firstColumn; c <= range.lastColumn; c += 1) {
+      const value = values[c];
+      if (typeof value === 'number') {
+        subtotal += value;
+      } else if (value != null) {
+        return;
+      }
+    }
+    total += subtotal;
+  }
+  return total;
 }
 
 function readRange(
@@ -110,7 +148,7 @@ function readRange(
   first: CellAddress,
   last: CellAddress,
   read: ReadValue,
-  prefix?: ReturnType<typeof completedPrefix>,
+  prefix?: SumPrefix,
 ) {
   const rows = rangeBounds(
     first.row.index,
@@ -145,7 +183,9 @@ export function recalculateWorkbook(sheets: readonly WorkbookSheet[]): readonly 
   const names = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const parser = new Parser();
   let current = pending[0]!;
+  const columnSums: (RangeSum | undefined)[] = [];
   let previousSum: RangeSum | undefined;
+  let prefix: SumPrefix;
   const required = new Set<Calculation>();
 
   function reference(address: CellAddress) {
@@ -190,21 +230,38 @@ export function recalculateWorkbook(sheets: readonly WorkbookSheet[]): readonly 
   });
   parser.on('callRangeValue', (first, last, _options, supply) => {
     const sheet = reference(first);
-    if (!directRangeSum.test(current.cell.formula)) {
-      supply(readRange(sheet, first, last, read));
-      return;
-    }
-
-    const next = { calculation: current, first, last };
-    const prefix = completedPrefix(previousSum, next);
-    previousSum = next;
     supply(readRange(sheet, first, last, read, prefix));
   });
+
+  function evaluate(item: Calculation) {
+    prefix = undefined;
+    const previous = columnSums[item.column]?.calculation;
+    if (
+      previous?.sheet === item.sheet &&
+      previous.cell.formula === item.cell.formula &&
+      typeof previous.value === 'number'
+    ) {
+      return { error: null, result: previous.value };
+    }
+
+    const range = sumRange(item);
+    if (range) {
+      prefix =
+        completedPrefix(columnSums[item.column], range) ?? completedPrefix(previousSum, range);
+      columnSums[item.column] = range;
+      previousSum = range;
+      const value = sumNumericRows(range, prefix);
+      if (value !== undefined) {
+        return { error: null, result: value };
+      }
+    }
+    return parser.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
+  }
 
   for (const item of pending) {
     current = item;
     required.clear();
-    const parsed = evaluate(parser, item, previousSum);
+    const parsed = evaluate(item);
     if (required.size) {
       item.waiting = required.size;
       required.forEach((dependency) => dependency.dependents.push(item));

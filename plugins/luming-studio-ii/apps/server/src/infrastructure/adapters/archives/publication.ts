@@ -199,7 +199,8 @@ export function writePublication(
 }
 
 const rangedMedia = [...webMediaTypes].filter((type) => type !== 'image/svg+xml');
-const windowBytes = 384 * 1024;
+const initialWindowBytes = 384 * 1024;
+const maximumWindowBytes = 4 * initialWindowBytes;
 const readAssetRange = `
   SELECT mime_type, length(bytes) AS total_bytes,
     CASE WHEN mime_type IN (${rangedMedia.map(() => '?').join(',')}) AND length(bytes) > ?
@@ -216,6 +217,13 @@ interface AssetWindow {
 }
 
 const lastWindow = new WeakMap<SqliteConnection, AssetWindow>();
+
+function assetWindowBytes({ start, expectedRevision }: AssetByteRange) {
+  const continuing =
+    expectedRevision !== undefined && start > 0 && start % initialWindowBytes === 0;
+
+  return continuing ? maximumWindowBytes : initialWindowBytes;
+}
 
 function assetSnapshot(
   connection: SqliteConnection,
@@ -251,7 +259,10 @@ function readWindow(
     return;
   }
 
-  if (offset + length < window.bytes.byteLength && window.bytes.buffer.byteLength <= windowBytes) {
+  if (
+    offset + length < window.bytes.byteLength &&
+    window.bytes.buffer.byteLength <= maximumWindowBytes
+  ) {
     lastWindow.set(connection, window);
   } else {
     lastWindow.delete(connection);
@@ -306,7 +317,14 @@ function readStoredAsset(
   const row = range
     ? connection
         .prepare(readAssetRange)
-        .get(...rangedMedia, range.start, range.start + 1, windowBytes, boardId, assetId)
+        .get(
+          ...rangedMedia,
+          range.start,
+          range.start + 1,
+          assetWindowBytes(range),
+          boardId,
+          assetId,
+        )
     : connection
         .prepare(
           'SELECT mime_type, bytes FROM board_archive_assets WHERE board_id = ? AND asset_id = ?',

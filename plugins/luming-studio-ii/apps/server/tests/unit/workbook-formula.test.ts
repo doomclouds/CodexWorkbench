@@ -97,6 +97,60 @@ test('extends resolved running SUMs in row order without reading each prefix aga
   expect(reads).toBeLessThanOrEqual(4 * count);
 });
 
+test('keeps independent SUM prefixes when income and expense totals alternate', () => {
+  const count = 300;
+  let reads = 0;
+  const rows = Array.from({ length: count }, (_, i) => {
+    const cells: WorkbookCell[] = [
+      i,
+      2,
+      formula('=SUM($A$2:A' + (i + 2) + ')'),
+      formula('=SUM(B' + (i + 2) + ':$B$2)'),
+      formula('=SUM($A$2:$B$301)'),
+    ];
+    [0, 1].forEach((column) => {
+      Object.defineProperty(cells, column, {
+        get() {
+          reads += 1;
+          return column === 0 ? i : 2;
+        },
+      });
+    });
+
+    return cells;
+  });
+
+  const [result] = recalculateWorkbook([sheet('收支', rows)]);
+  expect(result?.rows.map(({ values }) => values.slice(2))).toMatchObject(
+    rows.map((_, i) => [
+      { value: (i * (i + 1)) / 2 },
+      { value: (i + 1) * 2 },
+      { value: (count * (count - 1)) / 2 + 2 * count },
+    ]),
+  );
+  expect(reads).toBeLessThanOrEqual(10 * count);
+});
+
+test('keeps SUM row grouping, bounds and parser fallback with an active prefix', () => {
+  const [result] = recalculateWorkbook([
+    sheet('边界', [
+      [1e16, 0, formula('=SUM(A2:B2)')],
+      [-1e16, 1, formula('=sUm($B3:$A$2)')],
+      [null, 4, formula('=SUM(A2:B4)')],
+      [formula('=A6'), '1.5', formula('=SUM(A2:B5)')],
+      [3, true, formula('=SUM(A2:B6)')],
+      [2, null, formula('=SUM(DX2:DX10001)')],
+      [1, 3, formula('=SUM(DY2:DY3)')],
+      [3, 2, formula('=SUM(B2:B10002)')],
+      [2, 5, formula('=SUM(A1:A2)')],
+      [2, 1, formula('=SUM(A2:B4)+SUM(B3:B4)')],
+    ]),
+  ]);
+  expect(result?.rows.map(({ values }) => values[2])).toMatchObject(
+    [1e16, 0, 4, 8.5, 11.5, 0, '#REF!', '#REF!', 1e16, 9].map((value) => ({ value })),
+  );
+});
+
 test('keeps SUM order, scalar conversion and independent ranges across mixed formulas and sheets', () => {
   const first = sheet('流水', [
     [1e16, formula('=SUM(A2:A2)')],
