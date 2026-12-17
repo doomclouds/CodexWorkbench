@@ -24,7 +24,6 @@ import { ConnectorPort } from '@codexworkbench/luming-studio-ii-contracts/whiteb
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, test } from 'vitest';
-import { createWhiteboardServer } from '../../src/bootstrap/index.js';
 import {
   createModelSuggestionSubmitter,
   createStudioMcpServer,
@@ -40,6 +39,7 @@ import {
   sendWhiteboardRequest,
 } from '../support/whiteboard-client.js';
 import { createTemporaryDatabase } from '../support/whiteboard-database.js';
+import { openWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const owner = 'suggestion-owner';
 const agentCredential = 'suggestion-test-agent';
@@ -64,12 +64,11 @@ const geometry = { x: 12, y: 32, width: 100, height: 80, rotation: 0 };
 
 function setupSuggestionServer() {
   let database: ReturnType<typeof createTemporaryDatabase>;
-  let server: ReturnType<typeof createWhiteboardServer>;
-  let address: URL;
+  let server: Awaited<ReturnType<typeof openWhiteboardTestServer>>;
   let errors: unknown[];
 
   async function start() {
-    server = createWhiteboardServer({
+    server = await openWhiteboardTestServer({
       databasePath: database.path,
       resolveActor(request) {
         const credential = request.headers[actorHeader];
@@ -83,7 +82,6 @@ function setupSuggestionServer() {
         errors.push(error);
       },
     });
-    address = await server.listen();
   }
 
   beforeEach(async () => {
@@ -93,7 +91,7 @@ function setupSuggestionServer() {
   });
   afterEach(async () => {
     try {
-      await server.close();
+      await server.runtime.close();
     } finally {
       database.dispose();
     }
@@ -101,7 +99,7 @@ function setupSuggestionServer() {
 
   return {
     get address() {
-      return address;
+      return server.address;
     },
     get databasePath() {
       return database.path;
@@ -110,7 +108,7 @@ function setupSuggestionServer() {
       return errors;
     },
     async restart() {
-      await server.close();
+      await server.runtime.close();
       await start();
     },
   };
