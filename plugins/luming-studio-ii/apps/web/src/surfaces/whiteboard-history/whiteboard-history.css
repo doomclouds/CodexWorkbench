@@ -444,7 +444,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .whiteboard-history {
-    position: relative;
     animation: studio-ui-history-in var(--studio-ui-motion-view);
   }
 

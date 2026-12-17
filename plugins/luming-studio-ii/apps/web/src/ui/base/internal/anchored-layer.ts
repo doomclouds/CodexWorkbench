@@ -54,9 +54,25 @@ function trackAnchor(
     frame ??= view.requestAnimationFrame(renderFrame);
   }
 
+  function onScroll({ target }: Event) {
+    if (target instanceof view.Element && !target.contains(element)) {
+      return;
+    }
+
+    schedule();
+  }
+
   const resize =
     typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
-  const mutations = new view.MutationObserver(schedule);
+  const mutations = new view.MutationObserver((records) => {
+    if (
+      !resize ||
+      !element?.isConnected ||
+      records.some((record) => !root.contains(record.target))
+    ) {
+      schedule();
+    }
+  });
   const intersection =
     typeof view.IntersectionObserver === 'function'
       ? new view.IntersectionObserver((entries) => {
@@ -72,7 +88,7 @@ function trackAnchor(
     mutations.observe(element.ownerDocument.documentElement, { childList: true, subtree: true });
   }
   view.addEventListener('resize', schedule);
-  view.addEventListener('scroll', schedule, true);
+  view.addEventListener('scroll', onScroll, true);
   view.visualViewport?.addEventListener('resize', schedule);
   view.visualViewport?.addEventListener('scroll', schedule);
   renderPosition();
@@ -82,7 +98,7 @@ function trackAnchor(
     mutations.disconnect();
     intersection?.disconnect();
     view.removeEventListener('resize', schedule);
-    view.removeEventListener('scroll', schedule, true);
+    view.removeEventListener('scroll', onScroll, true);
     view.visualViewport?.removeEventListener('resize', schedule);
     view.visualViewport?.removeEventListener('scroll', schedule);
     if (frame !== undefined) {

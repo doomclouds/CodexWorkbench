@@ -68,6 +68,7 @@ interface QueuedNudges extends CanvasNudgeScope {
 
 interface CapturedPointerSession extends PointerSession {
   readonly captureTarget: Element;
+  validatedMove?: Pick<CanvasInputOptions, 'index' | 'pending' | 'registry'>;
 }
 
 interface CanvasInputOptions {
@@ -229,6 +230,7 @@ export function useCanvasInput({
     } = press;
     active.current = {
       pointerId,
+      pointerType: press.event.pointerType,
       captureTarget,
       origin,
       start: screen,
@@ -267,7 +269,40 @@ export function useCanvasInput({
     updateSpace(false);
   }
 
-  function currentSession({ action, tool: startedTool }: PointerSession) {
+  function currentTransform(
+    session: CapturedPointerSession,
+    transform: TransformGesture,
+    final: boolean,
+  ) {
+    const { targets, kind } = transform;
+    if (!canStartTransform(kind, targets.length, targets[0]?.id)) {
+      return false;
+    }
+
+    const checked = session.validatedMove;
+    const sameScene =
+      checked?.index === index && checked.pending === pending && checked.registry === registry;
+
+    if (!final && sameScene) {
+      return true;
+    }
+
+    const valid = targets.every((change) => {
+      const object = editableTarget(index, pending, change.id, change);
+
+      return object && transformAllowed(object.kind, kind);
+    });
+
+    const groupMove = kind === 'move' && targets.length > 1;
+    if (valid && !final && groupMove) {
+      session.validatedMove = { index, pending, registry };
+    }
+
+    return valid;
+  }
+
+  function currentSession(session: CapturedPointerSession, final = false) {
+    const { action, tool: startedTool } = session;
     const now = currentTool();
     const sameTool =
       typeof now === 'string' || typeof startedTool === 'string'
@@ -277,21 +312,8 @@ export function useCanvasInput({
     if (!sameTool || action.kind === 'pan' || action.kind === 'marquee') {
       return sameTool;
     }
-
     if (action.kind === 'transform') {
-      const { targets, kind } = action.transform;
-
-      return (
-        canStartTransform(
-          kind,
-          targets.map(({ id }) => id),
-        ) &&
-        targets.every((change) => {
-          const object = editableTarget(index, pending, change.id, change);
-
-          return object && transformAllowed(object.kind, kind);
-        })
-      );
+      return currentTransform(session, action.transform, final);
     }
     if (!(action.kind === 'ink' ? canDraw : canEdit)) {
       return false;
@@ -324,7 +346,7 @@ export function useCanvasInput({
   });
   useLayoutEffect(() => {
     cancelStaleSession();
-  }, [canDraw, canEdit, index, pending, key, props.pendingResizeObjectId]);
+  }, [canDraw, canEdit, index, pending, registry, key, props.pendingResizeObjectId]);
 
   function transformTargets(
     kind: TransformGesture['kind'],
@@ -346,14 +368,17 @@ export function useCanvasInput({
     });
   }
 
-  function canStartTransform(kind: TransformGesture['kind'], ids: readonly string[]) {
-    if (kind === 'rotate' && ids.length === 1 && index.get(ids[0]!)?.kind === 'connector') {
+  function canStartTransform(
+    kind: TransformGesture['kind'],
+    count: number,
+    first: string | undefined,
+  ) {
+    const single = count === 1 && first !== undefined;
+    if (kind === 'rotate' && single && index.get(first)?.kind === 'connector') {
       return false;
     }
 
-    return (
-      canEdit || (kind === 'resize' && ids.length === 1 && ids[0] === props.pendingResizeObjectId)
-    );
+    return canEdit || (kind === 'resize' && single && first === props.pendingResizeObjectId);
   }
 
   function beginTransform(
@@ -362,7 +387,7 @@ export function useCanvasInput({
     ids: readonly string[],
     handle?: ResizeHandle,
   ) {
-    if (!canStartTransform(kind, ids)) {
+    if (!canStartTransform(kind, ids.length, ids[0])) {
       return;
     }
 
@@ -659,7 +684,7 @@ export function useCanvasInput({
       return;
     }
 
-    if (!currentSession(session)) {
+    if (!currentSession(session, final)) {
       cancel();
       return;
     }

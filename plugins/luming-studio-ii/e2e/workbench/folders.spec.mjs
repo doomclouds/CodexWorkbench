@@ -1,4 +1,10 @@
-import { expect, failNextFolderMove, screenshot, test } from "../support/studio.mjs";
+import {
+  expect,
+  failNextFolderMove,
+  screenshot,
+  setRoomConnectionOffline,
+  test,
+} from "../support/studio.mjs";
 
 const library = "作品库";
 const newTitle = "未命名白板";
@@ -518,4 +524,39 @@ test("[WB-FOLDERS-06] 作品库根目录加载下一页时仍按数字大小连�
   await expect(headings).toHaveText(titles);
   await expect(more).toHaveCount(0);
   await screenshot(page, testInfo, "numbered-folder-next-page");
+});
+
+test("[WB-FOLDERS-07] 离线展开文件夹，重连后自动显示下级并保留当前位置", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.goto(studio.url);
+  await createFolder(page, library, "调研记录");
+  await createFolder(page, "调研记录", "第一轮访谈");
+  await page.reload();
+  await enterUnassigned(page);
+  const tree = page.getByRole("navigation", { name: "作品库目录", exact: true });
+  const expand = button(tree, "展开文件夹：调研记录");
+  const collapse = button(tree, "折叠文件夹：调研记录");
+  const child = openFolderButton(tree, "第一轮访谈");
+  await expect(expand).toBeVisible();
+  await setRoomConnectionOffline(page, studio, true);
+  try {
+    await expand.press("Enter");
+    await expect(tree).toContainText("读取文件夹失败");
+    await expect(button(tree, "重试")).toBeVisible();
+    await expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await expect(openFolderButton(tree, library)).toHaveAttribute("aria-current", "page");
+    await screenshot(page, testInfo, "folder-offline");
+  } finally {
+    await setRoomConnectionOffline(page, studio, false);
+  }
+  await expect(child).toBeVisible();
+  await expect(tree).not.toContainText("读取文件夹失败");
+  await expect(button(tree, "重试")).toHaveCount(0);
+  await expect(openFolderButton(tree, library)).toHaveAttribute("aria-current", "page");
+  await expect(collapse).toBeFocused();
+  await screenshot(page, testInfo, "folder-reconnected");
+  await child.press("Enter");
+  await expect(currentFolder(page, "第一轮访谈")).toHaveAttribute("aria-current", "page");
 });

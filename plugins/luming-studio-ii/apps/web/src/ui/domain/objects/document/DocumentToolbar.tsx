@@ -23,6 +23,7 @@ interface EditorToolbarProps {
   readonly onOpen: () => void;
   readonly onToggleExport: () => void;
   readonly onCloseExport: () => void;
+  readonly onExportingChange: (exporting: boolean) => void;
   readonly onExport?: DocumentObjectProps['onExport'];
   readonly onAnnotate?: () => void;
   readonly canAnnotate: boolean;
@@ -101,6 +102,7 @@ function DocumentExport({
   exportOpen,
   onToggleExport,
   onCloseExport,
+  onExportingChange,
   onExport,
 }: EditorToolbarProps & { readonly onExport: ExportAction }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -195,10 +197,12 @@ function DocumentExport({
 
     const controller = new AbortController();
     activeExport.current = controller;
+    onExportingChange(true);
     onCloseExport();
     exportDocument(format, controller.signal)
       .finally(() => {
         activeExport.current = undefined;
+        onExportingChange(false);
       })
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) {

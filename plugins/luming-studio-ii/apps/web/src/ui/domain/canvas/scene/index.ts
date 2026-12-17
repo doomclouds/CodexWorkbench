@@ -302,23 +302,45 @@ export function createSceneIndex(
   };
 }
 
+const inheritedLocks = new WeakMap<SceneIndex, Map<string, boolean>>();
+
 export function isObjectLocked(index: SceneIndex, id: string): boolean {
   let current = index.get(id);
   if (current?.parentId === undefined) {
     return current?.locked === true;
   }
 
+  let locks = inheritedLocks.get(index);
+  if (!locks) {
+    locks = new Map();
+    inheritedLocks.set(index, locks);
+  }
+  const cached = locks.get(id);
+  if (cached !== undefined) {
+    return cached;
+  }
+
   const visited = new Set<string>();
+  let locked = false;
   while (current && !visited.has(current.id)) {
-    if (current.locked) {
-      return true;
+    const known = locks.get(current.id);
+    if (known !== undefined) {
+      locked = known;
+      break;
     }
 
     visited.add(current.id);
+    if (current.locked) {
+      locked = true;
+      break;
+    }
     current = current.parentId === undefined ? undefined : index.get(current.parentId);
   }
+  for (const objectId of visited) {
+    locks.set(objectId, locked);
+  }
 
-  return false;
+  return locked;
 }
 
 export function editableTarget(

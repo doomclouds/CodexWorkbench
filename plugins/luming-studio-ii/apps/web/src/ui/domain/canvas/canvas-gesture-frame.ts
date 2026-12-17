@@ -68,6 +68,7 @@ export type PointerAction =
 
 export interface PointerSession {
   pointerId: number;
+  pointerType: string;
   origin: CanvasPoint;
   start: CanvasPoint;
   viewport: CanvasViewport;
@@ -80,6 +81,7 @@ interface FrameProjection extends CanvasProjection {
 }
 
 const dragThreshold = 4;
+const mousePreviewThreshold = 2;
 const moveThreshold = 5;
 const placementThreshold = 5;
 
@@ -95,6 +97,14 @@ function dragThresholdFor(action: PointerAction) {
   const moving = action.kind === 'transform' && action.transform.kind === 'move';
 
   return moving ? moveThreshold : dragThreshold;
+}
+
+function canPreviewMove(action: PointerAction, pointerType: string): action is TransformAction {
+  if (pointerType !== 'mouse' || action.kind !== 'transform') {
+    return false;
+  }
+
+  return action.transform.kind === 'move' && !action.duplicate;
 }
 
 function marqueeBetween(start: CanvasPoint, end: CanvasPoint) {
@@ -144,8 +154,9 @@ function transformFrame(
   viewport: CanvasViewport,
   modifiers: TransformModifiers,
   view: FrameProjection,
+  localOnly = false,
 ): CanvasFrame {
-  const snap = snapObjectMove(action.transform, point, viewport, view);
+  const snap = localOnly ? undefined : snapObjectMove(action.transform, point, viewport, view);
   const aim = snap ? { x: point.x + snap.offset.x, y: point.y + snap.offset.y } : point;
   const intent = previewTransform(action.transform, aim, modifiers);
   if (!intent) {
@@ -156,6 +167,10 @@ function transformFrame(
     intent.kind === 'rotate'
       ? rotationChanges(intent.changes, view)
       : intent.changes.map((change) => changeGeometry(change, intent, view.index));
+
+  if (localOnly && intent.kind === 'move') {
+    return { viewport, localMove: { ...intent, changes } };
+  }
 
   if (action.duplicate && intent.kind === 'move') {
     const { interactionId, delta } = intent;
@@ -261,6 +276,10 @@ export function gestureFrame(
     return { viewport, draft: { kind: 'create', interactionId: action.interactionId, object } };
   }
   if (travel < dragThresholdFor(action)) {
+    if (!final && travel >= mousePreviewThreshold && canPreviewMove(action, session.pointerType)) {
+      return transformFrame(action, point, viewport, modifiers, view, true);
+    }
+
     if (final && action.kind === 'create-connection' && action.sourceVersion !== undefined) {
       const from = action.start.attachment;
       if (from?.port) {

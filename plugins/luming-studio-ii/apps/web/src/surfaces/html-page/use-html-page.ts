@@ -77,11 +77,16 @@ export function useHtmlPage(
           setState({ kind: 'error', message: '找不到这个 HTML 页面。' });
           loaded.current = false;
         } else {
-          setState((prev) =>
-            prev.kind === 'ready' && latest >= prev.latest
-              ? { ...prev, latest, warning: undefined }
-              : prev,
-          );
+          setState((prev) => {
+            if (prev.kind !== 'ready' || latest < prev.latest) {
+              return prev;
+            }
+            if (latest === prev.latest && prev.warning === undefined) {
+              return prev;
+            }
+
+            return { ...prev, latest, warning: undefined };
+          });
         }
       } catch (error) {
         if (!signal.aborted) {

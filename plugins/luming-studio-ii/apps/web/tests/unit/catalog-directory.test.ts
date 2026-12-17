@@ -232,6 +232,43 @@ it('restarts at the first page on directory or depth changes and restores the sc
   }
 });
 
+it('requests only the final scope when switching between pinned and unassigned works', async () => {
+  const requests: CatalogListRequest[] = [];
+  const directory = createCatalogDirectory({
+    async listBoards(input) {
+      requests.push(input);
+      return { boards: [] };
+    },
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const close = directory.open();
+  try {
+    directory.setPinnedOnly(true, true);
+    expect(directory.getSnapshot().pinnedOnly).toBe(true);
+    await Promise.resolve();
+    expect(requests).toHaveLength(2);
+    directory.setPinnedOnly(false);
+    directory.setLibraryFilter?.({ unassignedOnly: true });
+    await Promise.resolve();
+    expect(requests).toHaveLength(3);
+    expect(requests.at(-1)?.unassignedOnly).toBe(true);
+    expect(requests.at(-1)?.pinnedOnly).toBeUndefined();
+    directory.setQuery('旧条件');
+    directory.setPinnedOnly(true, true);
+    directory.setLibraryFilter?.({});
+    await Promise.resolve();
+    expect(requests).toHaveLength(4);
+    expect(requests.at(-1)).toMatchObject({ query: '', pinnedOnly: true });
+    expect(requests.at(-1)?.unassignedOnly).toBeUndefined();
+    directory.setPinnedOnly(false);
+  } finally {
+    close();
+  }
+  await Promise.resolve();
+  expect(requests).toHaveLength(4);
+});
+
 it('limits scoped searches to boards even without other work kinds enabled', async () => {
   const listWorks = vi.fn(async (_input: CatalogListRequest) => ({ items: [] }));
   const listBoards = vi.fn(async () => ({ boards: [] }));

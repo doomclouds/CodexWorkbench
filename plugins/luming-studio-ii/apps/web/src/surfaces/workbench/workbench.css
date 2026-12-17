@@ -1501,6 +1501,10 @@
   .studio-workbench-view-enter {
     animation: studio-ui-view-in var(--studio-ui-motion-view);
   }
+
+  .studio-workbench-empty[role='status'] {
+    animation: studio-ui-fade-in var(--studio-ui-motion-loading-hint) backwards;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

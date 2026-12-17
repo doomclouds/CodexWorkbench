@@ -197,6 +197,41 @@ describe('Canvas legacy native content parity', () => {
     },
   );
 
+  it('keeps outline bodies mounted and restores the current permissions when zooming in during a save', async () => {
+    const onObjectIntent = vi.fn();
+    const initialViewport = { x: 0, y: 0, zoom: 0.1 };
+    const props = { initialViewport, onObjectIntent };
+    const { host } = fixture;
+    const edit = '[aria-label="编辑文档"]';
+    const move = '[aria-label="移动任务清单"]';
+    render(props);
+    const doc = element(host, '[aria-label="文档正文"]');
+    const todo = element(host, '[data-todo-id="todo"]');
+    expect(host.querySelector('.studio-document-top')).toBeNull();
+    expect(host.querySelector('.studio-object-todo__heading')).toBeNull();
+    render({ ...props, canEdit: false });
+    render({
+      ...props,
+      canEdit: false,
+      viewportRequest: { requestId: 'detail', viewport: { x: 0, y: 0, zoom: 1 } },
+    });
+    await flushFrame();
+    expect(element(host, '[aria-label="文档正文"]')).toBe(doc);
+    expect(host.querySelector(edit)).toBeNull();
+    expect(host.querySelector(move)).toBeNull();
+    expect(element(host, '[aria-label="阅读文档"]')).toBeTruthy();
+    render(props);
+    expect(element(host, edit).matches(':disabled')).toBe(false);
+    expect(element(host, move).matches(':disabled')).toBe(false);
+    render({ ...props, viewportRequest: { requestId: 'out', viewport: initialViewport } });
+    await flushFrame();
+    expect(host.querySelector(edit)).toBeNull();
+    expect(host.querySelector(move)).toBeNull();
+    expect(element(host, '[aria-label="文档正文"]')).toBe(doc);
+    expect(element(host, '[data-todo-id="todo"]')).toBe(todo);
+    expect(onObjectIntent).not.toHaveBeenCalled();
+  });
+
   it('leaves document and todo scrolling with Canvas until the body owns a single selection', () => {
     render();
     const doc = element(fixture.host, '[aria-label="文档正文"]');

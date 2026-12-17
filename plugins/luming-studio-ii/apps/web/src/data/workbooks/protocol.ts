@@ -76,24 +76,25 @@ function wireChart(chart: WorkbookChart): MessageInitShape<typeof WorkbookChartS
   return { ...chart, type: wireChartTypes[chart.type] };
 }
 
-function scalarValue(value: WorkbookScalar): MessageInitShape<typeof WorkbookValueSchema> {
+function scalarValue(value: WorkbookScalar): WireWorkbookValue['value'] {
   if (value === null) {
-    return {};
+    return { case: undefined };
   }
   if (typeof value === 'number') {
-    return { value: { case: 'number', value } };
+    return { case: 'number', value };
   }
   if (typeof value === 'boolean') {
-    return { value: { case: 'boolean', value } };
+    return { case: 'boolean', value };
   }
 
-  return { value: { case: 'text', value } };
+  return { case: 'text', value };
 }
 
-function wireValue(value: WorkbookCell): MessageInitShape<typeof WorkbookValueSchema> {
+function wireValue(value: WorkbookCell): WireWorkbookValue {
+  const $typeName = WorkbookValueSchema.typeName;
   return value !== null && typeof value === 'object'
-    ? { ...scalarValue(value.value), formula: value.formula }
-    : scalarValue(value);
+    ? { $typeName, value: scalarValue(value.value), formula: value.formula }
+    : { $typeName, value: scalarValue(value) };
 }
 
 function readCell({ value, formula }: WireWorkbookValue): WorkbookCell {

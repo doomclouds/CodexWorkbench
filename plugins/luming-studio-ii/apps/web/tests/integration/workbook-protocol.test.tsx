@@ -32,6 +32,8 @@ const source: WorkbookSheetSnapshot[] = [
     rows: [
       { rowId: 'opening', values: ['0005', 8_400] },
       { rowId: 'settlement', values: ['=B2', { formula: '=B2+2500', value: 10_900 }] },
+      { rowId: 'defaults', values: [false, 0] },
+      { rowId: 'missing', values: [null, { formula: '=B4', value: null }] },
     ],
     nativeJson: JSON.stringify({
       dataVerification: { '1_0': { type: 'dropdown', value1: '收入,支出' } },
@@ -61,6 +63,18 @@ test('encodes editor formulas separately from old text and restores chart defini
                 values: [
                   { value: { case: 'text', value: '=B2' } },
                   { formula: '=B2+2500', value: { case: 'number', value: 10_900 } },
+                ],
+              },
+              {
+                values: [
+                  { value: { case: 'boolean', value: false } },
+                  { value: { case: 'number', value: 0 } },
+                ],
+              },
+              {
+                values: [
+                  { value: { case: undefined } },
+                  { formula: '=B4', value: { case: undefined } },
                 ],
               },
             ],

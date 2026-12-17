@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { createContext, use, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type {
   CanvasContentAnnotationRequest,
@@ -11,10 +11,22 @@ import type {
 type SubmitObjectIntent = NonNullable<CanvasProps['onObjectIntent']>;
 type RetainObject = (id: string, retain: boolean) => void;
 
+export const BoardEditing = createContext(false);
+
+export function useEditPermission(access?: boolean | 'board') {
+  return access === 'board' ? use(BoardEditing) : Boolean(access);
+}
+
 interface CanvasRegisteredBodyProps extends Omit<
   CanvasObjectViewProps,
-  'request' | 'onRetentionChange' | 'onEditingChange' | 'onOpenPresentation' | 'onAnnotateContent'
+  | 'readOnly'
+  | 'request'
+  | 'onRetentionChange'
+  | 'onEditingChange'
+  | 'onOpenPresentation'
+  | 'onAnnotateContent'
 > {
+  readonly canEditContent?: boolean | 'board';
   readonly View: ComponentType<CanvasObjectViewProps>;
   readonly onObjectIntent?: SubmitObjectIntent;
   readonly onObjectRetentionChange?: RetainObject;
@@ -42,6 +54,7 @@ const unavailableReceipt: CanvasObjectReceipt = Object.freeze({
 
 export function CanvasRegisteredBody({
   View,
+  canEditContent,
   onObjectIntent,
   onObjectRetentionChange,
   onObjectEditingChange,
@@ -49,7 +62,8 @@ export function CanvasRegisteredBody({
   onAnnotateContent,
   ...props
 }: CanvasRegisteredBodyProps) {
-  const { id, object, readOnly } = props;
+  const { id, object } = props;
+  const readOnly = !useEditPermission(canEditContent) || !onObjectIntent;
   const { kind } = object;
   const target = useMemo(() => ({ id, kind, View }), [id, kind, View]);
   const authority = useRef<CanvasBodyAuthority | null>(null);
@@ -165,6 +179,8 @@ export function CanvasRegisteredBody({
   return (
     <View
       {...props}
+      readOnly={readOnly}
+      formatRequest={readOnly ? undefined : props.formatRequest}
       request={request}
       onRetentionChange={id !== undefined && onObjectRetentionChange ? retain : undefined}
       onEditingChange={id !== undefined && onObjectEditingChange ? reportEditing : undefined}

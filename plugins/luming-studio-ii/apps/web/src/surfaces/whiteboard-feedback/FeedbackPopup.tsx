@@ -156,7 +156,18 @@ export function FeedbackPopup({
 
   useLayoutEffect(() => {
     place();
-  });
+  }, [
+    kind,
+    anchor,
+    canvas,
+    point?.x,
+    point?.y,
+    readingBounds?.x,
+    readingBounds?.y,
+    readingBounds?.width,
+    readingBounds?.height,
+    draftOffset,
+  ]);
 
   useLayoutEffect(() => {
     const layer = root.current;
@@ -188,6 +199,12 @@ export function FeedbackPopup({
       place();
     }
 
+    function handleScroll(event: Event) {
+      if (!(event.target instanceof Node) || !layer?.contains(event.target)) {
+        place();
+      }
+    }
+
     function handleOutside(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof Element) || layer?.contains(target) || anchor?.contains(target)) {
@@ -215,13 +232,13 @@ export function FeedbackPopup({
     }
 
     view.addEventListener('resize', handlePlacement);
-    ownerDocument.addEventListener('scroll', handlePlacement, true);
+    ownerDocument.addEventListener('scroll', handleScroll, true);
     ownerDocument.addEventListener('pointerdown', handleOutside, true);
 
     return () => {
       observer?.disconnect();
       view.removeEventListener('resize', handlePlacement);
-      ownerDocument.removeEventListener('scroll', handlePlacement, true);
+      ownerDocument.removeEventListener('scroll', handleScroll, true);
       ownerDocument.removeEventListener('pointerdown', handleOutside, true);
     };
   }, [anchor, canvas, kind]);

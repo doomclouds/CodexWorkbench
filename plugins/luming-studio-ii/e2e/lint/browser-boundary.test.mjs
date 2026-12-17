@@ -101,7 +101,7 @@ const workbenchFixtures = [
       "writeAndSelectDocumentParagraph",
     ],
   ],
-  ["folders", ["failNextFolderMove"]],
+  ["folders", ["failNextFolderMove", "setRoomConnectionOffline"]],
   ["html-context", ["htmlPageFrame", "openWorkbenchMcpHost"]],
   ["html-export", ["handbookHtml", "openOfflineHtml"]],
   ["html-pages", ["htmlPageFrame"]],

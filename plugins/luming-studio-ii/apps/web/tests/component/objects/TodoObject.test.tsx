@@ -684,6 +684,40 @@ describe('todoExtension', () => {
     expect(fixture.host.textContent).toContain('2/2 完成');
   });
 
+  it('keeps keyboard focus and a pending title draft across outline zoom and permission changes', async () => {
+    const { render, request, value } = extensionView();
+    let rejectEdit: () => void;
+    const pending = new Promise((resolve) => {
+      rejectEdit = () => resolve({ ok: false, message: '待重试' });
+    });
+    request.mockReturnValueOnce(pending);
+    render();
+    await click('编辑清单标题：发布验收');
+    const title = input('任务清单标题');
+    await enterText(title, '待确认的标题');
+    render(true, { zoom: 0.05, readOnly: true });
+    expect(document.activeElement).toBe(title);
+    expect(title.readOnly).toBe(true);
+    await key(title, 'Enter');
+    expect(request).not.toHaveBeenCalled();
+    render(true, { zoom: 0.05 });
+    expect(title.readOnly).toBe(false);
+    await key(title, 'Enter');
+    render(true, { zoom: 0.05, interactive: false, selected: false });
+    await act(async () => rejectEdit());
+    expect(input('任务清单标题')).toBe(title);
+    expect(title.value).toBe('待确认的标题');
+    expect(request).toHaveBeenCalledOnce();
+    request.mockResolvedValueOnce({
+      ok: true,
+      payload: { version: 3, value: { ...value, title: title.value, revision: 3 } },
+    });
+    render();
+    await click('重试保存');
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
+    expect(button('编辑清单标题：待确认的标题')).toBeTruthy();
+  });
+
   it('retains an unfocused rejected draft until the original edit is confirmed', async () => {
     const { render, value, request, onRetentionChange } = extensionView();
     request.mockResolvedValueOnce({ ok: false, message: '版本冲突' });

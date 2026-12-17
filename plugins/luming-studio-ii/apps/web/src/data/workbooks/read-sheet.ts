@@ -1,14 +1,13 @@
 import type {
   Workbook,
-  WorkbookCell,
-  WorkbookRange,
   WorkbookRow,
   WorkbookService,
   WorkbookSheet,
+  WorkbookSheetSnapshot,
 } from './contracts.js';
 
 const rowLimit = 200;
-const columnLimit = 50;
+const concurrentPages = 4;
 
 interface ReadSheet {
   readonly workbook: Workbook;
@@ -17,43 +16,24 @@ interface ReadSheet {
   readonly signal: AbortSignal;
 }
 
-interface RowChunk {
-  readonly rowId: string;
-  readonly values: WorkbookCell[];
-}
-
-function mergeRange(rows: RowChunk[], range: WorkbookRange, columnCount: number) {
-  for (const [index, row] of range.rows.entries()) {
-    const position = range.rowOffset + index;
-    const current = rows[position];
-    if (row.values.length !== columnCount || (current && current.rowId !== row.rowId)) {
-      throw new Error('工作表范围中的单元格与对应行不一致。');
-    }
-
-    if (current) {
-      current.values.push(...row.values);
-    } else {
-      rows[position] = { rowId: row.rowId, values: [...row.values] };
-    }
-  }
-}
-
-async function readColumns(
+async function readRows(
   { workbook, sheet, service, signal }: ReadSheet,
-  rows: RowChunk[],
-  columnOffset: number,
+  rows: WorkbookRow[],
+  startRow: number,
+  endRow: number,
 ) {
-  const columns = sheet.columns.slice(columnOffset, columnOffset + columnLimit);
-  let rowOffset = 0;
-  while (rowOffset < sheet.rowCount) {
+  const { columns } = sheet;
+  let rowOffset = startRow;
+  while (rowOffset < endRow) {
+    signal.throwIfAborted();
     const range = await service.readRange(
       {
         workbookId: workbook.workbookId,
         revision: workbook.revision,
         sheetId: sheet.sheetId,
         rowOffset,
-        rowLimit,
-        columnOffset,
+        rowLimit: endRow - rowOffset,
+        columnOffset: 0,
         columnLimit: columns.length,
       },
       signal,
@@ -63,24 +43,65 @@ async function readColumns(
       range.columns.length === columns.length &&
       range.columns.every((column, index) => column.columnId === columns[index]?.columnId);
 
-    if (range.rowOffset !== rowOffset || range.columnOffset !== columnOffset || !columnsMatch) {
+    if (range.rowOffset !== rowOffset || range.columnOffset !== 0 || !columnsMatch) {
       throw new Error('工作表范围与请求不一致。');
     }
 
     const next = rowOffset + range.rows.length;
-    if (!range.rows.length || next > sheet.rowCount || range.totalRows !== sheet.rowCount) {
+    if (!range.rows.length || next > endRow || range.totalRows !== sheet.rowCount) {
       throw new Error('未能读取完整工作表。');
     }
 
-    mergeRange(rows, range, columns.length);
+    for (const [index, row] of range.rows.entries()) {
+      if (row.values.length !== columns.length) {
+        throw new Error('工作表范围中的单元格与对应行不一致。');
+      }
+
+      rows[rowOffset + index] = row;
+    }
     rowOffset = next;
   }
 }
 
-export async function readSheetRows(input: ReadSheet): Promise<readonly WorkbookRow[]> {
-  const rows: RowChunk[] = [];
-  for (let offset = 0; offset < input.sheet.columns.length; offset += columnLimit) {
-    await readColumns(input, rows, offset);
+async function readSheetRows(input: ReadSheet): Promise<readonly WorkbookRow[]> {
+  const rows: WorkbookRow[] = [];
+  const { rowCount } = input.sheet;
+  const failure = new AbortController();
+  const request = { ...input, signal: AbortSignal.any([input.signal, failure.signal]) };
+  let nextRow = 0;
+
+  async function readPages() {
+    while (nextRow < rowCount) {
+      const start = nextRow;
+      const end = Math.min(start + rowLimit, rowCount);
+      nextRow = end;
+      await readRows(request, rows, start, end);
+    }
   }
+
+  try {
+    const count = Math.min(concurrentPages, Math.ceil(rowCount / rowLimit));
+    await Promise.all(Array.from({ length: count }, readPages));
+  } catch (error) {
+    failure.abort();
+    throw error;
+  }
+
   return rows;
+}
+
+export async function readWorkbookSheets(
+  service: WorkbookService,
+  workbook: Workbook,
+  signal: AbortSignal,
+) {
+  const source: WorkbookSheetSnapshot[] = [];
+  for (const sheet of workbook.sheets) {
+    const rows = await readSheetRows({ workbook, sheet, service, signal });
+    signal.throwIfAborted();
+    const { rowCount: _rowCount, ...metadata } = sheet;
+    source.push({ ...metadata, rows });
+  }
+
+  return source;
 }

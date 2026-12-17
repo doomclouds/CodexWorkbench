@@ -394,12 +394,20 @@ it('keeps the selected folder on transient failures and falls back after confirm
   let cursor = 'catalog:1';
   let notify: ((cursor: string) => void) | undefined;
   let status = 0;
+  let reconnect: (() => void) | undefined;
+  let childReads = 0;
   let finishParent: () => void = noop;
   const parentRefresh = new Promise<void>((resolve) => {
     finishParent = resolve;
   });
   const catalog: BoardCatalogService = {
     listBoards: async () => ({ boards: [], catalogCursor: cursor }),
+    observeOnline(listener) {
+      reconnect = listener;
+      return () => {
+        reconnect = undefined;
+      };
+    },
     watchChanges(_cursor, onChange) {
       notify = onChange;
     },
@@ -408,6 +416,7 @@ it('keeps the selected folder on transient failures and falls back after confirm
     folders: {
       async listFolder({ folderId }) {
         if (folderId === child.folderId) {
+          childReads += 1;
           if (status === 403 || status === 404) {
             throw requestError(status);
           }
@@ -450,6 +459,12 @@ it('keeps the selected folder on transient failures and falls back after confirm
     });
   }
 
+  async function expectNoReconnectRead() {
+    const previousReads = childReads;
+    await act(async () => reconnect?.());
+    expect(childReads).toBe(previousReads);
+  }
+
   try {
     await act(async () =>
       fixture.render(
@@ -478,12 +493,14 @@ it('keeps the selected folder on transient failures and falls back after confirm
 
     for (const error of [403, 500]) {
       await changeFromOtherWindow(error, 'catalog:' + error);
+      await expectNoReconnectRead();
       expect(breadcrumb()).toBe('第一轮');
       expect(getButton(host, '打开白板：第一轮说明')).toBeTruthy();
       expect(host.textContent).toContain('读取文件夹失败');
     }
 
     await changeFromOtherWindow(404, 'catalog:501');
+    await expectNoReconnectRead();
     expect(getButton(host, '新建作品').disabled).toBe(true);
     expect(getButton(host, '在当前文件夹新建白板').disabled).toBe(true);
     expect(host.textContent).toContain('此文件夹已移至回收站');

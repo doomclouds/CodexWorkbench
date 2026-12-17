@@ -13,6 +13,7 @@ import { blockText, untitledDocument } from './model.js';
 import type { useDocumentViewport } from './useDocumentViewport.js';
 
 interface DocumentReadingLayoutProps {
+  readonly hideHeading: boolean;
   readonly focused: boolean;
   readonly onBack?: () => void;
   readonly closingDisabled: boolean;
@@ -152,16 +153,18 @@ export function DocumentReadingLayout(props: DocumentReadingLayoutProps) {
 
   return (
     <>
-      <DocumentViewportHeading
-        inlineCanvas={!expanded}
-        className="studio-document-top"
-        data-canvas-native=""
-        style={headingStyle}
-      >
-        {heading}
-        {renderActions()}
-        {expanded && <DocumentReaderTools viewport={viewport} />}
-      </DocumentViewportHeading>
+      {!props.hideHeading && (
+        <DocumentViewportHeading
+          inlineCanvas={!expanded}
+          className="studio-document-top"
+          data-canvas-native=""
+          style={headingStyle}
+        >
+          {heading}
+          {renderActions()}
+          {expanded && <DocumentReaderTools viewport={viewport} />}
+        </DocumentViewportHeading>
+      )}
       <div className="studio-document-body" inert={!interactive && !expanded}>
         {children}
       </div>

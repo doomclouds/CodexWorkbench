@@ -62,6 +62,7 @@ describe('Canvas Todo presentation', () => {
   afterEach(() => {
     fixture.dispose();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function render(props: Partial<CanvasProps> = {}) {
@@ -107,6 +108,48 @@ describe('Canvas Todo presentation', () => {
     render();
     expect(report).toHaveBeenLastCalledWith(new Map());
     expect(report.mock.contexts.at(-1)).toBe(tracking);
+  });
+
+  it('stops observing removed task rows while keeping the same annotation active', async () => {
+    const observed = new Set<Element>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly targets = new Set<Element>();
+        observe(node: Element) {
+          this.targets.add(node);
+          observed.add(node);
+        }
+        unobserve(node: Element) {
+          this.targets.delete(node);
+          observed.delete(node);
+        }
+        disconnect() {
+          for (const node of this.targets) {
+            observed.delete(node);
+          }
+        }
+      },
+    );
+    const target = { kind: 'todo', itemId: 'check' } as const;
+    const requests = [{ id: 'note', target, u: 0.6, v: 0.4 }];
+    const report = vi.fn();
+    const contentTracking = new Map([[id, { requests, report }]]);
+    render({ contentTracking });
+    const row = fixture.host.querySelector('[data-canvas-content-unit="check"]');
+    expect(row).not.toBeNull();
+    expect(observed.has(row!)).toBe(true);
+    const value = { id, title, revision: 2, items: [] };
+    render({ contentTracking, payloadById: new Map([[id, { version: 2, value }]]) });
+    await vi.waitFor(() => expect(report).toHaveBeenLastCalledWith(new Map()));
+    expect(row?.isConnected).toBe(false);
+    expect(observed.has(row!)).toBe(false);
+    render({ contentTracking });
+    await vi.waitFor(() =>
+      expect(observed.has(fixture.host.querySelector('[data-canvas-content-unit="check"]')!)).toBe(
+        true,
+      ),
+    );
   });
 
   it('opens the fitted viewer and keeps the same task list read-only without body permission', () => {

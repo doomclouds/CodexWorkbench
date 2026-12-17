@@ -21,4 +21,5 @@ export type {
   WorkbookSheetSnapshot,
 } from './contracts.js';
 export { createWorkbookService } from './protocol.js';
+export { readWorkbookSheets } from './read-sheet.js';
 export { readWorkbookAddress, workbookColumnName } from './source-address.js';

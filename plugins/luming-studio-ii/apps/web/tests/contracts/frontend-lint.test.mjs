@@ -36,6 +36,8 @@ const htmlPreview = 'src/surfaces/html-page/HtmlPagePreview.tsx';
 const htmlData = 'src/data/html-pages/client.ts';
 const htmlProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 const workbook = 'src/surfaces/workbook/WorkbookSurface.tsx';
+const openWorkbook = 'src/surfaces/workbook/OpenWorkbook.tsx';
+const importWorkbookSheets = "import { readWorkbookSheets } from '../../data/workbooks/index.js';";
 const workbookEditor = 'src/surfaces/workbook/WorkbookEditor.tsx';
 const workbookChartPlot = 'src/surfaces/workbook/WorkbookChartPlot.tsx';
 const workbookNative = 'src/data/workbooks/native.ts';
@@ -178,6 +180,7 @@ const accepted = [
   ],
   [workbook, "import type { WorkbookService } from '../../data/workbooks/index.js';"],
   [workbook, "import { readNativeWorkbook } from '../../data/workbooks/editor.js';"],
+  [openWorkbook, importWorkbookSheets],
   [
     'src/surfaces/workbook/use-workbook-save.ts',
     "import { replaceFromNativeWorkbook } from '../../data/workbooks/editor.js';",
@@ -617,6 +620,34 @@ const rejected = [
     'the workbook Surface using a private data module',
     workbook,
     "import type { WorkbookService } from '../../data/workbooks/contracts.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'a workbook Surface other than OpenWorkbook loading worksheet data',
+    workbook,
+    importWorkbookSheets,
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook loader constructing a service under the worksheet reader name',
+    openWorkbook,
+    "import { createWorkbookService as readWorkbookSheets } from '../../data/workbooks/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook loader importing the data namespace dynamically',
+    openWorkbook,
+    "void import('../../data/workbooks/index.js');",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook loader importing the editor entry instead of the lightweight data port',
+    openWorkbook,
+    "import { readNativeWorkbook } from '../../data/workbooks/editor.js';",
     boundary,
     'dependency',
   ],

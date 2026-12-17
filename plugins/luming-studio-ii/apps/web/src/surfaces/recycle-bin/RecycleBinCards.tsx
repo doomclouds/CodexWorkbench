@@ -1,6 +1,6 @@
 import { catalogWorkLabels } from '../../data/catalog/index.js';
 import { FileCode2, FileText, Share2, Table2, Trash2, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { CatalogThumbnailRequest, CatalogWorkItem } from '../../data/catalog/index.js';
 import { Checkbox, DocumentCover } from '../../ui/base/index.js';
 import type { RecycleTarget } from './recycle-bin-commands.js';
@@ -82,39 +82,41 @@ export function RecycleSelection({
 
 const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, document: FileText };
 
-function RecyclePreview({
-  item,
-  renderThumbnail,
-}: {
-  item: CatalogWorkItem;
-  renderThumbnail?: RenderRecycleThumbnail;
-}) {
-  if (item.kind === 'document') {
+const RecyclePreview = memo(
+  ({
+    item,
+    renderThumbnail,
+  }: {
+    item: CatalogWorkItem;
+    renderThumbnail?: RenderRecycleThumbnail;
+  }) => {
+    if (item.kind === 'document') {
+      return (
+        <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
+      );
+    }
+
+    if (item.kind !== 'board') {
+      const Icon = workIcons[item.kind];
+      return <Icon size={28} />;
+    }
+
+    const { boardId, previewRevision } = item.board;
+
     return (
-      <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
+      <>
+        <div className="studio-recycle-preview-paper">
+          <span />
+          <span />
+          <span />
+        </div>
+        <span>暂无预览</span>
+        {previewRevision !== undefined &&
+          renderThumbnail?.({ boardId, revision: previewRevision, trashed: true })}
+      </>
     );
-  }
-
-  if (item.kind !== 'board') {
-    const Icon = workIcons[item.kind];
-    return <Icon size={28} />;
-  }
-
-  const { boardId, previewRevision } = item.board;
-
-  return (
-    <>
-      <div className="studio-recycle-preview-paper">
-        <span />
-        <span />
-        <span />
-      </div>
-      <span>暂无预览</span>
-      {previewRevision !== undefined &&
-        renderThumbnail?.({ boardId, revision: previewRevision, trashed: true })}
-    </>
-  );
-}
+  },
+);
 
 export function RecycleBinCards({
   targets,

@@ -4,6 +4,7 @@ import type {
   CanvasCreateIntent,
   CanvasDuplicateIntent,
   CanvasEditIntent,
+  CanvasMoveIntent,
   CanvasPoint,
   CanvasProps,
   CanvasRect,
@@ -19,6 +20,7 @@ type CanvasRoot = RefObject<HTMLDivElement | null>;
 export interface CanvasFrame {
   viewport: CanvasViewport;
   continuousZoom?: boolean;
+  localMove?: CanvasMoveIntent;
   preview?: Extract<CanvasEditIntent, { changes: readonly unknown[] }>;
   draft?: CanvasCreateIntent | CanvasDuplicateIntent;
   placementHover?: { requestId: string; point: CanvasPoint };

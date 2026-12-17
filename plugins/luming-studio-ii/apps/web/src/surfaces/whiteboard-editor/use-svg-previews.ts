@@ -171,6 +171,24 @@ function shouldRetainPreview(previous: SvgPreviewTarget | undefined, candidate: 
   return previous.payloadVersion === candidate.payloadVersion && previous.edge < candidate.edge;
 }
 
+function useSvgObjects(objects: readonly WhiteboardObject[]) {
+  const candidates = useMemo(() => objects.filter(({ kind }) => kind === 'svg'), [objects]);
+  const [previous, setPrevious] = useState(candidates);
+  const current = useMemo(() => {
+    const same =
+      previous.length === candidates.length &&
+      previous.every((object, index) => object === candidates[index]);
+
+    return same ? previous : candidates;
+  }, [candidates, previous]);
+
+  if (current !== previous) {
+    setPrevious(current);
+  }
+
+  return useMemo(() => new Map(current.map((object) => [object.id, object])), [current]);
+}
+
 export function useSvgPreviews(
   state: WhiteboardReadyState,
   service: WhiteboardService,
@@ -192,14 +210,11 @@ export function useSvgPreviews(
     readEmpty,
   );
   useEffect(() => cache?.open(), [cache]);
-  const byId = useMemo(() => new Map(objects.map((object) => [object.id, object])), [objects]);
-  const hasSvg = useMemo(() => objects.some(({ kind }) => kind === 'svg'), [objects]);
-  const allSvg = useMemo(
-    () => objects.length > 0 && objects.every(({ kind }) => kind === 'svg'),
-    [objects],
-  );
+  const byId = useSvgObjects(objects);
+  const hasSvg = byId.size > 0;
+  const allSvg = hasSvg && byId.size === objects.length;
   const singleId = selection.length === 1 ? selection[0] : undefined;
-  const selectedId = singleId && byId.get(singleId)?.kind === 'svg' ? singleId : undefined;
+  const selectedId = singleId && byId.has(singleId) ? singleId : undefined;
   const visible = useRef<VisibleViewport>(undefined);
   const [displayZoom, setDisplayZoom] = useState(0);
   const publishedZoom = useRef(0);

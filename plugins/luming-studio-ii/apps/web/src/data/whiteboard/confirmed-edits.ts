@@ -25,21 +25,58 @@ function coversChange(change: WhiteboardContentChange, metadata: readonly Whiteb
   return metadata.every(({ id }) => changed.delete(id) && !removed.has(id));
 }
 
+function replaceRoomMetadata(
+  scene: WhiteboardScene,
+  changes: readonly WhiteboardObject[],
+  positions: ReadonlyMap<string, number>,
+) {
+  const updates = scene.objects.slice();
+  for (const object of changes) {
+    const position = positions.get(object.id);
+    if (position === undefined) {
+      return;
+    }
+
+    const previous = scene.objects[position];
+
+    if (previous?.kind !== object.kind || previous.payloadVersion !== object.payloadVersion) {
+      return;
+    }
+
+    updates[position] = object;
+  }
+
+  return updates;
+}
+
 export function mergeRoomContent(
   scene: WhiteboardScene,
   change: WhiteboardContentChange,
-): WhiteboardScene | undefined {
+  positions?: ReadonlyMap<string, number>,
+) {
   const objects = change.changedObjects ?? [];
   if (change.refreshScene || !coversChange(change, objects)) {
     return undefined;
   }
 
-  return mergeConfirmedEdit(scene, {
+  if (positions && change.revision === scene.revision + 1n && !change.removedObjectIds.length) {
+    const updates = replaceRoomMetadata(scene, objects, positions);
+    if (updates) {
+      return {
+        scene: { ...scene, revision: change.revision, objects: updates },
+        metadataOnly: true,
+      };
+    }
+  }
+
+  const merged = mergeConfirmedEdit(scene, {
     revision: change.revision,
     removedIds: change.removedObjectIds,
     objects,
     order: existingOrder,
   });
+
+  return merged && { scene: merged, metadataOnly: false };
 }
 
 export function mergeConfirmedEdit(

@@ -350,6 +350,7 @@ export interface BoardCatalogService {
   readonly projects?: CatalogProjectService;
   readonly folderLifecycle?: CatalogFolderLifecycle;
   readonly folders?: CatalogFolderService;
+  readonly observeOnline?: (listener: () => void) => () => void;
   listBoards(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogPage>;
   listWorks?(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogWorkPage>;
   watchChanges?(cursor: string, onChange: (cursor: string) => void, signal: AbortSignal): void;

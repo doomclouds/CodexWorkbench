@@ -57,7 +57,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .studio-ui-anchored-popover[data-placement] {
-    animation: studio-ui-popover-in var(--studio-ui-motion-enter, 0s);
+  .studio-ui-anchored-popover[data-arrow='true'][data-placement] {
+    box-shadow: none;
+  }
+
+  .studio-ui-anchored-popover[data-arrow='true'][data-placement]::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--studio-ui-elevation);
+    animation: studio-ui-fade-in var(--studio-ui-motion-enter, 0s);
   }
 }

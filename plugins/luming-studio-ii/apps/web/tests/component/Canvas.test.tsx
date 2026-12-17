@@ -72,7 +72,7 @@ function pointer(
   target: EventTarget,
   type: string,
   point: CanvasPoint,
-  modifiers: Pick<PointerEventInit, 'altKey' | 'shiftKey'> = {},
+  modifiers: Pick<PointerEventInit, 'altKey' | 'shiftKey' | 'pointerType'> = {},
 ) {
   const event = new PointerEvent(type, {
     bubbles: true,
@@ -283,6 +283,49 @@ describe('Canvas', () => {
     await flushFrame();
 
     expect(canvas.onViewportChange).toHaveBeenLastCalledWith({ ...latest, x: latest.x - 20 });
+  });
+
+  it('follows a small mouse movement locally but keeps click jitter out of the board and the room', async () => {
+    const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
+    const { root, onEditIntent } = renderCanvas({ onGesturePreviewChange: preview });
+    const front = root.querySelector<HTMLElement>('[data-canvas-object="front"]')!;
+    const left = front.style.left;
+    preview.mockClear();
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 });
+      pointer(root, 'pointermove', { x: 111, y: 90 });
+    });
+    await flushFrame();
+    expect(front.style.left).toBe(left);
+    act(() => {
+      pointer(root, 'pointermove', { x: 113, y: 90 });
+    });
+    await flushFrame();
+    expect(front.style.left).toBe(parseFloat(left) + 3 + 'px');
+    expect(preview).not.toHaveBeenCalled();
+    act(() => {
+      pointer(root, 'pointerup', { x: 113, y: 90 });
+    });
+    await flushFrame();
+    expect(front.style.left).toBe(left);
+    expect(onEditIntent).not.toHaveBeenCalled();
+    expect(preview).not.toHaveBeenCalled();
+  });
+
+  it.each(['touch', 'pen'])('keeps the original movement tolerance for %s', async (pointerType) => {
+    const { root, onEditIntent } = renderCanvas();
+    const front = root.querySelector<HTMLElement>('[data-canvas-object="front"]')!;
+    const left = front.style.left;
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 }, { pointerType });
+      pointer(root, 'pointermove', { x: 114, y: 90 }, { pointerType });
+    });
+    await flushFrame();
+    expect(front.style.left).toBe(left);
+    act(() => {
+      pointer(root, 'pointerup', { x: 114, y: 90 }, { pointerType });
+    });
+    expect(onEditIntent).not.toHaveBeenCalled();
   });
 
   it('emits only temporary geometry while dragging then clears it on cancel', async () => {
@@ -620,6 +663,53 @@ describe('Canvas', () => {
     expect(world.hasAttribute('data-canvas-section-overview')).toBe(false);
     expect(outline.style.getPropertyValue(stroke)).toBe('');
     expect(frame.querySelector('[data-canvas-section-edge]')).not.toBeNull();
+  });
+
+  it('translates the full shape layer once at the viewport zoom and keeps the saved delta in board units', async () => {
+    const { root, onEditIntent } = renderCanvas({
+      scene: { ...scene, objects: scene.objects.slice(0, 2) },
+      selection: ['back', 'front'],
+      initialViewport: { x: 10, y: 20, zoom: 2 },
+    });
+    const layer = root.querySelector<HTMLElement>('.studio-canvas__composite-scope')!;
+    const front = root.querySelector<HTMLElement>('[data-canvas-object="front"]')!;
+    const end = { x: 260, y: 220 };
+    act(() => {
+      pointer(root, 'pointerdown', { x: 230, y: 200 });
+      pointer(root, 'pointermove', end);
+    });
+    await flushFrame();
+    expect(layer.style.translate).toBe('30px 20px');
+    expect(front.style.left).toBe('80px');
+    expect(onEditIntent).not.toHaveBeenCalled();
+    act(() => {
+      pointer(root, 'pointerup', end);
+    });
+    expect(layer.style.translate).toBe('');
+    expect(onEditIntent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'move', delta: { x: 15, y: 10 } }),
+    );
+  });
+
+  it('does not translate locked or unselected neighbors while previewing the selection', async () => {
+    const { root, onEditIntent } = renderCanvas({ selection: ['back', 'front'] });
+    const layer = root.querySelector<HTMLElement>('.studio-canvas__composite-scope')!;
+    const front = root.querySelector<HTMLElement>('[data-canvas-object="front"]')!;
+    const locked = root.querySelector<HTMLElement>('[data-canvas-object="locked"]')!;
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 });
+      pointer(root, 'pointermove', { x: 144, y: 111 });
+    });
+    await flushFrame();
+    expect(layer.style.translate).toBe('');
+    expect(front.style.left).not.toBe('80px');
+    expect(locked.style.left).toBe('270px');
+    act(() => {
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    await flushFrame();
+    expect(front.style.left).toBe('80px');
+    expect(onEditIntent).not.toHaveBeenCalled();
   });
 
   it('uses the same snapped geometry for the preview and the committed move', async () => {

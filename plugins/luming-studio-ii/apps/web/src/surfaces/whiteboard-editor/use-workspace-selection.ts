@@ -22,7 +22,11 @@ export function useWorkspaceSelection(
     () => selected.flatMap((id) => projection.objectsById.get(id) ?? []),
     [selected, projection.objectsById],
   );
-  const selection = useMemo(() => selectedObjects.map(({ id }) => id), [selectedObjects]);
+  const selection = useMemo(
+    () =>
+      selectedObjects.length === selected.length ? selected : selectedObjects.map(({ id }) => id),
+    [selected, selectedObjects],
+  );
   const selectionLocks = useMemo(
     () => describeSelectionLocks(selectedObjects, projection.objectsById),
     [selectedObjects, projection.objectsById],

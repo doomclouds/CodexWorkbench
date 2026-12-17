@@ -149,6 +149,7 @@ function expandIds(
   const direct = locked === 'direct' ? new Set(selection) : undefined;
   const seenGroups = new Set<string>();
   const included: string[] = [];
+  let allQueued = false;
   for (const id of pending) {
     const entry = projectObject(index, changes, id);
     const includeLocked = locked === 'all' || direct?.has(id);
@@ -163,7 +164,12 @@ function expandIds(
       seenGroups.add(groupId);
       addIds(index.groupMembers(groupId));
     }
-    if (kind !== 'section') {
+    if (kind !== 'section' || allQueued) {
+      continue;
+    }
+
+    if (pending.size >= index.objectIds.length && index.objectIds.every((id) => pending.has(id))) {
+      allQueued = true;
       continue;
     }
 

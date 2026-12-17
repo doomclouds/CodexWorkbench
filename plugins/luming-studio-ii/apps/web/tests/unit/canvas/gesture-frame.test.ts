@@ -11,6 +11,7 @@ it('reuses alignment candidates throughout a drag and refreshes them for a chang
   const geometry = { x: 10, y: 20, width: 100, height: 60, rotation: 0 };
   const session: PointerSession = {
     pointerId: 1,
+    pointerType: 'mouse',
     origin: { x: 0, y: 0 },
     start: { x: 30, y: 30 },
     viewport: { x: 0, y: 0, zoom: 1 },

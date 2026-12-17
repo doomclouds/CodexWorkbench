@@ -54,18 +54,12 @@
   }
 }
 
-@keyframes studio-ui-popover-in {
-  from {
-    box-shadow: none;
-  }
-}
-
 @keyframes studio-ui-history-in {
   from {
-    inset-block-start: -3px;
+    translate: 0 -3px;
   }
   to {
-    inset-block-start: 0;
+    translate: 0 0;
   }
 }
 

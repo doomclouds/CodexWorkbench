@@ -251,6 +251,7 @@ function TodoSession(props: TodoObjectProps) {
   const session = useTodoEditor(props, dragging);
   const compact = (overview ?? small) && !expanded && !session.editingLayout;
   const canExpand = !expanded && onRequestExpand !== undefined;
+  const frame = todoFrame(props, compact, session.editingLayout);
   const title = session.projection.title.trim() || defaultTodoTitle;
   const { items } = session.projection;
   const complete = items.filter(({ checked }) => checked).length;
@@ -266,7 +267,7 @@ function TodoSession(props: TodoObjectProps) {
   return (
     <section
       ref={region}
-      {...todoFrame(props, compact, session.editingLayout)}
+      {...frame}
       data-todo-id={value.id}
       data-todo-expanded={expanded || undefined}
       data-todo-annotating={session.annotating || undefined}
@@ -274,26 +275,28 @@ function TodoSession(props: TodoObjectProps) {
       aria-busy={session.busy || undefined}
       onPaste={handlePaste}
     >
-      <header className="studio-object-todo__heading" data-canvas-native="">
-        <TodoHeadingIcons
-          showMove={props.movable && !expanded}
-          locked={props.locked || session.isEditing || annotationActive}
-        />
-        <div className="studio-object-todo__title">{todoLabel(session, title)}</div>
-        <span className="studio-object-todo__count" aria-live="polite">
-          {complete}/{items.length} 完成
-        </span>
-        {canExpand && (
-          <Button
-            label="展开任务清单"
-            icon={<TodoControlIcon icon="expand" size={19} />}
-            iconOnly
-            variant="ghost"
-            disabled={annotationActive}
-            onActivate={onRequestExpand}
+      {frame['data-todo-heading-layout'] !== 'outline' && (
+        <header className="studio-object-todo__heading" data-canvas-native="">
+          <TodoHeadingIcons
+            showMove={props.movable && !expanded}
+            locked={props.locked || session.isEditing || annotationActive}
           />
-        )}
-      </header>
+          <div className="studio-object-todo__title">{todoLabel(session, title)}</div>
+          <span className="studio-object-todo__count" aria-live="polite">
+            {complete}/{items.length} 完成
+          </span>
+          {canExpand && (
+            <Button
+              label="展开任务清单"
+              icon={<TodoControlIcon icon="expand" size={19} />}
+              iconOnly
+              variant="ghost"
+              disabled={annotationActive}
+              onActivate={onRequestExpand}
+            />
+          )}
+        </header>
+      )}
       {compact ? (
         <>
           <Progress label="任务完成进度" value={complete} max={Math.max(1, items.length)} />

@@ -14,7 +14,7 @@ import type {
   CanvasProps,
 } from '../contracts.js';
 import type { ProjectedCanvasObject } from '../scene/index.js';
-import { CanvasRegisteredBody } from './CanvasRegisteredBody.js';
+import { BoardEditing, CanvasRegisteredBody, useEditPermission } from './CanvasRegisteredBody.js';
 import { RasterGeometryBatch } from './RasterGeometryBatch.js';
 import type { CanvasObjectStore } from './object-store.js';
 import { useContentTracking } from './native-content-locations.js';
@@ -43,7 +43,6 @@ interface CanvasObjectsProps {
   movePreview: CanvasObjectStore<ProjectedCanvasObject>;
   registry: CanvasObjectRegistry;
   selection: readonly string[];
-  canEdit: boolean;
   contentById?: ReadonlyMap<string, ReactNode>;
   payloads: CanvasObjectStore<CanvasObjectPayload>;
   paintedPayloads?: CanvasProps['payloadById'];
@@ -70,7 +69,7 @@ interface CanvasObjectsProps {
 
 interface CanvasRenderedObjectProps extends Omit<
   ComponentProps<typeof CanvasRegisteredBody>,
-  'View' | 'interactive' | 'readOnly' | 'selected'
+  'View' | 'interactive' | 'selected'
 > {
   connectorRoute?: ResolvedConnection;
   extension?: CanvasObjectExtension;
@@ -81,8 +80,7 @@ interface CanvasRenderedObjectProps extends Omit<
   sectionCaption?: SectionCaptionLayout;
   keepPassiveContent?: boolean;
   contentTracking?: CanvasContentTracking;
-  canEdit?: boolean;
-  canEditContent?: boolean;
+  canEdit?: boolean | 'board';
 }
 
 const emptyContentTracking: NonNullable<CanvasProps['contentTracking']> = new Map();
@@ -201,21 +199,21 @@ function editAccess(
   expanded: boolean,
   access: CanvasObjectsProps,
 ) {
-  const editable = access.canEdit || Boolean(expanded && access.canEditExpandedObject);
+  const editable = expanded && access.canEditExpandedObject ? true : 'board';
   const annotation =
     access.annotationActive &&
     access.hasContentEditPermission &&
     extension?.capabilities.managesAnnotationEditing === true;
   const scoped = extension?.capabilities.editOnlyWhenSelected;
-  const canEdit = editable && (!scoped || active);
+  const canEdit = (!scoped || active) && editable;
   const onObjectIntent =
     extension && access.canWriteObject(extension.kind) ? access.onObjectIntent : undefined;
 
   return {
-    canMoveVideo: editable && selected && extension?.kind === 'video',
-    canEditContent: Boolean(onObjectIntent && extension?.View && (canEdit || annotation)),
+    canMoveVideo: selected && extension?.kind === 'video' && editable,
+    canEditContent: Boolean(onObjectIntent && extension?.View) && (annotation || canEdit),
     onObjectIntent,
-  };
+  } as const;
 }
 
 function showObjectBody(props: CanvasRenderedObjectProps, selected: boolean) {
@@ -280,7 +278,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
   const showBody = showObjectBody(props, bodySelected);
   const View = showBody ? extension?.View : undefined;
   const interactive = nativeBodyActive(props, bodySelected);
-  const readOnly = !props.canEditContent || !onObjectIntent;
+  const canMove = useEditPermission(canEdit);
   const ownsFrame = !draft && usesOwnedFrame(object.kind, View);
   const focusedAttribute = focusedReading ? '' : undefined;
   const body = View ? (
@@ -294,10 +292,10 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
       payload={payload}
       selected={selected}
       interactive={interactive}
-      readOnly={readOnly}
+      canEditContent={props.canEditContent}
       locked={locked}
       editRequest={editRequest}
-      formatRequest={readOnly ? undefined : formatRequest}
+      formatRequest={formatRequest}
       viewing={props.viewing}
       focusedReading={focusedReading}
       expanded={props.expanded}
@@ -343,7 +341,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
         interactive={interactive}
         inert={draft}
         ownsFrame={ownsFrame}
-        canEdit={canEdit}
+        canEdit={canMove}
         locked={locked === true}
         selected={selected}
         sectionCaption={props.sectionCaption}
@@ -416,7 +414,19 @@ function allowedFormatRequest(
   return request;
 }
 
-export const CanvasObjects = memo((props: CanvasObjectsProps) => {
+export function CanvasObjects({ canEdit, ...props }: CanvasObjectsProps & { canEdit: boolean }) {
+  return (
+    <BoardEditing.Provider value={canEdit}>
+      <ObjectLayer
+        {...props}
+        drafts={props.drafts?.length ? props.drafts : undefined}
+        hasContentEditPermission={props.annotationActive && props.hasContentEditPermission}
+      />
+    </BoardEditing.Provider>
+  );
+}
+
+const ObjectLayer = memo((props: CanvasObjectsProps) => {
   const {
     objects,
     registry,

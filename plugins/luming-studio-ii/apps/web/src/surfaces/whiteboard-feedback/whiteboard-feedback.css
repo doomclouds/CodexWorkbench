@@ -191,8 +191,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .whiteboard-feedback__popup {
-    animation: studio-ui-popover-in var(--studio-ui-motion-enter);
+  .whiteboard-feedback__popup:not(.whiteboard-feedback__popup--draft) {
+    box-shadow: none;
+  }
+
+  .whiteboard-feedback__popup:not(.whiteboard-feedback__popup--draft)::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--studio-ui-elevation);
+    animation: studio-ui-fade-in var(--studio-ui-motion-enter);
   }
 }
 

@@ -108,9 +108,13 @@ const TableRow = memo(({ values, row, editable, editCell }: RowProps) => {
   const prefix = row === undefined ? '第 ' : '第 ' + (row + 1) + ' 行第 ';
   const suffix = row === undefined ? ' 列标题' : ' 列';
   return (
-    <tr>
+    <tr role="row">
       {values.map((value, column) => (
-        <Cell key={column} scope={row === undefined ? 'col' : undefined}>
+        <Cell
+          key={column}
+          role={row === undefined ? 'columnheader' : 'cell'}
+          scope={row === undefined ? 'col' : undefined}
+        >
           {editable ? (
             <input
               type="text"
@@ -156,11 +160,11 @@ function TableBlock({ block, editable, onChange }: EditableBlock<Table>) {
 
   return (
     <div className="document-block__table">
-      <table>
-        <thead>
+      <table role="table" data-editable={editable}>
+        <thead role="rowgroup">
           <TableRow values={headers} editable={editable} editCell={editCell} />
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((values, row) => (
             <TableRow key={row} row={row} values={values} editable={editable} editCell={editCell} />
           ))}

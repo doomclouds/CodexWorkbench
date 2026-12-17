@@ -140,7 +140,7 @@ const scopedFixtureImports = new Map(
       ["readCreateWorkState", "readPressedWorkKind", "readWorkKindPalette"],
     ],
     ["workbench/display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
-    ["workbench/folders", ["failNextFolderMove"]],
+    ["workbench/folders", ["failNextFolderMove", "setRoomConnectionOffline"]],
     ["workbench/html-pages", ["enableCanvasClipboard", "htmlPageFrame", "readCardCover"]],
     ["workbench/html-context", ["htmlPageFrame", "openWorkbenchMcpHost"]],
     ["workbench/html-export", ["handbookHtml", "htmlPageFrame", "imageLoaded", "openOfflineHtml"]],

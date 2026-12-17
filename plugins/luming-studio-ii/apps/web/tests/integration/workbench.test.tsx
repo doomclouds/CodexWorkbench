@@ -274,6 +274,65 @@ describe('legacy Workbench creation through the Studio app', () => {
     }
   });
 
+  it('retries only a disconnected folder page when the connection returns before the read fails', async () => {
+    const { props } = appMock();
+    const fixture = createControlFixture();
+    const offsets: number[] = [];
+    let reconnect: (() => void) | undefined;
+    let fail!: (cause: Error) => void;
+    const pending = new Promise<CatalogFolderPage>((_resolve, reject) => {
+      fail = reject;
+    });
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      observeOnline(listener) {
+        reconnect = listener;
+        return () => {
+          reconnect = undefined;
+        };
+      },
+      folders: {
+        async listFolder({ offset = 0 }) {
+          offsets.push(offset);
+          if (offset === 0) {
+            return { path: [], items: [{ kind: 'board', board: existingBoard }], nextOffset: 1 };
+          }
+          if (offsets.length === 2) {
+            return pending;
+          }
+          if (offsets.length === 3) {
+            throw new TypeError('响应结构错误');
+          }
+
+          return { path: [], items: [{ kind: 'board', board: secondBoard }] };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '加载更多');
+      await act(async () => reconnect?.());
+      expect(offsets).toEqual([0, 1]);
+      await act(async () => fail(new TypeError('Failed to fetch')));
+      expect(offsets).toEqual([0, 1, 1]);
+      expect(fixture.host.textContent).toContain(existingBoard.title);
+      expect(fixture.host.textContent).toContain('响应结构错误');
+      await act(async () => reconnect?.());
+      expect(offsets).toEqual([0, 1, 1]);
+      await click(fixture.host, '重试');
+      expect(offsets).toEqual([0, 1, 1, 1]);
+      expect(fixture.host.textContent).toContain(secondBoard.title);
+    } finally {
+      fixture.dispose();
+    }
+    expect(reconnect).toBeUndefined();
+  });
+
   it('merges overlapping folder pages once and resumes at the last refresh offset', async () => {
     const { props } = appMock();
     const fixture = createControlFixture();
@@ -579,8 +638,23 @@ describe('legacy Workbench creation through the Studio app', () => {
       signal: AbortSignal;
     }[] = [];
     let reads = 0;
+    let folderReads = 0;
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
     const catalog: BoardCatalogService = {
       ...props.catalog,
+      folders: {
+        async listFolder() {
+          folderReads += 1;
+          if (folderReads === 2) {
+            throw new TypeError('Failed to fetch');
+          }
+
+          return { path: [], items: [] };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
       async listBoards() {
         reads += 1;
         if (reads === 1) {
@@ -601,11 +675,13 @@ describe('legacy Workbench creation through the Studio app', () => {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
       const first = subscriptions[0];
       expect(first?.cursor).toBe('baseline');
+      await click(fixture.host, '首页');
       await act(async () => first?.onChange('mutation'));
       const recovery = subscriptions[1];
       expect(first?.signal.aborted).toBe(true);
       expect(recovery?.cursor).toBe('');
       expect(reads).toBe(2);
+      expect(fixture.host.textContent).toContain('读取文件夹失败');
 
       await act(async () => first?.onChange('late'));
       expect(reads).toBe(2);
@@ -617,8 +693,10 @@ describe('legacy Workbench creation through the Studio app', () => {
 
       await act(async () => recovery?.onChange('mutation'));
       expect(fixture.host.textContent).toContain(secondBoard.title);
+      expect(fixture.host.textContent).not.toContain('读取文件夹失败');
       await act(async () => recovery?.onChange('mutation'));
       expect(reads).toBe(4);
+      expect(folderReads).toBe(3);
     } finally {
       fixture.dispose();
     }

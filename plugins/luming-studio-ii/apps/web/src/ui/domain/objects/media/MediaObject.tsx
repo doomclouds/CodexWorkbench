@@ -32,14 +32,13 @@ function MediaPlaceholder({ status }: { status: MediaObjectStatus | undefined })
 
 function useCropEditor(allowed: boolean, request: number | undefined) {
   const [editor, setEditor] = useState(() => ({
-    allowed,
     request,
     open: allowed && request !== undefined,
   }));
 
-  if (editor.allowed !== allowed || editor.request !== request) {
+  if ((editor.open && !allowed) || editor.request !== request) {
     const newRequest = request !== undefined && request !== editor.request;
-    setEditor({ allowed, request, open: allowed && (editor.open || newRequest) });
+    setEditor({ request, open: allowed && (editor.open || newRequest) });
   }
 
   function open() {

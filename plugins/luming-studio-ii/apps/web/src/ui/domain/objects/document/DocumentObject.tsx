@@ -171,6 +171,7 @@ export function DocumentObject(props: DocumentObjectProps) {
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   const [composing, setComposing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [comparing, setComparing] = useState(false);
   const writesPaused = [readOnly, annotationActive].some(Boolean);
   const {
@@ -399,6 +400,7 @@ export function DocumentObject(props: DocumentObjectProps) {
         draft={draft}
         outline={outline}
         exportOpen={exportOpen}
+        onExportingChange={setExporting}
         onEdit={() => openEditor()}
         onOpen={handleOpen}
         onRead={handleRead}
@@ -461,6 +463,9 @@ export function DocumentObject(props: DocumentObjectProps) {
       onPointerCancel={pan.handlePointerEnd}
     >
       <DocumentReadingLayout
+        hideHeading={
+          surface['data-document-layout'] === 'outline' && ![exportOpen, exporting].some(Boolean)
+        }
         focused={focusedReading}
         onBack={onClosePresentation ? handleBack : undefined}
         closingDisabled={composing}

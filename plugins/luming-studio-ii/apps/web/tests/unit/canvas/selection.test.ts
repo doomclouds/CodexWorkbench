@@ -27,6 +27,29 @@ function projectedSection(transparent: boolean, rotation = 0) {
 }
 
 describe('canvas selection', () => {
+  it('preserves selection order and inherited lock rules after groups and children fill the scene', () => {
+    const frame = projectedSection(true).object;
+    const second = { ...frame, id: 'second', groupId: 'g' };
+    const grouped = { ...projectedObject('grouped').object, groupId: 'g' };
+    const child = { ...projectedObject('child').object, parentId: frame.id, locked: true };
+    const objects = [frame, second, child, grouped];
+    expect(expandCanvasSelection(objects, ['second', frame.id])).toEqual([
+      'second',
+      frame.id,
+      grouped.id,
+    ]);
+    expect(
+      expandCanvasSelection(objects, [frame.id, 'second', grouped.id, child.id], 'copy'),
+    ).toEqual([frame.id, 'second', grouped.id, child.id]);
+  });
+
+  it('does not let duplicate or unknown IDs hide an unparented object inside a section', () => {
+    const frame = projectedSection(false).object;
+    const inside = projectedObject('inside').object;
+    const ids = ['missing', frame.id, frame.id];
+    expect(expandCanvasSelection([frame, inside], ids)).toEqual([frame.id, inside.id]);
+  });
+
   it('hits the topmost object in drawing order', () => {
     const objects = [projectedObject('behind'), projectedObject('in-front')];
     expect(hitTest(objects, { x: 10, y: 10 })).toBe('in-front');

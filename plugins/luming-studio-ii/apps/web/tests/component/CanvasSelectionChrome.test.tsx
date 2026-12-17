@@ -62,6 +62,7 @@ describe('Canvas selection chrome', () => {
   afterEach(() => {
     fixture.dispose();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function renderCanvas(props: Partial<CanvasProps> = {}) {
@@ -158,6 +159,43 @@ describe('Canvas selection chrome', () => {
     expect(onSelectionChange).not.toHaveBeenCalled();
     expect(onEditIntent).not.toHaveBeenCalled();
     expect(onViewportChange).not.toHaveBeenCalled();
+  });
+
+  it('positions the toolbar once on the initial resize delivery and follows later size changes', () => {
+    const callbacks = new Map<Element, () => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+
+        observe(target: Element) {
+          callbacks.set(target, this.callback);
+        }
+
+        disconnect() {
+          for (const [target, notify] of callbacks) {
+            if (notify === this.callback) {
+              callbacks.delete(target);
+            }
+          }
+        }
+      },
+    );
+    renderCanvas({ selectionActions: <button>观看选区</button> });
+    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
+    const notify = toolbar && callbacks.get(toolbar);
+    if (!toolbar || !notify) {
+      throw new Error('Expected a resize observer for selection actions.');
+    }
+
+    expect(toolbar.style.left).toBe('');
+    notify();
+    expect(toolbar.style.left).toBe('60px');
+    toolbarWidth = 120;
+    notify();
+    expect(toolbar.style.left).toBe('50px');
+    renderCanvas({ selection: [] });
+    expect(callbacks.has(toolbar)).toBe(false);
   });
 
   it('moves the action toolbar below a top-edge selection and clamps it inside the viewport', () => {

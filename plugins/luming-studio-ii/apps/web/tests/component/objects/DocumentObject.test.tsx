@@ -602,6 +602,25 @@ it('keeps export options inside the document and hands a canonical draft to the 
   expect(document.querySelector('[aria-label="文档导出格式"]')).toBeNull();
 });
 
+it('finishes an in-flight HTML export when zooming out hides the inline toolbar', async () => {
+  let finish: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const onExport = vi.fn<NonNullable<DocumentObjectProps['onExport']>>(() => pending);
+  const canvas = { width: 640, height: 400, zoom: 1 };
+  render({ onExport, canvas });
+  click('导出文档');
+  await act(async () => button('全文 HTML').click());
+  const signal = onExport.mock.calls[0]?.[2];
+  expect(signal?.aborted).toBe(false);
+  render({ onExport, canvas: { ...canvas, zoom: 0.05 } });
+  expect(signal?.aborted).toBe(false);
+  await act(async () => finish());
+  expect(signal?.aborted).toBe(false);
+  expect(fixture.host.querySelector('.studio-document-top')).toBeNull();
+});
+
 it('saves the dirty writable document before sending the confirmed snapshot to export', async () => {
   const onCommit = vi.fn((commit: DocumentCommit) => Promise.resolve(saveReply(commit)));
   const onExport = vi.fn();

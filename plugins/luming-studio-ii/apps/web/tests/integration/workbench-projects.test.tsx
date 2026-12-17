@@ -399,7 +399,10 @@ it('combines tags, titles and formats while keeping the selected directory and p
     expect(buttons(host, '移除无标签条件')).toHaveLength(0);
     expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(1);
 
+    const beforePinned = reads.length;
     await click(host, '查看已固定');
+    expect(reads).toHaveLength(beforePinned + 1);
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
     expect(reads.at(-1)?.pinnedOnly).toBe(true);
     expect(reads.at(-1)?.projectId).toBeUndefined();
     expect(reads.at(-1)?.query).toBe('');
@@ -407,11 +410,15 @@ it('combines tags, titles and formats while keeping the selected directory and p
     await search(host, '结算');
     await click(host, '筛选作品');
     await click(host, '仅白板');
+    const beforeUnassigned = reads.length;
     await click(host, '查看未归入项目');
+    expect(reads).toHaveLength(beforeUnassigned + 1);
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
     expect(reads.at(-1)).toMatchObject({ query: '结算', workKind: 'board', unassignedOnly: true });
     expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
     expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
     await click(host, '全部项目');
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(1);
 
     await click(host, '移除作品形式');
     expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);

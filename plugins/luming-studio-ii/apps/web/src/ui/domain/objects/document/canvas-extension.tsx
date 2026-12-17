@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import type { ReactNode } from 'react';
 import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';
@@ -26,7 +27,7 @@ import {
   type DocumentAssetReader,
 } from './document-export.js';
 import { canvasDocumentPaper } from './document-paper.js';
-import { DocumentCanvasAppearance } from './document-presentation.js';
+import { DocumentCanvasAppearance, documentLayout } from './document-presentation.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
 import { documentIcons } from './DocumentToolbar.js';
 import { documentTreeDepth, isRecord } from './model.js';
@@ -255,6 +256,16 @@ function DocumentCanvasSession({
 const MemoizedDocumentCanvasSession = memo(DocumentCanvasSession);
 
 function DocumentCanvasView({ geometry, zoom, ...props }: CanvasObjectViewProps) {
+  const [retained, setRetained] = useState(false);
+  const { onRetentionChange } = props;
+  const handleRetention = useCallback(
+    (active: boolean) => {
+      setRetained(active);
+      onRetentionChange?.(active);
+    },
+    [onRetentionChange],
+  );
+
   if (props.id === undefined && !props.payload) {
     return (
       <div
@@ -268,9 +279,21 @@ function DocumentCanvasView({ geometry, zoom, ...props }: CanvasObjectViewProps)
     );
   }
 
+  const canvas = { width: geometry.width, height: geometry.height, zoom };
+  const inactiveOutline =
+    !retained &&
+    !props.interactive &&
+    !props.annotationActive &&
+    props.editRequest === undefined &&
+    documentLayout(canvas) === 'outline';
+
   return (
-    <DocumentCanvasAppearance canvas={{ width: geometry.width, height: geometry.height, zoom }}>
-      <MemoizedDocumentCanvasSession {...props} />
+    <DocumentCanvasAppearance canvas={canvas}>
+      <MemoizedDocumentCanvasSession
+        {...props}
+        readOnly={props.readOnly || inactiveOutline}
+        onRetentionChange={handleRetention}
+      />
     </DocumentCanvasAppearance>
   );
 }

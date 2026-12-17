@@ -64,6 +64,11 @@ function DocumentInlineToolbar() {
   );
 }
 
+function replaceMarkdown(editor: typeof schema.BlockNoteEditor, markdown: string) {
+  const blocks = markdown ? editor.tryParseMarkdownToBlocks(markdown) : [];
+  editor.replaceBlocks(editor.document, blocks.length > 0 ? blocks : [{ type: 'paragraph' }]);
+}
+
 export default function DocumentMarkdownEditor({
   markdown,
   editable,
@@ -71,8 +76,15 @@ export default function DocumentMarkdownEditor({
   onChange,
   onFormatting,
 }: Props) {
-  const [editor] = useState(() => BlockNoteEditor.create({ schema, dictionary: zh }));
-  const applied = useRef<string | undefined>(undefined);
+  const [editor] = useState(() => {
+    const instance = BlockNoteEditor.create({ schema, dictionary: zh });
+    if (markdown) {
+      replaceMarkdown(instance, markdown);
+    }
+
+    return instance;
+  });
+  const applied = useRef(markdown);
   const replacing = useRef(false);
 
   useLayoutEffect(() => {
@@ -80,12 +92,13 @@ export default function DocumentMarkdownEditor({
       return;
     }
 
-    applied.current = markdown;
-    const blocks = markdown ? editor.tryParseMarkdownToBlocks(markdown) : [];
-
     replacing.current = true;
-    editor.replaceBlocks(editor.document, blocks.length > 0 ? blocks : [{ type: 'paragraph' }]);
-    replacing.current = false;
+    try {
+      replaceMarkdown(editor, markdown);
+      applied.current = markdown;
+    } finally {
+      replacing.current = false;
+    }
   }, [editor, markdown]);
 
   function command(apply: () => void) {

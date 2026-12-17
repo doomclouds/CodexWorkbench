@@ -453,6 +453,8 @@ h3.document-block__heading {
 }
 
 .document-block__table table {
+  --document-table-cell-width: 4rem;
+  --document-table-cell-padding: 8px;
   inline-size: 100%;
   border-collapse: collapse;
   font-size: 13px;
@@ -460,8 +462,8 @@ h3.document-block__heading {
 }
 
 .document-block__table :is(th, td) {
-  min-inline-size: 4rem;
-  padding: 8px 6px;
+  min-inline-size: var(--document-table-cell-width);
+  padding: var(--document-table-cell-padding) 6px;
   border-block-end: 1px solid var(--document-rule);
   text-align: start;
   vertical-align: top;
@@ -476,6 +478,29 @@ h3.document-block__heading {
 
 .document-block .document-block__table input {
   padding: 0;
+}
+
+@media screen {
+  @supports (content-visibility: auto) and (contain-intrinsic-block-size: auto 1lh) {
+    .document-block__table table[data-editable='true'],
+    .document-block__table table[data-editable='true'] > :is(thead, tbody) {
+      display: block;
+      min-inline-size: min-content;
+    }
+
+    .document-block__table table[data-editable='true'] tr {
+      display: flex;
+    }
+
+    .document-block__table table[data-editable='true'] :is(th, td) {
+      flex: 1 0 var(--document-table-cell-width);
+    }
+
+    .document-block__table table[data-editable='true'] tbody tr {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto calc(1lh + 2 * var(--document-table-cell-padding) + 1px);
+    }
+  }
 }
 
 .document-block__table input:focus {

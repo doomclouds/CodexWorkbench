@@ -241,6 +241,45 @@ test('keeps the same preview when choosing width and zoom and focuses the select
   }
 });
 
+test('unchanged catalog notifications skip preview rendering while recovery clears warnings', async () => {
+  const { props, htmlPages, notify, failReads } = pageFixture();
+  const fixture = createControlFixture();
+  let sourceReads = 0;
+  const service: HtmlPageService = {
+    ...htmlPages,
+    async get(input, signal) {
+      const snapshot = await htmlPages.get(input, signal);
+
+      return {
+        ...snapshot,
+        get source() {
+          sourceReads += 1;
+          return snapshot.source;
+        },
+      };
+    },
+  };
+
+  try {
+    await act(async () => fixture.render(<StudioApp {...props} htmlPages={service} />));
+    const frame = fixture.host.querySelector('iframe');
+    expect(frame).toBeTruthy();
+    const initialReads = sourceReads;
+    expect(initialReads).toBeGreaterThan(0);
+    await act(async () => notify());
+    expect(sourceReads).toBe(initialReads);
+    failReads(503);
+    await act(async () => notify());
+    expect(fixture.host.textContent).toContain('检查更新');
+    failReads();
+    await act(async () => notify());
+    expect(fixture.host.textContent).not.toContain('检查更新');
+    expect(fixture.host.querySelector('iframe')).toBe(frame);
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test('restores the latest page after trashing it during revision selection', async () => {
   const { htmlPages, props, notify, failReads } = pageFixture();
   let finishSelection!: () => void;

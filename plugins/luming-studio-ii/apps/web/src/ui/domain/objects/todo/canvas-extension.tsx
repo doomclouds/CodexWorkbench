@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { Dialog } from '../../../base/index.js';
 import type {
   CanvasObjectExtension,
@@ -78,7 +78,16 @@ function useLoadedTodoSnapshot(value: TodoObjectSnapshot | undefined, retaining:
 }
 
 function TodoPlacementView(props: CanvasObjectViewProps) {
-  const { id, object, zoom } = props;
+  const { id, object, zoom, geometry, onRetentionChange } = props;
+  const [retained, setRetained] = useState(false);
+  const handleRetention = useCallback(
+    (active: boolean) => {
+      setRetained(active);
+      onRetentionChange?.(active);
+    },
+    [onRetentionChange],
+  );
+
   if (id === undefined) {
     return (
       <div
@@ -92,7 +101,20 @@ function TodoPlacementView(props: CanvasObjectViewProps) {
     );
   }
 
-  return <TodoCanvasBody {...props} />;
+  const inactiveOutline =
+    !retained &&
+    !props.interactive &&
+    !props.annotationActive &&
+    props.editRequest === undefined &&
+    todoHeadingLayout(geometry.width * zoom, geometry.height * zoom) === 'outline';
+
+  return (
+    <MemoizedTodoCanvasBody
+      {...props}
+      readOnly={props.readOnly || inactiveOutline}
+      onRetentionChange={handleRetention}
+    />
+  );
 }
 
 function useTodoCanvasActivity(
@@ -219,6 +241,8 @@ function TodoCanvasBody(props: CanvasObjectViewProps) {
     </>
   );
 }
+
+const MemoizedTodoCanvasBody = memo(TodoCanvasBody);
 
 export const todoExtension: CanvasObjectExtension = {
   kind: 'todo',

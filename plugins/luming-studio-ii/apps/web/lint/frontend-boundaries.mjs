@@ -100,6 +100,8 @@ const htmlPage = resolve(sourceRoot, 'pages/html-page');
 const htmlPageSurface = resolve(sourceRoot, 'surfaces/html-page');
 const workbookPage = resolve(sourceRoot, 'pages/workbook');
 const workbookSurface = resolve(sourceRoot, 'surfaces/workbook');
+const openWorkbook = resolve(workbookSurface, 'OpenWorkbook.tsx');
+const workbookReadImports = { values: new Set(['readWorkbookSheets']) };
 const workbookEditor = resolve(workbookSurface, 'WorkbookEditor.tsx');
 const workbookSave = resolve(workbookSurface, 'use-workbook-save.ts');
 const workbookChartPlot = resolve(workbookSurface, 'WorkbookChartPlot.tsx');
@@ -455,10 +457,14 @@ function allowsSurfaceData(owner, target, targetOwner, file, node, typeOnly) {
   const publicPort =
     targetOwner.root === injectedSurfacePorts.get(owner.root) && publicEntry(target, targetOwner);
 
-  return (
-    publicPort &&
-    (typeOnly || (targetOwner.root !== workbookData && isSurfaceDataValueImport(owner, file, node)))
-  );
+  if (targetOwner.root === workbookData) {
+    return (
+      publicPort &&
+      (typeOnly || (file === openWorkbook && isNamedImportAllowed(node, workbookReadImports)))
+    );
+  }
+
+  return publicPort && (typeOnly || isSurfaceDataValueImport(owner, file, node));
 }
 
 function allowedUnary(owner, target, node) {

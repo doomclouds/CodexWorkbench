@@ -1,5 +1,13 @@
 import { Bold, Check, Clock3, FileText, Italic, Redo2, Share, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type UIEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type UIEvent,
+} from 'react';
 import type {
   DocumentBlock,
   DocumentSelection,
@@ -11,7 +19,6 @@ import { downloadWork, type RequestWorkDownload } from '../../data/work-download
 import {
   Button,
   Dialog,
-  StatePanel,
   WorkExport,
   WorkHeader,
   WorkHeaderNotice,
@@ -169,7 +176,7 @@ function saveIndicator(busy: boolean, dirty: boolean, failed: boolean) {
   );
 }
 
-function DocumentSession({
+export function DocumentSession({
   initial,
   service,
   onBack,
@@ -191,14 +198,13 @@ function DocumentSession({
   });
   const { saved, blocks, setBlocks, dirty, busy, error } = draft;
   const context = useDocumentContext(saved, blocks, dirty, onAttachContext);
-  const chosen = new Set(selectedBlocks(context.target?.selection, blocks));
   const [activeHeading, setActiveHeading] = useState<string>();
   const editingBlock = useRef<string | undefined>(undefined);
   const [pendingBlock, setPendingBlock] = useState<string>();
   const [leaving, setLeaving] = useState(false);
   const [formatting, setFormatting] = useState<DocumentFormatCommands>();
   const paper = useRef<HTMLElement>(null);
-  const headings = blocks.filter((block) => block.kind === 'heading');
+  const headings = useMemo(() => blocks.filter((block) => block.kind === 'heading'), [blocks]);
   const currentHeading = activeHeading ?? headings[0]?.id;
   const editable = !historical && !context.selecting;
 
@@ -266,11 +272,11 @@ function DocumentSession({
     [setBlocks],
   );
 
-  function handleOutlineSelect(id: string) {
+  const handleOutlineSelect = useCallback((id: string) => {
     setActiveHeading(id);
     setFormatting(undefined);
     documentBlock(paper.current, id)?.scrollIntoView({ block: 'start' });
-  }
+  }, []);
 
   function handlePaperScroll({ currentTarget }: UIEvent<HTMLDivElement>) {
     const threshold = currentTarget.getBoundingClientRect().top + 48;
@@ -360,7 +366,9 @@ function DocumentSession({
     );
   }
 
-  function renderBlocks() {
+  const onPick = context.picking ? context.pickBlock : undefined;
+  const body = useMemo(() => {
+    const chosen = new Set(selectedBlocks(context.target?.selection, blocks));
     const views = [];
     let sectionId: string | undefined;
     for (const block of blocks) {
@@ -380,7 +388,7 @@ function DocumentSession({
           onFormatting={setFormatting}
           onChange={handleBlockChange}
           onDelete={handleBlockDelete}
-          onPick={context.picking ? context.pickBlock : undefined}
+          onPick={onPick}
           contextMarker={
             context.target?.anchor.dataset.documentBlockId === block.id
               ? context.contextMarker
@@ -389,8 +397,19 @@ function DocumentSession({
         />,
       );
     }
-    return views;
-  }
+    return <DocumentBody blocks={blocks}>{views}</DocumentBody>;
+  }, [
+    blocks,
+    context.contextMarker,
+    context.selecting,
+    context.target,
+    editable,
+    handleBlockChange,
+    handleBlockDelete,
+    handleBlockFocus,
+    onPick,
+    readSource,
+  ]);
 
   function renderFormatTools() {
     const commands = editable ? formatting : undefined;
@@ -506,7 +525,7 @@ function DocumentSession({
                 }
               />
             )}
-            <DocumentBody blocks={blocks}>{renderBlocks()}</DocumentBody>
+            {body}
           </article>
         </div>
       </div>
@@ -526,72 +545,4 @@ function DocumentSession({
       </Dialog>
     </main>
   );
-}
-
-function LoadDocument(props: DocumentSurfaceProps) {
-  const { documentId, onBack, service } = props;
-  const [snapshot, setSnapshot] = useState<DocumentSnapshot>();
-  const [problem, setProblem] = useState('');
-  const [revision, setRevision] = useState<bigint>();
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    service
-      .get({ documentId, ...(revision === undefined ? {} : { revision }) }, controller.signal)
-      .then((loaded) => {
-        if (revision !== undefined && loaded.revision !== revision) {
-          throw new Error('服务返回的文档版本与请求不一致。');
-        }
-
-        if (!controller.signal.aborted) {
-          setSnapshot(loaded);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setProblem(error instanceof Error ? error.message : '无法打开文档。');
-        }
-      });
-
-    return () => controller.abort();
-  }, [attempt, documentId, revision, service]);
-
-  function handleSelectRevision(next?: bigint) {
-    setSnapshot(undefined);
-    setProblem('');
-    setRevision(next);
-    setAttempt((current) => current + 1);
-  }
-
-  if (snapshot) {
-    return (
-      <DocumentSession
-        {...props}
-        initial={snapshot}
-        revision={revision}
-        onSelectRevision={handleSelectRevision}
-      />
-    );
-  }
-
-  return (
-    <main className="document-surface">
-      <WorkHeader leading={documentIcon} title="文档" onBack={onBack} />
-      {problem ? (
-        <StatePanel
-          kind="error"
-          title="无法打开文档"
-          detail={problem}
-          action={<Button label="重试" onActivate={() => handleSelectRevision(revision)} />}
-        />
-      ) : (
-        <StatePanel kind="initial-loading" title="正在读取文档…" />
-      )}
-    </main>
-  );
-}
-
-export function DocumentSurface(props: DocumentSurfaceProps) {
-  return <LoadDocument key={props.documentId} {...props} />;
 }

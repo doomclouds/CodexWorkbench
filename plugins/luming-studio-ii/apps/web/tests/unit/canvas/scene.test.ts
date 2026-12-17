@@ -361,6 +361,40 @@ describe('Canvas scene', () => {
     expect(projectObject(index, pending, first.id)?.geometry.x).toBe(32);
   });
 
+  it('shares inherited locks only within one scene and follows a changed ancestor', () => {
+    const root = { ...shape('root', 0), kind: 'section' as const };
+    const sections = Array.from({ length: 64 }, (_, i) => ({
+      ...root,
+      id: 'section-' + i,
+      parentId: i ? 'section-' + (i - 1) : root.id,
+    }));
+    const child = { ...shape('child', 0), parentId: sections.at(-1)!.id };
+    const index = createSceneIndex([root, ...sections, child]);
+    const get = vi.spyOn(index, 'get');
+    expect(isObjectLocked(index, child.id)).toBe(false);
+    for (const section of sections) {
+      expect(isObjectLocked(index, section.id)).toBe(false);
+    }
+    expect(get.mock.calls.length).toBeLessThanOrEqual(index.objectIds.length * 2);
+    const locked = createSceneIndex([{ ...root, locked: true }, ...sections, child]);
+    expect(isObjectLocked(locked, child.id)).toBe(true);
+    expect(buildPendingEdits(locked, [edit('locked', move(child, 5))]).size).toBe(0);
+    expect(isObjectLocked(index, child.id)).toBe(false);
+    expect(isObjectLocked(createSceneIndex([...sections, child]), child.id)).toBe(false);
+  });
+
+  it('does not propagate a child lock upwards or lose a lock inside a parent cycle', () => {
+    const parent = { ...shape('parent', 0), parentId: 'orphan' };
+    const middle = { ...shape('middle', 0), parentId: parent.id, locked: true };
+    const child = { ...shape('child', 0), parentId: middle.id };
+    const index = createSceneIndex([parent, middle, child]);
+    expect(isObjectLocked(index, child.id)).toBe(true);
+    expect(isObjectLocked(index, parent.id)).toBe(false);
+    const cycle = createSceneIndex([{ ...parent, parentId: child.id }, middle, child]);
+    expect(isObjectLocked(cycle, parent.id)).toBe(true);
+    expect(isObjectLocked(cycle, child.id)).toBe(true);
+  });
+
   it('indexes the effective stroke width of a pending ink resize', () => {
     const object = {
       ...shape('ink', 60, 10),

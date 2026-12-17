@@ -66,7 +66,7 @@ function scheduleRoomClock() {
     }
   }
 
-  return { clock, advance };
+  return { clock, advance, scheduled: () => sequence };
 }
 
 function createVisibility(initiallyVisible: boolean) {
@@ -110,7 +110,7 @@ function createRoomRig(
   const leaving: bigint[] = [];
   const contents: BoardRoomContentChange[] = [];
   let lost = 0;
-  const { clock, advance } = scheduleRoomClock();
+  const { clock, advance, scheduled } = scheduleRoomClock();
   const service: BoardRoomService = {
     subscribe(board, view, observer, signal) {
       expect([board, view]).toEqual([boardId, viewId]);
@@ -165,6 +165,7 @@ function createRoomRig(
   return {
     session,
     advance,
+    scheduled,
     stream,
     streams,
     contents,
@@ -348,6 +349,33 @@ test('coalesces visible motion, keeps a room lease alive, and leaves at a higher
   expect(room.leaving).toEqual([4n]);
   await room.advance(5000);
   expect(room.updates).toHaveLength(3);
+});
+
+test('keeps one timer per presence deadline and defers a reverted cursor to the heartbeat', async () => {
+  const room = createRoomRig();
+  room.stream().onEvent(snapshot(0n));
+  await room.advance(0);
+  const initial = room.scheduled();
+  const move = (x: number) =>
+    room.session.publishPresence({ cursor: { x, y: 10 }, following: false });
+
+  for (let x = 0; x < 50; x++) {
+    move(x);
+    await room.advance(1);
+  }
+
+  expect(room.updates).toHaveLength(2);
+  expect(room.updates.at(-1)?.presence.cursor?.x).toBe(49);
+  expect(room.scheduled() - initial).toBe(2);
+  move(50);
+  await room.advance(20);
+  move(49);
+  await room.advance(4979);
+  expect(room.updates).toHaveLength(2);
+  await room.advance(1);
+  expect(room.updates).toHaveLength(3);
+  expect(room.updates.at(-1)?.presence.cursor?.x).toBe(49);
+  room.close();
 });
 
 test('coalesces temporary geometry with cursor samples and drops it before reconnect', async () => {
@@ -597,6 +625,38 @@ test('retries a throttled presence after its response without reconnecting the e
     presence: { cursor: { x: 14, y: 28 }, following: false },
   });
   expect(room.streams).toHaveLength(1);
+  room.close();
+});
+
+test('retains the newest sample across a slow presence response and server backoff', async () => {
+  const reply = deferred<boolean>();
+  const sent: PresenceUpdate[] = [];
+  const room = createRoomRig({
+    async updatePresence(_board, _view, sequence, presence) {
+      sent.push({ sequence, presence });
+      return sequence === 1n ? reply.promise : sequence > 2n;
+    },
+  });
+  room.stream().onEvent(snapshot(0n));
+  await room.advance(0);
+  const move = (x: number) =>
+    room.session.publishPresence({ cursor: { x, y: 20 }, following: false });
+  move(1);
+  await room.advance(100);
+  move(2);
+  expect(sent).toHaveLength(1);
+  reply.resolve(false);
+  await room.advance(0);
+  await room.advance(50);
+  expect(sent.at(-1)?.presence.cursor?.x).toBe(2);
+  const retry = room.scheduled();
+  move(3);
+  await room.advance(99);
+  move(4);
+  expect(sent).toHaveLength(2);
+  expect(room.scheduled()).toBe(retry);
+  await room.advance(1);
+  expect(sent.at(-1)?.presence.cursor?.x).toBe(4);
   room.close();
 });
 

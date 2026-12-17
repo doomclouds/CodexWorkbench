@@ -20,6 +20,7 @@ import {
   copyShareLink,
   downloadBoardFile,
   observeBoardRoomVisibility,
+  observeOnline,
   prepareBoardImage,
   prepareBoardVideo,
   prepareSvgPreview,
@@ -37,7 +38,7 @@ export function createLibraryServices(
   readAsset: Parameters<typeof createHtmlPageService>[1],
 ) {
   return {
-    catalog: createBoardCatalogService(post, observeBoardRoomVisibility),
+    catalog: { ...createBoardCatalogService(post, observeBoardRoomVisibility), observeOnline },
     catalogManagement: createCatalogManagementService(post),
     htmlPages: createHtmlPageService(post, readAsset),
     workbooks: createWorkbookService(post),

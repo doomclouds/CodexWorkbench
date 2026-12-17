@@ -140,8 +140,16 @@ function CanvasSession(props: CanvasProps) {
   const detailZoom = restoringViewport ? modelFrame.viewport.zoom : controller.detailZoom;
   useLayoutEffect(() => present(read().viewport), [focusedId, present, read]);
   useCanvasGesturePreview(frame.preview, props.onGesturePreviewChange, canEdit);
-  const { index, pending, selected, painted, visibleIds, projectedMove, presentationIds } =
-    useCanvasModel(props, modelFrame, size, focusedId ?? retainedId, retainedIds, registry);
+  const {
+    index,
+    pending,
+    selected,
+    painted,
+    visibleIds,
+    translate,
+    projectedMove,
+    presentationIds,
+  } = useCanvasModel(props, modelFrame, size, focusedId ?? retainedId, retainedIds, registry);
   const [movePreview] = useState(() => createCanvasObjectStore<ProjectedCanvasObject>());
   const [payloads] = useState(() => createCanvasObjectStore(props.payloadById));
   useLayoutEffect(() => movePreview.update(projectedMove), [movePreview, projectedMove]);
@@ -179,13 +187,20 @@ function CanvasSession(props: CanvasProps) {
   ]);
 
   function fittedViewport(ids: readonly string[], maxZoom?: number, viewportSize = size) {
-    const bounds = ids.flatMap((id) => {
-      const item = projectObject(index, pending, id);
+    if (viewportSize.width <= 0 || viewportSize.height <= 0) {
+      return;
+    }
 
-      return item ? [sceneObjectBounds(index, item)] : [];
-    });
+    const bounds = [];
+    for (const id of ids) {
+      const item = projectObject(index, pending, id);
+      if (item) {
+        bounds.push(sceneObjectBounds(index, item));
+      }
+    }
+
     const target = mergeRects(bounds);
-    if (!target || viewportSize.width <= 0 || viewportSize.height <= 0) {
+    if (!target) {
       return undefined;
     }
 
@@ -385,21 +400,21 @@ function CanvasSession(props: CanvasProps) {
     () => canvasCaptionLayout(index, painted, detailZoom),
     [index, painted, detailZoom],
   );
-  const activeZoomIds = useMemo(() => {
+  const retainedZoomIds = useMemo(() => {
     const ids = new Set(retainedIds);
-    for (const id of [
-      retainedId,
-      activeSelectedZoomId,
-      focusedId,
-      presentation?.expandedObjectId,
-    ]) {
+    for (const id of [retainedId, focusedId, presentation?.expandedObjectId]) {
       if (id) {
         ids.add(id);
       }
     }
 
     return ids;
-  }, [retainedIds, retainedId, activeSelectedZoomId, focusedId, presentation?.expandedObjectId]);
+  }, [retainedIds, retainedId, focusedId, presentation?.expandedObjectId]);
+  const activeZoomIds = useMemo(
+    () =>
+      activeSelectedZoomId ? new Set(retainedZoomIds).add(activeSelectedZoomId) : retainedZoomIds,
+    [activeSelectedZoomId, retainedZoomIds],
+  );
   const activeZoom = useActiveObjectZoom(
     props.scene.objects,
     activeZoomIds,
@@ -450,7 +465,7 @@ function CanvasSession(props: CanvasProps) {
         }}
         aria-hidden="true"
       />
-      <div className="studio-canvas__composite-scope">
+      <div className="studio-canvas__composite-scope" style={{ translate }}>
         <div
           ref={world}
           className="studio-canvas__world"
@@ -465,7 +480,7 @@ function CanvasSession(props: CanvasProps) {
             zoom={detailZoom}
             sectionCaptions={overviewTitles.sections}
             activeZoom={activeZoom}
-            activeZoomIds={activeZoomIds}
+            activeZoomIds={retainedZoomIds}
             registry={registry}
             payloads={payloads}
             {...rasterInputs()}

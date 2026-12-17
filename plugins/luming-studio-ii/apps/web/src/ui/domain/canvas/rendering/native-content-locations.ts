@@ -92,14 +92,29 @@ export function useContentTracking(
     const { requests } = tracking;
     let frame: number | undefined;
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined;
-    const observed = new Set<Element>([owner]);
+    let observed = new Set<Element>();
     resize?.observe(owner);
+    function observeTargets(targets: Set<Element>) {
+      for (const node of observed) {
+        if (!targets.has(node)) {
+          resize?.unobserve(node);
+        }
+      }
+      for (const node of targets) {
+        if (!observed.has(node)) {
+          resize?.observe(node);
+        }
+      }
+      observed = targets;
+    }
+
     const measure = () => {
       const nodes = new Map<string, Element>();
       for (const node of owner.querySelectorAll<HTMLElement>(selector)) {
         nodes.set(node.dataset.canvasContentUnit!, node);
       }
       const locations = new Map<string, CanvasContentLocation>();
+      const targets = new Set<Element>();
       for (const request of requests) {
         const { target, reveal } = request;
         const id = target.kind === 'todo' ? target.itemId : target.blockIds[0];
@@ -108,10 +123,7 @@ export function useContentTracking(
           continue;
         }
 
-        if (!observed.has(node)) {
-          observed.add(node);
-          resize?.observe(node);
-        }
+        targets.add(node);
         if (reveal !== undefined && reveal !== revealed.current) {
           revealed.current = reveal;
           node.scrollIntoView?.(revealOptions);
@@ -122,6 +134,7 @@ export function useContentTracking(
           reveal,
         });
       }
+      observeTargets(targets);
       const bounds = root.current?.getBoundingClientRect();
       if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
         return;

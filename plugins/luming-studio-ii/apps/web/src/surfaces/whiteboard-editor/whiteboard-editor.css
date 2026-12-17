@@ -184,33 +184,10 @@
 
 .whiteboard-editor__state {
   flex: 1 1 auto;
-  background: var(--studio-ui-canvas, Canvas);
-}
-
-.whiteboard-editor__state .studio-ui-state-panel[data-kind='initial-loading'] {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: center;
-}
-
-.whiteboard-editor__state [data-kind='initial-loading'] .studio-ui-state-panel__message::before {
-  display: block;
-  box-sizing: border-box;
-  inline-size: 32px;
-  block-size: 32px;
-  margin: 0 auto 14px;
-  border: 2px solid var(--studio-ui-border);
-  border-inline-end-color: var(--studio-ui-accent, Highlight);
-  border-radius: 50%;
-  content: '';
+  background: var(--studio-ui-board-canvas, Canvas);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .whiteboard-editor__state [data-kind='initial-loading'] .studio-ui-state-panel__message::before {
-    animation: studio-ui-spin var(--studio-ui-motion-busy) linear infinite;
-  }
-
   .whiteboard-editor__toolbar button:not([aria-pressed='true'], [aria-expanded='true']),
   .whiteboard-editor__empty button {
     transition: background-color var(--studio-ui-motion-state);

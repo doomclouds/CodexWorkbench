@@ -99,6 +99,28 @@ function setRange(label: string, value: number) {
 }
 
 describe('MediaObject', () => {
+  it('consumes blocked crop requests once and only opens a new request after permission returns', () => {
+    const onSaveCrop = vi.fn<SaveImageCrop>();
+    const render = (readOnly: boolean, editRequest: number) =>
+      fixture.render(
+        <MediaObject
+          {...imageProps}
+          readOnly={readOnly}
+          editRequest={editRequest}
+          onSaveCrop={onSaveCrop}
+        />,
+      );
+    render(true, 1);
+    render(false, 1);
+    expect(fixture.host.querySelector('dialog')).toBeNull();
+    render(false, 2);
+    expect(element<HTMLDialogElement>('dialog').open).toBe(true);
+    render(true, 2);
+    render(false, 2);
+    expect(fixture.host.querySelector('dialog')).toBeNull();
+    expect(onSaveCrop).not.toHaveBeenCalled();
+  });
+
   it('preserves the legacy native cover formula and saves crop metadata while retaining the source', async () => {
     const onSaveCrop = vi.fn<SaveImageCrop>().mockResolvedValue(true);
     fixture.render(<MediaObject {...imageProps} onSaveCrop={onSaveCrop} />);

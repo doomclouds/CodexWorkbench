@@ -206,6 +206,11 @@ export function subscribeStudioLocation(listener: () => void) {
   };
 }
 
+export function observeOnline(listener: () => void) {
+  window.addEventListener('online', listener);
+  return () => window.removeEventListener('online', listener);
+}
+
 function preferredTheme(systemPrefersDark: boolean): StudioTheme {
   const theme = window.localStorage.getItem(themeKey);
   if (theme === 'light' || theme === 'dark') {

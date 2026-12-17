@@ -250,8 +250,10 @@ export function SelectionToolbar({
         );
       node.style.visibility = position ? 'visible' : 'hidden';
       if (position) {
-        node.toggleAttribute('data-canvas-toolbar-compact', position.width < size.width);
-        node.style.maxInlineSize = position.width + 'px';
+        if (position.width < size.width) {
+          node.setAttribute('data-canvas-toolbar-compact', '');
+          node.style.maxInlineSize = position.width + 'px';
+        }
 
         if (node.scrollWidth > node.clientWidth) {
           node.setAttribute('data-canvas-toolbar-wrapped', '');
@@ -286,11 +288,14 @@ export function SelectionToolbar({
       }
     };
 
-    place();
     const Observer = node.ownerDocument.defaultView?.ResizeObserver;
     const observer = Observer ? new Observer(place) : undefined;
-    for (const element of [node, canvas, ...fixed, ...titles]) {
-      observer?.observe(element);
+    if (observer) {
+      for (const element of [node, canvas, ...fixed, ...titles]) {
+        observer.observe(element);
+      }
+    } else {
+      place();
     }
 
     const changes = new MutationObserver((records) => {

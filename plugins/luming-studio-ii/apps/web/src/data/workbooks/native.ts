@@ -6,11 +6,9 @@ import {
 } from '@fortune-sheet/core';
 import type {
   UpdateWorkbookOperation,
-  Workbook,
   WorkbookCell,
   WorkbookChart,
   WorkbookScalar,
-  WorkbookService,
   WorkbookSheetSnapshot,
 } from './contracts.js';
 import {
@@ -20,7 +18,6 @@ import {
   saveNativeMetadata,
   styleCell,
 } from './native-metadata.js';
-import { readSheetRows } from './read-sheet.js';
 
 const minimumGridRows = 40;
 const minimumGridColumns = 20;
@@ -47,6 +44,10 @@ function formattedValue(format: string | undefined, value: Exclude<WorkbookScala
 }
 
 function cellValue(value: WorkbookCell, style?: Cell | null): Cell | null {
+  if (!style && (typeof value === 'number' || typeof value === 'boolean')) {
+    return Object.freeze({ v: value, m: String(value) });
+  }
+
   const formula = value !== null && typeof value === 'object' ? value : undefined;
   const scalar = formula ? formula.value : (value as WorkbookScalar);
   const cell = { ...style };
@@ -163,20 +164,12 @@ export function buildNativeWorkbook(source: readonly WorkbookSheetSnapshot[]): S
   });
 }
 
-export async function readNativeWorkbook(
-  service: WorkbookService,
-  workbook: Workbook,
-  signal: AbortSignal,
-) {
-  const source: WorkbookSheetSnapshot[] = [];
-  for (const sheet of workbook.sheets) {
-    const rows = await readSheetRows({ workbook, sheet, service, signal });
-    signal.throwIfAborted();
-    const { rowCount: _rowCount, ...metadata } = sheet;
-    source.push({ ...metadata, rows });
+export function readNativeWorkbook(source: readonly WorkbookSheetSnapshot[]) {
+  const sheets = buildNativeWorkbook(source);
+  for (const sheet of sheets) {
+    Object.freeze(sheet.celldata);
   }
-
-  return { sheets: buildNativeWorkbook(source), source };
+  return { sheets, source };
 }
 
 function fromCell(cell: Cell | null): WorkbookCell {
@@ -219,6 +212,15 @@ interface InspectedRow {
 type InspectedRows = WeakMap<EditorRow, InspectedRow>;
 
 const previousRows = new WeakMap<WorkbookSheetSnapshot, InspectedRows>();
+
+function hasOnlyCellContent(cell: Cell) {
+  return (
+    Object.getPrototypeOf(cell) === Object.prototype &&
+    Object.getOwnPropertyNames(cell).every(
+      (field) => field === 'v' || field === 'm' || field === 'f',
+    )
+  );
+}
 
 function immutableCell(cell: Cell) {
   if (!Object.isFrozen(cell) || cell.f || cell.mc) {
@@ -265,6 +267,10 @@ function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) 
       maxRow = Math.max(maxRow, r);
       maxColumn = Math.max(maxColumn, c);
     }
+    if (hasOnlyCellContent(v)) {
+      return;
+    }
+
     const style = styleCell(v);
     if (Object.keys(style).length) {
       styles.push({ r, c, v: style });

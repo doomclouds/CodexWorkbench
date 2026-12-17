@@ -222,6 +222,27 @@ function projectObjects(
   });
 }
 
+function wholeLayerTranslation(
+  preview: CanvasFrame['preview'],
+  objects: readonly ProjectedCanvasObject[],
+  moved: ReadonlyMap<string, ProjectedCanvasObject> | undefined,
+  zoom: number,
+) {
+  if (preview?.kind !== 'move' || objects.length < 2 || moved?.size !== objects.length) {
+    return;
+  }
+
+  const allMoving = objects.every(({ object }) => {
+    const simple = object.kind === 'shape' || object.kind === 'section';
+
+    return simple && moved.has(object.id);
+  });
+
+  if (allMoving) {
+    return `${preview.delta.x * zoom}px ${preview.delta.y * zoom}px`;
+  }
+}
+
 export function useCanvasModel(
   {
     scene,
@@ -243,7 +264,7 @@ export function useCanvasModel(
     () => buildPendingEdits(index, pendingEdits ?? []),
     [index, pendingEdits],
   );
-  const preview = canEdit ? frame.preview : undefined;
+  const preview = canEdit ? (frame.preview ?? frame.localMove) : undefined;
   const changes = useMemo(
     () => projectedChanges(index, pending, preview),
     [index, pending, preview],
@@ -345,5 +366,19 @@ export function useCanvasModel(
     return inLayerOrder(index, [...displayWindow, ...additions]);
   }, [displayWindow, retainedId, retainedIds, visitedBodies, index, displayChanges]);
 
-  return { index, pending, selected, painted, visibleIds, projectedMove, presentationIds };
+  const translate =
+    !presentation && !pendingEdits?.length
+      ? wholeLayerTranslation(preview, painted, projectedMove, viewport.zoom)
+      : undefined;
+
+  return {
+    index,
+    pending,
+    selected,
+    painted,
+    visibleIds,
+    translate,
+    projectedMove: translate ? undefined : projectedMove,
+    presentationIds,
+  };
 }

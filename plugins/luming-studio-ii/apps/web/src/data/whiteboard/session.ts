@@ -244,7 +244,7 @@ export function createWhiteboardSession(
         break;
       }
 
-      scene = updated;
+      scene = updated.scene;
     }
 
     return scene;
@@ -435,9 +435,14 @@ export function createWhiteboardSession(
       return;
     }
 
-    const updated = scene && mergeRoomContent(scene, change);
-    if (updated) {
-      acceptScene(updated);
+    const reuse =
+      snapshot.kind === 'ready' && !readingPayloads && snapshot.payloadError === undefined;
+    const updated = scene && mergeRoomContent(scene, change, reuse ? positions : undefined);
+    if (updated?.metadataOnly && snapshot.kind === 'ready') {
+      objects = updated.scene.objects;
+      publish({ kind: 'ready', scene: updated.scene, payloads: snapshot.payloads });
+    } else if (updated) {
+      acceptScene(updated.scene);
     } else {
       bufferRoomChange(change);
       refreshScene();

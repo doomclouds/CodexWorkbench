@@ -590,7 +590,11 @@ test.each(roomRefreshContentKinds)(
         removedObjectIds: [],
         refreshScene: false,
       });
-      expect(session.getSnapshot()).toMatchObject({ kind: 'ready', scene: boardScene(2n, moved) });
+      const afterMove = session.getSnapshot();
+      expect(afterMove).toMatchObject({ kind: 'ready', scene: boardScene(2n, moved) });
+      expect(afterMove.kind === 'ready' && afterMove.payloads).toBe(
+        reflected.kind === 'ready' && reflected.payloads,
+      );
       expect(sceneReads).toBe(1);
       expect(payloadReads).toEqual([[objectId], [objectId]]);
     } finally {
@@ -598,6 +602,60 @@ test.each(roomRefreshContentKinds)(
     }
   },
 );
+
+test('applies room metadata in place order, then uses the new positions after insertion and deletion', async () => {
+  const first = documentObject('第一张', 0n, 0n);
+  const second = { ...first, id: 'second' };
+  const third = { ...first, id: 'third' };
+  const initial = { ...boardScene(0n, first), objects: [first, second] };
+  const session = createWhiteboardSession(
+    {
+      async getScene() {
+        return initial;
+      },
+      async getPayloads(_board, ids) {
+        return documentPayloads(ids);
+      },
+    },
+    boardId,
+  );
+  const opened = nextSnapshot(session);
+  const close = session.open();
+  function apply(
+    revision: bigint,
+    changedObjects: readonly WhiteboardObject[],
+    removedObjectIds: readonly string[] = [],
+  ) {
+    session.acceptRoomContent({
+      revision,
+      changedObjects,
+      changedObjectIds: changedObjects.map((object) => object.id),
+      removedObjectIds,
+      refreshScene: false,
+    });
+    const updated = session.getSnapshot();
+    if (updated.kind !== 'ready') {
+      throw new Error('Missing the updated room scene.');
+    }
+
+    return updated.scene.objects;
+  }
+
+  try {
+    await opened;
+    const locked = { ...second, locked: true, geometryVersion: 1n };
+    const renamed = { ...first, label: '新标题', geometryVersion: 1n };
+    const before = apply(1n, [locked, renamed]);
+    expect(before).toEqual([renamed, locked]);
+    expect(initial.objects).toEqual([first, second]);
+    expect(apply(2n, [third], [objectId])).toEqual([locked, third]);
+    const shifted = { ...third, geometry: { ...third.geometry, x: 117 }, geometryVersion: 1n };
+    expect(apply(3n, [shifted])).toEqual([locked, shifted]);
+    expect(before).toEqual([renamed, locked]);
+  } finally {
+    close();
+  }
+});
 
 test('discards cached and late extension payloads after an object changes kind or is removed', async () => {
   const badge = { ...documentObject('旧对象', 0n, 0n), kind: 'test:badge' };

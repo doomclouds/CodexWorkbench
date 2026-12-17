@@ -154,7 +154,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .work-history-panel {
-    position: relative;
     animation: studio-ui-history-in var(--studio-ui-motion-view, 0s);
   }
 }

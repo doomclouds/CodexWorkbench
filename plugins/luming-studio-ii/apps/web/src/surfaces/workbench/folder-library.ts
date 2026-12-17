@@ -25,8 +25,11 @@ interface Branch {
   stale: boolean;
   path?: readonly CatalogFolder[];
   request?: AbortController;
+  disconnected?: boolean;
 }
 
+const failedConnection =
+  /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/i;
 const pageSize = 50;
 const loadingPage: FolderLibraryPage = { loading: true, loadingMore: false };
 export const workbenchLibraryName = '作品库';
@@ -43,6 +46,7 @@ export function createFolderLibrary(
 ) {
   const branches = new Map<FolderId, Branch>();
   const listeners = new Map<FolderId, Set<() => void>>();
+  let recoveryVersion = 0;
   const kinds = {
     ...(includeHtmlPages && { includeHtmlPages }),
     ...(includeWorkbooks && { includeWorkbooks }),
@@ -125,15 +129,20 @@ export function createFolderLibrary(
     branch.request?.abort();
     const controller = new AbortController();
     const { signal } = controller;
+    const startedAtVersion = recoveryVersion;
     branch.request = controller;
+    branch.disconnected = false;
     branch.stale = false;
     const previous = branch.contents.page;
-    publish(folderId, branch, {
-      loading: mode === 'refresh',
-      loadingMore: mode === 'append',
-      page: previous,
-      removed: branch.contents.removed,
-    });
+    const showProgress = !previous || previous.nextOffset !== undefined || branch.contents.error;
+    if (showProgress && branch.contents !== loadingPage) {
+      publish(folderId, branch, {
+        loading: mode === 'refresh',
+        loadingMore: mode === 'append',
+        page: previous,
+        removed: branch.contents.removed,
+      });
+    }
 
     readPages(folderId, previous, mode, signal)
       .then((page) => {
@@ -151,6 +160,18 @@ export function createFolderLibrary(
               error instanceof Error &&
               'status' in error &&
               error.status === 404);
+          branch.disconnected =
+            !removed &&
+            error instanceof TypeError &&
+            !('status' in error) &&
+            failedConnection.test(detail);
+          const recoveredDuringRead = branch.disconnected && startedAtVersion !== recoveryVersion;
+
+          if (recoveredDuringRead && !branch.stale && branch.viewers > 0) {
+            read(folderId, branch, mode);
+            return;
+          }
+
           settle(folderId, branch, {
             loading: false,
             loadingMore: false,
@@ -253,6 +274,20 @@ export function createFolderLibrary(
     retry(folderId: FolderId) {
       const branch = getBranch(folderId);
       read(folderId, branch, branch.contents.retryMode ?? 'refresh');
+    },
+    recover() {
+      recoveryVersion += 1;
+      for (const [folderId, branch] of branches) {
+        if (!branch.disconnected) {
+          continue;
+        }
+
+        if (branch.viewers > 0) {
+          read(folderId, branch, branch.contents.retryMode ?? 'refresh');
+        } else {
+          branch.stale = true;
+        }
+      }
     },
     refresh() {
       for (const [folderId, branch] of branches) {

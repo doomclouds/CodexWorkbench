@@ -90,6 +90,7 @@ test('the outline remembers its active section and collapsed branches when reope
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const outline = host.querySelector('nav[aria-label="文档目录"]')!;
     const check = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
     const scroll = vi.fn();
@@ -129,6 +130,7 @@ test('scrolling tracks the last heading above the reading edge and focus selects
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const sheet = host.querySelector('article')!.parentElement!;
     const headings = Array.from(sheet.querySelectorAll<HTMLElement>('h1, h2, h3'));
     const active = () => host.querySelector('nav [aria-current="location"]')?.textContent;
@@ -179,6 +181,7 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const trigger = click(host, '备注');
     const source = host.querySelector('[data-document-block-id="check"] [data-document-source]')!;
     const text = source.firstChild!;
@@ -262,6 +265,7 @@ test('the insert menu keeps unavailable images disabled and opens details or ins
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const header = host.querySelector('header')!;
     const trigger = click(header, '插入');
     const menu = () => host.querySelector('[role="menu"][aria-label="插入内容"]');
@@ -286,6 +290,13 @@ test('the insert menu keeps unavailable images disabled and opens details or ins
   }
 });
 
+async function loadDocumentAndTaskEditor(host: ParentNode) {
+  await act(async () => vi.dynamicImportSettled());
+  if (!host.querySelector('[aria-label="任务说明与验收"]')) {
+    await act(async () => vi.dynamicImportSettled());
+  }
+}
+
 test('leaving selection by keyboard restores the loaded task editor for immediate input', async () => {
   const { host, render, dispose } = createControlFixture();
   try {
@@ -299,7 +310,7 @@ test('leaving selection by keyboard restores the loaded task editor for immediat
         />,
       ),
     );
-    await act(async () => vi.dynamicImportSettled());
+    await loadDocumentAndTaskEditor(host);
     const task = host.querySelector<HTMLElement>('[data-document-block-id="T-07"]')!;
     const insert = () =>
       host.querySelector<HTMLButtonElement>(
@@ -350,6 +361,7 @@ test('clicking a task in selection mode chooses the whole numbered task', async 
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const trigger = click(host, '备注');
     expect(document.activeElement).toBe(trigger);
     act(() => {
@@ -395,6 +407,7 @@ test('a suspended instruction never attaches to a changed document block', async
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const trigger = click(host, '备注');
     const block = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
     act(() => block.click());
@@ -473,7 +486,7 @@ test('a task saves prerequisites separately from its design references and shows
 
   try {
     await act(async () => render(surface));
-    await act(async () => vi.dynamicImportSettled());
+    await loadDocumentAndTaskEditor(host);
     expect(task('T2').textContent).toContain('未指定');
     expect(task('T2').querySelector('[aria-label="任务说明与验收"]')).not.toBeNull();
     expect(Object.hasOwn(window, 'ProseMirror')).toBe(false);
@@ -543,6 +556,140 @@ test('a task saves prerequisites separately from its design references and shows
   }
 });
 
+test('mounts identical and empty Markdown blocks as independent editors without a draft change', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const markdown = '检查 **失败状态** 并允许重试。';
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      { kind: 'task', id: 'case', title: '测试任务', markdown },
+      { kind: 'text', id: 'notes', markdown },
+      { kind: 'text', id: 'empty', markdown: '' },
+    ],
+  };
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'initial'}
+          onBack={() => undefined}
+          service={{ ...serviceStub(), get: async () => snapshot }}
+        />,
+      ),
+    );
+    await loadDocumentAndTaskEditor(host);
+    const editors = host.querySelectorAll<HTMLElement>('.bn-editor[contenteditable="true"]');
+    expect(editors).toHaveLength(3);
+    const [task, notes, empty] = Array.from(editors);
+    expect(task?.querySelector('strong')?.textContent).toBe('失败状态');
+    expect(notes?.querySelector('strong')?.textContent).toBe('失败状态');
+    expect(empty?.textContent).toBe('');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('已保存');
+    setInput(host.querySelector<HTMLInputElement>('input[aria-label="任务标题"]')!, '修改任务');
+    expect(host.querySelector('.bn-editor')).toBe(task);
+    expect(notes?.querySelector('strong')?.textContent).toBe('失败状态');
+  } finally {
+    dispose();
+  }
+});
+
+test('following a different heading keeps unrelated outline branches untouched', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const unrelated = vi.fn(() => '补充材料');
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      ...initial.blocks,
+      { id: 'annex', kind: 'heading', level: 1, text: '附件' },
+      {
+        id: 'extra',
+        kind: 'heading',
+        level: 2,
+        get text() {
+          return unrelated();
+        },
+      },
+    ],
+  };
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'outline'}
+          onBack={() => undefined}
+          service={{ ...serviceStub(), get: async () => snapshot }}
+        />,
+      ),
+    );
+    await act(async () => vi.dynamicImportSettled());
+    const outline = host.querySelector('nav')!;
+    expect(outline.textContent).toContain('补充材料');
+    unrelated.mockClear();
+    const check = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
+    check.scrollIntoView = vi.fn();
+    click(outline, '校验失败之后');
+    expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe('校验失败之后');
+    expect(unrelated).not.toHaveBeenCalled();
+    const annex = host.querySelector<HTMLElement>('[data-document-block-id="extra"]')!;
+    annex.scrollIntoView = vi.fn();
+    click(outline, '补充材料');
+    expect(outline.querySelectorAll('[aria-current="location"]')).toHaveLength(1);
+    expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe('补充材料');
+  } finally {
+    dispose();
+  }
+});
+
+test('editing the document title skips unchanged body blocks and outline', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const readHeading = vi.fn(() => '接收流程');
+  const readKind = vi.fn(() => 'heading' as const);
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      {
+        id: 'receive',
+        level: 1,
+        get kind() {
+          return readKind();
+        },
+        get text() {
+          return readHeading();
+        },
+      },
+    ],
+  };
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'title'}
+          onBack={() => undefined}
+          service={{ ...serviceStub(), get: async () => snapshot }}
+        />,
+      ),
+    );
+    await act(async () => vi.dynamicImportSettled());
+    expect(host.querySelector('nav')?.textContent).toContain('接收流程');
+    readHeading.mockClear();
+    readKind.mockClear();
+    setInput(host.querySelector<HTMLInputElement>('input[aria-label="文档名称"]')!, '录入记录');
+    expect(host.textContent).toContain('有未保存修改');
+    expect(readKind).not.toHaveBeenCalled();
+    expect(readHeading).not.toHaveBeenCalled();
+    setInput(host.querySelector<HTMLInputElement>('input[aria-label="标题内容"]')!, '新流程');
+    expect(host.querySelector('nav')?.textContent).toContain('新流程');
+  } finally {
+    dispose();
+  }
+});
+
 test('editing a table preserves other row edits across header and size changes', async () => {
   const { host, render, dispose } = createControlFixture();
   const table = {
@@ -573,6 +720,7 @@ test('editing a table preserves other row edits across header and size changes',
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const second = cell('第 2 行第 1 列');
     setInput(cell('第 1 行第 1 列'), '甲一');
@@ -628,6 +776,7 @@ test('leaving waits for save and a lost reply retries the same write command', a
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     const field = host.querySelector<HTMLInputElement>('[data-document-block-id="check"] input')!;
     setInput(field, '校验失败处理');
     click(host, '返回工作台');
@@ -672,6 +821,7 @@ test('edits a table header and a body cell, keeping all rows aligned through col
         />,
       ),
     );
+    await act(async () => vi.dynamicImportSettled());
     click(host, '添加行');
     click(host, '添加列');
     setInput(host.querySelector<HTMLInputElement>('th [aria-label="第 2 列标题"]')!, '版本');

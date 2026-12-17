@@ -1,3 +1,4 @@
-export { DocumentSurface, type DocumentSurfaceProps } from './DocumentSurface.js';
+export { DocumentSurface } from './OpenDocument.js';
+export type { DocumentSurfaceProps } from './DocumentSurface.js';
 export type { DocumentContextDraft } from './DocumentContext.js';
 export type { ReadDocumentImage } from './DocumentInsert.js';

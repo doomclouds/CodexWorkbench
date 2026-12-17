@@ -674,8 +674,16 @@ test('places the new note below the clicked point and flips above the pin at the
   vi.spyOn(element('.whiteboard-feedback'), 'getBoundingClientRect').mockReturnValue(
     new DOMRect(16, 24, 600, 400),
   );
-  vi.spyOn(draft, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 84));
+  const measure = vi
+    .spyOn(draft, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 300, 84));
+  window.dispatchEvent(new Event('resize'));
+  expect(measure).toHaveBeenCalledOnce();
+  measure.mockClear();
   await typeMessage('跟随点击位置');
+  await typeMessage('同一行继续输入');
+  field.dispatchEvent(new Event('scroll'));
+  expect(measure).not.toHaveBeenCalled();
   expect(draft.style).toMatchObject({ left: '228px', top: '194px' });
 
   await render(service, { ...options, viewport: { x: 20, y: 36, zoom: 2 } });
@@ -684,7 +692,7 @@ test('places the new note below the clicked point and flips above the pin at the
     top: '356px',
   });
   expect(draft.style).toMatchObject({ left: '308px', top: '258px' });
-  expect(field.value).toBe('跟随点击位置');
+  expect(field.value).toBe('同一行继续输入');
   expect(document.activeElement).toBe(field);
   await render(service, options);
   expect(draft.style).toMatchObject({ left: '228px', top: '194px' });

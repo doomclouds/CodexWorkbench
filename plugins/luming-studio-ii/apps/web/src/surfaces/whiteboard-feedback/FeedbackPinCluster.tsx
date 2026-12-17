@@ -81,6 +81,7 @@ export function FeedbackPinCluster({
           kind="cluster"
           label={label}
           anchor={anchor}
+          point={{ x: position.left, y: position.top }}
           canvas={canvas}
           onClose={onClose}
           onOutside={onClose}

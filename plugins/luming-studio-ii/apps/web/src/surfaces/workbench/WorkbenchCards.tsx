@@ -210,16 +210,14 @@ export function NewWorkCards({
   );
 }
 
-function BoardPreview({
-  board,
-  renderThumbnail,
-}: {
-  readonly board: CatalogBoardSummary;
-  readonly renderThumbnail?: RenderWorkbenchThumbnail;
-}) {
-  const { boardId, previewRevision } = board;
-
-  return (
+const BoardPreview = memo(
+  ({
+    boardId,
+    previewRevision,
+    renderThumbnail,
+  }: Pick<CatalogBoardSummary, 'boardId' | 'previewRevision'> & {
+    readonly renderThumbnail?: RenderWorkbenchThumbnail;
+  }) => (
     <div className="studio-workbench-preview studio-workbench-blank-preview" aria-hidden="true">
       <div className="studio-workbench-preview-paper">
         <span />
@@ -230,8 +228,25 @@ function BoardPreview({
       {previewRevision !== undefined &&
         renderThumbnail?.({ boardId, revision: previewRevision, trashed: false })}
     </div>
-  );
-}
+  ),
+);
+
+const HtmlPreview = memo(
+  ({
+    pageId,
+    revision,
+    renderHtmlThumbnail,
+  }: {
+    readonly pageId: string;
+    readonly revision?: bigint;
+    readonly renderHtmlThumbnail?: RenderHtmlThumbnail;
+  }) => (
+    <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
+      <FileCode2 size={36} strokeWidth={1.4} />
+      {revision !== undefined && renderHtmlThumbnail?.({ pageId, revision })}
+    </div>
+  ),
+);
 
 type WorkCardMenuProps = Pick<
   WorkCardProps,
@@ -328,7 +343,13 @@ const WorkPreview = memo(
     renderHtmlThumbnail,
   }: Pick<WorkCardProps, 'work' | 'renderThumbnail' | 'renderHtmlThumbnail'>) => {
     if (work.kind === 'board') {
-      return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
+      return (
+        <BoardPreview
+          boardId={work.board.boardId}
+          previewRevision={work.board.previewRevision}
+          renderThumbnail={renderThumbnail}
+        />
+      );
     }
     if (work.kind === 'workbook') {
       return <WorkbookPreview preview={work.workbook.preview} />;
@@ -345,12 +366,11 @@ const WorkPreview = memo(
     }
 
     return (
-      <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
-        <FileCode2 size={36} strokeWidth={1.4} />
-        {work.page.canManage &&
-          work.page.headRevision !== undefined &&
-          renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
-      </div>
+      <HtmlPreview
+        pageId={work.page.pageId}
+        revision={work.page.canManage ? work.page.headRevision : undefined}
+        renderHtmlThumbnail={renderHtmlThumbnail}
+      />
     );
   },
 );

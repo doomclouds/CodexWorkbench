@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, Profiler } from 'react';
 import { expect, it } from 'vitest';
 import type {
   BoardCatalogService,
@@ -113,6 +113,93 @@ it('retains stable previews while updating card actions and a replacement previe
     expect(rendered).toEqual(['first', 'second']);
     expect(fixture.host.textContent).toContain('second');
   } finally {
+    fixture.dispose();
+  }
+});
+
+it('keeps a complete folder static until a refresh resolves and updates only changed previews', async () => {
+  const fixture = createControlFixture();
+  let cursor = 'catalog:1';
+  let notify: ((cursor: string) => void) | undefined;
+  let finish!: () => void;
+  const refreshing = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const catalog: BoardCatalogService = {
+    listBoards: async () => ({ boards: [], catalogCursor: cursor }),
+    watchChanges(_cursor, onChange) {
+      notify = onChange;
+    },
+    createBoard: unexpected,
+    getReceipt: unexpected,
+    folders: {
+      async listFolder() {
+        if (cursor !== 'catalog:1') {
+          await refreshing;
+        }
+        const title = cursor === 'catalog:1' ? board.title : '改名后';
+        const headRevision = cursor === 'catalog:3' ? 2n : 1n;
+        return {
+          path: [],
+          items: [
+            { kind: 'board', board: { ...board, title, previewRevision: 1n } },
+            {
+              kind: 'htmlPage',
+              page: { ...page, headRevision, canManage: cursor !== 'catalog:4' },
+            },
+          ],
+        };
+      },
+      createFolder: unexpected,
+      renameFolder: unexpected,
+      moveBoardToFolder: unexpected,
+    },
+  };
+  const previews: string[] = [];
+  let commits = 0;
+  const renderPreview = (name: string) => {
+    previews.push(name);
+    return <span>{name}</span>;
+  };
+
+  try {
+    await act(async () =>
+      fixture.render(
+        <Profiler
+          id="folder"
+          onRender={() => {
+            commits += 1;
+          }}
+        >
+          <WorkbenchSurface
+            catalog={catalog}
+            creation={creation}
+            createCommandId={() => 'folder-previews'}
+            preferences={{ ...preferences, layout: 'grid' }}
+            onOpenBoard={() => undefined}
+            renderThumbnail={({ revision }) => renderPreview('board-' + revision)}
+            renderHtmlThumbnail={({ revision }) => renderPreview('page-' + revision)}
+          />
+        </Profiler>,
+      ),
+    );
+    expect(previews).toEqual(['board-1', 'page-1']);
+    const initial = commits;
+    cursor = 'catalog:2';
+    await act(async () => notify?.(cursor));
+    expect.soft(commits - initial).toBe(0);
+    expect(button(fixture.host, '打开白板：工作白板')).toBeTruthy();
+    await act(async () => finish());
+    expect(button(fixture.host, '打开白板：改名后')).toBeTruthy();
+    cursor = 'catalog:3';
+    await act(async () => notify?.(cursor));
+    expect(previews).toEqual(['board-1', 'page-1', 'page-2']);
+    cursor = 'catalog:4';
+    await act(async () => notify?.(cursor));
+    expect(fixture.host.textContent).not.toContain('page-2');
+    expect(fixture.host.textContent).not.toContain('page-1');
+  } finally {
+    finish();
     fixture.dispose();
   }
 });
@@ -441,8 +528,9 @@ it('opens parallel works and lets the workbench organize existing pages without 
 
 it('routes recovery of a page to its own service when a board shares its identifier', async () => {
   const fixture = createControlFixture();
+  const previews: string[] = [];
   let works: CatalogWorkItem[] = [
-    { kind: 'board', board, trashedAtMillis: 120n },
+    { kind: 'board', board: { ...board, previewRevision: 2n }, trashedAtMillis: 120n },
     { kind: 'htmlPage', page, trashedAtMillis: 100n },
   ];
   const boardRequests: ManageBoard[] = [];
@@ -472,11 +560,23 @@ it('routes recovery of a page to its own service when a board shares its identif
           management={management}
           htmlPages={htmlPages}
           createCommandId={() => 'restore-page-1'}
-          preferences={preferences}
+          preferences={{ ...preferences, layout: 'grid' }}
+          renderThumbnail={({ boardId }) => {
+            previews.push(boardId);
+            return <span>白板封面</span>;
+          }}
           onBack={() => undefined}
         />,
       ),
     );
+    const checkbox = fixture.host.querySelector<HTMLInputElement>(
+      '[aria-label="选择作品：工作白板"]',
+    );
+    await act(async () => checkbox?.click());
+    expect(checkbox?.checked).toBe(true);
+    await click(fixture.host, '清除选择');
+    expect(checkbox?.checked).toBe(false);
+    expect(previews).toEqual([board.boardId]);
     await click(fixture.host, '恢复作品：交互清单');
     expect(pageRequests).toEqual([
       {

@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import type { Workbook, WorkbookRow, WorkbookService } from '../../src/data/workbooks/index.js';
 import { WorkbookSurface, type WorkbookContextDraft } from '../../src/surfaces/workbook/index.js';
@@ -112,6 +112,13 @@ function testService(options: {
   };
 }
 
+async function renderWorkbook(fixture: ReturnType<typeof createControlFixture>, child: ReactNode) {
+  fixture.render(child);
+  expect(fixture.host.textContent).toContain('正在读取工作簿');
+  expect(formula(fixture.host)).toBeNull();
+  await expect.poll(() => fixture.host.textContent).not.toContain('正在读取工作簿');
+}
+
 function formula(host: HTMLElement) {
   return host.querySelector<HTMLElement>('[aria-label="当前单元格输入"]');
 }
@@ -166,31 +173,34 @@ async function edit(host: HTMLElement, value: string) {
   });
 }
 
-test('名称框可以选择跨页数据，修改保留原有行列 ID', async () => {
+test('128 列工作表整行分页，短页续读和末行改值保留原有行列 ID', async () => {
   const fixture = createControlFixture();
-  const rows = testRows(203, 51);
-  rows[202] = { rowId: 'r203', values: [...Array<null>(50).fill(null), '代码 007'] };
-  const { service, ranges, updates } = testService({ initial: workbook(203, 51), rows });
+  const rows = testRows(203, 128);
+  rows[100] = { rowId: 'r101', values: [0, false, ...Array<null>(126).fill(null)] };
+  rows[202] = { rowId: 'r203', values: [...Array<null>(127).fill(null), '代码 007'] };
+  const { service, ranges, updates } = testService({ initial: workbook(203, 128), rows });
   try {
-    await act(async () => {
-      fixture.render(
-        <WorkbookSurface
-          workbookId={workbookId}
-          service={service}
-          onBack={() => {}}
-          createCommandId={() => 'edit-07'}
-        />,
-      );
-    });
-    expect(ranges.map(({ rowOffset, columnOffset }) => [rowOffset, columnOffset])).toEqual([
-      [0, 0],
-      [100, 0],
-      [200, 0],
-      [0, 50],
-      [100, 50],
-      [200, 50],
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={service}
+        onBack={() => {}}
+        createCommandId={() => 'edit-07'}
+      />,
+    );
+
+    expect(ranges).toHaveLength(3);
+    const pages = ranges.toSorted((a, b) => a.rowOffset - b.rowOffset);
+    expect(pages.map(({ rowOffset, rowLimit }) => [rowOffset, rowLimit])).toEqual([
+      [0, 200],
+      [100, 100],
+      [200, 3],
     ]);
-    await select(fixture.host, 'AY204');
+    expect(
+      pages.every(({ columnOffset, columnLimit }) => columnOffset === 0 && columnLimit === 128),
+    ).toBe(true);
+    await select(fixture.host, 'DX204');
     expect(formula(fixture.host)?.textContent).toBe('代码 007');
     await edit(fixture.host, '0007');
     expect(updates).toHaveLength(1);
@@ -200,10 +210,82 @@ test('名称框可以选择跨页数据，修改保留原有行列 ID', async ()
     expect(update?.operation.kind).toBe('replaceSheets');
     if (update?.operation.kind === 'replaceSheets') {
       const sheet = update.operation.sheets[0];
-      expect(sheet?.columns[50]?.columnId).toBe('c51');
+      expect(sheet?.columns[127]?.columnId).toBe('c128');
+      expect(sheet?.rows[100]).toEqual({ rowId: 'r101', values: [0, false] });
       expect(sheet?.rows[202]?.rowId).toBe('r203');
-      expect(sheet?.rows[202]?.values[50]).toBe('0007');
+      expect(sheet?.rows[202]?.values[127]).toBe('0007');
     }
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test('读取工作表时限制在途请求，一页失败就取消其余读取并显示原始错误', async () => {
+  const fixture = createControlFixture();
+  const { service } = testService({ initial: workbook(1_200, 1), rows: [] });
+  const signals: AbortSignal[] = [];
+  service.readRange = ({ rowOffset }, signal) => {
+    signals.push(signal!);
+    if (rowOffset === 200) {
+      return Promise.reject(new Error('工作表读取失败'));
+    }
+
+    return new Promise((_, reject) => {
+      signal!.addEventListener('abort', () => reject(signal!.reason), { once: true });
+    });
+  };
+
+  try {
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={service}
+        onBack={() => {}}
+        createCommandId={() => 'unused'}
+      />,
+    );
+    expect(signals).toHaveLength(4);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(fixture.host.textContent).toContain('工作表读取失败');
+    expect(formula(fixture.host)).toBeNull();
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test('切换工作簿取消旧分页，迟到的短页不再续读或替换当前工作簿', async () => {
+  const fixture = createControlFixture();
+  const first = testService({ initial: workbook(200, 1), rows: testRows(200, 1) });
+  const second = testService({
+    initial: { ...workbook(1, 1), workbookId: 'second' },
+    rows: [{ rowId: 'new', values: ['当前记录'] }],
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const read = first.service.readRange.bind(first.service);
+  let pending: AbortSignal | undefined;
+  first.service.readRange = async (input, signal) => {
+    pending = signal;
+    const result = await read(input, signal);
+    await held;
+    return result;
+  };
+  const props = { onBack: () => {}, createCommandId: () => 'unused' };
+  try {
+    fixture.render(<WorkbookSurface {...props} workbookId={workbookId} service={first.service} />);
+    await expect.poll(() => pending?.aborted).toBe(false);
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface {...props} workbookId="second" service={second.service} />,
+    );
+    expect(pending?.aborted).toBe(true);
+    await select(fixture.host, 'A2');
+    await act(async () => release());
+    expect(first.ranges).toHaveLength(1);
+    expect(formula(fixture.host)?.textContent).toBe('当前记录');
   } finally {
     fixture.dispose();
   }
@@ -231,15 +313,14 @@ test('连续编辑只发送已确认快照以后的值变化，重试保持原�
   });
 
   try {
-    await act(async () =>
-      fixture.render(
-        <WorkbookSurface
-          workbookId={workbookId}
-          service={service}
-          onBack={() => {}}
-          createCommandId={() => 'change-' + ++command}
-        />,
-      ),
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={service}
+        onBack={() => {}}
+        createCommandId={() => 'change-' + ++command}
+      />,
     );
     async function change(address: string, text: string) {
       await select(fixture.host, address);
@@ -297,15 +378,14 @@ test('首笔尚未收到回执时，合并后续修改仍以首笔完整快照�
   });
 
   try {
-    await act(async () =>
-      fixture.render(
-        <WorkbookSurface
-          workbookId={workbookId}
-          service={service}
-          onBack={() => {}}
-          createCommandId={() => 'change-' + ++command}
-        />,
-      ),
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={service}
+        onBack={() => {}}
+        createCommandId={() => 'change-' + ++command}
+      />,
     );
     await select(fixture.host, 'A2');
     await edit(fixture.host, '首笔');
@@ -344,15 +424,14 @@ test('版本冲突保留当前输入，用户主动读取最新版本后才能�
   });
 
   try {
-    await act(async () =>
-      fixture.render(
-        <WorkbookSurface
-          workbookId={workbookId}
-          service={connection.service}
-          onBack={() => {}}
-          createCommandId={() => 'edit-1'}
-        />,
-      ),
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={connection.service}
+        onBack={() => {}}
+        createCommandId={() => 'edit-1'}
+      />,
     );
     await select(fixture.host, 'A2');
     await edit(fixture.host, '我输入的值');
@@ -374,20 +453,19 @@ async function attachPreview(rows: WorkbookRow[], address: string, columns: numb
   const { service } = testService({ initial: workbook(rows.length, columns), rows });
   const attached: WorkbookContextDraft[] = [];
   try {
-    await act(async () => {
-      fixture.render(
-        <WorkbookSurface
-          workbookId={workbookId}
-          service={service}
-          onBack={() => {}}
-          createCommandId={() => 'workbook-command'}
-          onAttachContext={(draft) => {
-            attached.push(draft);
-            return Promise.resolve();
-          }}
-        />,
-      );
-    });
+    await renderWorkbook(
+      fixture,
+      <WorkbookSurface
+        workbookId={workbookId}
+        service={service}
+        onBack={() => {}}
+        createCommandId={() => 'workbook-command'}
+        onAttachContext={(draft) => {
+          attached.push(draft);
+          return Promise.resolve();
+        }}
+      />,
+    );
     await click(fixture.host, '备注');
     await select(fixture.host, address);
     const instruction = fixture.host.querySelector<HTMLTextAreaElement>('[aria-label="修改指令"]');

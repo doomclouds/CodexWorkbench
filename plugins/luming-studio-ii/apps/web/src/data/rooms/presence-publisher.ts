@@ -71,18 +71,23 @@ export function createPresencePublisher(clock: BoardRoomClock, port: PresencePor
   let sending = false;
   let sentInScope = false;
   let cancelSchedule: (() => void) | undefined;
+  let scheduledAt: number | undefined;
 
   function schedule() {
-    cancelSchedule?.();
-    cancelSchedule = undefined;
     if (!controller || sending) {
       return;
     }
 
     const steadyInterval = current.gesture ? gestureHeartbeatMs : heartbeatMs;
     const cadence = differs(current, sent) ? motionIntervalMs : steadyInterval;
-    const interval = Math.max(cadence, backoff);
-    const delay = Math.max(0, sentAt + interval - clock.now());
+    const deadline = sentAt + Math.max(cadence, backoff);
+    if (cancelSchedule && scheduledAt === deadline) {
+      return;
+    }
+
+    cancelSchedule?.();
+    scheduledAt = deadline;
+    const delay = Math.max(0, deadline - clock.now());
     cancelSchedule = clock.schedule(delay, send);
   }
 

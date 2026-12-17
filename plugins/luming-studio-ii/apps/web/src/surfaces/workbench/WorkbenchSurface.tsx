@@ -377,7 +377,12 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
 
   useEffect(() => {
     if (library) {
-      return directory.subscribeChanges?.(() => library.refresh());
+      const stopChanges = directory.subscribeChanges?.(() => library.refresh());
+      const stopRecovery = directory.subscribeRecovery?.(() => library.recover());
+      return () => {
+        stopChanges?.();
+        stopRecovery?.();
+      };
     }
   }, [directory, library]);
 

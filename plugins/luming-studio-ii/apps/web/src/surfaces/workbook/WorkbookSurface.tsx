@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Share, Table2 } from 'lucide-react';
 import { readNativeWorkbook } from '../../data/workbooks/editor.js';
-import type { Workbook, WorkbookService } from '../../data/workbooks/index.js';
+import type {
+  Workbook,
+  WorkbookService,
+  WorkbookSheetSnapshot,
+} from '../../data/workbooks/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
-import {
-  Button,
-  Dialog,
-  StatePanel,
-  WorkExport,
-  WorkHeader,
-  WorkHeaderNotice,
-} from '../../ui/base/index.js';
+import { Button, Dialog, WorkExport, WorkHeader, WorkHeaderNotice } from '../../ui/base/index.js';
 import { WorkbookEditor } from './WorkbookEditor.js';
 import { WorkbookHistory } from './WorkbookHistory.js';
 import { useWorkbookContext } from './WorkbookContext.js';
@@ -29,7 +26,11 @@ export interface WorkbookSurfaceProps {
   readonly onAttachContext?: ((draft: WorkbookContextDraft) => Promise<void>) | undefined;
 }
 
-type Loaded = Awaited<ReturnType<typeof readNativeWorkbook>> & { readonly book: Workbook };
+export function prepareWorkbook(book: Workbook, source: readonly WorkbookSheetSnapshot[]) {
+  return { book, ...readNativeWorkbook(source) };
+}
+
+export type WorkbookSessionData = ReturnType<typeof prepareWorkbook>;
 
 function saveIndicator(busy: boolean, dirty: boolean, failed: boolean) {
   const saved = !busy && !dirty && !failed;
@@ -47,7 +48,7 @@ function saveIndicator(busy: boolean, dirty: boolean, failed: boolean) {
   );
 }
 
-function WorkbookSession({
+export function WorkbookSession({
   loaded,
   service,
   onBack,
@@ -57,7 +58,7 @@ function WorkbookSession({
   onSelect,
   onAttachContext,
 }: WorkbookSurfaceProps & {
-  readonly loaded: Loaded;
+  readonly loaded: WorkbookSessionData;
   readonly historical: boolean;
   readonly onSelect: (revision?: bigint) => void;
 }) {
@@ -244,95 +245,4 @@ function WorkbookSession({
       </Dialog>
     </main>
   );
-}
-
-function LoadWorkbook(props: WorkbookSurfaceProps) {
-  const { onBack, service, workbookId } = props;
-  const [loaded, setLoaded] = useState<Loaded>();
-  const [failure, setFailure] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const [revision, setRevision] = useState<bigint>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    service
-      .get(revision === undefined ? { workbookId } : { workbookId, revision }, controller.signal)
-      .then(async (book) => {
-        if (revision !== undefined && book.revision !== revision) {
-          throw new Error('服务器返回的工作簿版本与请求不一致。');
-        }
-
-        return { book, ...(await readNativeWorkbook(service, book, controller.signal)) };
-      })
-      .then(
-        (result) => {
-          if (!controller.signal.aborted) {
-            setLoaded(result);
-          }
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) {
-            setFailure(error instanceof Error ? error.message : '无法打开工作簿。');
-          }
-        },
-      );
-
-    return () => controller.abort();
-  }, [attempt, revision, service, workbookId]);
-
-  function handleSelect(next?: bigint) {
-    setLoaded(undefined);
-    setFailure('');
-    setRevision(next);
-    setAttempt((current) => current + 1);
-  }
-
-  if (loaded) {
-    return (
-      <WorkbookSession
-        {...props}
-        loaded={loaded}
-        historical={revision !== undefined}
-        onSelect={handleSelect}
-      />
-    );
-  }
-
-  return (
-    <main className="workbook-surface">
-      <WorkHeader
-        title="表格工作簿"
-        leading={
-          <Table2
-            className="studio-work-type-icon"
-            data-work-kind="workbook"
-            size={18}
-            aria-hidden="true"
-          />
-        }
-        onBack={onBack}
-      />
-      {failure ? (
-        <StatePanel
-          kind="error"
-          title="无法打开工作簿"
-          detail={failure}
-          action={
-            <>
-              <Button label="重试" onActivate={() => handleSelect(revision)} />
-              {revision !== undefined && (
-                <Button label="返回最新版" onActivate={() => handleSelect()} />
-              )}
-            </>
-          }
-        />
-      ) : (
-        <StatePanel kind="initial-loading" title="正在读取工作簿…" />
-      )}
-    </main>
-  );
-}
-
-export function WorkbookSurface(props: WorkbookSurfaceProps) {
-  return <LoadWorkbook key={props.workbookId} {...props} />;
 }

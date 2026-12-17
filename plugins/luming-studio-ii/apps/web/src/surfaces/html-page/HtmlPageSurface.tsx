@@ -16,6 +16,7 @@ import { downloadWork, type RequestWorkDownload } from '../../data/work-download
 import {
   AnchoredPopover,
   Button,
+  StatePanel,
   WorkExport,
   WorkHeader,
   WorkHeaderNotice,
@@ -107,7 +108,12 @@ function HtmlPageViewer({
 
   useLayoutEffect(() => {
     const element = stage.current!;
-    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      setSize((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height },
+      );
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') {
       return;
@@ -579,7 +585,7 @@ function Loader(props: HtmlPageSurfaceProps & { service: HtmlPageService }) {
           <Button label="重试" onActivate={viewer.retry} />
         </div>
       ) : (
-        <p role="status">正在加载页面…</p>
+        <StatePanel kind="initial-loading" title="正在加载页面…" />
       )}
     </>
   );

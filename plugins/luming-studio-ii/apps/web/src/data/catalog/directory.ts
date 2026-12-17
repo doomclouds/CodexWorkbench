@@ -27,6 +27,7 @@ export interface CatalogDirectorySnapshot extends LibraryFilter {
 export interface CatalogDirectory {
   readonly subscribe: (listener: () => void) => () => void;
   readonly subscribeChanges?: (listener: () => void) => () => void;
+  readonly subscribeRecovery?: (listener: () => void) => () => void;
   readonly getSnapshot: () => CatalogDirectorySnapshot;
   readonly open: () => () => void;
   readonly setLibraryFilter?: (scope: LibraryFilter) => void;
@@ -43,6 +44,7 @@ const refreshPageSize = 100;
 const searchDelayMs = 180;
 
 type ReadMode = 'replace' | 'append' | 'refresh';
+type ReadDelay = number | 'afterScopeChange';
 
 function includesChange(current: string | undefined, cursor: string) {
   if (current === cursor) {
@@ -182,6 +184,7 @@ export function createCatalogDirectory(
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   const changeListeners = new Set<() => void>();
+  const recoveryListeners = new Set<() => void>();
   let filter: LibraryFilter = {};
   let snapshot = loading('', 'recent', initialPinnedOnly);
   let owner: symbol | undefined;
@@ -269,7 +272,13 @@ export function createCatalogDirectory(
     }
     if (cursor === catalogCursor) {
       refreshRequested = false;
+      const recovered = refreshRecoveryAttempted;
       refreshRecoveryAttempted = false;
+      if (recovered) {
+        for (const listener of recoveryListeners) {
+          listener();
+        }
+      }
     }
   }
 
@@ -357,7 +366,7 @@ export function createCatalogDirectory(
     refreshIfReady();
   }
 
-  function startRead(next: CatalogDirectorySnapshot, mode: ReadMode, delay = 0) {
+  function startRead(next: CatalogDirectorySnapshot, mode: ReadMode, delay: ReadDelay = 0) {
     const { query, order, pinnedOnly, nextCursor } = next;
     const input = {
       ...filter,
@@ -386,6 +395,11 @@ export function createCatalogDirectory(
       readPage(input, request, mode).catch((cause: unknown) => failPage(request, mode, cause));
     }
 
+    if (delay === 'afterScopeChange') {
+      queueMicrotask(start);
+      return;
+    }
+
     if (delay > 0) {
       scheduled = setTimeout(start, delay);
 
@@ -395,7 +409,12 @@ export function createCatalogDirectory(
     start();
   }
 
-  function replace(query: string, order: CatalogSortOrder, pinnedOnly: boolean, delay = 0) {
+  function replace(
+    query: string,
+    order: CatalogSortOrder,
+    pinnedOnly: boolean,
+    delay: ReadDelay = 0,
+  ) {
     startRead({ ...loading(query, order, pinnedOnly), ...filter }, 'replace', delay);
   }
 
@@ -433,6 +452,14 @@ export function createCatalogDirectory(
   return {
     subscribe: (listener) => subscribeTo(listeners, listener),
     subscribeChanges: (listener) => subscribeTo(changeListeners, listener),
+    subscribeRecovery(listener) {
+      const stopOnline = service.observeOnline?.(listener);
+      const stopRecovery = subscribeTo(recoveryListeners, listener);
+      return () => {
+        stopOnline?.();
+        stopRecovery();
+      };
+    },
     getSnapshot: () => snapshot,
     open() {
       close();
@@ -473,7 +500,7 @@ export function createCatalogDirectory(
     setPinnedOnly(pinnedOnly, clearQuery = false) {
       const query = clearQuery ? '' : snapshot.query;
       if (pinnedOnly !== snapshot.pinnedOnly || query !== snapshot.query) {
-        replace(query, 'recent', pinnedOnly);
+        replace(query, 'recent', pinnedOnly, 'afterScopeChange');
       }
     },
     loadMore() {

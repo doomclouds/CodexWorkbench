@@ -59,6 +59,21 @@ function focusBoardName() {
   fixture.host.querySelector('input')?.focus();
 }
 
+it('tracks scrolling ancestors without measuring the layer during unrelated scrolling', () => {
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+  renderPopover();
+  frame.mockClear();
+  const body = findPopover()!;
+  for (let i = 0; i < 100; i++) {
+    body.dispatchEvent(new Event('scroll'));
+    body.querySelector('input')!.dispatchEvent(new Event('scroll'));
+  }
+  expect(frame).not.toHaveBeenCalled();
+  anchors.dispatchEvent(new Event('scroll'));
+  window.dispatchEvent(new Event('scroll'));
+  expect(frame).toHaveBeenCalledOnce();
+});
+
 function focusAnchor() {
   anchor.focus();
 }

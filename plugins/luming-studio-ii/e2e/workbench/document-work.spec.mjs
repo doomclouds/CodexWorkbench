@@ -148,6 +148,70 @@ test("[WB-DOCUMENT-11] 两段正文分别撤销和重做，重开后仍保留各
   await screenshot(page, info, "independent-undo-reopened");
 });
 
+test("[WB-DOCUMENT-13] 大表格滚动到末行后跨行编辑，窄窗保持列对齐并能重开", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "联调数据表";
+  const headers = Array.from({ length: 15 }, (_, column) => "字段 " + (column + 1));
+  const rows = Array.from({ length: 350 }, (_, row) =>
+    headers.map((_, column) => String(row + column)),
+  );
+  await studio.seedDocumentWork({
+    title: name,
+    blocks: [{ id: "records", kind: "table", headers, rows }],
+  });
+  await page.goto(studio.url);
+  const card = button(page, "打开文档：" + name);
+  await card.click();
+  const table = page.getByRole("table");
+  const field = (label) => table.getByLabel(label, { exact: true });
+  const previous = field("第 349 行第 15 列");
+  const last = field("第 350 行第 1 列");
+  async function expectAligned(column, input) {
+    const header = await field("第 " + column + " 列标题").boundingBox();
+    const cell = await input.boundingBox();
+    expect(cell.x).toBeCloseTo(header.x, 0);
+    expect(cell.width).toBeCloseTo(header.width, 0);
+  }
+  await test.step("滚动到最下方，按 Tab 从上一行末列移到末行首列", async () => {
+    const first = field("第 1 行第 1 列");
+    await expect(first).toBeInViewport();
+    await expectAligned(1, first);
+    await first.hover();
+    await page.mouse.wheel(0, 20000);
+    await expect(last).toBeInViewport();
+    await previous.click();
+    await expectAligned(15, previous);
+    await page.keyboard.press("Tab");
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport();
+    await screenshot(page, info, "document-table-last-row");
+  });
+  await test.step("缩窄窗口，Shift+Tab 横向回到上行，再向末行追加长文本", async () => {
+    await page.setViewportSize({ width: 390, height: 720 });
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(previous).toBeFocused();
+    await expect(previous).toBeInViewport();
+    await expectAligned(15, previous);
+    await page.keyboard.press("Tab");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" 已核对最后一组采集记录");
+    await expect(last).toHaveValue("349 已核对最后一组采集记录");
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport();
+    await expectAligned(1, last);
+    await screenshot(page, info, "document-table-narrow-saved");
+  });
+  await button(page, "返回工作台").click();
+  await card.click();
+  await expect(last).toHaveValue("349 已核对最后一组采集记录");
+  await expect(previous).toHaveValue("362");
+});
+
 test("[WB-DOCUMENT-12] 明暗主题下列表链接的占位文字、网址和光标清晰", async ({
   page,
   studio,
