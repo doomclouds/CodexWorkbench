@@ -287,11 +287,12 @@ export function requireReadBudget<T>(data: T, max: number): T {
   return data;
 }
 
-export function rowPage(
-  rows: readonly unknown[],
+export function rowPage<Row>(
+  rows: readonly Row[],
   key: string,
   base: Readonly<Record<string, unknown>>,
   page: ReadPage,
+  project: (row: Row) => unknown = (row) => row,
 ) {
   const {
     position: { offset },
@@ -304,12 +305,31 @@ export function rowPage(
     throw new ArtifactReadFailure('INVALID_CURSOR', '读取游标超过当前结果范围。');
   }
 
-  for (let end = Math.min(rows.length, offset + limit); end >= offset; end--) {
+  const items: unknown[] = [];
+  const body = { ...base, [key]: items, totalCount: rows.length };
+  let size = readBytes(body);
+  for (const row of rows.slice(offset, offset + limit)) {
+    const item = project(row);
+    size += readBytes([item]) - 2 + (items.length ? 1 : 0);
+    if (size > bytes) {
+      break;
+    }
+
+    items.push(item);
+  }
+
+  while (items.length || offset === rows.length) {
+    const end = offset + items.length;
     const suffix = end < rows.length ? { nextCursor: next(end) } : {};
-    const result = { ...base, [key]: rows.slice(offset, end), totalCount: rows.length, ...suffix };
-    if ((end > offset || offset === rows.length) && readBytes(result) <= bytes) {
+    const result = { ...body, ...suffix };
+    if (readBytes(result) <= bytes) {
       return result;
     }
+    if (!items.length) {
+      break;
+    }
+
+    items.pop();
   }
 
   throw tooLarge('单项内容超过返回限制，请通过 source 按原文分页读取。');

@@ -118,6 +118,10 @@ function boardCandidates(snapshot: ReadSnapshot, args: ReadArguments) {
   const parentScope = parentId && new Set(descendants(all, parentId));
   const selected = ids && new Set(ids);
 
+  if (!type && !selected && !parentScope) {
+    return objects;
+  }
+
   return objects.filter(
     (object) =>
       (!type || object.kind === type) &&
@@ -297,5 +301,5 @@ export function readDiscovery(data: ArtifactReadData, snapshot: ReadSnapshot, ar
 
   const page = readPage(args, snapshot.revision.toString(), overviewBytes);
 
-  return rowPage(objects.map(summaryItem), 'items', { artifact: snapshotSummary(snapshot) }, page);
+  return rowPage(objects, 'items', { artifact: snapshotSummary(snapshot) }, page, summaryItem);
 }

@@ -614,7 +614,7 @@ async function commentOnBlock() {
   return receipt.outcome.value.threadId;
 }
 
-async function changeDocument() {
+async function changeDocument(paragraphs = ['Replacement content.']) {
   const { receipt } = await callWhiteboard(server.address, editorId, editObjectContent, {
     boardId,
     commandId: 'write-latest-doc',
@@ -625,18 +625,46 @@ async function changeDocument() {
       value: {
         title: 'Updated doc',
         schemaVersion: 1,
-        blocks: [
-          {
-            blockId: 'paragraph-1',
-            type: 'paragraph',
-            content: { kind: { case: 'stringValue', value: 'Replacement content.' } },
-          },
-        ],
+        blocks: paragraphs.map((value, index) => ({
+          blockId: 'paragraph-' + (index + 1),
+          type: 'paragraph',
+          content: { kind: { case: 'stringValue' as const, value } },
+        })),
       },
     },
   });
   assert.equal(receipt?.outcome.case, 'applied');
 }
+
+test('fills document pages within the UTF-8 budget and rejects an oversized block on its page', async () => {
+  const content = '汉字"😀\n'.repeat(1000);
+  await changeDocument([content, content, content, 'z'.repeat(33_000)]);
+  const mcp = await fixture();
+  const args = { boardId, mode: 'blocks', elementId: documentId, limit: 20 };
+  try {
+    const first = await mcp.read(args);
+    expect(first).toMatchObject({
+      totalCount: 4,
+      blocks: [
+        { blockId: 'paragraph-1', content },
+        { blockId: 'paragraph-2', content },
+      ],
+    });
+    expect(Buffer.byteLength(JSON.stringify(first))).toBeLessThanOrEqual(32 * 1024);
+    const second = await mcp.read({ ...args, cursor: cursor(first) });
+    expect(second).toMatchObject({ totalCount: 4, blocks: [{ blockId: 'paragraph-3', content }] });
+    await mcp.denied({ ...args, cursor: cursor(second) }, 'TOO_LARGE');
+    const selected = await mcp.read({ ...args, blockIds: ['paragraph-3', 'missing'] });
+    expect(selected).toMatchObject({
+      totalCount: 1,
+      blocks: [{ blockId: 'paragraph-3', content }],
+      missingBlockIds: ['missing'],
+    });
+    expect(selected).not.toHaveProperty('nextCursor');
+  } finally {
+    await mcp.close();
+  }
+});
 
 test('reads only the authorized frozen feedback target after the same block changes', async () => {
   const feedbackId = await commentOnBlock();
@@ -657,6 +685,14 @@ test('reads only the authorized frozen feedback target after the same block chan
     expect(await mcp.read({ ...block, feedbackId })).toMatchObject({
       blocks: [{ content: documentContent }],
       payloadVersion: documentPayloadVersion.toString(),
+    });
+    const source = await mcp.read({ ...block, mode: 'source', feedbackId });
+    assert.ok(
+      source && typeof source === 'object' && 'json' in source && typeof source.json === 'string',
+    );
+    expect(JSON.parse(source.json)).toMatchObject({
+      blocks: [{ blockId: 'paragraph-1', content: documentContent }],
+      schemaVersion: 1,
     });
     await mcp.denied({ ...block, feedbackId, blockIds: ['different-block'] }, 'OUT_OF_SCOPE');
     await mcp.denied({ ...block, feedbackId, elementId: shapeId }, 'OUT_OF_SCOPE');

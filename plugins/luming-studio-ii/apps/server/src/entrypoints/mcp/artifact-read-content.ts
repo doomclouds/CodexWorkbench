@@ -125,7 +125,7 @@ function documentRows(target: TargetContent, args: ReadArguments) {
     : body.value.blocks;
 
   return {
-    blocks: blocks.map((block) => toJson(DocumentBlockSchema, block, jsonOptions)),
+    blocks,
     schemaVersion: body.value.schemaVersion,
     missingBlockIds: ids?.filter((id) => blocks.every(({ blockId }) => blockId !== id)),
   };
@@ -148,9 +148,13 @@ function taskRows(target: TargetContent, args: ReadArguments) {
   });
 
   return {
-    items: tasks.map(todoJson),
+    items: tasks,
     missingItemIds: ids?.filter((id) => body.value.items.every(({ itemId }) => itemId !== id)),
   };
+}
+
+function blockJson(block: DocumentBlock) {
+  return toJson(DocumentBlockSchema, block, jsonOptions);
 }
 
 function todoJson(item: TodoItem) {
@@ -200,12 +204,15 @@ function readSource(
     throw invalidArgument('该对象没有对应的图解源码版本。');
   }
 
-  let value: unknown = readItem(object, target.payload);
+  let value: unknown;
   if (anchor?.case === 'document') {
-    value = documentRows(target, args);
-  }
-  if (anchor?.case === 'todoItemId') {
-    value = taskRows(target, args);
+    const rows = documentRows(target, args);
+    value = { ...rows, blocks: rows.blocks.map(blockJson) };
+  } else if (anchor?.case === 'todoItemId') {
+    const rows = taskRows(target, args);
+    value = { ...rows, items: rows.items.map(todoJson) };
+  } else {
+    value = readItem(object, target.payload);
   }
 
   return sourcePage(JSON.stringify(value), 'json', base, page);
@@ -227,10 +234,10 @@ export async function readContent(
   if (args.mode === 'blocks') {
     const { blocks, ...structure } = documentRows(target, args);
 
-    return rowPage(blocks, 'blocks', { ...base, ...structure }, page);
+    return rowPage(blocks, 'blocks', { ...base, ...structure }, page, blockJson);
   }
 
   const { items, ...structure } = taskRows(target, args);
 
-  return rowPage(items, 'items', { ...base, ...structure }, page);
+  return rowPage(items, 'items', { ...base, ...structure }, page, todoJson);
 }

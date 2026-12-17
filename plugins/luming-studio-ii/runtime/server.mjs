@@ -29846,7 +29846,7 @@ function requireReadBudget(data, max) {
   }
   return data;
 }
-function rowPage(rows, key, base, page) {
+function rowPage(rows, key, base, page, project2 = (row) => row) {
   const {
     position: { offset: offset2 },
     limit,
@@ -29856,12 +29856,28 @@ function rowPage(rows, key, base, page) {
   if (offset2 > rows.length) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u8D85\u8FC7\u5F53\u524D\u7ED3\u679C\u8303\u56F4\u3002");
   }
-  for (let end = Math.min(rows.length, offset2 + limit); end >= offset2; end--) {
+  const items = [];
+  const body = { ...base, [key]: items, totalCount: rows.length };
+  let size2 = readBytes(body);
+  for (const row of rows.slice(offset2, offset2 + limit)) {
+    const item = project2(row);
+    size2 += readBytes([item]) - 2 + (items.length ? 1 : 0);
+    if (size2 > bytes) {
+      break;
+    }
+    items.push(item);
+  }
+  while (items.length || offset2 === rows.length) {
+    const end = offset2 + items.length;
     const suffix = end < rows.length ? { nextCursor: next(end) } : {};
-    const result = { ...base, [key]: rows.slice(offset2, end), totalCount: rows.length, ...suffix };
-    if ((end > offset2 || offset2 === rows.length) && readBytes(result) <= bytes) {
+    const result = { ...body, ...suffix };
+    if (readBytes(result) <= bytes) {
       return result;
     }
+    if (!items.length) {
+      break;
+    }
+    items.pop();
   }
   throw tooLarge("\u5355\u9879\u5185\u5BB9\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\uFF0C\u8BF7\u901A\u8FC7 source \u6309\u539F\u6587\u5206\u9875\u8BFB\u53D6\u3002");
 }
@@ -31649,7 +31665,7 @@ function documentRows(target3, args) {
   const requested = ids && new Set(ids);
   const blocks = requested ? [...flattenBlocks(body.value.blocks)].filter(({ blockId: blockId2 }) => requested.has(blockId2)) : body.value.blocks;
   return {
-    blocks: blocks.map((block) => toJson(DocumentBlockSchema, block, jsonOptions2)),
+    blocks,
     schemaVersion: body.value.schemaVersion,
     missingBlockIds: ids?.filter((id) => blocks.every(({ blockId: blockId2 }) => blockId2 !== id))
   };
@@ -31668,9 +31684,12 @@ function taskRows(target3, args) {
     return hasId && matches2;
   });
   return {
-    items: tasks.map(todoJson),
+    items: tasks,
     missingItemIds: ids?.filter((id) => body.value.items.every(({ itemId }) => itemId !== id))
   };
+}
+function blockJson(block) {
+  return toJson(DocumentBlockSchema, block, jsonOptions2);
 }
 function todoJson(item) {
   return toJson(TodoItemSchema, item, jsonOptions2);
@@ -31709,12 +31728,15 @@ function readSource(snapshot, target3, args, frozen) {
   if (expected !== void 0) {
     throw invalidArgument("\u8BE5\u5BF9\u8C61\u6CA1\u6709\u5BF9\u5E94\u7684\u56FE\u89E3\u6E90\u7801\u7248\u672C\u3002");
   }
-  let value = readItem(object3, target3.payload);
+  let value;
   if (anchor?.case === "document") {
-    value = documentRows(target3, args);
-  }
-  if (anchor?.case === "todoItemId") {
-    value = taskRows(target3, args);
+    const rows = documentRows(target3, args);
+    value = { ...rows, blocks: rows.blocks.map(blockJson) };
+  } else if (anchor?.case === "todoItemId") {
+    const rows = taskRows(target3, args);
+    value = { ...rows, items: rows.items.map(todoJson) };
+  } else {
+    value = readItem(object3, target3.payload);
   }
   return sourcePage(JSON.stringify(value), "json", base, page);
 }
@@ -31727,10 +31749,10 @@ async function readContent(data, snapshot, args, frozen) {
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   if (args.mode === "blocks") {
     const { blocks, ...structure2 } = documentRows(target3, args);
-    return rowPage(blocks, "blocks", { ...base, ...structure2 }, page);
+    return rowPage(blocks, "blocks", { ...base, ...structure2 }, page, blockJson);
   }
   const { items, ...structure } = taskRows(target3, args);
-  return rowPage(items, "items", { ...base, ...structure }, page);
+  return rowPage(items, "items", { ...base, ...structure }, page, todoJson);
 }
 
 // src/entrypoints/mcp/artifact-read-search.ts
@@ -31812,6 +31834,9 @@ function boardCandidates(snapshot, args) {
   }
   const parentScope = parentId && new Set(descendants(all, parentId));
   const selected = ids && new Set(ids);
+  if (!type && !selected && !parentScope) {
+    return objects;
+  }
   return objects.filter(
     (object3) => (!type || object3.kind === type) && (!selected || selected.has(object3.objectId)) && (!parentScope || parentScope.has(object3.objectId))
   );
@@ -31942,7 +31967,7 @@ function readDiscovery(data, snapshot, args) {
     return search(data, snapshot, objects, args);
   }
   const page = readPage(args, snapshot.revision.toString(), overviewBytes2);
-  return rowPage(objects.map(summaryItem), "items", { artifact: snapshotSummary(snapshot) }, page);
+  return rowPage(objects, "items", { artifact: snapshotSummary(snapshot) }, page, summaryItem);
 }
 
 // src/entrypoints/mcp/panel-view.ts
