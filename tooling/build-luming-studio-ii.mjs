@@ -83,7 +83,10 @@ async function buildRuntime() {
     join(runtimePath, 'resvg.wasm'),
   );
   await viteBuild({ root: webRoot, mode: 'mcp', logLevel: 'error' });
-  await copyFile(join(webRoot, 'dist', 'mcp', 'mcp.html'), join(runtimePath, 'app.html'));
+  await writeFile(
+    join(runtimePath, 'app.html'),
+    await readFile(join(webRoot, 'dist', 'mcp', 'mcp.html')),
+  );
   await viteBuild({
     root: webRoot,
     mode: 'whiteboard',
