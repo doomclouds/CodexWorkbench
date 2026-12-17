@@ -1,5 +1,6 @@
 import {
   mergeConfirmedEdit,
+  mergeMetadataEdit,
   mergeRoomContent,
   type AppliedBoardEdit,
   type WhiteboardContentChange,
@@ -405,6 +406,15 @@ export function createWhiteboardSession(
     if (receipt.detailsExpired) {
       refreshScene();
       return;
+    }
+
+    if (!readingPayloads && snapshot.payloadError === undefined) {
+      const updated = mergeMetadataEdit(snapshot.scene, receipt, positions);
+      if (updated) {
+        objects = updated.objects;
+        publish({ kind: 'ready', scene: updated, payloads: snapshot.payloads });
+        return;
+      }
     }
 
     const scene = mergeConfirmedEdit(snapshot.scene, receipt);

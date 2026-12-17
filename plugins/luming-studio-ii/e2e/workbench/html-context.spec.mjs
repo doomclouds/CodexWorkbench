@@ -44,6 +44,42 @@ function attachment(attempt) {
   return JSON.parse(json);
 }
 
+test("[WB-HTML-WORK-15] 备注定位无标识的首行、中间行和末行，忽略文本与注释节点", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "核对清单";
+  await studio.seedHtmlPage({
+    title: name,
+    source: `<main id="records">
+      <p>条目 1</p>说明文字<p>条目 2</p><!-- 分隔 --><p>条目 3</p>
+      <p>条目 4</p><p>条目 5</p>
+    </main>`,
+  });
+  const host = await openWorkbenchMcpHost(page, studio);
+  const { frame } = host;
+  await button(frame, "打开 HTML 页面：" + name).click();
+  const html = htmlPageFrame(frame);
+  const composer = frame.getByRole("dialog", { name: "附加页面内容", exact: true });
+  for (const index of [1, 3, 4, 5]) {
+    const text = "条目 " + index;
+    const row = html.getByText(text, { exact: true });
+    await expect(row).toBeVisible();
+    const bounds = await row.boundingBox();
+    await button(frame, "备注").click();
+    await page.mouse.click(bounds.x + 8, bounds.y + bounds.height / 2);
+    await expect(composer).toContainText(text);
+    await composer.getByRole("textbox", { name: "修改要求" }).fill("标记已核对");
+    await button(composer, "附加到草稿").click();
+    await expect(composer).toBeHidden();
+    const { attempts } = await host.inspect();
+    expect(attachment(attempts.at(-1)).targets).toEqual([
+      expect.objectContaining({ selector: "#records > p:nth-child(" + index + ")", excerpt: text }),
+    ]);
+  }
+  await screenshot(page, info, "html-context-unlabeled-rows");
+});
+
 test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿主拒绝后可原地重试", async ({
   page,
   studio,

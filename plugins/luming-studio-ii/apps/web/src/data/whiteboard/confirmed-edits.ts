@@ -25,7 +25,7 @@ function coversChange(change: WhiteboardContentChange, metadata: readonly Whiteb
   return metadata.every(({ id }) => changed.delete(id) && !removed.has(id));
 }
 
-function replaceRoomMetadata(
+function replaceMetadata(
   scene: WhiteboardScene,
   changes: readonly WhiteboardObject[],
   positions: ReadonlyMap<string, number>,
@@ -49,6 +49,21 @@ function replaceRoomMetadata(
   return updates;
 }
 
+export function mergeMetadataEdit(
+  scene: WhiteboardScene,
+  receipt: AppliedBoardEdit,
+  positions: ReadonlyMap<string, number>,
+) {
+  const changesOrder = receipt.removedIds.length > 0 || receipt.order.length > 0;
+  const changesContent = receipt.payloads.length > 0 || receipt.customColors !== undefined;
+  if (receipt.revision !== scene.revision + 1n || changesOrder || changesContent) {
+    return;
+  }
+
+  const objects = replaceMetadata(scene, receipt.objects, positions);
+  return objects && { ...scene, revision: receipt.revision, objects };
+}
+
 export function mergeRoomContent(
   scene: WhiteboardScene,
   change: WhiteboardContentChange,
@@ -60,7 +75,7 @@ export function mergeRoomContent(
   }
 
   if (positions && change.revision === scene.revision + 1n && !change.removedObjectIds.length) {
-    const updates = replaceRoomMetadata(scene, objects, positions);
+    const updates = replaceMetadata(scene, objects, positions);
     if (updates) {
       return {
         scene: { ...scene, revision: change.revision, objects: updates },

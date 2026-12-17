@@ -288,7 +288,17 @@ async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]
   await click(host, '打开文件夹：走查记录');
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
   expect(reads.at(-1)?.folderId).toBe(folder.folderId);
+  const beforeClear = reads.length;
   await click(host, '清除全部条件');
+  expect(reads).toHaveLength(beforeClear + 1);
+  expect(reads.at(-1)).toMatchObject({
+    projectId: origin.projectId,
+    folderId: folder.folderId,
+    query: '',
+    tagFilter: undefined,
+    workKind: undefined,
+  });
+  expect(document.activeElement).toBe(button(host, '筛选作品'));
   expect(host.querySelector('[aria-label="筛选条件"]')).toBeNull();
   expect(button(host, '打开文件夹：走查记录').getAttribute('aria-current')).toBe('page');
   expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(0);

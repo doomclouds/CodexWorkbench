@@ -190,6 +190,24 @@ describe('Canvas scene', () => {
     expect(queryScene(createSceneIndex([]), boundary, emptyChanges)).toEqual([]);
   });
 
+  it('keeps layer order when hit tests expand new regions and return to the original area', () => {
+    const objects = Array.from({ length: 128 }, (_, index) =>
+      shape('tile-' + index, ((index * 17) % 64) * 20),
+    );
+    const index = createSceneIndex(objects);
+    const changes = new Map<string, CanvasObjectChange>();
+    const hits = (x: number, width: number) =>
+      queryScene(index, { x, y: 5, width, height: 0 }, changes).map(({ object }) => object.id);
+
+    expect(hits(0, 0)).toEqual(['tile-0', 'tile-64']);
+    expect(hits(1260, 0)).toEqual(['tile-15', 'tile-79']);
+    const expected = objects.filter(({ geometry }) => geometry.x >= 480 && geometry.x <= 800);
+    expect(hits(480, 320)).toEqual(expected.map(({ id }) => id));
+    expect(hits(0, 0)).toEqual(['tile-0', 'tile-64']);
+    expect(hits(0, 1280)).toEqual(objects.map(({ id }) => id));
+    expect(index.getEntry('tile-15')?.layer).toBe(15);
+  });
+
   it('queries narrow regions and sparse previews in a scene of twenty thousand objects', () => {
     const total = 20_000;
     const geometryRead = vi.fn();

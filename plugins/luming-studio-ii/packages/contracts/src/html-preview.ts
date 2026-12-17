@@ -84,6 +84,20 @@ const locator = `<script>
     return "";
   }
 
+  function siblingIndex(node) {
+    const parent = node.parentElement;
+    if (!parent) return 1;
+    let before = node.previousElementSibling;
+    let after = node.nextElementSibling;
+    let distance = 0;
+    while (before && after) {
+      before = before.previousElementSibling;
+      after = after.nextElementSibling;
+      distance++;
+    }
+    return before ? parent.childElementCount - distance : distance + 1;
+  }
+
   function selector(element) {
     const path = [];
     for (let node = element; node && path.length < 12; node = node.parentElement) {
@@ -100,7 +114,7 @@ const locator = `<script>
         const control = controlSelector(element);
         if (control) return control;
       }
-      const index = node.parentElement ? Array.prototype.indexOf.call(node.parentElement.children, node) + 1 : 1;
+      const index = siblingIndex(node);
       path.unshift(CSS.escape(node.localName) + ":nth-child(" + index + ")");
     }
     const result = path.join(" > ");

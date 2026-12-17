@@ -148,6 +148,40 @@ test("[WB-DOCUMENT-11] 两段正文分别撤销和重做，重开后仍保留各
   await screenshot(page, info, "independent-undo-reopened");
 });
 
+test("[WB-DOCUMENT-14] 长正文跨段修改，撤销和重做后重开仍保留各段内容", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "验收条目";
+  const lines = Array.from({ length: 96 }, (_, index) => "核对条目 " + (index + 1));
+  await studio.seedDocumentWork({
+    title: name,
+    blocks: [{ id: "checks", kind: "text", markdown: lines.join("\n\n") }],
+  });
+  await page.goto(studio.url);
+  const card = button(page, "打开文档：" + name);
+  await card.click();
+  const paper = page.getByRole("article", { name: "文档正文", exact: true });
+  const paragraph = (value) => paper.getByText(value, { exact: true });
+  for (const index of [31, 32, 95]) {
+    await paragraph(lines[index]).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" 已核实");
+    lines[index] += " 已核实";
+    await expect(paragraph(lines[index])).toBeVisible();
+  }
+  await button(page, "撤销正文编辑").click();
+  await expect(paragraph("核对条目 96")).toBeVisible();
+  await button(page, "重做正文编辑").click();
+  await expect(paragraph(lines[95])).toBeVisible();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await button(page, "返回工作台").click();
+  await card.click();
+  await expect(paper).toContainText(lines.join(" "), { useInnerText: true });
+  await paragraph(lines[32]).click();
+  await screenshot(page, info, "long-document-reopened");
+});
+
 test("[WB-DOCUMENT-13] 大表格滚动到末行后跨行编辑，窄窗保持列对齐并能重开", async ({
   page,
   studio,

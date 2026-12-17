@@ -219,8 +219,8 @@ export function useWorkbenchFilters(
     retry: reload,
     clearQuery: () => directory.setQuery(''),
     clearAll() {
-      directory.setQuery('');
       setSelection({ ...noFilters, projectId });
+      directory.setQuery('');
     },
     tags,
     availableTags,

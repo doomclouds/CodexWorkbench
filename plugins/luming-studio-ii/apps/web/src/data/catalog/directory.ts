@@ -489,7 +489,8 @@ export function createCatalogDirectory(
     },
     setQuery(query) {
       if (query !== snapshot.query) {
-        replace(query, snapshot.order, snapshot.pinnedOnly, query.trim() ? searchDelayMs : 0);
+        const delay = query.trim() ? searchDelayMs : 'afterScopeChange';
+        replace(query, snapshot.order, snapshot.pinnedOnly, delay);
       }
     },
     setOrder(order) {

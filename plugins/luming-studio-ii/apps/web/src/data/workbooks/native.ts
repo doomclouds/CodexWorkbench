@@ -215,7 +215,55 @@ interface InspectedRow {
 
 type InspectedRows = WeakMap<EditorRow, InspectedRow>;
 
+interface SavedLayout {
+  readonly settings: string;
+  readonly styles: readonly CellWithRowAndCol[];
+  readonly nativeJson: string;
+}
+
 const previousRows = new WeakMap<WorkbookSheetSnapshot, InspectedRows>();
+const previousLayouts = new WeakMap<WorkbookSheetSnapshot, SavedLayout>();
+
+function sameCellStyles(
+  previous: readonly CellWithRowAndCol[],
+  styles: readonly CellWithRowAndCol[],
+) {
+  if (previous.length !== styles.length) {
+    return false;
+  }
+
+  let changedRow: number | undefined;
+  for (let index = 0; index < styles.length; index += 1) {
+    const style = styles[index]!;
+    if (style === previous[index]) {
+      continue;
+    }
+    if (changedRow !== undefined && changedRow !== style.r) {
+      return false;
+    }
+
+    changedRow = style.r;
+    if (JSON.stringify(previous[index]) !== JSON.stringify(style)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function inspectLayout(
+  sheet: Sheet,
+  styles: CellWithRowAndCol[],
+  prior: WorkbookSheetSnapshot | undefined,
+): SavedLayout {
+  const settings = saveNativeMetadata(sheet, []);
+  const previous = prior && previousLayouts.get(prior);
+  if (previous && settings === previous.settings && sameCellStyles(previous.styles, styles)) {
+    return { settings, styles, nativeJson: previous.nativeJson };
+  }
+
+  return { settings, styles, nativeJson: saveNativeMetadata(sheet, styles) };
+}
 
 function hasOnlyCellContent(cell: Cell) {
   return (
@@ -254,6 +302,7 @@ function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) 
   const inspected: InspectedRows = new WeakMap();
   const values: (WorkbookCell[] | undefined)[] = [];
   const styles: CellWithRowAndCol[] = [];
+  let immutableStyles = Boolean(data);
   let maxRow = 0;
   let maxColumn = 0;
   function inspectCell(r: number, c: number, v: Cell | null, reusable = false) {
@@ -309,6 +358,9 @@ function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) 
       }
     }
 
+    if (start < styles.length && !reusable) {
+      immutableStyles = false;
+    }
     if (reusable && (values[r] || start < styles.length)) {
       inspected.set(row, { position: r, values: values[r], styles: styles.slice(start) });
     }
@@ -322,7 +374,7 @@ function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) 
     }
     styles.sort((first, second) => first.r - second.r || first.c - second.c);
   }
-  return { values, styles, maxRow, maxColumn, inspected };
+  return { values, styles, maxRow, maxColumn, inspected, immutableStyles };
 }
 
 function columnName(value: WorkbookCell | undefined): string {
@@ -339,7 +391,10 @@ function extractSheet(
   createId: () => string,
   charts?: readonly WorkbookChart[],
 ): WorkbookSheetSnapshot {
-  const { values, styles, maxRow, maxColumn, inspected } = inspectSheet(sheet, prior);
+  const { values, styles, maxRow, maxColumn, inspected, immutableStyles } = inspectSheet(
+    sheet,
+    prior,
+  );
   const chartList = charts ?? prior?.charts ?? [];
   const chartRanges = chartList.map(({ source }) => source);
   const namedColumns = Math.max(
@@ -362,15 +417,19 @@ function extractSheet(
     values: values[index + 1] ?? [],
   }));
 
+  const layout = immutableStyles && styles.length ? inspectLayout(sheet, styles, prior) : undefined;
   const snapshot = {
     sheetId: sheet.id ?? createId(),
     name: sheet.name,
     columns,
     rows,
-    nativeJson: saveNativeMetadata(sheet, styles),
+    nativeJson: layout?.nativeJson ?? saveNativeMetadata(sheet, styles),
     charts: chartList,
   };
   previousRows.set(snapshot, inspected);
+  if (layout) {
+    previousLayouts.set(snapshot, layout);
+  }
   return snapshot;
 }
 

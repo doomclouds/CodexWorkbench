@@ -21,18 +21,10 @@ interface SceneEntry {
   readonly layer: number;
 }
 
-interface SceneLeaf {
+interface SceneNode {
   readonly bounds: CanvasRect;
-  readonly entries: readonly SceneEntry[];
+  contents: { entries: SceneEntry[] } | { left: SceneNode; right: SceneNode };
 }
-
-interface SceneBranch {
-  readonly bounds: CanvasRect;
-  readonly left: SceneNode;
-  readonly right: SceneNode;
-}
-
-type SceneNode = SceneLeaf | SceneBranch;
 
 export interface SceneIndex {
   readonly objects: readonly CanvasObject[];
@@ -81,11 +73,11 @@ function boundsOf(entries: readonly SceneEntry[]): CanvasRect {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function buildNode(entries: SceneEntry[], bounds = boundsOf(entries)): SceneNode {
-  if (entries.length <= leafCapacity) {
-    return { bounds, entries };
-  }
+function createNode(entries: SceneEntry[], bounds = boundsOf(entries)): SceneNode {
+  return { bounds, contents: { entries } };
+}
 
+function splitNode(entries: SceneEntry[], bounds: CanvasRect) {
   const center =
     bounds.width >= bounds.height
       ? (rect: CanvasRect) => rect.x + rect.width / 2
@@ -95,9 +87,8 @@ function buildNode(entries: SceneEntry[], bounds = boundsOf(entries)): SceneNode
   const middle = Math.floor(entries.length / 2);
 
   return {
-    bounds,
-    left: buildNode(entries.slice(0, middle)),
-    right: buildNode(entries.slice(middle)),
+    left: createNode(entries.slice(0, middle)),
+    right: createNode(entries.slice(middle)),
   };
 }
 
@@ -106,8 +97,12 @@ function collectEntries(node: SceneNode, bounds: CanvasRect, entries: SceneEntry
     return;
   }
 
-  if ('entries' in node) {
-    for (const entry of node.entries) {
+  if ('entries' in node.contents && node.contents.entries.length > leafCapacity) {
+    node.contents = splitNode(node.contents.entries, node.bounds);
+  }
+
+  if ('entries' in node.contents) {
+    for (const entry of node.contents.entries) {
       if (rectsIntersect(entry.bounds, bounds)) {
         entries.push(entry);
       }
@@ -116,8 +111,8 @@ function collectEntries(node: SceneNode, bounds: CanvasRect, entries: SceneEntry
     return;
   }
 
-  collectEntries(node.left, bounds, entries);
-  collectEntries(node.right, bounds, entries);
+  collectEntries(node.contents.left, bounds, entries);
+  collectEntries(node.contents.right, bounds, entries);
 }
 
 function addRelation(index: Map<string, string[]>, id: string | undefined, objectId: string) {
@@ -290,7 +285,7 @@ export function createSceneIndex(
     queryEntries(bounds) {
       const matches: SceneEntry[] = [];
       if (sceneBounds && rectsIntersect(sceneBounds, bounds)) {
-        root ??= buildNode(entries.slice(), sceneBounds);
+        root ??= createNode(entries.slice(), sceneBounds);
         collectEntries(root, bounds, matches);
       }
 

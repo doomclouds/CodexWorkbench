@@ -3,6 +3,7 @@ import {
   BlockNoteEditor,
   BlockNoteSchema,
   PlaceholderExtension,
+  cleanHTMLToMarkdown,
   createHeadingBlockSpec,
   defaultBlockSpecs,
   defaultStyleSpecs,
@@ -73,12 +74,49 @@ function createEditor(markdown: string) {
   const filled =
     blocks.length > 0 && blocks.every((block) => !block.children.length && block.content?.length);
 
-  return BlockNoteEditor.create({
+  const editor = BlockNoteEditor.create({
     schema,
     dictionary: zh,
     initialContent: blocks.length ? blocks : undefined,
     disableExtensions: filled ? ['placeholder'] : [],
   });
+
+  type Blocks = typeof editor.document;
+  let chunks: { blocks: Blocks; html: string }[] = [];
+  const size = 32;
+
+  function exportMarkdown() {
+    const blocks = editor.document;
+    if (
+      blocks.length <= size ||
+      blocks.some((block) => block.type !== 'paragraph' || block.children.length)
+    ) {
+      chunks = [];
+      return editor.blocksToMarkdownLossy(blocks);
+    }
+    const next: typeof chunks = [];
+    for (let offset = 0; offset < blocks.length; offset += size) {
+      const previous = chunks[next.length];
+      const part = blocks.slice(offset, offset + size);
+      if (
+        previous &&
+        previous.blocks.length === part.length &&
+        part.every((block, index) => block === previous.blocks[index])
+      ) {
+        next.push(previous);
+      } else {
+        next.push({ blocks: part, html: editor.blocksToHTMLLossy(part) });
+      }
+    }
+    chunks = next;
+    return cleanHTMLToMarkdown(chunks.map((part) => part.html).join(''));
+  }
+
+  function resetExport() {
+    chunks = [];
+  }
+
+  return { editor, exportMarkdown, resetExport };
 }
 
 function enablePlaceholder(editor: typeof schema.BlockNoteEditor) {
@@ -97,7 +135,7 @@ export default function DocumentMarkdownEditor({
   onChange,
   onFormatting,
 }: Props) {
-  const [editor] = useState(() => createEditor(markdown));
+  const [{ editor, exportMarkdown, resetExport }] = useState(() => createEditor(markdown));
   const applied = useRef(markdown);
   const replacing = useRef(false);
 
@@ -108,6 +146,7 @@ export default function DocumentMarkdownEditor({
 
     replacing.current = true;
     try {
+      resetExport();
       enablePlaceholder(editor);
       const blocks = markdown ? editor.tryParseMarkdownToBlocks(markdown) : [];
       editor.replaceBlocks(editor.document, blocks.length ? blocks : [{ type: 'paragraph' }]);
@@ -115,7 +154,7 @@ export default function DocumentMarkdownEditor({
     } finally {
       replacing.current = false;
     }
-  }, [editor, markdown]);
+  }, [editor, markdown, resetExport]);
 
   function command(apply: () => void) {
     return () => {
@@ -148,7 +187,7 @@ export default function DocumentMarkdownEditor({
           return;
         }
 
-        const next = editor.blocksToMarkdownLossy();
+        const next = exportMarkdown();
         if (next !== applied.current) {
           applied.current = next;
           onChange(next);

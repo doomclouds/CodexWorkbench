@@ -603,6 +603,72 @@ test.each(roomRefreshContentKinds)(
   },
 );
 
+test('reuses payloads for geometry receipts and follows new positions after reordering', async () => {
+  const first = documentObject('第一张', 0n, 0n);
+  const second = { ...first, id: 'second' };
+  const initial = { ...boardScene(0n, first), objects: [first, second] };
+  const session = createWhiteboardSession(
+    {
+      async getScene() {
+        return initial;
+      },
+      async getPayloads(_board, ids) {
+        return documentPayloads(ids);
+      },
+    },
+    boardId,
+  );
+  const opened = nextSnapshot(session);
+  const close = session.open();
+  function apply(revision: bigint, objects: WhiteboardObject[], order: string[] = []) {
+    session.acceptEdit({
+      kind: 'applied',
+      boardId,
+      commandId: 'edit-' + revision.toString(),
+      revision,
+      objects,
+      removedIds: [],
+      payloads: [],
+      order,
+    });
+    const result = session.getSnapshot();
+    if (result.kind !== 'ready') {
+      throw new Error('Missing the edited scene.');
+    }
+
+    return result;
+  }
+
+  try {
+    await opened;
+    const reading = nextSnapshot(session);
+    session.observeVisible([first.id, second.id]);
+    const loaded = await reading;
+    if (loaded.kind !== 'ready') {
+      throw new Error('Missing loaded payloads.');
+    }
+
+    const resized = {
+      ...second,
+      geometryVersion: 1n,
+      geometry: { ...second.geometry, width: 211 },
+    };
+    const edited = apply(1n, [resized]);
+    expect(edited.scene.objects).toEqual([first, resized]);
+    expect(edited.payloads).toBe(loaded.payloads);
+    expect(initial.objects).toEqual([first, second]);
+    const reordered = apply(2n, [], [second.id, first.id]);
+    const locked = { ...resized, locked: true, geometryVersion: 2n };
+    expect(apply(3n, [locked]).scene.objects).toEqual([locked, first]);
+    expect(reordered.scene.objects).toEqual([resized, first]);
+    expect(
+      apply(4n, [{ ...first, kind: 'shape', payloadVersion: undefined }]).payloads.has(first.id),
+    ).toBe(false);
+  } finally {
+    close();
+  }
+});
+
 test('applies room metadata in place order, then uses the new positions after insertion and deletion', async () => {
   const first = documentObject('第一张', 0n, 0n);
   const second = { ...first, id: 'second' };

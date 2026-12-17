@@ -245,6 +245,46 @@ test('keeps sparse row positions, false, zero and formula caches when saving fro
   expect(second.rows[4]?.values).not.toBe(first.rows[4]?.values);
 });
 
+test('consecutive edits keep exact styles and refresh layout on changes to data, format or settings', () => {
+  function row(v: number, bl: number) {
+    const cells = [Object.freeze({ v, bl, ct: Object.freeze({ fa: '0.00', t: 'n' }) })];
+    Object.freeze(cells);
+    return cells;
+  }
+  const sheet = {
+    id: 'amounts',
+    name: '金额',
+    data: [row(1, 1), row(10, 0), row(20, 1)],
+    config: { columnlen: { 0: 150 } },
+  };
+  let next = 0;
+  const createId = () => 'id' + ++next;
+  const initial = replaceFromNativeWorkbook([], [sheet], createId).sheets[0]!;
+  function save(prior: WorkbookSheetSnapshot) {
+    const actual = replaceFromNativeWorkbook([prior], [sheet], createId).sheets[0]!;
+    const fresh = replaceFromNativeWorkbook([{ ...prior }], [sheet], createId).sheets[0]!;
+    expect(actual).toEqual(fresh);
+    return actual;
+  }
+
+  sheet.data[1] = row(11, 0);
+  const first = save(initial);
+  expect(first.rows[0]?.values).toEqual([11]);
+  expect(first.nativeJson).toBe(initial.nativeJson);
+  sheet.data[2] = row(21, 1);
+  const second = save(first);
+  expect(second.nativeJson).toBe(initial.nativeJson);
+  sheet.data[1] = row(11, 1);
+  const bold = save(second);
+  expect(bold.nativeJson).not.toBe(initial.nativeJson);
+  sheet.config.columnlen[0] = 220;
+  const wide = save(bold);
+  expect(wide.nativeJson).not.toBe(bold.nativeJson);
+  sheet.data[1] = row(12, 0);
+  sheet.data[2] = row(22, 0);
+  expect(save(wide).nativeJson).not.toBe(wide.nativeJson);
+});
+
 test('recomputes positions when frozen rows move, disappear, return or enter another sheet', () => {
   const title = [{ v: '名称' }];
   const first = [Object.freeze({ v: '甲', bl: 1 })];
