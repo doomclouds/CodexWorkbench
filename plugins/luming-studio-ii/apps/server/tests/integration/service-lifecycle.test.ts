@@ -159,7 +159,7 @@ test('blocks handoff for a connected guest and gives recent guest activity time 
 test('includes the shared server module in both build identities and keeps it private', async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'studio-managed-build-'));
   try {
-    await mkdir(join(directory, 'web'));
+    await mkdir(join(directory, 'web', 'assets'), { recursive: true });
     for (const name of [
       'server.mjs',
       'backend.mjs',
@@ -167,6 +167,7 @@ test('includes the shared server module in both build identities and keeps it pr
       'app.html',
       'resvg.wasm',
       'web/index.html',
+      ...Array.from({ length: 40 }, (_, index) => 'web/assets/file-' + index + '.js'),
     ]) {
       await writeFile(join(directory, name), name);
     }
@@ -174,11 +175,16 @@ test('includes the shared server module in both build identities and keeps it pr
     const shared = join(directory, 'shared.mjs');
     await writeFile(shared, 'export const value = 1;');
     const original = await readManagedBuild(directory);
+    const serialBuild = '8daf11950fa95be7d391eb7b6932c5936aa8d79077f6771544789c0d685f8875';
+    expect(original.build).toBe(serialBuild);
+    expect(original.html.toString()).toBe('app.html');
     await writeFile(join(directory, 'unrelated.mjs'), 'unused');
     const backend = await readManagedBuild(directory, true);
     expect(backend.build).toBe(original.build);
     assert.ok(backend.guestAssets);
     expect(await backend.guestAssets('/shared.mjs')).toBeUndefined();
+    const script = await backend.guestAssets('/assets/file-9.js');
+    expect(Buffer.from(script?.bytes ?? []).toString()).toBe('web/assets/file-9.js');
 
     await writeFile(shared, 'export const value = 2;');
     const updated = await readManagedBuild(directory);
@@ -186,7 +192,13 @@ test('includes the shared server module in both build identities and keeps it pr
     expect((await readManagedBuild(directory, true)).build).toBe(updated.build);
 
     await rm(shared);
-    await expect(readManagedBuild(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readManagedBuild(directory)).rejects.toMatchObject({
+      code: 'ENOENT',
+      path: shared,
+    });
+    const app = join(directory, 'app.html');
+    await rm(app);
+    await expect(readManagedBuild(directory)).rejects.toMatchObject({ code: 'ENOENT', path: app });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

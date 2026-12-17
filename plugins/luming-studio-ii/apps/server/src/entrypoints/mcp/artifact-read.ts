@@ -10,11 +10,13 @@ import {
 } from './artifact-read-data.js';
 import {
   artifactReadSchema,
+  cursorFields,
   parseRevision,
   readArguments,
   readDiscoverySchema,
   readOriginalEdit,
   readPage,
+  readPageForScope,
   requireReadBudget,
   resourcePage,
   resourcePageBytes,
@@ -231,39 +233,80 @@ async function readAssetResponse(response: Response, start: number) {
   return { size: range.size, bytes: part.bytes };
 }
 
-async function readResource(client: ModelRequest, data: ArtifactReadData, args: ReadArguments) {
+interface ResourceContinuation {
+  readonly cursor: string;
+  readonly scope: string;
+  readonly revision: string;
+}
+
+async function readResource(
+  client: ModelRequest,
+  data: ArtifactReadData,
+  args: ReadArguments,
+  previous?: ResourceContinuation,
+) {
   const { boardId, assetId } = args;
   if (!assetId || !pathBoard.test(boardId)) {
     throw invalidArgument('资源需要有效的白板 ID 和素材 ID。');
   }
 
-  const snapshot = await data.scene(undefined);
-  const page = readPage(args, snapshot.revision.toString(), contentBytes);
+  const scope = cursorFields(args);
+  const expectedRevision =
+    previous && previous.cursor === args.cursor && previous.scope === scope
+      ? previous.revision
+      : undefined;
+  const revision = expectedRevision ?? (await data.scene(undefined)).revision.toString();
+  const page = readPageForScope(scope, revision, contentBytes, args.limit, args.cursor);
   const src = '/studio-archive-assets/' + boardId + '/' + assetId;
   const start = Math.floor(page.position.offset / 4) * 3;
   const response = await client.options.dispatch(
-    { route: src, method: 'GET', assetRange: { start, length: resourcePageBytes } },
+    {
+      route: src,
+      method: 'GET',
+      assetRange: { start, length: resourcePageBytes, expectedRevision },
+    },
     client.signal,
   );
+
+  if (expectedRevision !== undefined) {
+    if (response.status === 412) {
+      await response.body?.cancel();
+      throw new ArtifactReadFailure('CURSOR_STALE', '作品修订已变化，请重新读取第一页。');
+    }
+    if (response.ok && response.headers.get('x-studio-asset-revision') !== expectedRevision) {
+      await response.body?.cancel();
+      throw invalidAssetRange();
+    }
+  }
+
   const { bytes, size } = await readAssetResponse(response, start);
   client.signal.throwIfAborted();
   const base = {
     boardId,
     assetId,
     src,
-    revision: snapshot.revision.toString(),
+    revision,
     mediaType: response.headers.get('content-type') ?? 'application/octet-stream',
     byteLength: size,
   };
 
-  return resourcePage(bytes, base, page);
+  const result = resourcePage(bytes, base, page);
+  const next =
+    client.options.supportsAssetRevision && result.nextCursor
+      ? { cursor: result.nextCursor, scope, revision }
+      : undefined;
+
+  return { result, next };
 }
 
 async function readArtifact(
   client: ModelRequest,
   args: ReadArguments,
+  resource: { next?: ResourceContinuation },
   lookupReceipt?: AgentReceiptLookup,
 ) {
+  const previous = resource.next;
+  resource.next = undefined;
   if (args.mode === 'operation-receipt') {
     if (!lookupReceipt) {
       throw new ArtifactReadFailure('COMMIT_RESULT_UNKNOWN', '当前连接无法查询此写入回执。');
@@ -282,8 +325,11 @@ async function readArtifact(
   if (args.mode === 'assets') {
     return readAssets(data, args);
   }
+
   if (args.mode === 'resource') {
-    return readResource(client, data, args);
+    const { result, next } = await readResource(client, data, args, previous);
+    resource.next = next;
+    return result;
   }
 
   const frozen = args.feedbackId ? await data.frozen(args.feedbackId) : undefined;
@@ -329,6 +375,7 @@ export function registerArtifactRead(
   options: ModelToolOptions,
   lookupReceipt?: AgentReceiptLookup,
 ) {
+  const resource: { next?: ResourceContinuation } = {};
   server.registerTool(
     'artifact_read',
     {
@@ -355,7 +402,9 @@ export function registerArtifactRead(
     },
     dataTool(options, (input, client) => {
       const args = readArguments(input);
-      return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
+      return withAgentRead(client, args.boardId, () =>
+        readArtifact(client, args, resource, lookupReceipt),
+      );
     }),
   );
 

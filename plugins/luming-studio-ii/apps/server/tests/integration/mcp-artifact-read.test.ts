@@ -3,7 +3,10 @@ import { Buffer } from 'node:buffer';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 import { BoardArchiveService } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
-import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import {
+  BoardCatalogService,
+  BoardLifecycleAction,
+} from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
@@ -45,12 +48,15 @@ async function fixture(
     Parameters<typeof createStudioMcpServer>[0],
     'dispatchAgentWrite' | 'dispatchAgentReceipt'
   >,
+  supportsAssetRevision = !assetResponse,
 ) {
   const fixtureId = ++nextFixture;
   let count = 0;
+  const reads: string[] = [];
   const mcp = createStudioMcpServer({
     ...agent,
     html: '<html></html>',
+    supportsAssetRevision,
     pluginVersion: '1.0.0',
     now,
     allocateId: () =>
@@ -59,12 +65,20 @@ async function fixture(
       String(++count).padStart(6, '0'),
     createFile: () => Promise.reject(new Error('The read took an unexpected transfer path.')),
     async dispatch({ route, method, mediaType, body, assetRange }, signal) {
+      if (route.endsWith('/GetBoardScene')) {
+        reads.push('scene');
+      }
       if (assetResponse && route.startsWith('/studio-archive-assets/')) {
         return assetResponse(assetRange);
       }
 
       const headers = new Headers({ [actorHeader]: actor });
       if (assetRange) {
+        reads.push(assetRange.expectedRevision === undefined ? 'asset' : 'checked');
+        if (assetRange.expectedRevision !== undefined) {
+          headers.set('x-studio-asset-revision', assetRange.expectedRevision);
+        }
+
         headers.set(
           'x-studio-asset-range',
           'bytes=' + assetRange.start + '-' + (assetRange.start + assetRange.length - 1),
@@ -95,6 +109,7 @@ async function fixture(
 
   return {
     client,
+    reads,
     result,
     async read(args: Record<string, unknown>) {
       const reply = (await result(args)).structuredContent;
@@ -717,7 +732,7 @@ async function boardWithAsset() {
   const { boardId } = receipt.outcome.value;
   const asset = await importAsset(boardId, 'model-read-import');
 
-  return { boardId, asset };
+  return { boardId, asset, entryVersion: receipt.outcome.value.entryVersion };
 }
 
 test('reads a saved resource across base64 pages without losing its padded tail', async () => {
@@ -748,6 +763,95 @@ test('reads a saved resource across base64 pages without losing its padded tail'
       });
     }
     expect(page).not.toHaveProperty('nextCursor');
+    expect(mcp.reads).toEqual(['scene', 'asset', 'checked', 'checked']);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('only skips the scene for the next exact local resource page', async () => {
+  const { boardId, asset } = await boardWithAsset();
+  const { assetId } = await importAsset(boardId, 'paged', svgImage(24578));
+  const request = { boardId, mode: 'resource', assetId };
+  const mcp = await fixture();
+  const other = await fixture();
+  try {
+    const next = { ...request, cursor: cursor(await mcp.read(request)) };
+    const [one, two] = await Promise.all([mcp.read(next), mcp.read(next)]);
+    expect(one).toEqual(two);
+    expect(mcp.reads.filter((item) => item === 'checked')).toHaveLength(1);
+    expect(mcp.reads.filter((item) => item === 'scene')).toHaveLength(2);
+    expect(await other.read(next)).toEqual(one);
+    expect(other.reads).toEqual(['scene', 'asset']);
+    expect(await mcp.read(next)).toEqual(one);
+    expect(mcp.reads.slice(-2)).toEqual(['scene', 'asset']);
+
+    await mcp.read(request);
+    await mcp.denied({ ...next, assetId: asset.assetId }, 'INVALID_CURSOR');
+    expect(mcp.reads.at(-1)).toBe('scene');
+    await mcp.read(request);
+    await mcp.read({ ...request, assetId: asset.assetId });
+    expect(await mcp.read(next)).toEqual(one);
+    expect(mcp.reads.slice(-2)).toEqual(['scene', 'asset']);
+  } finally {
+    await Promise.all([mcp.close(), other.close()]);
+  }
+});
+
+test('checks current access before revision and asset existence on continuation', async () => {
+  const { boardId, entryVersion } = await boardWithAsset();
+  const { assetId } = await importAsset(boardId, 'large', svgImage(24578));
+  grantCatalogEditor(server.databasePath, boardId, outsiderId);
+  const owner = await fixture();
+  const member = await fixture(outsiderId);
+  const request = { boardId, mode: 'resource', assetId };
+  try {
+    const next = { ...request, cursor: cursor(await owner.read(request)) };
+    expect(cursor(await member.read(request))).toEqual(next.cursor);
+    const { receipt } = await callWhiteboard(
+      server.address,
+      editorId,
+      BoardCatalogService.method.manageBoard,
+      {
+        boardId,
+        commandId: 'trash-resource',
+        expectedEntryVersion: entryVersion,
+        operation: { case: 'lifecycle', value: BoardLifecycleAction.TRASH },
+      },
+    );
+    assert.equal(receipt?.outcome.case, 'changed');
+    await member.denied(next, 'FORBIDDEN');
+    expect(member.reads.at(-1)).toBe('checked');
+    await owner.denied(next, 'CURSOR_STALE');
+    expect(owner.reads.at(-1)).toBe('checked');
+    await owner.denied(next, 'CURSOR_STALE');
+    expect(owner.reads.at(-1)).toBe('scene');
+
+    const trashed = { ...request, cursor: cursor(await owner.read(request)) };
+    expect(await owner.read(trashed)).toMatchObject({ offset: 16384 });
+    expect(owner.reads.at(-1)).toBe('checked');
+    await member.denied(trashed, 'FORBIDDEN');
+  } finally {
+    await Promise.all([owner.close(), member.close()]);
+  }
+});
+
+test('rejects continuation after deleting the asset at the same revision', async () => {
+  const { boardId } = await boardWithAsset();
+  const { assetId } = await importAsset(boardId, 'large', svgImage(24578));
+  const mcp = await fixture();
+  try {
+    const request = { boardId, mode: 'resource', assetId };
+    const next = { ...request, cursor: cursor(await mcp.read(request)) };
+    const { result } = await callWhiteboard(
+      server.address,
+      editorId,
+      BoardArchiveService.method.deleteBoardAsset,
+      { boardId, assetId },
+    );
+    assert.equal(result.case, 'removed');
+    await mcp.denied(next, 'NOT_FOUND');
+    expect(mcp.reads.at(-1)).toBe('checked');
   } finally {
     await mcp.close();
   }
@@ -837,6 +941,29 @@ test('requests contiguous original byte ranges and assembles padded resource pag
 
     expect(starts).toEqual([0, 12288, 24576]);
     expect(bytes).toBe(content.toString('base64'));
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('rejects a guarded page without an exact revision confirmation', async () => {
+  const request = { boardId, mode: 'resource', assetId: 'missing-revision' };
+  const content = Buffer.alloc(24576, 97);
+  const headers = new Headers();
+  const mcp = await fixture(
+    editorId,
+    Date.now,
+    () => new Response(content, { headers }),
+    undefined,
+    true,
+  );
+
+  try {
+    const next = { ...request, cursor: cursor(await mcp.read(request)) };
+    await mcp.denied(next, 'UNAVAILABLE');
+    headers.set('x-studio-asset-revision', '99');
+    await mcp.read(request);
+    await mcp.denied(next, 'UNAVAILABLE');
   } finally {
     await mcp.close();
   }

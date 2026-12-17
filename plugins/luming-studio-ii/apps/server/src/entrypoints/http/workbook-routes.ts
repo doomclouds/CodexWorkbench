@@ -1,9 +1,11 @@
+import { create } from '@bufbuild/protobuf';
 import {
   WorkbookChartType,
   WorkbookExportFormat,
   WorkbookFindMatch,
   WorkbookLifecycleAction,
   WorkbookService,
+  WorkbookValueSchema,
   type ManageWorkbookRequest,
   type UpdateWorkbookRequest,
   type WorkbookInputSheet,
@@ -27,6 +29,7 @@ import { asyncUnaryRoute, type RouteEntry } from './unary-route.js';
 import { decodeWorkbookBatchEdit } from './workbook-batch.js';
 
 const methods = WorkbookService.method;
+const blankCell = Object.freeze(create(WorkbookValueSchema));
 
 const { route, fail } = workRoutes((error) =>
   isWorkbookError(error) ? [error.reason, error.message] : undefined,
@@ -74,7 +77,10 @@ function encodeScalar(value: WorkbookScalar): WorkbookValue['value'] {
 }
 
 function encodeCell(value: WorkbookCell): Pick<WorkbookValue, 'value' | 'formula'> {
-  if (value !== null && typeof value === 'object') {
+  if (value === null) {
+    return blankCell;
+  }
+  if (typeof value === 'object') {
     return { formula: value.formula, value: encodeScalar(value.value) };
   }
 

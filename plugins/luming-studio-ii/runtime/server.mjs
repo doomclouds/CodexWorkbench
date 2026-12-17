@@ -32179,32 +32179,52 @@ async function readAssetResponse(response, start) {
   }
   return { size: range2.size, bytes: part.bytes };
 }
-async function readResource(client, data, args) {
+async function readResource(client, data, args, previous) {
   const { boardId: boardId2, assetId } = args;
   if (!assetId || !pathBoard.test(boardId2)) {
     throw invalidArgument("\u8D44\u6E90\u9700\u8981\u6709\u6548\u7684\u767D\u677F ID \u548C\u7D20\u6750 ID\u3002");
   }
-  const snapshot = await data.scene(void 0);
-  const page = readPage(args, snapshot.revision.toString(), contentBytes);
+  const scope3 = cursorFields(args);
+  const expectedRevision = previous && previous.cursor === args.cursor && previous.scope === scope3 ? previous.revision : void 0;
+  const revision3 = expectedRevision ?? (await data.scene(void 0)).revision.toString();
+  const page = readPageForScope(scope3, revision3, contentBytes, args.limit, args.cursor);
   const src = "/studio-archive-assets/" + boardId2 + "/" + assetId;
   const start = Math.floor(page.position.offset / 4) * 3;
   const response = await client.options.dispatch(
-    { route: src, method: "GET", assetRange: { start, length: resourcePageBytes } },
+    {
+      route: src,
+      method: "GET",
+      assetRange: { start, length: resourcePageBytes, expectedRevision }
+    },
     client.signal
   );
+  if (expectedRevision !== void 0) {
+    if (response.status === 412) {
+      await response.body?.cancel();
+      throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
+    }
+    if (response.ok && response.headers.get("x-studio-asset-revision") !== expectedRevision) {
+      await response.body?.cancel();
+      throw invalidAssetRange();
+    }
+  }
   const { bytes, size: size2 } = await readAssetResponse(response, start);
   client.signal.throwIfAborted();
   const base = {
     boardId: boardId2,
     assetId,
     src,
-    revision: snapshot.revision.toString(),
+    revision: revision3,
     mediaType: response.headers.get("content-type") ?? "application/octet-stream",
     byteLength: size2
   };
-  return resourcePage(bytes, base, page);
+  const result = resourcePage(bytes, base, page);
+  const next = client.options.supportsAssetRevision && result.nextCursor ? { cursor: result.nextCursor, scope: scope3, revision: revision3 } : void 0;
+  return { result, next };
 }
-async function readArtifact(client, args, lookupReceipt) {
+async function readArtifact(client, args, resource, lookupReceipt) {
+  const previous = resource.next;
+  resource.next = void 0;
   if (args.mode === "operation-receipt") {
     if (!lookupReceipt) {
       throw new ArtifactReadFailure("COMMIT_RESULT_UNKNOWN", "\u5F53\u524D\u8FDE\u63A5\u65E0\u6CD5\u67E5\u8BE2\u6B64\u5199\u5165\u56DE\u6267\u3002");
@@ -32222,7 +32242,9 @@ async function readArtifact(client, args, lookupReceipt) {
     return readAssets(data, args);
   }
   if (args.mode === "resource") {
-    return readResource(client, data, args);
+    const { result, next } = await readResource(client, data, args, previous);
+    resource.next = next;
+    return result;
   }
   const frozen = args.feedbackId ? await data.frozen(args.feedbackId) : void 0;
   const revision3 = sourceBoardRevision(args, frozen);
@@ -32255,6 +32277,7 @@ async function readArtifact(client, args, lookupReceipt) {
   }
 }
 function registerArtifactRead(server2, options, lookupReceipt) {
+  const resource = {};
   server2.registerTool(
     "artifact_read",
     {
@@ -32280,7 +32303,11 @@ function registerArtifactRead(server2, options, lookupReceipt) {
     },
     dataTool(options, (input, client) => {
       const args = readArguments(input);
-      return withAgentRead(client, args.boardId, () => readArtifact(client, args, lookupReceipt));
+      return withAgentRead(
+        client,
+        args.boardId,
+        () => readArtifact(client, args, resource, lookupReceipt)
+      );
     })
   );
   if (lookupReceipt) {
@@ -36279,8 +36306,11 @@ async function loadMcpRuntime(input) {
         headers.set("x-studio-command-id", request.commandId);
       }
       if (request.assetRange && request.method === "GET" && role === "owner") {
-        const { start, length } = request.assetRange;
+        const { start, length, expectedRevision } = request.assetRange;
         headers.set("x-studio-asset-range", "bytes=" + start + "-" + (start + length - 1));
+        if (expectedRevision !== void 0) {
+          headers.set("x-studio-asset-revision", expectedRevision);
+        }
       }
       if (author) {
         const header = author.purpose === "feedback" ? "x-studio-feedback-agent-id" : "x-studio-agent-creator-id";
@@ -36314,6 +36344,7 @@ async function loadMcpRuntime(input) {
   return {
     html,
     pluginVersion,
+    supportsAssetRevision: true,
     openPanelSession,
     closePanelSession,
     dispatch: (request, signal) => forward(request, signal, "owner"),

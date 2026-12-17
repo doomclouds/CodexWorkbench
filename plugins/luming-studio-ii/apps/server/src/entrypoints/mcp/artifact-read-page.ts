@@ -234,7 +234,7 @@ export interface ReadPage {
   readonly next: (offset: number, inner?: number) => string;
 }
 
-function cursorFields({ cursor: _cursor, ...fields }: ReadArguments) {
+export function cursorFields({ cursor: _cursor, ...fields }: ReadArguments) {
   return JSON.stringify(Object.entries(fields).sort(([a], [b]) => a.localeCompare(b)));
 }
 

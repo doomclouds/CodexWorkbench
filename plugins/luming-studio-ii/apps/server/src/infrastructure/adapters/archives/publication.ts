@@ -1,6 +1,7 @@
 import type {
   ArchiveImportCommand,
   AssetByteRange,
+  AssetRead,
   PublishedAsset,
 } from '../../../modules/archives/ports/index.js';
 import {
@@ -216,22 +217,27 @@ interface AssetWindow {
 
 const lastWindow = new WeakMap<SqliteConnection, AssetWindow>();
 
-function windowKey(
+function assetSnapshot(
   connection: SqliteConnection,
   actorId: string,
   boardId: string,
   assetId: string,
   allowTrashedOwner: boolean,
 ) {
-  const row = connection
-    .prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version")
-    .get();
+  const query = connection.prepare(`
+    SELECT revision, total_changes() || ':' || data_version AS stamp
+    FROM boards, pragma_data_version WHERE board_id = ?
+  `);
+  query.setReadBigInts(true);
+  const row = query.get(boardId);
 
-  if (typeof row?.stamp !== 'string') {
+  if (typeof row?.stamp !== 'string' || typeof row.revision !== 'bigint') {
     throw new Error('Missing asset snapshot identity.');
   }
 
-  return JSON.stringify([actorId, boardId, assetId, allowTrashedOwner, row.stamp]);
+  const key = JSON.stringify([actorId, boardId, assetId, allowTrashedOwner, row.stamp]);
+
+  return { key, revision: row.revision };
 }
 
 function readWindow(
@@ -265,14 +271,29 @@ export function readPublishedAsset(
   assetId: string,
   allowTrashedOwner: boolean,
   range?: AssetByteRange,
-): PublishedAsset | undefined {
+): AssetRead {
   const access = readBoardAccess(connection, boardId, actorId);
   if (!access && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId))) {
     lastWindow.delete(connection);
-    return undefined;
+    return range?.expectedRevision === undefined ? undefined : 'forbidden';
   }
 
-  const key = range && windowKey(connection, actorId, boardId, assetId, allowTrashedOwner);
+  const snapshot = range && assetSnapshot(connection, actorId, boardId, assetId, allowTrashedOwner);
+  if (range?.expectedRevision !== undefined && range.expectedRevision !== snapshot?.revision) {
+    lastWindow.delete(connection);
+    return 'stale';
+  }
+
+  return readStoredAsset(connection, boardId, assetId, range, snapshot?.key);
+}
+
+function readStoredAsset(
+  connection: SqliteConnection,
+  boardId: string,
+  assetId: string,
+  range: AssetByteRange | undefined,
+  key: string | undefined,
+): PublishedAsset | undefined {
   const previous = lastWindow.get(connection);
   if (range && previous && previous.key === key) {
     const cached = readWindow(connection, previous, range);

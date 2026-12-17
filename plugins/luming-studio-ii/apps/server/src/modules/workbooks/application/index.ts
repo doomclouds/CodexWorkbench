@@ -7,6 +7,7 @@ import {
   validWorkbookFindRange,
   workbookFindDefaultRange,
   workbookText,
+  type WorkbookCell,
   type WorkbookChange,
   type WorkbookEntryChange,
   type WorkbookFindInput,
@@ -165,10 +166,11 @@ function pageRows(
   const encoder = new TextEncoder();
   let bytes = 0;
   for (const row of rows.slice(offset, offset + size)) {
-    const values = Array.from(
-      { length: columnCount },
-      (_, index) => row.values[columnOffset + index] ?? null,
-    );
+    const values = new Array<WorkbookCell>(columnCount);
+    for (let index = 0; index < columnCount; index += 1) {
+      values[index] = row.values[columnOffset + index] ?? null;
+    }
+
     bytes += encoder.encode(JSON.stringify(values)).byteLength;
     if (result.length && bytes > maximumRangeBytes) {
       break;

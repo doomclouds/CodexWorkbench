@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, hash } from 'node:crypto';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { isGuestWebFile, snapshotGuestWebAssets } from './guest-web-assets.js';
@@ -26,6 +26,7 @@ export interface ServiceIdentity {
 const instancePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const buildPattern = /^[0-9a-f]{64}$/u;
 const versionPattern = /^[0-9A-Za-z.+-]{1,96}$/u;
+const buildReadBatchSize = 32;
 
 export function validInstanceId(value: unknown): value is string {
   return typeof value === 'string' && instancePattern.test(value);
@@ -89,22 +90,35 @@ export async function readServiceBuild(directory: string, retainWeb = false) {
       .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/')),
   ].sort();
   const build = createHash('sha256');
-  const html = await readFile(join(directory, 'app.html'));
+  const html = readFile(join(directory, 'app.html'));
   const webSnapshot = new Map<string, Buffer>();
-  for (const path of files) {
-    const content = path === 'app.html' ? html : await readFile(join(directory, path));
-    build.update(path).update('\0').update(createHash('sha256').update(content).digest());
+  async function readDigest(path: string) {
+    const content = await (path === 'app.html' ? html : readFile(join(directory, path)));
     if (retainWeb && path.startsWith('web/')) {
       const name = path.slice('web/'.length);
       if (isGuestWebFile(name)) {
         webSnapshot.set(name, content);
       }
     }
+
+    return { path, digest: hash('sha256', content, 'buffer') };
+  }
+
+  for (let offset = 0; offset < files.length; offset += buildReadBatchSize) {
+    const batch = files.slice(offset, offset + buildReadBatchSize);
+    const results = await Promise.allSettled(batch.map(readDigest));
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        throw result.reason;
+      }
+
+      build.update(result.value.path).update('\0').update(result.value.digest);
+    }
   }
 
   return {
     build: build.digest('hex'),
-    html,
+    html: await html,
     guestAssets: retainWeb ? snapshotGuestWebAssets(webSnapshot) : undefined,
   };
 }

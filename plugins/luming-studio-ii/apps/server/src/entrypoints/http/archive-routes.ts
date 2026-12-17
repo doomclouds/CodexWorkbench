@@ -154,7 +154,19 @@ function requestedAssetRange(request: IncomingMessage) {
   const start = Number(match[1]);
   const length = Number(match[2]) - start + 1;
 
-  return length > 0 && length <= 12 * 1024 ? { start, length } : undefined;
+  if (length <= 0 || length > 12 * 1024) {
+    return;
+  }
+
+  const revision = request.headers['x-studio-asset-revision'];
+  if (
+    revision !== undefined &&
+    (typeof revision !== 'string' || !/^(0|[1-9]\d{0,19})$/u.test(revision))
+  ) {
+    throw new HttpRequestError(400, 'Invalid asset board revision.');
+  }
+
+  return { start, length, expectedRevision: revision === undefined ? undefined : BigInt(revision) };
 }
 
 function serveArchiveAsset(
@@ -173,6 +185,13 @@ function serveArchiveAsset(
   actor.authorize?.({ boardId });
   const range = actor.guestScope === undefined ? requestedAssetRange(request) : undefined;
   const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor), range);
+  if (asset === 'forbidden' || asset === 'stale') {
+    sendStatus(response, asset === 'forbidden' ? 403 : 412);
+    return;
+  }
+  if (range?.expectedRevision !== undefined) {
+    response.setHeader('x-studio-asset-revision', String(range.expectedRevision));
+  }
   if (!asset) {
     sendStatus(response, 404);
     return;

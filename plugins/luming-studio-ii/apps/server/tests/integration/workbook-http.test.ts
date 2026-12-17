@@ -74,6 +74,78 @@ async function createProtocolWorkbook() {
   return { workbook, range };
 }
 
+test('range reads preserve blank positions, false and zero across rows of different lengths', async () => {
+  const { workbook } = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    commandId: 'sparse-book',
+    title: '稀疏工作簿',
+    sheets: [
+      {
+        name: '记录',
+        columnNames: ['编号', '备注', '启用', '数量', '来源'],
+        rows: [
+          {
+            values: [
+              text('001'),
+              {},
+              { value: { case: 'boolean', value: false } },
+              { value: { case: 'number', value: 0 } },
+            ],
+          },
+          { values: [text('002')] },
+        ],
+      },
+    ],
+  });
+  assert.ok(workbook);
+  const range = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId: workbook.workbookId,
+    sheetId: workbook.sheets[0]!.sheetId,
+    columnOffset: 1,
+    columnLimit: 4,
+  });
+  expect(range.rows.map(({ values }) => values.map(({ value }) => value.value))).toEqual([
+    [undefined, false, 0, undefined],
+    [undefined, undefined, undefined, undefined],
+  ]);
+});
+
+test('keeps 128-column rows intact when the UTF-8 page budget requires a shorter page', async () => {
+  const row = (label: string) => ({
+    values: Array.from({ length: 128 }, (_, column) => text(label.repeat(1500) + column)),
+  });
+  const { workbook } = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    commandId: 'wide-book',
+    title: '宽表',
+    sheets: [
+      {
+        name: '资料',
+        columnNames: Array.from({ length: 128 }, (_, column) => '列' + column),
+        rows: [row('甲'), row('乙')],
+      },
+    ],
+  });
+  assert.ok(workbook);
+  const request = {
+    workbookId: workbook.workbookId,
+    revision: workbook.revision,
+    sheetId: workbook.sheets[0]!.sheetId,
+    rowLimit: 200,
+    columnLimit: 128,
+  };
+  const first = await callWhiteboard(server.address, owner, methods.readWorkbookRange, request);
+  expect(first.totalRows).toBe(2);
+  expect(first.rows).toHaveLength(1);
+  expect(first.nextRowOffset).toBe(1);
+  const last = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    ...request,
+    rowOffset: first.nextRowOffset,
+  });
+  expect(last.rows).toHaveLength(1);
+  expect(last.nextRowOffset).toBeUndefined();
+  expect(first.rows[0]?.values[127]?.value.value).toBe('甲'.repeat(1500) + '127');
+  expect(last.rows[0]?.values[127]?.value.value).toBe('乙'.repeat(1500) + '127');
+});
+
 test('rechecks ownership, external revision changes and trash state between range reads', async () => {
   const { workbook, range } = await createProtocolWorkbook();
   const { workbookId, revision, entryVersion } = workbook;
@@ -94,6 +166,29 @@ test('rechecks ownership, external revision changes and trash state between rang
     operation: { case: 'lifecycle', value: WorkbookLifecycleAction.TRASH },
   });
   expect(await status(owner)).toBe(404);
+});
+
+test('validates stored formula results as well as plain row values on every revision read', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId } = workbook;
+  const request = { workbookId, sheetId: range.sheetId };
+  replaceWorkbookRevision(server.databasePath, workbookId, { formula: '=1-1', value: 0 });
+  const mixed = await callWhiteboard(server.address, owner, methods.readWorkbookRange, request);
+  expect(mixed.rows[0]?.values[0]).toMatchObject({
+    formula: '=1-1',
+    value: { case: 'number', value: 0 },
+  });
+
+  for (const invalid of [[], { formula: '=1-1', value: {} }, { value: false }]) {
+    replaceWorkbookRevision(server.databasePath, workbookId, invalid);
+    const response = await sendWhiteboardRequest(
+      server.address,
+      owner,
+      methods.readWorkbookRange,
+      request,
+    );
+    expect(response.status).toBe(500);
+  }
 });
 
 test('keeps canonical row identities across partial reads, retries, and restart', async () => {

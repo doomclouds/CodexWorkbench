@@ -53,7 +53,11 @@ interface RuntimeRequest {
   readonly method: 'GET' | 'POST';
   readonly mediaType?: string;
   readonly commandId?: string;
-  readonly assetRange?: { readonly start: number; readonly length: number };
+  readonly assetRange?: {
+    readonly start: number;
+    readonly length: number;
+    readonly expectedRevision?: string;
+  };
   readonly body?: Uint8Array | Blob;
 }
 
@@ -602,8 +606,11 @@ export async function loadMcpRuntime(input: RuntimeOptions) {
         headers.set('x-studio-command-id', request.commandId);
       }
       if (request.assetRange && request.method === 'GET' && role === 'owner') {
-        const { start, length } = request.assetRange;
+        const { start, length, expectedRevision } = request.assetRange;
         headers.set('x-studio-asset-range', 'bytes=' + start + '-' + (start + length - 1));
+        if (expectedRevision !== undefined) {
+          headers.set('x-studio-asset-revision', expectedRevision);
+        }
       }
       if (author) {
         const header =
@@ -645,6 +652,7 @@ export async function loadMcpRuntime(input: RuntimeOptions) {
   return {
     html,
     pluginVersion,
+    supportsAssetRevision: true,
     openPanelSession,
     closePanelSession,
     dispatch: (request: RuntimeRequest, signal: AbortSignal) => forward(request, signal, 'owner'),

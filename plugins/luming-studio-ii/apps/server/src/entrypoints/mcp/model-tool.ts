@@ -16,6 +16,7 @@ import { protobufMediaType } from './media-types.js';
 
 export interface ModelToolOptions {
   readonly dispatch: DispatchLocalRequest;
+  readonly supportsAssetRevision?: boolean;
   readonly dispatchCreateBoard?: DispatchLocalRequest;
   readonly allocateId: () => string;
   readonly onError: (error: unknown) => void;

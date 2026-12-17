@@ -27,11 +27,14 @@ export interface ArchiveImportCommand {
 export interface AssetByteRange {
   readonly start: number;
   readonly length: number;
+  readonly expectedRevision?: bigint;
 }
 
 export interface PublishedAsset extends ImportedArchiveAsset {
   readonly totalBytes?: number;
 }
+
+export type AssetRead = PublishedAsset | 'forbidden' | 'stale' | undefined;
 
 export interface ArchiveImportPort {
   importCurrent(command: ArchiveImportCommand): Promise<ArchiveImportReceipt>;
@@ -42,7 +45,7 @@ export interface ArchiveImportPort {
     assetId: string,
     allowTrashedOwner: boolean,
     range?: AssetByteRange,
-  ): PublishedAsset | undefined;
+  ): AssetRead;
   isActiveBoardOwner(actorId: string, boardId: string): boolean;
   listBoardAssets(
     actorId: string,

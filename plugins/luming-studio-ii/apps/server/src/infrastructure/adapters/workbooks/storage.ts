@@ -13,13 +13,20 @@ export interface StoredWorkbook extends WorkbookEntry {
   readonly revision: bigint;
 }
 
-const scalar = z.custom<WorkbookScalar>(
-  (value) =>
+function isScalar(value: unknown): value is WorkbookScalar {
+  return (
     value === null ||
     typeof value === 'string' ||
     typeof value === 'boolean' ||
-    Number.isFinite(value),
+    Number.isFinite(value)
+  );
+}
+
+const scalar = z.custom<WorkbookScalar>(isScalar);
+const plainRow = z.custom<WorkbookScalar[]>(
+  (values) => Array.isArray(values) && values.every(isScalar),
 );
+const mixedRow = z.array(z.union([scalar, z.object({ formula: z.string(), value: scalar })]));
 const chart = z.object({
   id: z.string(),
   title: z.string(),
@@ -48,7 +55,7 @@ const storedSheets = z.array(
     rows: z.array(
       z.object({
         rowId: z.string(),
-        values: z.array(z.union([scalar, z.object({ formula: z.string(), value: scalar })])),
+        values: z.union([plainRow, mixedRow]),
       }),
     ),
   }),

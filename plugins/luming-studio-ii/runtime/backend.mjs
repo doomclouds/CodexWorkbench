@@ -75,6 +75,7 @@ import {
   WorkbookFindMatch,
   WorkbookLifecycleAction,
   WorkbookService,
+  WorkbookValueSchema,
   __commonJS,
   __toESM,
   _enum,
@@ -26772,7 +26773,14 @@ function requestedAssetRange(request) {
   }
   const start = Number(match[1]);
   const length = Number(match[2]) - start + 1;
-  return length > 0 && length <= 12 * 1024 ? { start, length } : void 0;
+  if (length <= 0 || length > 12 * 1024) {
+    return;
+  }
+  const revision2 = request.headers["x-studio-asset-revision"];
+  if (revision2 !== void 0 && (typeof revision2 !== "string" || !/^(0|[1-9]\d{0,19})$/u.test(revision2))) {
+    throw new HttpRequestError(400, "Invalid asset board revision.");
+  }
+  return { start, length, expectedRevision: revision2 === void 0 ? void 0 : BigInt(revision2) };
 }
 function serveArchiveAsset(application, actor, path2, request, response) {
   const [boardId, assetId, extra] = path2.slice(archiveAssetPrefix.length).split("/");
@@ -26783,6 +26791,13 @@ function serveArchiveAsset(application, actor, path2, request, response) {
   actor.authorize?.({ boardId });
   const range2 = actor.guestScope === void 0 ? requestedAssetRange(request) : void 0;
   const asset = application.getAsset(actor.id, boardId, assetId, canReadTrashedBoard(actor), range2);
+  if (asset === "forbidden" || asset === "stale") {
+    sendStatus(response, asset === "forbidden" ? 403 : 412);
+    return;
+  }
+  if (range2?.expectedRevision !== void 0) {
+    response.setHeader("x-studio-asset-revision", String(range2.expectedRevision));
+  }
   if (!asset) {
     sendStatus(response, 404);
     return;
@@ -30426,10 +30441,10 @@ function pageRows(rows3, offset2, size, columnOffset, columnCount) {
   const encoder7 = new TextEncoder();
   let bytes = 0;
   for (const row of rows3.slice(offset2, offset2 + size)) {
-    const values = Array.from(
-      { length: columnCount },
-      (_, index) => row.values[columnOffset + index] ?? null
-    );
+    const values = new Array(columnCount);
+    for (let index = 0; index < columnCount; index += 1) {
+      values[index] = row.values[columnOffset + index] ?? null;
+    }
     bytes += encoder7.encode(JSON.stringify(values)).byteLength;
     if (result.length && bytes > maximumRangeBytes) {
       break;
@@ -30819,6 +30834,7 @@ function decodeWorkbookBatchEdit({ sheetId, operation }, decode2) {
 
 // src/entrypoints/http/workbook-routes.ts
 var methods2 = WorkbookService.method;
+var blankCell = Object.freeze(create(WorkbookValueSchema));
 var { route: route2, fail: fail2 } = workRoutes(
   (error) => isWorkbookError(error) ? [error.reason, error.message] : void 0
 );
@@ -30858,7 +30874,10 @@ function encodeScalar(value) {
   return { case: void 0 };
 }
 function encodeCell(value) {
-  if (value !== null && typeof value === "object") {
+  if (value === null) {
+    return blankCell;
+  }
+  if (typeof value === "object") {
     return { formula: value.formula, value: encodeScalar(value.value) };
   }
   return { value: encodeScalar(value) };
@@ -38148,12 +38167,18 @@ var readAssetRange = `
   FROM board_archive_assets WHERE board_id = ? AND asset_id = ?
 `;
 var lastWindow = /* @__PURE__ */ new WeakMap();
-function windowKey(connection, actorId2, boardId, assetId, allowTrashedOwner) {
-  const row = connection.prepare("SELECT total_changes() || ':' || data_version AS stamp FROM pragma_data_version").get();
-  if (typeof row?.stamp !== "string") {
+function assetSnapshot(connection, actorId2, boardId, assetId, allowTrashedOwner) {
+  const query = connection.prepare(`
+    SELECT revision, total_changes() || ':' || data_version AS stamp
+    FROM boards, pragma_data_version WHERE board_id = ?
+  `);
+  query.setReadBigInts(true);
+  const row = query.get(boardId);
+  if (typeof row?.stamp !== "string" || typeof row.revision !== "bigint") {
     throw new Error("Missing asset snapshot identity.");
   }
-  return JSON.stringify([actorId2, boardId, assetId, allowTrashedOwner, row.stamp]);
+  const key = JSON.stringify([actorId2, boardId, assetId, allowTrashedOwner, row.stamp]);
+  return { key, revision: row.revision };
 }
 function readWindow(connection, window, range2) {
   const offset2 = range2.start - window.start;
@@ -38176,9 +38201,16 @@ function readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashed
   const access2 = readBoardAccess(connection, boardId, actorId2);
   if (!access2 && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId2))) {
     lastWindow.delete(connection);
-    return void 0;
+    return range2?.expectedRevision === void 0 ? void 0 : "forbidden";
   }
-  const key = range2 && windowKey(connection, actorId2, boardId, assetId, allowTrashedOwner);
+  const snapshot = range2 && assetSnapshot(connection, actorId2, boardId, assetId, allowTrashedOwner);
+  if (range2?.expectedRevision !== void 0 && range2.expectedRevision !== snapshot?.revision) {
+    lastWindow.delete(connection);
+    return "stale";
+  }
+  return readStoredAsset(connection, boardId, assetId, range2, snapshot?.key);
+}
+function readStoredAsset(connection, boardId, assetId, range2, key) {
   const previous = lastWindow.get(connection);
   if (range2 && previous && previous.key === key) {
     const cached = readWindow(connection, previous, range2);
@@ -41500,9 +41532,14 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
 }
 
 // src/infrastructure/adapters/workbooks/storage.ts
-var scalar2 = custom(
-  (value) => value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value)
+function isScalar(value) {
+  return value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
+}
+var scalar2 = custom(isScalar);
+var plainRow = custom(
+  (values) => Array.isArray(values) && values.every(isScalar)
 );
+var mixedRow = array(union([scalar2, object({ formula: string(), value: scalar2 })]));
 var chart = object({
   id: string(),
   title: string(),
@@ -41530,7 +41567,7 @@ var storedSheets = array(
     rows: array(
       object({
         rowId: string(),
-        values: array(union([scalar2, object({ formula: string(), value: scalar2 })]))
+        values: union([plainRow, mixedRow])
       })
     )
   })

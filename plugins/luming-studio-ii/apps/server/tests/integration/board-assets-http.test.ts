@@ -125,6 +125,31 @@ test('returns only authorized local byte ranges without changing ordinary GET', 
   }
 });
 
+test('checks the board revision and current access before serving guarded byte windows', async () => {
+  const boardId = await board(owner, 'asset-snapshot');
+  const { src } = await addAsset(boardId, 'range-revision');
+  const guarded = (actor: string, revision: string, path = src) =>
+    fetch(new URL(path, server.address), {
+      headers: {
+        [actorHeader]: actor,
+        'x-studio-asset-range': 'bytes=10-19',
+        'x-studio-asset-revision': revision,
+      },
+    });
+  const first = await readAsset(src, owner, 'bytes=0-9');
+  expect(first.headers.has('x-studio-asset-revision')).toBe(false);
+  expect(new Uint8Array(await first.arrayBuffer())).toEqual(pngImage.slice(0, 10));
+  const next = await guarded(owner, '0');
+  expect(next.status).toBe(206);
+  expect(next.headers.get('x-studio-asset-revision')).toBe('0');
+  expect(new Uint8Array(await next.arrayBuffer())).toEqual(pngImage.slice(10, 20));
+  expect((await guarded(owner, '1')).status).toBe(412);
+  expect((await guarded(other, '1')).status).toBe(403);
+  expect((await guarded(owner, '1', src + '-missing')).status).toBe(412);
+  expect((await guarded(owner, '0', src + '-missing')).status).toBe(404);
+  expect((await guarded(owner, 'bad')).status).toBe(400);
+});
+
 test('invalidates a byte window when another connection replaces the same asset', async () => {
   const boardId = await board(owner, 'range-replaced');
   const { src, assetId } = await addAsset(boardId, 'range-replaced');
