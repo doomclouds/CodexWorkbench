@@ -38861,12 +38861,15 @@ function updateTag(db, actor, projectId, purpose, values) {
 }
 
 // src/infrastructure/adapters/library-placement/projects.ts
-var projectFoldersCte = `project_folders(actor_id, folder_id, project_id) AS (
+function projectFoldersCte(projectId) {
+  return `project_folders(actor_id, folder_id, project_id) AS (
     SELECT actor_id,project_id,project_id FROM catalog_projects WHERE actor_id=$actor
+    ${projectId ? "AND project_id=$project" : ""}
     UNION ALL
     SELECT f.actor_id,f.folder_id,p.project_id FROM catalog_folders f JOIN project_folders p
       ON p.actor_id=f.actor_id AND p.folder_id=f.parent_folder_id
   )`;
+}
 function project(row) {
   const projectId = String(row.project_id);
   const name = String(row.name);
@@ -41077,8 +41080,9 @@ var directFolder = "SELECT folder_id FROM catalog_active_folders WHERE actor_id=
 var folderSubtree = `WITH RECURSIVE subtree(folder_id) AS (
   ${directFolder}
   UNION ALL
-  SELECT f.folder_id FROM catalog_active_folders AS f
-  JOIN subtree ON f.parent_folder_id=subtree.folder_id WHERE f.actor_id=$actor
+  SELECT f.folder_id FROM subtree
+  CROSS JOIN catalog_active_folders AS f
+    ON f.actor_id=$actor AND f.parent_folder_id=subtree.folder_id
 ) SELECT folder_id FROM subtree`;
 function catalogFilter(lookup, allWorks, ordering, columns4) {
   const { query, pinnedOnly, after } = lookup;
@@ -41094,9 +41098,8 @@ function catalogFilter(lookup, allWorks, ordering, columns4) {
     filters.push("pinned = 1");
   }
   if (scope2?.projectId) {
-    filters.push("page_folder_id IN (SELECT folder_id FROM project_folders WHERE project_id = ?)");
-    filters.push("places.project_id = ?");
-    values.push(scope2.projectId, scope2.projectId);
+    filters.push("page_folder_id IN (SELECT folder_id FROM project_folders)");
+    filters.push("places.project_id = $project");
   }
   if (scope2?.unassignedOnly) {
     filters.push("places.project_id IS NULL");
@@ -41130,12 +41133,13 @@ function listPage(connection, lookup, source2, project2) {
   const scope2 = allWorks ? lookup.workFilters : void 0;
   const kinds2 = selectedWorkKinds(allWorks, scope2);
   const content2 = contentKinds.filter((kind) => kinds2.has(kind));
-  const placementJoin = scope2?.projectId ? boardPlacementJoin : optionalBoardPlacement;
+  const projectId = scope2?.projectId;
+  const placementJoin = projectId ? boardPlacementJoin : optionalBoardPlacement;
   const pageFirst = placed && !filtersByPlacement(scope2);
   const page = `${where} ORDER BY ${columns4} LIMIT ? OFFSET ?`;
   const placement = placed ? ", NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key, NULL AS document_preview" : "";
   const statement = connection.prepare(`
-    WITH ${placed ? "RECURSIVE " + projectFoldersCte + "," : ""} visible AS (
+    WITH ${placed ? "RECURSIVE " + projectFoldersCte(projectId) + "," : ""} visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
       ${placed ? placementJoin : ""}
@@ -41148,7 +41152,8 @@ function listPage(connection, lookup, source2, project2) {
     ${pageFirst ? "ORDER BY " + columns4 : page}
   `);
   statement.setReadBigInts(true);
-  const rows3 = statement.all({ $actor: actorId2 }, ...values, limit, offset2);
+  const bindings = { $actor: actorId2, ...projectId && { $project: projectId } };
+  const rows3 = statement.all(bindings, ...values, limit, offset2);
   return projectRows(connection, actorId2, rows3, project2, maxPurposesPerWork);
 }
 function listWorkTags(connection, lookup) {

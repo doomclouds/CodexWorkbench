@@ -351,8 +351,9 @@ const directFolder =
 const folderSubtree = `WITH RECURSIVE subtree(folder_id) AS (
   ${directFolder}
   UNION ALL
-  SELECT f.folder_id FROM catalog_active_folders AS f
-  JOIN subtree ON f.parent_folder_id=subtree.folder_id WHERE f.actor_id=$actor
+  SELECT f.folder_id FROM subtree
+  CROSS JOIN catalog_active_folders AS f
+    ON f.actor_id=$actor AND f.parent_folder_id=subtree.folder_id
 ) SELECT folder_id FROM subtree`;
 
 function catalogFilter(
@@ -374,9 +375,8 @@ function catalogFilter(
     filters.push('pinned = 1');
   }
   if (scope?.projectId) {
-    filters.push('page_folder_id IN (SELECT folder_id FROM project_folders WHERE project_id = ?)');
-    filters.push('places.project_id = ?');
-    values.push(scope.projectId, scope.projectId);
+    filters.push('page_folder_id IN (SELECT folder_id FROM project_folders)');
+    filters.push('places.project_id = $project');
   }
   if (scope?.unassignedOnly) {
     filters.push('places.project_id IS NULL');
@@ -417,14 +417,15 @@ function listPage<T>(
   const scope = allWorks ? lookup.workFilters : undefined;
   const kinds = selectedWorkKinds(allWorks, scope);
   const content = contentKinds.filter((kind) => kinds.has(kind));
-  const placementJoin = scope?.projectId ? boardPlacementJoin : optionalBoardPlacement;
+  const projectId = scope?.projectId;
+  const placementJoin = projectId ? boardPlacementJoin : optionalBoardPlacement;
   const pageFirst = placed && !filtersByPlacement(scope);
   const page = `${where} ORDER BY ${columns} LIMIT ? OFFSET ?`;
   const placement = placed
     ? ", NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key, NULL AS document_preview"
     : '';
   const statement = connection.prepare(`
-    WITH ${placed ? 'RECURSIVE ' + projectFoldersCte + ',' : ''} visible AS (
+    WITH ${placed ? 'RECURSIVE ' + projectFoldersCte(projectId) + ',' : ''} visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision ${placement}
       ${catalogTables}
       ${placed ? placementJoin : ''}
@@ -437,7 +438,8 @@ function listPage<T>(
     ${pageFirst ? 'ORDER BY ' + columns : page}
   `);
   statement.setReadBigInts(true);
-  const rows = statement.all({ $actor: actorId }, ...values, limit, offset);
+  const bindings = { $actor: actorId, ...(projectId && { $project: projectId }) };
+  const rows = statement.all(bindings, ...values, limit, offset);
   return projectRows(connection, actorId, rows, project, maxPurposesPerWork);
 }
 

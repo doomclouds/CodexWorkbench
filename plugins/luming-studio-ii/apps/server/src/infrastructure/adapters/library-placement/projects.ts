@@ -21,12 +21,15 @@ import {
   writeWorkTagLinks,
 } from './tags.js';
 
-export const projectFoldersCte = `project_folders(actor_id, folder_id, project_id) AS (
+export function projectFoldersCte(projectId?: string) {
+  return `project_folders(actor_id, folder_id, project_id) AS (
     SELECT actor_id,project_id,project_id FROM catalog_projects WHERE actor_id=$actor
+    ${projectId ? 'AND project_id=$project' : ''}
     UNION ALL
     SELECT f.actor_id,f.folder_id,p.project_id FROM catalog_folders f JOIN project_folders p
       ON p.actor_id=f.actor_id AND p.folder_id=f.parent_folder_id
   )`;
+}
 
 function project(row: SqliteRow): CatalogProject {
   const projectId = String(row.project_id);
