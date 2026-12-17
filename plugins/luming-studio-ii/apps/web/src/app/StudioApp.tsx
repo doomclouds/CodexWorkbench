@@ -29,7 +29,7 @@ import {
   createHtmlThumbnailRenderer,
 } from './catalog-thumbnails.js';
 import { createWorkbenchBoardLinkCopy } from './copy-workbench-board-link.js';
-import { studioPages } from './routes.js';
+import { editorModules, studioPages } from './routes.js';
 import { AppShell } from './shell/index.js';
 import { WhiteboardApp, type CreateRoomSession } from './WhiteboardApp.js';
 import { useArchiveImport } from './workflows/archive-import/useArchiveImport.js';
@@ -628,6 +628,7 @@ export function StudioApp(props: StudioAppProps) {
         catalog={catalog}
         directory={directory}
         onOpenBoard={handleOpenBoard}
+        editorModules={editorModules}
         renderHtmlThumbnail={renderHtmlThumbnail}
         onOpenHtmlPage={htmlPages && ((pageId) => navigate({ kind: 'html-page', pageId }))}
         onOpenWorkbook={workbooks && ((workbookId) => navigate({ kind: 'workbook', workbookId }))}

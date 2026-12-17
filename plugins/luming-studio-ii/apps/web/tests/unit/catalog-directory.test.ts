@@ -269,6 +269,55 @@ it('requests only the final scope when switching between pinned and unassigned w
   expect(requests).toHaveLength(4);
 });
 
+it('flushes a confirmed query once, cancels its timer and drops late results after a paste', async () => {
+  vi.useFakeTimers();
+  const requests: string[] = [];
+  let finish!: (page: CatalogWorkPage) => void;
+  const pending = new Promise<CatalogWorkPage>((resolve) => {
+    finish = resolve;
+  });
+  const directory = createCatalogDirectory(
+    {
+      async listWorks({ query }) {
+        requests.push(query);
+        return query === 'ab' ? pending : { items: [] };
+      },
+      listBoards: () => Promise.reject(new Error('Unexpected board listing.')),
+      createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+      getReceipt: () => Promise.resolve(undefined),
+    },
+    false,
+    true,
+  );
+  const close = directory.open();
+  try {
+    directory.setQuery('a');
+    await vi.advanceTimersByTimeAsync(100);
+    directory.setQuery('ab');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(requests).toEqual(['']);
+    directory.setQuery('ab', 'confirmed');
+    directory.setQuery('ab', 'confirmed');
+    expect(requests).toEqual(['', 'ab']);
+    directory.setQuery('粘贴标题', 'confirmed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests).toEqual(['', 'ab', '粘贴标题']);
+    finish({ items: [], nextCursor: 'late' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(directory.getSnapshot()).toMatchObject({ kind: 'ready', query: '粘贴标题' });
+    expect(directory.getSnapshot().nextCursor).toBeUndefined();
+    expect(requests).toHaveLength(3);
+    directory.setQuery('abc');
+    await vi.advanceTimersByTimeAsync(179);
+    expect(requests).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests.at(-1)).toBe('abc');
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
 it('limits scoped searches to boards even without other work kinds enabled', async () => {
   const listWorks = vi.fn(async (_input: CatalogListRequest) => ({ items: [] }));
   const listBoards = vi.fn(async () => ({ boards: [] }));

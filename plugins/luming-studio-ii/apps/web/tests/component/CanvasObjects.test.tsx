@@ -448,6 +448,26 @@ describe('Canvas object extensions', () => {
     expect(observe.mock.lastCall?.[0].readOnly).toBe(false);
   });
 
+  it('projects the selected object once per in-window drag and uses the same preview for its handles', async () => {
+    const bounds = vi.fn(createBadgeExtension().bounds!);
+    const { root } = renderCanvas({
+      objectExtensions: [{ ...createBadgeExtension(), bounds }],
+      selection: selectedBadge,
+    });
+    const node = root.querySelector<HTMLElement>('[data-canvas-object="test-badge"]')!;
+    const handles = root.querySelector<HTMLElement>('.studio-ui-canvas-selection-outline')!;
+    act(() => pointer(root, 'pointerdown', { x: 180, y: 90 }));
+    bounds.mockClear();
+    act(() => pointer(root, 'pointermove', { x: 220, y: 105 }));
+    await flushFrame();
+    expect(node.style.left).not.toBe('80px');
+    expect(handles.style.left).toBe(node.style.left);
+    expect(bounds).toHaveBeenCalledOnce();
+    act(() => pointer(root, 'pointercancel', { x: 220, y: 105 }));
+    expect(node.style.left).toBe('80px');
+    expect(handles.style.left).toBe('80px');
+  });
+
   it('uses registered bounds and exact hit tests and restricts available geometry operations', () => {
     const objectExtensions = [createBadgeExtension()];
     const hit = { x: 225, y: 90 };

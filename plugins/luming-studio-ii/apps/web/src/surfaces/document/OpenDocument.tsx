@@ -5,6 +5,14 @@ import { Button, StatePanel, WorkHeader } from '../../ui/base/index.js';
 import type { DocumentSurfaceProps } from './DocumentSurface.js';
 
 type Editor = typeof import('./DocumentSurface.js');
+
+export async function prepareDocumentEditor(withText: boolean) {
+  await Promise.all([
+    import('./DocumentSurface.js'),
+    withText ? import('./DocumentMarkdownEditor.js') : undefined,
+  ]);
+}
+
 type Loaded = {
   readonly Session: Editor['DocumentSession'];
   readonly data: DocumentSnapshot;

@@ -30,7 +30,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { CatalogWork } from '../../data/catalog/index.js';
+import type { CatalogDirectory, CatalogWork } from '../../data/catalog/index.js';
 import { WorkbenchTagMenu, type WorkbenchFilters } from './WorkbenchFilters.js';
 import { WorkbenchScrollArea } from './WorkbenchScrollArea.js';
 import { NewWorkCards } from './WorkbenchCards.js';
@@ -71,7 +71,7 @@ interface WorkbenchToolbarProps {
   readonly preferences: WorkbenchPreferences;
   readonly createBusy: boolean;
   readonly createBlocked: boolean;
-  readonly onQueryChange: (query: string) => void;
+  readonly onQueryChange: CatalogDirectory['setQuery'];
   readonly onScopeChange: (scope: WorkbenchScope) => void;
   readonly creators: WorkCreators;
   readonly onCreateBoard: WorkCreators['board'];
@@ -214,6 +214,13 @@ export function WorkbenchToolbar({
   }
 
   function handleSearchKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      onQueryChange(event.currentTarget.value, 'confirmed');
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -569,7 +576,13 @@ export function WorkbenchToolbar({
                       aria-label="搜索作品名称"
                       placeholder={searchPlaceholder}
                       value={query}
-                      onChange={(event) => onQueryChange(event.currentTarget.value)}
+                      onChange={({ currentTarget, nativeEvent }) => {
+                        const pasted =
+                          nativeEvent instanceof InputEvent &&
+                          nativeEvent.inputType === 'insertFromPaste' &&
+                          !nativeEvent.isComposing;
+                        onQueryChange(currentTarget.value, pasted ? 'confirmed' : undefined);
+                      }}
                       onBlur={handleSearchBlur}
                       onKeyDown={handleSearchKeys}
                     />

@@ -214,12 +214,17 @@ function projectObjects(
   index: SceneIndex,
   changes: ReadonlyMap<string, CanvasObjectChange>,
   ids: readonly string[],
+  projectedMove?: ReadonlyMap<string, ProjectedCanvasObject>,
 ) {
-  return ids.flatMap((id) => {
-    const projected = projectObject(index, changes, id);
+  const objects: ProjectedCanvasObject[] = [];
+  for (const id of ids) {
+    const projected = projectedMove?.get(id) ?? projectObject(index, changes, id);
+    if (projected) {
+      objects.push(projected);
+    }
+  }
 
-    return projected ? [projected] : [];
-  });
+  return objects;
 }
 
 function wholeLayerTranslation(
@@ -280,7 +285,7 @@ export function useCanvasModel(
       return undefined;
     }
 
-    return projectMoveWithinWindow(index, noObjectChanges, changes, [...changes.values()], {
+    return projectMoveWithinWindow(index, noObjectChanges, changes, changes.values(), {
       window: bounds,
       visible: visibleBounds,
     });
@@ -335,8 +340,8 @@ export function useCanvasModel(
     return ids;
   }, [index, visibleBounds, windowChanges, windowed, foreground]);
   const selected = useMemo(
-    () => projectObjects(index, changes, selection),
-    [selection, index, changes],
+    () => projectObjects(index, changes, selection, projectedMove),
+    [selection, index, changes, projectedMove],
   );
   const painted = useMemo(() => {
     if (!retainedId && retainedIds.size === 0 && visitedBodies.size === 0) {

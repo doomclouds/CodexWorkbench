@@ -1,5 +1,35 @@
 import { FileCode2, FileText, Share2, Table2 } from 'lucide-react';
-import { catalogWorkLabels } from '../../data/catalog/index.js';
+import type { PointerEvent } from 'react';
+import { catalogWorkLabels, type CatalogWork } from '../../data/catalog/index.js';
+
+export interface EditorModules {
+  readonly workbook: () => void;
+  readonly document: (withText: boolean) => void;
+}
+
+export function editorPress(work: CatalogWork, modules?: EditorModules) {
+  if (!modules || (work.kind !== 'document' && work.kind !== 'workbook')) {
+    return;
+  }
+
+  return (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || event.pointerType !== 'mouse') {
+      return;
+    }
+
+    if (work.kind === 'workbook') {
+      const button = event.currentTarget;
+      requestAnimationFrame(() => {
+        if (button.matches(':active:hover')) {
+          modules.workbook();
+        }
+      });
+    } else {
+      const lines = work.documentEntry.preview?.lines;
+      modules.document(lines?.some((line) => line.kind === 'text') ?? false);
+    }
+  };
+}
 
 export const workKindIcons = {
   board: Share2,

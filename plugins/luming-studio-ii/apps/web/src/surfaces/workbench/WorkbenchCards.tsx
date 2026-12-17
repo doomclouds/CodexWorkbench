@@ -20,7 +20,13 @@ import type {
 } from '../../data/catalog/index.js';
 import { DocumentCover } from '../../ui/base/index.js';
 import { WorkbenchMenu, useActionMenu } from './WorkbenchMenu.js';
-import { creationOptions, workKindIcons, type WorkCreators } from './work.js';
+import {
+  creationOptions,
+  editorPress,
+  workKindIcons,
+  type EditorModules,
+  type WorkCreators,
+} from './work.js';
 import { TagDot } from './WorkbenchTags.js';
 import type { WorkbenchLayout } from './preferences.js';
 
@@ -29,6 +35,7 @@ export type RenderWorkbenchThumbnail = (request: CatalogThumbnailRequest) => Rea
 export type RenderHtmlThumbnail = (request: { pageId: string; revision: bigint }) => ReactNode;
 
 interface WorkCardProps {
+  readonly editorModules?: EditorModules;
   readonly renderHtmlThumbnail?: RenderHtmlThumbnail;
   readonly work: CatalogWork;
   readonly layout: WorkbenchLayout;
@@ -526,6 +533,7 @@ export function WorkCard(props: WorkCardProps) {
         draggable={drag !== undefined}
         onDragStart={drag?.onStart}
         onDragEnd={drag?.onEnd}
+        onPointerDown={editorPress(work, props.editorModules)}
         onClick={props.onOpen}
       >
         {layout === 'grid' && (

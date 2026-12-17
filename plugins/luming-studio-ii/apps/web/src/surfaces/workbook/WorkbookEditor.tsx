@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -586,6 +587,10 @@ export function WorkbookEditor({
   const [naming, setNaming] = useState<NamedSheet>();
   const [rowLayout, setRowLayout] = useState<WorksheetRowLayout>();
   const nativeMutation = useRef(false);
+  const onSheetsChanged = useRef(onChange);
+  useLayoutEffect(() => {
+    onSheetsChanged.current = onChange;
+  }, [onChange]);
   const draft = useRef(false);
   const nextSheet = useRef<{ readonly id: string; readonly name: string } | undefined>(undefined);
   const active = sheets.find((sheet) => sheet.id === selectedId);
@@ -696,10 +701,10 @@ export function WorkbookEditor({
       if (nativeMutation.current) {
         nativeMutation.current = false;
         setDraft(false);
-        onChange(updated, charts);
+        onSheetsChanged.current(updated, charts);
       }
     },
-    [charts, onChange, setDraft],
+    [charts, setDraft],
   );
 
   function handleChartChange(next: readonly WorkbookChart[]) {

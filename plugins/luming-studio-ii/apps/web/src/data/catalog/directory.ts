@@ -31,7 +31,7 @@ export interface CatalogDirectory {
   readonly getSnapshot: () => CatalogDirectorySnapshot;
   readonly open: () => () => void;
   readonly setLibraryFilter?: (scope: LibraryFilter) => void;
-  readonly setQuery: (query: string) => void;
+  readonly setQuery: (query: string, intent?: 'confirmed') => void;
   readonly setOrder: (order: CatalogSortOrder) => void;
   readonly setPinnedOnly: (pinnedOnly: boolean, clearQuery?: boolean) => void;
   readonly loadMore: () => void;
@@ -189,7 +189,7 @@ export function createCatalogDirectory(
   let snapshot = loading('', 'recent', initialPinnedOnly);
   let owner: symbol | undefined;
   let active: AbortController | undefined;
-  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  let scheduled: { timer: ReturnType<typeof setTimeout>; start: () => void } | undefined;
   let catalogCursor: string | undefined;
   let catalogWatch: AbortController | undefined;
   let refreshRequested = false;
@@ -205,7 +205,7 @@ export function createCatalogDirectory(
   function cancelRead() {
     const request = active;
     active = undefined;
-    clearTimeout(scheduled);
+    clearTimeout(scheduled?.timer);
     scheduled = undefined;
     request?.abort();
   }
@@ -401,7 +401,7 @@ export function createCatalogDirectory(
     }
 
     if (delay > 0) {
-      scheduled = setTimeout(start, delay);
+      scheduled = { timer: setTimeout(start, delay), start };
 
       return;
     }
@@ -487,11 +487,22 @@ export function createCatalogDirectory(
         replace(snapshot.query, snapshot.order, snapshot.pinnedOnly);
       }
     },
-    setQuery(query) {
-      if (query !== snapshot.query) {
-        const delay = query.trim() ? searchDelayMs : 'afterScopeChange';
-        replace(query, snapshot.order, snapshot.pinnedOnly, delay);
+    setQuery(query, intent) {
+      if (query === snapshot.query) {
+        if (intent === 'confirmed' && scheduled) {
+          clearTimeout(scheduled.timer);
+          scheduled.start();
+        }
+        return;
       }
+
+      const debounce = query.trim() && intent !== 'confirmed';
+      replace(
+        query,
+        snapshot.order,
+        snapshot.pinnedOnly,
+        debounce ? searchDelayMs : 'afterScopeChange',
+      );
     },
     setOrder(order) {
       if (order !== snapshot.order) {

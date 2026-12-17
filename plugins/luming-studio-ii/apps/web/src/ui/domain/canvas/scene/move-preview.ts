@@ -1,5 +1,5 @@
 import type { CanvasObjectChange, CanvasRect } from '../contracts.js';
-import { projectObject, projectedObjectBounds } from './index.js';
+import { projectObject, projectedObjectBounds, sceneObjectBounds } from './index.js';
 import type { ProjectedCanvasObject, SceneIndex } from './index.js';
 import { rectsIntersect } from '../viewport/index.js';
 
@@ -13,10 +13,16 @@ export function projectMoveWithinWindow(
   index: SceneIndex,
   pending: ReadonlyMap<string, CanvasObjectChange>,
   changes: ReadonlyMap<string, CanvasObjectChange>,
-  moved: readonly CanvasObjectChange[],
+  moved: Iterable<CanvasObjectChange>,
   bounds: { readonly window: CanvasRect; readonly visible: CanvasRect },
 ): ProjectedMove | undefined {
-  const affected = new Set(moved.flatMap(({ id }) => [id, ...index.connectorsTo(id)]));
+  const affected = new Set<string>();
+  for (const { id } of moved) {
+    affected.add(id);
+    for (const connector of index.connectorsTo(id)) {
+      affected.add(connector);
+    }
+  }
   const updates = new Map<string, ProjectedCanvasObject>();
   for (const id of affected) {
     const previous = projectObject(index, pending, id);
@@ -25,7 +31,7 @@ export function projectMoveWithinWindow(
       continue;
     }
 
-    const before = projectedObjectBounds(previous);
+    const before = sceneObjectBounds(index, previous);
     const after = projectedObjectBounds(next);
     if (
       crossesBounds(before, after, bounds.window) ||

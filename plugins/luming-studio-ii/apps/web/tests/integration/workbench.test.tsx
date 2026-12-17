@@ -195,6 +195,53 @@ function appMock() {
 }
 
 describe('legacy Workbench creation through the Studio app', () => {
+  it('confirms pending searches on Enter or paste without handling composition keys', async () => {
+    const { props } = appMock();
+    const fixture = createControlFixture();
+    const { catalog, requests } = catalogFixture(props.catalog);
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(fixture.host, '搜索作品');
+      const field = fixture.host.querySelector<HTMLInputElement>(
+        'input[aria-label="搜索作品名称"]',
+      );
+
+      if (!field) {
+        throw new Error('缺少搜索框');
+      }
+
+      const input = (value: string, inputType: string, isComposing = false) =>
+        act(async () => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+            field,
+            value,
+          );
+          field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, isComposing }));
+        });
+      const key = (key: string, isComposing = false) =>
+        act(async () => {
+          field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, isComposing }));
+        });
+      await input('fupan', 'insertCompositionText', true);
+      await key('Enter', true);
+      await key('Escape', true);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('fupan');
+      await input('复盘', 'insertText');
+      expect(requests).toHaveLength(1);
+      await key('Enter');
+      await key('Enter');
+      expect(requests.map(({ query }) => query)).toEqual(['', '复盘']);
+      await input('交付复盘', 'insertFromPaste');
+      expect(requests.map(({ query }) => query)).toEqual(['', '复盘', '交付复盘']);
+      expect(document.activeElement).toBe(field);
+      await key('Escape');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('搜索作品');
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('discards a folder response received after navigating back and retries the failed page', async () => {
     const { props } = appMock();
     const folder = { folderId: 'project', name: '项目' };

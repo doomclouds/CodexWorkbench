@@ -30,8 +30,10 @@ import type { WorkFolderDrag } from './useBoardFolderMove.js';
 import {
   ambiguousProjectNames,
   creationOptions,
+  editorPress,
   projectDisplayName,
   workKindIcons,
+  type EditorModules,
   type WorkCreators,
 } from './work.js';
 import './workbench-spaces.css';
@@ -48,6 +50,7 @@ export const initialFolderNavigation: WorkbenchFolderNavigation = {
 };
 
 export interface FolderTreeProps {
+  readonly editorModules?: EditorModules;
   readonly currentProjectId?: string;
   readonly selectedProject?: CatalogProject;
   readonly active: boolean;
@@ -169,6 +172,7 @@ function FolderWorks({
         data-work-kind={work.kind}
         aria-label={'打开目录中的' + catalogWorkLabels[work.kind] + '：' + title}
         title={title}
+        onPointerDown={editorPress(work, tree.editorModules)}
         onClick={() => tree.onOpenWork(work)}
       >
         <Icon size={16} className="studio-work-type-icon" aria-hidden="true" />

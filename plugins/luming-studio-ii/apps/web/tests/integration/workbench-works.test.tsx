@@ -230,7 +230,12 @@ it.each(['grid', 'list'] as const)(
       },
       {
         kind: 'document',
-        documentEntry: { ...workEntry, documentId: 'manual', title: '项目手册' },
+        documentEntry: {
+          ...workEntry,
+          documentId: 'manual',
+          title: '项目手册',
+          preview: { lines: [{ kind: 'text', text: '使用说明' }] },
+        },
       },
     ];
     const nestedWork = {
@@ -269,6 +274,11 @@ it.each(['grid', 'list'] as const)(
     };
     const opened: string[] = [];
     const openNestedWork = '打开目录中的白板：内部走查';
+    const prepared: string[] = [];
+    const editorModules = {
+      workbook: () => prepared.push('workbook'),
+      document: (text: boolean) => prepared.push('document/' + String(text)),
+    };
     const nestedCard = '[aria-label="打开白板：内部走查"]';
 
     try {
@@ -278,6 +288,7 @@ it.each(['grid', 'list'] as const)(
             catalog={catalog}
             creation={creation}
             createCommandId={() => 'workbench-tree'}
+            editorModules={editorModules}
             preferences={{ ...preferences, layout }}
             onOpenBoard={(id) => opened.push('board/' + id)}
             onOpenHtmlPage={(id) => opened.push('page/' + id)}
@@ -300,6 +311,26 @@ it.each(['grid', 'list'] as const)(
       expect(button(host, '进入文件夹：Studio II')).toBeDefined();
       expect(tree.querySelector('[aria-label="' + openNestedWork + '"]')).toBeNull();
       expect(host.querySelector(nestedCard)).toBeNull();
+      const press = (target: HTMLElement, pointerType = 'mouse', button = 0) => {
+        act(() => {
+          target.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, pointerType, button }),
+          );
+        });
+      };
+      const manual = button(host, '打开文档：项目手册');
+      press(manual, 'touch');
+      press(manual, 'mouse', 2);
+      press(button(tree, '打开目录中的白板：工作白板'));
+      press(button(tree, '打开目录中的HTML 页面：交互清单'));
+      expect(prepared).toEqual([]);
+      press(manual);
+      const workbook = button(tree, '打开目录中的表格工作簿：功能地图');
+      press(workbook);
+      expect(prepared).toEqual(['document/true']);
+      await new Promise(window.requestAnimationFrame.bind(window));
+      expect(prepared).toEqual(['document/true']);
+      expect(opened).toEqual([]);
       await click(tree, '打开目录中的白板：工作白板');
       await click(tree, '打开目录中的HTML 页面：交互清单');
       await click(tree, '打开目录中的表格工作簿：功能地图');

@@ -71,7 +71,7 @@ import {
   useWorkbenchFilters,
   type FilterSelection,
 } from './useWorkbenchProject.js';
-import { ambiguousProjectNames, projectDisplayName } from './work.js';
+import { ambiguousProjectNames, projectDisplayName, type EditorModules } from './work.js';
 import './workbench.css';
 import './workbench-query.css';
 import './workbench-rail.css';
@@ -88,6 +88,7 @@ interface QueryState {
 }
 
 export interface WorkbenchSurfaceProps extends WorkActionsOptions {
+  readonly editorModules?: EditorModules;
   readonly queryState?: QueryState;
   readonly onQueryStateChange?: (changes: QueryState) => void;
   readonly currentProjectId?: string;
@@ -606,6 +607,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
         work={work}
         layout={preferences.layout}
         onOpen={() => handleOpenWork(work)}
+        editorModules={props.editorModules}
         managementBlocked={createBlocked}
         onAction={canManage ? (action, trigger) => handleManage(work, action, trigger) : undefined}
         onDuplicate={
@@ -658,6 +660,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
         blocked: createBlocked,
         drag,
         onOpenWork: handleOpenWork,
+        editorModules: props.editorModules,
         actions: {
           select: (folderId, expand) => {
             if (!inLibraryScope) {

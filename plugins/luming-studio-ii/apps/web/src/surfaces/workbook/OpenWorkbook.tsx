@@ -5,6 +5,11 @@ import { Button, StatePanel, WorkHeader } from '../../ui/base/index.js';
 import type { WorkbookSessionData, WorkbookSurfaceProps } from './WorkbookSurface.js';
 
 type Editor = typeof import('./WorkbookSurface.js');
+
+export async function prepareWorkbookEditor() {
+  await import('./WorkbookSurface.js');
+}
+
 type Loaded = {
   readonly Session: Editor['WorkbookSession'];
   readonly data: WorkbookSessionData;
