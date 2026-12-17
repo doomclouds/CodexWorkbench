@@ -336,9 +336,11 @@ const mcpRuntime = 'src/infrastructure/platform/mcp-runtime';
 const mcpMain = 'src/bootstrap/mcp-main';
 const mcpRuntimeBuiltins = new Set(['child_process', 'readline', 'process']);
 const serviceLifecycle = 'src/infrastructure/platform/service-lifecycle';
-const svgPreviewThreadOwners = new Set([
+const workerThreadOwners = new Set([
   'src/bootstrap/svg-preview-worker',
   'src/infrastructure/platform/svg-preview/renderer',
+  'src/bootstrap/workbook-export-worker',
+  'src/infrastructure/adapters/workbooks/xlsx-worker',
 ]);
 const protocols = new Set([
   protocolPrefix + 'scene',
@@ -563,7 +565,7 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
 
 function allowsBuiltin(layer, name, from, node) {
   if (name === 'worker_threads') {
-    return svgPreviewThreadOwners.has(from);
+    return workerThreadOwners.has(from);
   }
   if (layer === 'http' && (name === 'net' || name === 'http')) {
     return (

@@ -85,6 +85,7 @@ export async function readServiceBuild(directory: string, retainWeb = false) {
     'server.mjs',
     'shared.mjs',
     'svg-preview-worker.mjs',
+    'workbook-export-worker.mjs',
     ...web
       .filter((entry) => entry.isFile())
       .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/')),

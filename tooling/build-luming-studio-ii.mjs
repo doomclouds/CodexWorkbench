@@ -76,7 +76,10 @@ async function buildRuntime() {
   });
   await bundle({
     ...nodeOptions,
-    entryPoints: { 'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts' },
+    entryPoints: {
+      'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts',
+      'workbook-export-worker': 'src/bootstrap/workbook-export-worker.ts',
+    },
   });
   await copyFile(
     requireServer.resolve('@resvg/resvg-wasm/index_bg.wasm'),
@@ -1076,6 +1079,7 @@ async function protocolSmoke(client, dataRoot, install) {
   const workbook = await verifyWorkbookModelTools(client);
   await verifyComposerMentions(client, document, workbook);
   await verifyWorkbookPanel(rpc, workbook);
+  await verifyConcurrentWorkbookExports(rpc);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
@@ -1254,6 +1258,40 @@ async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
   assert.deepEqual(
     history.revisions.map((entry) => entry.revision),
     [saved.revision, 0n],
+  );
+}
+
+async function verifyConcurrentWorkbookExports(rpc) {
+  const { WorkbookService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/workbooks/service',
+  );
+  const { unzipSync, strFromU8 } = requireServer('fflate');
+  const { createWorkbook, exportWorkbook } = WorkbookService.method;
+  const books = [];
+  for (const offset of [10000, 20000]) {
+    const rows = Array.from({ length: 1024 }, (_, row) => ({
+      values: Array.from({ length: 8 }, (_, column) => ({
+        value: { case: 'number', value: offset + row * 8 + column },
+      })),
+    }));
+    const { workbook } = await rpc(WorkbookService, createWorkbook, {
+      commandId: 'export-' + offset,
+      title: '导出核对 ' + offset,
+      sheets: [{ name: '流水', columnNames: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], rows }],
+    });
+    books.push({ offset, workbook });
+  }
+
+  await Promise.all(
+    books.map(async ({ offset, workbook }) => {
+      const { content } = await rpc(WorkbookService, exportWorkbook, {
+        workbookId: workbook.workbookId,
+        revision: workbook.revision,
+      });
+      const sheet = strFromU8(unzipSync(content)['xl/worksheets/sheet1.xml']);
+      assert.ok(sheet.includes('<v>' + offset + '</v>'));
+      assert.ok(sheet.includes('<v>' + (offset + 8191) + '</v>'));
+    }),
   );
 }
 

@@ -26,6 +26,7 @@ export { readTrashedFolderWorkbooks } from './storage.js';
 export { createWorkbookCardPreviewReader } from './card-preview.js';
 export { changeFolderWorkbook, purgeWorkbook } from './writes.js';
 export { exportWorkbookXlsx } from './xlsx.js';
+export { createXlsxExporter } from './xlsx-worker.js';
 export { exportWorkbookHtml } from './html.js';
 
 export function createWorkbookRepository(

@@ -28,10 +28,14 @@ export function canReadTrashedBoard(actor: HttpActor): boolean {
   return actor.kind !== 'agent' && actor.guestScope === undefined;
 }
 
+type AsyncResponse<Output extends DescMessage> = MessageInitShape<Output> | undefined;
+type RouteResult = Uint8Array | Promise<Uint8Array | undefined>;
+
 export type ProtobufRoute = (
   actor: HttpActor,
   body: Uint8Array,
-) => Uint8Array | Promise<Uint8Array>;
+  disconnected: () => boolean,
+) => RouteResult;
 export type RouteEntry = readonly [string, ProtobufRoute];
 
 type RouteHandler<Input extends DescMessage, Output extends DescMessage> = (
@@ -56,16 +60,22 @@ export function unaryRoute<Input extends DescMessage, Output extends DescMessage
 
 export function asyncUnaryRoute<Input extends DescMessage, Output extends DescMessage>(
   method: DescMethodUnary<Input, Output>,
-  handle: (actor: HttpActor, request: MessageShape<Input>) => Promise<MessageInitShape<Output>>,
+  handle: (
+    actor: HttpActor,
+    request: MessageShape<Input>,
+    disconnected: () => boolean,
+  ) => Promise<AsyncResponse<Output>>,
 ): RouteEntry {
   return [
     methodPath(method),
-    async (actor, body) => {
+    async (actor, body, disconnected) => {
       const request = decodeRequest(method.input, body);
       actor.authorize?.(request);
-      const response = await handle(actor, request);
+      const response = await handle(actor, request, disconnected);
 
-      return toBinary(method.output, create(method.output, response));
+      return response === undefined
+        ? undefined
+        : toBinary(method.output, create(method.output, response));
     },
   ];
 }

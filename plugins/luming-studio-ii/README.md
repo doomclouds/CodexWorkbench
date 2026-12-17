@@ -100,7 +100,9 @@ Agent 还可用 `apply_batch` 在一个保存版本内批量写入矩形区域�
 pnpm --filter @codexworkbench/luming-studio-ii build:runtime
 ```
 
-独立打包和仓库构建都会先检查已发布的 Protobuf 协议，再运行前后端 Lint 和类型检查。分发时请保留完整的 `runtime/` 目录。MCP 入口 `server.mjs` 和后台 `backend.mjs` 共用同目录的 `shared.mjs`，仅更新共享模块也会改变构建指纹。SVG 预览独立打包为 `svg-preview-worker.mjs`。同目录还包含渲染所需的 `resvg.wasm`、面板页面 `app.html` 和独立 Web 文件 `web/`。
+独立打包和仓库构建都会先检查已发布的 Protobuf 协议，再运行前后端 Lint 和类型检查。分发时请保留完整的 `runtime/` 目录。MCP 入口 `server.mjs` 和后台 `backend.mjs` 共用同目录的 `shared.mjs`，仅更新共享模块也会改变构建指纹。SVG 预览与大工作簿导出分别打包为 `svg-preview-worker.mjs` 和 `workbook-export-worker.mjs`。同目录还包含渲染所需的 `resvg.wasm`、面板页面 `app.html` 和独立 Web 文件 `web/`。
+
+同一服务的 XLSX 请求依次导出，小表也可能等待前一份文件生成。排队时只保留请求，轮到时才读取指定版本，已断开的请求会跳过。各行数据数组长度之和达到 8,192 时，服务用单独的线程生成 XLSX，期间仍能处理其他读取。首次启动线程会有额外开销，连续空闲 15 秒后释放线程。小表沿用直接导出。HTML 导出不进入这条队列。
 
 打包验证从隔离副本通过 stdio 启动插件，检查资源读取、App 请求、归档分块、冻结来源、Agent 建议和人工接受。房主在白板的「备注列表」处理私人建议，也可在参与者菜单看到 Agent 的实际工作范围。
 

@@ -163,6 +163,12 @@ const guestWeb = createGuestWeb({
 const databasePath = readSetting(databaseVariable);
 const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServer({
   databasePath,
+  workbookExportWorker: new URL(
+    import.meta.url.endsWith('.mjs')
+      ? './workbook-export-worker.mjs'
+      : './workbook-export-worker.js',
+    import.meta.url,
+  ),
   svgPreviews:
     databasePath === ':memory:'
       ? undefined

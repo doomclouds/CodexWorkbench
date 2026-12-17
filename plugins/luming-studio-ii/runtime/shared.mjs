@@ -167,6 +167,7 @@ async function readServiceBuild(directory, retainWeb = false) {
     "server.mjs",
     "shared.mjs",
     "svg-preview-worker.mjs",
+    "workbook-export-worker.mjs",
     ...web.filter((entry) => entry.isFile()).map((entry) => relative(directory, join2(entry.parentPath, entry.name)).split(sep).join("/"))
   ].sort();
   const build = createHash("sha256");

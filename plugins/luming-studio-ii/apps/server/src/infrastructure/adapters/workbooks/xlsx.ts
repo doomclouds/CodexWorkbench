@@ -292,7 +292,9 @@ function workbookFeatures(
   };
 }
 
-export async function exportWorkbookXlsx(snapshot: WorkbookSnapshot): Promise<Uint8Array> {
+export async function exportWorkbookXlsx(
+  snapshot: WorkbookSnapshot,
+): Promise<Uint8Array<ArrayBuffer>> {
   const metadata = snapshot.sheets.map(({ nativeJson }) => nativeMetadata(nativeJson));
   const styled = snapshot.sheets.map((sheet, index) => styledSheet(sheet, metadata[index]!));
   const workbook = writeXlsxFile(

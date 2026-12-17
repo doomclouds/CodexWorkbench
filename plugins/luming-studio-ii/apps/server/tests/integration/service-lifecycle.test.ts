@@ -164,6 +164,7 @@ test('includes the shared server module in both build identities and keeps it pr
       'server.mjs',
       'backend.mjs',
       'svg-preview-worker.mjs',
+      'workbook-export-worker.mjs',
       'app.html',
       'resvg.wasm',
       'web/index.html',
@@ -175,7 +176,7 @@ test('includes the shared server module in both build identities and keeps it pr
     const shared = join(directory, 'shared.mjs');
     await writeFile(shared, 'export const value = 1;');
     const original = await readManagedBuild(directory);
-    const serialBuild = '8daf11950fa95be7d391eb7b6932c5936aa8d79077f6771544789c0d685f8875';
+    const serialBuild = 'de21227895302bf2302c9cf6448b6692924e2738312944f9857812b5ad360e39';
     expect(original.build).toBe(serialBuild);
     expect(original.html.toString()).toBe('app.html');
     await writeFile(join(directory, 'unrelated.mjs'), 'unused');
@@ -183,6 +184,7 @@ test('includes the shared server module in both build identities and keeps it pr
     expect(backend.build).toBe(original.build);
     assert.ok(backend.guestAssets);
     expect(await backend.guestAssets('/shared.mjs')).toBeUndefined();
+    expect(await backend.guestAssets('/workbook-export-worker.mjs')).toBeUndefined();
     const script = await backend.guestAssets('/assets/file-9.js');
     expect(Buffer.from(script?.bytes ?? []).toString()).toBe('web/assets/file-9.js');
 

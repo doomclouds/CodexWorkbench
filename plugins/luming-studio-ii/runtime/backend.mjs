@@ -26549,11 +26549,11 @@ function unaryRoute(method5, handle) {
 function asyncUnaryRoute(method5, handle) {
   return [
     methodPath(method5),
-    async (actor, body) => {
+    async (actor, body, disconnected) => {
       const request = decodeRequest(method5.input, body);
       actor.authorize?.(request);
-      const response = await handle(actor, request);
-      return toBinary(method5.output, create(method5.output, response));
+      const response = await handle(actor, request, disconnected);
+      return response === void 0 ? void 0 : toBinary(method5.output, create(method5.output, response));
     }
   ];
 }
@@ -31068,6 +31068,7 @@ function decodeEntryChange(operation) {
   );
 }
 function createWorkbookRoutes(application) {
+  let exporting;
   return [
     route2(methods2.createWorkbookNote, (actor, input) => ({
       note: encodeNote(application.createNote(actor, input))
@@ -31123,16 +31124,31 @@ function createWorkbookRoutes(application) {
         application.manage(actor, { ...input, change: decodeEntryChange(input.operation) })
       )
     })),
-    asyncUnaryRoute(methods2.exportWorkbook, (actor, { workbookId: workbookId2, revision: revision2, format }) => {
-      if (![
-        WorkbookExportFormat.UNSPECIFIED,
-        WorkbookExportFormat.XLSX,
-        WorkbookExportFormat.HTML
-      ].includes(format)) {
-        throw new HttpRequestError(400, "\u5DE5\u4F5C\u7C3F\u5BFC\u51FA\u683C\u5F0F\u65E0\u6548\u3002");
+    asyncUnaryRoute(
+      methods2.exportWorkbook,
+      async (actor, { workbookId: workbookId2, revision: revision2, format }, disconnected) => {
+        if (![
+          WorkbookExportFormat.UNSPECIFIED,
+          WorkbookExportFormat.XLSX,
+          WorkbookExportFormat.HTML
+        ].includes(format)) {
+          throw new HttpRequestError(400, "\u5DE5\u4F5C\u7C3F\u5BFC\u51FA\u683C\u5F0F\u65E0\u6548\u3002");
+        }
+        if (format === WorkbookExportFormat.HTML) {
+          return application.export(actor, workbookId2, revision2, "html").catch(fail2);
+        }
+        const start = () => disconnected() ? void 0 : application.export(actor, workbookId2, revision2, "xlsx").catch(fail2);
+        const task = exporting ? exporting.then(start, start) : Promise.resolve(start());
+        exporting = task;
+        try {
+          return await task;
+        } finally {
+          if (exporting === task) {
+            exporting = void 0;
+          }
+        }
       }
-      return application.export(actor, workbookId2, revision2, format === WorkbookExportFormat.HTML ? "html" : "xlsx").catch(fail2);
-    })
+    )
   ];
 }
 
@@ -35525,7 +35541,10 @@ async function handleRequest(request, response, routes, options2) {
   }
   if (route4) {
     const limit = requestLimits.get(path2);
-    sendProtobuf(response, await route4(actor, await readBody(request, limit)));
+    const bytes = await route4(actor, await readBody(request, limit), () => response.destroyed);
+    if (bytes && !response.destroyed) {
+      sendProtobuf(response, bytes);
+    }
   }
 }
 function eventWaitRoute(path2, { catalogChanges, rooms, resolveActor }) {
@@ -47445,6 +47464,94 @@ async function exportWorkbookXlsx(snapshot) {
     }
   );
   return new Uint8Array(await workbook.toArrayBuffer());
+}
+
+// src/infrastructure/adapters/workbooks/xlsx-worker.ts
+import { Worker as Worker2 } from "node:worker_threads";
+var minimumExportCells = 8192;
+var workerIdleMs = 15e3;
+function largeWorkbook(snapshot) {
+  let cells = 0;
+  for (const sheet of snapshot.sheets) {
+    for (const row of sheet.rows) {
+      cells += row.values.length;
+      if (cells >= minimumExportCells) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function createXlsxExporter(url, onError) {
+  let worker;
+  let idle;
+  let tail;
+  let retiring;
+  let pending2;
+  function launch(script) {
+    const instance = new Worker2(script);
+    worker = instance;
+    instance.on("message", (result) => {
+      if (worker === instance) {
+        pending2?.(result);
+      }
+    });
+    instance.once("error", (error) => {
+      if (worker === instance && pending2) {
+        worker = void 0;
+        pending2(error);
+      } else {
+        onError(error);
+      }
+    });
+    instance.once("exit", (code) => {
+      if (worker === instance) {
+        worker = void 0;
+        pending2?.(new Error("Workbook export worker exited with code " + code));
+      }
+    });
+    return instance;
+  }
+  function render2(script, snapshot) {
+    const instance = worker ?? launch(script);
+    return new Promise((resolve, reject3) => {
+      instance.postMessage(snapshot);
+      pending2 = (result) => {
+        pending2 = void 0;
+        if (result instanceof Error) {
+          reject3(result);
+        } else {
+          resolve(result);
+        }
+      };
+    });
+  }
+  async function encode2(snapshot) {
+    if (!url || !largeWorkbook(snapshot)) {
+      return exportWorkbookXlsx(snapshot);
+    }
+    clearTimeout(idle);
+    const task = render2(url, snapshot);
+    tail = task;
+    try {
+      return await task;
+    } finally {
+      tail = void 0;
+      idle = setTimeout(() => {
+        retiring = worker?.terminate().catch(onError);
+        worker = void 0;
+      }, workerIdleMs).unref();
+    }
+  }
+  async function close() {
+    if (tail) {
+      await Promise.allSettled([tail]);
+    }
+    clearTimeout(idle);
+    await worker?.terminate();
+    await retiring;
+  }
+  return { encode: encode2, close };
 }
 
 // src/infrastructure/adapters/workbooks/html-format.ts
@@ -69055,6 +69162,7 @@ function createWhiteboardServer(options2) {
   let rooms;
   let sharing;
   let svgPreviews;
+  const xlsx = createXlsxExporter(options2.workbookExportWorker, options2.onError);
   const enqueueSvg = (boardId, objectId, payloadVersion) => svgPreviews?.enqueue(boardId, objectId, payloadVersion);
   const enqueueBoard = (boardId) => svgPreviews?.enqueueBoard(boardId);
   const boardChanges = {
@@ -69128,7 +69236,7 @@ function createWhiteboardServer(options2) {
         now: Date.now,
         newId: randomUUID,
         fingerprint: digest,
-        exportXlsx: exportWorkbookXlsx,
+        exportXlsx: xlsx.encode,
         exportHtml: exportWorkbookHtml
       }
     );
@@ -69268,7 +69376,7 @@ function createWhiteboardServer(options2) {
       }
     } finally {
       try {
-        await svgPreviews?.close();
+        await Promise.all([svgPreviews?.close(), xlsx.close()]);
       } finally {
         database.close();
       }
@@ -69406,6 +69514,10 @@ var guestWeb = createGuestWeb2({
 var databasePath = readSetting(databaseVariable);
 var runtime = createWhiteboardServer({
   databasePath,
+  workbookExportWorker: new URL(
+    import.meta.url.endsWith(".mjs") ? "./workbook-export-worker.mjs" : "./workbook-export-worker.js",
+    import.meta.url
+  ),
   svgPreviews: databasePath === ":memory:" ? void 0 : {
     directory: join5(dirname2(databasePath), "svg-display-cache"),
     worker: new URL("./svg-preview-worker.mjs", import.meta.url)

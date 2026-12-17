@@ -213,6 +213,8 @@ function decodeEntryChange(operation: ManageWorkbookRequest['operation']): Workb
 }
 
 export function createWorkbookRoutes(application: WorkbookApplication): RouteEntry[] {
+  let exporting: Promise<unknown> | undefined;
+
   return [
     route(methods.createWorkbookNote, (actor, input) => ({
       note: encodeNote(application.createNote(actor, input)),
@@ -269,20 +271,36 @@ export function createWorkbookRoutes(application: WorkbookApplication): RouteEnt
         application.manage(actor, { ...input, change: decodeEntryChange(input.operation) }),
       ),
     })),
-    asyncUnaryRoute(methods.exportWorkbook, (actor, { workbookId, revision, format }) => {
-      if (
-        ![
-          WorkbookExportFormat.UNSPECIFIED,
-          WorkbookExportFormat.XLSX,
-          WorkbookExportFormat.HTML,
-        ].includes(format)
-      ) {
-        throw new HttpRequestError(400, '工作簿导出格式无效。');
-      }
+    asyncUnaryRoute(
+      methods.exportWorkbook,
+      async (actor, { workbookId, revision, format }, disconnected) => {
+        if (
+          ![
+            WorkbookExportFormat.UNSPECIFIED,
+            WorkbookExportFormat.XLSX,
+            WorkbookExportFormat.HTML,
+          ].includes(format)
+        ) {
+          throw new HttpRequestError(400, '工作簿导出格式无效。');
+        }
+        if (format === WorkbookExportFormat.HTML) {
+          return application.export(actor, workbookId, revision, 'html').catch(fail);
+        }
 
-      return application
-        .export(actor, workbookId, revision, format === WorkbookExportFormat.HTML ? 'html' : 'xlsx')
-        .catch(fail);
-    }),
+        const start = () =>
+          disconnected()
+            ? undefined
+            : application.export(actor, workbookId, revision, 'xlsx').catch(fail);
+        const task = exporting ? exporting.then(start, start) : Promise.resolve(start());
+        exporting = task;
+        try {
+          return await task;
+        } finally {
+          if (exporting === task) {
+            exporting = undefined;
+          }
+        }
+      },
+    ),
   ];
 }

@@ -240,7 +240,10 @@ async function handleRequest(
 
   if (route) {
     const limit = requestLimits.get(path);
-    sendProtobuf(response, await route(actor, await readBody(request, limit)));
+    const bytes = await route(actor, await readBody(request, limit), () => response.destroyed);
+    if (bytes && !response.destroyed) {
+      sendProtobuf(response, bytes);
+    }
   }
 }
 

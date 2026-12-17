@@ -211,12 +211,15 @@ test('keeps the panel operation contract in the MCP entrypoint', async () => {
   deepEqual(await inspect(whiteboard + 'application/index.ts', panel), denied);
 });
 
-test('allows worker threads only at the SVG preview worker boundary', async () => {
+test('limits worker threads to the preview and workbook export boundaries', async () => {
   const worker = "import { Worker } from 'node:worker_threads';";
   const channel = "import { parentPort } from 'node:worker_threads';";
   deepEqual(await inspect('src/infrastructure/platform/svg-preview/renderer.ts', worker), []);
   deepEqual(await inspect('src/bootstrap/svg-preview-worker.ts', channel), []);
+  deepEqual(await inspect(workbooksAdapter + 'xlsx-worker.ts', worker), []);
+  deepEqual(await inspect('src/bootstrap/workbook-export-worker.ts', channel), []);
   const denied = [{ messageId: 'dependency', ruleId: boundaryRule }];
+  deepEqual(await inspect(workbooksAdapter + 'xlsx.ts', worker), denied);
   deepEqual(await inspect(whiteboard + 'application/index.ts', worker), denied);
   deepEqual(await inspect('src/infrastructure/platform/png-renderer/index.ts', worker), denied);
 });

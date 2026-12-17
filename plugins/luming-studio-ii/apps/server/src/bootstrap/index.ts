@@ -20,7 +20,7 @@ import {
   createWorkbookCardPreviewReader,
   createWorkbookRepository,
   exportWorkbookHtml,
-  exportWorkbookXlsx,
+  createXlsxExporter,
   purgeWorkbook,
   readTrashedFolderWorkbooks,
 } from '../infrastructure/adapters/workbooks/index.js';
@@ -109,6 +109,7 @@ type HttpServer = ReturnType<typeof createWhiteboardHttpServer>;
 export interface WhiteboardServerOptions {
   readonly databasePath: string;
   readonly svgPreviews?: SvgPreviewRuntime;
+  readonly workbookExportWorker?: URL;
   readonly resolveActor: HttpOptions['resolveActor'];
   readonly onError: HttpOptions['onError'];
   readonly serviceLifecycle?: HttpOptions['serviceLifecycle'];
@@ -198,6 +199,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
   let rooms: RoomsApplication;
   let sharing: SharingApplication;
   let svgPreviews: ReturnType<typeof createBoardSvgPreviewCache> | undefined;
+  const xlsx = createXlsxExporter(options.workbookExportWorker, options.onError);
   const enqueueSvg = (boardId: string, objectId: string, payloadVersion: bigint) =>
     svgPreviews?.enqueue(boardId, objectId, payloadVersion);
   const enqueueBoard = (boardId: string) => svgPreviews?.enqueueBoard(boardId);
@@ -275,7 +277,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         now: Date.now,
         newId: randomUUID,
         fingerprint: digest,
-        exportXlsx: exportWorkbookXlsx,
+        exportXlsx: xlsx.encode,
         exportHtml: exportWorkbookHtml,
       },
     );
@@ -428,7 +430,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       }
     } finally {
       try {
-        await svgPreviews?.close();
+        await Promise.all([svgPreviews?.close(), xlsx.close()]);
       } finally {
         database.close();
       }
