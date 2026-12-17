@@ -139,6 +139,7 @@ export function useWorkbenchFilters(
   saved?: FilterSelection,
   onChange?: (changes: { selection: FilterSelection }) => void,
   selectedFolderId?: string,
+  browsingFolders?: boolean,
 ) {
   const { info, reload } = useWorkbenchProject(service, directory, projectId);
   const [localSelection, setLocalSelection] = useState<FilterSelection>(noFilters);
@@ -173,15 +174,28 @@ export function useWorkbenchFilters(
   }, [active.tags, match, untaggedOnly]);
 
   useEffect(() => {
-    directory.setLibraryFilter?.({
-      projectId,
-      unassignedOnly,
-      workKind,
-      tagFilter,
-      folderId,
-      includeDescendants,
-    });
-  }, [directory, projectId, tagFilter, unassignedOnly, workKind, folderId, includeDescendants]);
+    directory.setLibraryFilter?.(
+      {
+        projectId,
+        unassignedOnly,
+        workKind,
+        tagFilter,
+        folderId,
+        includeDescendants,
+      },
+      browsingFolders && selectedFolderId ? 'folder' : undefined,
+    );
+  }, [
+    directory,
+    projectId,
+    tagFilter,
+    unassignedOnly,
+    workKind,
+    folderId,
+    includeDescendants,
+    browsingFolders,
+    selectedFolderId,
+  ]);
 
   function update(next: Partial<FilterSelection>) {
     setSelection({ ...active, projectId, tags, match, ...next });

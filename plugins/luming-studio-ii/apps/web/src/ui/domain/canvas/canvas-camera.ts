@@ -4,6 +4,7 @@ import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
 
 const cameraSettleMs = 100;
+const largeCameraLayerSize = 256;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
 
 function gridSpacing(zoom: number) {
@@ -58,6 +59,7 @@ function createSectionOutlines() {
 interface RasterSchedule {
   view: Window;
   layer: HTMLDivElement;
+  motion?: Animation;
   timer?: number;
   frame?: number;
   resume?: boolean;
@@ -69,6 +71,28 @@ interface CameraTransform {
   layer: HTMLDivElement;
   transform: string;
   viewport: CanvasViewport;
+}
+
+function updateCameraMotion(active: RasterSchedule, transform?: string) {
+  if (!transform || active.layer.childElementCount < largeCameraLayerSize) {
+    active.motion?.cancel();
+    active.motion = undefined;
+    return;
+  }
+
+  if (typeof KeyframeEffect === 'undefined' || typeof Animation === 'undefined') {
+    return;
+  }
+
+  const frames = [{ transform }, { transform }];
+  if (active.motion?.effect instanceof KeyframeEffect) {
+    active.motion.effect.setKeyframes(frames);
+    return;
+  }
+
+  const effect = new KeyframeEffect(active.layer, frames, { duration: 1, fill: 'both' });
+  active.motion = new Animation(effect);
+  active.motion.currentTime = 0;
 }
 
 function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
@@ -87,6 +111,7 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
       active.view.cancelAnimationFrame(active.frame);
     }
 
+    active.motion?.cancel();
     active.layer.style.removeProperty('will-change');
     scheduled = undefined;
   }
@@ -94,6 +119,7 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
   function release(active: RasterSchedule) {
     const { layer, view } = active;
     active.timer = undefined;
+    updateCameraMotion(active);
     const viewport = active.settleViewport;
     if (viewport) {
       active.settleViewport = undefined;
@@ -137,9 +163,10 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
     layer: HTMLDivElement,
     moving: boolean,
     settleViewport?: CanvasViewport,
-    promote = true,
+    transform?: string,
   ) {
     const view = layer.ownerDocument.defaultView;
+    const promote = Boolean(transform);
     const hasRasterWork = promote || settleViewport;
     if (!moving || !view || !hasRasterWork) {
       reset();
@@ -151,6 +178,7 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
 
     const active = scheduled;
     if (active?.layer === layer) {
+      updateCameraMotion(active, transform);
       if (active.promote !== promote) {
         active.promote = promote;
         if (promote) {
@@ -172,17 +200,28 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
 
     reset();
     scheduled = { layer, view, settleViewport, promote };
+    updateCameraMotion(scheduled, transform);
     arm(scheduled);
   }
 
-  return { reset, update };
+  function preparePan(layer: HTMLDivElement | null) {
+    if (scheduled || !layer || layer.childElementCount < largeCameraLayerSize) {
+      return;
+    }
+
+    if (layer.style.transform) {
+      update(layer, true, undefined, layer.style.transform);
+    }
+  }
+
+  return { reset, update, preparePan };
 }
 
 function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
   const [raster] = useState(() => createCanvasRaster(onSettle));
   useEffect(() => raster.reset, [raster]);
 
-  return raster.update;
+  return raster;
 }
 
 export function useCanvasCamera(
@@ -207,7 +246,7 @@ export function useCanvasCamera(
     },
     [animation, notifyZoomSettled],
   );
-  const updateRaster = useCanvasRaster(settle);
+  const { update: updateRaster, preparePan } = useCanvasRaster(settle);
   const presentTransform = useCallback(
     (
       layer: HTMLDivElement,
@@ -255,7 +294,7 @@ export function useCanvasCamera(
             layer,
             moving,
             delayedZoom || trackedZoom ? viewport : undefined,
-            !animating && !immediateZoom,
+            !animating && !immediateZoom ? transform : undefined,
           );
         }
 
@@ -272,7 +311,7 @@ export function useCanvasCamera(
     [immediateStaticZoom, presentTransform, sectionOutlines, trackZoomActivity, updateRaster],
   );
 
-  return { world, grid, present };
+  return { world, grid, present, preparePan: () => preparePan(world.current) };
 }
 
 export function useActiveObjectZoom(

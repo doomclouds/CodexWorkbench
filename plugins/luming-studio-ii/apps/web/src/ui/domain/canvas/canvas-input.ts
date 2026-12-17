@@ -498,6 +498,7 @@ export function useCanvasInput({
     event.preventDefault();
     container.focus({ preventScroll: true });
     if (pan || chosenTool === 'pan') {
+      frame.preparePan();
       begin(press, { kind: 'pan' });
     } else if (chosenTool === 'select') {
       beginSelection(press, id);

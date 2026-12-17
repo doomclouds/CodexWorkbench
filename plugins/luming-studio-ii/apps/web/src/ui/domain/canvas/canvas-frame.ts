@@ -38,6 +38,7 @@ interface ScheduledFrame {
 
 export interface CanvasFrameController {
   read: () => CanvasFrame;
+  preparePan: () => void;
   update: (next: CanvasFrame, timing?: 'now' | 'frame') => void;
   draw: (resolve: () => CanvasFrame) => void;
 }
@@ -85,7 +86,7 @@ export function useCanvasFrame(
   const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
     finishZoom.current?.(viewport);
   }, []);
-  const { grid, world, present } = useCanvasCamera(
+  const { grid, world, present, preparePan } = useCanvasCamera(
     animateZoom,
     notifyZoomSettled,
     props.immediateStaticZoom,
@@ -288,6 +289,7 @@ export function useCanvasFrame(
     world,
     grid,
     present,
+    preparePan,
     retainedViewportRef,
     frame,
     viewportRequestId,

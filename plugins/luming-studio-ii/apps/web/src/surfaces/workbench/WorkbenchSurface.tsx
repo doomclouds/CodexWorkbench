@@ -321,6 +321,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     props.queryState?.selection,
     props.onQueryStateChange,
     selectedFolderId,
+    browser.scope === 'all',
   );
   useSelectedFolderRecovery(library, selectedFolderId, (folderId, path) => {
     const nextProject = library?.projectFor(folderId);

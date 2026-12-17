@@ -22,7 +22,7 @@ index ff2ba34be2843029c83c84cb91203aec5ffea44d..ad8054278e067dc9c4d3c595d35ca80d
  declare const Workbook: React.ForwardRefExoticComponent<Settings & AdditionalProps & React.RefAttributes<{
      applyOp: (ops: Op[]) => void;
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..c52d87d4b1b52eb4e6d1429a047e58cf260d4918 100644
+index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..4389c20f79610a270a3a84428e8fa14cb4af360c 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -1,4 +1,4 @@
@@ -834,7 +834,59 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..c52d87d4b1b52eb4e6d1429a047e58cf
    useLayoutEffect(function () {
      var _refs$workbookContain;
      if (!containerRef.current) {
-@@ -11181,6 +11409,10 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -10783,6 +11011,22 @@ var concatProducer = function concatProducer() {
+     });
+   };
+ };
++function SelectionInfo({ context, lang, formula }) {
++  var [calInfo, setCalInfo] = useState({ count: 0, numberC: 0 });
++  useEffect(function () {
++    if (context.luckysheet_select_save) {
++      setCalInfo(calcSelectionInfo(context, lang));
++    }
++  }, [context.luckysheet_select_save]);
++  return /*#__PURE__*/React.createElement("div", {
++    className: "luckysheet-sheet-selection-calInfo"
++  }, !!calInfo.count && (/*#__PURE__*/React.createElement("div", {
++    style: {
++      width: "60px"
++    }
++  }, formula.count, ": ", calInfo.count)), !!calInfo.numberC && !!calInfo.sum && (/*#__PURE__*/React.createElement("div", null, formula.sum, ": ", calInfo.sum)), !!calInfo.numberC && !!calInfo.average && (/*#__PURE__*/React.createElement("div", null, formula.average, ": ", calInfo.average)), !!calInfo.numberC && !!calInfo.max && (/*#__PURE__*/React.createElement("div", null, formula.max, ": ", calInfo.max)), !!calInfo.numberC && !!calInfo.min && (/*#__PURE__*/React.createElement("div", null, formula.min, ": ", calInfo.min)));
++}
++
+ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+   var _context$luckysheetfi;
+   var onChange = _ref.onChange,
+@@ -10823,28 +11067,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+     _useState4 = _slicedToArray(_useState3, 2),
+     moreToolbarItems = _useState4[0],
+     setMoreToolbarItems = _useState4[1];
+-  var _useState5 = useState({
+-      numberC: 0,
+-      count: 0,
+-      sum: 0,
+-      max: 0,
+-      min: 0,
+-      average: ""
+-    }),
+-    _useState6 = _slicedToArray(_useState5, 2),
+-    calInfo = _useState6[0],
+-    setCalInfo = _useState6[1];
+   var mergedSettings = useMemo(function () {
+     return _.assign(_.cloneDeep(defaultSettings), props);
+   }, _toConsumableArray(_.values(props)));
+-  useEffect(function () {
+-    var selection = context.luckysheet_select_save;
+-    var lang = props.lang;
+-    if (selection) {
+-      var re = calcSelectionInfo(context, lang);
+-      setCalInfo(re);
+-    }
+-  }, [context.luckysheet_select_save]);
+   var initSheetData = useCallback(function (draftCtx, newData, index) {
+     var _lastRow$r, _lastCol$c;
+     var celldata = newData.celldata,
+@@ -11181,6 +11406,10 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
      });
    }, [context.currentSheetId, context.luckysheetfile.length, originalData, mergedSettings.defaultRowHeight, mergedSettings.defaultColWidth, mergedSettings.column, mergedSettings.row, mergedSettings.defaultFontSize, mergedSettings.devicePixelRatio, mergedSettings.lang, mergedSettings.allowEdit, mergedSettings.hooks, mergedSettings.generateSheetId, setContextWithProduce, initSheetData, mergedSettings.rowHeaderWidth, mergedSettings.columnHeaderHeight, mergedSettings.addRows, mergedSettings.currency]);
    var onKeyDown = useCallback(function (e) {
@@ -845,7 +897,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..c52d87d4b1b52eb4e6d1429a047e58cf
      var nativeEvent = e.nativeEvent;
      if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
        if (e.shiftKey) {
-@@ -11200,7 +11432,7 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -11200,7 +11429,7 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
      setContextWithProduce(function (draftCtx) {
        handleGlobalKeyDown(draftCtx, cellInput.current, fxInput.current, nativeEvent, globalCache.current, handleUndo, handleRedo, canvas.current.getContext("2d"));
      });
@@ -854,7 +906,7 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..c52d87d4b1b52eb4e6d1429a047e58cf
    var onPaste = useCallback(function (e) {
      var _document$activeEleme;
      if (cellInput.current === document.activeElement || ((_document$activeEleme = document.activeElement) === null || _document$activeEleme === void 0 ? void 0 : _document$activeEleme.className) === "fortune-sheet-overlay") {
-@@ -11208,10 +11440,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+@@ -11208,10 +11437,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
        if (!clipboardData) {
          clipboardData = window.clipboardData;
        }
@@ -868,8 +920,21 @@ index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..c52d87d4b1b52eb4e6d1429a047e58cf
        var maxRow = trList.length + context.luckysheet_select_save[0].row[0];
        var rowToBeAdded = maxRow - context.luckysheetfile[getSheetIndex(context, context.currentSheetId)].data.length;
        var range = context.luckysheet_select_save;
+@@ -11305,11 +11533,5 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+     className: "fortune-popover-backdrop"
+   })), /*#__PURE__*/React.createElement("div", {
+     className: "fortune-stat-area"
+-  }, /*#__PURE__*/React.createElement("div", {
+-    className: "luckysheet-sheet-selection-calInfo"
+-  }, !!calInfo.count && (/*#__PURE__*/React.createElement("div", {
+-    style: {
+-      width: "60px"
+-    }
+-  }, formula.count, ": ", calInfo.count)), !!calInfo.numberC && !!calInfo.sum && (/*#__PURE__*/React.createElement("div", null, formula.sum, ": ", calInfo.sum)), !!calInfo.numberC && !!calInfo.average && (/*#__PURE__*/React.createElement("div", null, formula.average, ": ", calInfo.average)), !!calInfo.numberC && !!calInfo.max && (/*#__PURE__*/React.createElement("div", null, formula.max, ": ", calInfo.max)), !!calInfo.numberC && !!calInfo.min && (/*#__PURE__*/React.createElement("div", null, formula.min, ": ", calInfo.min)))))));
++  }, /*#__PURE__*/React.createElement(SelectionInfo, { context: context, lang: props.lang, formula: formula })))));
+ });
 diff --git a/dist/index.js b/dist/index.js
-index e4045518773578e3faaa3a58985a5585f9683088..c1730fadcc34dd0b2905495daafdb2b5d46f75cf 100644
+index e4045518773578e3faaa3a58985a5585f9683088..22613aa082799abdbc8f616a4b4f202ab906f6fe 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -927,7 +927,18 @@ var InputBox = function InputBox() {
@@ -1675,7 +1740,59 @@ index e4045518773578e3faaa3a58985a5585f9683088..c1730fadcc34dd0b2905495daafdb2b5
    React.useLayoutEffect(function () {
      var _refs$workbookContain;
      if (!containerRef.current) {
-@@ -11192,6 +11420,10 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -10794,6 +11022,22 @@ var concatProducer = function concatProducer() {
+     });
+   };
+ };
++function SelectionInfo({ context, lang, formula }) {
++  var [calInfo, setCalInfo] = React.useState({ count: 0, numberC: 0 });
++  React.useEffect(function () {
++    if (context.luckysheet_select_save) {
++      setCalInfo(core.calcSelectionInfo(context, lang));
++    }
++  }, [context.luckysheet_select_save]);
++  return /*#__PURE__*/React__default['default'].createElement("div", {
++    className: "luckysheet-sheet-selection-calInfo"
++  }, !!calInfo.count && (/*#__PURE__*/React__default['default'].createElement("div", {
++    style: {
++      width: "60px"
++    }
++  }, formula.count, ": ", calInfo.count)), !!calInfo.numberC && !!calInfo.sum && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.sum, ": ", calInfo.sum)), !!calInfo.numberC && !!calInfo.average && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.average, ": ", calInfo.average)), !!calInfo.numberC && !!calInfo.max && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.max, ": ", calInfo.max)), !!calInfo.numberC && !!calInfo.min && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.min, ": ", calInfo.min)));
++}
++
+ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref, ref) {
+   var _context$luckysheetfi;
+   var onChange = _ref.onChange,
+@@ -10834,28 +11078,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+     _useState4 = _slicedToArray(_useState3, 2),
+     moreToolbarItems = _useState4[0],
+     setMoreToolbarItems = _useState4[1];
+-  var _useState5 = React.useState({
+-      numberC: 0,
+-      count: 0,
+-      sum: 0,
+-      max: 0,
+-      min: 0,
+-      average: ""
+-    }),
+-    _useState6 = _slicedToArray(_useState5, 2),
+-    calInfo = _useState6[0],
+-    setCalInfo = _useState6[1];
+   var mergedSettings = React.useMemo(function () {
+     return ___default['default'].assign(___default['default'].cloneDeep(core.defaultSettings), props);
+   }, _toConsumableArray(___default['default'].values(props)));
+-  React.useEffect(function () {
+-    var selection = context.luckysheet_select_save;
+-    var lang = props.lang;
+-    if (selection) {
+-      var re = core.calcSelectionInfo(context, lang);
+-      setCalInfo(re);
+-    }
+-  }, [context.luckysheet_select_save]);
+   var initSheetData = React.useCallback(function (draftCtx, newData, index) {
+     var _lastRow$r, _lastCol$c;
+     var celldata = newData.celldata,
+@@ -11192,6 +11417,10 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
      });
    }, [context.currentSheetId, context.luckysheetfile.length, originalData, mergedSettings.defaultRowHeight, mergedSettings.defaultColWidth, mergedSettings.column, mergedSettings.row, mergedSettings.defaultFontSize, mergedSettings.devicePixelRatio, mergedSettings.lang, mergedSettings.allowEdit, mergedSettings.hooks, mergedSettings.generateSheetId, setContextWithProduce, initSheetData, mergedSettings.rowHeaderWidth, mergedSettings.columnHeaderHeight, mergedSettings.addRows, mergedSettings.currency]);
    var onKeyDown = React.useCallback(function (e) {
@@ -1686,7 +1803,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..c1730fadcc34dd0b2905495daafdb2b5
      var nativeEvent = e.nativeEvent;
      if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") {
        if (e.shiftKey) {
-@@ -11211,7 +11443,7 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -11211,7 +11440,7 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
      setContextWithProduce(function (draftCtx) {
        core.handleGlobalKeyDown(draftCtx, cellInput.current, fxInput.current, nativeEvent, globalCache.current, handleUndo, handleRedo, canvas.current.getContext("2d"));
      });
@@ -1695,7 +1812,7 @@ index e4045518773578e3faaa3a58985a5585f9683088..c1730fadcc34dd0b2905495daafdb2b5
    var onPaste = React.useCallback(function (e) {
      var _document$activeEleme;
      if (cellInput.current === document.activeElement || ((_document$activeEleme = document.activeElement) === null || _document$activeEleme === void 0 ? void 0 : _document$activeEleme.className) === "fortune-sheet-overlay") {
-@@ -11219,10 +11451,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+@@ -11219,10 +11448,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
        if (!clipboardData) {
          clipboardData = window.clipboardData;
        }
@@ -1709,3 +1826,16 @@ index e4045518773578e3faaa3a58985a5585f9683088..c1730fadcc34dd0b2905495daafdb2b5
        var maxRow = trList.length + context.luckysheet_select_save[0].row[0];
        var rowToBeAdded = maxRow - context.luckysheetfile[core.getSheetIndex(context, context.currentSheetId)].data.length;
        var range = context.luckysheet_select_save;
+@@ -11316,11 +11544,5 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+     className: "fortune-popover-backdrop"
+   })), /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-stat-area"
+-  }, /*#__PURE__*/React__default['default'].createElement("div", {
+-    className: "luckysheet-sheet-selection-calInfo"
+-  }, !!calInfo.count && (/*#__PURE__*/React__default['default'].createElement("div", {
+-    style: {
+-      width: "60px"
+-    }
+-  }, formula.count, ": ", calInfo.count)), !!calInfo.numberC && !!calInfo.sum && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.sum, ": ", calInfo.sum)), !!calInfo.numberC && !!calInfo.average && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.average, ": ", calInfo.average)), !!calInfo.numberC && !!calInfo.max && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.max, ": ", calInfo.max)), !!calInfo.numberC && !!calInfo.min && (/*#__PURE__*/React__default['default'].createElement("div", null, formula.min, ": ", calInfo.min)))))));
++  }, /*#__PURE__*/React__default['default'].createElement(SelectionInfo, { context: context, lang: props.lang, formula: formula })))));
+ });

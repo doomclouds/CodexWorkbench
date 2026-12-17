@@ -14,7 +14,7 @@ type LibraryFilter = Pick<
 >;
 
 export interface CatalogDirectorySnapshot extends LibraryFilter {
-  readonly kind: 'loading' | 'ready' | 'failed';
+  readonly kind: 'idle' | 'loading' | 'ready' | 'failed';
   readonly query: string;
   readonly order: CatalogSortOrder;
   readonly pinnedOnly: boolean;
@@ -30,7 +30,7 @@ export interface CatalogDirectory {
   readonly subscribeRecovery?: (listener: () => void) => () => void;
   readonly getSnapshot: () => CatalogDirectorySnapshot;
   readonly open: () => () => void;
-  readonly setLibraryFilter?: (scope: LibraryFilter) => void;
+  readonly setLibraryFilter?: (scope: LibraryFilter, view?: 'folder') => void;
   readonly setQuery: (query: string, intent?: 'confirmed') => void;
   readonly setOrder: (order: CatalogSortOrder) => void;
   readonly setPinnedOnly: (pinnedOnly: boolean, clearQuery?: boolean) => void;
@@ -211,7 +211,7 @@ export function createCatalogDirectory(
   }
 
   function refreshIfReady() {
-    const ready = owner && snapshot.kind === 'ready';
+    const ready = owner && (snapshot.kind === 'ready' || snapshot.kind === 'idle');
     if (!refreshRequested || active || !ready) {
       return;
     }
@@ -351,7 +351,10 @@ export function createCatalogDirectory(
       recordCatalogPage(page.catalogCursor);
     }
     const unchanged =
-      mode === 'refresh' && works === snapshot.works && page.nextCursor === snapshot.nextCursor;
+      mode === 'refresh' &&
+      snapshot.kind === 'ready' &&
+      works === snapshot.works &&
+      page.nextCursor === snapshot.nextCursor;
 
     if (!unchanged || snapshot.error) {
       publish({
@@ -473,7 +476,7 @@ export function createCatalogDirectory(
         }
       };
     },
-    setLibraryFilter(next) {
+    setLibraryFilter(next, view) {
       const filterChanged =
         next.workKind !== filter.workKind || !sameTagFilter(next.tagFilter, filter.tagFilter);
       const scopeChanged =
@@ -482,7 +485,18 @@ export function createCatalogDirectory(
         next.folderId !== filter.folderId ||
         next.includeDescendants !== filter.includeDescendants;
 
-      if (filterChanged || scopeChanged) {
+      const filtering = snapshot.query.trim() || next.tagFilter || next.workKind;
+      const browsing = view === 'folder' && !filtering;
+      const canDefer = browsing && catalogWatch && !active;
+      if (scopeChanged && !filterChanged && canDefer) {
+        filter = next;
+        const { query, order, pinnedOnly } = snapshot;
+        publish({ ...loading(query, order, pinnedOnly), ...filter, kind: 'idle' });
+        return;
+      }
+
+      const resume = snapshot.kind === 'idle' && !browsing;
+      if (filterChanged || scopeChanged || resume) {
         filter = next;
         replace(snapshot.query, snapshot.order, snapshot.pinnedOnly);
       }

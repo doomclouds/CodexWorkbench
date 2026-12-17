@@ -129,6 +129,7 @@ export async function readCanvas(page, studio) {
     return {
       bounds: box(root),
       zoom: transform.a,
+      viewportAnimations: scene?.getAnimations().length ?? 0,
       worldTransformHint: cameraStyle?.willChange
         .split(",")
         .some((value) => value.trim() === "transform"),

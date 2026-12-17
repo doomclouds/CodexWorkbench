@@ -318,6 +318,86 @@ it('flushes a confirmed query once, cancels its timer and drops late results aft
   }
 });
 
+it('keeps the live cursor through folder browsing and reads the latest scope on demand', async () => {
+  const reads: CatalogListRequest[] = [];
+  let notify!: (next: string) => void;
+  let cursor = 'live:1';
+  const directory = createCatalogDirectory({
+    async listBoards(input) {
+      reads.push(input);
+      return { boards: [], catalogCursor: cursor };
+    },
+    watchChanges(_cursor, change) {
+      notify = change;
+    },
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const changes = vi.fn();
+  const unsubscribe = directory.subscribeChanges?.(changes);
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    const project = { projectId: 'studio' };
+    const folder = { ...project, folderId: 'details' };
+    directory.setLibraryFilter?.(project, 'folder');
+    directory.setLibraryFilter?.(folder, 'folder');
+    expect(reads).toHaveLength(1);
+    expect(directory.getSnapshot()).toMatchObject({ ...folder, kind: 'idle' });
+    cursor = 'live:2';
+    notify(cursor);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveLength(2);
+    expect(reads.at(-1)).toMatchObject(folder);
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    directory.setLibraryFilter?.(project, 'folder');
+    directory.setLibraryFilter?.(folder, 'folder');
+    directory.setQuery('检查', 'confirmed');
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    expect(reads).toHaveLength(3);
+    expect(reads.at(-1)).toMatchObject({ ...folder, query: '检查' });
+    directory.setLibraryFilter?.(project, 'folder');
+    expect(reads).toHaveLength(4);
+    expect(reads.at(-1)?.folderId).toBeUndefined();
+    expect(reads.at(-1)?.query).toBe('检查');
+  } finally {
+    close();
+    unsubscribe?.();
+  }
+});
+
+it('establishes the catalog watch on initial folder entry and resumes a deferred list', async () => {
+  const listBoards = vi.fn(async (_input: CatalogListRequest) => ({
+    boards: [],
+    catalogCursor: 'live:1',
+  }));
+  const watchChanges = vi.fn();
+  const directory = createCatalogDirectory({
+    listBoards,
+    watchChanges,
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const project = { projectId: 'current' };
+  directory.setLibraryFilter?.(project, 'folder');
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    expect(listBoards.mock.lastCall?.[0]).toMatchObject(project);
+    expect(watchChanges).toHaveBeenCalledTimes(1);
+    const nested = { ...project, folderId: 'nested' };
+    directory.setLibraryFilter?.(nested, 'folder');
+    expect(listBoards).toHaveBeenCalledTimes(1);
+    directory.setLibraryFilter?.(nested);
+    expect(listBoards).toHaveBeenCalledTimes(2);
+    expect(listBoards.mock.lastCall?.[0]).toMatchObject(nested);
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    expect(watchChanges).toHaveBeenCalledTimes(1);
+  } finally {
+    close();
+  }
+});
+
 it('limits scoped searches to boards even without other work kinds enabled', async () => {
   const listWorks = vi.fn(async (_input: CatalogListRequest) => ({ items: [] }));
   const listBoards = vi.fn(async () => ({ boards: [] }));

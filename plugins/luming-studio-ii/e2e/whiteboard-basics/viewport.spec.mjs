@@ -495,4 +495,74 @@ test.describe("白板入口与视口", () => {
     await expect(button(tools, "选择")).toHaveAttribute("aria-pressed", "true");
     expect((await studio.readBoard(board)).objects).toEqual(original);
   });
+
+  test("[WB-VIEW-12] 大白板反向平移后立即缩放，停稳后仍能点中原对象", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const title = "大白板相机跟随";
+    const objects = Array.from({ length: 320 }, (_, index) => ({
+      id: "block-" + index,
+      kind: index % 5 === 0 ? "text" : "shape",
+      label: "节点 " + index,
+      x: (index % 20) * 130,
+      y: Math.floor(index / 20) * 85,
+      width: 110,
+      height: 65,
+    }));
+    const seed = await studio.seedBasicBoard({ title, objects });
+    await page.goto(seed.url);
+    await expect(boardTitle(page)).toHaveValue(title);
+    await fitMenu(page, "适应白板");
+    const before = await readCanvas(page, studio);
+    expect(before.objects).toHaveLength(objects.length);
+    const target = "block-169";
+    const original = await studio.readPosition(seed, target);
+    const box = sampleBox(before, target);
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: "middle" });
+    try {
+      for (const delta of [
+        { x: 96, y: -48 },
+        { x: -38, y: 24 },
+      ]) {
+        await page.mouse.move(x + delta.x, y + delta.y, { steps: 4 });
+        await expectPan(page, studio, before, delta);
+        const live = sampleBox(await readCanvas(page, studio), target);
+        expect(live.x - box.x).toBeCloseTo(delta.x, 1);
+        expect(live.y - box.y).toBeCloseTo(delta.y, 1);
+      }
+    } finally {
+      await page.mouse.up({ button: "middle" });
+    }
+
+    await page.keyboard.down("Control");
+    try {
+      await page.mouse.wheel(0, -80);
+    } finally {
+      await page.keyboard.up("Control");
+    }
+    await expect
+      .poll(async () => (await readCanvas(page, studio)).zoom)
+      .toBeGreaterThan(before.zoom);
+    await expect.poll(async () => (await readCanvas(page, studio)).viewportAnimations).toBe(0);
+    const settled = await readCanvas(page, studio);
+    const moved = sampleBox(settled, target);
+    expect(settled.worldTransformHint).toBe(false);
+    expect(Math.abs(moved.x + moved.width / 2 - (x - 38))).toBeLessThan(1);
+    expect(Math.abs(moved.y + moved.height / 2 - (y + 24))).toBeLessThan(1);
+    await page.mouse.click(x - 38, y + 24);
+    await expect.poll(async () => (await readCanvas(page, studio)).selection).not.toBeNull();
+    const { selection } = await readCanvas(page, studio);
+    expect(Math.abs(selection.x + selection.width / 2 - (moved.x + moved.width / 2))).toBeLessThan(
+      1,
+    );
+    expect(
+      Math.abs(selection.y + selection.height / 2 - (moved.y + moved.height / 2)),
+    ).toBeLessThan(1);
+    expect(await studio.readPosition(seed, target)).toEqual(original);
+    await screenshot(page, testInfo, "large-board-pan-and-zoom");
+  });
 });

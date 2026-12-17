@@ -230,7 +230,9 @@ async function search(host: HTMLElement, query: string) {
 async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]) {
   expect(button(host, '全部作品').getAttribute('aria-current')).toBe('page');
   expect(host.querySelectorAll('article')).toHaveLength(5);
+  const beforeProject = reads.length;
   await click(host, '打开项目：结算 · 11111111');
+  expect(reads).toHaveLength(beforeProject);
   expect(
     button(host, '打开项目：结算 · 11111111').querySelector('span:not([aria-hidden])')?.textContent,
   ).toBe('结算 · 11111111');
@@ -245,7 +247,9 @@ async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]
   await click(host, '清除关键词');
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
 
+  const beforeFolder = reads.length;
   await click(host, '打开文件夹：走查记录');
+  expect(reads).toHaveLength(beforeFolder);
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
   expect(button(host, '筛选范围').textContent).toBe('当前文件夹');
   await click(host, '按标签筛选：设计原型');
