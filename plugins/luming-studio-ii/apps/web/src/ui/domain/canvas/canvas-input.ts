@@ -1123,7 +1123,11 @@ export function useCanvasInput({
       if (delta.x !== 0 || delta.y !== 0) {
         props.onViewportNavigation?.('pan');
       }
-      update({ viewport: panViewport(viewport, { x: -delta.x, y: -delta.y }), placementHover });
+      update({
+        viewport: panViewport(viewport, { x: -delta.x, y: -delta.y }),
+        placementHover,
+        panning: true,
+      });
     }
   });
 

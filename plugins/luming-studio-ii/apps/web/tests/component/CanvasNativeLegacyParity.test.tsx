@@ -340,6 +340,31 @@ describe('Canvas legacy native content parity', () => {
     expect(wheel(video)).toBe(true);
   });
 
+  it('skips hidden heading updates within an outline and restores current detail on entry', async () => {
+    render({ initialViewport: { x: 0, y: 0, zoom: 0.1 } });
+    const todo = element(fixture.host, '[data-todo-id="todo"]');
+    const doc = element(fixture.host, '.studio-document-surface');
+    const style = todo.style.cssText;
+    const setZoom = (zoom: number) =>
+      render({ viewportRequest: { requestId: String(zoom), viewport: { x: 0, y: 0, zoom } } });
+
+    setZoom(0.13);
+    await flushFrame();
+    expect(doc.dataset.documentLayout).toBe('outline');
+    expect(todo.dataset.todoHeadingLayout).toBe('outline');
+    expect(todo.style.cssText).toBe(style);
+    setZoom(0.25);
+    await flushFrame();
+    expect(doc.dataset.documentLayout).toBe('thumbnail');
+    expect(todo.dataset.todoHeadingLayout).toBe('title');
+    expect(todo.style.getPropertyValue('--todo-screen-unit')).toBe('4px');
+    setZoom(1);
+    await flushFrame();
+    expect(doc.dataset.documentLayout).toBe('detail');
+    expect(todo.dataset.todoHeadingLayout).toBeUndefined();
+    expect(todo.style.getPropertyValue('--todo-screen-unit')).toBe('1px');
+  });
+
   it('holds offscreen layouts until the same document and todo come back into view', async () => {
     render({ initialViewport: { x: 0, y: 0, zoom: 0.1 } });
     const doc = element(fixture.host, '.studio-document-surface');
@@ -361,6 +386,27 @@ describe('Canvas legacy native content parity', () => {
     expect(element(fixture.host, '.studio-document-surface')).toBe(doc);
     expect(element(fixture.host, '[data-todo-id="todo"]')).toBe(todo);
     expect(doc.dataset.documentLayout).toBe('detail');
+    expect(todo.dataset.todoHeadingLayout).toBeUndefined();
+  });
+
+  it('uses live detail when a remote preview moves a retained outline back onscreen', async () => {
+    render({ initialViewport: { x: 0, y: 0, zoom: 0.1 } });
+    const todo = element(fixture.host, '[data-todo-id="todo"]');
+    const away = { requestId: 'away', viewport: { x: -9000, y: 0, zoom: 1 } };
+    render({ viewportRequest: away });
+    await flushFrame();
+    expect(todo.dataset.todoHeadingLayout).toBe('outline');
+    render({
+      viewportRequest: away,
+      remoteGesturePreviews: [
+        {
+          kind: 'move',
+          changes: [{ id: 'todo', expectedVersion: 1, geometry: { ...geometry, x: 9040 } }],
+        },
+      ],
+    });
+    await flushFrame();
+    expect(element(fixture.host, '[data-canvas-object="todo"]').style.left).toBe('9040px');
     expect(todo.dataset.todoHeadingLayout).toBeUndefined();
   });
 

@@ -106,6 +106,9 @@
   --studio-ui-item-radius: 12px;
   --studio-ui-radius: 16px;
   --studio-ui-pane-radius: 24px;
+  --studio-ui-motion-canvas-settle: 0ms linear 100ms;
+  --studio-ui-motion-large-zoom-settle: 0ms linear 200ms;
+  --studio-ui-motion-large-zoom-settle-limit: 0ms linear 320ms;
   --studio-ui-motion-state: 100ms ease-out;
   --studio-ui-motion-tool: 120ms cubic-bezier(0.2, 0, 0, 1);
   --studio-ui-motion-enter: 300ms cubic-bezier(0.19, 1, 0.22, 1);

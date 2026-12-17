@@ -100,6 +100,54 @@ test('zooming the canvas keeps mounted text and note content and still accepts n
   }
 });
 
+test('rechecks concealed labels on a mixed overview when the payload or zoom changes', () => {
+  const fixture = createControlFixture();
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 900, 600));
+  const objects = Array.from({ length: 260 }, (_, i) => ({
+    ...scene.objects[0]!,
+    id: 'item-' + i,
+    geometry: { x: (i % 20) * 100, y: Math.floor(i / 20) * 80, width: 96, height: 70, rotation: 0 },
+  }));
+  const mixed = {
+    ...scene,
+    objects: [...objects, { ...objects[0]!, id: 'text', kind: 'text' as const }],
+  };
+  const draw = (zoom: number, version: number, fontSize: number) =>
+    fixture.render(
+      <Canvas
+        viewId="overview"
+        label="图形概览"
+        scene={mixed}
+        selection={[]}
+        tool="select"
+        canEdit={false}
+        initialViewport={{ x: 0, y: 0, zoom: 0.35 }}
+        viewportRequest={{ requestId: String(zoom), viewport: { x: 0, y: 0, zoom } }}
+        objectExtensions={[shapeExtension, textExtension]}
+        payloadById={new Map([['item-0', { version, value: { text: '更新标签', fontSize } }]])}
+        onSelectionChange={vi.fn()}
+        onEditIntent={vi.fn()}
+      />,
+    );
+
+  try {
+    draw(0.35, 1, 12);
+    expect(fixture.host.querySelectorAll('[data-canvas-object]').length).toBeGreaterThan(256);
+    expect(fixture.host.textContent).not.toContain('更新标签');
+    draw(0.35, 2, 32);
+    expect(fixture.host.textContent).toContain('更新标签');
+    draw(0.2, 2, 32);
+    expect(fixture.host.textContent).not.toContain('更新标签');
+    draw(0.4, 2, 32);
+    expect(fixture.host.textContent).toContain('更新标签');
+  } finally {
+    fixture.dispose();
+    bounds.mockRestore();
+  }
+});
+
 test('renders the persisted shape, section, and connector caption once through the Canvas extensions', () => {
   const fixture = createControlFixture();
   const bounds = vi

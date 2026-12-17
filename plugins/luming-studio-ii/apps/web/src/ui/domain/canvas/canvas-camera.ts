@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
 
 const cameraSettleMs = 100;
+const largeZoomSettleMs = 200;
+const maximumZoomSettleMs = 320;
 const largeCameraLayerSize = 256;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
 
@@ -61,6 +62,9 @@ interface RasterSchedule {
   layer: HTMLDivElement;
   motion?: Animation;
   timer?: number;
+  confirmation?: number;
+  lastZoomAt?: number;
+  settleDelay?: number;
   frame?: number;
   resume?: boolean;
   settleViewport?: CanvasViewport;
@@ -71,6 +75,20 @@ interface CameraTransform {
   layer: HTMLDivElement;
   transform: string;
   viewport: CanvasViewport;
+}
+
+function needsCameraUpdate(
+  previous: CameraTransform | undefined,
+  layer: HTMLDivElement,
+  transform: string,
+  viewport: CanvasViewport,
+  continuousZoom?: boolean,
+) {
+  if (previous?.layer !== layer || previous.transform !== transform) {
+    return true;
+  }
+
+  return continuousZoom && previous.viewport !== viewport;
 }
 
 function updateCameraMotion(active: RasterSchedule, transform?: string) {
@@ -95,7 +113,10 @@ function updateCameraMotion(active: RasterSchedule, transform?: string) {
   active.motion.currentTime = 0;
 }
 
-function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
+function createCanvasRaster(
+  onSettle: (viewport: CanvasViewport) => void,
+  framePending: () => boolean,
+) {
   let scheduled: RasterSchedule | undefined;
 
   function reset() {
@@ -106,6 +127,9 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
 
     if (active.timer !== undefined) {
       active.view.clearTimeout(active.timer);
+    }
+    if (active.confirmation !== undefined) {
+      active.view.cancelAnimationFrame(active.confirmation);
     }
     if (active.frame !== undefined) {
       active.view.cancelAnimationFrame(active.frame);
@@ -118,17 +142,14 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
 
   function release(active: RasterSchedule) {
     const { layer, view } = active;
-    active.timer = undefined;
+    active.lastZoomAt = undefined;
+    active.settleDelay = undefined;
     updateCameraMotion(active);
     const viewport = active.settleViewport;
+    layer.style.removeProperty('will-change');
     if (viewport) {
       active.settleViewport = undefined;
-      flushSync(() => {
-        layer.style.removeProperty('will-change');
-        onSettle(viewport);
-      });
-    } else {
-      layer.style.removeProperty('will-change');
+      onSettle(viewport);
     }
     if (!view.requestAnimationFrame) {
       scheduled = undefined;
@@ -148,15 +169,52 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
     });
   }
 
+  function confirmIdle(active: RasterSchedule) {
+    if (scheduled !== active) {
+      return;
+    }
+
+    active.confirmation = undefined;
+    if (framePending() && active.view.requestAnimationFrame) {
+      active.confirmation = active.view.requestAnimationFrame(() => confirmIdle(active));
+      return;
+    }
+
+    release(active);
+  }
+
   function arm(active: RasterSchedule) {
-    const { layer, view, timer } = active;
+    const { layer, view, timer, confirmation } = active;
     if (timer !== undefined) {
       view.clearTimeout(timer);
-    } else if (active.promote) {
+    }
+    if (confirmation !== undefined) {
+      view.cancelAnimationFrame(confirmation);
+      active.confirmation = undefined;
+    }
+    if (active.promote && timer === undefined) {
       layer.style.willChange = 'transform';
     }
 
-    active.timer = view.setTimeout(() => release(active), cameraSettleMs);
+    const largeZoom = active.settleViewport && layer.childElementCount >= largeCameraLayerSize;
+    let delay = cameraSettleMs;
+    if (largeZoom) {
+      const now = view.performance.now();
+      const gap = now - (active.lastZoomAt ?? now);
+      const recent = (active.settleDelay ?? 0) * 0.8;
+      delay = Math.min(maximumZoomSettleMs, Math.max(largeZoomSettleMs, 2 * gap, recent));
+      active.lastZoomAt = now;
+      active.settleDelay = delay;
+    }
+
+    active.timer = view.setTimeout(() => {
+      active.timer = undefined;
+      if (largeZoom && view.requestAnimationFrame) {
+        active.confirmation = view.requestAnimationFrame(() => confirmIdle(active));
+      } else {
+        confirmIdle(active);
+      }
+    }, delay);
   }
 
   function update(
@@ -217,8 +275,11 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
   return { reset, update, preparePan };
 }
 
-function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
-  const [raster] = useState(() => createCanvasRaster(onSettle));
+function useCanvasRaster(
+  onSettle: (viewport: CanvasViewport) => void,
+  framePending: () => boolean,
+) {
+  const [raster] = useState(() => createCanvasRaster(onSettle, framePending));
   useEffect(() => raster.reset, [raster]);
 
   return raster;
@@ -227,6 +288,7 @@ function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
 export function useCanvasCamera(
   animateZoom: boolean,
   notifyZoomSettled: (viewport: CanvasViewport) => void,
+  framePending: () => boolean,
   immediateStaticZoom = false,
   trackZoomActivity = false,
 ) {
@@ -246,7 +308,7 @@ export function useCanvasCamera(
     },
     [animation, notifyZoomSettled],
   );
-  const { update: updateRaster, preparePan } = useCanvasRaster(settle);
+  const { update: updateRaster, preparePan } = useCanvasRaster(settle, framePending);
   const presentTransform = useCallback(
     (
       layer: HTMLDivElement,
@@ -277,7 +339,7 @@ export function useCanvasCamera(
       if (layer) {
         const transform = layer.dataset.canvasFocus ? '' : viewportTransform(viewport);
         const previous = applied.current;
-        if (previous?.layer !== layer || previous.transform !== transform) {
+        if (needsCameraUpdate(previous, layer, transform, viewport, continuousZoom)) {
           const moving = previous?.layer === layer && Boolean(previous.transform && transform);
           const immediateZoom = continuousZoom && immediateStaticZoom;
           const delayedZoom = continuousZoom && !immediateZoom;

@@ -225,6 +225,94 @@ describe('Canvas', () => {
     }
   });
 
+  it('does not settle the old zoom while the next wheel frame is queued', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activity = vi.fn<(active: boolean) => void>();
+      const { root } = renderCanvas({ onZoomActivity: activity });
+      const zoom = () => wheel(root, { deltaY: -50, ctrlKey: true, clientX: 120, clientY: 80 });
+      act(() => {
+        zoom();
+      });
+      await flushFrame();
+      act(() => {
+        vi.advanceTimersByTime(99);
+        zoom();
+        vi.advanceTimersByTime(1);
+      });
+      expect(activity.mock.calls).toEqual([[true]]);
+      await flushFrame();
+      expect(activity.mock.calls).toEqual([[true]]);
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(activity.mock.calls).toEqual([[true], [false]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the large camera active across a pause, reversal and an interrupted idle check', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activity = vi.fn<(active: boolean) => void>();
+      const objects = Array.from({ length: 300 }, (_, i) => ({
+        ...scene.objects[0]!,
+        id: 'cell-' + i,
+        geometry: {
+          x: (i % 20) * 24,
+          y: Math.floor(i / 20) * 20,
+          width: 20,
+          height: 12,
+          rotation: 0,
+        },
+      }));
+      const { root, onViewportChange } = renderCanvas({
+        scene: { ...scene, objects },
+        onZoomActivity: activity,
+      });
+      const zoom = (deltaY: number) =>
+        wheel(root, { deltaY, ctrlKey: true, clientX: 160, clientY: 90 });
+      act(() => {
+        zoom(-30);
+      });
+      await flushFrame();
+      act(() => {
+        vi.advanceTimersByTime(170);
+        zoom(30);
+      });
+      await flushFrame();
+      expect(onViewportChange.mock.lastCall![0].zoom).toBeCloseTo(origin.zoom);
+      expect(activity.mock.calls).toEqual([[true]]);
+      act(() => {
+        vi.advanceTimersByTime(321);
+        zoom(-30);
+      });
+      await flushFrame();
+      expect(activity.mock.calls).toEqual([[true]]);
+      act(() => {
+        vi.advanceTimersByTime(321);
+      });
+      await flushFrame();
+      expect(activity.mock.calls).toEqual([[true], [false]]);
+      expect(onViewportChange.mock.lastCall![0].zoom).toBeGreaterThan(origin.zoom);
+      act(() => {
+        zoom(20);
+      });
+      await flushFrame();
+      act(() => {
+        vi.advanceTimersByTime(321);
+      });
+      fixture.render(<></>);
+      const calls = activity.mock.calls.length;
+      await flushFrame();
+      expect(activity).toHaveBeenCalledTimes(calls);
+      expect(activity).toHaveBeenLastCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('finishes zoom detail once after an immediate pan, including release at the last point', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
@@ -259,6 +347,55 @@ describe('Canvas', () => {
       });
       expect(activity.mock.calls).toEqual([[true], [false]]);
       expect(onViewportChange.mock.lastCall![0]).toEqual(panned);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('settles after opposite wheel inputs cancel out in one frame', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activity = vi.fn<(active: boolean) => void>();
+      const { root } = renderCanvas({ onZoomActivity: activity });
+      const zoom = (deltaY: number) =>
+        wheel(root, { deltaY, ctrlKey: true, clientX: 0, clientY: 0 });
+      act(() => {
+        zoom(-18);
+      });
+      await flushFrame();
+      act(() => {
+        zoom(-18);
+        zoom(18);
+      });
+      await flushFrame();
+      await act(async () => {
+        vi.advanceTimersByTime(101);
+      });
+      expect(activity.mock.calls).toEqual([[true], [false]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a wheel zoom followed by a trackpad pan in the same frame in a single gesture', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activity = vi.fn<(active: boolean) => void>();
+      const { root, onViewportChange } = renderCanvas({ onZoomActivity: activity });
+      act(() => {
+        wheel(root, { deltaY: -40, ctrlKey: true, clientX: 0, clientY: 0 });
+        wheel(root, { deltaX: 12, deltaY: 4 });
+      });
+      await flushFrame();
+      expect(activity.mock.calls).toEqual([[true]]);
+      const view = onViewportChange.mock.lastCall![0];
+      expect(view.zoom).toBeGreaterThan(1);
+      expect(view.x).toBeCloseTo(-12);
+      expect(view.y).toBeCloseTo(-4);
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(activity.mock.calls).toEqual([[true], [false]]);
     } finally {
       vi.useRealTimers();
     }

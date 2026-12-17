@@ -16,7 +16,7 @@ import { canvasNativeId } from './canvas-events.js';
 import { useCanvasFrame, useCanvasSize } from './canvas-frame.js';
 import { useCanvasGesturePreview } from './canvas-gesture-preview.js';
 import { useCanvasInput } from './canvas-input.js';
-import { selectionControls, useCanvasModel } from './canvas-model.js';
+import { selectionControls, useCanvasModel, useConcealedLabels } from './canvas-model.js';
 import { useCanvasRenderActions } from './canvas-render-actions.js';
 import { canvasCaptionLayout } from './canvas-section-captions.js';
 import type {
@@ -144,7 +144,7 @@ function CanvasSession(props: CanvasProps) {
     pending,
     selected,
     painted,
-    offscreenZooms,
+    bodyZooms,
     visibleIds,
     translate,
     projectedMove,
@@ -453,6 +453,13 @@ function CanvasSession(props: CanvasProps) {
   }
 
   const inputs = layerInputs();
+  const concealedLabels = useConcealedLabels(
+    painted,
+    registry,
+    props,
+    detailZoom,
+    inputs.rasterEnabled,
+  );
   const { layer, updates } = useObjectLayer(painted, inputs.rasterEnabled);
   const [objectStore] = useState(() =>
     createCanvasObjectStore({
@@ -503,7 +510,8 @@ function CanvasSession(props: CanvasProps) {
         >
           <CanvasObjects
             objects={layer}
-            offscreenZooms={offscreenZooms}
+            bodyZooms={bodyZooms}
+            concealedLabels={concealedLabels}
             store={objectStore}
             contentById={props.contentById}
             drafts={drafts}

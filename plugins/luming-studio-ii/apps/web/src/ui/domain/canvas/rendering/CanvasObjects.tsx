@@ -1,4 +1,13 @@
-import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  memo,
+  use,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 
 import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
@@ -40,7 +49,8 @@ interface CanvasObjectsProps {
   onObjectRetentionChange?: (id: string, retain: boolean) => void;
   onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   objects: readonly ProjectedCanvasObject[];
-  offscreenZooms?: ReadonlyMap<string, number>;
+  bodyZooms?: ReadonlyMap<string, number>;
+  concealedLabels?: ReadonlySet<string>;
   store: CanvasObjectStore;
   registry: CanvasObjectRegistry;
   selection: readonly string[];
@@ -83,6 +93,7 @@ interface CanvasRenderedObjectProps extends Omit<
 }
 
 const emptyContentTracking: NonNullable<CanvasProps['contentTracking']> = new Map();
+const DetailZoom = createContext(1);
 const minimumRasterZoomQuality = 0.25;
 
 const RasterHitTarget = memo(
@@ -379,11 +390,14 @@ const SubscribedCanvasObject = memo(
   ({
     id,
     store,
+    concealedLabel,
     ...props
-  }: CanvasRenderedObjectProps & {
+  }: Omit<CanvasRenderedObjectProps, 'zoom'> & {
+    zoom?: number;
     id: string;
     object: CanvasObject;
     store: CanvasObjectStore;
+    concealedLabel?: boolean;
   }) => {
     const { read, subscribe } = useMemo(
       () => store.forObject(id, props.object),
@@ -391,11 +405,8 @@ const SubscribedCanvasObject = memo(
     );
     const { preview, payload, zoom: exactZoom } = useSyncExternalStore(subscribe, read, read);
 
-    const zoom = objectZoom(
-      props.frame,
-      props.extension,
-      props.hidden ? props.zoom : (exactZoom ?? props.zoom),
-    );
+    const scale = props.hidden ? props.zoom : (exactZoom ?? props.zoom);
+    const zoom = objectZoom(props.frame, props.extension, scale ?? use(DetailZoom));
     const view = {
       ...props,
       id,
@@ -406,7 +417,7 @@ const SubscribedCanvasObject = memo(
       connectorRoute: preview ? preview.connectorRoute : props.connectorRoute,
     };
     const active = Boolean(props.singleSelected || props.focusedReading || props.expanded);
-    const concealed = !showObjectBody(view, active);
+    const concealed = concealedLabel || !showObjectBody(view, active);
 
     return (
       <CanvasObjectView
@@ -439,13 +450,19 @@ function allowedFormatRequest(
 }
 
 export function CanvasObjects({ canEdit, ...props }: CanvasObjectsProps & { canEdit: boolean }) {
+  const drafts = props.drafts?.length ? props.drafts : undefined;
+  const layerNeedsZoom = props.rasterEnabled || drafts || props.viewing;
+  const localZoom = !layerNeedsZoom && props.objects.length >= 256;
   return (
     <BoardEditing.Provider value={canEdit}>
-      <ObjectLayer
-        {...props}
-        drafts={props.drafts?.length ? props.drafts : undefined}
-        hasContentEditPermission={props.annotationActive && props.hasContentEditPermission}
-      />
+      <DetailZoom.Provider value={props.zoom ?? 1}>
+        <ObjectLayer
+          {...props}
+          zoom={localZoom ? undefined : props.zoom}
+          drafts={drafts}
+          hasContentEditPermission={props.annotationActive && props.hasContentEditPermission}
+        />
+      </DetailZoom.Provider>
     </BoardEditing.Provider>
   );
 }
@@ -511,14 +528,26 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
   const formatRequest =
     single && selectedIds.has(formatObjectRequest?.id ?? '') ? formatObjectRequest : undefined;
 
-  function objectPresentation(id: string) {
+  function labelConcealed(id: string, activeLabel: boolean) {
+    if (!props.concealedLabels?.has(id) || activeLabel || editId === id) {
+      return false;
+    }
+
+    return !contentTracking.has(id) && !contentById?.has(id);
+  }
+
+  function objectPresentation(id: string, activeLabel: boolean) {
     const hidden = props.presentationIds?.has(id) === false;
-    const retainedZoom = selectedIds.has(id) || viewing ? undefined : props.offscreenZooms?.get(id);
+    const active = activeLabel || selectedIds.has(id) || viewing;
+    const retainedZoom = active || annotationActive ? undefined : props.bodyZooms?.get(id);
+    const scale = hidden ? (props.backgroundZoom ?? zoom) : (retainedZoom ?? props.zoom);
+    const concealedLabel = labelConcealed(id, activeLabel);
 
     return {
       hidden,
       viewing: Boolean(viewing && !hidden),
-      zoom: hidden ? (props.backgroundZoom ?? zoom) : (retainedZoom ?? zoom),
+      zoom: concealedLabel ? 1 : scale,
+      concealedLabel,
     };
   }
 
@@ -539,12 +568,12 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
     const { id, kind, locked } = object;
     const extension = registry.get(kind);
     const frame = builtInFrame(kind);
-    const presentation = objectPresentation(id);
     const expanded = id === props.expandedObjectId;
     const focused = id === props.focusObjectId;
     const selected = selectionForView(id, extension);
     const singleSelected = single && selected;
     const activeLabel = [selected, expanded, focused, activeZoomIds.has(id)].some(Boolean);
+    const presentation = objectPresentation(id, activeLabel);
     const { canMoveVideo, canEditContent, onObjectIntent } = editAccess(
       extension,
       activeLabel,
@@ -569,6 +598,7 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
         hidden={presentation.hidden}
         viewing={presentation.viewing}
         zoom={presentation.zoom}
+        concealedLabel={presentation.concealedLabel}
         selected={selected}
         singleSelected={singleSelected || undefined}
         sectionCaption={props.sectionCaptions?.get(id)}

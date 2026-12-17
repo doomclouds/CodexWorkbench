@@ -17,8 +17,9 @@ function pumpSources() {
   }
 }
 
-function prepareSource(raw: string, settled: (loaded: boolean) => void) {
+function prepareSource(source: string, settled: (url: string | undefined, ready: boolean) => void) {
   let image: HTMLImageElement | undefined;
+  let raw: string | undefined;
   function release() {
     const target = image;
     if (target) {
@@ -26,7 +27,7 @@ function prepareSource(raw: string, settled: (loaded: boolean) => void) {
       target.onload = null;
       target.onerror = null;
       loadingSources--;
-      pumpSources();
+      queueMicrotask(pumpSources);
     }
 
     return target;
@@ -34,7 +35,7 @@ function prepareSource(raw: string, settled: (loaded: boolean) => void) {
 
   function finish(loaded: boolean) {
     if (release()) {
-      settled(loaded);
+      settled(raw, loaded);
     }
   }
 
@@ -51,6 +52,13 @@ function prepareSource(raw: string, settled: (loaded: boolean) => void) {
   }
 
   function start() {
+    raw = svgResource(source);
+    if (!raw) {
+      settled(undefined, false);
+      queueMicrotask(pumpSources);
+      return;
+    }
+
     const target = new Image();
     image = target;
     loadingSources++;
@@ -64,6 +72,10 @@ function prepareSource(raw: string, settled: (loaded: boolean) => void) {
     void target.decode().then(
       () => finish(true),
       (error: unknown) => {
+        if (image !== target) {
+          return;
+        }
+
         if (error instanceof DOMException) {
           waitForLoad(target);
           return;
@@ -121,18 +133,11 @@ export const CachedSvgObject = memo(
 
     useEffect(() => {
       if (pending && !prepared) {
-        const raw = svgResource(pending);
-        if (!raw) {
-          if (replacePreview) {
-            setLoaded({ source: pending });
+        return prepareSource(pending, (raw, ready) => {
+          if (raw || replacePreview) {
+            setLoaded({ source: pending, url: ready ? raw : undefined });
           }
-
-          return;
-        }
-
-        return prepareSource(raw, (ready) =>
-          setLoaded({ source: pending, url: ready ? raw : undefined }),
-        );
+        });
       }
     }, [pending, prepared, replacePreview]);
 

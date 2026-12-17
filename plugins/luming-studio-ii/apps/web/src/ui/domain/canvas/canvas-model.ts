@@ -104,6 +104,56 @@ function projectedChanges(
   return changes;
 }
 
+export function useConcealedLabels(
+  painted: readonly ProjectedCanvasObject[],
+  registry: CanvasObjectRegistry,
+  { payloadById, presentation }: Pick<CanvasProps, 'payloadById' | 'presentation'>,
+  detailZoom: number,
+  rasterEnabled: boolean,
+) {
+  const labelIds = useMemo(() => {
+    if (presentation || rasterEnabled || painted.length < 256) {
+      return undefined;
+    }
+
+    const shape = registry.get('shape');
+    const visible = shape?.isPassiveContentVisible;
+    if (!visible || shape.capabilities.content !== 'passive') {
+      return undefined;
+    }
+
+    const ids = new Set<string>();
+    for (const { object, geometry } of painted) {
+      if (object.kind !== 'shape') {
+        continue;
+      }
+
+      const payload = payloadById?.get(object.id);
+      if (!visible({ object, geometry, payload, zoom: detailZoom })) {
+        ids.add(object.id);
+      }
+    }
+
+    return ids.size ? ids : undefined;
+  }, [detailZoom, painted, payloadById, presentation, rasterEnabled, registry]);
+  const [previousLabels, setPreviousLabels] = useState(labelIds);
+  const sameLabels = useMemo(
+    () =>
+      previousLabels === labelIds ||
+      (labelIds &&
+        previousLabels &&
+        labelIds.size === previousLabels.size &&
+        [...labelIds].every((id) => previousLabels.has(id))),
+    [labelIds, previousLabels],
+  );
+  const concealedLabels = sameLabels ? previousLabels : labelIds;
+  if (concealedLabels !== previousLabels) {
+    setPreviousLabels(concealedLabels);
+  }
+
+  return concealedLabels;
+}
+
 function useVisitedBodies(
   windowed: readonly ProjectedCanvasObject[],
   index: SceneIndex,
@@ -124,13 +174,26 @@ function useVisitedBodies(
   const retained = useMemo(() => [...seen].filter(([id]) => cached(id)), [seen, cached]);
   const entering = useMemo(
     () =>
-      windowed.filter(
-        ({ object }) =>
-          visitedBodyKinds.has(object.kind) &&
-          seen.get(object.id) !== detailZoom &&
-          cached(object.id),
-      ),
-    [windowed, seen, cached, detailZoom],
+      windowed.filter(({ object, geometry }) => {
+        if (!visitedBodyKinds.has(object.kind) || !cached(object.id)) {
+          return false;
+        }
+
+        const previous = seen.get(object.id);
+        if (previous === detailZoom) {
+          return false;
+        }
+
+        const hasOutline = object.kind === 'document' || object.kind === 'todo';
+        const visible = registry.get(object.kind)?.isPassiveContentVisible;
+        if (previous === undefined || !visible || !hasOutline) {
+          return true;
+        }
+
+        const view = { object, geometry, payload: payloadById?.get(object.id) };
+        return visible({ ...view, zoom: previous }) || visible({ ...view, zoom: detailZoom });
+      }),
+    [windowed, seen, cached, detailZoom, registry, payloadById],
   );
 
   if (retained.length !== seen.size || entering.length) {
@@ -343,7 +406,13 @@ export function useCanvasModel(
     [index, displayCandidates, foreground],
   );
   const displayWindow = useStableWindow(mounted);
-  const visitedBodies = useVisitedBodies(windowed, index, registry, payloadById, detailZoom);
+  const visitedBodies = useVisitedBodies(
+    displayCandidates,
+    index,
+    registry,
+    payloadById,
+    detailZoom,
+  );
   const visibleIds = useMemo(() => {
     if (!foreground && windowChanges.size === 0 && index.fullyWithin(visibleBounds)) {
       return index.objectIds;
@@ -363,9 +432,9 @@ export function useCanvasModel(
     () => projectObjects(index, changes, selection, projectedMove),
     [selection, index, changes, projectedMove],
   );
-  const { painted, offscreenZooms } = useMemo(() => {
+  const painted = useMemo(() => {
     if (!retainedId && retainedIds.size === 0 && visitedBodies.size === 0) {
-      return { painted: displayWindow };
+      return displayWindow;
     }
 
     const ids = new Set(retainedIds);
@@ -379,17 +448,16 @@ export function useCanvasModel(
     }
 
     const offscreenVisits = [...visitedBodies].filter(([id]) => !windowIds.has(id) && !ids.has(id));
-    const offscreenZooms = new Map(offscreenVisits.slice(-visitedOffscreenBodyLimit));
-    for (const id of offscreenZooms.keys()) {
+    for (const [id] of offscreenVisits.slice(-visitedOffscreenBodyLimit)) {
       ids.add(id);
     }
 
     const additions = projectObjects(index, displayChanges, [...ids]);
     if (additions.length === 0) {
-      return { painted: displayWindow };
+      return displayWindow;
     }
 
-    return { painted: inLayerOrder(index, [...displayWindow, ...additions]), offscreenZooms };
+    return inLayerOrder(index, [...displayWindow, ...additions]);
   }, [displayWindow, retainedId, retainedIds, visitedBodies, index, displayChanges]);
 
   const translate =
@@ -402,7 +470,7 @@ export function useCanvasModel(
     pending,
     selected,
     painted,
-    offscreenZooms,
+    bodyZooms: visitedBodies,
     visibleIds,
     translate,
     projectedMove: translate ? undefined : projectedMove,

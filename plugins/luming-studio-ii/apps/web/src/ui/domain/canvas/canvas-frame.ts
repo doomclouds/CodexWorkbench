@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { RefObject } from 'react';
 import type {
   CanvasCreateIntent,
@@ -63,13 +71,14 @@ function sameBareViewport(previous: CanvasFrame, next: CanvasFrame) {
   return bare && previous.viewport === next.viewport;
 }
 
-function continueZoomDuringPan(next: CanvasFrame, previous: CanvasViewport) {
+function continueZoomDuringPan(next: CanvasFrame, previous: CanvasViewport, zoomActive: boolean) {
   const { viewport } = next;
-  if (!next.panning || viewport.zoom !== previous.zoom) {
+  const zoomChanged = viewport.zoom !== previous.zoom;
+  if (!next.panning || (!zoomActive && !zoomChanged)) {
     return next;
   }
 
-  const stationary = viewport.x === previous.x && viewport.y === previous.y;
+  const stationary = !zoomChanged && viewport.x === previous.x && viewport.y === previous.y;
   return { ...next, continuousZoom: true, viewport: stationary ? previous : viewport };
 }
 
@@ -97,9 +106,12 @@ export function useCanvasFrame(
   const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
     finishZoom.current?.(viewport);
   }, []);
+  const scheduled = useRef<ScheduledFrame | null>(null);
+  const framePending = useCallback(() => scheduled.current !== null, []);
   const { grid, world, present, preparePan } = useCanvasCamera(
     animateZoom,
     notifyZoomSettled,
+    framePending,
     props.immediateStaticZoom,
     Boolean(props.onZoomActivity),
   );
@@ -134,7 +146,10 @@ export function useCanvasFrame(
   const viewportObserver = useRef(onViewportChange);
   const previewObserver = useRef(onViewportPreview);
   const reportedViewport = useRef<CanvasViewport | undefined>(undefined);
-  const scheduled = useRef<ScheduledFrame | null>(null);
+  const committedDetail = useRef(detailZoom);
+  useLayoutEffect(() => {
+    committedDetail.current = detailZoom;
+  }, [detailZoom]);
   const drawing = useRef<(() => CanvasFrame) | undefined>(undefined);
   const zoomActive = useRef(false);
 
@@ -152,8 +167,8 @@ export function useCanvasFrame(
   const publish = useCallback((next: CanvasFrame, settled = false) => {
     rendered.current = next;
     const viewportRequestId = appliedRequest.current;
+    const detailZoom = detailZoomAfter(committedDetail.current, next, settled);
     setSnapshot((previous) => {
-      const detailZoom = detailZoomAfter(previous.detailZoom, next, settled);
       const sameFrame = previous.frame === next && previous.viewportRequestId === viewportRequestId;
 
       return sameFrame && previous.detailZoom === detailZoom
@@ -185,8 +200,10 @@ export function useCanvasFrame(
     (viewport: CanvasViewport) => {
       const latest = committed.current;
       if (latest.viewport === viewport) {
-        reportZoomActivity(false);
-        publish(latest, true);
+        startTransition(() => {
+          reportZoomActivity(false);
+          publish(latest, true);
+        });
         reportViewport(viewport);
       }
     },
@@ -228,9 +245,11 @@ export function useCanvasFrame(
       }
     }
 
-    const frame = zoomActive.current
-      ? continueZoomDuringPan(current.current, committed.current.viewport)
-      : current.current;
+    const frame = continueZoomDuringPan(
+      current.current,
+      committed.current.viewport,
+      zoomActive.current,
+    );
 
     const trackZoom = onZoomActivity || !immediateStaticZoom;
     if (
