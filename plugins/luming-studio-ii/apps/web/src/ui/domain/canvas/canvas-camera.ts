@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
-import { createCanvasObjectStore } from './rendering/object-store.js';
 import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
 
 const cameraSettleMs = 100;
@@ -296,16 +295,13 @@ export function useActiveObjectZoom(
 
     return ids;
   }, [contentTracking]);
-  const [store] = useState(() => createCanvasObjectStore<number>());
-  useLayoutEffect(() => {
+
+  return useMemo(() => {
     if (activeIds.size === 0 && videoIds.length === 0 && trackedIds.length === 0) {
-      store.update(undefined);
-      return;
+      return undefined;
     }
 
     const ids = new Set([...activeIds, ...videoIds, ...trackedIds]);
-    store.update(new Map(Array.from(ids, (id) => [id, zoom])));
-  }, [activeIds, store, trackedIds, videoIds, zoom]);
-
-  return store;
+    return new Map(Array.from(ids, (id) => [id, zoom]));
+  }, [activeIds, trackedIds, videoIds, zoom]);
 }

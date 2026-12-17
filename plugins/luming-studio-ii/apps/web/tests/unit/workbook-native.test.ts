@@ -54,6 +54,20 @@ test('keeps typed formulas, literal equals text and display formats when a sheet
   });
 });
 
+test('sizes the grid for styled blanks beyond the data without changing the formula chain', () => {
+  const [sheet] = buildNativeWorkbook([
+    {
+      ...source[0]!,
+      nativeJson: JSON.stringify({ celldata: [{ r: 80, c: 30, v: { bg: '#eeeeee' } }] }),
+    },
+  ]);
+  expect(sheet).toMatchObject({
+    row: 91,
+    column: 35,
+    calcChain: [{ r: 2, c: 1, id: 'ledger' }],
+  });
+});
+
 test('saves a native edit with stable IDs and strips content and transient selection from styles', () => {
   const [sheet] = buildNativeWorkbook(source);
   expect(sheet).toBeDefined();
@@ -201,6 +215,34 @@ test('reuses only immutable ordinary rows while rereading changed cells and nest
   });
   expect(first.rows[1]?.values).toEqual(['旧值']);
   expect(first.nativeJson).toContain('"fa":"0.0"');
+});
+
+test('keeps sparse row positions, false, zero and formula caches when saving frozen editor rows', () => {
+  const ordinary = [Object.freeze({ v: false, m: 'false' }), null, Object.freeze({ v: 0, m: '0' })];
+  const calculated = [null, Object.freeze({ f: '=C2+1', v: 1, m: '1' })];
+  const styled = [null, Object.freeze({ bl: 1 })];
+  for (const row of [ordinary, calculated, styled]) {
+    Object.freeze(row);
+  }
+  const sheet = {
+    id: 'sparse',
+    name: '疏行',
+    data: [[{ v: '标记' }], ordinary, [], styled, [], calculated],
+  };
+  let nextId = 0;
+  const first = replaceFromNativeWorkbook([], [sheet], () => 'id' + ++nextId).sheets[0]!;
+  const second = replaceFromNativeWorkbook([first], [sheet], () => 'unexpected').sheets[0]!;
+  expect(second).toEqual(first);
+  expect(second.rows.map(({ values }) => values)).toEqual([
+    [false, null, 0],
+    [],
+    [],
+    [],
+    [null, { formula: '=C2+1', value: 1 }],
+  ]);
+  expect(JSON.parse(second.nativeJson!)).toEqual({ celldata: [{ r: 3, c: 1, v: { bl: 1 } }] });
+  expect(second.rows[0]?.values).toBe(first.rows[0]?.values);
+  expect(second.rows[4]?.values).not.toBe(first.rows[4]?.values);
 });
 
 test('recomputes positions when frozen rows move, disappear, return or enter another sheet', () => {

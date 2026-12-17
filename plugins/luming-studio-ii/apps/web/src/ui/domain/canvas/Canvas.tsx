@@ -28,10 +28,9 @@ import type {
 } from './contracts.js';
 import { CanvasOverlays } from './overlays/index.js';
 import { CanvasObjects } from './rendering/index.js';
-import { createCanvasObjectStore } from './rendering/object-store.js';
+import { createCanvasObjectStore, useObjectLayer } from './rendering/object-store.js';
 import { canPlanRasterBatches } from './rendering/raster-batches.js';
 import { isObjectLocked, projectObject, sceneObjectBounds } from './scene/index.js';
-import type { ProjectedCanvasObject } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
 import { expandSelectionIds, sameIds } from './selection/index.js';
 import {
@@ -150,10 +149,6 @@ function CanvasSession(props: CanvasProps) {
     projectedMove,
     presentationIds,
   } = useCanvasModel(props, modelFrame, size, focusedId ?? retainedId, retainedIds, registry);
-  const [movePreview] = useState(() => createCanvasObjectStore<ProjectedCanvasObject>());
-  const [payloads] = useState(() => createCanvasObjectStore(props.payloadById));
-  useLayoutEffect(() => movePreview.update(projectedMove), [movePreview, projectedMove]);
-  useLayoutEffect(() => payloads.update(props.payloadById), [payloads, props.payloadById]);
   const visibleInMode = useMemo(
     () => (focusedId ? [focusedId] : visibleIds),
     [focusedId, visibleIds],
@@ -428,7 +423,11 @@ function CanvasSession(props: CanvasProps) {
       ),
     [props.scene.objects],
   );
-  function rasterInputs() {
+  const hasParents = useMemo(
+    () => props.scene.objects.some((object) => object.parentId !== undefined),
+    [props.scene.objects],
+  );
+  function layerInputs() {
     const rasterEnabled =
       nativeGeometryScene &&
       !presentation &&
@@ -436,11 +435,32 @@ function CanvasSession(props: CanvasProps) {
       canPlanRasterBatches(painted.length, detailZoom);
 
     return {
+      isLocked: hasParents ? isLocked : undefined,
+      sectionCaptions: overviewTitles.sections.size ? overviewTitles.sections : undefined,
       rasterEnabled,
       paintedPayloads: rasterEnabled ? props.payloadById : undefined,
       projectedMove: rasterEnabled ? projectedMove : undefined,
     };
   }
+
+  const inputs = layerInputs();
+  const { layer, updates } = useObjectLayer(painted, inputs.rasterEnabled);
+  const [objectStore] = useState(() =>
+    createCanvasObjectStore({
+      updates,
+      previews: projectedMove,
+      payloads: props.payloadById,
+      zooms: activeZoom,
+    }),
+  );
+  useLayoutEffect(() => {
+    objectStore.update({
+      updates,
+      previews: projectedMove,
+      payloads: props.payloadById,
+      zooms: activeZoom,
+    });
+  }, [objectStore, updates, projectedMove, props.payloadById, activeZoom]);
 
   return (
     <div
@@ -473,17 +493,14 @@ function CanvasSession(props: CanvasProps) {
           inert={input.toolKind !== 'select'}
         >
           <CanvasObjects
-            objects={painted}
-            movePreview={movePreview}
+            objects={layer}
+            store={objectStore}
             contentById={props.contentById}
             drafts={drafts}
             zoom={detailZoom}
-            sectionCaptions={overviewTitles.sections}
-            activeZoom={activeZoom}
             activeZoomIds={retainedZoomIds}
             registry={registry}
-            payloads={payloads}
-            {...rasterInputs()}
+            {...inputs}
             selection={props.selection}
             viewing={Boolean(presentation)}
             presentationIds={presentationIds}
@@ -501,7 +518,6 @@ function CanvasSession(props: CanvasProps) {
             annotationActive={props.annotationActive}
             hasContentEditPermission={props.hasContentEditPermission}
             contentTracking={props.contentTracking}
-            isLocked={isLocked}
             onObjectRetentionChange={handleRetention}
           />
         </div>

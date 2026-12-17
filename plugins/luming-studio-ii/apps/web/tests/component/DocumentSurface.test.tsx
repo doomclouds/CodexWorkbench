@@ -586,6 +586,20 @@ test('mounts identical and empty Markdown blocks as independent editors without 
     expect(task?.querySelector('strong')?.textContent).toBe('失败状态');
     expect(notes?.querySelector('strong')?.textContent).toBe('失败状态');
     expect(empty?.textContent).toBe('');
+    expect(empty?.querySelector('[data-is-empty-and-focused]')).toBeTruthy();
+    const placeholderSheets = () =>
+      Array.from(host.ownerDocument.styleSheets).filter((sheet) =>
+        Array.from(sheet.cssRules).some((rule) =>
+          rule.cssText.includes('data-is-empty-and-focused'),
+        ),
+      ).length;
+    const beforeFocus = placeholderSheets();
+    act(() => notes?.focus());
+    expect(host.ownerDocument.activeElement).toBe(notes);
+    expect(placeholderSheets()).toBe(beforeFocus + 1);
+    act(() => empty?.focus());
+    act(() => notes?.focus());
+    expect(placeholderSheets()).toBe(beforeFocus + 1);
     expect(host.querySelector('[role="status"]')?.textContent).toBe('已保存');
     setInput(host.querySelector<HTMLInputElement>('input[aria-label="任务标题"]')!, '修改任务');
     expect(host.querySelector('.bn-editor')).toBe(task);

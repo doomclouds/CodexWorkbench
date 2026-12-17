@@ -364,6 +364,90 @@ describe('Canvas object extensions', () => {
     );
   });
 
+  it('commits one object move and payload without reading unrelated layer properties', () => {
+    const inspectNeighbor = vi.fn();
+    const neighbor = {
+      ...badge,
+      id: 'neighbor',
+      geometry: { ...badge.geometry, x: 360 },
+      get locked() {
+        inspectNeighbor();
+        return false;
+      },
+    };
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const props = { objectExtensions: [createBadgeExtension(observe)], selection: selectedBadge };
+    const original = { ...scene, objects: [underlay, badge, neighbor] };
+    const { root } = renderCanvas({ ...props, scene: original });
+    const node = root.querySelector<HTMLElement>('[data-canvas-object="test-badge"]')!;
+    const moved = { ...badge, geometry: { ...badge.geometry, x: 176 }, version: 5 };
+    observe.mockClear();
+    inspectNeighbor.mockClear();
+    renderCanvas({
+      ...props,
+      scene: { ...original, revision: 2, objects: [underlay, moved, neighbor] },
+      payloadById: badgePayloads,
+    });
+    expect(inspectNeighbor).not.toHaveBeenCalled();
+    expect(observe).toHaveBeenCalledOnce();
+    expect(observe.mock.calls[0]?.[0]).toMatchObject({ object: moved, payload });
+    expect(node.style.left).toBe('176px');
+    expect(node.textContent).toContain('已登记');
+    renderCanvas({ ...props, scene: original });
+    expect(node.style.left).toBe('80px');
+    expect(node.textContent).toContain(badge.label);
+    const locked = { ...moved, locked: true };
+    renderCanvas({ ...props, scene: { ...original, revision: 3, objects: [neighbor, locked] } });
+    expect(node.hasAttribute('data-canvas-locked')).toBe(true);
+    expect(node.previousElementSibling?.getAttribute('data-canvas-object')).toBe('neighbor');
+    expect(node.style.left).toBe('176px');
+  });
+
+  it('keeps consecutive move receipts through temporary previews and permission changes', () => {
+    const other = { ...badge, id: 'other', geometry: { ...badge.geometry, x: 310 } };
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const props = {
+      objectExtensions: [createBadgeExtension(observe)],
+      selection: selectedBadge,
+      onObjectIntent: vi.fn(),
+    };
+    const original = [underlay, badge, other, { ...underlay, id: 'spare' }];
+    const { root } = renderCanvas({ ...props, scene: { ...scene, objects: original } });
+    const node = root.querySelector<HTMLElement>('[data-canvas-object="test-badge"]')!;
+    const moved = { ...badge, version: 5, geometry: { ...badge.geometry, x: 100 } };
+    const first = { ...scene, revision: 2, objects: [underlay, moved, other, original[3]!] };
+    renderCanvas({ ...props, scene: first });
+    expect(node.style.left).toBe('100px');
+    const second = {
+      ...first,
+      revision: 3,
+      objects: [
+        underlay,
+        moved,
+        { ...other, version: 5, geometry: { ...other.geometry, x: 330 } },
+        original[3]!,
+      ],
+    };
+    observe.mockClear();
+    renderCanvas({ ...props, scene: second });
+    expect(observe).toHaveBeenCalledOnce();
+    expect(observe.mock.calls[0]?.[0].id).toBe('other');
+    const pending: CanvasEditIntent = {
+      kind: 'move',
+      interactionId: 'next',
+      delta: { x: 30, y: 0 },
+      changes: [{ id: moved.id, expectedVersion: 5, geometry: { ...moved.geometry, x: 130 } }],
+    };
+    renderCanvas({ ...props, scene: second, pendingEdits: [pending] });
+    expect(node.style.left).toBe('130px');
+    renderCanvas({ ...props, scene: second, canEdit: false });
+    expect(node.style.left).toBe('100px');
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(true);
+    renderCanvas({ ...props, scene: second, canEdit: true });
+    expect(node.style.left).toBe('100px');
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(false);
+  });
+
   it('uses registered bounds and exact hit tests and restricts available geometry operations', () => {
     const objectExtensions = [createBadgeExtension()];
     const hit = { x: 225, y: 90 };

@@ -2,6 +2,7 @@ import { BlockNoteView } from '@blocknote/ariakit';
 import {
   BlockNoteEditor,
   BlockNoteSchema,
+  PlaceholderExtension,
   createHeadingBlockSpec,
   defaultBlockSpecs,
   defaultStyleSpecs,
@@ -64,9 +65,29 @@ function DocumentInlineToolbar() {
   );
 }
 
-function replaceMarkdown(editor: typeof schema.BlockNoteEditor, markdown: string) {
-  const blocks = markdown ? editor.tryParseMarkdownToBlocks(markdown) : [];
-  editor.replaceBlocks(editor.document, blocks.length > 0 ? blocks : [{ type: 'paragraph' }]);
+const parser = BlockNoteEditor.create({ schema, dictionary: zh });
+const placeholder = PlaceholderExtension({ placeholders: zh.placeholders });
+
+function createEditor(markdown: string) {
+  const blocks = markdown ? parser.tryParseMarkdownToBlocks(markdown) : [];
+  const filled =
+    blocks.length > 0 && blocks.every((block) => !block.children.length && block.content?.length);
+
+  return BlockNoteEditor.create({
+    schema,
+    dictionary: zh,
+    initialContent: blocks.length ? blocks : undefined,
+    disableExtensions: filled ? ['placeholder'] : [],
+  });
+}
+
+function enablePlaceholder(editor: typeof schema.BlockNoteEditor) {
+  if (!editor.getExtension(PlaceholderExtension) && !editor.getExtension('documentPlaceholder')) {
+    editor.registerExtension((context) => ({
+      ...placeholder(context),
+      key: 'documentPlaceholder',
+    }));
+  }
 }
 
 export default function DocumentMarkdownEditor({
@@ -76,14 +97,7 @@ export default function DocumentMarkdownEditor({
   onChange,
   onFormatting,
 }: Props) {
-  const [editor] = useState(() => {
-    const instance = BlockNoteEditor.create({ schema, dictionary: zh });
-    if (markdown) {
-      replaceMarkdown(instance, markdown);
-    }
-
-    return instance;
-  });
+  const [editor] = useState(() => createEditor(markdown));
   const applied = useRef(markdown);
   const replacing = useRef(false);
 
@@ -94,7 +108,9 @@ export default function DocumentMarkdownEditor({
 
     replacing.current = true;
     try {
-      replaceMarkdown(editor, markdown);
+      enablePlaceholder(editor);
+      const blocks = markdown ? editor.tryParseMarkdownToBlocks(markdown) : [];
+      editor.replaceBlocks(editor.document, blocks.length ? blocks : [{ type: 'paragraph' }]);
       applied.current = markdown;
     } finally {
       replacing.current = false;
@@ -118,14 +134,15 @@ export default function DocumentMarkdownEditor({
       slashMenu={false}
       sideMenu={false}
       formattingToolbar={false}
-      onFocusCapture={() =>
+      onFocusCapture={() => {
+        enablePlaceholder(editor);
         onFormatting({
           undo: command(() => editor.undo()),
           redo: command(() => editor.redo()),
           bold: command(() => editor.toggleStyles({ bold: true })),
           italic: command(() => editor.toggleStyles({ italic: true })),
-        })
-      }
+        });
+      }}
       onChange={() => {
         if (replacing.current || !editable) {
           return;

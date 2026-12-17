@@ -7,9 +7,9 @@ import type { ResolvedConnection } from '../connectors/geometry.js';
 import type {
   CanvasContentTracking,
   CanvasGeometry,
+  CanvasObject,
   CanvasObjectDraft,
   CanvasObjectExtension,
-  CanvasObjectPayload,
   CanvasObjectRegistry,
   CanvasProps,
 } from '../contracts.js';
@@ -40,18 +40,16 @@ interface CanvasObjectsProps {
   onObjectRetentionChange?: (id: string, retain: boolean) => void;
   onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   objects: readonly ProjectedCanvasObject[];
-  movePreview: CanvasObjectStore<ProjectedCanvasObject>;
+  store: CanvasObjectStore;
   registry: CanvasObjectRegistry;
   selection: readonly string[];
   contentById?: ReadonlyMap<string, ReactNode>;
-  payloads: CanvasObjectStore<CanvasObjectPayload>;
   paintedPayloads?: CanvasProps['payloadById'];
   projectedMove?: ReadonlyMap<string, ProjectedCanvasObject>;
   rasterEnabled: boolean;
   drafts?: readonly CanvasDraftView[];
   zoom?: number;
   sectionCaptions?: ReadonlyMap<string, SectionCaptionLayout>;
-  activeZoom: CanvasObjectStore<number>;
   activeZoomIds: ReadonlySet<string>;
   editRequest?: { readonly id: string; readonly sequence: number };
   formatObjectRequest?: CanvasProps['formatObjectRequest'];
@@ -352,29 +350,21 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
   );
 });
 
-function useObjectSnapshot<Value>(store: CanvasObjectStore<Value>, id: string) {
-  const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [id, store]);
-  const read = useCallback(() => store.read(id), [id, store]);
-
-  return useSyncExternalStore(subscribe, read, read);
-}
-
 const SubscribedCanvasObject = memo(
   ({
     id,
-    movePreview,
-    payloads,
-    activeZoom,
+    store,
     ...props
   }: CanvasRenderedObjectProps & {
     id: string;
-    movePreview: CanvasObjectsProps['movePreview'];
-    payloads: CanvasObjectsProps['payloads'];
-    activeZoom: CanvasObjectsProps['activeZoom'];
+    object: CanvasObject;
+    store: CanvasObjectStore;
   }) => {
-    const preview = useObjectSnapshot(movePreview, id);
-    const payload = useObjectSnapshot(payloads, id);
-    const exactZoom = useObjectSnapshot(activeZoom, id);
+    const { read, subscribe } = useMemo(
+      () => store.forObject(id, props.object),
+      [id, store, props.object],
+    );
+    const { preview, payload, zoom: exactZoom } = useSyncExternalStore(subscribe, read, read);
 
     return (
       <CanvasObjectView
@@ -535,10 +525,8 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
         key={'object-' + id}
         object={object}
         id={id}
-        movePreview={props.movePreview}
+        store={props.store}
         content={contentById?.get(id)}
-        payloads={props.payloads}
-        activeZoom={props.activeZoom}
         geometry={geometry}
         connectorRoute={connectorRoute}
         extension={extension}
@@ -554,7 +542,7 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
         expanded={expanded}
         canEdit={canMoveVideo}
         canEditContent={canEditContent}
-        locked={locked || isLocked?.(id)}
+        locked={locked || Boolean(isLocked?.(id))}
         editRequest={editRequest?.id === id ? editRequest.sequence : undefined}
         formatRequest={allowedFormatRequest(formatRequest, id, extension)}
         downloadFile={props.downloadFile}

@@ -44,6 +44,9 @@ function formattedValue(format: string | undefined, value: Exclude<WorkbookScala
 }
 
 function cellValue(value: WorkbookCell, style?: Cell | null): Cell | null {
+  if (!style && typeof value === 'string') {
+    return { ct: { fa: '@', t: 's' }, v: value, m: value };
+  }
   if (!style && (typeof value === 'number' || typeof value === 'boolean')) {
     return Object.freeze({ v: value, m: String(value) });
   }
@@ -126,17 +129,22 @@ function legacyMetadata(sheet: WorkbookSheetSnapshot) {
   };
 }
 
-function gridDimensions(sheet: WorkbookSheetSnapshot, cells: readonly CellWithRowAndCol[]) {
+function inspectGrid(sheet: WorkbookSheetSnapshot, cells: readonly CellWithRowAndCol[]) {
   let rowCount = sheet.rows.length + 1;
   let columnCount = sheet.columns.length;
-  for (const { r, c } of cells) {
+  const calcChain = [];
+  for (const { r, c, v } of cells) {
     rowCount = Math.max(rowCount, r + 1);
     columnCount = Math.max(columnCount, c + 1);
+    if (v?.f) {
+      calcChain.push({ r, c, id: sheet.sheetId });
+    }
   }
 
   return {
     row: Math.min(maximumRows, Math.max(minimumGridRows, rowCount + 10)),
     column: Math.min(maximumColumns, Math.max(minimumGridColumns, columnCount + 4)),
+    calcChain,
   };
 }
 
@@ -146,16 +154,12 @@ export function buildNativeWorkbook(source: readonly WorkbookSheetSnapshot[]): S
       ? readNativeMetadata(sheet.nativeJson)
       : legacyMetadata(sheet);
     const data = sheetCells(sheet, celldata ?? []);
-    const calcChain = [];
-    for (const { r, c, v } of data) {
-      if (v?.f) {
-        calcChain.push({ r, c, id: sheet.sheetId });
-      }
-    }
+    const { row, column, calcChain } = inspectGrid(sheet, data);
 
     return {
       ...settings,
-      ...gridDimensions(sheet, data),
+      row,
+      column,
       id: sheet.sheetId,
       name: sheet.name,
       celldata: data,
@@ -222,9 +226,16 @@ function hasOnlyCellContent(cell: Cell) {
   );
 }
 
-function immutableCell(cell: Cell) {
+function scalar(value: unknown) {
+  return value === null || typeof value !== 'object';
+}
+
+function immutableCell(cell: Cell, contentOnly: boolean) {
   if (!Object.isFrozen(cell) || cell.f || cell.mc) {
     return false;
+  }
+  if (contentOnly) {
+    return scalar(cell.v) && scalar(cell.m);
   }
 
   const format = cell.ct;
@@ -232,7 +243,6 @@ function immutableCell(cell: Cell) {
     return false;
   }
 
-  const scalar = (value: unknown) => value === null || typeof value !== 'object';
   return (
     Object.values(cell).every((value) => value === format || scalar(value)) &&
     (!format || Object.values(format).every(scalar))
@@ -242,45 +252,46 @@ function immutableCell(cell: Cell) {
 function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) {
   const previous = prior && previousRows.get(prior);
   const inspected: InspectedRows = new WeakMap();
-  const values = new Map<number, WorkbookCell[]>();
+  const values: (WorkbookCell[] | undefined)[] = [];
   const styles: CellWithRowAndCol[] = [];
   let maxRow = 0;
   let maxColumn = 0;
-  function inspectCell(r: number, c: number, v: Cell | null) {
+  function inspectCell(r: number, c: number, v: Cell | null, reusable = false) {
     const validRow = r >= 0 && r < maximumRows;
     const validColumn = c >= 0 && c < maximumColumns;
     if (!validRow || !validColumn) {
       throw new Error('工作表的单元格超出支持的范围。');
     }
     if (!v) {
-      return;
+      return false;
     }
 
     const value = fromCell(v);
     if (value !== null) {
-      const row = values.get(r) ?? [];
+      const row = (values[r] ??= []);
       while (row.length <= c) {
         row.push(null);
       }
       row[c] = value;
-      values.set(r, row);
       maxRow = Math.max(maxRow, r);
       maxColumn = Math.max(maxColumn, c);
     }
-    if (hasOnlyCellContent(v)) {
-      return;
+
+    const contentOnly = hasOnlyCellContent(v);
+    if (!contentOnly) {
+      const style = styleCell(v);
+      if (Object.keys(style).length) {
+        styles.push({ r, c, v: style });
+      }
     }
 
-    const style = styleCell(v);
-    if (Object.keys(style).length) {
-      styles.push({ r, c, v: style });
-    }
+    return reusable && immutableCell(v, contentOnly);
   }
   function inspectRow(row: EditorRow, r: number) {
     const known = previous?.get(row);
     if (known?.position === r) {
       if (known.values) {
-        values.set(r, known.values);
+        values[r] = known.values;
         maxRow = Math.max(maxRow, r);
         maxColumn = Math.max(maxColumn, known.values.length - 1);
       }
@@ -291,15 +302,15 @@ function inspectSheet({ data, celldata }: Sheet, prior?: WorkbookSheetSnapshot) 
 
     const start = styles.length;
     let reusable = Object.isFrozen(row);
-    row.forEach((cell, c) => {
+    for (let c = 0; c < row.length; c++) {
+      const cell = row[c];
       if (cell) {
-        inspectCell(r, c, cell);
-        reusable &&= immutableCell(cell);
+        reusable = inspectCell(r, c, cell, reusable);
       }
-    });
+    }
 
-    if (reusable && (values.has(r) || start < styles.length)) {
-      inspected.set(row, { position: r, values: values.get(r), styles: styles.slice(start) });
+    if (reusable && (values[r] || start < styles.length)) {
+      inspected.set(row, { position: r, values: values[r], styles: styles.slice(start) });
     }
   }
 
@@ -336,7 +347,7 @@ function extractSheet(
     maxColumn + 1,
     ...chartRanges.map(({ endColumn }) => endColumn + 1),
   );
-  const headings = values.get(0);
+  const headings = values[0];
   const columns = Array.from({ length: namedColumns }, (_, index) => ({
     columnId: prior?.columns[index]?.columnId ?? createId(),
     name: columnName(headings?.[index]),
@@ -348,7 +359,7 @@ function extractSheet(
   );
   const rows = Array.from({ length: rowCount }, (_, index) => ({
     rowId: prior?.rows[index]?.rowId ?? createId(),
-    values: values.get(index + 1) ?? [],
+    values: values[index + 1] ?? [],
   }));
 
   const snapshot = {
