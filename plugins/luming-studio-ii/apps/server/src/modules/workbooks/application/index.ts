@@ -123,12 +123,22 @@ function optionalVersion(value?: bigint): bigint | undefined {
   return value === undefined ? undefined : version(value);
 }
 
-function fingerprintValue(_key: string, value: unknown): unknown {
+function validateCommandNumbers(value: unknown): void {
   if (typeof value === 'number' && !Number.isFinite(value)) {
     throw new WorkbookError('invalid', '单元格数字必须为有限值。');
   }
 
-  return value;
+  if (Array.isArray(value)) {
+    value.forEach(validateCommandNumbers);
+  } else if (value !== null && typeof value === 'object') {
+    Object.values(value).forEach(validateCommandNumbers);
+  }
+}
+
+function commandJson(fields: readonly unknown[]) {
+  validateCommandNumbers(fields);
+
+  return JSON.stringify(fields);
 }
 
 function owner(actor: WorkbookActor): string {
@@ -315,7 +325,7 @@ export function createWorkbookApplication(
       actorId: owner(actor),
       commandId: identifier(commandId),
       atMillis: BigInt(services.now()),
-      fingerprint: services.fingerprint(JSON.stringify(fingerprint, fingerprintValue)),
+      fingerprint: services.fingerprint(commandJson(fingerprint)),
     };
   }
 

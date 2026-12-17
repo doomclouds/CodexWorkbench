@@ -294,7 +294,8 @@ function createSheet(input: WorkbookInputSheet, newId: () => string): WorkbookSh
 
 export function encodeWorkbook(sheets: readonly WorkbookSheet[]): string {
   const source = JSON.stringify(sheets);
-  if (new TextEncoder().encode(source).byteLength > maximumSnapshotBytes) {
+  const mightExceedLimit = source.length * 3 > maximumSnapshotBytes;
+  if (mightExceedLimit && new TextEncoder().encode(source).byteLength > maximumSnapshotBytes) {
     reject('tooLarge', '保存后的工作簿超出 8 MiB 大小限制。');
   }
 

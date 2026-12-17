@@ -29247,9 +29247,12 @@ function validJsonValue(value, depth) {
     return value.every((item) => validJsonValue(item, depth + 1));
   }
   if (record4(value)) {
-    return Object.entries(value).every(
-      ([key, child4]) => !dangerousKeys.has(key) && validJsonValue(child4, depth + 1)
-    );
+    for (const key of Object.keys(value)) {
+      if (dangerousKeys.has(key) || !validJsonValue(value[key], depth + 1)) {
+        return false;
+      }
+    }
+    return true;
   }
   return typeof value !== "number" || Number.isFinite(value);
 }
@@ -30325,7 +30328,8 @@ function createSheet(input, newId) {
 }
 function encodeWorkbook(sheets) {
   const source2 = JSON.stringify(sheets);
-  if (new TextEncoder().encode(source2).byteLength > maximumSnapshotBytes) {
+  const mightExceedLimit = source2.length * 3 > maximumSnapshotBytes;
+  if (mightExceedLimit && new TextEncoder().encode(source2).byteLength > maximumSnapshotBytes) {
     reject2("tooLarge", "\u4FDD\u5B58\u540E\u7684\u5DE5\u4F5C\u7C3F\u8D85\u51FA 8 MiB \u5927\u5C0F\u9650\u5236\u3002");
   }
   return source2;
@@ -30471,11 +30475,19 @@ function version(value) {
 function optionalVersion(value) {
   return value === void 0 ? void 0 : version(value);
 }
-function fingerprintValue(_key, value) {
+function validateCommandNumbers(value) {
   if (typeof value === "number" && !Number.isFinite(value)) {
     throw new WorkbookError("invalid", "\u5355\u5143\u683C\u6570\u5B57\u5FC5\u987B\u4E3A\u6709\u9650\u503C\u3002");
   }
-  return value;
+  if (Array.isArray(value)) {
+    value.forEach(validateCommandNumbers);
+  } else if (value !== null && typeof value === "object") {
+    Object.values(value).forEach(validateCommandNumbers);
+  }
+}
+function commandJson(fields4) {
+  validateCommandNumbers(fields4);
+  return JSON.stringify(fields4);
 }
 function owner(actor) {
   if (actor.guestScope !== void 0) {
@@ -30626,7 +30638,7 @@ function createWorkbookApplication(repository, services) {
       actorId: owner(actor),
       commandId: identifier3(commandId),
       atMillis: BigInt(services.now()),
-      fingerprint: services.fingerprint(JSON.stringify(fingerprint, fingerprintValue))
+      fingerprint: services.fingerprint(commandJson(fingerprint))
     };
   }
   function get(actor, workbookId2, revision2) {
@@ -41714,15 +41726,6 @@ function readSheets(db, workbookId2, revision2) {
   }
   return storedSheets.parse(JSON.parse(storedText(row.content)));
 }
-function activeWorkbook(db, actorId2, workbookId2, revision2, loadSheets = readSheets) {
-  const current = requireActiveWorkbook(db, actorId2, workbookId2);
-  const selectedRevision = revision2 ?? current.revision;
-  return {
-    ...current,
-    revision: selectedRevision,
-    sheets: loadSheets(db, workbookId2, selectedRevision)
-  };
-}
 function createWorkbookReader() {
   let last;
   const loadSheets = (db, workbookId2, revision2) => {
@@ -41738,7 +41741,15 @@ function createWorkbookReader() {
     last = { workbookId: workbookId2, revision: revision2, stamp, sheets: new WeakRef(sheets) };
     return sheets;
   };
-  return (db, actorId2, workbookId2, revision2) => activeWorkbook(db, actorId2, workbookId2, revision2, loadSheets);
+  return (db, actorId2, workbookId2, revision2) => {
+    const current = requireActiveWorkbook(db, actorId2, workbookId2);
+    const selectedRevision = revision2 ?? current.revision;
+    return {
+      ...current,
+      revision: selectedRevision,
+      sheets: loadSheets(db, workbookId2, selectedRevision)
+    };
+  };
 }
 function requireActiveWorkbook(db, actorId2, workbookId2) {
   const current = requireWorkbook(db, actorId2, workbookId2);
@@ -42114,9 +42125,9 @@ function createWorkbook(db, command) {
     sheets
   };
 }
-function updateWorkbook(db, command) {
+function updateWorkbook(db, command, read) {
   const { actorId: actorId2, workbookId: workbookId2, expectedRevision, atMillis } = command;
-  const current = activeWorkbook(db, actorId2, workbookId2);
+  const current = read(db, actorId2, workbookId2);
   if (current.revision !== expectedRevision) {
     throw new WorkbookError("versionConflict", "\u5DE5\u4F5C\u7C3F\u5DF2\u7ECF\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002");
   }
@@ -47667,12 +47678,13 @@ function createWorkbookRepository(database, rememberRestoredFolder, onCommitted)
       return { result: workbook, changed: true };
     });
   }
+  const read = createWorkbookReader();
   return {
     ...workbookNoteStore(database),
     create: (command) => write3(command, (connection) => createWorkbook(connection, command)),
-    get: readOperation(database, createWorkbookReader()),
+    get: readOperation(database, read),
     listRevisions: readOperation(database, listWorkbookRevisions),
-    update: (command) => write3(command, (connection) => updateWorkbook(connection, command)),
+    update: (command) => write3(command, (connection) => updateWorkbook(connection, command, read)),
     manage: (command) => write3(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder))
   };
 }

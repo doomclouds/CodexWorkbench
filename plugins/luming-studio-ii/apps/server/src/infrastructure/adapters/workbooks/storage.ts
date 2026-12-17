@@ -160,22 +160,6 @@ export function readSheets(
   return storedSheets.parse(JSON.parse(storedText(row.content)));
 }
 
-export function activeWorkbook(
-  db: SqliteConnection,
-  actorId: string,
-  workbookId: string,
-  revision?: bigint,
-  loadSheets = readSheets,
-): WorkbookSnapshot {
-  const current = requireActiveWorkbook(db, actorId, workbookId);
-  const selectedRevision = revision ?? current.revision;
-  return {
-    ...current,
-    revision: selectedRevision,
-    sheets: loadSheets(db, workbookId, selectedRevision),
-  };
-}
-
 interface LastSheetRead {
   readonly workbookId: string;
   readonly revision: bigint;
@@ -203,8 +187,21 @@ export function createWorkbookReader() {
     return sheets;
   };
 
-  return (db: SqliteConnection, actorId: string, workbookId: string, revision?: bigint) =>
-    activeWorkbook(db, actorId, workbookId, revision, loadSheets);
+  return (
+    db: SqliteConnection,
+    actorId: string,
+    workbookId: string,
+    revision?: bigint,
+  ): WorkbookSnapshot => {
+    const current = requireActiveWorkbook(db, actorId, workbookId);
+    const selectedRevision = revision ?? current.revision;
+
+    return {
+      ...current,
+      revision: selectedRevision,
+      sheets: loadSheets(db, workbookId, selectedRevision),
+    };
+  };
 }
 
 export function requireActiveWorkbook(db: SqliteConnection, actorId: string, workbookId: string) {

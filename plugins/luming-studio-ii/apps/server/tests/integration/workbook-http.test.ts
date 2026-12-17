@@ -213,6 +213,27 @@ test('validates stored formula results as well as plain row values on every revi
   }
 });
 
+test('invalidates a range read before writing over a revision changed by another connection', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId, revision: expectedRevision } = workbook;
+  const { sheetId, rows, columns } = range;
+  expect(rows[0]?.values[0]?.value.value).toBe('0007');
+  replaceWorkbookRevision(server.databasePath, workbookId, 'external');
+  const cell = { rowId: rows[0]!.rowId, columnId: columns[1]!.columnId, value: text('改动') };
+  await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    workbookId,
+    expectedRevision,
+    commandId: 'write-newer-revision',
+    operation: { case: 'setCells', value: { sheetId, cells: [cell] } },
+  });
+  const current = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId,
+  });
+  expect(current.revision).toBe(1n);
+  expect(current.rows[0]?.values.map((v) => v.value.value)).toEqual(['external', '改动', false]);
+});
+
 test('keeps canonical row identities across partial reads, retries, and restart', async () => {
   const { workbook, range } = await createProtocolWorkbook();
   const { workbookId } = workbook;
@@ -558,6 +579,30 @@ async function spreadsheetInput() {
 
   return { update, sheet, range };
 }
+
+test('rejects non-finite formula caches before matching a replay with a blank cache', async () => {
+  const { update, sheet } = await spreadsheetInput();
+  const save = (value?: number) => {
+    const rows = sheet.rows.map(({ rowId }) => ({
+      rowId,
+      values: [{ formula: '=1+1', ...(value === undefined ? {} : number(value)) }],
+    }));
+
+    return sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+      ...update,
+      operation: { case: 'replaceSheets', value: { sheets: [{ ...sheet, rows }] } },
+    });
+  };
+  expect((await save()).status).toBe(200);
+  for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    expect((await save(invalid)).status).toBe(400);
+  }
+  expect((await save()).status).toBe(200);
+  const head = await callWhiteboard(server.address, owner, methods.getWorkbook, {
+    workbookId: update.workbookId,
+  });
+  expect(head.workbook?.revision).toBe(1n);
+});
 
 test('keeps formula results and presentation in the saved revision after an ordinary cell write', async () => {
   const { update, sheet, range } = await spreadsheetInput();

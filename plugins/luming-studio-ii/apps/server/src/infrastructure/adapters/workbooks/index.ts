@@ -55,12 +55,14 @@ export function createWorkbookRepository(
     });
   }
 
+  const read = createWorkbookReader();
+
   return {
     ...workbookNoteStore(database),
     create: (command) => write(command, (connection) => createWorkbook(connection, command)),
-    get: readOperation(database, createWorkbookReader()),
+    get: readOperation(database, read),
     listRevisions: readOperation(database, listWorkbookRevisions),
-    update: (command) => write(command, (connection) => updateWorkbook(connection, command)),
+    update: (command) => write(command, (connection) => updateWorkbook(connection, command, read)),
     manage: (command) =>
       write(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder)),
   };

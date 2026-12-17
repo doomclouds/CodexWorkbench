@@ -25,7 +25,7 @@ import {
   removeWorkPurposes,
 } from '../library-placement/index.js';
 import {
-  activeWorkbook,
+  type createWorkbookReader,
   findWorkbook,
   readSheets,
   requireWorkbook,
@@ -77,9 +77,13 @@ export function createWorkbook(db: SqliteConnection, command: CreateWorkbook): W
   };
 }
 
-export function updateWorkbook(db: SqliteConnection, command: WriteWorkbook): WorkbookSnapshot {
+export function updateWorkbook(
+  db: SqliteConnection,
+  command: WriteWorkbook,
+  read: ReturnType<typeof createWorkbookReader>,
+): WorkbookSnapshot {
   const { actorId, workbookId, expectedRevision, atMillis } = command;
-  const current = activeWorkbook(db, actorId, workbookId);
+  const current = read(db, actorId, workbookId);
   if (current.revision !== expectedRevision) {
     throw new WorkbookError('versionConflict', '工作簿已经更新，请重新读取后重试。');
   }

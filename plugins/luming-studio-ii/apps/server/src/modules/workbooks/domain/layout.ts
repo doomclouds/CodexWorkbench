@@ -52,10 +52,15 @@ function validJsonValue(value: unknown, depth: number): boolean {
   if (Array.isArray(value)) {
     return value.every((item: unknown) => validJsonValue(item, depth + 1));
   }
+
   if (record(value)) {
-    return Object.entries(value).every(
-      ([key, child]) => !dangerousKeys.has(key) && validJsonValue(child, depth + 1),
-    );
+    for (const key of Object.keys(value)) {
+      if (dangerousKeys.has(key) || !validJsonValue(value[key], depth + 1)) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   return typeof value !== 'number' || Number.isFinite(value);
