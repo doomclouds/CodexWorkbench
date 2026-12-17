@@ -250,6 +250,39 @@ test('rejects an older update and leaves the current board live when its previou
   }
 });
 
+test('accepts a new panel view when the MCP clock is slightly ahead of the backend', async () => {
+  const panel = await fixture(editorId, () => Date.now() + 40);
+  try {
+    const sessionId = await connectView(panel, boardId);
+    const view = { viewId, sequence: 1, state: panelState };
+    expect((await viewAction(panel, sessionId, view)).structuredContent).toEqual({ ok: true });
+    expect(await panel.read({ boardId, viewId, mode: 'context' })).toMatchObject({
+      source: 'live-panel',
+      contexts: [{ viewport: panelState.viewport }],
+    });
+  } finally {
+    await panel.close();
+  }
+});
+
+test.each([1_000, -30 * 60_000])(
+  'rejects an invalid panel lease at clock offset %i',
+  async (offset) => {
+    const panel = await fixture(editorId, () => Date.now() + offset);
+    try {
+      const sessionId = await connectView(panel, boardId);
+      const view = { viewId, sequence: 1, state: panelState };
+      expect(await viewAction(panel, sessionId, view)).toMatchObject({
+        isError: true,
+        structuredContent: { ok: false, error: { code: 'INVALID_ARGUMENT' } },
+      });
+      await panel.denied({ boardId, viewId, mode: 'context' }, 'LIVE_CONTEXT_REQUIRED');
+    } finally {
+      await panel.close();
+    }
+  },
+);
+
 test('expires a published view when its panel lease ends without an explicit close', async () => {
   const expiry = 1_600;
   const issued = Date.now() - 30 * 60_000 + expiry;

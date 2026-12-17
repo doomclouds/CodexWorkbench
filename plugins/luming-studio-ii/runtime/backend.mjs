@@ -31544,6 +31544,7 @@ function createHtmlPageRoutes(application) {
 var validId2 = /^[A-Za-z0-9_-]{1,128}$/u;
 var validSession = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
 var leaseLifetime = 30 * 6e4;
+var panelClockSkewMillis = 50;
 var viewLifetime = 6e4;
 var maximumViews = 256;
 var maximumSelectedIds = 40;
@@ -31588,7 +31589,7 @@ function makeEntry(request, now, state) {
 }
 function publishLease(request, now) {
   const expiry = Number(request.sessionExpiresAtMillis);
-  if (expiry <= now || expiry > now + leaseLifetime) {
+  if (expiry <= now || expiry > now + leaseLifetime + panelClockSkewMillis) {
     throw new HttpRequestError(400, "Panel session has expired or is invalid.");
   }
 }

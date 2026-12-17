@@ -15,6 +15,7 @@ import { unaryRoute, type HttpActor } from './unary-route.js';
 const validId = /^[A-Za-z0-9_-]{1,128}$/u;
 const validSession = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
 const leaseLifetime = 30 * 60_000;
+const panelClockSkewMillis = 50;
 const viewLifetime = 60_000;
 const maximumViews = 256;
 const maximumSelectedIds = 40;
@@ -85,7 +86,7 @@ function makeEntry(
 
 function publishLease(request: UpdatePanelViewRequest, now: number) {
   const expiry = Number(request.sessionExpiresAtMillis);
-  if (expiry <= now || expiry > now + leaseLifetime) {
+  if (expiry <= now || expiry > now + leaseLifetime + panelClockSkewMillis) {
     throw new HttpRequestError(400, 'Panel session has expired or is invalid.');
   }
 }
