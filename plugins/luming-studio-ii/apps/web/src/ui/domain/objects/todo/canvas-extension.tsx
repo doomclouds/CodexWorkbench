@@ -246,6 +246,8 @@ const MemoizedTodoCanvasBody = memo(TodoCanvasBody);
 
 export const todoExtension: CanvasObjectExtension = {
   kind: 'todo',
+  isPassiveContentVisible: ({ geometry, zoom }) =>
+    todoHeadingLayout(geometry.width * zoom, geometry.height * zoom) !== 'outline',
   placement: { kind: 'todo', label: '任务清单', width: 540, height: 420 },
   capabilities: {
     move: true,

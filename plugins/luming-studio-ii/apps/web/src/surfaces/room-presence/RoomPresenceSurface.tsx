@@ -16,7 +16,6 @@ import {
   canFollowParticipant,
   fitFollowViewport,
   participantKey,
-  presenceMembers,
   toRoomViewport,
   type RoomPresenceCamera,
   type RoomPresenceViewport,
@@ -380,8 +379,7 @@ function useRoomFollow(
   workspaces: readonly BoardRoomAgentWorkspace[],
 ) {
   const { session, viewport, cursor, paused, onViewportRequest, editingObjectIds } = props;
-  const { status, actorId } = snapshot;
-  const participants = presenceMembers(snapshot.participants, actorId);
+  const { status, participants } = snapshot;
   const roomViewport = toRoomViewport(viewport);
   const canStartFollow = status === 'online' && !paused && roomViewport !== undefined;
   const follow = useFollowSelection(props, status, { participants, workspaces }, canStartFollow);

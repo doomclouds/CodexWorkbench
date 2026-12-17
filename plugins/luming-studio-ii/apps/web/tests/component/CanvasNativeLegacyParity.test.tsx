@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Canvas,
   type CanvasObjectPayload,
+  type CanvasObjectViewProps,
   type CanvasProps,
 } from '../../src/ui/domain/canvas/index.js';
 import { studioObjectExtensions } from '../../src/ui/domain/objects/index.js';
@@ -230,6 +231,41 @@ describe('Canvas legacy native content parity', () => {
     expect(element(host, '[aria-label="文档正文"]')).toBe(doc);
     expect(element(host, '[data-todo-id="todo"]')).toBe(todo);
     expect(onObjectIntent).not.toHaveBeenCalled();
+  });
+
+  it('keeps idle outline views independent of board writes and resubscribes while retained', () => {
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const todo = studioObjectExtensions.find(({ kind }) => kind === 'todo')!;
+    function View(props: CanvasObjectViewProps) {
+      observe(props);
+
+      return <span>{props.object.label}</span>;
+    }
+
+    const props = {
+      initialViewport: { x: 0, y: 0, zoom: 0.1 },
+      objectExtensions: [{ ...todo, View }],
+      onObjectIntent: vi.fn(),
+      selection: [],
+    };
+    render(props);
+    const retain = observe.mock.lastCall?.[0].onRetentionChange;
+    expect(retain).toBeDefined();
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(true);
+    observe.mockClear();
+    render({ ...props, canEdit: false });
+    render(props);
+    expect(observe).not.toHaveBeenCalled();
+    act(() => retain?.(true));
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(false);
+    render({ ...props, canEdit: false });
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(true);
+    render(props);
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(false);
+    act(() => retain?.(false));
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(true);
+    render({ ...props, selection: ['todo'] });
+    expect(observe.mock.lastCall?.[0].readOnly).toBe(false);
   });
 
   it('leaves document and todo scrolling with Canvas until the body owns a single selection', () => {

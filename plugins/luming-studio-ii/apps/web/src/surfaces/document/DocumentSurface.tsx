@@ -196,7 +196,7 @@ export function DocumentSession({
     createId: createCommandId,
     readOnly: historical,
   });
-  const { saved, blocks, setBlocks, dirty, busy, error } = draft;
+  const { saved, blocks, headings, setBlocks, dirty, busy, error } = draft;
   const context = useDocumentContext(saved, blocks, dirty, onAttachContext);
   const [activeHeading, setActiveHeading] = useState<string>();
   const editingBlock = useRef<string | undefined>(undefined);
@@ -204,7 +204,6 @@ export function DocumentSession({
   const [leaving, setLeaving] = useState(false);
   const [formatting, setFormatting] = useState<DocumentFormatCommands>();
   const paper = useRef<HTMLElement>(null);
-  const headings = useMemo(() => blocks.filter((block) => block.kind === 'heading'), [blocks]);
   const currentHeading = activeHeading ?? headings[0]?.id;
   const editable = !historical && !context.selecting;
 

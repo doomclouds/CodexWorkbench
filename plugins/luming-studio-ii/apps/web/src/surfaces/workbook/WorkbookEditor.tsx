@@ -1,6 +1,7 @@
 import { Workbook, type WorkbookInstance } from '@fortune-sheet/react';
 import type { Hooks, Op, Selection, Sheet } from '@fortune-sheet/core';
 import {
+  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -32,6 +33,8 @@ import {
 import { parseSelection, selectionAddress } from './chart-range.js';
 import { shiftDecimalMask, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
+
+const WorkbookGrid = memo(Workbook);
 
 type Charts = Readonly<Record<string, readonly WorkbookChart[]>>;
 type Area = WorkbookChart['source'];
@@ -184,7 +187,7 @@ function useFormattingTools(engine: RefObject<HTMLDivElement | null>) {
     expanded,
     wide,
     items: wide ? wideToolbarItems : compactToolbarItems,
-    toggle: () => setExpanded((open) => !open),
+    toggle: useCallback(() => setExpanded((open) => !open), []),
   };
 }
 
@@ -852,7 +855,7 @@ export function WorkbookEditor({
     }
   }
 
-  function handleCurrencyFormat() {
+  const handleCurrencyFormat = useCallback(() => {
     if (disabled) {
       return;
     }
@@ -874,56 +877,67 @@ export function WorkbookEditor({
       },
       { name: 'setCellFormatByRange', args: ['ht', 2, ranges, { id: selectedId }] },
     ]);
-  }
+  }, [disabled, selectedId]);
 
-  function handleDecimalShift(shift: DecimalShift) {
-    const instance = workbook.current;
-    const selection = instance?.getSelection();
-    if (disabled || cellDraft || !selection?.length) {
-      return;
-    }
+  const commandsDisabled = disabled || cellDraft;
+  const handleDecimalShift = useCallback(
+    (shift: DecimalShift) => {
+      const instance = workbook.current;
+      const selection = instance?.getSelection();
+      if (commandsDisabled || !selection?.length) {
+        return;
+      }
 
-    const edits = decimalEdits(active?.data ?? [], selection, shift);
+      const edits = decimalEdits(active?.data ?? [], selection, shift);
 
-    if (edits.length) {
-      instance?.batchCallApis(
-        edits.map(({ row, column, format }) => ({
-          name: 'setCellFormat',
-          args: [row, column, 'ct', { fa: format, t: 'n' }, { id: selectedId }],
-        })),
-      );
-    }
-  }
+      if (edits.length) {
+        instance?.batchCallApis(
+          edits.map(({ row, column, format }) => ({
+            name: 'setCellFormat',
+            args: [row, column, 'ct', { fa: format, t: 'n' }, { id: selectedId }],
+          })),
+        );
+      }
+    },
+    [active?.data, commandsDisabled, selectedId],
+  );
 
-  const customToolbarItems = [
-    {
-      key: 'studio-more',
-      tooltip: '更多',
-      icon: <FormattingIcon expanded={tools.expanded} />,
-      onClick: tools.toggle,
-    },
-    {
-      key: 'studio-renminbi',
-      tooltip: '人民币金额',
-      icon: <JapaneseYen size={15} aria-hidden="true" />,
-      children: <span className="sr-only">人民币</span>,
-      onClick: handleCurrencyFormat,
-    },
-    {
-      key: 'studio-decimal-decrease',
-      tooltip: '减少小数位数',
-      iconName: 'number-decrease',
-      children: <span className="sr-only">减少小数位数</span>,
-      onClick: () => handleDecimalShift(-1),
-    },
-    {
-      key: 'studio-decimal-increase',
-      tooltip: '增加小数位数',
-      iconName: 'number-increase',
-      children: <span className="sr-only">增加小数位数</span>,
-      onClick: () => handleDecimalShift(1),
-    },
-  ];
+  const menu = useMemo(
+    () => contextMenu(onContextSelected, cellDraft),
+    [onContextSelected, cellDraft],
+  );
+  const customToolbarItems = useMemo(
+    () => [
+      {
+        key: 'studio-more',
+        tooltip: '更多',
+        icon: <FormattingIcon expanded={tools.expanded} />,
+        onClick: tools.toggle,
+      },
+      {
+        key: 'studio-renminbi',
+        tooltip: '人民币金额',
+        icon: <JapaneseYen size={15} aria-hidden="true" />,
+        children: <span className="sr-only">人民币</span>,
+        onClick: handleCurrencyFormat,
+      },
+      {
+        key: 'studio-decimal-decrease',
+        tooltip: '减少小数位数',
+        iconName: 'number-decrease',
+        children: <span className="sr-only">减少小数位数</span>,
+        onClick: () => handleDecimalShift(-1),
+      },
+      {
+        key: 'studio-decimal-increase',
+        tooltip: '增加小数位数',
+        iconName: 'number-increase',
+        children: <span className="sr-only">增加小数位数</span>,
+        onClick: () => handleDecimalShift(1),
+      },
+    ],
+    [tools.expanded, tools.toggle, handleCurrencyFormat, handleDecimalShift],
+  );
 
   function handleFormatKey(event: KeyboardEvent<HTMLDivElement>) {
     const target = event.target;
@@ -1025,7 +1039,7 @@ export function WorkbookEditor({
         onScrollCapture={handleScroll}
         onWheelCapture={handleCellWheel}
       >
-        <Workbook
+        <WorkbookGrid
           ref={workbook}
           data={initial}
           lang="zh"
@@ -1041,7 +1055,7 @@ export function WorkbookEditor({
           toolbarItems={tools.items}
           customToolbarItems={customToolbarItems}
           headerContextMenu={headingMenu}
-          {...contextMenu(onContextSelected, cellDraft)}
+          {...menu}
           filterContextMenu={filters}
           hooks={hooks}
           onChange={handleChange}
@@ -1073,7 +1087,7 @@ export function WorkbookEditor({
         <WorkbookChartToolbar
           selection={selection}
           charts={activeCharts}
-          disabled={disabled || cellDraft}
+          disabled={commandsDisabled}
           createId={createId}
           minimumPosition={geometry?.minimumPosition}
           onChange={handleChartChange}
@@ -1099,7 +1113,7 @@ export function WorkbookEditor({
           variant="ghost"
           icon={<Plus size={17} />}
           iconOnly
-          disabled={disabled || cellDraft}
+          disabled={commandsDisabled}
           onActivate={() => setNaming({ type: 'add', name: '' })}
         />
         <Tabs
@@ -1123,7 +1137,7 @@ export function WorkbookEditor({
           variant="ghost"
           icon={<SquarePen size={15} />}
           iconOnly
-          disabled={disabled || cellDraft || !active}
+          disabled={commandsDisabled || !active}
           onActivate={() => {
             if (active) {
               setNaming({ type: 'rename', name: active.name });

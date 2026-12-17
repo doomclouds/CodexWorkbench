@@ -283,6 +283,7 @@ test('updates the remote pointer without rendering the whiteboard slot again', (
       {
         ...peer,
         sequence: 2n,
+        activityAtMillis: 100,
         expiresAtMillis: 2000,
         cursor: { x: 95, y: 40 },
         viewport: peer.viewport && { ...peer.viewport },
@@ -293,6 +294,31 @@ test('updates the remote pointer without rendering the whiteboard slot again', (
   expect(renderWorkspace).not.toHaveBeenCalled();
   expect(marker()?.style.left).toBe('90px');
   expect(surface.onViewportRequest).not.toHaveBeenCalled();
+});
+
+test('renders only changes to the represented participant while cursor activity alternates', () => {
+  const room = mockRoom();
+  const surface = mount(room);
+  const renderWorkspace = vi.fn<RoomPresenceSurfaceProps['render']>(({ overlay }) => overlay);
+  surface.render({ render: renderWorkspace });
+  renderWorkspace.mockClear();
+
+  for (let i = 1; i <= 60; i++) {
+    room.update({
+      participants: [
+        { ...self, activityAtMillis: i, cursor: { x: i, y: 0 } },
+        { ...peer, activityAtMillis: i, cursor: { x: 80 + i, y: 40 } },
+      ],
+    });
+  }
+  expect(renderWorkspace).not.toHaveBeenCalled();
+  const marker = fixture.host.querySelector<HTMLElement>('.room-presence-cursor');
+  expect(marker?.style.left).toBe('180px');
+  room.update({ participants: [self, { ...peer, role: 'viewer' }] });
+  expect(renderWorkspace).toHaveBeenCalledOnce();
+  room.update({ participants: [self] });
+  expect(renderWorkspace).toHaveBeenCalledTimes(2);
+  expect(fixture.host.querySelector('.room-presence-cursor')).toBeNull();
 });
 
 test('publishes only current editing object IDs, including during focused document editing', () => {

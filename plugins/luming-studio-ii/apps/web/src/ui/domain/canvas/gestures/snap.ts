@@ -35,19 +35,33 @@ function anchors(bounds: CanvasRect, axis: SnapAxis) {
   return [start, start + length / 2, start + length];
 }
 
-function sortedAnchors(targets: readonly CanvasRect[], axis: SnapAxis) {
-  const ordered = targets.flatMap((target, index) =>
-    anchors(target, axis).map((at, offset) => ({ at, target, order: index * 3 + offset })),
-  );
+function sortedAnchors(targets: readonly CanvasRect[], axis: SnapAxis, aligned: boolean) {
+  const ordered: SnapAnchor[] = [];
+  const seen = aligned ? new Set<number>() : undefined;
+  let order = 0;
+  for (const target of targets) {
+    for (const at of anchors(target, axis)) {
+      if (Number.isFinite(at) && !seen?.has(at)) {
+        seen?.add(at);
+        ordered.push({ at, target, order });
+      }
+      order += 1;
+    }
+  }
 
-  return ordered
-    .filter(({ at }) => Number.isFinite(at))
-    .sort((left, right) => left.at - right.at || left.order - right.order)
-    .filter(({ at }, index, sorted) => at !== sorted[index - 1]?.at);
+  ordered.sort((left, right) => left.at - right.at);
+
+  return seen ? ordered : ordered.filter(({ at }, i) => at !== ordered[i - 1]?.at);
 }
 
 export function prepareSnapCandidates(targets: readonly CanvasRect[]): SnapCandidates {
-  return { x: sortedAnchors(targets, 'x'), y: sortedAnchors(targets, 'y') };
+  const aligned = targets.some((target, i) => {
+    const previous = targets[i - 1];
+
+    return previous && (target.x === previous.x || target.y === previous.y);
+  });
+
+  return { x: sortedAnchors(targets, 'x', aligned), y: sortedAnchors(targets, 'y', aligned) };
 }
 
 function lowerBound(candidates: readonly SnapAnchor[], point: number) {

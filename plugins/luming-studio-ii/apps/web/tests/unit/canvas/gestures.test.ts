@@ -478,6 +478,69 @@ it('keeps scene order when distinct anchors tie and when anchors share a coordin
   });
 });
 
+it('preserves the first finite anchor per axis, including zero-width and repeated edges', () => {
+  const first = { x: 10, y: 4, width: 0, height: 0 };
+  const second = { x: 10, y: 0, width: 12, height: 8 };
+  const invalid = { x: Number.NaN, y: Infinity, width: 10, height: 10 };
+  const candidates = prepareSnapCandidates([first, invalid, second]);
+  expect(prepareSnapCandidates([first, invalid, second, second])).toEqual(candidates);
+  expect(candidates.x.map(({ at, order }) => [at, order])).toEqual([
+    [10, 0],
+    [16, 7],
+    [22, 8],
+  ]);
+  expect(candidates.y.map(({ at, order }) => [at, order])).toEqual([
+    [0, 6],
+    [4, 0],
+    [8, 8],
+  ]);
+});
+
+it('reuses the original selection bounds only for the same move gesture', () => {
+  let reads = 0;
+  const last = { ...initial, x: 200 };
+  const gesture: TransformGesture = {
+    kind: 'move',
+    interactionId: 'multi',
+    start: { x: 0, y: 0 },
+    targets: [
+      target('first', 1, initial),
+      {
+        id: 'second',
+        expectedVersion: 2,
+        get geometry() {
+          reads += 1;
+
+          return last;
+        },
+      },
+    ],
+  };
+  expect(getMoveSnapBounds(gesture, { x: 10, y: 15 })).toEqual({
+    x: 20,
+    y: 35,
+    width: 290,
+    height: 60,
+  });
+  const initialReads = reads;
+  expect(getMoveSnapBounds(gesture, { x: 30, y: 20 })).toEqual({
+    x: 40,
+    y: 40,
+    width: 290,
+    height: 60,
+  });
+  expect(reads).toBe(initialReads);
+  const next = {
+    ...gesture,
+    targets: [target('first', 1, initial), target('second', 3, { ...last, x: 300 })],
+  };
+  expect(getMoveSnapBounds(next, { x: 30, y: 20 })).toEqual({
+    x: 40,
+    y: 40,
+    width: 390,
+    height: 60,
+  });
+});
 it('snaps the nearest edge or centre independently in both axes and spans the snapped bounds', () => {
   const right = { x: 144, y: 300, width: 20, height: 20 };
   const below = { x: 300, y: 96, width: 20, height: 20 };

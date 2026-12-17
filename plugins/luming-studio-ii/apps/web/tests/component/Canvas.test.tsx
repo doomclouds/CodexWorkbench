@@ -328,6 +328,77 @@ describe('Canvas', () => {
     expect(onEditIntent).not.toHaveBeenCalled();
   });
 
+  it('reports the latest drag pointer with its preview instead of sending an earlier pointer-only sample', async () => {
+    const cursor = vi.fn<(point: CanvasPoint | undefined) => void>();
+    const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
+    const { root } = renderCanvas({
+      onWorldPointerChange: cursor,
+      onGesturePreviewChange: preview,
+    });
+    act(() => {
+      pointer(root, 'pointermove', { x: 110, y: 90 });
+    });
+    expect(cursor).toHaveBeenCalledOnce();
+    cursor.mockClear();
+    preview.mockClear();
+
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 });
+      pointer(root, 'pointermove', { x: 130, y: 100 });
+      pointer(root, 'pointermove', { x: 155, y: 125 });
+    });
+    expect(cursor).not.toHaveBeenCalled();
+    await flushFrame();
+    expect(cursor).toHaveBeenCalledExactlyOnceWith({ x: 155, y: 125 });
+    expect(preview.mock.lastCall?.[0]?.kind).toBe('move');
+    act(() => {
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(preview).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('keeps the release position when the pointer finishes before the next preview frame', async () => {
+    const cursor = vi.fn<(point: CanvasPoint | undefined) => void>();
+    const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
+    const { root, onEditIntent } = renderCanvas({
+      onWorldPointerChange: cursor,
+      onGesturePreviewChange: preview,
+    });
+    preview.mockClear();
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 });
+      pointer(root, 'pointermove', { x: 132, y: 110 });
+      pointer(root, 'pointerup', { x: 145, y: 118 });
+    });
+    await flushFrame();
+    expect(cursor).toHaveBeenCalledExactlyOnceWith({ x: 145, y: 118 });
+    expect(preview).not.toHaveBeenCalled();
+    expect(onEditIntent).toHaveBeenCalledOnce();
+  });
+
+  it('returns the shared pointer to the origin when a drag is reversed before the next frame', async () => {
+    const cursor = vi.fn<(point: CanvasPoint | undefined) => void>();
+    const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
+    const { root, onEditIntent } = renderCanvas({
+      onWorldPointerChange: cursor,
+      onGesturePreviewChange: preview,
+    });
+    act(() => {
+      pointer(root, 'pointerdown', { x: 110, y: 90 });
+      pointer(root, 'pointermove', { x: 155, y: 125 });
+    });
+    await flushFrame();
+    expect(cursor).toHaveBeenLastCalledWith({ x: 155, y: 125 });
+    act(() => {
+      pointer(root, 'pointermove', { x: 110, y: 90 });
+      pointer(root, 'pointerup', { x: 110, y: 90 });
+    });
+    await flushFrame();
+    expect(cursor).toHaveBeenLastCalledWith({ x: 110, y: 90 });
+    expect(preview).toHaveBeenLastCalledWith(undefined);
+    expect(onEditIntent).not.toHaveBeenCalled();
+  });
+
   it('emits only temporary geometry while dragging then clears it on cancel', async () => {
     const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
     const { root, onEditIntent } = renderCanvas({ onGesturePreviewChange: preview });

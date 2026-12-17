@@ -609,7 +609,7 @@ test('mounts identical and empty Markdown blocks as independent editors without 
   }
 });
 
-test('following a different heading keeps unrelated outline branches untouched', async () => {
+test('editing a task and following a heading keep unrelated outline branches untouched', async () => {
   const { host, render, dispose } = createControlFixture();
   const unrelated = vi.fn(() => '补充材料');
   const snapshot: DocumentSnapshot = {
@@ -639,10 +639,12 @@ test('following a different heading keeps unrelated outline branches untouched',
         />,
       ),
     );
-    await act(async () => vi.dynamicImportSettled());
+    await loadDocumentAndTaskEditor(host);
     const outline = host.querySelector('nav')!;
     expect(outline.textContent).toContain('补充材料');
     unrelated.mockClear();
+    setInput(host.querySelector<HTMLInputElement>('[aria-label="任务标题"]')!, '复核接收条件');
+    expect(unrelated).not.toHaveBeenCalled();
     const check = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
     check.scrollIntoView = vi.fn();
     click(outline, '校验失败之后');

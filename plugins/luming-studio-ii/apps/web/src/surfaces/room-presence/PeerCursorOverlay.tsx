@@ -1,10 +1,5 @@
 import type { BoardRoomSession } from '../../data/rooms/index.js';
-import {
-  cursorLabelColor,
-  participantColor,
-  roomCursors,
-  type RoomPresenceViewport,
-} from './follow.js';
+import { cursorLabelColor, participantColor, type RoomPresenceViewport } from './follow.js';
 import { useRoomCursorSnapshot } from './room-snapshot.js';
 
 interface PeerCursorOverlayProps {
@@ -13,8 +8,7 @@ interface PeerCursorOverlayProps {
 }
 
 export function PeerCursorOverlay({ session, viewport }: PeerCursorOverlayProps) {
-  const { participants, actorId } = useRoomCursorSnapshot(session);
-  const cursors = roomCursors(participants, actorId);
+  const cursors = useRoomCursorSnapshot(session);
   return (
     <div className="room-presence-cursors" aria-hidden="true">
       {cursors.map((participant) => {

@@ -5,7 +5,7 @@ import type {
   BoardRoomState,
   BoardRoomViewport,
 } from '../../data/rooms/index.js';
-import { sameParticipant } from './follow.js';
+import { presenceMembers, roomCursors, sameParticipant } from './follow.js';
 
 type MatchParticipant = (current: BoardRoomParticipant, next: BoardRoomParticipant) => boolean;
 type MatchRoom = (current: BoardRoomState, next: BoardRoomState) => boolean;
@@ -31,7 +31,6 @@ function sameChromeMember(current: BoardRoomParticipant, next: BoardRoomParticip
   const sameProfile = sameMember(current, next) && current.role === next.role;
   return (
     sameProfile &&
-    current.activityAtMillis === next.activityAtMillis &&
     current.following === next.following &&
     sameViewport(current.viewport, next.viewport)
   );
@@ -39,8 +38,7 @@ function sameChromeMember(current: BoardRoomParticipant, next: BoardRoomParticip
 
 function sameCursorMember(current: BoardRoomParticipant, next: BoardRoomParticipant) {
   const samePoint = current.cursor?.x === next.cursor?.x && current.cursor?.y === next.cursor?.y;
-  const samePublishedCursor = !current.cursor || current.expiresAtMillis === next.expiresAtMillis;
-  return samePoint && samePublishedCursor && sameMember(current, next);
+  return samePoint && sameMember(current, next);
 }
 
 function sameEditorMember(current: BoardRoomParticipant, next: BoardRoomParticipant) {
@@ -111,11 +109,22 @@ function sameEditors(current: BoardRoomState, next: BoardRoomState) {
   );
 }
 
-function roomReader(session: BoardRoomSession, matches: MatchRoom) {
+type SelectMembers = typeof presenceMembers;
+
+function roomReader(session: BoardRoomSession, matches: MatchRoom, select?: SelectMembers) {
+  let source: BoardRoomState | undefined;
   let current: BoardRoomState | undefined;
   return () => {
-    const next = session.getSnapshot();
-    if (!current || (next !== current && !matches(current, next))) {
+    const state = session.getSnapshot();
+    if (current && state === source) {
+      return current;
+    }
+
+    const next = select
+      ? { ...state, participants: select(state.participants, state.actorId) }
+      : state;
+    source = state;
+    if (!current || !matches(current, next)) {
       current = next;
     }
 
@@ -123,20 +132,20 @@ function roomReader(session: BoardRoomSession, matches: MatchRoom) {
   };
 }
 
-function useRoomSnapshot(session: BoardRoomSession, matches: MatchRoom) {
+function useRoomSnapshot(session: BoardRoomSession, matches: MatchRoom, select?: SelectMembers) {
   const subscribe = useCallback((listener: () => void) => session.subscribe(listener), [session]);
-  const read = useMemo(() => roomReader(session, matches), [session, matches]);
+  const read = useMemo(() => roomReader(session, matches, select), [session, matches, select]);
   return useSyncExternalStore(subscribe, read, read);
 }
 
 export function useRoomChromeSnapshot(
   session: BoardRoomSession,
 ): Omit<BoardRoomState, 'agentWorkspaces'> {
-  return useRoomSnapshot(session, sameChrome);
+  return useRoomSnapshot(session, sameChrome, presenceMembers);
 }
 
 export function useRoomCursorSnapshot(session: BoardRoomSession) {
-  return useRoomSnapshot(session, sameCursors);
+  return useRoomSnapshot(session, sameCursors, roomCursors).participants;
 }
 
 export function useRoomEditingSnapshot(session: BoardRoomSession) {

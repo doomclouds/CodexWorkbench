@@ -188,9 +188,12 @@ it('keeps a complete folder static until a refresh resolves and updates only cha
     cursor = 'catalog:2';
     await act(async () => notify?.(cursor));
     expect.soft(commits - initial).toBe(0);
-    expect(button(fixture.host, '打开白板：工作白板')).toBeTruthy();
+    const title = button(fixture.host, '打开白板：工作白板').querySelector('h3');
+    expect(title?.textContent).toBe('工作白板');
     await act(async () => finish());
-    expect(button(fixture.host, '打开白板：改名后')).toBeTruthy();
+    expect(button(fixture.host, '打开白板：改名后').querySelector('h3')).toBe(title);
+    expect(title?.textContent).toBe('改名后');
+    expect(title?.title).toBe('改名后');
     cursor = 'catalog:3';
     await act(async () => notify?.(cursor));
     expect(previews).toEqual(['board-1', 'page-1', 'page-2']);

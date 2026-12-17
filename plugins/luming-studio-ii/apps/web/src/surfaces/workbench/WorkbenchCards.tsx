@@ -256,6 +256,14 @@ type WorkCardMenuProps = Pick<
   readonly tagEditorOpen?: boolean;
 };
 
+const menuIcon = <MoreHorizontal size={20} />;
+const cardIcons = {
+  board: <workKindIcons.board size={19} />,
+  document: <workKindIcons.document size={19} />,
+  htmlPage: <workKindIcons.htmlPage size={19} />,
+  workbook: <workKindIcons.workbook size={19} />,
+};
+
 function WorkCardMenu({
   work,
   managementBlocked,
@@ -287,7 +295,7 @@ function WorkCardMenu({
           aria-label={label}
           {...trigger}
         >
-          <MoreHorizontal size={20} />
+          {menuIcon}
         </button>
       )}
       {menu && canManage !== false && (
@@ -459,6 +467,42 @@ export function WorkListHeader({
   );
 }
 
+const WorkCardDetails = memo(
+  ({
+    layout,
+    kind,
+    title,
+    projectLabel,
+    time,
+  }: Pick<WorkCardProps, 'layout' | 'projectLabel'> & {
+    readonly kind: CatalogWork['kind'];
+    readonly title: string;
+    readonly time: string;
+  }) => {
+    const details = [projectLabel, kind !== 'board' && catalogWorkLabels[kind], time]
+      .filter(Boolean)
+      .join(' · ');
+
+    return (
+      <div className="studio-workbench-card-details">
+        <span className="studio-workbench-card-icon">{cardIcons[kind]}</span>
+        <div className="studio-workbench-card-copy">
+          <h3 title={title}>{title}</h3>
+          {layout === 'list' ? (
+            <>
+              {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
+              <p>{catalogWorkLabels[kind]}</p>
+              <p>{time}</p>
+            </>
+          ) : (
+            details && <p title={details}>{details}</p>
+          )}
+        </div>
+      </div>
+    );
+  },
+);
+
 export function WorkCard(props: WorkCardProps) {
   const { work, layout, projectLabel, drag, renderHtmlThumbnail, renderEditTags, onTagClick } =
     props;
@@ -468,14 +512,10 @@ export function WorkCard(props: WorkCardProps) {
   const time = relativeTime(updatedAtMillis);
   const tags = purposes?.filter((tag) => !tag.retired) ?? [];
   const hasTags = tags.length > 0;
-  const details = [projectLabel, work.kind !== 'board' && catalogWorkLabels[work.kind], time]
-    .filter(Boolean)
-    .join(' · ');
 
   function renderOpen() {
     const prefix = work.kind === 'htmlPage' ? '打开 ' : '打开';
     const label = prefix + catalogWorkLabels[work.kind] + '：' + title;
-    const Icon = workKindIcons[work.kind];
 
     return (
       <button
@@ -498,23 +538,13 @@ export function WorkCard(props: WorkCardProps) {
             />
           </div>
         )}
-        <div className="studio-workbench-card-details">
-          <span className="studio-workbench-card-icon">
-            <Icon size={19} />
-          </span>
-          <div className="studio-workbench-card-copy">
-            <h3 title={title}>{title}</h3>
-            {layout === 'list' ? (
-              <>
-                {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
-                <p>{catalogWorkLabels[work.kind]}</p>
-                <p>{time}</p>
-              </>
-            ) : (
-              details && <p title={details}>{details}</p>
-            )}
-          </div>
-        </div>
+        <WorkCardDetails
+          layout={layout}
+          kind={work.kind}
+          title={title}
+          projectLabel={projectLabel}
+          time={time}
+        />
       </button>
     );
   }

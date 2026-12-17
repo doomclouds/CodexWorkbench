@@ -21,6 +21,7 @@ export interface CanvasFrame {
   viewport: CanvasViewport;
   continuousZoom?: boolean;
   localMove?: CanvasMoveIntent;
+  gesturePointer?: CanvasPoint;
   preview?: Extract<CanvasEditIntent, { changes: readonly unknown[] }>;
   draft?: CanvasCreateIntent | CanvasDuplicateIntent;
   placementHover?: { requestId: string; point: CanvasPoint };

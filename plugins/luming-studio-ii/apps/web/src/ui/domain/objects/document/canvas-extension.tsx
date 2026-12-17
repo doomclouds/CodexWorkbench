@@ -300,6 +300,8 @@ function DocumentCanvasView({ geometry, zoom, ...props }: CanvasObjectViewProps)
 
 export const documentExtension = {
   kind: 'document',
+  isPassiveContentVisible: ({ geometry, zoom }) =>
+    documentLayout({ width: geometry.width, height: geometry.height, zoom }) !== 'outline',
   capabilities: {
     content: 'native',
     rendersMultiSelection: false,

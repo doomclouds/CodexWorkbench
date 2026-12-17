@@ -21,12 +21,21 @@ function previewOutput(intent: CanvasFrame['preview']): CanvasGesturePreview | u
 }
 
 export function useCanvasGesturePreview(
-  intent: CanvasFrame['preview'],
+  { preview: intent, gesturePointer }: CanvasFrame,
   publish: CanvasProps['onGesturePreviewChange'],
+  publishPointer: CanvasProps['onWorldPointerChange'],
   editable: boolean,
 ) {
+  const sendPointer = useEffectEvent((point: CanvasFrame['gesturePointer']) =>
+    publishPointer?.(point),
+  );
   const send = useEffectEvent((preview: CanvasGesturePreview | undefined) => publish?.(preview));
   const enabled = publish !== undefined;
+  useEffect(() => {
+    if (gesturePointer && editable) {
+      sendPointer(gesturePointer);
+    }
+  }, [gesturePointer, editable]);
   useEffect(() => {
     if (enabled) {
       send(editable ? previewOutput(intent) : undefined);

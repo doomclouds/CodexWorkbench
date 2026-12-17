@@ -678,7 +678,29 @@ export function useCanvasInput({
     }
   }
 
-  function sampleGesture(event: ReactPointerEvent<HTMLDivElement>, final: boolean) {
+  function transformPointer(event: ReactPointerEvent<HTMLDivElement>) {
+    const session = active.current;
+    if (session?.action.kind !== 'transform' || session.pointerId !== event.pointerId) {
+      return;
+    }
+    if (props.onWorldPointerChange && props.onGesturePreviewChange && isPrimaryPointer(event)) {
+      return screenToBoard(relativePoint(event, session.origin), session.viewport);
+    }
+  }
+
+  function publishReleasePoint(point: CanvasPoint, moved: boolean) {
+    const last = read().gesturePointer;
+    const changed = last ? last.x !== point.x || last.y !== point.y : moved;
+    if (changed) {
+      props.onWorldPointerChange?.(point);
+    }
+  }
+
+  function sampleGesture(
+    event: ReactPointerEvent<HTMLDivElement>,
+    final: boolean,
+    gesturePointer?: CanvasPoint,
+  ) {
     const session = active.current;
     if (!session || session.pointerId !== event.pointerId) {
       return;
@@ -704,8 +726,13 @@ export function useCanvasInput({
 
     const resolve = () => gestureFrame(session, screen, modifiers, projection, final);
 
+    if (final && gesturePointer) {
+      publishReleasePoint(gesturePointer, moved);
+    }
     if (final || (action.kind === 'ink' && action.samples.length >= maxInkSamples)) {
       complete(session, resolve());
+    } else if (gesturePointer) {
+      draw(() => ({ ...resolve(), gesturePointer }));
     } else {
       draw(resolve);
     }
@@ -717,13 +744,14 @@ export function useCanvasInput({
       return;
     }
 
-    if (props.onWorldPointerChange && isPrimaryPointer(event)) {
+    const gesturePointer = transformPointer(event);
+    if (!gesturePointer && props.onWorldPointerChange && isPrimaryPointer(event)) {
       const screen = relativePoint(event, containerOrigin(event.currentTarget));
       props.onWorldPointerChange(screenToBoard(screen, read().viewport));
     }
 
     if (active.current) {
-      sampleGesture(event, false);
+      sampleGesture(event, false, gesturePointer);
     } else {
       hoverTool(event);
     }
@@ -791,7 +819,7 @@ export function useCanvasInput({
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     if (ownsEvent(event.target, event.currentTarget)) {
-      sampleGesture(event, true);
+      sampleGesture(event, true, transformPointer(event));
     }
   }
 

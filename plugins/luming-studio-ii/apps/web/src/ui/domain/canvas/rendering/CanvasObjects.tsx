@@ -228,6 +228,25 @@ function showObjectBody(props: CanvasRenderedObjectProps, selected: boolean) {
   );
 }
 
+function contentEditAccess(props: CanvasRenderedObjectProps, interactive: boolean) {
+  const { extension, canEditContent, object, geometry, zoom, payload } = props;
+  if (canEditContent !== 'board' || interactive || props.keepPassiveContent) {
+    return canEditContent;
+  }
+
+  const editing = props.annotationActive || props.editRequest !== undefined;
+  const native =
+    extension?.capabilities.content === 'native' && extension.capabilities.managesAnnotationEditing;
+
+  if (editing || !native) {
+    return canEditContent;
+  }
+
+  return extension.isPassiveContentVisible?.({ object, geometry, zoom, payload }) === false
+    ? false
+    : canEditContent;
+}
+
 function hoverTitle(
   object: CanvasObjectDraft,
   id: string | undefined,
@@ -290,7 +309,7 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps) => {
       payload={payload}
       selected={selected}
       interactive={interactive}
-      canEditContent={props.canEditContent}
+      canEditContent={contentEditAccess(props, interactive)}
       locked={locked}
       editRequest={editRequest}
       formatRequest={formatRequest}

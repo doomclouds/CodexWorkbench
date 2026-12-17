@@ -86,6 +86,23 @@ export function getTransformBox(geometries: readonly CanvasGeometry[]): CanvasGe
   return box && isValidGeometry(box) ? box : undefined;
 }
 
+const moveOrigins = new WeakMap<TransformGesture, CanvasRect>();
+
+function moveOrigin(gesture: TransformGesture) {
+  const previous = moveOrigins.get(gesture);
+  if (previous) {
+    return previous;
+  }
+
+  const box = getTransformBox(gesture.targets.map((target) => target.geometry));
+  if (box) {
+    const bounds = getObjectBounds(box);
+    moveOrigins.set(gesture, bounds);
+
+    return bounds;
+  }
+}
+
 export function getMoveSnapBounds(
   gesture: TransformGesture,
   point: CanvasPoint,
@@ -95,12 +112,11 @@ export function getMoveSnapBounds(
     return undefined;
   }
 
-  const box = getTransformBox(gesture.targets.map((target) => target.geometry));
-  if (!box) {
+  const bounds = moveOrigin(gesture);
+  if (!bounds) {
     return undefined;
   }
 
-  const bounds = getObjectBounds(box);
   const position = { x: bounds.x + delta.x, y: bounds.y + delta.y };
 
   return isFinitePoint(position) ? { ...bounds, ...position } : undefined;

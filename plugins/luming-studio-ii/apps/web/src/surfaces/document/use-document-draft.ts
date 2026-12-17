@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { DocumentService, DocumentSnapshot } from '../../data/documents/index.js';
 
 interface DraftOptions {
@@ -10,6 +10,19 @@ interface DraftOptions {
 
 type BodyAttempt = Parameters<DocumentService['save']>[0];
 type TitleAttempt = Parameters<DocumentService['rename']>[0];
+type Blocks = DocumentSnapshot['blocks'];
+
+function draftBody(
+  blocks: Blocks,
+  previousHeadings?: readonly Extract<Blocks[number], { kind: 'heading' }>[],
+) {
+  const headings = blocks.filter((block) => block.kind === 'heading');
+  const unchanged =
+    headings.length === previousHeadings?.length &&
+    headings.every((heading, index) => heading === previousHeadings[index]);
+
+  return { blocks, headings: unchanged ? previousHeadings : headings };
+}
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : '保存失败，请重试。';
@@ -17,7 +30,10 @@ function errorMessage(error: unknown) {
 
 export function useDocumentDraft({ initial, service, createId, readOnly }: DraftOptions) {
   const [saved, setSaved] = useState(initial);
-  const [blocks, setBlocks] = useState(initial.blocks);
+  const [{ blocks, headings }, setBody] = useState(() => draftBody(initial.blocks));
+  const setBlocks = useCallback((update: (current: Blocks) => Blocks) => {
+    setBody((current) => draftBody(update(current.blocks), current.headings));
+  }, []);
   const [title, setTitle] = useState(initial.title);
   const [pendingTitle, setPendingTitle] = useState(initial.title);
   const [busy, setBusy] = useState(false);
@@ -116,6 +132,7 @@ export function useDocumentDraft({ initial, service, createId, readOnly }: Draft
   return {
     saved,
     blocks,
+    headings,
     setBlocks,
     dirty,
     busy,

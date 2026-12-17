@@ -138,7 +138,7 @@ function CanvasSession(props: CanvasProps) {
   const openingFitPending = awaitsOpeningFit(props, frame === openingFrame);
   const detailZoom = restoringViewport ? modelFrame.viewport.zoom : controller.detailZoom;
   useLayoutEffect(() => present(read().viewport), [focusedId, present, read]);
-  useCanvasGesturePreview(frame.preview, props.onGesturePreviewChange, canEdit);
+  useCanvasGesturePreview(frame, props.onGesturePreviewChange, props.onWorldPointerChange, canEdit);
   const {
     index,
     pending,
