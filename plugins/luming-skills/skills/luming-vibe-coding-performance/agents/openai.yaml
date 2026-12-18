@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 许愿编程"
-  short_description: "挑战让最耗时的工作消失，用典型负载和不利条件验证用户实际少等了多久"
-  default_prompt: "请用 $luming-vibe-coding-performance 优化当前项目，挑战端到端提速 1,000 倍。先试着消除最贵的工作，再用相同负载复测，说明实际收益、代价和剩余瓶颈。"
+  short_description: "用第一性原理挑战最贵的工作，对照不同方案，实测用户少等了多久"
+  default_prompt: "请用 $luming-vibe-coding-performance 优化这次操作。从第一性原理倒推最少工作，比较加速和省掉最贵步骤的方案。沿用我的目标，未指定时挑战端到端提速 1,000 倍。请复测实际收益、代价和剩余瓶颈。"
 policy:
   allow_implicit_invocation: false
