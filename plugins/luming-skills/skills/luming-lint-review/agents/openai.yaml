@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · Lint 审查"
+  short_description: "从实际工程入口验证 Lint 规则，区分漏检、误报、配置缺口和重复约束"
+  default_prompt: "请用 $luming-lint-review 审查这些规则。用正反例核实目标诊断和实际拦截位置，说明哪些规则需要保留或调整。"
+policy:
+  allow_implicit_invocation: false

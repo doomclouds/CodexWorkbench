@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 代码审查与精简"
-  short_description: "挑战用一半代码保留全部功能，找出可整段删除的实现和必须保留的行为"
-  default_prompt: "请用 $luming-code-review 审查这份改动。假如只能保留一半实现，你会怎么做？给出更小的方案，用反例和行为对照说明哪些能删、哪些必须留。"
+  short_description: "用第一性原理找出可以省掉的工作，挑战删减一半实现，核对行为与代价"
+  default_prompt: "请用 $luming-code-review 从第一性原理审查这份改动。从调用方需要的结果倒推最少工作，试写只用一半代码的实现，再用同一批输入比较行为和代价。"
 policy:
   allow_implicit_invocation: false

@@ -1,6 +1,26 @@
 # Luming Skills
 
-Luming Skills 为 Codex 提供二十二项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、方案比较、界面原型、架构设计、代码讲解、工程审查、性能优化、护栏设计与交付验收。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
+**v1.0.0 · AI 工程方法论初版**
+
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 24 项技能](#技能与来源)
+
+我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
+
+## 1.0.0 标志着什么
+
+这一版将 24 项技能连成一套初步成型的工程方法。人决定目标、约束和可接受的代价。AI 负责查清事实、提出不同做法、在授权范围内实施，并检验自己的判断。
+
+例如，面对「折叠 5,000 行太慢了」，先问能否省掉重建整份列表的工作。设计时确定谁维护可见行的位置，编码时验证隐藏期间的修改能否保留，审查时再尝试推翻选定的方案。交付时，既要说明用户实际少等了多久，也要如实列出仍然慢的场景。
+
+简单任务可以只用一项技能。需要多个技能协作时，让它们沿用同一份需求和证据，各自回答不同的问题。
+
+## 后续版本约定
+
+| 版本 | 演进方向 |
+| --- | --- |
+| `1.0.x` | 修复技能执行偏差，澄清说明和触发条件。 |
+| `1.x.0`（从 `1.1.0` 起） | 在保留已有用法的前提下，新增工程能力或改进技能协作。 |
+| `2.0.0` | 工程方法或协作方式发生重大变化时，说明变化原因和原有用法的迁移方式。 |
 
 ## 安装
 
@@ -27,19 +47,27 @@ codex plugin add luming-skills@codex-workbench
 
 用 `$luming-sharpen` 整理任务，读过提示词后，在同一聊天发送 `$luming-run-brief` 即可开始执行。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。
 
-有几个可行做法、需要决定选哪个时，用 `$luming-compare-options`。想判断一项职责该放在哪里时，用「像架构大师一样思考」（`$luming-think-like-an-architect`）对比沿用现有边界和从零设计的方案。
+有几个可行做法、需要决定选哪个时，用 `$luming-compare-options`。
 
-设计接口时，让 `$luming-think-like-an-architect` 写一小段调用示例。已有实现可以用 `$luming-architecture-review` 单独审查命名。两者按同一套[见名知意](skills/luming-architecture-review/references/naming.md)原则，检查调用方能否看懂一条数据代表什么、哪一步会对外生效、返回时完成了什么。
+开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
 
-即使测试全绿，也可以用一次真实变更挑战现有分工。用 `$luming-architecture-review` 试着拿掉一整层依赖，并用合法改动、违规改动和不同写法检查 Lint。
+设计、编写和审查代码时，「见名知意」可以自动介入。也可以单独问「用 `$luming-naming` 看一下，只读这段调用，能分清消息已发送和设备已确认吗？」架构设计与架构审查共用这套判断。
 
-用 `$luming-code-review` 挑战用一半实现保留全部功能。它会从调用方重写最短的可读路径，用反例检查哪些抽象、状态、防御和兼容分支真的需要保留。删减比例是思考起点，保留用户依赖的行为才是验收条件。
+- 只看设计时可以说「用 `$luming-think-like-an-architect` 设计可折叠表格，先给我看方案」。
+- 直接开发时可以说「用 `$luming-think-like-an-architect` 实现可折叠表格，保留选择和编辑状态」。这次调用会持续指导本次任务的实现，遇到推翻原设计的新证据再调整相关部分。
 
-准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。也可以直接说「把这批提交里没审过的部分补审一下」。即使工作区干净，补审也会查 Git 历史和已有审查结论，说明沿用了哪些结论、补了哪些轮次和改动、还有什么无法核实。两项审查技能都只给出意见。只要求提交时不会因此多做两轮审查。
+两个审查技能都用第一性原理，分别检验分工和实现。以折叠表格为例。
+
+- 用 `$luming-architecture-review` 追问「每个页面都必须维护可见行号吗？」用同一操作比较两套分工，核实状态归属、调用方责任和相关 Lint 规则。
+- 用 `$luming-code-review` 追问「即使共用索引，折叠后仍要遍历全部行吗？」从调用契约倒推最少工作，挑战用一半代码保留全部功能。用相同输入比较行为、代码规模和运行代价。
+
+准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构审查，再做代码审查。第一轮按需调用「见名知意」和「Lint 审查」，不额外增加轮次。也可以直接说「把这批提交里没审过的部分补审一下」。即使工作区干净，补审也会查 Git 历史和已有审查结论，说明沿用了哪些结论、补了哪些轮次和改动、还有什么无法核实。已有基线时，另外复查与本轮相关的未解决高风险问题。按风险选择能证明判断的最小检查，有证据缺口再扩大验证。审查只给出意见。只要求提交时不会因此多做两轮审查。
+
+要核实现有规则是否真的拦截违规，可以手动调用 `$luming-lint-review`。它从实际工程入口检查目标诊断、误报、漏检和重复约束。只查一条规则时，先验证该规则及相关入口。
 
 「设计工程护栏」先区分本次回归和长期检查。比如「补一条回归用例，这次跑一次全量测试」会保留用例，后续构建频率不变。需要长期拦截时，先看能否消除违规路径或合并已有检查，再用真实正反例验证。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
-手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。用端到端提速 1,000 倍倒推时间预算，先试着取消最贵的工作，再用典型负载和不利条件对照实测。用户指定了目标时沿用该目标。
+手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再用第一性原理倒推最少工作，比较加速旧路径和省掉整个步骤的做法。按你的目标复测用户实际少等了多久。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
@@ -54,14 +82,16 @@ codex plugin add luming-skills@codex-workbench
 | [多方案比较](skills/luming-compare-options/SKILL.md) | 手动 | 本地编写。对照同类竞品或跨领域软件的相似功能，用同一任务比较各方案的结果与代价，给出推荐及改选条件。参考 pstack 的[设计空间原则](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/principle-exhaust-the-design-space/SKILL.md)与 [Arena](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/arena/SKILL.md)，以及 Piebald 收录的 [Claude Code 选项预览提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-option-previewer.md)。 |
 | [用证据交付任务](skills/luming-delivery-report/SKILL.md) | 可自动 | 本地编写。沿用仓库交付报告的前后取证经验，参考 pstack 的[缺陷复现](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/automations/benny/skills/reproduce-and-fix-issues/SKILL.md)。附单项与多项共用的离线 HTML 模板。 |
 | [画出方案原型](skills/luming-prototype-preview/SKILL.md) | 可自动 | 本地编写。结合现有界面与风格，用 ImageGen 展示推荐方案的关键操作。 |
-| [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md) 和 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
-| [架构与 Lint 审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。用一次真实变更挑战现有分工，检验 Lint 的误报、漏检和重复约束。 |
+| [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md)与[第一性原理](https://github.com/backnotprop/pstack/blob/main/skills/principle-redesign-from-first-principles/SKILL.md)、ECC 的 [Code Architect](https://github.com/affaan-m/ECC/blob/main/agents/code-architect.md)、Matt Pocock 的 [Codebase Design](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md) 与 [Grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)，以及 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
+| [见名知意](skills/luming-naming/SKILL.md) | 可自动 | 从调用处核对名称传达的对象、动作、数据粒度和完成条件，识别会导致误用的命名。 |
+| [架构审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。用第一性原理检验模块分工和调用关系，按需核对命名和工程约束。 |
+| [Lint 审查](skills/luming-lint-review/SKILL.md) | 手动 | 本地编写。检查现有规则的必要性、误报、漏检和实际拦截效果，也供架构审查按需调用。 |
 | [代码审查与精简](skills/luming-code-review/SKILL.md) | 手动 | 本地编写。参考 [Claude Code 提示词整理中的边界校验](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-doing-tasks-no-unnecessary-error-handling.md)、[pstack 的先删后加](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-subtract-before-you-add/SKILL.md)、[Anthropic Code Simplifier](https://claude.com/marketplace/plugins/code-simplifier) 和 [Lauren Tan 的原帖](https://x.com/poteto/status/2126754224843473374)。 |
-| [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 可自动 | 本地编写。按版本补齐漏审，分别给出架构与 Lint、代码删减两轮结论。 |
+| [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 可自动 | 本地编写。按版本补齐漏审，分别给出架构审查和代码删减两轮结论。 |
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [许愿编程](skills/luming-vibe-coding-performance/SKILL.md) | 手动 | Vibe Coding 性能优化。用 `$luming-vibe-coding-performance` 从真实操作排查慢在哪里，按授权逐项提速，分别复测本机操作、服务响应和协作者看到结果的时间。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
-| [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。区分本次回归和长期检查，用正反例验证长期规则。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
+| [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。用第一性原理检查能否消除出错路径，区分本次验收和长期规则，定向验证拦截效果。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
 | [防止同类错误再犯](skills/luming-prevent-repeat-errors/SKILL.md) | 手动 | 改编自 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)。找到同类错误反复发生的原因，核对改法能拦住旧错，也允许正常用法。 |
 | [卡帕西编程准则](skills/luming-karpathy-guidelines/SKILL.md) | 可自动 | 译自 multica-ai 的 [karpathy-guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/2c606141936f1eeef17fa3043a72095b4765b9c2/skills/karpathy-guidelines/SKILL.md)。上游根据 [Andrej Karpathy 的观察](https://x.com/karpathy/status/2015883857489522876)整理成四条编程准则。 |
 | [Luming · 回复与写作](skills/luming-writing-style/SKILL.md) | 可自动 | 本地编写，用于撰写、润色和审阅中文文稿、技术说明、报告与 Codex 技能，也可按要求调整回复措辞。写作参考见[作者与作品来源](skills/luming-writing-style/references/author-sources.md)。 |

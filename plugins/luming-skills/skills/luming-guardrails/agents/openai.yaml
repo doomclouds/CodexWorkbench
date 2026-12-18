@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 设计工程护栏"
-  short_description: "区分本次回归与长期检查，先查哪些规则能省，再验证违规能拦住、合法改动能通过"
-  default_prompt: "请用 $luming-guardrails 为这条约定设计检查。先试不加规则能否守住它，指出现有检查哪些能合并、哪些必须留，用正反例说明如何验证。"
+  short_description: "从第一性原理判断哪些错误能从源头消除，用定向正反例验证剩余检查"
+  default_prompt: "请用 $luming-guardrails 为这条约定设计护栏。先试着消除出错路径，区分本次验收和长期规则，告诉我用哪些正反例验证、何时可以停止。"
 policy:
   allow_implicit_invocation: true

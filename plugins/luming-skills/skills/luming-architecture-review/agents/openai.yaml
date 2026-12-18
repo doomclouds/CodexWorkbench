@@ -1,6 +1,6 @@
 interface:
-  display_name: "Luming · 架构与 Lint 审查"
-  short_description: "从零推演更小的架构，尝试移除整层依赖，用正反例检查 Lint 的漏检、误报与重复约束"
-  default_prompt: "请用 $luming-architecture-review 审查整个代码库的架构和 Lint。用真实变更挑战现有分工，尝试拿掉一整层，核对命名、调用方和依赖。用正反例检验规则，给出可分批验收的建议。"
+  display_name: "Luming · 架构审查"
+  short_description: "用第一性原理检验职责和依赖，核对命名与分工，按需审查相关 Lint 规则"
+  default_prompt: "请用 $luming-architecture-review 从第一性原理审查架构。找出当前分工的关键假设，对照两套设计，用反例核实决定。涉及工程约束时按需审查相关规则。"
 policy:
   allow_implicit_invocation: false
