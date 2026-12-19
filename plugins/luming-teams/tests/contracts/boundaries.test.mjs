@@ -13,6 +13,10 @@ async function diagnostics(file, code) {
 }
 
 const allowed = [
+  ['bootstrap/main.ts', "import '@modelcontextprotocol/sdk/server/stdio.js';"],
+  ['server/context.ts', "import { fileURLToPath } from 'node:url';"],
+  ['server/tools/tasks.ts', "import { randomUUID } from 'node:crypto';"],
+  ['app/card/main.tsx', "import 'react-dom/client';"],
   ['storage/tasks/store.ts', "import 'node:sqlite';"],
   ['storage/tasks/store.ts', "import '../database.ts';"],
   ['storage/tasks/store.ts', "import '../../core/ports/tasks.ts';"],
@@ -78,6 +82,17 @@ for (const [file, code] of allowed) {
 }
 
 const rejected = [
+  ['server/tools/start.ts', "import '../../core/sessions/manager.ts';"],
+  ['server/tools/start.ts', "import '../../core/ports/provider.ts';"],
+  ['server/tools/start.ts', "import '../../providers/deepseek-harness/provider.ts';"],
+  ['server/mentions/search.ts', "import '../../core/tasks/service.ts';"],
+  ['server/mentions/search.ts', "import '../tools/tasks.ts';"],
+  ['server/mentions/search.ts', "import '../../bootstrap/tasks.ts';"],
+  ['server/mentions/search.ts', "import '../../storage/configuration/store.ts';"],
+  ['server/tools/review.ts', "import '../../core/tasks/lifecycle.ts';"],
+  ['app/card/main.tsx', "import '../../server/tools/tasks.ts';"],
+  ['server/context.ts', "import 'node:child_process';"],
+  ['server/tools/start.ts', "import '@modelcontextprotocol/sdk/server/stdio.js';"],
   ['core/tasks/lifecycle.ts', "import 'node:sqlite';"],
   ['core/tasks/execution.ts', "import '../../storage/tasks/store.ts';"],
   ['server/tools/task.ts', "export * from '../../core/ports/tasks.ts';"],

@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
+import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
+import { memberInput } from '../../tests/support/member.mjs';
+import { request, verdict } from '../../tests/support/task.mjs';
+
+const exe = process.argv[2];
+assert.ok(exe, 'Pass the absolute path to the desktop Codex executable');
+const root = mkdtempSync(join(tmpdir(), 'teams-codex-'));
+const env = { ...process.env, CODEX_HOME: join(root, 'codex'), HOME: root, USERPROFILE: root };
+delete env.OPENAI_API_KEY;
+delete env.DEEPSEEK_API_KEY;
+const source = resolve(import.meta.dirname, '../..');
+const server = 'luming-teams';
+const marketplace = 'teams-isolation';
+
+function prepare() {
+  const market = join(root, 'market');
+  const plugin = join(market, 'plugins', server);
+  const catalog = join(market, '.agents', 'plugins');
+  mkdirSync(catalog, { recursive: true });
+  mkdirSync(env.CODEX_HOME);
+  for (const file of ['runtime', 'plugin.json', 'mcp.json', 'skills']) {
+    cpSync(join(source, file), join(plugin, file), { recursive: true });
+  }
+
+  writeFileSync(
+    join(catalog, 'marketplace.json'),
+    JSON.stringify({
+      name: marketplace,
+      interface: { displayName: 'Teams test' },
+      plugins: [
+        {
+          name: server,
+          source: { source: 'local', path: './plugins/' + server },
+          policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
+          category: 'Productivity',
+        },
+      ],
+    }),
+  );
+  const run = (args) =>
+    execFileSync(exe, args, {
+      env,
+      cwd: tmpdir(),
+      windowsHide: true,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+  console.log(run(['--version']).trim());
+  run(['plugin', 'marketplace', 'add', market]);
+  run(['plugin', 'add', server + '@' + marketplace]);
+  const config = createTeamConfiguration(join(root, '.codexworkbench', server));
+  const provider = config.provider.get();
+  config.provider.update(provider.revision, {
+    settings: {
+      ...provider.settings,
+      entryPath: join(source, 'tests', 'fixtures', 'acp-agent.mjs'),
+    },
+  });
+
+  return config.members.create(memberInput('审查官'));
+}
+
+function rpcClient(child) {
+  let number = 0;
+  const pending = new Map();
+  const send = (value) => child.stdin.write(JSON.stringify(value) + '\n');
+  const rl = createInterface({ input: child.stdout });
+  rl.on('line', (line) => {
+    const response = JSON.parse(line);
+    if (response.method) {
+      return;
+    }
+
+    const item = pending.get(response.id);
+    if (item) {
+      pending.delete(response.id);
+      if (response.error) {
+        item.reject(new Error(response.error.message));
+      } else {
+        item.resolve(response.result);
+      }
+    }
+  });
+  child.on('exit', () => {
+    for (const item of pending.values()) {
+      item.reject(new Error('App Server exited'));
+    }
+  });
+
+  return {
+    send,
+    call(method, params) {
+      const item = Promise.withResolvers();
+      const id = ++number;
+      pending.set(id, item);
+      send({ id, method, params });
+
+      return item.promise;
+    },
+  };
+}
+
+async function inspectThread(call, cwd, member) {
+  const { thread } = await call('thread/start', { cwd, ephemeral: true, sandbox: 'read-only' });
+  const threadId = thread.id;
+  const { data } = await call('mcpServerStatus/list', { threadId, detail: 'full' });
+  const current = data.find((entry) => entry.name === server);
+  assert.ok(current, 'missing installed MCP Server');
+  const base = { threadId, server };
+  const tool = (name, args = {}) =>
+    call('mcpServer/tool/call', { ...base, tool: name, arguments: args });
+  const read = async (uri) => (await call('mcpServer/resource/read', { ...base, uri })).contents[0];
+  const search = current.serverCapabilities.extensions['openai/mentions'].searchTool;
+  const items = (await tool(search, { query: '审查' })).structuredContent.items;
+  assert.equal(items.length, 1);
+  const selected = JSON.parse((await read(items[0].uri)).text);
+  assert.equal(selected.memberId, member.id);
+  const uri = current.tools.team_start._meta.ui.resourceUri;
+  const card = await read(uri);
+  assert.equal(card.mimeType, 'text/html;profile=mcp-app');
+  const list = await tool('team_list');
+  assert.ok(!list.isError, JSON.stringify(list.content));
+
+  return { tool, items: list.structuredContent.items };
+}
+
+async function verify(call, member) {
+  const cwd = join(root, 'project-A');
+  const other = join(root, 'project-B');
+  mkdirSync(cwd);
+  mkdirSync(other);
+  const skills = (await call('skills/list', { cwds: [cwd], forceReload: true })).data[0];
+  const skill = skills.skills.find((entry) => entry.pluginId === server + '@' + marketplace);
+  console.log('Installed skill', skill?.name, skill?.enabled, skill?.interface?.displayName);
+  assert.equal(skill?.name, 'luming-teams:luming-team');
+  assert.equal(skill.enabled, true);
+  const first = await inspectThread(call, cwd, member);
+  assert.equal(first.items.length, 0);
+  console.log('Member reference read. No search side effects.');
+  const started = await first.tool('team_start', request(member.id, 'host-proof'));
+  assert.ok(!started.isError, JSON.stringify(started.content));
+  const { taskId } = started.structuredContent;
+  const delivery = (await first.tool('team_wait', { taskId })).structuredContent;
+  assert.equal(delivery.status, 'submitted');
+  assert.ok(delivery.delivery.content.includes('检查窄窗布局'));
+  const review = await first.tool('team_review', {
+    taskId,
+    reviewToken: delivery.reviewToken,
+    ...verdict(delivery.revision),
+  });
+  assert.equal(review.structuredContent.status, 'accepted');
+  const progress = await first.tool('team_progress', {
+    taskId,
+    cardToken: started._meta.cardToken,
+  });
+  assert.equal(progress.structuredContent.status, 'accepted');
+  console.log('App Server returned submitted, reviewed, accepted via local fixture.');
+  const second = await inspectThread(call, cwd, member);
+  assert.equal(second.items[0].taskId, taskId);
+  const third = await inspectThread(call, other, member);
+  assert.equal(third.items.length, 0);
+  assert.ok((await third.tool('team_get', { taskId })).isError);
+  console.log('Verified two threads in project A and isolation from project B.');
+}
+
+async function run(member) {
+  const child = spawn(exe, ['app-server', '--stdio'], {
+    cwd: tmpdir(),
+    env,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const exit = once(child, 'exit');
+  const timer = setTimeout(() => {
+    child.kill();
+  }, 55000);
+
+  try {
+    const { call, send } = rpcClient(child);
+    await call('initialize', {
+      clientInfo: { name: 'teams-e2e', version: '1' },
+      capabilities: { experimentalApi: true },
+    });
+    send({ method: 'initialized' });
+    await verify(call, member);
+  } finally {
+    child.stdin.end();
+    const kill = setTimeout(() => {
+      child.kill();
+    }, 2000);
+    await exit;
+    clearTimeout(timer);
+    clearTimeout(kill);
+  }
+}
+
+try {
+  await run(prepare());
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}

@@ -1,0 +1,93 @@
+import type { TaskRecord, TaskStatus, TaskSummary } from '../../contracts/task.ts';
+
+export function nextAction(status: TaskStatus) {
+  switch (status) {
+    case 'queued':
+    case 'running':
+      return 'wait';
+    case 'submitted':
+      return 'review';
+    case 'accepted':
+    case 'cancelled':
+    case 'rejected':
+    case 'failed':
+    case 'interrupted':
+      return 'stop';
+  }
+}
+
+export function summary(row: TaskSummary) {
+  const { id, ...fields } = row;
+  return {
+    taskId: id,
+    ...fields,
+    nextAction: row.status === 'submitted' ? 'get' : nextAction(row.status),
+  };
+}
+
+export function card(task: TaskRecord, memberName?: string) {
+  const { review, snapshot } = task;
+  return {
+    taskId: task.id,
+    memberId: task.request.memberId,
+    title: task.request.title,
+    revision: task.revision,
+    status: task.status,
+    phase: task.phase,
+    progressMessage: task.progressMessage,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    memberName: snapshot?.memberName ?? memberName,
+    modelId: snapshot?.actualModelId ?? undefined,
+    errorMessage: task.errorMessage ?? undefined,
+    review: review
+      ? {
+          summary: review.summary,
+          passed: review.checks.filter((check) => check.result === 'passed').length,
+          total: review.checks.length,
+        }
+      : undefined,
+  };
+}
+
+export function detail(task: TaskRecord) {
+  const {
+    memberId,
+    title,
+    objective,
+    instructions,
+    scope,
+    references,
+    acceptanceCriteria,
+    previousTaskId,
+    relation,
+  } = task.request;
+
+  return {
+    taskId: task.id,
+    memberId,
+    title,
+    objective,
+    instructions,
+    scope,
+    references,
+    acceptanceCriteria,
+    previousTaskId,
+    relation,
+    status: task.status,
+    phase: task.phase,
+    revision: task.revision,
+    progressMessage: task.progressMessage,
+    memberName: task.snapshot?.memberName,
+    modelId: task.snapshot?.actualModelId,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    stopReason: task.stopReason,
+    errorCode: task.errorCode,
+    errorMessage: task.errorMessage,
+    delivery: task.delivery,
+    partialOutput: task.partialOutput,
+    review: task.review,
+    nextAction: nextAction(task.status),
+  };
+}

@@ -1,0 +1,6 @@
+interface:
+  display_name: "鹿鸣团队"
+  short_description: "将只读任务交给选中的团队成员，在当前对话中等待交付并逐项复核"
+  default_prompt: "请用 $luming-team 将任务委派给我选中的成员，收到结果后独立核对并告诉我结论。"
+policy:
+  allow_implicit_invocation: true

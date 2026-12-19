@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "luming-teams",
+  "version": "0.0.0",
+  "description": "在 Codex 对话中引用鹿鸣团队成员，委派只读任务，查看进度并由主代理核对结果。",
+  "author": { "name": "doomclouds" },
+  "license": "MIT",
+  "keywords": ["team", "teams", "鹿鸣团队", "ACP"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "鹿鸣团队 · Luming Teams",
+        "shortDescription": "在对话中选择职位、委派任务并核对交付",
+        "developerName": "doomclouds",
+        "category": "Productivity",
+        "capabilities": ["Interactive"]
+      }
+    }
+  }
+}

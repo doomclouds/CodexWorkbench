@@ -1,6 +1,26 @@
 # 鹿鸣团队 · Luming Teams
 
-当前已接入 DeepSeek Harness（DSH）的 ACP 会话、全局配置、成员管理和任务生命周期服务。先读[协作规范与验收用例](SPEC.md)，再看[配置字段](src/contracts/configuration.ts)和[任务契约](src/contracts/task.ts)。插件清单、MCP 服务、原生职位选择、管理页和卡片尚未交付。
+鹿鸣团队通过 Codex 职位引用委派只读任务，使用 DeepSeek Harness（DSH）执行，由当前主代理独立验收。当前为本地开发版，包含插件清单、stdio 服务、[协作 Skill](skills/luming-team/SKILL.md) 和内联任务卡片。管理页面与商城发布尚未交付。
+
+## 在 Codex 中使用
+
+1. 先通过[配置服务](src/bootstrap/configuration.ts)登记成员。新库没有默认职位。DSH 由用户自行安装，真实执行可能产生费用。下文的隔离测试使用临时成员与本地 ACP 对端。
+2. 在输入框里输入 `@team`，选中鹿鸣团队后按 Tab。按职位或简介搜索并选择成员。示例请求为「检查窄窗下的工具栏，指出源码位置与验证依据」。此操作路径在原型上验证过，当前包的原生菜单仍需实机复核。
+3. 由主代理委派、等待和核对结果。卡片只读进度，展开可查看时间与验收摘要。卡片显示「待验收」时，成员已经交付，主代理尚未确认结果。
+4. 若连接中断，回到原项目请主代理查询任务。跨连接恢复验收时需要重新读取交付，不能使用原卡片直接验收。
+
+### 工具与范围
+
+| 入口 | 业务服务与限制 |
+| --- | --- |
+| `team_mentions`、`resources/read` | 通过 [Composer Mentions](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#composer-at-mentions) 查找已启用的成员，按 `luming-teams://members/{id}` 读取当前职位。只读，不调用模型。 |
+| `team_start`、`team_wait` | 启动幂等任务并展示内联卡片，单次等待最长 15 秒，等待结束不代表执行结束。 |
+| `team_get`、`team_list` | 在当前项目内读取详情或分页摘要。列表默认 20 项，最多 99 项，hasMore 表示还有下一页。 |
+| `team_review` | 用读取 submitted 结果时获得的凭据与交付版本，提交逐项复核和证据。凭据绑定连接、对话和项目，30 分钟后失效。 |
+| `team_cancel` | 请求取消，等待实际结果。 |
+| `team_progress` | 只供原始卡片使用。与验收凭据分开，不能取交付正文或提交决定。 |
+
+本机 Windows Codex App Server 在声明 [Codex 实验性 sandbox-state 能力](https://github.com/openai/codex/blob/rust-v0.179.0-alpha.5.1/codex-rs/codex-mcp/src/sandbox_metadata.rs) 后，按调用提供本地项目 URI 和 threadId。插件仅用它们定位项目和对话。缺少这两个字段或目录身份变化时，任务操作会失败。不会采用插件安装路径或工具参数中任意指定的根目录。该能力可能随宿主版本变化，仅在受信任的本地宿主中使用。项目定位不能替代宿主授权或操作系统沙箱。
 
 ## 从委派到验收
 
@@ -98,10 +118,18 @@ pnpm --filter @codexworkbench/luming-teams test:lint
 pnpm --filter @codexworkbench/luming-teams test:unit
 pnpm --filter @codexworkbench/luming-teams test:integration
 pnpm --filter @codexworkbench/luming-teams test:tasks
+pnpm --filter @codexworkbench/luming-teams test:mcp
 pnpm --filter @codexworkbench/luming-teams build
+pnpm --filter @codexworkbench/luming-teams test:card
 ```
 
-`build` 依次执行 Lint、类型检查和默认测试，任一步出错即停止。默认测试使用临时数据与本地协议对端。当前阶段不生成商城运行资源。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
+`build` 执行 Lint、前后端类型检查和默认测试，构建单文件卡片并打包到 `runtime/server.mjs`，再将插件运行文件复制到临时目录运行独立 stdio 冒烟验证。默认测试不调用付费模型。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
+
+先完成构建，再用 Playwright Chromium 运行 `test:card`。在 Windows 有桌面版 Codex 的环境中，可用 PowerShell 执行下列隔离宿主测试。脚本创建独立的用户目录、临时商城和项目，按流程注册插件，核对 Skill、职位、任务、卡片资源和项目隔离。使用 App Server 直接调用工具，不启动真实模型轮次，不会修改当前安装。
+
+```powershell
+pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).Source
+```
 
 `pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复。随后用不可用模型检查[派发前失败与去重](tests/live/task-lifecycle.mjs)，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
 

@@ -5,7 +5,15 @@ const source = fileURLToPath(new URL('../src/', import.meta.url));
 const layers = new Map([
   ['./contracts', ['zod']],
   ['./core', ['./contracts']],
-  ['./server', ['./core', './contracts', '@modelcontextprotocol/sdk/server/mcp.js']],
+  [
+    './server',
+    [
+      './core',
+      './contracts',
+      '@modelcontextprotocol/sdk/server/mcp.js',
+      '@modelcontextprotocol/sdk/types.js',
+    ],
+  ],
   [
     './providers/acp',
     [
@@ -24,7 +32,14 @@ const layers = new Map([
   ],
   [
     './bootstrap',
-    ['./server', './core', './providers/deepseek-harness', './storage', './contracts'],
+    [
+      './server',
+      './core',
+      './providers/deepseek-harness',
+      './storage',
+      './contracts',
+      '@modelcontextprotocol/sdk/server/stdio.js',
+    ],
   ],
   ['./app', ['./bridge', './contracts', 'react', 'react-dom/client']],
   ['./bridge', ['./contracts', '@modelcontextprotocol/ext-apps']],
@@ -68,6 +83,14 @@ function layerOf(path) {
 
 function permits(layer, filename, node) {
   const specifier = node.source.value;
+  const caller = sourcePath(filename);
+  if (specifier === 'node:url') {
+    return caller === './server/context.ts';
+  }
+  if (specifier === 'node:crypto' && layer === './server') {
+    return caller === './server/tools/tasks.ts';
+  }
+
   if (specifier === 'node:process') {
     const allowed = ['env', 'execPath', 'platform'];
 
@@ -84,6 +107,13 @@ function permits(layer, filename, node) {
   }
 
   const target = localImport ? sourcePath(resolve(dirname(filename), specifier)) : specifier;
+  if (caller.startsWith('./server/mentions/') && localImport) {
+    return /^\.\/(?:contracts|server\/mentions)\//u.test(target);
+  }
+  if (layer === './server' && /^\.\/core\/(?:sessions|ports|providers)\//iu.test(target)) {
+    return false;
+  }
+
   const scope = scopedAccess.find((item) =>
     localImport ? item.module.test(target) : item.package === target,
   );

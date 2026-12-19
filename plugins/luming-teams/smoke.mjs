@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createTeamConfiguration } from './src/bootstrap/configuration.ts';
+import { memberInput } from './tests/support/member.mjs';
+import { request, verdict } from './tests/support/task.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'luming-teams-package-'));
+const plugin = join(root, '独立插件');
+const project = join(root, '项目 A');
+const client = new Client({ name: 'teams-package-check', version: '1.0.0' });
+
+try {
+  mkdirSync(project);
+  for (const file of ['plugin.json', 'mcp.json', 'runtime', 'skills']) {
+    cpSync(join(import.meta.dirname, file), join(plugin, file), { recursive: true });
+  }
+
+  const manifest = JSON.parse(readFileSync(join(plugin, 'plugin.json'), 'utf8'));
+  const launcher = JSON.parse(readFileSync(join(plugin, 'mcp.json'), 'utf8')).mcpServers[
+    manifest.name
+  ];
+  assert.equal(launcher.command, 'node');
+  assert.equal(launcher.cwd, '${PLUGIN_ROOT}');
+  assert.equal(manifest.name, 'luming-teams');
+  const fixture = join(root, 'agent.mjs');
+  cpSync(join(import.meta.dirname, 'tests/fixtures/acp-agent.mjs'), fixture);
+  const { members, provider } = createTeamConfiguration(
+    join(root, '.codexworkbench', manifest.name),
+  );
+  const initial = provider.get();
+  provider.update(initial.revision, { settings: { ...initial.settings, entryPath: fixture } });
+  const member = members.create(memberInput('审查官'));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    cwd: plugin,
+    args: launcher.args.map((arg) => arg.replace('${PLUGIN_ROOT}', plugin)),
+    env: { HOME: root, USERPROFILE: root },
+  });
+  await client.connect(transport);
+  const meta = {
+    threadId: 'package',
+    'codex/sandbox-state': { sandboxCwd: pathToFileURL(project).href },
+  };
+
+  async function call(name, args) {
+    const response = await client.callTool({ name, arguments: args, _meta: meta });
+    assert.ok(!response.isError, JSON.stringify(response.content));
+
+    return response;
+  }
+
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, 8);
+  const search = client.getServerCapabilities().extensions['openai/mentions'].searchTool;
+  const matches = (await call(search, { query: '审查' })).structuredContent.items;
+  assert.equal(matches.length, 1);
+  const role = await client.readResource({ uri: matches[0].uri });
+  assert.equal(JSON.parse(role.contents[0].text).memberId, member.id);
+  const uri = tools.find((tool) => tool.name === 'team_start')._meta.ui.resourceUri;
+  const card = await client.readResource({ uri });
+  assert.equal(card.contents[0].mimeType, 'text/html;profile=mcp-app');
+  assert.equal(
+    card.contents[0].text,
+    readFileSync(join(import.meta.dirname, 'dist/card/card.html'), 'utf8'),
+  );
+  const started = await call('team_start', request(member.id, 'smoke'));
+  const { taskId } = started.structuredContent;
+  const delivery = (await call('team_wait', { taskId })).structuredContent;
+  assert.equal(delivery.status, 'submitted');
+  assert.ok(delivery.delivery.content.includes('检查窄窗布局'));
+  const review = await call('team_review', {
+    taskId,
+    reviewToken: delivery.reviewToken,
+    ...verdict(delivery.revision),
+  });
+  assert.equal(review.structuredContent.status, 'accepted');
+  const progress = await call('team_progress', { taskId, cardToken: started._meta.cardToken });
+  assert.equal(progress.structuredContent.status, 'accepted');
+  console.log(
+    'Standalone stdio package: 8 tools, member reference, card, submitted, reviewed, accepted.',
+  );
+} finally {
+  await client.close();
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+}

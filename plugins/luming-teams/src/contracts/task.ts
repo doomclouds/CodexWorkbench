@@ -11,7 +11,7 @@ const evidence = z.strictObject({ kind: required, description: required });
 const criterion = z.strictObject({ id: required, description: required });
 const scope = z.strictObject({ access: z.literal('read-only'), paths: z.array(required) });
 
-const request = z.strictObject({
+export const taskRequestSchema = z.strictObject({
   requestId: required,
   memberId: required,
   title: required,
@@ -36,7 +36,7 @@ const check = z.strictObject({
   reason: required,
 });
 
-const review = z.strictObject({
+export const reviewSchema = z.strictObject({
   expectedRevision: z.int().positive(),
   decision: z.enum(['accept', 'reject']),
   summary: required,
@@ -72,12 +72,12 @@ export type TaskPhase =
   | 'cancelling'
   | 'finished';
 
-export type TaskInput = z.input<typeof request>;
-export type TaskRequest = z.output<typeof request>;
+export type TaskInput = z.input<typeof taskRequestSchema>;
+export type TaskRequest = z.output<typeof taskRequestSchema>;
 export type TaskOrigin = z.infer<typeof origin>;
-export type ReviewInput = z.infer<typeof review>;
+export type ReviewInput = z.infer<typeof reviewSchema>;
 
-const taskReview = review.extend({
+const taskReview = reviewSchema.extend({
   reviewerKind: z.literal('codex'),
   reviewerModel: required.nullable(),
   reviewedAt: z.int(),
@@ -164,6 +164,6 @@ export interface TaskEvent {
   at: number;
 }
 
-export const parseRequest = (input: unknown): TaskRequest => request.parse(input);
+export const parseRequest = (input: unknown): TaskRequest => taskRequestSchema.parse(input);
 export const parseOrigin = (input: unknown): TaskOrigin => origin.parse(input);
-export const parseReview = (input: unknown): ReviewInput => review.parse(input);
+export const parseReview = (input: unknown): ReviewInput => reviewSchema.parse(input);

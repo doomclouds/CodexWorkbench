@@ -1,0 +1,31 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { createContexts, type OpenProject } from './context.ts';
+import { registerMentions } from './mentions/search.ts';
+import { registerCard } from './resources/card.ts';
+import { registerTaskTools } from './tools/tasks.ts';
+
+interface TeamServerOptions {
+  candidates: Parameters<typeof registerMentions>[1];
+  open: OpenProject;
+  cardHtml: string;
+}
+
+export function createServer(options: TeamServerOptions) {
+  const server = new McpServer(
+    { name: 'luming-teams', version: '0.0.0' },
+    {
+      capabilities: {
+        experimental: { 'codex/sandbox-state': {} },
+        extensions: { 'openai/mentions': { searchTool: 'team_mentions', searchHint: '团队成员' } },
+      },
+      instructions:
+        '用户明确委派给已引用的职位后，使用 team_start。保持同一轮，以同一任务 ID 调用 team_wait 直到交付或结束。独立检查交付后带当前版本和凭据调用 team_review。不得将成员回复直接当作验收通过。',
+    },
+  );
+  const contexts = createContexts(options.open);
+  registerMentions(server, options.candidates);
+  registerCard(server, options.cardHtml);
+  registerTaskTools(server, contexts.current, options.candidates);
+
+  return Object.assign(server, { drain: () => contexts.drain() });
+}
