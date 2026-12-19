@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 界面与交互审查"
-  short_description: "四轮独立审查界面，也可单选一轮，用中英文术语讲清问题和改法"
-  default_prompt: "请用 $luming-ui-review 审查这个界面，指出最值得质疑的设计，用反例检验你的建议，并按影响给出证据和验收条件。"
+  short_description: "按产品、交互、视觉和真实使用体验分轮审查，给出证据、设计取舍和验收条件"
+  default_prompt: "请用 $luming-ui-review 做四轮界面审查，指出最值得改和保留的设计，用专业术语解释原因，给出反例、证据和复查条件。"
 policy:
   allow_implicit_invocation: true
