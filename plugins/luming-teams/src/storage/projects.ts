@@ -1,5 +1,5 @@
 import { realpathSync, statSync } from 'node:fs';
-import { basename, sep } from 'node:path';
+import { parse, sep } from 'node:path';
 import type { ProjectId } from '../contracts/identity.ts';
 import { isFullyQualifiedPath } from '../core/projects/paths.ts';
 
@@ -23,13 +23,50 @@ function identify(root: string): ProjectId {
   ]) as ProjectId;
 }
 
-export function projectName(id: string): string {
+function projectPath(id: string): string {
   const identity: unknown = JSON.parse(id);
   if (!Array.isArray(identity) || typeof identity[0] !== 'string') {
     throw new Error('Invalid project identity.');
   }
 
-  return basename(identity[0]) || '根目录';
+  return identity[0];
+}
+
+function suffixes(path: string): string[] {
+  const parts = path.slice(parse(path).root.length).split(sep).filter(Boolean);
+  return parts.length ? parts.map((_, index) => parts.slice(-1 - index).join('/')) : ['根目录'];
+}
+
+export function projectNames(ids: Set<string>, currentId?: string) {
+  const paths = Map.groupBy([...ids].sort(), projectPath);
+  const counts = new Map<string, number>();
+  for (const path of paths.keys()) {
+    for (const suffix of suffixes(path)) {
+      counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
+    }
+  }
+
+  const names = new Map<string, string>();
+  const ordinals = new Map<string, number>();
+  for (const [path, projects] of paths) {
+    const options = suffixes(path);
+    const unique = options.find((suffix) => counts.get(suffix) === 1);
+    const label = unique ?? options.at(-1)!;
+    for (const id of projects) {
+      if (id === currentId || (unique && projects.length === 1)) {
+        names.set(id, label);
+      } else {
+        const n = (ordinals.get(label) ?? 0) + 1;
+        ordinals.set(label, n);
+        names.set(
+          id,
+          label + '（' + (projects.includes(currentId ?? '') ? '历史' : '记录') + ' ' + n + '）',
+        );
+      }
+    }
+  }
+
+  return names;
 }
 
 export function bindProject(directory: string): BoundProject {

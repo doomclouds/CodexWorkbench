@@ -4,7 +4,7 @@ import { readOptions } from '../../../src/providers/acp/options.ts';
 import { configure, validateEntry } from '../../../src/providers/acp/provider.ts';
 
 test('only select options are projected, preserving provider values and excluding metadata', () => {
-  assert.deepEqual(readOptions(null).entries, []);
+  assert.deepEqual(readOptions(null), []);
   const options = readOptions([
     { id: 'toggle', type: 'boolean' },
     {
@@ -17,16 +17,19 @@ test('only select options are projected, preserving provider values and excludin
       ],
     },
   ]);
-  assert.deepEqual(options.entries, [
-    {
-      id: 'model',
-      currentValue: 'a/x',
-      choices: [
-        { name: 'X', value: 'a/x' },
-        { name: 'X', value: 'b/x' },
-      ],
-    },
-  ]);
+  assert.deepEqual(
+    options.map((entry) => entry.view),
+    [
+      {
+        id: 'model',
+        currentValue: 'a/x',
+        choices: [
+          { name: 'X', value: 'a/x' },
+          { name: 'X', value: 'b/x' },
+        ],
+      },
+    ],
+  );
 });
 
 test('uses ACP categories as stable selection roles and retains protocol option IDs', () => {
@@ -46,18 +49,65 @@ test('uses ACP categories as stable selection roles and retains protocol option 
   };
   const projected = readOptions([model, effort]);
   assert.deepEqual(
-    projected.entries.map(({ id, currentValue }) => [id, currentValue]),
+    projected.map(({ view: { id, currentValue } }) => [id, currentValue]),
     [
       ['model', 'a/x'],
       ['reasoning_effort', ''],
     ],
   );
-  assert.equal(projected.protocolIds.get('model'), model.id);
-  assert.equal(projected.protocolIds.get('reasoning_effort'), effort.id);
+  assert.equal(projected[0].protocolId, model.id);
+  assert.equal(projected[1].protocolId, effort.id);
   assert.throws(
     () => readOptions([model, { ...model, id: 'different' }]),
     /Ambiguous ACP configuration option: model/,
   );
+});
+
+test('an explicit category prevents a nonmodel selector from claiming a reserved role', () => {
+  const mode = {
+    id: 'model',
+    category: 'mode',
+    type: 'select',
+    currentValue: 'read-only',
+    options: [{ name: 'Read only', value: 'read-only' }],
+  };
+  const speed = {
+    ...mode,
+    id: 'reasoning_effort',
+    category: 'speed',
+  };
+  assert.deepEqual(readOptions([mode, speed]), []);
+  const model = { ...mode, id: 'actual-model', category: 'model' };
+  const effort = { ...speed, id: 'actual-effort', category: 'thought_level' };
+  const projected = readOptions([mode, speed, model, effort]);
+  assert.deepEqual(
+    projected.map(({ view: { id } }) => id),
+    ['model', 'reasoning_effort'],
+  );
+  assert.equal(projected[0].protocolId, model.id);
+  assert.equal(projected[1].protocolId, effort.id);
+});
+
+test('rejects duplicate protocol IDs even if they would have distinct roles', () => {
+  const model = {
+    id: 'same-picker',
+    category: 'model',
+    type: 'select',
+    currentValue: 'a',
+    options: [{ name: 'A', value: 'a' }],
+  };
+  assert.throws(
+    () => readOptions([model, { ...model, category: 'thought_level' }]),
+    /Duplicate ACP configuration option ID/,
+  );
+  assert.throws(
+    () => readOptions([model, { id: model.id, type: 'boolean', currentValue: true }]),
+    /Duplicate ACP configuration option ID/,
+  );
+
+  for (const id of ['', undefined, null, 1]) {
+    assert.throws(() => readOptions([{ ...model, id }]), /Invalid ACP configuration option ID/);
+  }
 });
 
 test('apply model before effort, retaining existing values when omitted', async () => {

@@ -1,3 +1,4 @@
+import { defaultProviderId } from './src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,8 +33,10 @@ try {
   const { members, provider } = createTeamConfiguration(
     join(root, '.codexworkbench', manifest.name),
   );
-  const initial = provider.get();
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath: fixture } });
+  const initial = provider.get(defaultProviderId);
+  provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, entryPath: fixture },
+  });
   const member = members.create(memberInput('审查官'));
   const transport = new StdioClientTransport({
     command: process.execPath,

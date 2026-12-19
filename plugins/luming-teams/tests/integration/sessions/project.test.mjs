@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,8 +22,8 @@ function setup(t) {
   const start = () => createTeamSessions({ directory });
 
   const { members, provider } = createTeamConfiguration(directory);
-  const initial = provider.get();
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+  const initial = provider.get(defaultProviderId);
+  provider.update(initial.id, initial.revision, { settings: { ...initial.settings, entryPath } });
 
   return { start, project, other, alias, directory, entryPath, members, provider };
 }
@@ -73,17 +74,21 @@ test(
     const { entryPath, provider } = setup(t);
     const rooted = entryPath.slice(2);
     for (const path of [rooted, rooted.replaceAll('\\', '/'), 'D:entry.js']) {
-      const initial = provider.get();
+      const initial = provider.get(defaultProviderId);
       assert.throws(
         () =>
-          provider.update(initial.revision, { settings: { ...initial.settings, entryPath: path } }),
+          provider.update(initial.id, initial.revision, {
+            settings: { ...initial.settings, entryPath: path },
+          }),
         /absolute provider/,
       );
     }
     for (const path of [entryPath, '\\\\server\\share\\bin.js', '//server/share/bin.js']) {
-      const initial = provider.get();
+      const initial = provider.get(defaultProviderId);
       assert.doesNotThrow(() =>
-        provider.update(initial.revision, { settings: { ...initial.settings, entryPath: path } }),
+        provider.update(initial.id, initial.revision, {
+          settings: { ...initial.settings, entryPath: path },
+        }),
       );
     }
   },
@@ -93,21 +98,22 @@ test('diagnostics and existing session services follow saved launcher changes', 
   const { start, project, directory, members, provider, entryPath } = setup(t);
   const service = start();
   const target = { project, memberId: members.create(memberInput()).id };
-  assert.equal((await provider.testConnection()).protocolVersion, 1);
+  assert.equal((await provider.testConnection(defaultProviderId)).protocolVersion, 1);
   assert.equal(
-    (await provider.discoverOptions()).find((item) => item.id === 'model').currentValue,
+    (await provider.discoverOptions(defaultProviderId)).find((item) => item.id === 'model')
+      .currentValue,
     'model-small',
   );
   const initial = await service.inspect(target);
 
-  const old = provider.get();
-  const edited = provider.update(old.revision, {
+  const old = provider.get(defaultProviderId);
+  const edited = provider.update(old.id, old.revision, {
     settings: { ...old.settings, entryPath: join(directory, 'missing.js') },
   });
-  await assert.rejects(provider.testConnection(), /does not point to a file/);
+  await assert.rejects(provider.testConnection(defaultProviderId), /does not point to a file/);
   await assert.rejects(service.inspect(target));
 
-  provider.update(edited.revision, { settings: { ...edited.settings, entryPath } });
+  provider.update(edited.id, edited.revision, { settings: { ...edited.settings, entryPath } });
   assert.deepEqual((await service.inspect(target)).binding, initial.binding);
 });
 

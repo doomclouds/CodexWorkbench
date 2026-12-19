@@ -31,6 +31,14 @@ function requireStopReason(reason: unknown): StopReason {
   }
 }
 
+function requireSessionId(id: unknown): ProviderSessionId {
+  if (typeof id !== 'string' || !id.isWellFormed() || !id.trim()) {
+    throw new Error('Invalid ACP session ID.');
+  }
+
+  return id as ProviderSessionId;
+}
+
 async function initialize(agent: ClientContext, timeout: number) {
   const hello = await agent.request(
     'initialize',
@@ -84,12 +92,9 @@ async function openSession(
   }
 
   const result = await agent.request<NewSessionResponse>('session/new', request, deadline(timeout));
-  if (!result.sessionId.trim()) {
-    throw new Error('Missing ACP session ID.');
-  }
 
   return {
-    id: result.sessionId as ProviderSessionId,
+    id: requireSessionId(result?.sessionId),
     options: readOptions(result.configOptions),
   };
 }
@@ -146,26 +151,21 @@ async function open(
   const sessionId = session.id;
 
   async function setOption(id: string, value: string) {
-    const option = session.options.entries.find((entry) => entry.id === id);
-    if (!option?.choices.some((choice) => choice.value === value)) {
+    const option = session.options.find((entry) => entry.view.id === id);
+    if (!option?.view.choices.some((choice) => choice.value === value)) {
       throw new Error('Unavailable ACP configuration value for ' + id);
     }
-    if (option.currentValue === value) {
+    if (option.view.currentValue === value) {
       return;
-    }
-
-    const configId = session.options.protocolIds.get(id);
-    if (!configId) {
-      throw new Error('Missing ACP configuration option ID.');
     }
 
     const response = await agent.request(
       'session/set_config_option',
-      { sessionId, configId, value },
+      { sessionId, configId: option.protocolId, value },
       deadline(timeout),
     );
     session.options = readOptions(response.configOptions);
-    if (session.options.entries.find((entry) => entry.id === id)?.currentValue !== value) {
+    if (session.options.find((entry) => entry.view.id === id)?.view.currentValue !== value) {
       throw new Error('ACP did not apply the requested value for ' + id);
     }
   }
@@ -226,7 +226,7 @@ async function open(
   return {
     id: sessionId,
     get options() {
-      return session.options.entries;
+      return session.options.map((entry) => entry.view);
     },
     setOption,
     prompt,

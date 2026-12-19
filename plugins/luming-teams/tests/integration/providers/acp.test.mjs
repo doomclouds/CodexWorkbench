@@ -5,8 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
+import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
 import { createAcpProvider, testAcpConnection } from '../../../src/providers/acp/client.ts';
 import { configure } from '../../../src/providers/acp/provider.ts';
+import { memberInput } from '../../support/member.mjs';
 
 const fixtureScript = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
 const fixtureSessionId = 'fixture-session';
@@ -84,6 +87,78 @@ async function assertExited(messages) {
 
   assert.equal(pids.some(isRunning), false);
 }
+
+test('does not send a model selection through a selector categorized as mode', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'misleading-model-option');
+  const session = await provider.open(cwd);
+  try {
+    await assert.rejects(
+      configure(session, { model: 'model-large' }),
+      /Unavailable ACP configuration value for model/,
+    );
+  } finally {
+    await session.close();
+  }
+
+  assert.ok(!requests().some((message) => message.method === 'session/set_config_option'));
+  await assertExited(messages);
+});
+
+function configuredMember(cwd, command) {
+  const { provider, members } = createTeamConfiguration(cwd);
+  const local = provider.create({
+    name: 'Local identity fixture',
+    kind: 'acp',
+    enabled: true,
+    settings: {
+      entryPath: command.command,
+      args: command.args,
+      controlTimeoutMs: command.controlTimeoutMs,
+      promptTimeoutMs: command.promptTimeoutMs,
+    },
+  });
+  const member = members.create(memberInput('Session identity reviewer', { providerId: local.id }));
+  const target = { project: cwd, memberId: member.id };
+
+  return { members, target, sessions: createTeamSessions({ directory: cwd }) };
+}
+
+for (const mode of [
+  'session-id-malformed',
+  'session-id-number',
+  'session-id-missing',
+  'session-id-null',
+  'session-id-blank',
+]) {
+  test('rejects invalid ACP session IDs before persisting a binding (' + mode + ')', async (t) => {
+    const { command, cwd, requests, messages } = fixture(t, mode);
+    const { members, target, sessions } = configuredMember(cwd, command);
+    await assert.rejects(sessions.inspect(target), /Invalid ACP session ID/);
+    assert.deepEqual(members.bindings(target.memberId), []);
+    assert.deepEqual(
+      requests().map((message) => message.method),
+      ['initialize', 'session/new'],
+    );
+    await assertExited(messages);
+  });
+}
+
+test('preserves a valid opaque ACP session ID across binding and resume', async (t) => {
+  const { command, cwd, messages, requests } = fixture(t, 'session-id-unicode');
+  const { members, target, sessions } = configuredMember(cwd, command);
+  const first = await sessions.inspect(target);
+  assert.equal(first.binding.sessionId, '  会话😄/\u0000第二段  ');
+  assert.deepEqual(members.bindings(target.memberId), [first.binding]);
+
+  const second = await createTeamSessions({ directory: cwd }).prompt(target, 'resume');
+  assert.deepEqual(second.binding, first.binding);
+  assert.equal(
+    requests().find((message) => message.method === 'session/resume').params.sessionId,
+    first.binding.sessionId,
+  );
+  assert.ok(second.reply.text.endsWith('resume'));
+  await assertExited(messages);
+});
 
 test('ACP opens, finds grouped options, prompts, resumes and releases independent processes', async (t) => {
   const { provider, cwd, requests, messages } = fixture(t);

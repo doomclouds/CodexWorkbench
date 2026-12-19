@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import { memberInput } from '../../support/member.mjs';
 import { context, failTool, settled, setupTeam, waitFor } from '../../support/mcp.mjs';
 import { request, verdict } from '../../support/task.mjs';
@@ -139,7 +141,7 @@ test('admin grants stay on the issuing Thread, project and connection', async (t
   const globalCatalog = await unscoped.call({ action: 'catalog' });
   assert.equal(globalCatalog.projectName, null);
   assert.equal(globalCatalog.members[0].id, member.id);
-  await unscoped.fail({ action: 'history', memberId: member.id, offset: 0, limit: 1 });
+  await unscoped.fail({ action: 'history', memberId: member.id, limit: 1 });
   await unscoped.fail({ action: 'detail', taskId: 'unknown-task' });
   await failTool(
     connection,
@@ -159,8 +161,8 @@ test('admin grants stay on the issuing Thread, project and connection', async (t
 test('direct Thread management saves shared configuration with revisions and reference protection while offline', async (t) => {
   const { connection, member, members, provider, directory, project, open } = await setupTeam(t);
   const offline = offlineProvider(directory);
-  const initial = provider.get();
-  provider.update(initial.revision, {
+  const initial = provider.get(defaultProviderId);
+  provider.update(initial.id, initial.revision, {
     settings: { ...initial.settings, entryPath: offline.launcher },
   });
   const panel = await manage(connection, context(project));
@@ -366,6 +368,56 @@ test('confirmation cannot delete a member edited in another connection while the
   assert.equal(members.get(member.id).revision, member.revision + 1);
 });
 
+for (const tool of [
+  'team_provider_create',
+  'team_provider_update',
+  'team_provider_delete',
+  'team_member_delete',
+]) {
+  test('cancelling ' + tool + ' prevents a later confirmed write', async (t) => {
+    const { open, members, member, provider, project, directory } = await setupTeam(t);
+    const offline = offlineProvider(directory);
+    const existing = provider.create(offline.input);
+    const argumentsByTool = {
+      team_provider_create: { ...offline.input, name: 'New provider' },
+      team_provider_update: updateProvider(existing, {
+        settings: { ...offline.input.settings, args: [offline.launcher, 'changed'] },
+      }),
+      team_provider_delete: deleteProvider(existing),
+      team_member_delete: deleteMember(member),
+    };
+    const before = { members: members.list(), providers: provider.list() };
+    const promptOpened = Promise.withResolvers();
+    const confirmation = Promise.withResolvers();
+    const connection = await open({
+      confirm: async () => {
+        promptOpened.resolve();
+        return confirmation.promise;
+      },
+    });
+    const cancel = new AbortController();
+    const call = connection.client.callTool(
+      { name: tool, arguments: argumentsByTool[tool], _meta: context(project) },
+      undefined,
+      { signal: cancel.signal },
+    );
+
+    try {
+      await promptOpened.promise;
+      cancel.abort();
+      await assert.rejects(call, { code: -32001 });
+      assert.deepEqual({ members: members.list(), providers: provider.list() }, before);
+
+      confirmation.resolve({ action: 'accept', content: { confirm: true } });
+      await delay(50);
+      assert.deepEqual({ members: members.list(), providers: provider.list() }, before);
+      assert.equal(existsSync(offline.marker), false);
+    } finally {
+      confirmation.resolve({ action: 'decline' });
+    }
+  });
+}
+
 test('admin task history is scoped to the current project, redacted and protected by references', async (t) => {
   const { connection, member, members, provider, project, other, directory } = await setupTeam(t);
   const metadata = context(project);
@@ -429,7 +481,7 @@ test('admin task history is scoped to the current project, redacted and protecte
   );
   assertPrivateFieldsAbsent(managed.projects, ['projectId', 'sessionId', 'path', 'cwd']);
 
-  const filter = { action: 'history', memberId: member.id, offset: 0, limit: 1 };
+  const filter = { action: 'history', memberId: member.id, limit: 1 };
   const history = await panel.call(filter);
   assert.equal(history.hasMore, true);
   assert.deepEqual(
@@ -445,13 +497,21 @@ test('admin task history is scoped to the current project, redacted and protecte
     'request',
     'delivery',
   ]);
-  const first = await panel.call({ ...filter, offset: 1 });
+  const [latest] = history.items;
+  const first = await panel.call({
+    ...filter,
+    after: { createdAt: latest.createdAt, id: latest.id },
+  });
   assert.equal(first.hasMore, false);
   assert.deepEqual(
     first.items.map((item) => item.id),
     [local.taskId],
   );
-  assert.deepEqual((await panel.call({ ...filter, offset: 2 })).items, []);
+  const [last] = first.items;
+  assert.deepEqual(
+    (await panel.call({ ...filter, after: { createdAt: last.createdAt, id: last.id } })).items,
+    [],
+  );
   assert.deepEqual(
     (await panel.call({ ...filter, status: 'submitted' })).items.map((item) => item.id),
     [newer.taskId],
@@ -488,14 +548,17 @@ test('admin task history is scoped to the current project, redacted and protecte
   await globalPanel.fail(filter);
   await globalPanel.fail({ action: 'detail', taskId: local.taskId });
   await panel.fail({ action: 'deleteMember', ...deleteMember(member) });
-  await panel.fail({ action: 'deleteProvider', ...deleteProvider(provider.get()) });
+  await panel.fail({
+    action: 'deleteProvider',
+    ...deleteProvider(provider.get(defaultProviderId)),
+  });
   const offline = offlineProvider(directory);
   const additional = await panel.call({ action: 'createProvider', input: offline.input });
   await panel.fail({
     action: 'updateMember',
     ...updateMember(member, { providerId: additional.id }),
   });
-  const currentProvider = provider.get();
+  const currentProvider = provider.get(defaultProviderId);
   const bindings = members.bindings(member.id);
   const changedProvider = await panel.call({
     action: 'updateProvider',
@@ -507,7 +570,7 @@ test('admin task history is scoped to the current project, redacted and protecte
   assert.equal(changedProvider.settings.entryPath, offline.launcher);
   await panel.call({ action: 'deleteProvider', ...deleteProvider(additional) });
   assert.deepEqual(members.get(member.id), member);
-  assert.deepEqual(provider.get(), changedProvider);
+  assert.deepEqual(provider.get(defaultProviderId), changedProvider);
   assert.equal(existsSync(offline.marker), false);
   assert.deepEqual(members.bindings(member.id), bindings);
   const ownTasks = createTeamTasks({ directory, project }).list();
@@ -534,7 +597,11 @@ test('a generic ACP provider with task history cannot change its launcher or be 
       ...offline.input,
       settings: {
         ...offline.input.settings,
-        args: [provider.get().settings.entryPath, 'normal', join(directory, 'local-trace.ndjson')],
+        args: [
+          provider.get(defaultProviderId).settings.entryPath,
+          'normal',
+          join(directory, 'local-trace.ndjson'),
+        ],
       },
     },
   });
@@ -563,9 +630,9 @@ test('a generic ACP provider with task history cannot change its launcher or be 
 });
 
 test('explicit panel diagnostics query the selected provider without delegating or binding a member', async (t) => {
-  const { connection, member, members, provider, project, directory } = await setupTeam(t);
+  const { connection, member, members, project, directory } = await setupTeam(t);
   const panel = await manage(connection, context(project));
-  const providerId = provider.get().id;
+  const providerId = defaultProviderId;
   const health = await panel.call({ action: 'testConnection', providerId });
   assert.deepEqual(health, { protocolVersion: 1, canResume: true, canClose: true });
   const options = await panel.call({

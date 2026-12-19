@@ -3,6 +3,7 @@ import type { SessionBinding } from '../../contracts/identity.ts';
 import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts';
 import type { PromptControls, SessionOpenObserver } from './provider.ts';
 import type {
+  TaskCursor,
   TaskDelivery,
   TaskEvent,
   TaskRecord,
@@ -28,6 +29,7 @@ export interface TaskRuntime {
 export interface TaskFilter {
   memberId?: string;
   status?: TaskStatus;
+  after?: TaskCursor;
   limit: number;
   offset: number;
 }

@@ -62,7 +62,7 @@ function acpInput(directory, name = 'Codex ACP') {
 
 test('persists multiple independent provider identities and supports revision-bound deletion', (t) => {
   const { directory, store } = setup(t);
-  const preset = store.getProvider();
+  const preset = store.getProvider(providerId);
   const input = acpInput(directory);
   const acp = store.createProvider(input);
   assert.match(acp.id, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
@@ -82,7 +82,7 @@ test('persists multiple independent provider identities and supports revision-bo
   assert.equal(changed.id, acp.id);
   assert.equal(changed.kind, acp.kind);
   assert.equal(changed.revision, 2);
-  assert.deepEqual(store.getProvider(), preset);
+  assert.deepEqual(store.getProvider(providerId), preset);
   assert.throws(() => reopened.deleteProvider(acp.id, acp.revision), /revision conflict/i);
   reopened.deleteProvider(acp.id, changed.revision);
   assert.throws(() => store.getProvider(acp.id), /Unknown provider/);
@@ -164,7 +164,7 @@ test('provider references prevent deletion and guard the launcher once task hist
 
 test('initializes only the built-in provider, and retains edits across instances', (context) => {
   const { directory, store, databasePath } = setup(context);
-  const provider = store.getProvider();
+  const provider = store.getProvider(providerId);
   assert.equal(provider.id, providerId);
   assert.equal(provider.kind, providerId);
   assert.equal(provider.revision, 1);
@@ -177,7 +177,7 @@ test('initializes only the built-in provider, and retains edits across instances
   assert.deepEqual(store.listMembers(), []);
   {
     using database = new DatabaseSync(databasePath);
-    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 3);
   }
   const changed = store.updateProvider(provider.id, provider.revision, () => ({
     ...providerInput(provider),
@@ -186,14 +186,14 @@ test('initializes only the built-in provider, and retains edits across instances
     settings: { ...provider.settings, promptTimeoutMs: 60000 },
   }));
   const reopened = createConfigurationStore(directory);
-  assert.deepEqual(reopened.getProvider(), changed);
+  assert.deepEqual(reopened.getProvider(providerId), changed);
   assert.equal(changed.createdAt, provider.createdAt);
   assert.equal(changed.revision, 2);
   assert.throws(
     () => reopened.updateProvider(provider.id, provider.revision, () => providerInput(provider)),
     /revision conflict/i,
   );
-  assert.deepEqual(store.getProvider(), changed);
+  assert.deepEqual(store.getProvider(providerId), changed);
 });
 
 test(
@@ -206,7 +206,7 @@ test(
     import { createConfigurationStore } from ${JSON.stringify(moduleUrl)};
     const [directory, name] = process.argv.slice(1);
     const store = createConfigurationStore(directory);
-    const provider = store.getProvider();
+    const provider = store.getProvider("deepseek-harness");
     try {
       const saved = store.updateProvider(provider.id, 1, () => ({
         name, enabled: provider.enabled, settings: provider.settings
@@ -229,7 +229,7 @@ test(
     );
     const replies = results.map(({ stdout }) => stdout);
     assert.equal(replies.filter((reply) => reply === 'conflict').length, 1);
-    const winner = store.getProvider();
+    const winner = store.getProvider(providerId);
     assert.equal(winner.revision, 2);
     assert.ok(replies.includes(winner.name));
   },
@@ -323,7 +323,10 @@ test('requires a still-registered member before committing a new production bind
   );
   sessions.insert(nextBinding, dshEndpoint);
   assert.deepEqual(store.bindings(next.id), [nextBinding]);
-  assert.deepEqual(store.snapshot(next.id), { member: paused, provider: store.getProvider() });
+  assert.deepEqual(store.snapshot(next.id), {
+    member: paused,
+    provider: store.getProvider(providerId),
+  });
   assert.throws(() => store.deleteMember(next.id, paused.revision), /existing session bindings/i);
   assert.throws(
     () =>
@@ -341,7 +344,7 @@ test('refuses an unrelated database without writing to it', (context) => {
     database.exec('CREATE TABLE unrelated (value TEXT)');
   }
   const original = readFileSync(databasePath);
-  assert.throws(() => store.getProvider(), /Unsupported Teams database/);
+  assert.throws(() => store.getProvider(providerId), /Unsupported Teams database/);
   assert.throws(
     () => createSessionStore(directory).find(storedBinding.key),
     /Unsupported Teams database/,
@@ -349,7 +352,7 @@ test('refuses an unrelated database without writing to it', (context) => {
   assert.deepEqual(readFileSync(databasePath), original);
 });
 
-for (const version of [0, 1, 99]) {
+for (const version of [0, 1, 2, 99]) {
   test(
     'refuses an unsupported database version ' + version + ' without rewriting it',
     (context) => {
@@ -378,7 +381,7 @@ for (const version of [0, 1, 99]) {
       }
       const original = readFileSync(databasePath);
       assert.throws(
-        () => store.getProvider(),
+        () => store.getProvider(providerId),
         new RegExp('Unsupported Teams database schema version: ' + version),
       );
       assert.throws(
@@ -409,15 +412,15 @@ for (const [damage, mutate] of [
     'refuses a current-version database with a ' + damage + ' without writing to it',
     (context) => {
       const { directory, store, databasePath } = setup(context);
-      const provider = store.getProvider();
+      const provider = store.getProvider(providerId);
       {
         using database = new DatabaseSync(databasePath);
         mutate(database);
-        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
+        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 3);
       }
       const original = readFileSync(databasePath);
       const sessions = createSessionStore(directory);
-      assert.throws(() => store.getProvider(), /Unsupported Teams database schema/);
+      assert.throws(() => store.getProvider(providerId), /Unsupported Teams database schema/);
       assert.throws(
         () =>
           store.updateProvider(provider.id, provider.revision, () => ({
@@ -439,12 +442,12 @@ for (const [damage, mutate] of [
 
 test('reads current schema without acquiring a write lock', (context) => {
   const { directory, store, databasePath } = setup(context);
-  const provider = store.getProvider();
+  const provider = store.getProvider(providerId);
   const sessions = createSessionStore(directory);
   using writer = new DatabaseSync(databasePath);
   writer.exec('BEGIN IMMEDIATE');
   try {
-    assert.deepEqual(store.getProvider(), provider);
+    assert.deepEqual(store.getProvider(providerId), provider);
     assert.equal(sessions.find(storedBinding.key), undefined);
   } finally {
     writer.exec('ROLLBACK');

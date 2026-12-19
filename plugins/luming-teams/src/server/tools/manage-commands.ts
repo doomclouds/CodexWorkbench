@@ -1,5 +1,6 @@
 import type { Catalog, HistoryDetail, ParsedCommand } from '../../contracts/admin.ts';
 import type {
+  Member,
   ProviderConfiguration,
   ProviderDraft,
   ProviderInput,
@@ -18,27 +19,35 @@ export interface Administration {
   provider: {
     get(id: string): ProviderConfiguration;
     create(input: ProviderDraft): ProviderConfiguration;
-    update(revision: number, changes: Partial<ProviderInput>, id: string): ProviderConfiguration;
+    update(id: string, revision: number, changes: Partial<ProviderInput>): ProviderConfiguration;
     remove(id: string, revision: number): void;
     references(id: string): ProviderReferences;
     testConnection(
       id: string,
     ): Promise<{ protocolVersion: number; canResume: boolean; canClose: boolean }>;
-    discoverOptions(modelId: string | undefined, id: string): Promise<readonly ProviderOption[]>;
+    discoverOptions(id: string, modelId?: string): Promise<readonly ProviderOption[]>;
   };
-  projectName(id: string): string;
+  projectNames(ids: Set<string>, currentId?: string): ReadonlyMap<string, string>;
 }
 
 function catalog(admin: Administration, project?: Project): Catalog {
   const { members, providers } = admin.members.catalog();
+  const ids = new Set<string>(
+    members.flatMap((member) => member.bindings.map(({ key }) => key.projectId)),
+  );
+
+  if (project) {
+    ids.add(project.id);
+  }
+  const names = admin.projectNames(ids, project?.id);
 
   return {
-    projectName: project ? admin.projectName(project.id) : null,
+    projectName: project ? names.get(project.id)! : null,
     providers,
     members: members.map(({ bindings, ...member }) => ({
       ...member,
       projects: bindings.map(({ key }) => ({
-        name: admin.projectName(key.projectId),
+        name: names.get(key.projectId)!,
         current: key.projectId === project?.id,
       })),
     })),
@@ -60,9 +69,27 @@ function historyDetail(task: TaskRecord): HistoryDetail {
     ...record,
     memberName: snapshot?.memberName,
     modelId: snapshot?.actualModelId ?? snapshot?.modelId,
+    modelName: snapshot?.actualModelName ?? undefined,
     reasoningEffort: snapshot?.actualReasoningEffort ?? snapshot?.reasoningEffort ?? undefined,
   };
 }
+
+export function executeAdmin(
+  admin: Administration,
+  command: Extract<
+    ParsedCommand,
+    { action: 'createMember' | 'updateMember' | 'createProvider' | 'updateProvider' }
+  >,
+): Member | ProviderConfiguration;
+export function executeAdmin(
+  admin: Administration,
+  command: Extract<ParsedCommand, { action: 'deleteMember' | 'deleteProvider' }>,
+): null;
+export function executeAdmin(
+  admin: Administration,
+  command: ParsedCommand,
+  project?: Project,
+): unknown;
 
 export function executeAdmin(admin: Administration, command: ParsedCommand, project?: Project) {
   const { members, provider } = admin;
@@ -82,17 +109,17 @@ export function executeAdmin(admin: Administration, command: ParsedCommand, proj
     case 'createProvider':
       return provider.create(command.input);
     case 'updateProvider':
-      return provider.update(command.expectedRevision, command.changes, command.providerId);
+      return provider.update(command.providerId, command.expectedRevision, command.changes);
     case 'deleteProvider':
       provider.remove(command.providerId, command.expectedRevision);
       return null;
     case 'testConnection':
       return provider.testConnection(command.providerId);
     case 'discoverOptions':
-      return provider.discoverOptions(command.modelId, command.providerId);
+      return provider.discoverOptions(command.providerId, command.modelId);
     case 'history': {
-      const { memberId, offset, limit, status } = command;
-      const rows = scopedTasks(project).list({ memberId, offset, limit: limit + 1, status });
+      const { memberId, after, limit, status } = command;
+      const rows = scopedTasks(project).list({ memberId, after, limit: limit + 1, status });
       return { items: rows.slice(0, limit), hasMore: rows.length > limit };
     }
     case 'detail':

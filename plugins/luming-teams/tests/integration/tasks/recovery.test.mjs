@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
@@ -20,8 +21,8 @@ function setup(t) {
   mkdirSync(join(project, 'src'), { recursive: true });
   writeFileSync(join(project, 'src', 'view.ts'), 'export const width = 320;');
   const { members, provider } = createTeamConfiguration(directory);
-  const initial = provider.get();
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+  const initial = provider.get(defaultProviderId);
+  provider.update(initial.id, initial.revision, { settings: { ...initial.settings, entryPath } });
   const member = members.create(memberInput('执行成员'));
   const other = members.create(memberInput('已交付成员'));
   const independent = members.create(memberInput('并行成员'));

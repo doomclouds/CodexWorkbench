@@ -8,6 +8,18 @@ const [mode = 'normal', argument, patchFlag, patchPath] = process.argv.slice(2);
 const launcher = mode === '--profile';
 const probe = launcher && patchFlag === '--patch';
 let sessionId = launcher ? randomUUID() : 'fixture-session';
+const sessionIds = new Map([
+  ['session-id-malformed', 'x\uD800'],
+  ['session-id-number', 42],
+  ['session-id-missing', undefined],
+  ['session-id-null', null],
+  ['session-id-blank', '   '],
+  ['session-id-unicode', '  会话😄/\u0000第二段  '],
+]);
+
+if (sessionIds.has(mode)) {
+  sessionId = sessionIds.get(mode);
+}
 const phaseTrace = process.env.LUMING_ACP_FIXTURE_PHASE_TRACE;
 let trace = launcher ? phaseTrace : argument;
 if (launcher) {
@@ -53,7 +65,7 @@ function options() {
     {
       id: 'model',
       name: 'Model',
-      category: 'model',
+      category: mode === 'misleading-model-option' ? 'mode' : 'model',
       type: 'select',
       currentValue: model,
       options: [

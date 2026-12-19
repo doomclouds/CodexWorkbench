@@ -1,4 +1,11 @@
-import { useId, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { ChevronDown, LoaderCircle } from 'lucide-react';
 
 export interface FocusHandle {
@@ -18,7 +25,7 @@ export interface ButtonProps {
   disabled?: boolean;
   busy?: boolean;
   type?: 'button' | 'submit' | 'reset';
-  onActivate?: () => void;
+  onActivate?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
   ref?: Ref<FocusHandle>;
   autoFocus?: boolean;

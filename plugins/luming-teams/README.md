@@ -53,7 +53,7 @@ const current = await tasks.wait(id, 15000);
 
 如果项目目录在服务运行期间被替换或重定向，任务会在派发前停止。请核对项目授权后重新创建服务。新目录即使路径相同，也不会继承原项目的任务或 DSH 会话。指向同一真实目录的别名共享任务和会话。在同一连接和对话中，原卡片及验收凭据也可以跨别名使用。
 
-**已有数据。** 旧版只记录了项目路径，不能确认原目录的身份。原任务和绑定记录保留在本机，不会自动归入当前项目。全局成员和提供方配置不受影响。升级后首次派发前请核对执行情况，避免把旧任务当成新请求再次发送。
+**已有数据。** 本版使用第 3 版数据库。发现旧开发库时会拒绝打开，原文件保持不变。没有自动升级或导入。验证新版时，请给配置和任务服务传入同一个空数据目录，保留旧库。首次派发前核对以前的执行情况，避免重复发送任务。
 
 任务取消或 ACP 连接中断时，可通过 `get(id).partialOutput` 查看已收到的部分回复。只有 `submitted` 状态下的正式交付可以验收。
 
@@ -67,9 +67,9 @@ const current = await tasks.wait(id, 15000);
 | --- | --- |
 | 查看提供方和引用 | `provider.list()`、`provider.get(id)`、`provider.usage(id)`、`provider.references(id)` |
 | 添加与删除 | `provider.create(input)`、`provider.remove(id, revision)`。无成员、会话和任务引用才可删除。 |
-| 保存设置 | `provider.update(revision, changes, id)`。传 settings 时提供完整的入口、参数和两个超时字段。 |
+| 保存设置 | `provider.update(id, revision, changes)`。传 settings 时提供完整的入口、参数和两个超时字段。 |
 | 检查连接 | `await provider.testConnection(id)` 只握手，检查恢复和关闭能力 |
-| 查模型和推理选项 | `await provider.discoverOptions(undefined, id)`、`await provider.discoverOptions(modelId, id)` |
+| 查模型和推理选项 | `await provider.discoverOptions(id)`、`await provider.discoverOptions(id, modelId)` |
 | 管理成员 | `members.create(input)`、`members.copy(id, name)`、`members.move(id, revision, direction)`、`members.update(id, revision, changes)`、`members.remove(id, revision)` |
 | 读取成员和候选 | `members.list()`、`members.get(id)`、`members.candidates()`。停用成员仍在管理列表中。 |
 | 查询成员的项目会话 | `members.bindings(id)` 只查本地绑定，不启动提供方 |
@@ -85,8 +85,7 @@ const current = await tasks.wait(id, 15000);
 ```ts
 import { createTeamConfiguration } from './src/bootstrap/configuration.ts';
 
-const { provider, members } = createTeamConfiguration();
-const settings = provider.get();
+const { members } = createTeamConfiguration();
 const positions = members.candidates();
 const projects = positions.map(({ id }) => members.bindings(id));
 ```
@@ -109,17 +108,19 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 ### DSH 入口
 
-连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。
+连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。操作已有提供方时，首个参数必须是从目录核实的 ID。省略 ID 不会自动选择预置项。
 
 ```ts
 const { provider } = createTeamConfiguration(directory);
-const current = provider.get();
-provider.update(current.revision, { settings: { ...current.settings, entryPath } });
-await provider.testConnection();
+const current = provider.get(providerId);
+provider.update(current.id, current.revision, { settings: { ...current.settings, entryPath } });
+await provider.testConnection(current.id);
 const sessions = createTeamSessions({ directory });
 ```
 
 保存配置时无需安装 DSH。主动检查连接或发现模型时，如果指定的脚本不存在或指向目录，诊断会报告入口文件问题。
+
+请在适配器中单独配置凭据。管理页面和主代理工具会拒绝常见的明文凭据参数、认证请求头及带口令的地址，也不会在错误消息中复述凭据。任意自定义参数的含义无法靠文本检查完全识别，不能把密钥粘贴到启动设置中。
 
 ## 开发检查
 

@@ -31,10 +31,15 @@ function colorDeclarations(colors, add) {
 }
 
 function typographyDeclarations(typography, add) {
-  add('font', typography.get('text-md').fontFamily);
+  const shared = typography.get('text-md').fontFamily;
+  add('font', shared);
   add('display-font', typography.get('text-display').fontFamily);
 
   for (const [name, value] of typography) {
+    if (name !== 'text-display' && value.fontFamily !== shared) {
+      throw new Error('Design font for ' + name + ' must match text-md.');
+    }
+
     add(name, dimension(value.fontSize));
     if (value.fontWeight) {
       add(name + '-weight', value.fontWeight);
@@ -42,8 +47,11 @@ function typographyDeclarations(typography, add) {
   }
 }
 
-export async function generateDesignCss() {
-  const { findings, designSystem, summary } = lint(await readFile(filePath, 'utf8'), { filePath });
+export async function generateDesignCss(markdown) {
+  const { findings, designSystem, summary } = lint(markdown ?? (await readFile(filePath, 'utf8')), {
+    filePath,
+  });
+
   if (summary.errors || summary.warnings) {
     throw new Error(
       'DESIGN.md 校验失败：' +

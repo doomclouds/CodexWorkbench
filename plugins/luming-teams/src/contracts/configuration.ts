@@ -5,8 +5,8 @@ const text = z.string().refine((value) => value.isWellFormed() && !value.include
 const required = text.refine((value) => value.trim().length > 0);
 const name = required.transform((value) => value.trim());
 const timeout = z.int().min(1).max(2147483647);
-const id = required;
-const providerId = id.transform((value) => value as ProviderId);
+const identifier = z.uuid().refine((value) => value === value.toLowerCase());
+const providerId = required.transform((value) => value as ProviderId);
 const metadata = {
   revision: z.int().positive(),
   createdAt: z.int().nonnegative(),
@@ -14,18 +14,38 @@ const metadata = {
 };
 
 export const defaultProviderId = 'deepseek-harness' as ProviderId;
+const providerIdentifier = z
+  .union([z.literal(defaultProviderId), identifier])
+  .transform((value) => value as ProviderId);
 export const providerKinds = ['deepseek-harness', 'acp'] as const;
 
 export type ProviderKind = (typeof providerKinds)[number];
+
+const credentialFlag =
+  /(?:^|[\s"'])--(?:api[_-]?key|(?:api|access|auth|bearer|refresh|id)[_-]?token|token|client[_-]?secret|secret(?:[_-](?:access[_-])?key)?|password|private[_-]?key)(?:=|\s|$)/iu;
+const credentialAssignment =
+  /(?:^|[=\s"'])(?:[a-z\d]+[_-])*(?:api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|token|password|client[_-]?secret|secret(?:[_-](?:access[_-])?key)?|private[_-]?key)=/iu;
+const credentialHeader = /(?:^|[=\s"'])(?:authorization:\s*(?:basic|bearer)\s|x-api-key:\s*)/iu;
+const credentialUrl = /[a-z][a-z\d+.-]*:\/\/[^/\s:@]*:[^/\s@]+@/iu;
+
+export function hasInlineCredentials(value: string): boolean {
+  return [credentialFlag, credentialAssignment, credentialHeader, credentialUrl].some((pattern) =>
+    pattern.test(value),
+  );
+}
+
+const launchText = text.refine((value) => !hasInlineCredentials(value), {
+  message: 'Provider launch settings cannot contain inline credentials.',
+});
 
 export const providerSchema = z.strictObject({
   name,
   enabled: z.boolean(),
   settings: z.strictObject({
-    entryPath: required.nullable(),
+    entryPath: launchText.refine((value) => value.trim().length > 0).nullable(),
     controlTimeoutMs: timeout,
     promptTimeoutMs: timeout,
-    args: z.array(text).optional(),
+    args: z.array(launchText).optional(),
   }),
 });
 
@@ -45,7 +65,10 @@ const launcherRule = {
 };
 export const providerDraftSchema = providerDraft.refine(validLauncher, launcherRule);
 export const providerRecordSchema = providerDraft
-  .extend({ id: providerId, ...metadata })
+  .extend({
+    id: providerIdentifier,
+    ...metadata,
+  })
   .refine(validLauncher, launcherRule);
 
 export const avatars = ['whale', 'chick', 'owl', 'fox'] as const;
@@ -62,7 +85,8 @@ export const memberSchema = z.strictObject({
 });
 
 export const memberRecordSchema = memberSchema.extend({
-  id: id.transform((value) => value as MemberId),
+  id: identifier.transform((value) => value as MemberId),
+  providerId: providerIdentifier,
   ...metadata,
 });
 

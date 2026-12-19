@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { memberIcon } from '../../contracts/avatars.ts';
 
 export interface TabsItem {
@@ -44,10 +44,26 @@ export function Tabs({
   panelId,
 }: TabsProps) {
   const tabs = useRef(new Map<string, HTMLButtonElement>());
+  const tablist = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string>();
+  const [layoutOrientation, setLayoutOrientation] = useState(orientation);
   const enabledIds = items.filter((item) => !item.disabled).map((item) => item.id);
   const entry = enabledIds.includes(value) ? value : enabledIds[0];
   const focusId = focusedId ?? entry;
+  useLayoutEffect(() => {
+    const element = tablist.current;
+    if (!element) {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      const vertical = getComputedStyle(element).flexDirection === 'column';
+      setLayoutOrientation(vertical ? 'vertical' : 'horizontal');
+    });
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, id: string) {
     if (event.nativeEvent.isComposing || event.defaultPrevented) {
@@ -63,10 +79,11 @@ export function Tabs({
 
   return (
     <div
+      ref={tablist}
       className="teams-ui-tabs"
       role="tablist"
       aria-label={label}
-      aria-orientation={orientation}
+      aria-orientation={layoutOrientation}
       data-orientation={orientation}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {

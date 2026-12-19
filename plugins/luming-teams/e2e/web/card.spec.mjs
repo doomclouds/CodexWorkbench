@@ -192,6 +192,30 @@ async function captureCard(frame, info, name) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
+test('执行阶段变化由独立的状态区域播报并保留详情焦点', async ({ page }) => {
+  const frame = await openCard(page, 520);
+  const progress = frame.getByRole('status').filter({ hasText: '成员正在处理' });
+  await expect(progress).toHaveCount(1);
+  await expect(progress).toBeVisible();
+  const summary = frame.locator('summary');
+  await summary.press('Enter');
+  await expect(summary).toBeFocused();
+  await expect(frame.locator('details')).toHaveAttribute('open', '');
+
+  await expectProgressRequest(page, 1, 5);
+  await respond(page, {
+    ...initialTask,
+    revision: 6,
+    phase: 'tool_call',
+    progressMessage: '正在逐条检查执行反馈',
+  });
+  const changed = frame.getByRole('status').filter({ hasText: '正在逐条检查执行反馈' });
+  await expect(changed).toBeVisible();
+  await expect(frame.locator('.status')).toHaveText('执行中');
+  await expect(summary).toBeFocused();
+  await expect(frame.locator('details')).toHaveAttribute('open', '');
+});
+
 test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同步最终验收', async ({ page }, info) => {
   const frame = await openCard(page, 520);
   const details = frame.locator('details');

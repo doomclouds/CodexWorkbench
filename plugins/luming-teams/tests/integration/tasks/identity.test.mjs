@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,9 +18,9 @@ function setup(t) {
   mkdirSync(project);
   mkdirSync(other);
   const { members, provider } = createTeamConfiguration(directory);
-  const current = provider.get();
+  const current = provider.get(defaultProviderId);
   const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
-  provider.update(current.revision, { settings: { ...current.settings, entryPath } });
+  provider.update(current.id, current.revision, { settings: { ...current.settings, entryPath } });
   const member = members.create(memberInput());
   const tasks = createTeamTasks({ directory, project });
   t.after(async () => {

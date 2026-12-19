@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -134,8 +135,8 @@ export async function setupAdmin(browserContext) {
   }
 
   const configuration = createTeamConfiguration(directory);
-  const initial = configuration.provider.get();
-  configuration.provider.update(initial.revision, {
+  const initial = configuration.provider.get(defaultProviderId);
+  configuration.provider.update(initial.id, initial.revision, {
     settings: { ...initial.settings, entryPath: fixtureFile, promptTimeoutMs: 5000 },
   });
   const connections = [];

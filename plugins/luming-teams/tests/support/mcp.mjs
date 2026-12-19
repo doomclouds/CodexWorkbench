@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -100,9 +101,9 @@ export async function setupTeam(t) {
   }
 
   const { members, provider } = createTeamConfiguration(directory);
-  const settings = provider.get();
+  const settings = provider.get(defaultProviderId);
   const entryPath = fileURLToPath(new URL('../fixtures/acp-agent.mjs', import.meta.url));
-  provider.update(settings.revision, {
+  provider.update(settings.id, settings.revision, {
     settings: { ...settings.settings, entryPath, promptTimeoutMs: 5000 },
   });
   const member = members.create(memberInput());

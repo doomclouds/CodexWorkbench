@@ -17,6 +17,13 @@ const allowed = [
   ['app/ui/menu.tsx', 'const trigger = <input style={{anchorName: name}} />;'],
   ['app/admin/main.tsx', "import { Users } from 'lucide-react';"],
   ['app/admin/forms/member.tsx', "import { Select } from '../../ui/index.ts';"],
+  ['app/admin/controller.ts', "import type { AdminClient } from '../../bridge/mcp/admin';"],
+  ['bridge/mcp/admin.ts', "import { catalogSchema } from '../../contracts/admin.ts';"],
+  ['app/card/task-card.tsx', "import '../ui/index.ts';"],
+  ['app/card/task-card.tsx', "import '../../bridge/mcp/card.ts';"],
+  ['app/ui/index.ts', "import '../../contracts/task.ts';"],
+  ['app/ui/index.ts', "import '../../contracts/avatars.ts';"],
+  ['bridge/mcp/card.ts', "import './theme.ts';"],
   ['providers/acp/provider.ts', "import { sep } from 'node:path';"],
   ['bootstrap/configuration.ts', "import '../providers/acp/provider.ts';"],
   ['server/tools/admin.ts', "import { randomUUID } from 'node:crypto';"],
@@ -87,9 +94,21 @@ for (const [file, code, rule] of [
   });
 }
 
-for (const code of ['<input />', '<select />', '<textarea />', '<div style={{padding:1}} />']) {
+for (const code of [
+  '<input />',
+  '<select />',
+  '<textarea />',
+  '<div style={{padding:1}} />',
+  '<div {...{style:{padding:1}}} />',
+  '<div {...{["style"]:{padding:1}}} />',
+]) {
   test('require shared controls and CSS for ' + code, async () => {
-    for (const file of ['app/admin/forms/editor.tsx', 'app/card/body.tsx']) {
+    for (const file of [
+      'app/admin/forms/editor.tsx',
+      'app/card/body.tsx',
+      'app/admin/forms/editor.jsx',
+      'app/card/body.jsx',
+    ]) {
       assert.ok(
         (await diagnostics(file, 'const fragment = ' + code + ';')).includes(
           'no-restricted-syntax',
@@ -98,6 +117,13 @@ for (const code of ['<input />', '<select />', '<textarea />', '<div style={{pad
     }
   });
 }
+
+test('allow a spread with no explicit style in Teams page markup', async () => {
+  assert.deepEqual(
+    await diagnostics('app/card/body.jsx', 'const fragment = <div {...{title: "任务"}} />;'),
+    [],
+  );
+});
 
 for (const [file, code] of allowed) {
   test('allow ' + file + ' ' + code, async () => {
@@ -108,6 +134,16 @@ for (const [file, code] of allowed) {
 const rejected = [
   ['app/admin/page.tsx', "import '../card/task-card.tsx';"],
   ['app/card/task-card.tsx', "import '../../bridge/mcp/admin.ts';"],
+  ['app/card/task-card.tsx', "import '../../bridge/mcp/admin';"],
+  ['app/card/task-card.tsx', "import '../../contracts/admin';"],
+  ['app/card/task-card.tsx', "import '../../bridge/mcp/../mcp/ADMIN.js';"],
+  ['app/Card/task-card.tsx', "import '../../contracts/ADMIN';"],
+  ['app/ui/index.ts', "export * from '../../contracts/admin.ts';"],
+  ['app/theme/index.ts', "export * from '../../bridge/mcp/admin';"],
+  ['bridge/mcp/theme.ts', "import './admin.ts';"],
+  ['bridge/mcp/theme.ts', "export * from '../../contracts/admin';"],
+  ['contracts/card.ts', "export * from './admin.ts';"],
+  ['bridge/mcp/card.ts', "import './admin';"],
   ['app/ui/index.ts', "import '../../bridge/mcp/admin.ts';"],
   ['bridge/mcp/card.ts', "import './admin.ts';"],
   ['app/admin/form.tsx', "import '@modelcontextprotocol/ext-apps';"],

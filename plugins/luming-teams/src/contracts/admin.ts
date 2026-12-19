@@ -60,6 +60,7 @@ export const historyDetailSchema = summary.extend({
   request: taskRequestSchema,
   memberName: id.optional(),
   modelId: id.optional(),
+  modelName: id.optional(),
   reasoningEffort: z.string().optional(),
   delivery: delivery.nullable(),
   review: taskReview.nullable(),
@@ -107,7 +108,7 @@ const command = z.discriminatedUnion('action', [
     memberId: z.uuid(),
     status: z.enum(statuses).optional(),
     limit: revision.max(99),
-    offset: count,
+    after: z.strictObject({ createdAt: count, id: z.uuid() }).optional(),
   }),
   z.strictObject({ action: z.literal('detail'), taskId: z.uuid() }),
 ]);

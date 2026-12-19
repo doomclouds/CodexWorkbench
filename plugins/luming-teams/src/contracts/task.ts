@@ -104,6 +104,7 @@ const snapshot = z.strictObject({
   modelId: required,
   reasoningEffort: text.nullable(),
   actualModelId: required.nullable(),
+  actualModelName: required.nullable(),
   actualReasoningEffort: text.nullable(),
 });
 
@@ -157,6 +158,8 @@ export interface TaskSummary {
   createdAt: number;
   updatedAt: number;
 }
+
+export type TaskCursor = Pick<TaskSummary, 'createdAt' | 'id'>;
 
 export interface TaskEvent {
   taskId: string;

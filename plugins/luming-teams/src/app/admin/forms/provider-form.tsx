@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight, CircleAlert, Circle, RefreshCw } from 'lucide-react';
-import type { Member, ProviderDraft } from '../../../contracts/configuration.ts';
+import {
+  hasInlineCredentials,
+  type Member,
+  type ProviderDraft,
+} from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import {
   Avatar,
@@ -11,6 +15,8 @@ import {
   TextField,
   type TextControlHandle,
 } from '../../ui/index.ts';
+
+const credentialError = '启动设置不能包含明文凭据，请在适配器中单独配置。';
 
 export interface ProviderFormProps {
   value: ProviderDraft;
@@ -115,6 +121,7 @@ function LauncherField({
     <TextField
       label={isDsh ? '启动文件' : '启动程序'}
       value={value.settings.entryPath ?? ''}
+      error={hasInlineCredentials(value.settings.entryPath ?? '') ? credentialError : undefined}
       required={!isDsh}
       placeholder={isDsh ? '自动定位' : '绝对路径'}
       description={launchLocked ? '已有会话或任务记录，无法更改启动配置。' : pathDescription}
@@ -310,6 +317,7 @@ export function ProviderForm({
           {entryField}
           <TextArea
             label="启动参数"
+            error={value.settings.args?.some(hasInlineCredentials) ? credentialError : undefined}
             rows={3}
             value={value.settings.args?.join('\n') ?? ''}
             placeholder="每行一个参数"

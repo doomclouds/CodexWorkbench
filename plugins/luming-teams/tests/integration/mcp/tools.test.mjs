@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
@@ -314,7 +315,7 @@ test('replays an original delegation after disabling its member or provider with
 
   members.update(disabled.id, disabled.revision, { enabled: true });
   const { provider } = createTeamConfiguration(directory);
-  provider.update(provider.get().revision, { enabled: false });
+  provider.update(defaultProviderId, provider.get(defaultProviderId).revision, { enabled: false });
   const repeatedWithDisabledProvider = await connection.invoke('team_start', input, metadata);
   assert.equal(repeatedWithDisabledProvider.structuredContent.taskId, taskId);
   assert.equal(repeatedWithDisabledProvider.structuredContent.revision, submitted.revision);

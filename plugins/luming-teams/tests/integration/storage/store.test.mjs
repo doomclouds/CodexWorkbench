@@ -104,13 +104,9 @@ test('does not associate a newly opened session with changed provider startup se
     sessionId: 'local-session',
   };
 
-  const updated = provider.update(
-    first.revision,
-    {
-      settings: { ...first.settings, args: ['different arg', ''] },
-    },
-    first.id,
-  );
+  const updated = provider.update(first.id, first.revision, {
+    settings: { ...first.settings, args: ['different arg', ''] },
+  });
   assert.throws(
     () => store.insert(binding, { kind: first.kind, ...first.settings }),
     /startup settings changed/,

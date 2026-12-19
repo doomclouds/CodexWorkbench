@@ -1,35 +1,14 @@
 import { useLayoutEffect, useRef } from 'react';
-import {
-  ArrowLeft,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  CircleStop,
-  CircleX,
-  Clock,
-  Folder,
-  LoaderCircle,
-  TriangleAlert,
-} from 'lucide-react';
+import { ArrowLeft, ChevronRight, Folder } from 'lucide-react';
 import type { HistoryDetail } from '../../contracts/admin.ts';
 import { statuses, type TaskStatus } from '../../contracts/task.ts';
 import { Button, Select, StatusText } from '../ui/index.ts';
+import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 import type { AdminController } from './controller.ts';
-
-const statusDisplay = {
-  queued: { label: '排队中', tone: 'muted', icon: Clock },
-  running: { label: '执行中', tone: 'link', icon: LoaderCircle },
-  submitted: { label: '待验收', tone: 'warning', icon: Clock },
-  accepted: { label: '验收通过', tone: 'success', icon: CircleCheck },
-  rejected: { label: '验收未通过', tone: 'danger', icon: CircleX },
-  failed: { label: '执行失败', tone: 'danger', icon: CircleAlert },
-  cancelled: { label: '已取消', tone: 'muted', icon: CircleStop },
-  interrupted: { label: '已中断', tone: 'warning', icon: TriangleAlert },
-} as const;
 
 const statusOptions = [
   { id: '', label: '全部状态' },
-  ...statuses.map((id) => ({ id, label: statusDisplay[id].label })),
+  ...statuses.map((id) => ({ id, label: taskStatusDisplay[id].label })),
 ];
 
 const checkDisplay = {
@@ -37,22 +16,6 @@ const checkDisplay = {
   failed: { tone: 'danger', label: '未通过' },
   unverified: { tone: 'warning', label: '未核实' },
 } as const;
-
-export function TaskStatusText({ status }: { status: TaskStatus }) {
-  const { label, tone, icon: Icon } = statusDisplay[status];
-  return (
-    <StatusText tone={tone}>
-      <Icon aria-hidden="true" />
-      {label}
-    </StatusText>
-  );
-}
-
-function dateLabel(timestamp: number) {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(
-    timestamp,
-  );
-}
 
 type State = ReturnType<AdminController['getState']>;
 
@@ -290,6 +253,8 @@ function Review({ detail }: { detail: HistoryDetail }) {
 
 function TaskDetail({ detail }: { detail: HistoryDetail }) {
   const { request } = detail;
+  const model = detail.modelName || detail.modelId;
+
   return (
     <article className="admin-task-detail">
       <header className="admin-task-title">
@@ -303,10 +268,10 @@ function TaskDetail({ detail }: { detail: HistoryDetail }) {
             <dd>{detail.memberName}</dd>
           </>
         )}
-        {detail.modelId && (
+        {model && (
           <>
             <dt>{detail.dispatchStartedAt === null ? '配置模型' : '模型'}</dt>
-            <dd>{detail.modelId}</dd>
+            <dd>{model}</dd>
           </>
         )}
         {detail.reasoningEffort && (

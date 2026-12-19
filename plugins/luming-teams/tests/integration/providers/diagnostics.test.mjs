@@ -93,14 +93,14 @@ test('missing scripts and directories are diagnosed on demand after offline savi
   const { cwd } = fixture(t);
   const { provider } = createTeamConfiguration(cwd);
   for (const entryPath of [join(cwd, 'missing-dsh.js'), cwd]) {
-    const initial = provider.get();
-    const saved = provider.update(initial.revision, {
+    const initial = provider.get(providerId);
+    const saved = provider.update(initial.id, initial.revision, {
       settings: { ...initial.settings, entryPath },
     });
     assert.equal(saved.settings.entryPath, entryPath);
     const invalidFile = /Configured provider entry path does not point to a file/;
-    await assert.rejects(provider.testConnection(), invalidFile);
-    await assert.rejects(provider.discoverOptions(), invalidFile);
+    await assert.rejects(provider.testConnection(providerId), invalidFile);
+    await assert.rejects(provider.discoverOptions(providerId), invalidFile);
   }
 });
 
@@ -130,14 +130,14 @@ test('local ACP checks route to the selected executable without DSH arguments or
     ['initialize'],
   );
 
-  const options = await provider.discoverOptions('model-large', local.id);
+  const options = await provider.discoverOptions(local.id, 'model-large');
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
   assert.deepEqual(
     requests().map(({ method }) => method),
     ['initialize', 'initialize', 'session/new', 'session/set_config_option', 'session/close'],
   );
   await assert.rejects(
-    provider.discoverOptions('unknown', local.id),
+    provider.discoverOptions(local.id, 'unknown'),
     /Unavailable ACP configuration value/,
   );
   assert.deepEqual(
@@ -154,8 +154,5 @@ test('local ACP checks route to the selected executable without DSH arguments or
     settings: { ...local.settings, args: [settings.entryPath, 'no-resume'] },
   });
   await assert.rejects(provider.testConnection(unsupported.id), /require ACP resume and close/);
-  await assert.rejects(
-    provider.discoverOptions(undefined, unsupported.id),
-    /require ACP resume and close/,
-  );
+  await assert.rejects(provider.discoverOptions(unsupported.id), /require ACP resume and close/);
 });

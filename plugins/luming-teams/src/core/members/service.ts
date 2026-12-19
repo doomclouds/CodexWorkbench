@@ -11,19 +11,7 @@ export function createMemberService(store: ConfigurationStore) {
   return {
     list: () => store.listMembers(),
     get: (id: string) => store.getMember(memberId(id)),
-    catalog() {
-      return store.readCatalog((catalog) => ({
-        members: catalog.listMembers().map((member) => ({
-          ...member,
-          references: catalog.memberReferences(member.id),
-          bindings: catalog.bindings(member.id),
-        })),
-        providers: catalog.listProviders().map((provider) => ({
-          ...provider,
-          references: catalog.providerReferences(provider.id),
-        })),
-      }));
-    },
+    catalog: () => store.catalog(),
     candidates() {
       return store.readCatalog((catalog) => {
         const available = new Set(

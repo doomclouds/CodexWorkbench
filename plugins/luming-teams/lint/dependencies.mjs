@@ -87,21 +87,26 @@ function layerOf(path) {
   return layerPaths.find((layer) => path.startsWith(layer + '/'));
 }
 
+const uiScopes = [
+  {
+    module: /^\.\/(?:app\/admin(?:\/|$)|bridge\/mcp\/admin(?:\.|$)|contracts\/admin(?:\.|$))/iu,
+    caller: /^\.\/(?:app\/admin\/|bridge\/mcp\/admin\.|server\/)/iu,
+  },
+  {
+    module: /^\.\/(?:app\/card(?:\/|$)|bridge\/mcp\/card(?:\.|$))/iu,
+    caller: /^\.\/(?:app\/card\/|bridge\/mcp\/card\.)/iu,
+  },
+];
+
 function permitsUi(caller, target) {
-  if (/^\.\/app\/ui\//iu.test(caller) && /^\.\/(?:bridge|app\/(?:card|admin))\//iu.test(target)) {
-    return false;
-  }
-  if (
-    /^\.\/(?:app\/card\/|bridge\/mcp\/card\.)/iu.test(caller) &&
-    /^\.\/(?:app\/admin\/|bridge\/mcp\/admin\.|contracts\/admin\.)/iu.test(target)
-  ) {
-    return false;
-  }
-  if (/^\.\/app\/admin\//iu.test(caller) && /^\.\/app\/card\//iu.test(target)) {
-    return false;
+  const scope = uiScopes.find((item) => item.module.test(target));
+  if (scope) {
+    return scope.caller.test(caller);
   }
 
-  return true;
+  const sharedApp = /^\.\/app\/(?:ui|theme)\//iu.test(caller);
+
+  return !(sharedApp && /^\.\/bridge\//iu.test(target));
 }
 
 function permits(layer, filename, node) {

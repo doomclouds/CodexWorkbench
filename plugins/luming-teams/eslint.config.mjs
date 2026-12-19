@@ -81,7 +81,7 @@ export default [
     },
   },
   {
-    files: ['src/app/admin/**/*.tsx', 'src/app/card/**/*.tsx'],
+    files: ['src/app/admin/**/*.{jsx,tsx}', 'src/app/card/**/*.{jsx,tsx}'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -89,6 +89,11 @@ export default [
         ...indirect,
         {
           selector: 'JSXAttribute[name.name="style"]',
+          message: 'Use the Teams design tokens in a stylesheet.',
+        },
+        {
+          selector:
+            'JSXSpreadAttribute > ObjectExpression > Property:matches([computed=false][key.name="style"], [key.value="style"])',
           message: 'Use the Teams design tokens in a stylesheet.',
         },
         {

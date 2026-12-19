@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -30,9 +31,9 @@ function setup(t) {
   mkdirSync(project);
   mkdirSync(other);
   const { members, provider } = createTeamConfiguration(directory);
-  const initial = provider.get();
+  const initial = provider.get(defaultProviderId);
   const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+  provider.update(initial.id, initial.revision, { settings: { ...initial.settings, entryPath } });
   const member = members.create(memberInput());
   const origin = { threadId: 'thread-A', turnId: 'turn-1', coordinatorModel: 'Astra' };
   const open = (root = project) => createTeamTasks({ directory, project: root, origin });
@@ -187,8 +188,8 @@ test('confirmed cancellation, racing delivery and unconfirmed timeout have disti
     ['cancel-timeout', 'interrupted'],
   ]) {
     if (marker === 'cancel-timeout') {
-      const current = provider.get();
-      provider.update(current.revision, {
+      const current = provider.get(defaultProviderId);
+      provider.update(current.id, current.revision, {
         settings: { ...current.settings, promptTimeoutMs: 1250 },
       });
     }
@@ -233,8 +234,8 @@ test('task phases follow handshake and actual prompt activity for new and resume
       JSON.stringify(fixture) +
       ');',
   );
-  const initial = provider.get();
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+  const initial = provider.get(defaultProviderId);
+  provider.update(initial.id, initial.revision, { settings: { ...initial.settings, entryPath } });
 
   for (const [method, phase] of [
     ['session/new', 'creating_session'],

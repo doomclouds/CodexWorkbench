@@ -121,6 +121,7 @@ function createObserver(store: TaskStore, id: string) {
           modelId: member.modelId,
           reasoningEffort: member.reasoningEffort,
           actualModelId: null,
+          actualModelName: null,
           actualReasoningEffort: null,
         };
 
@@ -152,10 +153,13 @@ function createObserver(store: TaskStore, id: string) {
           throw new Error('Missing execution snapshot.');
         }
 
+        const model = options.find((item) => item.id === 'model');
+        const selected = model?.choices.find((choice) => choice.value === model.currentValue);
         result.state.dispatchStartedAt = result.state.updatedAt;
         result.state.snapshot = {
           ...task.snapshot,
-          actualModelId: options.find((item) => item.id === 'model')?.currentValue ?? null,
+          actualModelId: model?.currentValue ?? null,
+          actualModelName: selected?.name.trim() ? selected.name : null,
           actualReasoningEffort:
             options.find((item) => item.id === 'reasoning_effort')?.currentValue ?? null,
         };

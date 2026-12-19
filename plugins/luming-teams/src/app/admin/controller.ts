@@ -113,6 +113,7 @@ export class AdminController {
   private readonly listeners = new Set<() => void>();
   private key = 0;
   private catalogSequence = 0;
+  private catalogRead?: Promise<void>;
   private historySequence = 0;
   private detailSequence = 0;
 
@@ -145,15 +146,20 @@ export class AdminController {
 
     const key = this.nextKey();
     if (section === 'members') {
-      const member = catalog.members.find((item) => item.id === id) ?? catalog.members[0];
+      const member =
+        id === undefined ? catalog.members[0] : catalog.members.find((item) => item.id === id);
+
       return member && editMember(member, key);
     }
-    const provider = catalog.providers.find((item) => item.id === id) ?? catalog.providers[0];
+    const provider =
+      id === undefined ? catalog.providers[0] : catalog.providers.find((item) => item.id === id);
 
     return provider && editProvider(provider, key);
   }
 
   private activateEditor(editor?: Editor, section = this.state.section, showPane = true) {
+    ++this.historySequence;
+    ++this.detailSequence;
     const selection =
       editor?.kind === 'member'
         ? { selectedMember: editor.base?.id }
@@ -204,7 +210,23 @@ export class AdminController {
       return;
     }
 
-    const sequence = ++this.catalogSequence;
+    if (this.catalogRead && !force) {
+      await this.catalogRead;
+      return;
+    }
+
+    const read = this.readCatalog(++this.catalogSequence);
+    this.catalogRead = read;
+    try {
+      await read;
+    } finally {
+      if (this.catalogRead === read) {
+        this.catalogRead = undefined;
+      }
+    }
+  }
+
+  private async readCatalog(sequence: number) {
     try {
       const catalog = await this.client.catalog();
       if (sequence !== this.catalogSequence) {
@@ -244,10 +266,23 @@ export class AdminController {
 
   select(section: Section, id?: string) {
     if (section === this.state.section && this.state.editor?.base?.id === id && id) {
-      this.update({ showPane: true, history: undefined, dialog: undefined });
+      if (!this.selectEditor(section, id)) {
+        this.update({ error: '目标配置已删除，请重新选择。' });
+        return;
+      }
+      this.closeHistory();
+      this.update({ showPane: true, dialog: undefined });
       return;
     }
-    this.guard(() => this.activateEditor(this.selectEditor(section, id), section, true));
+    this.guard(() => {
+      const target = this.selectEditor(section, id);
+      if (id !== undefined && !target) {
+        this.update({ error: '目标配置已删除，请重新选择。' });
+        return;
+      }
+
+      this.activateEditor(target, section, true);
+    });
   }
 
   selectSection(section: Section) {
@@ -256,7 +291,10 @@ export class AdminController {
     }
 
     const id = section === 'members' ? this.state.selectedMember : this.state.selectedProvider;
-    this.guard(() => this.activateEditor(this.selectEditor(section, id), section, false));
+    this.guard(() => {
+      const editor = this.selectEditor(section, id) ?? this.selectEditor(section);
+      this.activateEditor(editor, section, false);
+    });
   }
 
   add() {
@@ -300,8 +338,24 @@ export class AdminController {
   }
 
   rowAction(section: Section, id: string, action: string) {
+    const target = this.selectEditor(section, id);
+    if (!target) {
+      this.update({ error: '目标配置已删除，请重新选择。' });
+      return;
+    }
+
     this.guard(() => {
-      this.activateEditor(this.selectEditor(section, id), section);
+      const latest = this.selectEditor(section, id);
+      if (!latest) {
+        this.update({ error: '目标配置已删除，请重新选择。' });
+        return;
+      }
+      if (latest.base?.revision !== target.base?.revision) {
+        this.update({ error: '目标配置已更新，请核对后重试。' });
+        return;
+      }
+
+      this.activateEditor(latest, section);
       this.editorAction(action);
     });
   }
@@ -513,6 +567,8 @@ export class AdminController {
       if (dirty(this.state.editor)) {
         this.cancelEditor();
       }
+      ++this.historySequence;
+      ++this.detailSequence;
       this.update({
         history: {
           member,
@@ -537,28 +593,40 @@ export class AdminController {
     if (!history) {
       return;
     }
+    if (append && history.pending) {
+      return;
+    }
 
     const sequence = ++this.historySequence;
-    const offset = append ? history.items.length : 0;
     const itemsBefore = history.filter === filter ? history.items : [];
     const requested = { ...history, filter, items: itemsBefore, pending: true, error: undefined };
     this.update({ history: requested });
     try {
-      const limit = keep ? Math.min(99, Math.max(pageSize, history.items.length)) : pageSize;
-      const results = await this.client.history(history.member.id, {
-        status: filter,
-        offset,
-        limit,
-      });
+      const items = append ? [...itemsBefore] : [];
+      let remaining = keep ? Math.max(pageSize, itemsBefore.length) : pageSize;
+      let hasMore = true;
+      while (remaining > 0 && hasMore) {
+        const limit = Math.min(99, remaining);
+        const last = items.at(-1);
+        const results = await this.client.history(history.member.id, {
+          status: filter,
+          limit,
+          after: last && { createdAt: last.createdAt, id: last.id },
+        });
 
-      if (sequence !== this.historySequence || !this.state.history) {
-        return;
+        if (sequence !== this.historySequence || !this.state.history) {
+          return;
+        }
+
+        items.push(...results.items);
+        hasMore = results.hasMore;
+        remaining -= limit;
       }
 
-      const items = append ? [...history.items, ...results.items] : results.items;
-      this.update({
-        history: { ...this.state.history, items, hasMore: results.hasMore, pending: false },
-      });
+      const latest = this.state.history;
+      if (latest && sequence === this.historySequence) {
+        this.update({ history: { ...latest, items, hasMore, pending: false } });
+      }
     } catch (error) {
       if (sequence === this.historySequence && this.state.history) {
         this.update({ history: { ...this.state.history, error: message(error), pending: false } });
@@ -572,9 +640,7 @@ export class AdminController {
       return;
     }
 
-    if (history.items.length <= 99) {
-      await this.loadHistory(history.filter, false, true);
-    }
+    await this.loadHistory(history.filter, false, true);
     if (history.detailId && this.state.history?.detailId === history.detailId) {
       await this.openDetail(history.detailId, true);
     }

@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -44,9 +45,9 @@ try {
   }
 
   const { provider, members } = createTeamConfiguration(join(directory, 'teams'));
-  const connection = await provider.testConnection();
+  const connection = await provider.testConnection(defaultProviderId);
   assert.equal(connection.protocolVersion, 1);
-  const options = await provider.discoverOptions();
+  const options = await provider.discoverOptions(defaultProviderId);
   const model = options.find((option) => option.id === 'model');
   const choice =
     model.choices.find((entry) => /deepseek.*flash/i.test(entry.value)) ??

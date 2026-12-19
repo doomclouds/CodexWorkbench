@@ -143,7 +143,7 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
       });
     },
     list(filter) {
-      const { memberId = null, status = null, limit, offset } = filter;
+      const { memberId = null, status = null, limit, offset, after } = filter;
 
       return read((database) =>
         database
@@ -151,9 +151,18 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
         SELECT ${summaryColumns} FROM tasks
         WHERE project_id = :projectId AND (:memberId IS NULL OR member_id = :memberId)
           AND (:status IS NULL OR status = :status)
+          AND (:time IS NULL OR (created_at, id) < (:time, :id))
         ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset
       `)
-          .all({ projectId, memberId, status, limit, offset })
+          .all({
+            projectId,
+            memberId,
+            status,
+            limit,
+            offset,
+            time: after?.createdAt ?? null,
+            id: after?.id ?? null,
+          })
           .map(taskSummary),
       );
     },

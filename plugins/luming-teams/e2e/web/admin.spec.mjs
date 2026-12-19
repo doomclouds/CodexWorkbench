@@ -175,6 +175,7 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   expect(delivery.delivery.content).toContain(input.instructions);
   await expect(card.frame.locator('[data-status="submitted"]')).toBeVisible();
   await expect(card.frame.getByText(member.name)).toBeVisible();
+  await expect(card.frame.getByText('Small', { exact: true })).toBeVisible();
   await capture(card, info, '20-实际任务待验收');
   await connection.invoke(
     'team_review',
@@ -191,6 +192,9 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   await frame.getByText('项目甲', { exact: true }).click();
   await frame.getByText(input.title, { exact: true }).click();
   await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
+  await expect(
+    frame.locator('.admin-detail-metadata').getByText('Small', { exact: true }),
+  ).toBeVisible();
   const read = panel.operations.find(({ args }) => args.command.action === 'detail');
   expect(read.args.command.taskId).toBe(taskId);
   const listed = (await connection.invoke('team_list', { memberId }, metadata)).structuredContent;
@@ -254,6 +258,28 @@ test('用户编辑与 Astra 同时写入时，保留草稿并提示核对新版�
   expect(admin.configuration.members.get(member.id).instructions).toBe('Astra 更新职责指令');
 });
 
+test('放弃草稿前目标行消失不会误移其他成员', async ({ page, admin }, info) => {
+  const members = admin.configuration.members;
+  const [first, target, last] = ['编辑中', '待下移', '保留原位'].map((name, sortOrder) =>
+    members.create(memberInput(name, { sortOrder })),
+  );
+  const host = await admin.open(page);
+  const { frame } = host;
+  const draft = field(frame, '职责简介');
+  await draft.fill('尚未保存的简介');
+  await openMore(frame, target.name + '更多操作', '下移');
+  const discard = button(frame.getByRole('dialog'), '放弃更改');
+  await expect(discard).toBeVisible();
+  members.remove(target.id, target.revision);
+  await expect(frame.getByText(target.name, { exact: true })).toHaveCount(0);
+  await discard.click();
+  await expect(frame.getByRole('alert')).toContainText('目标配置已删除');
+  await expect(draft).toHaveValue('尚未保存的简介');
+  expect(members.list()).toEqual([first, last]);
+  expect(host.operations.some(({ args }) => args.command.action === 'moveMember')).toBe(false);
+  await capture(host, info, '目标已删除-保留草稿和原顺序');
+});
+
 test('删除确认期间另一条对话修改成员，旧确认不能删除新版本', async ({ page, admin }, info) => {
   const member = admin.configuration.members.create(memberInput('待核对的成员'));
   const host = await admin.open(page);
@@ -294,7 +320,12 @@ test('提供方可以新增、检测、显示模型与关联成员，并保护�
   await field(frame, '名称').fill('Codex ACP 测试');
   await select(frame, '类型', '本机 ACP');
   await field(frame, '启动程序').fill(process.execPath);
+  await field(frame, '启动参数').fill('--api-key\nSYNTHETIC_EXAMPLE');
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await expect(frame.getByRole('alert')).toContainText('凭据');
+  expect(host.operations.some(({ args }) => args.command.action === 'createProvider')).toBe(false);
   await field(frame, '启动参数').fill([admin.fixtureFile, 'normal', admin.trace].join('\n'));
+  await expect(frame.getByRole('alert')).toHaveCount(0);
   await capture(host, info, '08-新增本地ACP提供方');
   await button(frame, '保存更改').click();
   const provider = await providerByName(admin, 'Codex ACP 测试');

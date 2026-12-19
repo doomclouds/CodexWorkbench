@@ -9,9 +9,11 @@ import {
   providerRecordSchema,
   type Member,
   type MemberInput,
+  type MemberReferences,
   type ProviderConfiguration,
   type ProviderDraft,
   type ProviderInput,
+  type ProviderReferences,
 } from '../../contracts/configuration.ts';
 import type {
   MemberId,
@@ -22,7 +24,6 @@ import type {
 } from '../../contracts/identity.ts';
 import type { ConfigurationStore } from '../../core/ports/configuration.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
-import { builtInProviderId } from '../schema.ts';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -103,10 +104,7 @@ function providerRecord(row: Row): ProviderConfiguration {
   });
 }
 
-function getProvider(
-  database: DatabaseSync,
-  id: ProviderId = builtInProviderId,
-): ProviderConfiguration {
+function getProvider(database: DatabaseSync, id: ProviderId): ProviderConfiguration {
   const row = database.prepare('SELECT * FROM providers WHERE id = ?').get(id);
   if (!row) {
     throw new Error('Unknown provider: ' + id);
@@ -146,45 +144,81 @@ function requireRevision(current: number, expected: number): void {
   }
 }
 
+const memberReferenceColumns = `
+  (SELECT count(*) FROM session_bindings WHERE member_id = m.id) AS bindings,
+  (SELECT count(*) FROM tasks WHERE member_id = m.id) AS tasks
+`;
+
+const providerReferenceColumns = `
+  (SELECT count(*) FROM members WHERE provider_id = p.id) AS members,
+  (SELECT count(*) FROM session_bindings WHERE provider_id = p.id) AS bindings,
+  (SELECT count(*) FROM tasks t WHERE t.provider_id = p.id OR
+    (t.provider_id IS NULL AND t.member_id IN (
+      SELECT id FROM members WHERE provider_id = p.id
+    ))) AS tasks
+`;
+
+function memberReferenceCounts(row: Row): MemberReferences {
+  return { bindings: integer(row.bindings), tasks: integer(row.tasks) };
+}
+
+function providerReferenceCounts(row: Row): ProviderReferences {
+  return { members: integer(row.members), ...memberReferenceCounts(row) };
+}
+
 function memberReferences(database: DatabaseSync, id: MemberId) {
   const row = database
-    .prepare(`
-      SELECT
-        (SELECT count(*) FROM session_bindings WHERE member_id = m.id) AS bindings,
-        (SELECT count(*) FROM tasks WHERE member_id = m.id) AS tasks
-      FROM members m WHERE id = ?
-    `)
+    .prepare(`SELECT ${memberReferenceColumns} FROM members m WHERE id = ?`)
     .get(id);
 
   if (!row) {
     throw new Error('Unknown member: ' + id);
   }
 
-  return { bindings: integer(row.bindings), tasks: integer(row.tasks) };
+  return memberReferenceCounts(row);
 }
 
 function providerReferences(database: DatabaseSync, id: ProviderId) {
   const row = database
-    .prepare(`
-      SELECT
-        (SELECT count(*) FROM members WHERE provider_id = p.id) AS members,
-        (SELECT count(*) FROM session_bindings WHERE provider_id = p.id) AS bindings,
-        (SELECT count(*) FROM tasks t WHERE t.provider_id = p.id OR
-          (t.provider_id IS NULL AND t.member_id IN (
-            SELECT id FROM members WHERE provider_id = p.id
-          ))) AS tasks
-      FROM providers p WHERE id = ?
-    `)
+    .prepare(`SELECT ${providerReferenceColumns} FROM providers p WHERE id = ?`)
     .get(id);
 
   if (!row) {
     throw new Error('Unknown provider: ' + id);
   }
 
+  return providerReferenceCounts(row);
+}
+
+function catalog(database: DatabaseSync) {
+  const members = database
+    .prepare(`SELECT m.*, ${memberReferenceColumns} FROM members m ORDER BY sort_order, name, id`)
+    .all();
+  const providers = database
+    .prepare(`SELECT p.*, ${providerReferenceColumns} FROM providers p ORDER BY created_at, id`)
+    .all();
+  const memberBindings = Map.groupBy(
+    database
+      .prepare('SELECT * FROM session_bindings ORDER BY member_id, project_id')
+      .all()
+      .map(bindingRecord),
+    (binding) => binding.key.memberId,
+  );
+
   return {
-    members: integer(row.members),
-    bindings: integer(row.bindings),
-    tasks: integer(row.tasks),
+    members: members.map((row) => {
+      const member = memberRecord(row);
+
+      return {
+        ...member,
+        references: memberReferenceCounts(row),
+        bindings: memberBindings.get(member.id) ?? [],
+      };
+    }),
+    providers: providers.map((row) => ({
+      ...providerRecord(row),
+      references: providerReferenceCounts(row),
+    })),
   };
 }
 
@@ -322,8 +356,7 @@ function insertProvider(
   return getProvider(database, id);
 }
 
-function requireProviderWithoutHistory(database: DatabaseSync, id: ProviderId): void {
-  const references = providerReferences(database, id);
+function requireProviderWithoutHistory(references: ProviderReferences): void {
   if (references.bindings) {
     throw new Error('The provider has existing session bindings.');
   }
@@ -352,7 +385,7 @@ function updateProvider(
     originalArgs.every((arg, index) => arg === newArgs[index]);
 
   if (!sameEndpoint && kind === 'acp') {
-    requireProviderWithoutHistory(database, id);
+    requireProviderWithoutHistory(providerReferences(database, id));
   }
 
   const updated = database
@@ -380,11 +413,12 @@ function updateProvider(
 
 function deleteProvider(database: DatabaseSync, id: ProviderId, revision: number): void {
   requireRevision(getProvider(database, id).revision, revision);
-  if (providerReferences(database, id).members) {
+  const references = providerReferences(database, id);
+  if (references.members) {
     throw new Error('The provider has existing members.');
   }
 
-  requireProviderWithoutHistory(database, id);
+  requireProviderWithoutHistory(references);
 
   database.prepare('DELETE FROM providers WHERE id = ? AND revision = ?').run(id, revision);
 }
@@ -405,15 +439,15 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
   }
 
   return {
+    catalog() {
+      return readSnapshot(catalog);
+    },
     readCatalog(select) {
       return readSnapshot((database) =>
         select({
           getProvider: (id) => getProvider(database, id),
           listProviders: () => listProviders(database),
           listMembers: () => listMembers(database),
-          bindings: (id) => bindings(database, id),
-          memberReferences: (id) => memberReferences(database, id),
-          providerReferences: (id) => providerReferences(database, id),
         }),
       );
     },

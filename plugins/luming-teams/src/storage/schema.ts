@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { defaultProviderId } from '../contracts/configuration.ts';
 
-export const schemaVersion = 2;
+export const schemaVersion = 3;
 export const builtInProviderId = defaultProviderId;
 
 let expectedSchema: string | undefined;

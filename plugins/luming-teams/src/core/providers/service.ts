@@ -1,5 +1,4 @@
 import {
-  defaultProviderId,
   parseProvider,
   parseProviderDraft,
   parseProviderId,
@@ -15,14 +14,14 @@ export function createProviderService(
 ) {
   return {
     list: () => store.listProviders(),
-    get: (id: string = defaultProviderId) => store.getProvider(parseProviderId(id)),
+    get: (id: string) => store.getProvider(parseProviderId(id)),
     create(draft: ProviderDraft) {
       const input = parseProviderDraft(draft);
       validateEntry(input.settings.entryPath ?? undefined);
 
       return store.createProvider(input);
     },
-    update(revision: number, changes: Partial<ProviderInput>, id: string = defaultProviderId) {
+    update(id: string, revision: number, changes: Partial<ProviderInput>) {
       return store.updateProvider(parseProviderId(id), checkRevision(revision), (current) => {
         const { name, enabled, settings, kind } = current;
         const input = parseProvider({ name, enabled, settings, ...changes });
@@ -35,10 +34,10 @@ export function createProviderService(
     remove(id: string, revision: number) {
       store.deleteProvider(parseProviderId(id), checkRevision(revision));
     },
-    references(id: string = defaultProviderId) {
+    references(id: string) {
       return store.providerReferences(parseProviderId(id));
     },
-    usage(id: string = defaultProviderId) {
+    usage(id: string) {
       return store.readCatalog((catalog) => {
         const provider = catalog.getProvider(parseProviderId(id));
 

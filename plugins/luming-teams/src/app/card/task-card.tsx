@@ -1,39 +1,19 @@
-import {
-  ChevronDown,
-  Circle,
-  CircleAlert,
-  CircleCheck,
-  CircleStop,
-  CircleX,
-  Clock,
-  LoaderCircle,
-  TriangleAlert,
-} from 'lucide-react';
+import { ChevronDown, Circle, CircleCheck, Clock } from 'lucide-react';
 import type { CardView } from '../../contracts/card.ts';
 import type { CardState } from '../../bridge/mcp/card.ts';
 import { Avatar, StatusText } from '../ui/index.ts';
-
-const taskStatus = {
-  queued: { label: '排队中', tone: 'muted', icon: Clock },
-  running: { label: '执行中', tone: 'link', icon: LoaderCircle },
-  submitted: { label: '待验收', tone: 'warning', icon: Clock },
-  accepted: { label: '验收通过', tone: 'success', icon: CircleCheck },
-  rejected: { label: '验收未通过', tone: 'danger', icon: CircleX },
-  failed: { label: '执行失败', tone: 'danger', icon: CircleAlert },
-  cancelled: { label: '已取消', tone: 'muted', icon: CircleStop },
-  interrupted: { label: '已中断', tone: 'warning', icon: TriangleAlert },
-} as const;
+import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 
 const stepStatus = {
   pending: { label: '尚未开始', tone: 'muted', icon: Circle },
   queued: { label: '等待', tone: 'muted', icon: Clock },
   done: { label: '已完成', tone: 'success', icon: CircleCheck },
   active: { label: '执行中', tone: 'link', icon: Circle },
-  awaiting: { label: '待验收', tone: 'warning', icon: Clock },
-  rejected: { label: '验收未通过', tone: 'danger', icon: CircleX },
-  failed: { label: '执行失败', tone: 'danger', icon: CircleAlert },
-  cancelled: { label: '已取消', tone: 'muted', icon: CircleStop },
-  interrupted: { label: '已中断', tone: 'warning', icon: TriangleAlert },
+  awaiting: taskStatusDisplay.submitted,
+  rejected: taskStatusDisplay.rejected,
+  failed: taskStatusDisplay.failed,
+  cancelled: taskStatusDisplay.cancelled,
+  interrupted: taskStatusDisplay.interrupted,
 } as const;
 
 type StepStatus = keyof typeof stepStatus;
@@ -82,18 +62,10 @@ function Milestones({ task }: { task: CardView }) {
   );
 }
 
-function dateLabel(timestamp: number) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(timestamp);
-}
-
 function TaskDetails({ task }: { task: CardView }) {
   return (
     <details className="details">
       <summary aria-label="任务详情">
-        <Progress task={task} />
         <span className="detail-control">
           任务详情
           <ChevronDown aria-hidden="true" />
@@ -124,8 +96,8 @@ function TaskDetails({ task }: { task: CardView }) {
 function Progress({ task }: { task: CardView }) {
   if (task.review) {
     return (
-      <span className="progress">
-        <StatusText tone={taskStatus[task.status].tone}>
+      <span>
+        <StatusText tone={taskStatusDisplay[task.status].tone}>
           {task.review.passed} / {task.review.total} 项通过
         </StatusText>
         {task.status === 'rejected' && <span> · {task.review.summary}</span>}
@@ -133,7 +105,7 @@ function Progress({ task }: { task: CardView }) {
     );
   }
 
-  return <span className="progress">{task.progressMessage || taskStatus[task.status].label}</span>;
+  return <span>{task.progressMessage || taskStatusDisplay[task.status].label}</span>;
 }
 
 export function TaskCard({ state }: { state: CardState }) {
@@ -151,17 +123,12 @@ export function TaskCard({ state }: { state: CardState }) {
 
   const name = task.memberName || '团队成员';
   const model = task.modelName || task.modelId;
-  const { label, icon: Icon, tone } = taskStatus[task.status];
-
   return (
     <section className="card" aria-label="鹿鸣团队协作任务">
       <header className="card-header">
         <h2>{task.title}</h2>
         <div className="status" data-status={task.status} role="status" aria-live="polite">
-          <StatusText tone={tone}>
-            <Icon aria-hidden="true" />
-            {label}
-          </StatusText>
+          <TaskStatusText status={task.status} />
         </div>
       </header>
       <div className="identity">
@@ -175,7 +142,12 @@ export function TaskCard({ state }: { state: CardState }) {
           连接暂不可用，显示上次确认的状态
         </p>
       )}
-      <TaskDetails task={task} />
+      <div className="card-feedback">
+        <div className="progress" role="status" aria-live="polite">
+          <Progress task={task} />
+        </div>
+        <TaskDetails task={task} />
+      </div>
     </section>
   );
 }

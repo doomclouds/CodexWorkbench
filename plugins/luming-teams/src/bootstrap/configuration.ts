@@ -18,7 +18,7 @@ export function createTeamConfiguration(directory = teamsHome()) {
   const store = createConfigurationStore(directory);
   const provider = createProviderService(store, validateEntry);
 
-  function diagnosticProvider(id?: string) {
+  function diagnosticProvider(id: string) {
     const current = provider.get(id);
     if (current.settings.entryPath !== null && !isDiagnosticFile(current.settings.entryPath)) {
       throw new Error('Configured provider entry path does not point to a file.');
@@ -31,7 +31,7 @@ export function createTeamConfiguration(directory = teamsHome()) {
     members: createMemberService(store),
     provider: {
       ...provider,
-      async testConnection(id?: string) {
+      async testConnection(id: string) {
         const configuration = diagnosticProvider(id);
 
         return withDiagnosticDirectory((cwd) =>
@@ -40,7 +40,7 @@ export function createTeamConfiguration(directory = teamsHome()) {
             : testLocalConnection(configuration, cwd),
         );
       },
-      async discoverOptions(modelId?: string, id?: string) {
+      async discoverOptions(id: string, modelId?: string) {
         const configuration = diagnosticProvider(id);
 
         return withDiagnosticDirectory((cwd) =>

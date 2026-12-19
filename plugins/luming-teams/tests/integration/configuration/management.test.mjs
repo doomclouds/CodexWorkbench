@@ -12,6 +12,7 @@ import { bindProject } from '../../../src/storage/projects.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
+const providerId = 'deepseek-harness';
 const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
 
 function setup(t) {
@@ -20,8 +21,8 @@ function setup(t) {
   const project = join(directory, '工作目录');
   mkdirSync(project);
   const { members, provider } = createTeamConfiguration(directory);
-  const initial = provider.get();
-  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+  const initial = provider.get(providerId);
+  provider.update(providerId, initial.revision, { settings: { ...initial.settings, entryPath } });
 
   return { directory, project, members, provider, sessions: createTeamSessions({ directory }) };
 }
@@ -29,19 +30,22 @@ function setup(t) {
 test('management works offline and rejects stale edits and unsafe launcher values', (t) => {
   const { directory, members, provider } = setup(t);
   const another = createTeamConfiguration(directory);
-  const initial = provider.get();
+  const initial = provider.get(providerId);
   assert.throws(
     () =>
-      provider.update(initial.revision, {
+      provider.update(providerId, initial.revision, {
         settings: { ...initial.settings, entryPath: 'relative.js' },
       }),
     /absolute provider/,
   );
-  const offline = provider.update(initial.revision, {
+  const offline = provider.update(providerId, initial.revision, {
     settings: { ...initial.settings, entryPath: join(directory, 'absent.js') },
   });
-  assert.deepEqual(another.provider.get(), offline);
-  assert.throws(() => another.provider.update(initial.revision, { enabled: false }), /conflict/);
+  assert.deepEqual(another.provider.get(providerId), offline);
+  assert.throws(
+    () => another.provider.update(providerId, initial.revision, { enabled: false }),
+    /conflict/,
+  );
   assert.deepEqual(members.list(), []);
   const original = members.create(memberInput());
   const copy = members.copy(original.id, '副本');
@@ -57,7 +61,7 @@ test('management works offline and rejects stale edits and unsafe launcher value
     avatar: 'fox',
     description: original.description,
   });
-  assert.equal(provider.usage().length, 2);
+  assert.equal(provider.usage(providerId).length, 2);
   members.remove(copy.id, updated.revision);
   assert.deepEqual(another.members.list(), [original]);
 });
@@ -148,10 +152,12 @@ test('disabling members or the provider hides candidates and blocks dispatch wit
   assert.deepEqual(members.candidates(), []);
   await assert.rejects(sessions.prompt(target, 'blocked'), /disabled/);
   members.update(member.id, disabled.revision, { enabled: true });
-  const stopped = provider.update(provider.get().revision, { enabled: false });
+  const stopped = provider.update(providerId, provider.get(providerId).revision, {
+    enabled: false,
+  });
   assert.deepEqual(members.candidates(), []);
   await assert.rejects(sessions.inspect(target), /disabled/);
-  provider.update(stopped.revision, { enabled: true });
+  provider.update(providerId, stopped.revision, { enabled: true });
   assert.equal(members.candidates().length, 1);
   assert.deepEqual((await sessions.inspect(target)).binding, first.binding);
 });
@@ -173,10 +179,37 @@ test('unknown members cannot create or dispatch sessions', async (t) => {
 
 test('connection check and model discovery do not create members or bindings', async (t) => {
   const { directory, members, provider } = setup(t);
-  assert.equal((await provider.testConnection()).protocolVersion, 1);
-  const options = await provider.discoverOptions('model-large');
+  assert.equal((await provider.testConnection(providerId)).protocolVersion, 1);
+  const options = await provider.discoverOptions(providerId, 'model-large');
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
   assert.deepEqual(members.list(), []);
   using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
   assert.equal(database.prepare('SELECT count(*) AS count FROM session_bindings').get().count, 0);
+});
+
+test('provider operations require an explicit identity to select the launcher and model', async (t) => {
+  const { directory, provider } = setup(t);
+  const preset = provider.get(providerId);
+  const second = provider.create({
+    kind: 'deepseek-harness',
+    name: 'Second DSH',
+    enabled: true,
+    settings: preset.settings,
+  });
+
+  assert.throws(() => provider.get());
+  assert.throws(() => provider.usage());
+  assert.throws(() => provider.references());
+  assert.throws(() => provider.update(preset.revision, { enabled: false }));
+  assert.deepEqual(provider.get(providerId), preset);
+  await assert.rejects(provider.testConnection());
+  await assert.rejects(provider.discoverOptions());
+
+  provider.update(providerId, preset.revision, {
+    settings: { ...preset.settings, entryPath: join(directory, 'absent.js') },
+  });
+  await assert.rejects(provider.testConnection(providerId), /entry path/);
+  assert.equal((await provider.testConnection(second.id)).protocolVersion, 1);
+  const options = await provider.discoverOptions(second.id, 'model-large');
+  assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
 });

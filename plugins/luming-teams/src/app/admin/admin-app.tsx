@@ -96,10 +96,15 @@ function ProviderFields({
 function EditorPanel({ state, controller }: { state: State; controller: AdminController }) {
   const editor = state.editor;
   const headingTarget = useRef<HTMLHeadingElement>(null);
+  const saveFeedback = useRef<HTMLDivElement>(null);
   const previousPane = useRef(state.showPane);
   const focusName = Boolean(editor?.focusName);
   useLayoutEffect(() => {
-    if (state.showPane && !previousPane.current && !focusName) {
+    const enteringPane = state.showPane && !previousPane.current;
+    const feedbackFocused =
+      saveFeedback.current?.ownerDocument.activeElement === saveFeedback.current;
+
+    if (enteringPane && !focusName && !feedbackFocused) {
       headingTarget.current?.focus();
     }
     previousPane.current = state.showPane;
@@ -168,7 +173,7 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
         )}
       </div>
       <footer hidden={Boolean(state.history)} className="admin-editor-footer">
-        <div role="status" className="admin-editor-note">
+        <div ref={saveFeedback} role="status" tabIndex={-1} className="admin-editor-note">
           {state.notice && <StatusText tone="success">{state.notice}</StatusText>}
           {changed && !state.notice && <StatusText>未保存的更改</StatusText>}
         </div>
@@ -182,7 +187,12 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
           variant="primary"
           disabled={disabled}
           busy={state.pending}
-          onActivate={() => void controller.save()}
+          onActivate={(event) => {
+            if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+              saveFeedback.current?.focus();
+            }
+            return void controller.save();
+          }}
         />
       </footer>
       {state.history && <HistoryPanel state={state} controller={controller} />}

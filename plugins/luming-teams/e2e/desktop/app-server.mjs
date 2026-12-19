@@ -1,3 +1,4 @@
+import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -57,8 +58,8 @@ function prepare() {
   run(['plugin', 'marketplace', 'add', market]);
   run(['plugin', 'add', server + '@' + marketplace]);
   const config = createTeamConfiguration(join(root, '.codexworkbench', server));
-  const provider = config.provider.get();
-  config.provider.update(provider.revision, {
+  const provider = config.provider.get(defaultProviderId);
+  config.provider.update(provider.id, provider.revision, {
     settings: {
       ...provider.settings,
       entryPath: join(source, 'tests', 'fixtures', 'acp-agent.mjs'),

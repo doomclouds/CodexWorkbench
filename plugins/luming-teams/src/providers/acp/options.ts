@@ -1,23 +1,47 @@
 import type { SessionConfigOption } from '@agentclientprotocol/sdk';
 import type { ProviderChoice, ProviderOption } from '../../contracts/provider.ts';
 
-function optionId(option: SessionConfigOption) {
+interface AcpOption {
+  readonly protocolId: string;
+  readonly view: ProviderOption;
+}
+
+function selectionId(option: SessionConfigOption) {
   if (option.category === 'model') {
     return 'model';
   }
   if (option.category === 'thought_level') {
     return 'reasoning_effort';
   }
+  if (option.category != null && ['model', 'reasoning_effort'].includes(option.id)) {
+    return undefined;
+  }
 
   return option.id;
 }
 
-export function readOptions(options?: SessionConfigOption[] | null) {
-  const result: ProviderOption[] = [];
-  const protocolIds = new Map<string, string>();
+export function readOptions(options?: SessionConfigOption[] | null): AcpOption[] {
+  const result: AcpOption[] = [];
+  const seen = new Set<string>();
   for (const option of options ?? []) {
+    if (typeof option.id !== 'string' || !option.id) {
+      throw new Error('Invalid ACP configuration option ID.');
+    }
+    if (seen.has(option.id)) {
+      throw new Error('Duplicate ACP configuration option ID.');
+    }
+
+    seen.add(option.id);
     if (option.type !== 'select') {
       continue;
+    }
+
+    const id = selectionId(option);
+    if (id === undefined) {
+      continue;
+    }
+    if (result.some((entry) => entry.view.id === id)) {
+      throw new Error('Ambiguous ACP configuration option: ' + id);
     }
 
     const choices: ProviderChoice[] = [];
@@ -26,14 +50,12 @@ export function readOptions(options?: SessionConfigOption[] | null) {
         choices.push({ value, name });
       }
     }
-    const id = optionId(option);
-    if (protocolIds.has(id)) {
-      throw new Error('Ambiguous ACP configuration option: ' + id);
-    }
 
-    protocolIds.set(id, option.id);
-    result.push({ id, currentValue: option.currentValue, choices });
+    result.push({
+      protocolId: option.id,
+      view: { id, currentValue: option.currentValue, choices },
+    });
   }
 
-  return { entries: result, protocolIds };
+  return result;
 }

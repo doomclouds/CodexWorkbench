@@ -15,16 +15,25 @@ export interface ConfigurationSnapshot {
 }
 
 interface MemberCatalog {
-  getProvider(id?: ProviderId): ProviderConfiguration;
+  getProvider(id: ProviderId): ProviderConfiguration;
   listProviders(): ProviderConfiguration[];
   listMembers(): Member[];
-  bindings(id: MemberId): SessionBinding[];
-  memberReferences(id: MemberId): MemberReferences;
-  providerReferences(id: ProviderId): ProviderReferences;
+}
+
+type CatalogMember = Member & { references: MemberReferences; bindings: SessionBinding[] };
+type CatalogProvider = ProviderConfiguration & { references: ProviderReferences };
+
+interface ConfigurationCatalog {
+  members: CatalogMember[];
+  providers: CatalogProvider[];
 }
 
 export interface ConfigurationStore extends MemberCatalog {
   readCatalog<T>(select: (catalog: MemberCatalog) => T): T;
+  catalog(): ConfigurationCatalog;
+  bindings(id: MemberId): SessionBinding[];
+  memberReferences(id: MemberId): MemberReferences;
+  providerReferences(id: ProviderId): ProviderReferences;
   createProvider(input: ProviderDraft): ProviderConfiguration;
   updateProvider(
     id: ProviderId,

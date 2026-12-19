@@ -41,6 +41,7 @@ export function card(task: TaskRecord, memberName?: string, avatar?: string) {
     avatar: snapshot?.memberAvatar ?? avatar,
     dispatched: task.dispatchStartedAt !== null,
     modelId: snapshot?.actualModelId ?? undefined,
+    modelName: snapshot?.actualModelName ?? undefined,
     errorMessage: task.errorMessage ?? undefined,
     review: review
       ? {
@@ -82,6 +83,7 @@ export function detail(task: TaskRecord) {
     progressMessage: task.progressMessage,
     memberName: task.snapshot?.memberName,
     modelId: task.snapshot?.actualModelId,
+    modelName: task.snapshot?.actualModelName,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     stopReason: task.stopReason,

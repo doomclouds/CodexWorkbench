@@ -11,6 +11,10 @@ const reasons: [RegExp, string][] = [
   [/^Unknown provider:/u, '未找到提供方，请刷新目录。'],
   [/^Unknown task:/u, '当前项目中找不到该任务。'],
   [
+    /^Provider launch settings cannot contain inline credentials\./u,
+    '启动设置不能直接包含凭据，请使用外部配置。',
+  ],
+  [
     /does not point to a file|entry path|absolute path|ENOENT/iu,
     '请检查提供方的本机绝对路径和文件是否可用。',
   ],

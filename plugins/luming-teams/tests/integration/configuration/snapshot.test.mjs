@@ -5,15 +5,21 @@ import { join } from 'node:path';
 import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
+import { parseRequest } from '../../../src/contracts/task.ts';
+import { initialTask } from '../../../src/core/tasks/lifecycle.ts';
+import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
+import { createTaskStore } from '../../../src/storage/tasks/store.ts';
 import { memberInput } from '../../support/member.mjs';
+
+const providerId = 'deepseek-harness';
 
 function setup(t) {
   const directory = mkdtempSync(join(tmpdir(), 'teams-snapshot-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const reader = createTeamConfiguration(directory);
   const writer = createTeamConfiguration(directory);
-  const initial = reader.provider.get();
+  const initial = reader.provider.get(providerId);
   {
     using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
     database.exec('PRAGMA journal_mode = WAL');
@@ -52,12 +58,12 @@ test('candidates never combine an enabled provider with members created after it
   const { reader, writer, initial } = setup(t);
   assert.deepEqual(reader.members.candidates(), []);
   const committed = interleaveWrite(t, () => {
-    writer.provider.update(initial.revision, { enabled: false });
+    writer.provider.update(providerId, initial.revision, { enabled: false });
     writer.members.create(memberInput());
   });
   const candidates = reader.members.candidates();
   committed();
-  assert.equal(writer.provider.get().enabled, false);
+  assert.equal(writer.provider.get(providerId).enabled, false);
   assert.equal(writer.members.list().length, 1);
   assert.deepEqual(candidates, []);
 });
@@ -69,6 +75,7 @@ test('collection queries report malformed stored member data', (t) => {
   database.prepare('UPDATE members SET avatar = ? WHERE id = ?').run('unknown', member.id);
 
   assert.throws(() => reader.members.candidates(), /avatar/);
+  assert.throws(() => reader.members.catalog(), /avatar/);
 });
 
 test('reads one multi-provider snapshot and filters each member by its own provider status', (t) => {
@@ -93,7 +100,7 @@ test('reads one multi-provider snapshot and filters each member by its own provi
       .sort();
   assert.deepEqual(ids(), [dshMember.id, acpMember.id].sort());
   const committed = interleaveWrite(t, () => {
-    writer.provider.update(initial.revision, { enabled: false });
+    writer.provider.update(providerId, initial.revision, { enabled: false });
     writer.members.create(memberInput('Later'));
   });
   assert.deepEqual(ids(), [dshMember.id, acpMember.id].sort());
@@ -120,7 +127,7 @@ test('collects members, providers, and their references from one consistent cata
     sessionId: 'session',
   };
   const committed = interleaveWrite(t, () => {
-    writer.provider.update(initial.revision, { enabled: false });
+    writer.provider.update(providerId, initial.revision, { enabled: false });
     writer.members.create(memberInput('New role'));
     sessions.insert(binding, { kind: initial.kind, entryPath: initial.settings.entryPath });
   });
@@ -155,7 +162,7 @@ test('provider service validates launch configuration and retains distinct DSH i
       }),
     /absolute provider entry path/,
   );
-  assert.throws(() => writer.provider.update(second.revision, { kind: 'acp' }, second.id), /kind/);
+  assert.throws(() => writer.provider.update(second.id, second.revision, { kind: 'acp' }), /kind/);
   const member = writer.members.create(memberInput('Second role', { providerId: second.id }));
   assert.deepEqual(reader.provider.references(second.id), { members: 1, bindings: 0, tasks: 0 });
   assert.deepEqual(reader.provider.references(initial.id), { members: 0, bindings: 0, tasks: 0 });
@@ -165,4 +172,74 @@ test('provider service validates launch configuration and retains distinct DSH i
     reader.members.candidates().map(({ id }) => id),
     [member.id],
   );
+});
+
+test('reads the complete directory in three data queries, including queued-task references', (t) => {
+  const { directory, reader, writer, initial } = setup(t);
+  const second = writer.provider.create({
+    kind: 'deepseek-harness',
+    name: 'Second DSH',
+    enabled: true,
+    settings: initial.settings,
+  });
+  const members = Array.from({ length: 12 }, (_, index) =>
+    writer.members.create(
+      memberInput('Role ' + index, {
+        providerId: index < 6 ? initial.id : second.id,
+        sortOrder: index,
+      }),
+    ),
+  );
+  const sessions = createSessionStore(directory);
+  for (const member of [members[0], members[6]]) {
+    sessions.insert(
+      {
+        key: { projectId: 'project', memberId: member.id },
+        providerId: member.providerId,
+        sessionId: 'session-' + member.id,
+      },
+      { kind: initial.kind, entryPath: initial.settings.entryPath },
+    );
+  }
+  const queued = initialTask(
+    'queued-task',
+    'project',
+    parseRequest({
+      requestId: 'queue',
+      memberId: members[6].id,
+      title: 'Inspect',
+      objective: 'Read',
+      instructions: 'Review',
+      scope: { access: 'read-only', paths: [] },
+      acceptanceCriteria: [{ id: 'one', description: 'Verify' }],
+    }),
+    {},
+  );
+  createTaskStore(directory, 'project').create(queued, () => {});
+  const config = createConfigurationStore(directory);
+  const expected = {
+    members: config.listMembers().map((member) => ({
+      ...member,
+      references: config.memberReferences(member.id),
+      bindings: config.bindings(member.id),
+    })),
+    providers: config.listProviders().map((provider) => ({
+      ...provider,
+      references: config.providerReferences(provider.id),
+    })),
+  };
+
+  const prepare = t.mock.method(DatabaseSync.prototype, 'prepare');
+  const catalog = reader.members.catalog();
+  const reads = prepare.mock.calls.filter(
+    ({ arguments: [sql] }) => /^\s*SELECT\b/iu.test(sql) && !/\bsqlite_schema\b/u.test(sql),
+  );
+  prepare.mock.restore();
+  assert.deepEqual(catalog, expected);
+  assert.deepEqual(catalog.providers.find(({ id }) => id === second.id).references, {
+    members: 6,
+    bindings: 1,
+    tasks: 1,
+  });
+  assert.equal(reads.length, 3);
 });

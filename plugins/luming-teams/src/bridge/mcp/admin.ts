@@ -15,7 +15,7 @@ import {
   type ProviderConfiguration,
   type ProviderDraft,
 } from '../../contracts/configuration.ts';
-import type { TaskStatus } from '../../contracts/task.ts';
+import type { TaskCursor, TaskStatus } from '../../contracts/task.ts';
 import { createThemeSync } from './theme.ts';
 
 export function adminRoot(): HTMLElement {
@@ -126,7 +126,7 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
     },
     async history(
       memberId: string,
-      filter: { status?: TaskStatus; offset: number; limit: number },
+      filter: { status?: TaskStatus; after?: TaskCursor; limit: number },
     ) {
       return historySchema.parse(await call({ action: 'history', memberId, ...filter }));
     },
