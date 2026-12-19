@@ -18,7 +18,7 @@ export const avatarNames: Record<MemberAvatar, string> = {
 interface AvatarPickerProps {
   value: MemberAvatar;
   disabled: boolean;
-  onChange: (value: MemberAvatar) => void;
+  onChange: (value: MemberAvatar, trigger: FocusHandle | null) => void;
 }
 
 export function AvatarPicker({ value, disabled, onChange }: AvatarPickerProps) {
@@ -56,7 +56,7 @@ export function AvatarPicker({ value, disabled, onChange }: AvatarPickerProps) {
                 iconOnly
                 pressed={value === avatar}
                 onActivate={() => {
-                  onChange(avatar);
+                  onChange(avatar, trigger.current);
                   setOpen(false);
                 }}
               />

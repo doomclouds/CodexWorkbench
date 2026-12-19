@@ -17,7 +17,7 @@ import {
 } from '../../contracts/configuration.ts';
 import { TeamError } from '../context.ts';
 import { executeAdmin, type Administration } from './manage-commands.ts';
-import { managed } from './management-result.ts';
+import { managed, revisionConflictMessage } from './management-result.ts';
 
 type ModelCommand = Extract<
   ParsedCommand,
@@ -52,9 +52,12 @@ function providerSummary({ id, name, kind, revision, enabled }: ProviderConfigur
   return { id, name, kind, revision, enabled };
 }
 
-function verifyRevision(record: Member | ProviderConfiguration, expected: number) {
-  if (record.revision !== expected) {
-    throw new TeamError('配置版本冲突，请重新读取目录并核对变更。');
+function verifyRevision(
+  record: Member | ProviderConfiguration,
+  command: Extract<ModelCommand, { expectedRevision: number }>,
+) {
+  if (record.revision !== command.expectedRevision) {
+    throw new TeamError(revisionConflictMessage(command.action));
   }
 }
 
@@ -71,10 +74,15 @@ function confirmationMessage({ members, provider }: Administration, command: Mod
       return `添加提供方「${command.input.name}」？今后诊断和派发可在本机运行以下程序及参数，请只允许可信的只读适配器。\n${launcher(command.input.settings)}`;
     case 'updateProvider': {
       const { providerId, expectedRevision, changes } = command;
+      if (!changes.settings) {
+        return undefined;
+      }
+
       const current = provider.get(providerId);
-      verifyRevision(current, expectedRevision);
-      if (changes.settings && launcher(changes.settings) !== launcher(current.settings)) {
-        return `更改提供方「${current.name}」（${providerId}，版本 ${expectedRevision}）的本机程序或参数？请核实新入口为可信只读适配器。\n${launcher(changes.settings)}`;
+      verifyRevision(current, command);
+      const nextLauncher = launcher(changes.settings);
+      if (nextLauncher !== launcher(current.settings)) {
+        return `更改提供方「${current.name}」（${providerId}，版本 ${expectedRevision}）的本机程序或参数？请核实新入口为可信只读适配器。\n${nextLauncher}`;
       }
 
       return undefined;
@@ -82,7 +90,7 @@ function confirmationMessage({ members, provider }: Administration, command: Mod
     case 'deleteProvider': {
       const { providerId, expectedRevision } = command;
       const current = provider.get(providerId);
-      verifyRevision(current, expectedRevision);
+      verifyRevision(current, command);
       const refs = provider.references(providerId);
       if (refs.members || refs.bindings || refs.tasks) {
         throw new TeamError(
@@ -95,7 +103,7 @@ function confirmationMessage({ members, provider }: Administration, command: Mod
     case 'deleteMember': {
       const { memberId, expectedRevision } = command;
       const current = members.get(memberId);
-      verifyRevision(current, expectedRevision);
+      verifyRevision(current, command);
       const refs = members.references(memberId);
       if (refs.bindings || refs.tasks) {
         throw new TeamError(

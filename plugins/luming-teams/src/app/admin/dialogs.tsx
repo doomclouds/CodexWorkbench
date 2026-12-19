@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
 import { Avatar, Button, Dialog, StatusText } from '../ui/index.ts';
 import { avatarNames } from './avatar-picker.tsx';
@@ -170,13 +170,16 @@ function conflictSummary(rows: ChangeRow[]) {
 function ConflictDialog({ state, controller }: { state: State; controller: AdminController }) {
   const editor = state.editor;
   const latest = state.conflict?.latest;
-  const comparing = state.dialog?.kind === 'conflict' && state.dialog.compare;
+  const revision = latest?.base?.revision;
+  const dialog = state.dialog?.kind === 'conflict' ? state.dialog : undefined;
+  const comparing = dialog?.compare;
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (comparing) {
-      list.current?.focus();
+    if (comparing && list.current) {
+      list.current.scrollTop = 0;
+      list.current.focus();
     }
-  }, [comparing]);
+  }, [comparing, revision]);
 
   if (!editor) {
     return null;
@@ -194,7 +197,7 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
           <Button
             label="放弃更改"
             tone="danger"
-            onActivate={() => controller.resolveConflict(false)}
+            onActivate={() => controller.resolveConflict(false, undefined)}
           />
         }
       />
@@ -204,8 +207,9 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
   const rows = comparing
     ? differences(editor, latest, (configuration) => describeModel(state, configuration))
     : [];
+  const reminder = dialog?.refreshed ? '配置再次更新，请重新核对。' : '';
   const description = comparing
-    ? conflictSummary(rows)
+    ? reminder + conflictSummary(rows)
     : '另一个对话更新了此配置。你的更改仍保留，请在保存前核对。';
 
   return (
@@ -216,14 +220,17 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
       onRequestClose={() => controller.closeDialog()}
       footer={
         comparing ? (
-          <>
-            <Button label="采用最新配置" onActivate={() => controller.resolveConflict(false)} />
+          <Fragment key={revision}>
+            <Button
+              label="采用最新配置"
+              onActivate={() => controller.resolveConflict(false, revision)}
+            />
             <Button
               label="保留我的修改"
               variant="primary"
-              onActivate={() => controller.resolveConflict(true)}
+              onActivate={() => controller.resolveConflict(true, revision)}
             />
-          </>
+          </Fragment>
         ) : (
           <>
             <Button label="继续编辑" onActivate={() => controller.closeDialog()} />
@@ -241,6 +248,7 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
           ref={list}
           role="region"
           aria-label="配置差异"
+          aria-description={reminder || undefined}
           tabIndex={0}
           className="admin-conflict-list"
         >
@@ -277,9 +285,9 @@ export function DiscardDialog({
 }: {
   editor: Editor;
   controller: AdminController;
-  onResume: () => void;
+  onResume: (reason: 'resume' | 'dismiss') => void;
 }) {
-  const resume = useRef(false);
+  const resume = useRef<'resume' | 'dismiss' | null>(null);
   const name = editor.base?.name || editor.draft.name.trim();
   const subject = name ? '「' + name + '」' : '当前表单';
   return (
@@ -287,10 +295,13 @@ export function DiscardDialog({
       open
       title="未保存的更改"
       description={subject + '仍有未保存的更改。'}
-      onRequestClose={() => controller.closeDialog()}
+      onRequestClose={() => {
+        resume.current = 'dismiss';
+        controller.closeDialog();
+      }}
       restoreFocus={() => {
         if (resume.current) {
-          onResume();
+          onResume(resume.current);
         }
       }}
       footer={
@@ -300,7 +311,7 @@ export function DiscardDialog({
             variant="primary"
             autoFocus
             onActivate={() => {
-              resume.current = true;
+              resume.current = 'resume';
               controller.closeDialog();
             }}
           />

@@ -22,18 +22,21 @@ const reasons: [RegExp, string][] = [
   [/resume|close|protocol version/iu, '提供方的协议版本或会话能力不满足要求。'],
 ];
 
+export function revisionConflictMessage(action?: ParsedCommand['action']) {
+  if (action === 'deleteMember' || action === 'deleteProvider') {
+    const target = action === 'deleteMember' ? '成员' : '提供方';
+    return `${target}未删除。目标配置已变更，请核对最新信息后重新确认删除。`;
+  }
+  return '配置版本冲突，请重新读取最新版本并核对草稿。';
+}
+
 function failureMessage(error: unknown, action?: ParsedCommand['action']) {
   const message = error instanceof Error ? error.message : '';
   if (error instanceof TeamError) {
     return message;
   }
-
   if (/revision conflict/iu.test(message)) {
-    if (action === 'deleteMember' || action === 'deleteProvider') {
-      const target = action === 'deleteMember' ? '成员' : '提供方';
-      return `${target}未删除。目标配置已变更，请核对最新信息后重新确认删除。`;
-    }
-    return '配置版本冲突，请重新读取最新版本并核对草稿。';
+    return revisionConflictMessage(action);
   }
 
   return reasons.find(([pattern]) => pattern.test(message))?.[1];

@@ -19,7 +19,7 @@ function surfaceTheme(background?: string, foreground?: string) {
   sample.width = sample.height = 1;
   const brush = sample.getContext('2d');
   if (!brush) {
-    return document.documentElement.dataset.theme;
+    return undefined;
   }
 
   brush.fillStyle = 'transparent';
@@ -27,7 +27,7 @@ function surfaceTheme(background?: string, foreground?: string) {
   brush.fillRect(0, 0, 1, 1);
   const [red = 0, green = 0, blue = 0, alpha] = brush.getImageData(0, 0, 1, 1).data;
   if (alpha !== 255) {
-    return document.documentElement.dataset.theme;
+    return undefined;
   }
 
   const luminance =

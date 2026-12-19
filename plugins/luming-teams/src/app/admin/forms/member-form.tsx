@@ -15,15 +15,17 @@ import {
 import { effortChoices, inheritEffortLabel, modelChoices } from './model-labels.ts';
 import { ConnectionStatus } from './provider-form.tsx';
 
+type DiscoveredOptions = readonly ProviderOption[];
+
 export interface MemberFormProps {
   value: MemberDraft;
   onChange: (value: MemberDraft) => void;
   providers: readonly ProviderConfiguration[];
-  options: readonly ProviderOption[];
-  onDiscover: (providerId: string, modelId?: string) => Promise<readonly ProviderOption[]>;
+  options: DiscoveredOptions;
+  onDiscover: (providerId: string, modelId?: string) => Promise<DiscoveredOptions | undefined>;
   disabled?: boolean;
   providerLocked?: boolean;
-  needsEffortSelection: boolean;
+  selectionIssue?: 'pending' | 'model' | 'effort';
   editingIdentity?: boolean;
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
@@ -58,10 +60,10 @@ function ModelFields({
   options,
   onDiscover,
   disabled,
-  needsEffortSelection,
+  selectionIssue,
 }: Pick<
   MemberFormProps,
-  'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled' | 'needsEffortSelection'
+  'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled' | 'selectionIssue'
 >) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -105,9 +107,7 @@ function ModelFields({
     : [];
 
   const missingEffort =
-    !needsEffortSelection &&
-    effort != null &&
-    !efforts.some((item) => item.id === explicitId(effort));
+    !selectionIssue && effort != null && !efforts.some((item) => item.id === explicitId(effort));
 
   async function refresh(modelId?: string, refreshModels = false) {
     setPending(true);
@@ -115,17 +115,20 @@ function ModelFields({
     try {
       if (refreshModels) {
         const discovered = await onDiscover(value.providerId);
-        if (!active.current) {
+        if (!active.current || !discovered) {
           return;
         }
 
-        const discoveredModels = modelChoices(discovered);
+        const models = discovered.find((option) => option.id === 'model');
         setRefreshed(true);
         if (!modelId) {
-          focusModel.current = discoveredModels.length > 0;
+          focusModel.current = Boolean(models?.choices.length);
           return;
         }
-        if (!discoveredModels.some((option) => option.id === modelId)) {
+        if (
+          models?.currentValue === modelId ||
+          !models?.choices.some((choice) => choice.value === modelId)
+        ) {
           return;
         }
       }
@@ -156,7 +159,14 @@ function ModelFields({
           options={models}
           value={value.modelId}
           placeholder={modelPlaceholder(models.length > 0, refreshed)}
-          description={modelDescription(models, value.modelId, refreshed)}
+          description={
+            selectionIssue === 'model'
+              ? undefined
+              : modelDescription(models, value.modelId, refreshed)
+          }
+          error={
+            selectionIssue === 'model' ? '提供方未列出该模型，请重新选择或刷新模型。' : undefined
+          }
           disabled={disabled || !value.providerId || !models.length}
           busy={pending && models.length > 0}
           onValueChange={handleModelChange}
@@ -186,7 +196,7 @@ function ModelFields({
             : undefined
         }
         error={
-          needsEffortSelection && !pending
+          selectionIssue === 'effort' && !pending
             ? '原强度尚未确认可用。请重新选择推理强度，或选择「沿用会话配置」。'
             : undefined
         }
@@ -213,7 +223,7 @@ export function MemberForm({
   onDiscover,
   disabled,
   providerLocked,
-  needsEffortSelection,
+  selectionIssue,
   editingIdentity,
   nameRef,
   nameError,
@@ -290,7 +300,7 @@ export function MemberForm({
         onChange={onChange}
         options={options}
         onDiscover={onDiscover}
-        needsEffortSelection={needsEffortSelection}
+        selectionIssue={selectionIssue}
         disabled={disabled}
       />
     </div>

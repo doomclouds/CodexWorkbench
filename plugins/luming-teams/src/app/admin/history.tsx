@@ -32,7 +32,8 @@ export function HistoryPanel({ state, controller }: { state: State; controller: 
     previousDetail.current = detailOpen;
   }, [detailOpen]);
 
-  if (!history) {
+  const member = state.catalog?.members.find((item) => item.id === history?.memberId);
+  if (!history || !member) {
     return null;
   }
 
@@ -40,7 +41,7 @@ export function HistoryPanel({ state, controller }: { state: State; controller: 
     <>
       <div className="admin-pane-scroll" hidden={Boolean(history.detailId)}>
         <Button
-          label={history.member.name}
+          label={member.name}
           icon={<ArrowLeft />}
           variant="ghost"
           className="admin-back"
@@ -51,7 +52,7 @@ export function HistoryPanel({ state, controller }: { state: State; controller: 
           <span className="admin-provider-icon" data-profile>
             <Folder aria-hidden="true" />
           </span>
-          <h2>{history.projectName}</h2>
+          <h2>{state.catalog?.projectName}</h2>
         </header>
         <section className="admin-history">
           <header className="admin-history-heading">
@@ -260,12 +261,20 @@ function Review({ detail }: { detail: HistoryDetail }) {
 }
 
 function Execution({ detail }: { detail: HistoryDetail }) {
-  const { memberName, modelName, modelId, reasoningEffort, dispatchStartedAt, finishedAt } = detail;
+  const {
+    memberName,
+    modelName,
+    modelId,
+    reasoningEffort,
+    startedAt,
+    dispatchStartedAt,
+    finishedAt,
+  } = detail;
   const dispatched = dispatchStartedAt !== null;
 
   return (
     <>
-      {(memberName || modelName || modelId || reasoningEffort) && (
+      {(memberName || modelName || modelId || reasoningEffort !== undefined) && (
         <dl className="admin-detail-metadata admin-execution">
           {memberName && (
             <div>
@@ -291,17 +300,18 @@ function Execution({ detail }: { detail: HistoryDetail }) {
               </dd>
             </div>
           )}
-          {reasoningEffort && (
+          {reasoningEffort !== undefined && (
             <div>
               <dt>{dispatched ? '推理强度' : '配置推理强度'}</dt>
-              <dd>{reasoningEffort}</dd>
+              <dd>{reasoningEffort === '' ? '默认（空字符串）' : reasoningEffort}</dd>
             </div>
           )}
         </dl>
       )}
       <div className="admin-task-times">
         <span>创建 {dateLabel(detail.createdAt)}</span>
-        {dispatched && <span>开始 {dateLabel(dispatchStartedAt)}</span>}
+        {startedAt !== null && <span>开始 {dateLabel(startedAt)}</span>}
+        {dispatched && <span>派发 {dateLabel(dispatchStartedAt)}</span>}
         {finishedAt !== null && <span>结束 {dateLabel(finishedAt)}</span>}
       </div>
     </>

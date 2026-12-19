@@ -1,10 +1,17 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { ArrowLeft, Network, Pencil, UsersRound } from 'lucide-react';
-import { Button, Checkbox, StatusText, Tabs, type TextControlHandle } from '../ui/index.ts';
+import {
+  Button,
+  Checkbox,
+  StatusText,
+  Tabs,
+  type FocusHandle,
+  type TextControlHandle,
+} from '../ui/index.ts';
 import { AvatarPicker } from './avatar-picker.tsx';
 import {
   type AdminController,
-  needsEffortSelection,
+  selectionIssue,
   providerDiagnostic,
   providerOptions,
 } from './controller.ts';
@@ -54,7 +61,7 @@ function MemberFields({
         onChange={(draft) => controller.changeMember(draft)}
         providers={state.catalog?.providers ?? []}
         options={providerOptions(state, editor.draft.providerId, editor.draft.modelId)}
-        needsEffortSelection={needsEffortSelection(state)}
+        selectionIssue={selectionIssue(state)}
         onDiscover={(providerId, modelId) => controller.discover(providerId, modelId)}
         nameRef={nameRef}
         nameError={nameError}
@@ -147,9 +154,10 @@ interface PanelProps {
 interface HeadingProps extends PanelProps {
   editor: Editor;
   headingTarget: RefObject<HTMLHeadingElement | null>;
+  onAvatarEdit: (trigger: FocusHandle | null) => void;
 }
 
-function EditorHeading({ editor, state, controller, headingTarget }: HeadingProps) {
+function EditorHeading({ editor, state, controller, headingTarget, onAvatarEdit }: HeadingProps) {
   const member = editor.kind === 'member';
   const viewingProfile = member && !editor.editingIdentity;
   const heading = editor.base?.name ?? (member ? '新建成员' : '添加提供方');
@@ -168,7 +176,10 @@ function EditorHeading({ editor, state, controller, headingTarget }: HeadingProp
           key={editor.key}
           value={editor.draft.avatar}
           disabled={state.pending}
-          onChange={(avatar) => controller.changeMember({ ...editor.draft, avatar })}
+          onChange={(avatar, trigger) => {
+            onAvatarEdit(trigger);
+            controller.changeMember({ ...editor.draft, avatar });
+          }}
         />
       ) : (
         <ProviderIcon provider={editor.draft} profile />
@@ -237,21 +248,56 @@ function PanelError({ state, nameRef, nameError }: NameFieldProps & { state: Sta
   );
 }
 
+function restoreEditFocus(
+  mode: 'resume' | 'dismiss',
+  field: HTMLElement | FocusHandle | null,
+  heading: HTMLHeadingElement | null,
+) {
+  const active = heading?.ownerDocument.activeElement;
+  const triggerRestored =
+    active && active !== active.ownerDocument.body && !active.closest('dialog');
+
+  if (mode === 'dismiss' && triggerRestored) {
+    return;
+  }
+
+  if (field instanceof HTMLElement) {
+    const details = field.closest('details');
+    if (details) {
+      details.open = true;
+    }
+    field.focus();
+    if (field.ownerDocument.activeElement === field) {
+      return;
+    }
+  } else if (field) {
+    field.focus();
+    if (field.isFocused()) {
+      return;
+    }
+  }
+  heading?.focus();
+}
+
 function EditorPanel({ state, controller }: PanelProps) {
   const editor = state.editor;
+  const editorKey = editor?.key;
   const panel = useRef<HTMLElement>(null);
-  const lastEdit = useRef<HTMLElement>(null);
+  const lastEdit = useRef<HTMLElement | FocusHandle>(null);
   const headingTarget = useRef<HTMLHeadingElement>(null);
   const nameRef = useRef<TextControlHandle>(null);
   const saveFeedback = useRef<HTMLDivElement>(null);
   const previousPane = useRef(state.showPane);
   const focusName = editor?.kind === 'member' ? editor.editingIdentity : editor?.focusName;
   useLayoutEffect(() => {
+    lastEdit.current = null;
+  }, [editorKey]);
+  useLayoutEffect(() => {
     if (focusName) {
       nameRef.current?.focus();
       nameRef.current?.select();
     }
-  }, [focusName, editor?.key]);
+  }, [focusName, editorKey]);
   useLayoutEffect(() => {
     const enteringPane = state.showPane && !previousPane.current;
     const pane = panel.current;
@@ -272,7 +318,7 @@ function EditorPanel({ state, controller }: PanelProps) {
     !changed ||
     !validEditor(editor) ||
     Boolean(state.conflict) ||
-    needsEffortSelection(state);
+    Boolean(selectionIssue(state));
   const nameField = { nameRef, nameError: duplicateNameError(state) };
 
   return (
@@ -299,6 +345,9 @@ function EditorPanel({ state, controller }: PanelProps) {
           state={state}
           controller={controller}
           headingTarget={headingTarget}
+          onAvatarEdit={(trigger) => {
+            lastEdit.current = trigger;
+          }}
         />
         {state.conflict && (
           <div className="admin-conflict-banner" role="alert">
@@ -325,7 +374,9 @@ function EditorPanel({ state, controller }: PanelProps) {
           disabled={state.pending || (!changed && !focusName)}
           onActivate={() => {
             controller.cancelEditor();
-            headingTarget.current?.focus();
+            if (editor.base) {
+              headingTarget.current?.focus();
+            }
           }}
         />
         <Button
@@ -346,14 +397,7 @@ function EditorPanel({ state, controller }: PanelProps) {
         <DiscardDialog
           editor={editor}
           controller={controller}
-          onResume={() => {
-            const field = lastEdit.current;
-            if (field?.isConnected && !field.matches(':disabled')) {
-              field.focus();
-            } else {
-              headingTarget.current?.focus();
-            }
-          }}
+          onResume={(mode) => restoreEditFocus(mode, lastEdit.current, headingTarget.current)}
         />
       )}
     </section>

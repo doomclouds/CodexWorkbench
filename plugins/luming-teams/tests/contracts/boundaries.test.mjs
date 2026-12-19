@@ -14,6 +14,10 @@ async function diagnostics(file, code) {
 
 const allowed = [
   ['app/admin/editor.tsx', 'const field = <TextField label="成员" />;'],
+  ['app/admin/editor.tsx', 'const field = <TextField {...(props as Props)} />;'],
+  ['app/admin/editor.tsx', 'const field = <TextField {...({[style]: value} as const)} />;'],
+  ['app/card/body.tsx', 'const card = <Card {...({title: "任务"} satisfies Props)} />;'],
+  ['app/card/body.tsx', 'const card = <Card {...({item: {style: value}} as const)} />;'],
   ['app/ui/menu.tsx', 'const trigger = <input style={{anchorName: name}} />;'],
   ['app/admin/main.tsx', "import { Users } from 'lucide-react';"],
   ['app/admin/forms/member.tsx', "import { Select } from '../../ui/index.ts';"],
@@ -94,13 +98,13 @@ for (const [file, code, rule] of [
   });
 }
 
-for (const code of [
-  '<input />',
-  '<select />',
-  '<textarea />',
-  '<div style={{padding:1}} />',
-  '<div {...{style:{padding:1}}} />',
-  '<div {...{["style"]:{padding:1}}} />',
+for (const [code, rule] of [
+  ['<input />', 'no-restricted-syntax'],
+  ['<select />', 'no-restricted-syntax'],
+  ['<textarea />', 'no-restricted-syntax'],
+  ['<div style={{padding:1}} />', 'teams/no-inline-style'],
+  ['<div {...{style:{padding:1}}} />', 'teams/no-inline-style'],
+  ['<div {...{["style"]:{padding:1}}} />', 'teams/no-inline-style'],
 ]) {
   test('require shared controls and CSS for ' + code, async () => {
     for (const file of [
@@ -109,11 +113,21 @@ for (const code of [
       'app/admin/forms/editor.jsx',
       'app/card/body.jsx',
     ]) {
-      assert.ok(
-        (await diagnostics(file, 'const fragment = ' + code + ';')).includes(
-          'no-restricted-syntax',
-        ),
-      );
+      assert.deepEqual(await diagnostics(file, 'const fragment = ' + code + ';'), [rule]);
+    }
+  });
+}
+
+for (const expression of [
+  '{ style: { padding: 1 } } as const',
+  '{ style } as Props',
+  '{ ["style"]: value } satisfies Props',
+  '(({ "style": value } as const) satisfies Props)!',
+]) {
+  test('reject inline style in a typed JSX spread ' + expression, async () => {
+    for (const file of ['app/admin/forms/editor.tsx', 'app/card/body.tsx']) {
+      const code = 'const fragment = <div {...(' + expression + ')} />;';
+      assert.deepEqual(await diagnostics(file, code), ['teams/no-inline-style']);
     }
   });
 }

@@ -51,18 +51,22 @@ export function projectNames(ids: Set<string>, currentId?: string) {
   for (const [path, projects] of paths) {
     const options = suffixes(path);
     const unique = options.find((suffix) => counts.get(suffix) === 1);
-    const label = unique ?? options.at(-1)!;
+    const label = unique ?? options[0]!;
+    const kind = projects.includes(currentId ?? '') ? '历史' : '记录';
     for (const id of projects) {
       if (id === currentId || (unique && projects.length === 1)) {
         names.set(id, label);
-      } else {
-        const n = (ordinals.get(label) ?? 0) + 1;
-        ordinals.set(label, n);
-        names.set(
-          id,
-          label + '（' + (projects.includes(currentId ?? '') ? '历史' : '记录') + ' ' + n + '）',
-        );
+        continue;
       }
+
+      let n = ordinals.get(label) ?? 0;
+      let name: string;
+      do {
+        n += 1;
+        name = label + '（' + kind + ' ' + n + '）';
+      } while (counts.has(name));
+      ordinals.set(label, n);
+      names.set(id, name);
     }
   }
 

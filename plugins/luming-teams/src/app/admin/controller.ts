@@ -25,11 +25,10 @@ export type PanelDialog =
   | { kind: 'discard'; proceed: () => void }
   | { kind: 'delete'; editor: Editor }
   | { kind: 'disable'; member: ManagedMember }
-  | { kind: 'conflict'; compare: boolean };
+  | { kind: 'conflict'; compare: boolean; refreshed?: boolean };
 
 interface HistoryPage {
-  member: ManagedMember;
-  projectName: string;
+  memberId: string;
   items: readonly TaskSummary[];
   filter?: TaskStatus;
   pending: boolean;
@@ -45,6 +44,13 @@ interface Diagnostic {
   message?: string;
 }
 
+interface OptionRead {
+  pending?: boolean;
+  options?: readonly ProviderOption[];
+}
+
+type ModelReads = ReadonlyMap<string | undefined, OptionRead>;
+
 interface PanelState {
   catalog?: Catalog;
   section: Section;
@@ -58,7 +64,7 @@ interface PanelState {
   notice?: string;
   pending: boolean;
   history?: HistoryPage;
-  options: ReadonlyMap<string, readonly ProviderOption[]>;
+  options: ReadonlyMap<string, ModelReads>;
   diagnostics: ReadonlyMap<string, Diagnostic>;
 }
 
@@ -68,43 +74,60 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function providerKey(provider: ManagedProvider, modelId?: string) {
-  return JSON.stringify([provider.id, provider.revision, modelId ?? null]);
+function providerKey(provider: ManagedProvider) {
+  return JSON.stringify([provider.id, provider.revision]);
 }
 
 function updateMap<T>(current: ReadonlyMap<string, T>, key: string, value: T) {
   return new Map(current).set(key, value);
 }
 
-export function providerOptions(state: PanelState, providerId: string, modelId?: string) {
+function modelReads(state: PanelState, providerId: string) {
   const provider = state.catalog?.providers.find((item) => item.id === providerId);
+  return provider && state.options.get(providerKey(provider));
+}
 
-  if (!provider) {
-    return [];
-  }
-
-  const general = state.options.get(providerKey(provider)) ?? [];
+export function providerOptions(state: PanelState, providerId: string, modelId?: string) {
+  const reads = modelReads(state, providerId);
+  const general = reads?.get(undefined)?.options;
   if (!modelId) {
-    return general;
+    return general ?? [];
   }
 
-  const specific = state.options.get(providerKey(provider, modelId)) ?? [];
-  const ambiguous = general.filter((option) => option.id === 'model');
+  const specific = reads?.get(modelId)?.options ?? [];
+  if (!general || general === specific) {
+    return specific;
+  }
 
   return [
-    ...ambiguous.filter((option) => !specific.some((item) => item.id === option.id)),
-    ...specific,
+    ...general.filter((option) => option.id === 'model'),
+    ...specific.filter((option) => option.id !== 'model'),
   ];
+}
+
+function catalogReads(read: OptionRead): ModelReads {
+  const reads = new Map<string | undefined, OptionRead>([[undefined, read]]);
+  const models = read.options?.find((option) => option.id === 'model');
+  if (!read.pending && models?.choices.some((choice) => choice.value === models.currentValue)) {
+    reads.set(models.currentValue, read);
+  }
+
+  return reads;
+}
+
+function offersChoice(read: OptionRead | undefined, optionId: string, value: string) {
+  const option = read?.options?.find((item) => item.id === optionId);
+  return option?.choices.some((choice) => choice.value === value);
 }
 
 export function providerDiagnostic(state: PanelState, provider: ManagedProvider) {
   return state.diagnostics.get(providerKey(provider));
 }
 
-export function needsEffortSelection(state: PanelState) {
+export function selectionIssue(state: PanelState): 'pending' | 'model' | 'effort' | undefined {
   const editor = state.editor;
   if (editor?.kind !== 'member') {
-    return false;
+    return undefined;
   }
 
   const { modelId, providerId, reasoningEffort } = editor.draft;
@@ -114,13 +137,24 @@ export function needsEffortSelection(state: PanelState) {
     initial.modelId === modelId &&
     initial.reasoningEffort === reasoningEffort;
 
-  if (reasoningEffort == null || (editor.base && sameConfiguration)) {
-    return false;
+  if (!modelId || (editor.base && sameConfiguration)) {
+    return undefined;
   }
 
-  const options = providerOptions(state, providerId, modelId);
-  const effort = options.find((option) => option.id === 'reasoning_effort');
-  return !effort?.choices.some((choice) => choice.value === reasoningEffort);
+  const reads = modelReads(state, providerId);
+  const catalog = reads?.get(undefined);
+  const selected = reads?.get(modelId);
+  if (catalog?.pending || selected?.pending) {
+    return 'pending';
+  }
+  if (catalog?.options && !offersChoice(catalog, 'model', modelId)) {
+    return 'model';
+  }
+  if (reasoningEffort != null && !offersChoice(selected, 'reasoning_effort', reasoningEffort)) {
+    return 'effort';
+  }
+
+  return undefined;
 }
 
 export class AdminController {
@@ -133,7 +167,6 @@ export class AdminController {
     diagnostics: new Map(),
   };
   private readonly listeners = new Set<() => void>();
-  private readonly optionReads = new Map<string, ReturnType<AdminClient['discoverOptions']>>();
   private key = 0;
   private catalogSequence = 0;
   private catalogRead?: Promise<void>;
@@ -215,9 +248,12 @@ export class AdminController {
       const conflict = { latest };
       const existing = this.state.conflict;
       const unchanged = existing && existing.latest?.base?.revision === latest?.base?.revision;
-      const dialog = unchanged
-        ? this.state.dialog
-        : (this.state.dialog ?? ({ kind: 'conflict', compare: false } as const));
+      let dialog = this.state.dialog;
+      if (!unchanged && dialog?.kind === 'conflict' && dialog.compare) {
+        dialog = { ...dialog, refreshed: true };
+      } else if (!unchanged && !dialog) {
+        dialog = { kind: 'conflict', compare: false };
+      }
       this.update({ conflict, dialog });
       return;
     }
@@ -447,9 +483,9 @@ export class AdminController {
     this.update({ dialog: { kind: 'conflict', compare: true } });
   }
 
-  resolveConflict(keep: boolean) {
+  resolveConflict(keep: boolean, comparedRevision: number | undefined) {
     const { editor, conflict } = this.state;
-    if (!editor || !conflict) {
+    if (!editor || !conflict || conflict.latest?.base?.revision !== comparedRevision) {
       return;
     }
 
@@ -503,7 +539,7 @@ export class AdminController {
     if (!editor || !catalog || conflict) {
       return;
     }
-    if (!dirty(editor) || !validEditor(editor) || needsEffortSelection(this.state)) {
+    if (!dirty(editor) || !validEditor(editor) || selectionIssue(this.state)) {
       return;
     }
 
@@ -579,45 +615,69 @@ export class AdminController {
       throw new Error('请先保存提供方配置');
     }
 
-    const key = providerKey(provider, modelId);
-    if (modelId && this.state.options.has(key)) {
-      const options = new Map(this.state.options);
-      options.delete(key);
-      this.update({ options });
-    }
-    const read = this.client.discoverOptions(providerId, modelId);
-    this.optionReads.set(key, read);
+    const key = providerKey(provider);
+    const publish = (read: OptionRead) => {
+      const reads =
+        modelId === undefined
+          ? catalogReads(read)
+          : new Map(this.state.options.get(key)).set(modelId, read);
+      this.update({ options: updateMap(this.state.options, key, reads) });
+    };
+    const previousModels =
+      modelId === undefined
+        ? this.state.options
+            .get(key)
+            ?.get(undefined)
+            ?.options?.filter((item) => item.id === 'model')
+        : undefined;
+    const pending: OptionRead = { pending: true, options: previousModels };
+    publish(pending);
+    const current = () => modelReads(this.state, providerId)?.get(modelId) === pending;
     try {
-      const options = await read;
-      if (this.optionReads.get(key) === read) {
-        this.update({ options: updateMap(this.state.options, key, options) });
+      const options = await this.client.discoverOptions(providerId, modelId);
+      if (!current()) {
+        return undefined;
       }
 
+      publish({ options });
       return options;
-    } finally {
-      if (this.optionReads.get(key) === read) {
-        this.optionReads.delete(key);
+    } catch (error) {
+      if (!current()) {
+        return undefined;
       }
+
+      publish({ options: previousModels });
+      throw error;
     }
   }
 
   async testConnection(provider: ManagedProvider) {
     const key = providerKey(provider);
+    const pending: Diagnostic = { connection: 'unknown' };
+    this.update({ diagnostics: updateMap(this.state.diagnostics, key, pending) });
     try {
       const result = await this.client.testConnection(provider.id);
+      if (this.state.diagnostics.get(key) !== pending) {
+        return;
+      }
+
       const diagnostic = {
         connection: 'ready' as const,
         message: result.canResume ? '握手成功，支持恢复会话' : '握手成功，尚不支持恢复会话',
       };
       this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
     } catch (error) {
+      if (this.state.diagnostics.get(key) !== pending) {
+        return;
+      }
+
       const diagnostic = { connection: 'failed' as const, message: message(error) };
       this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
       throw error;
     }
   }
 
-  openHistory(member: ManagedMember, projectName: string) {
+  openHistory(memberId: string) {
     this.guard(() => {
       if (dirty(this.state.editor)) {
         this.cancelEditor();
@@ -626,8 +686,7 @@ export class AdminController {
       ++this.detailSequence;
       this.update({
         history: {
-          member,
-          projectName,
+          memberId,
           items: [],
           pending: false,
           hasMore: false,
@@ -663,7 +722,7 @@ export class AdminController {
       while (remaining > 0 && hasMore) {
         const limit = Math.min(99, remaining);
         const last = items.at(-1);
-        const results = await this.client.history(history.member.id, {
+        const results = await this.client.history(history.memberId, {
           status: filter,
           limit,
           after: last && { createdAt: last.createdAt, id: last.id },

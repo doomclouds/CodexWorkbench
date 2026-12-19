@@ -1,6 +1,6 @@
 import { test as base, expect } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { memberInput } from '../../tests/support/member.mjs';
 import { request } from '../../tests/support/task.mjs';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
@@ -115,7 +115,88 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await capture(host, info, '按条件核对结论与独立验收证据');
 });
 
-test('启动前失败只展示配置模型，保留原因和待核对条件', async ({ page, admin }, info) => {
+test('打开历史后成员改名、项目重名，导航更新且执行快照保留原名', async ({ page, admin }, info) => {
+  const { members } = admin.configuration;
+  const member = members.create(memberInput('原复核员'));
+  await admin.delegate(member.id, admin.project, 'original', 'accept', { title: '当前项目任务' });
+  const host = await openMember(admin, page, member.name);
+  const { frame } = host;
+  await frame.getByText('项目甲', { exact: true }).click();
+  await expect(frame.getByRole('heading', { name: '项目甲', exact: true })).toBeVisible();
+  await expect(frame.getByText('当前项目任务', { exact: true })).toBeVisible();
+
+  const sibling = join(admin.other, '项目甲');
+  cpSync(join(admin.project, 'src'), join(sibling, 'src'), { recursive: true });
+  await admin.delegate(member.id, sibling, 'sibling', 'accept', { title: '同名项目任务' });
+  members.update(member.id, member.revision, { name: '新复核员' });
+  await frame
+    .locator('html')
+    .evaluate((node) => node.ownerDocument.defaultView.dispatchEvent(new Event('focus')));
+
+  const back = frame.getByRole('button', { name: '新复核员', exact: true });
+  await expect(back).toBeVisible();
+  await expect(
+    frame.getByRole('heading', { name: basename(admin.directory) + '/项目甲', exact: true }),
+  ).toBeVisible();
+  await expect(frame.getByText('同名项目任务', { exact: true })).toHaveCount(0);
+  await capture(host, info, '历史导航显示新成员名和当前项目路径');
+  await frame.getByText('当前项目任务', { exact: true }).click();
+  await expect(frame.locator('.admin-execution')).toContainText(member.name);
+  await expect(frame.locator('.admin-execution')).not.toContainText('新复核员');
+  await capture(host, info, '执行快照保留原成员名');
+  await frame.getByRole('button', { name: '任务历史', exact: true }).click();
+  await back.click();
+  await expect(frame.getByText('当前项目', { exact: true })).toBeVisible();
+});
+
+test('区分开始与派发时间，推理强度只在显式空值时显示默认', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(memberInput('时间核验员'));
+  await admin.delegate(member.id, admin.project, 'empty', 'accept', { title: '显式默认' });
+  await admin.delegate(member.id, admin.project, 'omitted', 'accept', { title: '未记录强度' });
+  const host = await openMember(admin, page, member.name);
+  const { frame, connection } = host;
+  const call = connection.call;
+  connection.call = async (name, args, metadata) => {
+    const result = await call(name, args, metadata);
+    if (args.command.action === 'detail') {
+      const snapshot = result.structuredContent.value;
+      if (snapshot.request.title === '显式默认') {
+        const created = Date.UTC(2026, 11, 19);
+        Object.assign(snapshot, {
+          createdAt: created,
+          startedAt: created + 60_000,
+          dispatchStartedAt: created + 180_000,
+          finishedAt: created + 300_000,
+          reasoningEffort: '',
+        });
+      } else {
+        delete snapshot.reasoningEffort;
+      }
+    }
+
+    return result;
+  };
+
+  await frame.getByText('项目甲', { exact: true }).click();
+  await frame.getByText('显式默认', { exact: true }).click();
+  const detail = frame.getByRole('article');
+  await expect(detail.locator('.admin-task-times span')).toHaveText([
+    /^创建 .*08:00$/u,
+    /^开始 .*08:01$/u,
+    /^派发 .*08:03$/u,
+    /^结束 .*08:05$/u,
+  ]);
+  await expect(detail.getByText('推理强度', { exact: true })).toBeVisible();
+  await expect(detail.getByText('默认（空字符串）', { exact: true })).toBeVisible();
+  await capture(host, info, '开始与派发各自的时间和显式默认强度');
+  await frame.getByRole('button', { name: '任务历史', exact: true }).click();
+  await frame.getByText('未记录强度', { exact: true }).click();
+  await expect(detail.getByRole('heading', { name: '未记录强度' })).toBeVisible();
+  await expect(detail.locator('.admin-execution')).not.toContainText('推理强度');
+  await expect(detail.locator('.admin-execution')).not.toContainText('默认');
+});
+
+test('开始后派发前失败只展示配置模型，保留原因和待核对条件', async ({ page, admin }, info) => {
   await page.setViewportSize({ width: 390, height: 700 });
   const { provider, members } = admin.configuration;
   const first = provider.list()[0];
@@ -136,11 +217,16 @@ test('启动前失败只展示配置模型，保留原因和待核对条件', as
   await expect(detail.getByText('配置模型', { exact: true })).toBeVisible();
   await expect(detail).toContainText('model-small');
   await expect(detail.getByText('配置推理强度', { exact: true })).toBeVisible();
+  await expect(detail.locator('.admin-task-times span')).toHaveText([
+    /^创建 /u,
+    /^开始 /u,
+    /^结束 /u,
+  ]);
   await expect(detail.getByText(/^(模型|执行模型|执行成员|推理强度)$/u)).toHaveCount(0);
   await expect(detail.locator('header')).toContainText('执行失败');
   await expect(detail.locator('header .admin-error')).toHaveText(/\S/u);
   await expect(detail).toContainText('暂无验收结论');
   await expect(detail).toContainText('确认焦点');
   await assertReadable(host);
-  await capture(host, info, '启动前失败的配置和原因');
+  await capture(host, info, '派发前失败的配置、时间和原因');
 });

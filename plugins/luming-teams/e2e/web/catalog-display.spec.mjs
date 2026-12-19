@@ -49,6 +49,108 @@ function diagnostics(host) {
   );
 }
 
+test('复制成员后刷新发现原模型已下架，不能继续使用旧的推理选项', async ({ page, admin }, info) => {
+  const { members } = admin.configuration;
+  const member = members.create(
+    memberInput('原成员', { modelId: 'model-large', reasoningEffort: 'max' }),
+  );
+  const host = await admin.open(page);
+  const { frame, connection } = host;
+  await openMember(frame, member.name);
+  const refresh = button(frame, '刷新模型');
+  await refresh.click();
+  const effort = frame.getByRole('combobox', { name: '推理强度' });
+  await expect(effort.locator('option:checked')).toHaveText('Max');
+  expect(diagnostics(host).map(({ args }) => args.command.modelId)).toEqual([
+    undefined,
+    'model-large',
+  ]);
+  await button(frame, '成员更多操作').click();
+  await frame.getByRole('menuitem', { name: '复制成员' }).click();
+  await field(frame, '职位名称').fill('副本核验');
+  const save = button(frame, '保存更改');
+  await expect(save).toBeEnabled();
+  const call = connection.call;
+  connection.call = async (name, args, metadata) => {
+    const response = await call(name, args, metadata);
+    if (args.command.action === 'discoverOptions') {
+      const model = response.structuredContent.value.find((item) => item.id === 'model');
+      model.choices = model.choices.filter((choice) => choice.value !== 'model-large');
+    }
+
+    return response;
+  };
+
+  await refresh.click();
+  await expect(refresh).not.toHaveAttribute('aria-busy', 'true');
+  await capture(host, info, '刷新后不再允许保存已下架的模型');
+  await expect(save).toBeDisabled();
+  await expect(modelControl(frame)).toHaveAccessibleDescription(/未列出/u);
+  await expect(effort.locator('option[value="choice:max"]:not(:disabled)')).toHaveCount(0);
+  await effort.selectOption('inherit');
+  await expect(save).toBeDisabled();
+  expect(members.list()).toHaveLength(1);
+  await modelControl(frame).selectOption('model-small');
+  await effort.selectOption('choice:high');
+  await save.click();
+  await expect
+    .poll(() => members.list().find(({ name }) => name === '副本核验'))
+    .toMatchObject({
+      modelId: 'model-small',
+      reasoningEffort: 'high',
+    });
+  await capture(host, info, '副本改选可用模型并保存');
+});
+
+test('提供方重开后重新检测，旧请求迟到不能覆盖最新失败', async ({ page, admin }, info) => {
+  const host = await admin.open(page);
+  const { frame, connection } = host;
+  const first = Promise.withResolvers();
+  const call = connection.call;
+  let checks = 0;
+  connection.call = async (name, args, metadata) => {
+    if (args.command.action !== 'testConnection') {
+      return call(name, args, metadata);
+    }
+
+    checks += 1;
+    if (checks === 1) {
+      await first.promise;
+      return call(name, args, metadata);
+    }
+    return { isError: true, content: [{ type: 'text', text: '最新检测失败' }] };
+  };
+
+  const providers = frame.getByRole('tab', { name: '提供方' });
+  await providers.click();
+  await button(frame, '测试连接').click();
+  await expect.poll(() => checks).toBe(1);
+  await frame.getByRole('tab', { name: '成员' }).click();
+  await providers.click();
+  await button(frame, '测试连接').click();
+  const failure = frame.getByText('最新检测失败', { exact: true });
+  await expect(failure).toBeVisible();
+  await capture(host, info, '重新检测返回失败');
+  await frame.locator('html').evaluate(observeConnectionResult);
+  first.resolve();
+  await expect(frame.locator('html')).toHaveAttribute('data-first-check', 'received');
+  await capture(host, info, '首次握手成功迟到后保留失败结果');
+  await expect(failure).toBeVisible();
+  await expect(frame.getByRole('main').getByText('已连接', { exact: true })).toHaveCount(0);
+});
+
+function observeConnectionResult(root) {
+  root.ownerDocument.defaultView.addEventListener('message', ({ data }) => {
+    if (data?.result?.structuredContent?.value?.protocolVersion) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          root.dataset.firstCheck = 'received';
+        }),
+      );
+    }
+  });
+}
+
 test('模型按需读取后目录、搜索与成员详情名称一致，任务快照仍使用执行时模型', async ({
   page,
   admin,
@@ -191,7 +293,8 @@ test('同名模型在选项、提供方和窄目录内均可辨认，长原始 I
   await expect(originalId).toBeInViewport({ ratio: 1 });
   await assertFits(host);
   await capture(host, info, '320px-完整原始ID');
-  expect(diagnostics(host)).toHaveLength(2);
+  expect(diagnostics(host)).toHaveLength(1);
+  expect(diagnostics(host)[0].args.command.modelId).toBeUndefined();
   await modelControl(frame).selectOption({ label: labels[0] });
   await expect(modelControl(frame)).toBeEnabled();
   await button(frame, '保存更改').click();

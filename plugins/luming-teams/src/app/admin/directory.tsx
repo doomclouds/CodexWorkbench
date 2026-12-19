@@ -330,7 +330,7 @@ export function Projects({ state, controller }: { state: State; controller: Admi
                   ref={currentButton}
                   type="button"
                   className="admin-project-target"
-                  onClick={() => controller.openHistory(member, project.name)}
+                  onClick={() => controller.openHistory(member.id)}
                 >
                   <Folder aria-hidden="true" />
                   <span>{project.name}</span>
@@ -354,7 +354,7 @@ export function Projects({ state, controller }: { state: State; controller: Admi
           label="查看当前项目任务"
           variant="ghost"
           icon={<ChevronRight />}
-          onActivate={() => controller.openHistory(member, projectName)}
+          onActivate={() => controller.openHistory(member.id)}
         />
       )}
     </section>

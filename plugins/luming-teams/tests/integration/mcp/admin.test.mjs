@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { defaultProviderId } from '../../../src/contracts/configuration.ts';
+import { registerModelManagement } from '../../../src/server/tools/model-management.ts';
 import { memberInput } from '../../support/member.mjs';
 import { context, failTool, settled, setupTeam, waitFor } from '../../support/mcp.mjs';
 import { request, verdict } from '../../support/task.mjs';
@@ -275,6 +276,22 @@ test('Thread deletion with a stale revision explains that the member or provider
     '提供方未删除。目标配置已变更，请核对最新信息后重新确认删除。',
   );
 
+  const staleMember = await failTool(
+    connection,
+    'team_member_delete',
+    deleteMember(member),
+    context(project),
+  );
+  const staleProvider = await failTool(
+    connection,
+    'team_provider_delete',
+    deleteProvider(originalProvider),
+    context(project),
+  );
+  assert.equal(connection.elicitations.length, 0);
+  assert.equal(staleMember.content[0].text, memberConflict.content[0].text);
+  assert.equal(staleProvider.content[0].text, providerConflict.content[0].text);
+
   const current = await panel.call({ action: 'catalog' });
   const latestMember = current.members.find((item) => item.id === member.id);
   const latestProvider = current.providers.find((item) => item.id === originalProvider.id);
@@ -287,6 +304,40 @@ test('Thread deletion with a stale revision explains that the member or provider
     await panel.call({ action: 'deleteProvider', ...deleteProvider(latestProvider) }),
     null,
   );
+});
+
+test('provider name and status updates check revisions in the transaction without a separate read', async (t) => {
+  const { provider, directory } = await setupTeam(t);
+  const original = provider.create(offlineProvider(directory).input);
+  const get = t.mock.method(provider, 'get');
+  const tools = new Map();
+  registerModelManagement(
+    {
+      registerTool(name, spec, handler) {
+        tools.set(name, handler);
+      },
+    },
+    { provider },
+  );
+  const update = tools.get('team_provider_update');
+  const request = { signal: new AbortController().signal };
+  const renamed = await update(updateProvider(original, { name: 'Renamed ACP' }), request);
+  assert.equal(renamed.structuredContent.name, 'Renamed ACP');
+  const stale = await update(updateProvider(original, { enabled: false }), request);
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /配置版本冲突/u);
+  const disabled = await update(
+    updateProvider(renamed.structuredContent, { enabled: false }),
+    request,
+  );
+  assert.equal(disabled.structuredContent.enabled, false);
+  assert.equal(disabled.structuredContent.revision, original.revision + 2);
+  assert.equal(get.mock.callCount(), 0);
+
+  const settings = { ...original.settings, promptTimeoutMs: 6000 };
+  const adjusted = await update(updateProvider(disabled.structuredContent, { settings }), request);
+  assert.equal(adjusted.structuredContent.revision, original.revision + 3);
+  assert.equal(get.mock.callCount(), 1);
 });
 
 test('Astra writes use redacted catalog summaries and host confirmation for launchers and deletion', async (t) => {

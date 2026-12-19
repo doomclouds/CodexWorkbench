@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import studio from '../../tooling/studio-lint/script-plugin.mjs';
 import { errorHandlingSyntax, scriptRules } from '../../tooling/studio-lint/script-rules.mjs';
 import dependencies from './lint/dependencies.mjs';
+import noInlineStyle from './lint/no-inline-style.mjs';
 import restrictedWindowDestructuring from './lint/restricted-window-destructuring.mjs';
 
 const scripts = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
@@ -65,7 +66,11 @@ export default [
     files: ['src/' + scripts],
     plugins: {
       teams: {
-        rules: { dependencies, 'restricted-window-destructuring': restrictedWindowDestructuring },
+        rules: {
+          dependencies,
+          'no-inline-style': noInlineStyle,
+          'restricted-window-destructuring': restrictedWindowDestructuring,
+        },
       },
     },
     rules: {
@@ -83,19 +88,11 @@ export default [
   {
     files: ['src/app/admin/**/*.{jsx,tsx}', 'src/app/card/**/*.{jsx,tsx}'],
     rules: {
+      'teams/no-inline-style': 'error',
       'no-restricted-syntax': [
         'error',
         ...errorHandlingSyntax,
         ...indirect,
-        {
-          selector: 'JSXAttribute[name.name="style"]',
-          message: 'Use the Teams design tokens in a stylesheet.',
-        },
-        {
-          selector:
-            'JSXSpreadAttribute > ObjectExpression > Property:matches([computed=false][key.name="style"], [key.value="style"])',
-          message: 'Use the Teams design tokens in a stylesheet.',
-        },
         {
           selector: 'JSXOpeningElement[name.name=/^(input|select|textarea)$/]',
           message: 'Use the shared Teams form controls.',

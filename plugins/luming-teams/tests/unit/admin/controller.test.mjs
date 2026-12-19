@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import { AdminController } from '../../../src/app/admin/controller.ts';
+import {
+  AdminController,
+  providerDiagnostic,
+  providerOptions,
+} from '../../../src/app/admin/controller.ts';
 import { memberInput } from '../../support/member.mjs';
 
 function member(name, order = 0) {
@@ -139,6 +143,121 @@ test('an explicit empty provider choice is not the same as inheriting effort', a
   await discover('model-small', '', 'high');
   await controller.save();
   assert.equal(saved[0].reasoningEffort, '');
+});
+
+function selection(id, ...values) {
+  return {
+    id,
+    currentValue: values[0],
+    choices: values.map((value) => ({ value, name: value })),
+  };
+}
+
+test('a catalog refresh supersedes cached and in-flight options for removed models', async () => {
+  for (const delayed of [false, true]) {
+    const { controller, change, saved, discovery, original } = effortEditor();
+    const { providerId, modelId } = original;
+    const previous = [selection('model', modelId), selection('reasoning_effort', 'max')];
+    const reply = Promise.withResolvers();
+    await controller.refresh();
+    discovery.push(delayed ? reply.promise : previous);
+    const request = controller.discover(providerId, modelId);
+    if (!delayed) {
+      await request;
+    }
+
+    controller.copy();
+    change({ name: '新职位' });
+    const list = Promise.withResolvers();
+    discovery.push(list.promise);
+    const refresh = controller.discover(providerId);
+    await controller.save();
+    assert.equal(saved.length, 0);
+    const current = selection('model', 'model-small');
+    list.resolve([current, selection('reasoning_effort', 'high')]);
+    await refresh;
+    reply.resolve(previous);
+    await request;
+    assert.deepEqual(providerOptions(controller.getState(), providerId, modelId), [current]);
+    await controller.save();
+    change({ reasoningEffort: null });
+    await controller.save();
+    assert.equal(saved.length, 0);
+    change({ modelId: 'model-small', reasoningEffort: 'high' });
+    await controller.save();
+    assert.equal(saved[0].modelId, 'model-small');
+  }
+});
+
+test('only the selected model reuses fresh options and a failed refresh cannot validate a copy', async () => {
+  const { controller, change, saved, discovery, original } = effortEditor();
+  const { providerId, modelId } = original;
+  const models = selection('model', modelId, 'model-small');
+  const effort = selection('reasoning_effort', 'max');
+  await controller.refresh();
+  discovery.push([models, effort]);
+  await controller.discover(providerId);
+  assert.deepEqual(providerOptions(controller.getState(), providerId, modelId), [models, effort]);
+  assert.deepEqual(providerOptions(controller.getState(), providerId, 'model-small'), [models]);
+  controller.copy();
+  change({ name: '新职位' });
+  discovery.push(Promise.reject(new Error('offline')));
+  await assert.rejects(controller.discover(providerId), /offline/u);
+  await controller.save();
+  assert.equal(saved.length, 0);
+  discovery.push([models, effort]);
+  await controller.discover(providerId);
+  await controller.save();
+  assert.equal(saved[0].reasoningEffort, 'max');
+});
+
+test('a superseded connection test cannot replace a newer result for the same revision', async () => {
+  const provider = { id: 'deepseek-harness', revision: 1 };
+  for (const latestSucceeded of [true, false]) {
+    const first = Promise.withResolvers();
+    const last = Promise.withResolvers();
+    const requests = [first.promise, last.promise];
+    const controller = new AdminController({ testConnection: () => requests.shift() });
+    const old = controller.testConnection(provider);
+    const current = controller.testConnection(provider);
+    if (latestSucceeded) {
+      last.resolve({ canResume: true });
+      await current;
+      first.reject(new Error('old'));
+    } else {
+      last.reject(new Error('new'));
+      await assert.rejects(current, /new/u);
+      first.resolve({ canResume: true });
+    }
+    await old;
+    const status = providerDiagnostic(controller.getState(), provider);
+    assert.equal(status.connection, latestSucceeded ? 'ready' : 'failed');
+    if (!latestSucceeded) {
+      assert.equal(status.message, 'new');
+    }
+  }
+});
+
+test('a decision on an older conflict revision cannot resolve a new one', async () => {
+  const first = member('甲');
+  let current = catalog([first]);
+  const controller = new AdminController({ catalog: async () => current });
+  await controller.refresh();
+  controller.changeMember({ ...controller.getState().editor.draft, instructions: '本地' });
+  current = catalog([{ ...first, revision: 2, description: '远端' }]);
+  await controller.refresh();
+  controller.compareConflict();
+  await controller.refresh();
+  assert.ok(!controller.getState().dialog.refreshed);
+  current = catalog([{ ...first, revision: 3, instructions: '第三版' }]);
+  await controller.refresh();
+  controller.resolveConflict(true, 2);
+  controller.resolveConflict(false, 2);
+  assert.equal(controller.getState().conflict?.latest.base.revision, 3);
+  assert.equal(controller.getState().dialog.refreshed, true);
+  controller.resolveConflict(true, 3);
+  assert.equal(controller.getState().editor.base.revision, 3);
+  assert.equal(controller.getState().editor.draft.instructions, '本地');
 });
 
 test('a row action keeps its explicit target when another editor has unsaved changes', async () => {
@@ -325,7 +444,7 @@ test('keeping my changes rebases the complete model configuration and merges ind
     await controller.refresh();
     assert.equal(controller.getState().conflict.latest.base.revision, 2);
     controller.compareConflict();
-    controller.resolveConflict(true);
+    controller.resolveConflict(true, newest.revision);
     const rebased = controller.getState().editor;
     const fullCombination = { ...original, ...expected };
     assert.equal(rebased.draft.providerId, fullCombination.providerId);
@@ -362,7 +481,7 @@ test('adopting the latest configuration keeps its complete model configuration a
   current = catalog([latest]);
   await controller.refresh();
   controller.compareConflict();
-  controller.resolveConflict(false);
+  controller.resolveConflict(false, latest.revision);
   const editor = controller.getState().editor;
   assert.equal(editor.draft.providerId, latest.providerId);
   assert.equal(editor.draft.modelId, latest.modelId);
@@ -413,7 +532,7 @@ function historyFixture(size) {
 test('history pagination retains distinct task IDs when a newer task arrives between pages', async () => {
   const { controller, currentMember, rows, requests } = historyFixture(21);
   await controller.refresh();
-  controller.openHistory(currentMember, '项目甲');
+  controller.openHistory(currentMember.id);
   await nextTurn();
   assert.equal(controller.getState().history.items.length, 20);
   rows.unshift(task(22));
@@ -438,7 +557,7 @@ test('history pagination retains distinct task IDs when a newer task arrives bet
 test('a cursor continues to work after its task leaves the selected status filter', async () => {
   const { controller, currentMember, rows } = historyFixture(21);
   await controller.refresh();
-  controller.openHistory(currentMember, '项目甲');
+  controller.openHistory(currentMember.id);
   await nextTurn();
   await controller.loadHistory('running');
   assert.equal(controller.getState().history.items.at(-1).id, '0002');
@@ -459,7 +578,7 @@ test('a cursor continues to work after its task leaves the selected status filte
 test('refresh updates more than 99 visible tasks and applies changes to the active status filter', async () => {
   const { controller, currentMember, rows, requests } = historyFixture(125);
   await controller.refresh();
-  controller.openHistory(currentMember, '项目甲');
+  controller.openHistory(currentMember.id);
   await nextTurn();
   await controller.loadHistory('running');
   for (let page = 0; page < 5; page++) {

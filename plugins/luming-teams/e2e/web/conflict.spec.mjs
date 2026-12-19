@@ -17,6 +17,119 @@ async function openMember(admin, page, name, threadId, theme) {
   return host;
 }
 
+async function refreshCatalog(frame) {
+  await frame.locator('html').evaluate((node) => {
+    node.ownerDocument.defaultView.dispatchEvent(new Event('focus'));
+  });
+}
+
+test('核对期间仅新版本重置焦点与滚动，回车不能沿用旧版选择', async ({ context, page }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const { members } = admin.configuration;
+    const member = members.create(memberInput('多方编辑'));
+    const host = await openMember(admin, page, member.name, 'reviewer', 'dark');
+    const { frame } = host;
+    const local = '本地待核对的职责\n'.repeat(40).trim();
+    await frame.getByRole('textbox', { name: '职责指令' }).fill(local);
+    const second = members.update(member.id, member.revision, { description: '第二版简介' });
+    await refreshCatalog(frame);
+    const dialog = frame.getByRole('dialog');
+    await button(dialog, '核对更改').click();
+    const list = dialog.getByRole('region', { name: '配置差异' });
+    await expect(list).toContainText('第二版简介');
+    await expect(list).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(list.getByText(member.instructions, { exact: true })).toBeInViewport();
+    const keep = button(dialog, '保留我的修改');
+    await keep.focus();
+    const scrollTop = () => list.evaluate((node) => node.scrollTop);
+    expect(await scrollTop()).toBeGreaterThan(0);
+
+    await test.step('目录刷新时，当前成员的版本没变', async () => {
+      members.create(memberInput('新增同事', { sortOrder: 20 }));
+      await refreshCatalog(frame);
+      await expect(frame.getByText('新增同事', { exact: true })).toBeVisible();
+      await expect(keep).toBeFocused();
+      expect(await scrollTop()).toBeGreaterThan(0);
+      await expect(dialog).not.toContainText('请重新核对');
+      await capture(host, info, '第二版仍停在保留我的修改');
+    });
+
+    const third = members.update(member.id, second.revision, { instructions: '第三版职责' });
+    await refreshCatalog(frame);
+    await expect(list).toContainText('第三版职责');
+    await expect(dialog).toContainText('请重新核对');
+    await expect(list).toBeFocused();
+    expect(await scrollTop()).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect(list).toBeFocused();
+    expect(members.get(member.id)).toEqual(third);
+    await capture(host, info, '第三版回到差异列表开头');
+    await keep.click();
+    await expect(dialog).toBeHidden();
+    await button(frame, '保存更改').click();
+    await expect
+      .poll(() => members.get(member.id))
+      .toMatchObject({
+        revision: third.revision + 1,
+        instructions: local,
+        description: second.description,
+      });
+  } finally {
+    await admin.close(info);
+  }
+});
+
+for (const [field, input, visible] of [
+  ['启动程序', 'https://sample:TEST_ONLY_SECRET@example.invalid/adapter', '--stdio'],
+  ['启动参数', '--api-key\nTEST_ONLY_SECRET', JSON.stringify(process.execPath)],
+]) {
+  test(`冲突核对隐藏${field}中的明文凭据，保留其他字段和原草稿`, async ({
+    context,
+    page,
+  }, info) => {
+    const admin = await setupAdmin(context);
+    try {
+      const { provider } = admin.configuration;
+      const record = provider.create({
+        name: '示例适配器',
+        kind: 'acp',
+        enabled: true,
+        settings: {
+          entryPath: process.execPath,
+          args: ['--stdio'],
+          controlTimeoutMs: 15000,
+          promptTimeoutMs: 180000,
+        },
+      });
+      const host = await admin.open(page);
+      const { frame } = host;
+      await frame.getByRole('tab', { name: '提供方' }).click();
+      await frame.getByText(record.name, { exact: true }).first().click();
+      const textbox = frame.getByRole('textbox', { name: field, exact: true });
+      await textbox.fill(input);
+      await expect(button(frame, '保存更改')).toBeDisabled();
+      const latest = provider.update(record.id, record.revision, { name: '远端新名称' });
+      await refreshCatalog(frame);
+      const dialog = frame.getByRole('dialog');
+      await button(dialog, '核对更改').click();
+      const draft = dialog.locator('section').filter({ hasText: '启动设置' }).locator('dd').first();
+      await expect(draft).toContainText('已隐藏');
+      await expect(draft).toContainText(visible);
+      await expect(dialog).toContainText(latest.name);
+      await expect(dialog).not.toContainText('TEST_ONLY_SECRET');
+      await capture(host, info, field + '中的凭据已隐藏');
+      await button(dialog, '保留我的修改').click();
+      await expect(textbox).toHaveValue(input);
+      await expect(button(frame, '保存更改')).toBeDisabled();
+      expect(provider.get(record.id)).toEqual(latest);
+    } finally {
+      await admin.close(info);
+    }
+  });
+}
+
 async function checkReview(host, info, readMember) {
   const saved = readMember();
   const { page, frame } = host;

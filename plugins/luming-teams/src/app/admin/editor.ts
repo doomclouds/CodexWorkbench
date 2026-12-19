@@ -1,5 +1,6 @@
 import type { Catalog, ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
 import {
+  hasInlineCredentials,
   memberSchema,
   providerDraftSchema,
   type MemberDraft,
@@ -199,7 +200,22 @@ export interface ChangeRow {
   localChange: boolean;
 }
 
-function readable(value: unknown): string {
+function readable(editor: Editor, key: string): string {
+  if (editor.kind === 'provider' && key === 'settings') {
+    const settings = { ...editor.draft.settings };
+    const hidden = '（含明文凭据，已隐藏）';
+    if (settings.entryPath && hasInlineCredentials(settings.entryPath)) {
+      settings.entryPath = hidden;
+    }
+    if (settings.args?.some(hasInlineCredentials)) {
+      settings.args = [hidden];
+    }
+
+    return JSON.stringify(settings, null, 2);
+  }
+
+  const fields: Record<string, unknown> = editor.draft;
+  const value = fields[key];
   if (typeof value === 'boolean') {
     return value ? '已启用' : '已停用';
   }
@@ -243,8 +259,8 @@ export function differences(
       rows.push({
         key,
         label: labels[key] ?? key,
-        local: readable(value),
-        latest: readable(current),
+        local: readable(editor, key),
+        latest: readable(latest, key),
         localChange: !equalValue(retainedFields[key], current),
       });
     }

@@ -592,6 +592,45 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   );
 });
 
+test('仅切换宿主主题时，白底卡片保留深色文字，透明卡片随宿主明暗切换', async ({ page }, info) => {
+  const frame = await openCard(page, 360);
+  const root = frame.locator('html');
+  const card = frame.locator('.card');
+  const active = card.locator('.milestones [data-step="active"] .milestone');
+
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('light', { '--color-background-primary': '#ffffff' }),
+  );
+  await expect(root).toHaveAttribute('data-surface-theme', 'light');
+  await page.evaluate(() => {
+    document.body.style.background = '#141412';
+    window.teamsCardTest.theme('dark');
+  });
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('color', cardColors.light.text);
+  await expect(active).toHaveCSS('color', cardColors.light.link);
+  await captureCard(frame, info, '暗色宿主保留白底卡片');
+
+  await page.evaluate(() => {
+    document.body.style.background = '#fff';
+    window.teamsCardTest.theme('light', { '--color-background-primary': 'transparent' });
+  });
+  await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(card).toHaveCSS('color', cardColors.light.text);
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((theme) => {
+      document.body.style.background = theme === 'dark' ? '#141412' : '#fff';
+      window.teamsCardTest.theme(theme);
+    }, theme);
+    await expect(root).toHaveAttribute('data-theme', theme);
+    await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(card).toHaveCSS('color', cardColors[theme].text);
+    await expect(active).toHaveCSS('color', cardColors[theme].link);
+    await captureCard(frame, info, theme === 'dark' ? '透明卡片切到暗色' : '透明卡片切回明色');
+  }
+});
+
 test('卡片按宿主实际提供的单个底色或文字色配对，缺少的颜色使用可读主题', async ({ page }, info) => {
   const frame = await openCard(page, 360);
   const card = frame.locator('.card');

@@ -45,6 +45,7 @@ async function escapeSwitch(page, frame, trigger) {
 
 const wide = { width: 691, height: 760 };
 const narrow = { width: 690, height: 760 };
+const phone = { width: 390, height: 740 };
 
 for (const section of ['成员', '提供方']) {
   async function openEditor(admin, page) {
@@ -70,6 +71,27 @@ for (const section of ['成员', '提供方']) {
     await expect(input).toBeHidden();
     await item.click();
     await expect(input).toBeVisible();
+  });
+
+  test('390px 取消添加' + section + '后焦点回到目录', async ({ page, admin }, info) => {
+    await page.setViewportSize(phone);
+    const host = await admin.open(page);
+    const { frame } = host;
+    const member = section === '成员';
+    if (member) {
+      await directoryItem(frame, section, admin.second.name).click();
+      await button(frame, '返回目录').click();
+    } else {
+      await frame.getByRole('tab', { name: section }).click();
+    }
+    const list = frame.getByRole('list', { name: section, exact: true });
+    await button(frame, '添加' + section).click();
+    await expect(field(frame, member ? '职位名称' : '名称')).toBeFocused();
+    await button(frame, '取消').click();
+    await expect(list).toBeVisible();
+    await expect(list.locator('[aria-current="true"]')).toBeFocused();
+    await expect(frame.getByRole('main')).toBeHidden();
+    await capture(host, info, '取消添加' + section + '后仍在目录');
   });
 
   for (const explicit of [false, true]) {
@@ -106,11 +128,75 @@ for (const section of ['成员', '提供方']) {
       await expect(input).toHaveValue(prefix + 'Ayx');
       await button(frame, '取消').click();
       await expect(input).toHaveValue(original);
+      await expect(
+        frame.getByRole('heading', {
+          name: section === '成员' ? admin.first.name : provider.name,
+          exact: true,
+        }),
+      ).toBeFocused();
       expect(admin.configuration.members.get(admin.first.id)).toEqual(admin.first);
       expect(admin.configuration.provider.get(provider.id)).toEqual(provider);
     });
   }
 }
+
+test('继续编辑时展开高级配置并保留超时字段的选区', async ({ page, admin }, info) => {
+  const host = await admin.open(page);
+  const { frame } = host;
+  await frame.getByRole('tab', { name: '提供方' }).click();
+  const summary = frame.locator('summary').filter({ hasText: '高级配置' });
+  await summary.click();
+  const timeout = field(frame, '控制超时（秒）');
+  await timeout.fill('25');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await summary.click();
+  await expect(timeout).toBeHidden();
+  await frame.getByRole('tab', { name: '成员' }).click();
+  await button(frame.getByRole('dialog'), '继续编辑').click();
+  await expect(timeout).toBeFocused();
+  await page.keyboard.press('6');
+  await expect(timeout).toHaveValue('26');
+  await capture(host, info, '展开高级配置后替换选区');
+});
+
+test('确认切换时缩至 390px，Esc 回到可见的编辑字段', async ({ page, admin }, info) => {
+  await page.setViewportSize(wide);
+  const host = await admin.open(page);
+  const { frame } = host;
+  const input = field(frame, '职责指令');
+  await input.fill('草稿仍在甲');
+  const next = directoryItem(frame, '成员', admin.second.name);
+  await next.click();
+  const dialog = frame.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize(phone);
+  await expect(next).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('草稿仍在甲');
+  await capture(host, info, '目录隐藏时 Esc 回到当前草稿');
+});
+
+test('职责修改后更换头像，继续编辑回到更换头像入口', async ({ page, admin }, info) => {
+  const host = await admin.open(page);
+  const { frame } = host;
+  const input = field(frame, '职责指令');
+  const avatar = button(frame, '更换头像');
+  const dialog = frame.getByRole('dialog');
+  await input.fill('先修改职责');
+  await avatar.click();
+  await button(dialog, '狐狸').click();
+  await expect(avatar).toBeFocused();
+  await directoryItem(frame, '成员', admin.second.name).click();
+  await button(dialog, '继续编辑').click();
+  await expect(avatar).toBeFocused();
+  await expect(input).toHaveValue('先修改职责');
+  await capture(host, info, '继续编辑回到刚修改的头像');
+  await page.keyboard.press('Enter');
+  await expect(button(dialog, '狐狸')).toBeFocused();
+});
 
 for (const resize of [false, true]) {
   const layout = resize ? '确认窗打开后缩窄' : '宽窗切换成员';
