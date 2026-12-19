@@ -1,7 +1,7 @@
 import { createServer } from '../server/server.ts';
 import { bindProject } from '../storage/projects.ts';
 import { createTeamConfiguration } from './configuration.ts';
-import { createTeamTasks } from './tasks.ts';
+import { createBoundTasks } from './tasks.ts';
 
 interface Options {
   directory?: string;
@@ -16,16 +16,11 @@ export function createTeamMcp({ directory, cardHtml }: Options) {
     candidates: () => members.candidates(),
     open(path, threadId) {
       const project = bindProject(path);
-      const tasks = createTeamTasks({ directory, project: project.root, origin: { threadId } });
 
       return {
-        tasks,
-        assertCurrent() {
-          project.assertCurrent();
-          if (bindProject(path).root !== project.root) {
-            throw new Error('Project directory changed.');
-          }
-        },
+        id: project.id,
+        createTasks: () => createBoundTasks(project, directory, { threadId }),
+        assertCurrent: () => project.assertCurrent(path),
       };
     },
   });

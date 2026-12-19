@@ -6,7 +6,14 @@ export interface Project {
   tasks: Tasks;
   assertCurrent(): void;
 }
-export type OpenProject = (directory: string, threadId: string) => Project;
+export type OpenProject = (
+  directory: string,
+  threadId: string,
+) => {
+  id: string;
+  createTasks(): Tasks;
+  assertCurrent: () => void;
+};
 export type Metadata = Record<string, unknown> | undefined;
 
 export class TeamError extends Error {}
@@ -32,6 +39,7 @@ function localProject(meta: Metadata) {
 
 export function createContexts(open: OpenProject) {
   const contexts = new Map<string, Project>();
+  const services = new Map<string, Tasks>();
 
   function current(meta: Metadata) {
     const threadId = meta?.threadId;
@@ -46,7 +54,14 @@ export function createContexts(open: OpenProject) {
     const key = JSON.stringify([threadId, directory]);
     let project = contexts.get(key);
     if (!project) {
-      project = open(directory, threadId);
+      const binding = open(directory, threadId);
+      const identity = JSON.stringify([threadId, binding.id]);
+      let tasks = services.get(identity);
+      if (!tasks) {
+        tasks = binding.createTasks();
+        services.set(identity, tasks);
+      }
+      project = { tasks, assertCurrent: binding.assertCurrent };
       contexts.set(key, project);
     }
 
@@ -57,7 +72,7 @@ export function createContexts(open: OpenProject) {
   return {
     current,
     async drain() {
-      await Promise.all([...contexts.values()].map((project) => project.tasks.drain()));
+      await Promise.all([...services.values()].map((tasks) => tasks.drain()));
     },
   };
 }

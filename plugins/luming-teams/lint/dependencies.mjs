@@ -26,10 +26,7 @@ const layers = new Map([
     ],
   ],
   ['./providers/deepseek-harness', ['./providers/acp', './core', './contracts', 'node:path']],
-  [
-    './storage',
-    ['./core', './contracts', 'node:fs', 'node:fs/promises', 'node:path', 'node:os', 'node:crypto'],
-  ],
+  ['./storage', ['./core', './contracts', 'node:fs', 'node:fs/promises', 'node:path', 'node:os']],
   [
     './bootstrap',
     [
@@ -46,6 +43,14 @@ const layers = new Map([
 ]);
 const layerPaths = [...layers.keys()];
 const scopedAccess = [
+  {
+    package: 'node:url',
+    caller: /^\.\/server\/context\.ts$/u,
+  },
+  {
+    package: 'node:crypto',
+    caller: /^\.\/(?:storage\/.+|server\/tools\/tasks\.ts)$/u,
+  },
   {
     package: 'node:sqlite',
     module: /^\.\/storage\/(?:database|schema)(?:\.[^/]+)?$/iu,
@@ -84,13 +89,6 @@ function layerOf(path) {
 function permits(layer, filename, node) {
   const specifier = node.source.value;
   const caller = sourcePath(filename);
-  if (specifier === 'node:url') {
-    return caller === './server/context.ts';
-  }
-  if (specifier === 'node:crypto' && layer === './server') {
-    return caller === './server/tools/tasks.ts';
-  }
-
   if (specifier === 'node:process') {
     const allowed = ['env', 'execPath', 'platform'];
 
@@ -107,19 +105,23 @@ function permits(layer, filename, node) {
   }
 
   const target = localImport ? sourcePath(resolve(dirname(filename), specifier)) : specifier;
-  if (caller.startsWith('./server/mentions/') && localImport) {
-    return /^\.\/(?:contracts|server\/mentions)\//u.test(target);
+  if (
+    localImport &&
+    /^\.\/server\/mentions\//iu.test(caller) &&
+    !/^\.\/(?:contracts|server\/mentions)\//iu.test(target)
+  ) {
+    return false;
   }
   if (layer === './server' && /^\.\/core\/(?:sessions|ports|providers)\//iu.test(target)) {
     return false;
   }
 
   const scope = scopedAccess.find((item) =>
-    localImport ? item.module.test(target) : item.package === target,
+    localImport ? item.module?.test(target) : item.package === target,
   );
 
   if (scope) {
-    return scope.caller.test(sourcePath(filename));
+    return scope.caller.test(caller);
   }
 
   const dependency = localImport ? layerOf(target) : target;

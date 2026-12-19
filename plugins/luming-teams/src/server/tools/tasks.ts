@@ -33,6 +33,8 @@ function failure(error: unknown): CallToolResult {
     message = '当前项目中找不到该任务。';
   } else if (error instanceof Error && error.message.startsWith('Task request conflict.')) {
     message = '请求标识已用于不同的委派，请先核对原任务。';
+  } else if (error instanceof Error && error.message === 'Selected member unavailable.') {
+    message = '所选职位当前不可用，请重新选择已启用的成员。';
   }
 
   return { isError: true, content: [{ type: 'text', text: message }] };
@@ -65,12 +67,8 @@ const model = { ui: { visibility: ['model'] } };
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const localWrite = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
-export function registerTaskTools(
-  server: McpServer,
-  current: (meta: Metadata) => Project,
-  candidates: () => readonly { id: string; name: string }[],
-) {
-  const access = new WeakMap<Project, Grants>();
+export function registerTaskTools(server: McpServer, current: (meta: Metadata) => Project) {
+  const access = new WeakMap<Project['tasks'], Grants>();
 
   async function call(
     meta: Metadata,
@@ -78,10 +76,10 @@ export function registerTaskTools(
   ) {
     try {
       const project = current(meta);
-      let grants = access.get(project);
+      let grants = access.get(project.tasks);
       if (!grants) {
         grants = { cards: new Map(), receipts: new Map() };
-        access.set(project, grants);
+        access.set(project.tasks, grants);
       }
 
       return await run(project, grants);
@@ -107,18 +105,13 @@ export function registerTaskTools(
     },
     (input, extra) =>
       call(extra._meta, ({ tasks }, grants) => {
-        const member = candidates().find((entry) => entry.id === input.memberId);
-        if (!member) {
-          throw new TeamError('所选职位当前不可用，请重新选择已启用的成员。');
-        }
-
-        const task = tasks.start(input);
+        const { task, memberName } = tasks.startSelected(input);
         const cardToken = grants.cards.get(task.id) ?? randomUUID();
         grants.cards.set(task.id, cardToken);
 
         return result(
           {
-            ...card(task, member.name),
+            ...card(task, memberName),
             nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
           },
           { cardToken },

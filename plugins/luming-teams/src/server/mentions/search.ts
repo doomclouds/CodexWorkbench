@@ -38,10 +38,12 @@ function matches(member: Candidate, query: string) {
   );
 }
 
-function readMember(uri: URL, candidates: () => readonly Candidate[]) {
-  const address = uri.href;
-  const id = address.slice(members.length);
-  if (!address.startsWith(members) || !memberId.test(id)) {
+function readMember(
+  uri: URL,
+  id: string | string[] | undefined,
+  candidates: () => readonly Candidate[],
+) {
+  if (typeof id !== 'string' || !memberId.test(id)) {
     throw new McpError(ErrorCode.InvalidParams, '成员引用格式无效。');
   }
 
@@ -53,7 +55,7 @@ function readMember(uri: URL, candidates: () => readonly Candidate[]) {
   return {
     contents: [
       {
-        uri: address,
+        uri: uri.href,
         mimeType: 'application/json',
         text: JSON.stringify({
           kind: 'team_member',
@@ -90,6 +92,6 @@ export function registerMentions(server: McpServer, candidates: () => readonly C
     'team_member',
     new ResourceTemplate(members + '{memberId}', { list: undefined }),
     { title: '团队成员', mimeType: 'application/json' },
-    (uri) => readMember(uri, candidates),
+    (uri, variables) => readMember(uri, variables.memberId, candidates),
   );
 }

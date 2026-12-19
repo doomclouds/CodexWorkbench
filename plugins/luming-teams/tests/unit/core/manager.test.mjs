@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withSession as dispatch } from '../../../src/core/sessions/manager.ts';
 
-const key = { projectId: 'P', memberId: 'A' };
+const key = { projectId: 'stable-directory-id', memberId: 'A' };
 
 function withSession(store, target, provider, operation) {
-  return dispatch(store, target, () => ({ provider, operation }));
+  return dispatch(store, target, () => ({ cwd: 'P', provider, operation }));
 }
 
 function setup() {

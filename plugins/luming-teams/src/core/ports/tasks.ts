@@ -43,7 +43,8 @@ export interface TaskStore {
   create(
     initial: TaskRecord,
     beforeInsert: (parent: TaskRecord | undefined) => void,
-  ): { task: TaskRecord; created: boolean };
+    requireEnabled?: boolean,
+  ): { task: TaskRecord; created: boolean; memberName: string };
   change(id: string, decide: (task: TaskRecord) => TaskChange | null): TaskRecord;
   get(id: string): TaskRecord;
   progress(id: string): TaskSummary;

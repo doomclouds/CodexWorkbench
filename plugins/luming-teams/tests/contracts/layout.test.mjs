@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const cwd = resolve(import.meta.dirname, '../..');
 const { scripts } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8'));
@@ -24,4 +26,35 @@ test('offline tests are discoverable and live probes stay out of default runs', 
   );
   assert.equal(groups.length, offline.length);
   assert.deepEqual(new Set(groups), new Set(offline));
+});
+
+test('Oxlint scans source, tests, lint rules, E2E and root scripts', () => {
+  const commands = scripts.lint.split(' && ').filter((part) => part.startsWith('oxlint '));
+  assert.ok(commands.length, 'Expected Oxlint in the lint script');
+  const manifest = fileURLToPath(import.meta.resolve('oxlint/package.json'));
+  const { bin } = JSON.parse(readFileSync(manifest, 'utf8'));
+  const executable = resolve(dirname(manifest), bin.oxlint);
+  const scanned = new Set(
+    commands.flatMap((command) => {
+      const args = command.split(' ').slice(1);
+      const actual = execFileSync(process.execPath, [executable, '--debug', 'files', ...args], {
+        cwd,
+        encoding: 'utf8',
+      });
+
+      return actual
+        .trim()
+        .split(/\r?\n/u)
+        .map((path) => path.replaceAll('\\', '/'));
+    }),
+  );
+  const extensions = '{js,jsx,mjs,cjs,ts,tsx,mts,cts}';
+  const expected = globSync(['{src,tests,lint,e2e}/**/*.' + extensions, '*.' + extensions], {
+    cwd,
+  });
+  const missing = expected
+    .map((path) => path.replaceAll('\\', '/'))
+    .filter((path) => !scanned.has(path));
+
+  assert.deepEqual(missing, [], 'Oxlint must scan every development script');
 });

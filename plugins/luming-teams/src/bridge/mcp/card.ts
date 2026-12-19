@@ -17,15 +17,6 @@ export function isFinal(task: CardView) {
   return !['queued', 'running', 'submitted'].includes(task.status);
 }
 
-function applyContext(context?: McpUiHostContext) {
-  if (context?.theme) {
-    applyDocumentTheme(context.theme);
-  }
-  if (context?.styles?.variables) {
-    applyHostStyleVariables(context.styles.variables);
-  }
-}
-
 export function cardRoot(): HTMLElement {
   const root = document.getElementById('root');
   if (!root) {
@@ -42,6 +33,23 @@ export function connectTaskCard(onState: (state: CardState) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: AbortController | undefined;
   let disposed = false;
+  let hostVariableNames: string[] = [];
+
+  function applyContext(context?: McpUiHostContext) {
+    if (context?.theme) {
+      applyDocumentTheme(context.theme);
+    }
+    if (context?.styles) {
+      for (const name of hostVariableNames) {
+        document.documentElement.style.removeProperty(name);
+      }
+      const { variables } = context.styles;
+      if (variables) {
+        applyHostStyleVariables(variables);
+      }
+      hostVariableNames = Object.keys(variables ?? {});
+    }
+  }
 
   function publish(next: CardState) {
     if (!disposed) {
@@ -64,15 +72,11 @@ export function connectTaskCard(onState: (state: CardState) => void) {
       interval = 5000;
     }
     timer = setTimeout(() => {
-      refresh().catch(markUnavailable);
+      refresh().catch(markUnavailable).finally(schedule);
     }, interval);
   }
 
-  function markUnavailable(error: unknown) {
-    if (disposed && error instanceof Error && error.name === 'AbortError') {
-      return;
-    }
-
+  function markUnavailable() {
     publish({ ...state, connection: 'unavailable' });
   }
 
@@ -119,11 +123,8 @@ export function connectTaskCard(onState: (state: CardState) => void) {
       }
 
       merge(cardSchema.parse(result.structuredContent));
-    } catch (error) {
-      markUnavailable(error);
     } finally {
       pending = undefined;
-      schedule();
     }
   }
 

@@ -38,7 +38,7 @@ async function openCard(page, width, task = initialTask) {
         theme(theme, variables) {
           send({
             method: 'ui/notifications/host-context-changed',
-            params: { theme, styles: { variables } },
+            params: { theme, ...(variables === undefined ? {} : { styles: { variables } }) },
           });
         },
         teardown() {
@@ -228,4 +228,54 @@ test('卡片不会接受另一个任务的状态并展示中断后的核对提�
   await frame.getByText('任务详情', { exact: true }).click();
   await expect(frame.getByText('请先核对工作现场，再决定是否重新执行。')).toBeVisible();
   await captureCard(frame, info, '明色-中断');
+});
+
+test('宿主明确清空主题变量后恢复明色默认样式', async ({ page }, info) => {
+  const frame = await openCard(page, 300);
+  const card = frame.locator('.card');
+  await page.evaluate(() => {
+    window.teamsCardTest.theme('dark', {
+      '--color-background-primary': '#202020',
+      '--color-text-primary': '#f2f2f2',
+    });
+  });
+  await expect(card).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
+  await captureCard(frame, info, '宿主应用暗色变量');
+
+  await page.evaluate(() => window.teamsCardTest.theme('light', {}));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await captureCard(frame, info, '宿主切回明色并撤回变量');
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('color', 'rgb(38, 38, 38)');
+});
+
+test('仅改变主题时保留宿主变量，替换样式时清理撤回变量', async ({ page }) => {
+  const frame = await openCard(page, 300);
+  const card = frame.locator('.card');
+  const progress = frame.locator('.progress');
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('dark', {
+      '--color-background-primary': '#202020',
+      '--color-text-primary': '#f2f2f2',
+      '--color-text-secondary': '#c0c0c0',
+    }),
+  );
+  await expect(card).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
+  await expect(progress).toHaveCSS('color', 'rgb(192, 192, 192)');
+
+  await page.evaluate(() => window.teamsCardTest.theme('light'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(card).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
+  await expect(progress).toHaveCSS('color', 'rgb(192, 192, 192)');
+
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('dark', { '--color-background-primary': '#1a1a1a' }),
+  );
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(card).toHaveCSS('background-color', 'rgb(26, 26, 26)');
+  await expect(card).toHaveCSS('color', 'rgb(238, 238, 238)');
+  await expect(progress).toHaveCSS('color', 'rgb(176, 176, 176)');
 });

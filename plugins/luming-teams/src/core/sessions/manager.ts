@@ -4,6 +4,13 @@ import type { SessionStore } from '../ports/sessions.ts';
 
 type Operation<T> = (session: ProviderSession, binding: SessionBinding) => Promise<T>;
 
+interface SessionOperation<T> {
+  cwd: string;
+  provider: SessionProvider;
+  operation: Operation<T>;
+  openObserver?: SessionOpenObserver;
+}
+
 const pending = new Map<string, Promise<void>>();
 
 async function enqueue<T>(key: SessionKey, run: () => Promise<T>): Promise<T> {
@@ -26,16 +33,14 @@ async function enqueue<T>(key: SessionKey, run: () => Promise<T>): Promise<T> {
 async function execute<T>(
   store: SessionStore,
   key: SessionKey,
-  provider: SessionProvider,
-  operation: Operation<T>,
-  openObserver?: SessionOpenObserver,
+  { cwd, provider, operation, openObserver }: SessionOperation<T>,
 ): Promise<T> {
   const prior = store.find(key);
   if (prior && prior.providerId !== provider.id) {
     throw new Error('The member session belongs to a different provider.');
   }
 
-  const session = await provider.open(key.projectId, prior?.sessionId, openObserver);
+  const session = await provider.open(cwd, prior?.sessionId, openObserver);
   await using active = { session, [Symbol.asyncDispose]: () => session.close() };
   if (prior && session.id !== prior.sessionId) {
     throw new Error('The provider resumed a different session.');
@@ -52,17 +57,7 @@ async function execute<T>(
 export function withSession<T>(
   store: SessionStore,
   key: SessionKey,
-  prepare: () => {
-    provider: SessionProvider;
-    operation: Operation<T>;
-    openObserver?: SessionOpenObserver;
-  },
+  prepare: () => SessionOperation<T>,
 ): Promise<T> {
-  return enqueue(key, () =>
-    store.exclusive(key, () => {
-      const { provider, operation, openObserver } = prepare();
-
-      return execute(store, key, provider, operation, openObserver);
-    }),
-  );
+  return enqueue(key, () => store.exclusive(key, () => execute(store, key, prepare())));
 }

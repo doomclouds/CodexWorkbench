@@ -267,12 +267,12 @@ test('task phases follow handshake and actual prompt activity for new and resume
 
 test('a failed cancellation-control read retains only partial reply text when cancellation is confirmed', async (t) => {
   const { directory, project, member } = setup(t);
-  const store = createTaskStore(directory, project);
   const runner = createMemberRunner({ directory });
   const boundProject = bindProject(project);
+  const store = createTaskStore(directory, boundProject.id);
   let failRead = false;
   const tasks = createTaskService(
-    project,
+    boundProject.id,
     {
       ...store,
       progress(id) {

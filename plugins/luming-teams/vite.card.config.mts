@@ -6,7 +6,7 @@ export default defineConfig({
   build: {
     outDir: 'dist/card',
     emptyOutDir: true,
-    rollupOptions: { input: 'card.html' },
+    rolldownOptions: { input: 'card.html' },
   },
   oxc: { jsx: { runtime: 'automatic' } },
 });

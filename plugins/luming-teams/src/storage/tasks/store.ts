@@ -21,11 +21,34 @@ function getTaskRow(database: DatabaseSync, projectId: string, id: string) {
   return row;
 }
 
+function memberName(database: DatabaseSync, id: string, requireEnabled: boolean): string {
+  const member = database
+    .prepare(`
+      SELECT m.name FROM members m JOIN providers p ON m.provider_id = p.id
+      WHERE m.id = ? AND (? = 0 OR (m.enabled = 1 AND p.enabled = 1))
+    `)
+    .get(id, requireEnabled ? 1 : 0);
+
+  if (!member) {
+    if (requireEnabled) {
+      throw new Error('Selected member unavailable.');
+    }
+
+    throw new Error('Unknown member: ' + id);
+  }
+  if (typeof member.name !== 'string') {
+    throw new Error('Invalid member name.');
+  }
+
+  return member.name;
+}
+
 function createTask(
   database: DatabaseSync,
   projectId: string,
   initial: TaskRecord,
   beforeInsert: (parent: TaskRecord | undefined) => void,
+  requireEnabled: boolean,
 ) {
   if (initial.projectId !== projectId) {
     throw new Error('Task project does not match the store project.');
@@ -41,19 +64,24 @@ function createTask(
       throw new Error('Task request conflict. The request ID is already in use.');
     }
 
-    return { task, created: false };
+    return {
+      task,
+      created: false,
+      memberName: task.snapshot?.memberName ?? memberName(database, task.request.memberId, false),
+    };
   }
 
-  if (!database.prepare('SELECT 1 FROM members WHERE id = ?').get(initial.request.memberId)) {
-    throw new Error('Unknown member: ' + initial.request.memberId);
-  }
-
+  const name = memberName(database, initial.request.memberId, requireEnabled);
   const parentId = initial.request.previousTaskId;
   const parent = parentId === null ? undefined : findTaskRow(database, projectId, parentId);
   beforeInsert(parent && taskRecord(parent));
   insertTask(database, initial);
 
-  return { task: taskRecord(getTaskRow(database, projectId, initial.id)), created: true };
+  return {
+    task: taskRecord(getTaskRow(database, projectId, initial.id)),
+    created: true,
+    memberName: name,
+  };
 }
 
 const summaryColumns =
@@ -73,8 +101,10 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
   }
 
   return {
-    create(initial, beforeInsert) {
-      return write((database) => createTask(database, projectId, initial, beforeInsert));
+    create(initial, beforeInsert, requireEnabled = false) {
+      return write((database) =>
+        createTask(database, projectId, initial, beforeInsert, requireEnabled),
+      );
     },
     change(id, decide) {
       return write((database) => {

@@ -8,6 +8,7 @@ import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
+import { bindProject } from '../../../src/storage/projects.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
@@ -162,7 +163,10 @@ test('unknown members cannot create or dispatch sessions', async (t) => {
   await assert.rejects(sessions.prompt(target, 'blocked'), /Unknown member/);
   assert.deepEqual(members.list(), []);
   assert.equal(
-    createSessionStore(directory).find({ projectId: project, memberId: target.memberId }),
+    createSessionStore(directory).find({
+      projectId: bindProject(project).id,
+      memberId: target.memberId,
+    }),
     undefined,
   );
 });

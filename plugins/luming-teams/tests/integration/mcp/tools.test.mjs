@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { memberInput } from '../../support/member.mjs';
 import { cardHtml, context, failTool, settled, setupTeam, waitFor } from '../../support/mcp.mjs';
@@ -246,6 +247,84 @@ test('delegates once, enforces the delivery revision and independently records A
   assert.equal(list.items.length, 1);
   assert.ok(listContains(task, list));
   assertCardSummary(list.items[0]);
+});
+
+test('replays an original delegation after disabling its member or provider without permitting new work', async (t) => {
+  const { connection, open, member, members, project, directory } = await setupTeam(t);
+  const metadata = context(project);
+  const input = request(member.id, 'lost-start-response');
+  const started = await connection.invoke('team_start', input, metadata);
+  assert.equal(started.structuredContent.memberName, member.name);
+  const { taskId } = started.structuredContent;
+  const submitted = await waitFor(connection, taskId, metadata, settled);
+  assert.equal(submitted.status, 'submitted');
+
+  const disabled = members.update(member.id, member.revision, { enabled: false });
+  const reconnected = await open();
+  const repeated = await reconnected.invoke('team_start', input, metadata);
+  assert.equal(repeated.structuredContent.taskId, taskId);
+  assert.equal(repeated.structuredContent.memberName, member.name);
+  assert.equal(repeated.structuredContent.revision, submitted.revision);
+  assert.equal(typeof repeated._meta.cardToken, 'string');
+  assert.equal(repeated.structuredContent.nextAction, 'get');
+  const conflict = await failTool(
+    connection,
+    'team_start',
+    { ...input, title: 'different' },
+    metadata,
+  );
+  assert.match(conflict.content[0].text, /请求标识已用于不同的委派/u);
+  await failTool(
+    connection,
+    'team_start',
+    { ...input, requestId: 'new-for-disabled-member' },
+    metadata,
+  );
+
+  members.update(disabled.id, disabled.revision, { enabled: true });
+  const { provider } = createTeamConfiguration(directory);
+  provider.update(provider.get().revision, { enabled: false });
+  const repeatedWithDisabledProvider = await connection.invoke('team_start', input, metadata);
+  assert.equal(repeatedWithDisabledProvider.structuredContent.taskId, taskId);
+  assert.equal(repeatedWithDisabledProvider.structuredContent.revision, submitted.revision);
+  await failTool(
+    connection,
+    'team_start',
+    { ...input, requestId: 'new-for-disabled-provider' },
+    metadata,
+  );
+  const tasks = createTeamTasks({ directory, project });
+  assert.deepEqual(
+    tasks.list().map((task) => task.id),
+    [taskId],
+  );
+  assert.equal(members.bindings(member.id).length, 1);
+});
+
+test('replaying a queued delegation keeps its member name after deactivation', async (t) => {
+  const { connection, open, member, members, project } = await setupTeam(t);
+  const metadata = context(project);
+  const active = (
+    await connection.invoke(
+      'team_start',
+      request(member.id, 'block-member', { instructions: '[[cancel-me]]' }),
+      metadata,
+    )
+  ).structuredContent;
+  await waitFor(connection, active.taskId, metadata, (task) => task.phase === 'tool_call');
+  const input = request(member.id, 'queued-before-deactivation');
+  const queued = (await connection.invoke('team_start', input, metadata)).structuredContent;
+  assert.equal(queued.status, 'queued');
+  members.update(member.id, member.revision, { enabled: false });
+  const reconnected = await open();
+  const replayed = (await reconnected.invoke('team_start', input, metadata)).structuredContent;
+  assert.equal(replayed.taskId, queued.taskId);
+  assert.equal(replayed.status, 'queued');
+  assert.equal(replayed.memberName, member.name);
+
+  await connection.invoke('team_cancel', { taskId: queued.taskId }, metadata);
+  await connection.invoke('team_cancel', { taskId: active.taskId }, metadata);
+  assert.equal((await waitFor(connection, active.taskId, metadata, settled)).status, 'cancelled');
 });
 
 test('isolates project operations and confirmation tokens, while the same project can retrieve the delivery', async (t) => {

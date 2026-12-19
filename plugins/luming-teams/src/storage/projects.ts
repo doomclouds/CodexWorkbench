@@ -1,10 +1,26 @@
 import { realpathSync, statSync } from 'node:fs';
 import { sep } from 'node:path';
+import type { ProjectId } from '../contracts/identity.ts';
 import { isFullyQualifiedPath } from '../core/projects/paths.ts';
 
 export interface BoundProject {
+  readonly id: ProjectId;
   readonly root: string;
-  assertCurrent(): void;
+  assertCurrent(directory?: string): void;
+}
+
+function identify(root: string): ProjectId {
+  const info = statSync(root, { bigint: true });
+  if (!info.isDirectory()) {
+    throw new Error('Expected a project directory.');
+  }
+
+  return JSON.stringify([
+    root,
+    info.dev.toString(),
+    info.ino.toString(),
+    info.birthtimeNs.toString(),
+  ]) as ProjectId;
 }
 
 export function bindProject(directory: string): BoundProject {
@@ -13,20 +29,13 @@ export function bindProject(directory: string): BoundProject {
   }
 
   const root = realpathSync.native(directory);
-  const original = statSync(root, { bigint: true });
-  if (!original.isDirectory()) {
-    throw new Error('Expected a project directory.');
-  }
+  const id = identify(root);
 
   return {
+    id,
     root,
-    assertCurrent() {
-      const current = statSync(root, { bigint: true });
-      if (
-        current.dev !== original.dev ||
-        current.ino !== original.ino ||
-        realpathSync.native(root) !== root
-      ) {
+    assertCurrent(source = root) {
+      if (realpathSync.native(source) !== root || identify(root) !== id) {
         throw new Error('The authorized project directory has changed.');
       }
     },

@@ -8,6 +8,6 @@ export function memberId(member: string): MemberId {
   return member as MemberId;
 }
 
-export function sessionKey(canonicalRoot: string, member: string): SessionKey {
-  return { projectId: canonicalRoot as ProjectId, memberId: memberId(member) };
+export function sessionKey(projectId: ProjectId, member: string): SessionKey {
+  return { projectId, memberId: memberId(member) };
 }

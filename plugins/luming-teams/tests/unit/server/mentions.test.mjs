@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { registerMentions } from '../../../src/server/mentions/search.ts';
 
 const reviewer = {
@@ -132,15 +133,39 @@ test('rejects nonmember URIs and altered member references', async (t) => {
     prefix + reviewer.id + '/other',
     prefix + reviewer.id.toUpperCase(),
     prefix + '%30' + reviewer.id.slice(1),
+    prefix + reviewer.id + '%2Fother',
+    prefix + reviewer.id + ',' + developer.id,
+    prefix + 'not-a-member-id',
     prefix + reviewer.id + '?project=other',
+    prefix + reviewer.id + '?',
     prefix + reviewer.id + '#fragment',
+    prefix + reviewer.id + '#',
     'luming-teams://MEMBERS/' + reviewer.id,
     'luming-teams://other/' + reviewer.id,
     'luming-teams://somebody@members/' + reviewer.id,
     'file:///tmp/member.json',
   ]) {
-    await assert.rejects(client.readResource({ uri }));
+    await assert.rejects(client.readResource({ uri }), { code: ErrorCode.InvalidParams });
   }
+});
+
+test('rejects malformed candidate IDs and preserves the SDK canonical resource URI', async (t) => {
+  const { client, search, setMembers } = await setup(t);
+  const prefix = 'luming-teams://members/';
+  const malformed = { ...reviewer, id: 'not-a-member-id' };
+  setMembers([malformed, reviewer]);
+  const canonical = prefix + reviewer.id;
+  assert.deepEqual(
+    (await search('')).structuredContent.items.map((item) => item.uri),
+    [canonical],
+  );
+  await assert.rejects(client.readResource({ uri: prefix + malformed.id }), {
+    code: ErrorCode.InvalidParams,
+  });
+  const expected = await client.readResource({ uri: canonical });
+  const resolved = await client.readResource({ uri: prefix + 'unused/../' + reviewer.id });
+  assert.deepEqual(resolved, expected);
+  assert.equal(resolved.contents[0].uri, canonical);
 });
 
 test('catalog failures return safe errors without reading a different member', async (t) => {

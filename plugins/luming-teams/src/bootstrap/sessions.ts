@@ -49,7 +49,7 @@ export function createMemberRunner(options: TeamOptions) {
     run: Operation<T>,
     observer?: ExecutionObserver,
   ) {
-    const key = sessionKey(target.project.root, target.memberId);
+    const key = sessionKey(target.project.id, target.memberId);
 
     return withSession<T>(store, key, () => {
       target.project.assertCurrent();
@@ -61,6 +61,7 @@ export function createMemberRunner(options: TeamOptions) {
       observer?.start(member, provider);
 
       return {
+        cwd: target.project.root,
         openObserver: observer,
         provider: createDeepSeekProvider(provider.settings),
         operation: (session, binding) => run(session, binding, member),

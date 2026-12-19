@@ -25,7 +25,7 @@ export function createServer(options: TeamServerOptions) {
   const contexts = createContexts(options.open);
   registerMentions(server, options.candidates);
   registerCard(server, options.cardHtml);
-  registerTaskTools(server, contexts.current, options.candidates);
+  registerTaskTools(server, contexts.current);
 
   return Object.assign(server, { drain: () => contexts.drain() });
 }

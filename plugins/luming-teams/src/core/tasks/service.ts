@@ -97,27 +97,31 @@ export function createTaskService(
     jobs.set(id, job);
   }
 
-  function start(input: TaskInput) {
+  function start(input: TaskInput, requireEnabled: boolean) {
     const request = parseRequest(input);
     validate(request);
     const id = runtime.newId();
     let release: (() => void) | undefined;
     try {
       const initial = initialTask(id, projectId, request, origin);
-      const result = store.create(initial, (parent) => {
-        checkParent(request, parent);
-        release = runtime.acquire(id);
-        if (!release) {
-          throw new Error('Could not acquire task ownership.');
-        }
-      });
+      const result = store.create(
+        initial,
+        (parent) => {
+          checkParent(request, parent);
+          release = runtime.acquire(id);
+          if (!release) {
+            throw new Error('Could not acquire task ownership.');
+          }
+        },
+        requireEnabled,
+      );
 
       if (release) {
         schedule(result.task, release);
         release = undefined;
       }
 
-      return result.task;
+      return result;
     } finally {
       release?.();
     }
@@ -165,7 +169,12 @@ export function createTaskService(
   }
 
   return {
-    start,
+    start: (input: TaskInput) => start(input, false).task,
+    startSelected(input: TaskInput) {
+      const { task, memberName } = start(input, true);
+
+      return { task, memberName };
+    },
     get,
     wait,
     list,

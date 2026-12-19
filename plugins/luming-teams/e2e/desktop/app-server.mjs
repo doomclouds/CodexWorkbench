@@ -97,7 +97,7 @@ function rpcClient(child) {
 
   return {
     send,
-    call(method, params) {
+    call: (method, params) => {
       const item = Promise.withResolvers();
       const id = ++number;
       pending.set(id, item);

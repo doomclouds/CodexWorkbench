@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "eslint --max-warnings 0 . && oxlint --deny-warnings src tests && pnpm format:check",
+    "lint": "eslint --max-warnings 0 . && oxlint --deny-warnings src tests && oxlint --deny-warnings lint e2e eslint.config.mjs build.mjs smoke.mjs vite.card.config.mts && pnpm format:check",
     "format:check": "oxfmt --check --config ../../tooling/.oxfmtrc.json src tests lint e2e eslint.config.mjs build.mjs smoke.mjs vite.card.config.mts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.card.json",
     "test": "node --test \"tests/{contracts,unit,integration}/**/*.test.mjs\"",
