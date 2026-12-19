@@ -74,6 +74,13 @@ function chunk(target, text, sessionUpdate = 'agent_message_chunk') {
   });
 }
 
+function updateOptions(target, configOptions) {
+  send({
+    method: 'session/update',
+    params: { sessionId: target, update: { sessionUpdate: 'config_option_update', configOptions } },
+  });
+}
+
 function initialize(id, params) {
   assert.equal(params.protocolVersion, 1);
   const sessionCapabilities = { close: {} };
@@ -144,7 +151,28 @@ function finishPrompt(id, params) {
   chunk('unrelated-session', 'unrelated reply');
   chunk(sessionId, 'fixture: ');
   chunk(sessionId, text);
-  result(id, { stopReason: 'end_turn' });
+
+  if (mode === 'config-update') {
+    const unrelatedOptions = options();
+    model = 'model-large';
+    effort = 'high';
+    updateOptions(sessionId, options());
+    updateOptions('unrelated-session', unrelatedOptions);
+  }
+
+  if (mode === 'missing-stop-reason') {
+    result(id, {});
+  } else if (mode === 'invalid-stop-reason') {
+    result(id, { stopReason: 'unknown' });
+  } else if (mode === 'nonstring-stop-reason') {
+    result(id, { stopReason: 0 });
+  } else if (mode === 'null-prompt-result') {
+    result(id, null);
+  } else if (mode.startsWith('stop-reason-')) {
+    result(id, { stopReason: mode.slice('stop-reason-'.length) });
+  } else {
+    result(id, { stopReason: 'end_turn' });
+  }
 }
 
 function prompt(id, params) {

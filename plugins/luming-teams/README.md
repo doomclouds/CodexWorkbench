@@ -6,6 +6,8 @@
 
 [createTeamSessions](src/bootstrap/sessions.ts) 组装本地存储与只读 DSH 适配器。调用方传入已授权的真实项目根目录和稳定的成员 ID。这里尚未实现成员注册和宿主授权检查。
 
+成员 ID 必须是格式正确的 Unicode 字符串，不能全为空白或包含 NUL。Windows 上的项目根目录和自定义 `dshEntry` 必须包含盘符和根分隔符，或使用完整的 UNC 共享路径。仅以单个斜杠或反斜杠开头的路径会被拒绝。
+
 - `inspect({ project, memberId })` 打开或创建长期会话，返回绑定与可选配置。首次调用会写入绑定并在 DSH 创建会话。
 - `prompt({ project, memberId }, text, { model, reasoningEffort })` 发送一次请求，返回绑定、配置、回复文本和停止原因，可能产生模型费用。省略配置时保留提供方当前值。
 - 两个入口均在返回前关闭 ACP 会话和子进程。下一次重新连接并恢复保存的标识。详见[会话管理](src/core/sessions/manager.ts)、[ACP 客户端](src/providers/acp/client.ts)与[SQLite 存储](src/storage/sessions/store.ts)。

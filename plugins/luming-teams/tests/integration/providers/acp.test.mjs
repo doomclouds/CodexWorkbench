@@ -185,6 +185,75 @@ test('denies unsolicited permission grant and collects only the active agent rep
   await assertExited(messages);
 });
 
+test('applies configuration updates only from the active session', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'config-update');
+  const session = await provider.open(cwd);
+  try {
+    assert.equal(
+      session.options.find((option) => option.id === 'model').currentValue,
+      'model-small',
+    );
+    const delivery = await session.prompt('configure update');
+    assert.equal(delivery.text, 'fixture: configure update');
+    assert.equal(
+      session.options.find((option) => option.id === 'model').currentValue,
+      'model-large',
+    );
+    assert.equal(
+      session.options.find((option) => option.id === 'reasoning_effort').currentValue,
+      'high',
+    );
+    await session.setOption('model', 'model-small');
+    assert.equal(
+      session.options.find((option) => option.id === 'model').currentValue,
+      'model-small',
+    );
+  } finally {
+    await session.close();
+  }
+
+  const changed = requests().filter((message) => message.method === 'session/set_config_option');
+  assert.equal(changed.length, 1);
+  assert.equal(changed[0].params.value, 'model-small');
+  await assertExited(messages);
+});
+
+for (const mode of [
+  'missing-stop-reason',
+  'invalid-stop-reason',
+  'nonstring-stop-reason',
+  'null-prompt-result',
+]) {
+  test('rejects malformed prompt response without retry (' + mode + ')', async (t) => {
+    const { provider, cwd, requests, messages } = fixture(t, mode);
+    const session = await provider.open(cwd);
+    try {
+      await assert.rejects(session.prompt('do not repeat'), /Invalid ACP prompt stop reason/);
+    } finally {
+      await session.close();
+    }
+
+    assert.equal(requests().filter((message) => message.method === 'session/prompt').length, 1);
+    assert.equal(requests().filter((message) => message.method === 'session/new').length, 1);
+    await assertExited(messages);
+  });
+}
+
+for (const reason of ['end_turn', 'max_tokens', 'max_turn_requests', 'refusal', 'cancelled']) {
+  test('preserves ACP stop reason (' + reason + ')', async (t) => {
+    const { provider, cwd, messages } = fixture(t, 'stop-reason-' + reason);
+    const session = await provider.open(cwd);
+    try {
+      const delivery = await session.prompt('stop reason');
+      assert.equal(delivery.stopReason, reason);
+    } finally {
+      await session.close();
+    }
+
+    await assertExited(messages);
+  });
+}
+
 test('failed prompt propagates the protocol failure without retry', async (t) => {
   const { provider, cwd, requests, messages } = fixture(t, 'prompt-error');
   const session = await provider.open(cwd);

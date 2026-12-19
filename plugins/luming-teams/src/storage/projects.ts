@@ -1,8 +1,9 @@
 import { realpathSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { sep } from 'node:path';
+import { isFullyQualifiedPath } from '../core/projects/paths.ts';
 
 export function projectRoot(directory: string): string {
-  if (!isAbsolute(directory)) {
+  if (!isFullyQualifiedPath(directory, sep)) {
     throw new Error('Expected an absolute project root.');
   }
 

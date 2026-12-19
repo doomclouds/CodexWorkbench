@@ -2,7 +2,7 @@ import {
   PROTOCOL_VERSION,
   type ClientContext,
   type NewSessionResponse,
-  type SessionNotification,
+  type StopReason,
 } from '@agentclientprotocol/sdk';
 import type { ProviderId, ProviderSessionId } from '../../contracts/identity.ts';
 import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
@@ -11,6 +11,19 @@ import { connect, type AgentCommand } from './transport.ts';
 
 function deadline(timeoutMs: number) {
   return { cancellationSignal: AbortSignal.timeout(timeoutMs), stopWaitingOnCancel: true };
+}
+
+function requireStopReason(reason: unknown): StopReason {
+  switch (reason) {
+    case 'end_turn':
+    case 'max_tokens':
+    case 'max_turn_requests':
+    case 'refusal':
+    case 'cancelled':
+      return reason;
+    default:
+      throw new Error('Invalid ACP prompt stop reason.');
+  }
 }
 
 async function openSession(
@@ -64,23 +77,34 @@ async function open(
   cwd: string,
   previous?: ProviderSessionId,
 ): Promise<ProviderSession> {
-  let collect: ((event: SessionNotification) => void) | undefined;
-  const { connection, dispose } = connect(command, cwd, (event) => collect?.(event));
+  let active: Awaited<ReturnType<typeof openSession>> | undefined;
+  let pendingChunks: string[] | undefined;
+  const { connection, dispose } = connect(command, cwd, (event) => {
+    if (!active || event.sessionId !== active.id) {
+      return;
+    }
+
+    const update = event.update;
+    if (update.sessionUpdate === 'config_option_update') {
+      active.options = selectOptions(update.configOptions);
+    } else if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+      pendingChunks?.push(update.content.text);
+    }
+  });
   const agent = connection.agent;
   const timeout = command.timeoutMs ?? 15000;
-  let session;
   try {
-    session = await openSession(agent, cwd, previous, timeout);
+    active = await openSession(agent, cwd, previous, timeout);
   } catch (error) {
     await dispose();
     throw error;
   }
 
+  const session = active;
   const sessionId = session.id;
-  let options = session.options;
 
   async function setOption(id: string, value: string) {
-    const option = options.find((entry) => entry.id === id);
+    const option = session.options.find((entry) => entry.id === id);
     if (!option?.choices.some((choice) => choice.value === value)) {
       throw new Error('Unavailable ACP configuration value for ' + id);
     }
@@ -93,28 +117,19 @@ async function open(
       { sessionId, configId: id, value },
       deadline(timeout),
     );
-    options = selectOptions(response.configOptions);
-    if (options.find((entry) => entry.id === id)?.currentValue !== value) {
+    session.options = selectOptions(response.configOptions);
+    if (session.options.find((entry) => entry.id === id)?.currentValue !== value) {
       throw new Error('ACP did not apply the requested value for ' + id);
     }
   }
 
   async function prompt(text: string) {
-    if (collect) {
+    if (pendingChunks) {
       throw new Error('A prompt is already in progress.');
     }
 
     const chunks: string[] = [];
-    collect = (event) => {
-      const update = event.update;
-      if (event.sessionId !== sessionId || update.sessionUpdate !== 'agent_message_chunk') {
-        return;
-      }
-
-      if (update.content.type === 'text') {
-        chunks.push(update.content.text);
-      }
-    };
+    pendingChunks = chunks;
 
     try {
       const result = await agent.request(
@@ -126,9 +141,9 @@ async function open(
         deadline(command.timeoutMs ?? 180000),
       );
 
-      return { text: chunks.join(''), stopReason: result.stopReason };
+      return { text: chunks.join(''), stopReason: requireStopReason(result?.stopReason) };
     } finally {
-      collect = undefined;
+      pendingChunks = undefined;
     }
   }
 
@@ -145,7 +160,7 @@ async function open(
   return {
     id: sessionId,
     get options() {
-      return options;
+      return session.options;
     },
     setOption,
     prompt,

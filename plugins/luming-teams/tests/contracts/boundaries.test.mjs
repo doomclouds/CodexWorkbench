@@ -35,7 +35,6 @@ const allowed = [
   ['app/card.tsx', "import { status } from '../bridge/host.js';\n\nexport const card = <p />;"],
   ['core/nested/logic.ts', "export * from '../../contracts/session.js';"],
   ['core/context.ts', 'export function read(process: string) { return process; }'],
-  ['bridge/host.ts', 'window.openai.callTool();'],
 ];
 
 for (const [file, code, rule] of [
@@ -107,5 +106,40 @@ for (const [file, code] of [
   test('reject indirect access ' + code, async () => {
     const ids = await diagnostics(file, code);
     assert.ok(ids.includes('no-restricted-globals') || ids.includes('no-restricted-syntax'));
+  });
+}
+
+for (const code of [
+  'window.openai.callTool();',
+  'const { openai: host } = window; host.callTool();',
+  'export function read(window) { return window.fetch(); }',
+  'export function read(window) { const { fetch: readValue } = window; return readValue(); }',
+  'export function read(fetch) { return fetch(); }',
+]) {
+  test('allow Bridge host access or local binding ' + code, async () => {
+    assert.deepEqual(await diagnostics('bridge/host.ts', code), []);
+  });
+}
+
+for (const [code, rule] of [
+  ['window.fetch(url);', 'no-restricted-globals'],
+  ['window["fetch"](url);', 'no-restricted-globals'],
+  ['window.localStorage.getItem("member");', 'no-restricted-globals'],
+  ['const { fetch: request } = window; request(url);', 'teams/restricted-window-destructuring'],
+  [
+    'const { ["localStorage"]: storage } = window; storage.getItem("member");',
+    'teams/restricted-window-destructuring',
+  ],
+  [
+    'let request; ({ fetch: request } = window); request(url);',
+    'teams/restricted-window-destructuring',
+  ],
+  [
+    'export function read({ fetch: request } = window) { return request(url); }',
+    'teams/restricted-window-destructuring',
+  ],
+]) {
+  test('reject Bridge global I/O ' + code, async () => {
+    assert.ok((await diagnostics('bridge/host.ts', code)).includes(rule));
   });
 }

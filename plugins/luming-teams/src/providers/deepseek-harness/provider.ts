@@ -1,6 +1,7 @@
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
+import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider } from '../acp/client.ts';
 
 export interface ModelSelection {
@@ -18,7 +19,7 @@ export async function configure(session: ProviderSession, selection: ModelSelect
 }
 
 export function createDeepSeekProvider(entry?: string): SessionProvider {
-  if (entry !== undefined && !isAbsolute(entry)) {
+  if (entry !== undefined && !isFullyQualifiedPath(entry, sep)) {
     throw new Error('Expected an absolute DSH JavaScript entry path.');
   }
 

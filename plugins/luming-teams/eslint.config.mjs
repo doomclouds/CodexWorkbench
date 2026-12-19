@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import studio from '../../tooling/studio-lint/script-plugin.mjs';
 import { errorHandlingSyntax, scriptRules } from '../../tooling/studio-lint/script-rules.mjs';
 import dependencies from './lint/dependencies.mjs';
+import restrictedWindowDestructuring from './lint/restricted-window-destructuring.mjs';
 
 const scripts = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const indirect = [
@@ -62,7 +63,11 @@ export default [
   },
   {
     files: ['src/' + scripts],
-    plugins: { teams: { rules: { dependencies } } },
+    plugins: {
+      teams: {
+        rules: { dependencies, 'restricted-window-destructuring': restrictedWindowDestructuring },
+      },
+    },
     rules: {
       'teams/dependencies': 'error',
       'no-eval': 'error',
@@ -77,8 +82,10 @@ export default [
   },
   {
     files: ['src/bridge/' + scripts],
+    languageOptions: { globals: { window: 'readonly' } },
     rules: {
       'no-restricted-globals': ['error', { globals: restricted, checkGlobalObject: true }],
+      'teams/restricted-window-destructuring': ['error', restricted],
     },
   },
 ];
