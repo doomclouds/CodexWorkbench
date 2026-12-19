@@ -14,15 +14,13 @@ const layers = new Map([
   ['bridge', ['contracts']],
 ]);
 const external = new Map([
+  ['contracts', ['zod']],
   ['app', ['react', 'react-dom/client']],
   ['bridge', ['@modelcontextprotocol/ext-apps']],
   ['server', ['@modelcontextprotocol/sdk/server/mcp.js']],
   ['acp', ['node:child_process', 'node:stream', 'node:stream/web', '@agentclientprotocol/sdk']],
   ['deepseek-harness', ['node:path']],
-  [
-    'storage',
-    ['node:fs', 'node:fs/promises', 'node:sqlite', 'node:path', 'node:os', 'node:crypto'],
-  ],
+  ['storage', ['node:fs', 'node:fs/promises', 'node:path', 'node:os', 'node:crypto']],
 ]);
 
 function layerOf(filename) {
@@ -40,6 +38,11 @@ function layerOf(filename) {
 
 function permits(layer, filename, node) {
   const specifier = node.source.value;
+  const local = relative(source, filename).split(sep).join('/');
+  if (specifier === 'node:sqlite') {
+    return /^storage\/(?:database\.ts|migrations\.ts|(?:configuration|sessions)\/.+)$/u.test(local);
+  }
+
   if (specifier === 'node:process') {
     const allowed = ['env', 'execPath', 'platform'];
 
@@ -57,7 +60,13 @@ function permits(layer, filename, node) {
     return false;
   }
 
-  const target = layerOf(resolve(dirname(filename), specifier));
+  const destination = resolve(dirname(filename), specifier);
+  const path = relative(source, destination).split(sep).join('/');
+  if (/^core\/ports\/configuration(?:\.[^/]+)?$/u.test(path)) {
+    return /^(?:core\/(?:members|providers|sessions)\/|storage\/|bootstrap\/)/u.test(local);
+  }
+
+  const target = layerOf(destination);
 
   return target === layer || layers.get(layer).includes(target);
 }

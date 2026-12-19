@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
+import { createSessionStore } from '../../../src/storage/sessions/store.ts';
+import { memberInput } from '../../support/member.mjs';
 
 function setup(t) {
   const directory = mkdtempSync(join(tmpdir(), 'teams-project-'));
@@ -18,11 +21,21 @@ function setup(t) {
   const dshEntry = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
   const start = () => createTeamSessions({ directory, dshEntry });
 
-  return { start, project, other, alias, directory, dshEntry };
+  const { members } = createTeamConfiguration(directory);
+
+  return { start, project, other, alias, directory, dshEntry, members };
 }
 
 test('malformed member IDs cannot alias a valid binding or create a separate lock', async (t) => {
-  const { start, project, directory } = setup(t);
+  const { start, project, directory, members } = setup(t);
+  for (const id of ['x\uFFFD', 'x\uD800\uDC00']) {
+    createSessionStore(directory).insert({
+      key: { projectId: project, memberId: id },
+      providerId: 'deepseek-harness',
+      sessionId: id,
+    });
+    members.adopt(id, memberInput(id));
+  }
   const service = start();
   const target = { project, memberId: 'x\uFFFD' };
   const initial = await service.inspect(target);
@@ -41,7 +54,7 @@ test(
   'Windows project roots require a drive or UNC share',
   { skip: process.platform !== 'win32' },
   async (t) => {
-    const { start, project } = setup(t);
+    const { start, project, members } = setup(t);
     const service = start();
     const rooted = project.slice(2);
     for (const path of [rooted, rooted.replaceAll('\\', '/')]) {
@@ -50,7 +63,7 @@ test(
         /absolute project/,
       );
     }
-    const target = { project, memberId: 'A' };
+    const target = { project, memberId: members.create(memberInput()).id };
     const initial = await service.inspect(target);
     const other = await service.inspect({ ...target, project: project.replaceAll('\\', '/') });
     assert.deepEqual(other.binding, initial.binding);
@@ -73,27 +86,34 @@ test(
 );
 
 test('a new service resumes through a directory alias, separating members and working trees', async (t) => {
-  const { start, project, other, alias } = setup(t);
-  const target = { project, memberId: 'A' };
-  const first = await start().prompt(target, 'first', {
-    model: 'model-large',
-    reasoningEffort: 'high',
-  });
-  assert.equal(first.reply.text, 'fixture: first');
+  const { start, project, other, alias, members } = setup(t);
+  const member = members.create(
+    memberInput('A', {
+      modelId: 'model-large',
+      reasoningEffort: 'high',
+    }),
+  );
+  const target = { project, memberId: member.id };
+  const first = await start().prompt(target, 'first');
+  assert.equal(
+    first.reply.text,
+    'fixture: 当前职位\nA\n\n当前职责\n遵守项目规范。\n\n本次任务\nfirst',
+  );
   assert.equal(first.options.find((item) => item.id === 'reasoning_effort').currentValue, 'high');
   const [sibling, otherTree] = await Promise.all([
-    start().inspect({ ...target, memberId: 'B' }),
+    start().inspect({ ...target, memberId: members.create(memberInput('B')).id }),
     start().inspect({ ...target, project: other }),
   ]);
   assert.equal(new Set([first, sibling, otherTree].map((item) => item.binding.sessionId)).size, 3);
   const resumed = await start().prompt({ ...target, project: alias }, 'second');
   assert.deepEqual(resumed.binding, first.binding);
-  assert.equal(resumed.reply.text, 'fixture: second');
+  assert.equal(resumed.reply.text, first.reply.text.replace('first', 'second'));
 });
 
 test('rejects invalid inputs, preserves a binding after an unavailable model', async (t) => {
-  const { start, project } = setup(t);
-  const target = { project, memberId: 'tester' };
+  const { start, project, members } = setup(t);
+  const member = members.create(memberInput('tester'));
+  const target = { project, memberId: member.id };
   const service = start();
   await assert.rejects(service.prompt(target, '   '), /nonempty prompt/);
   await assert.rejects(service.prompt({ ...target, memberId: '' }, 'go'), /member ID/);
@@ -103,6 +123,7 @@ test('rejects invalid inputs, preserves a binding after an unavailable model', a
     /project directory/,
   );
   const initial = await service.inspect(target);
-  await assert.rejects(service.prompt(target, 'go', { model: 'missing' }), /Unavailable/);
+  members.update(member.id, member.revision, { modelId: 'missing' });
+  await assert.rejects(service.prompt(target, 'go'), /Unavailable/);
   assert.deepEqual((await start().inspect(target)).binding, initial.binding);
 });

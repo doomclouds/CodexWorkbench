@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-const [mode = 'normal', argument] = process.argv.slice(2);
+const [mode = 'normal', argument, patchFlag, patchPath] = process.argv.slice(2);
 const launcher = mode === '--profile';
+const probe = launcher && patchFlag === '--patch';
 let sessionId = launcher ? randomUUID() : 'fixture-session';
-const trace = launcher ? undefined : argument;
+let trace = launcher ? undefined : argument;
 if (launcher) {
   assert.equal(argument, 'acp');
   assert.equal(process.env.DSH_PERMISSION_MODE, 'read-only');
+}
+
+if (probe) {
+  assert.ok(isAbsolute(patchPath));
+  const patch = JSON.parse(readFileSync(patchPath, 'utf8'));
+  const root = patch.find((row) => row.id === 'session-persistence-jsonl').config.root;
+  assert.ok(isAbsolute(root));
+  mkdirSync(root, { recursive: true });
+  trace = join(root, 'trace.ndjson');
 }
 if (trace) {
   appendFileSync(trace, JSON.stringify({ fixturePid: process.pid }) + '\n');
@@ -21,6 +31,20 @@ let model = 'model-small';
 let effort = 'medium';
 let active = false;
 let permissionPrompt;
+
+function effortOptions() {
+  if (probe && model === 'model-large') {
+    return [
+      { value: '', name: 'Provider default' },
+      { value: 'max', name: 'Max' },
+    ];
+  }
+
+  return [
+    { value: 'medium', name: 'Medium' },
+    { value: 'high', name: 'High' },
+  ];
+}
 
 function options() {
   return [
@@ -45,10 +69,7 @@ function options() {
         {
           group: 'effort',
           name: 'Effort',
-          options: [
-            { value: 'medium', name: 'Medium' },
-            { value: 'high', name: 'High' },
-          ],
+          options: effortOptions(),
         },
       ],
     },
@@ -114,7 +135,11 @@ function open(id, params, resume) {
   }
 
   active = true;
-  result(id, resume ? { configOptions: options() } : { sessionId, configOptions: options() });
+  if (mode === 'new-delay') {
+    setTimeout(() => result(id, { sessionId, configOptions: options() }), 250);
+  } else {
+    result(id, resume ? { configOptions: options() } : { sessionId, configOptions: options() });
+  }
 }
 
 function checkSession(params) {
@@ -132,6 +157,9 @@ function setOption(id, params) {
     assert.ok(['model-small', 'model-large'].includes(params.value));
     if (mode !== 'option-mismatch') {
       model = params.value;
+      if (probe && model === 'model-large') {
+        effort = '';
+      }
     }
   } else {
     assert.equal(params.configId, 'reasoning_effort');
@@ -176,6 +204,7 @@ function finishPrompt(id, params) {
 }
 
 function prompt(id, params) {
+  assert.equal(probe, false, 'Diagnostics must never send a model prompt.');
   checkSession(params);
   if (mode === 'prompt-exit') {
     process.exitCode = 9;
@@ -187,6 +216,11 @@ function prompt(id, params) {
     return;
   }
   if (mode === 'prompt-timeout') {
+    return;
+  }
+
+  if (mode === 'prompt-delay') {
+    setTimeout(() => finishPrompt(id, params), 2200);
     return;
   }
 

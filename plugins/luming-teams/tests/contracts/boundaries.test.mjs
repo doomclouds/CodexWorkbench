@@ -13,6 +13,13 @@ async function diagnostics(file, code) {
 }
 
 const allowed = [
+  ['storage/database.ts', "import 'node:sqlite';"],
+  ['storage/configuration/store.ts', "import 'node:sqlite';"],
+  [
+    'core/members/service.ts',
+    "import type { ConfigurationStore } from '../ports/configuration.ts';",
+  ],
+  ['contracts/configuration.ts', "import { z } from 'zod';"],
   [
     'providers/deepseek-harness/provider.ts',
     "import { env, execPath, platform } from 'node:process';",
@@ -55,6 +62,14 @@ for (const [file, code] of allowed) {
 }
 
 const rejected = [
+  ['storage/projects.ts', "import 'node:sqlite';"],
+  ['server/settings/save.ts', "import '../../core/ports/configuration.js';"],
+  ['server/settings/save.ts', "export * from '../../core/ports/configuration.ts';"],
+  ['server/settings/save.ts', "import '../../storage/configuration/store.ts';"],
+  ['providers/deepseek-harness/provider.ts', "import '../../core/ports/configuration.ts';"],
+  ['contracts/configuration.ts', "import '../providers/deepseek-harness/provider.ts';"],
+  ['core/providers/service.ts', "import 'node:sqlite';"],
+  ['app/admin/members/editor.tsx', "import '../../../core/members/service.ts';"],
   ['providers/deepseek-harness/launcher.ts', "import { getBuiltinModule } from 'node:process';"],
   ['providers/deepseek-harness/launcher.ts', "import process from 'node:process';"],
   ['providers/deepseek-harness/launcher.ts', "export * from 'node:process';"],

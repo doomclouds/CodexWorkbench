@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { withSession } from '../../../src/core/sessions/manager.ts';
+import { withSession as dispatch } from '../../../src/core/sessions/manager.ts';
 
 const key = { projectId: 'P', memberId: 'A' };
+
+function withSession(store, target, provider, operation) {
+  return dispatch(store, target, () => ({ provider, operation }));
+}
 
 function setup() {
   const events = [];

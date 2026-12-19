@@ -9,6 +9,7 @@ import type {
   SessionKey,
 } from '../../contracts/identity.ts';
 import { SessionBusyError, type SessionStore } from '../../core/ports/sessions.ts';
+import { transaction, withTeamsDatabase } from '../database.ts';
 
 function lockName(key: SessionKey): string {
   const digest = createHash('sha256')
@@ -27,26 +28,6 @@ function beginExclusive(database: DatabaseSync): void {
     }
 
     throw error;
-  }
-}
-
-function withBindings<T>(path: string, operation: (database: DatabaseSync) => T): T {
-  const database = new DatabaseSync(path, { timeout: 5000 });
-  try {
-    database.exec(`
-      CREATE TABLE IF NOT EXISTS session_bindings (
-        project_id TEXT NOT NULL,
-        member_id TEXT NOT NULL,
-        provider_id TEXT NOT NULL,
-        session_id TEXT NOT NULL,
-        PRIMARY KEY (project_id, member_id),
-        UNIQUE (provider_id, session_id)
-      ) STRICT
-    `);
-
-    return operation(database);
-  } finally {
-    database.close();
   }
 }
 
@@ -79,10 +60,26 @@ function insertBinding(database: DatabaseSync, binding: SessionBinding): void {
     .run(binding.key.projectId, binding.key.memberId, binding.providerId, binding.sessionId);
 }
 
-export function createSessionStore(directory: string): SessionStore {
+function insertRegisteredBinding(database: DatabaseSync, binding: SessionBinding): void {
+  transaction(database, () => {
+    const member = database
+      .prepare('SELECT provider_id FROM members WHERE id = ?')
+      .get(binding.key.memberId);
+
+    if (member?.provider_id !== binding.providerId) {
+      throw new Error('The member no longer belongs to this provider.');
+    }
+
+    insertBinding(database, binding);
+  });
+}
+
+export function createSessionStore(
+  directory: string,
+  options: { requireMember?: boolean } = {},
+): SessionStore {
   const root = resolve(directory);
   const lockDirectory = join(root, 'locks');
-  const bindingsPath = join(root, 'bindings.sqlite');
   mkdirSync(lockDirectory, { recursive: true });
 
   return {
@@ -96,10 +93,16 @@ export function createSessionStore(directory: string): SessionStore {
       }
     },
     find(key) {
-      return withBindings(bindingsPath, (database) => readBinding(database, key));
+      return withTeamsDatabase(root, (database) => readBinding(database, key));
     },
     insert(binding) {
-      withBindings(bindingsPath, (database) => insertBinding(database, binding));
+      withTeamsDatabase(root, (database) => {
+        if (options.requireMember) {
+          insertRegisteredBinding(database, binding);
+        } else {
+          insertBinding(database, binding);
+        }
+      });
     },
   };
 }

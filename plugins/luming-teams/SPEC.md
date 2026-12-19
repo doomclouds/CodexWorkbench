@@ -2,7 +2,7 @@
 
 用户在 Codex 原生输入框选择职位，当前对话里的 GPT-6.3 Astra 分配任务并验收。成员在不同项目之间共用定义，在同一项目里延续自己的工作上下文。首个提供方为 DeepSeek Harness（DSH），通过 ACP 接入。
 
-本阶段开发 ACP 提供方和长期会话。工具与管理界面描述目标行为，工具名沿用试验中的叫法。工具参数、持久化格式和安装清单尚未发布。
+本阶段开发全局提供方、成员配置与长期会话。工具与管理界面描述目标行为，工具名沿用试验中的叫法。工具参数、持久化格式和安装清单尚未发布。
 
 ## 一次委派
 
@@ -23,6 +23,22 @@
 | 任务 | 一次委派有独立标识。进度、结果和验收按任务关联。一个长期会话中先后两个任务各自保留自己的反馈，旧卡片不能指向最新一次任务。 |
 
 Teams 自有配置、绑定与必要的任务记录放在 `~/.codexworkbench/luming-teams/`。设置与对话可能由不同进程处理，保存后其他实例需能读到同一份配置。完整会话历史由 DSH 管理，Teams 通过 ACP 操作会话，不直接改写 DSH 数据库、不复制凭据。模型可见结果、卡片和诊断中不暴露凭据或无关的完整历史。
+
+## 配置管理契约
+
+单个用户共用一个内置提供方 `deepseek-harness`。初始化不创建成员。保存与查询配置不启动 DSH。使用已有 `bindings.sqlite`，在事务内新增两张 STRICT 表，保留旧绑定及其 ID，不推断旧成员的模型和职责。
+
+| 表 | 字段与约束 |
+| --- | --- |
+| `providers` | 固定 id、kind，用户可改 name、enabled、settings_json。设置只含可信 DSH JavaScript 绝对入口 entryPath（null 自动定位）、controlTimeoutMs（默认 15000）、promptTimeoutMs（默认 180000）。超时为 1 至 2147483647 的整数毫秒。 |
+| `members` | 新成员生成 UUID，name 去除首尾空白后全局唯一。description、内置 avatar、enabled、整数 sort_order、provider_id 外键、原始 model_id、可空 reasoning_effort、Markdown instructions。停用仍占用名称。 |
+| 两表共有 | created_at、updated_at 为 UTC Unix 毫秒。revision 从 1 开始，更新和删除按旧版本比较，冲突时拒绝覆盖。 |
+
+提供方身份、启动参数、只读策略和共享模式固定。禁止保存密钥、自由环境变量、任意命令行、模型目录或诊断结果。管理端可离线编辑和检查引用。诊断握手不建会话，模型发现沿用 DSH 配置，以临时覆盖文件将默认 JSONL 会话目录重定向到本次探测目录。诊断结束关闭临时会话并清理目录。不发送推理请求、不写入团队绑定，结果仅代表该探测环境。正式执行以恢复后提供方的选项为准。设置推理强度后若回执中的模型发生变化，拒绝发送任务。
+
+成员可创建、编辑、复制、排序、停用、重新启用并列出项目绑定。复制使用新名字和新 ID，不继承绑定。旧库中未登记的成员仅列出原 ID 和项目绑定，显式补齐成员配置后按原 ID 恢复。普通创建不能指定 ID。已有绑定的成员禁止删除或更换提供方，可停用或复制。内置提供方仅可停用。管理列表保留停用项，职位候选同时过滤已停用的成员和提供方。
+
+委派只传项目、成员 ID 和任务。获得会话锁后，从同一数据库快照读取成员及提供方。拒绝未知或停用对象。进行中的任务继续使用开始时的快照；排队中的任务按真正开始时的配置执行。先确认模型，再按新选项设置推理强度。null 表示沿用会话值，空字符串作为提供方原始选项保留。每次提示附带当前职位、职责和本次任务。修改模型、职责、头像或名称均不重建会话。选项不可用、回执不符或配置冲突不得静默降级。职责不会改变执行权限。
 
 ## 源码边界
 
@@ -75,6 +91,7 @@ Teams 目前不保存任务正文、回复、模型选项、凭据、卡片状�
 - `core/ports` 定义端口，`core/sessions` 管理会话，`core/projects` 管理项目身份。业务层不依赖 SDK。成员、提供方定义和任务规则分别归 `core/members`、`core/providers`、`core/tasks`。
 - `providers/acp` 独占 ACP SDK 和子进程传输，不能反向引用 `providers/deepseek-harness`。DSH 专属命令、只读启动环境与选项选择归后者。
 - `storage/sessions` 持有绑定和排他锁。配置与任务分别归 `storage/configuration`、`storage/tasks`。禁止把任务正文、回复或凭据写进绑定。
+- SQLite 只允许出现在数据库模块、迁移及配置和会话存储中。配置端口只供成员、提供方、会话业务服务与组装、存储实现使用，禁止 server 绕过业务服务。配置的运行时数据契约与提供方驱动保持独立。
 - `server` 按 tools、mentions、settings、resources 分工。`app/admin` 下分 members、providers，另有 card、components 和 styles。界面经 `bridge/mcp` 通信。组装入口归 `bootstrap`。
 
 ## 测试目录与隔离
@@ -83,6 +100,8 @@ Teams 目前不保存任务正文、回复、模型选项、凭据、卡片状�
 | --- | --- | --- |
 | `tests/contracts/` | 分层、依赖和 I/O 的正反例，身份类型断言 | 默认测试，类型断言由 typecheck 验证 |
 | `tests/unit/core/` | 服务内排队、绑定选择和错误传播 | 默认，注入端口 |
+| `tests/unit/members/` | 配置校验、职责组装与成员身份 | 默认，不连接 DSH |
+| `tests/integration/configuration/` | 旧库升级、集合查询、配置并发和绑定保护 | 默认，临时库与本地 ACP 对端 |
 | `tests/unit/providers/` | 选项与能力解析 | 默认，不启动 DSH |
 | `tests/integration/providers/` | 本地 ACP 对端、子进程退出和协议错误 | 默认，不访问外网 |
 | `tests/integration/storage/` | 临时目录、真实数据库、跨进程锁 | 默认，不接触用户数据 |

@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { createAcpProvider } from '../../../src/providers/acp/client.ts';
+import { createAcpProvider, testAcpConnection } from '../../../src/providers/acp/client.ts';
 
 const fixtureScript = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
 const fixtureSessionId = 'fixture-session';
 
-function fixture(t, mode = 'normal', timeoutMs = 5000) {
+function fixture(t, mode = 'normal', timeouts = { controlTimeoutMs: 5000, promptTimeoutMs: 5000 }) {
   const cwd = mkdtempSync(join(tmpdir(), 'luming-acp-'));
   const trace = join(cwd, 'trace.ndjson');
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -23,14 +23,15 @@ function fixture(t, mode = 'normal', timeoutMs = 5000) {
     return messages().filter((message) => message.method);
   }
 
-  const provider = createAcpProvider({
+  const command = {
     id: 'fixture',
     command: process.execPath,
     args: [fixtureScript, mode, trace],
-    timeoutMs,
-  });
+    ...timeouts,
+  };
+  const provider = createAcpProvider(command);
 
-  return { provider, cwd, messages, requests };
+  return { command, provider, cwd, messages, requests };
 }
 
 function isRunning(pid) {
@@ -133,6 +134,56 @@ test('missing resume capability rejects without new session or prompt', async (t
     requests().map((message) => message.method),
     ['initialize'],
   );
+  await assertExited(messages);
+});
+
+test('connection check initializes, reports capabilities and releases the process without opening a session', async (t) => {
+  const { command, cwd, requests, messages } = fixture(t);
+  assert.deepEqual(await testAcpConnection(command, cwd), {
+    protocolVersion: 1,
+    canResume: true,
+    canClose: true,
+  });
+  assert.deepEqual(
+    requests().map((message) => message.method),
+    ['initialize'],
+  );
+  await assertExited(messages);
+});
+
+test('connection check reports missing long-lived capabilities without opening a session', async (t) => {
+  const { command, cwd, requests, messages } = fixture(t, 'no-resume');
+  await assert.rejects(testAcpConnection(command, cwd), /require ACP resume and close/);
+  assert.deepEqual(
+    requests().map((message) => message.method),
+    ['initialize'],
+  );
+  await assertExited(messages);
+});
+
+test('a prompt may outlast a control timeout when its own deadline permits it', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'prompt-delay', {
+    controlTimeoutMs: 2000,
+    promptTimeoutMs: 6000,
+  });
+  const session = await provider.open(cwd);
+  try {
+    assert.equal((await session.prompt('longer prompt')).text, 'fixture: longer prompt');
+  } finally {
+    await session.close();
+  }
+
+  assert.equal(requests().filter((message) => message.method === 'session/prompt').length, 1);
+  await assertExited(messages);
+});
+
+test('control calls can outlast the prompt timeout', async (t) => {
+  const { provider, cwd, messages } = fixture(t, 'new-delay', {
+    controlTimeoutMs: 5000,
+    promptTimeoutMs: 100,
+  });
+  const session = await provider.open(cwd);
+  await session.close();
   await assertExited(messages);
 });
 
@@ -270,7 +321,10 @@ test('failed prompt propagates the protocol failure without retry', async (t) =>
 
 for (const mode of ['prompt-exit', 'prompt-timeout']) {
   test('failed connection rejects its pending prompt (' + mode + ')', async (t) => {
-    const { provider, cwd, requests, messages } = fixture(t, mode, 1500);
+    const { provider, cwd, requests, messages } = fixture(t, mode, {
+      controlTimeoutMs: 5000,
+      promptTimeoutMs: 1500,
+    });
     const session = await provider.open(cwd);
     try {
       await assert.rejects(session.prompt('interrupted prompt'));

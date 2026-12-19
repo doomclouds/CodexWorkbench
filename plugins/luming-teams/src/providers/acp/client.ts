@@ -26,12 +26,7 @@ function requireStopReason(reason: unknown): StopReason {
   }
 }
 
-async function openSession(
-  agent: ClientContext,
-  cwd: string,
-  previous: ProviderSessionId | undefined,
-  timeout: number,
-) {
+async function initialize(agent: ClientContext, timeout: number) {
   const hello = await agent.request(
     'initialize',
     {
@@ -49,6 +44,26 @@ async function openSession(
   if (!capabilities?.resume || !capabilities.close) {
     throw new Error('Long-lived sessions require ACP resume and close capabilities.');
   }
+
+  return { protocolVersion: hello.protocolVersion, canResume: true, canClose: true };
+}
+
+export async function testAcpConnection(command: AgentCommand, cwd: string) {
+  const { connection, dispose } = connect(command, cwd);
+  try {
+    return await initialize(connection.agent, command.controlTimeoutMs ?? 15000);
+  } finally {
+    await dispose();
+  }
+}
+
+async function openSession(
+  agent: ClientContext,
+  cwd: string,
+  previous: ProviderSessionId | undefined,
+  timeout: number,
+) {
+  await initialize(agent, timeout);
 
   const request = { cwd, mcpServers: [] };
   if (previous !== undefined) {
@@ -92,7 +107,7 @@ async function open(
     }
   });
   const agent = connection.agent;
-  const timeout = command.timeoutMs ?? 15000;
+  const timeout = command.controlTimeoutMs ?? 15000;
   try {
     active = await openSession(agent, cwd, previous, timeout);
   } catch (error) {
@@ -138,7 +153,7 @@ async function open(
           sessionId,
           prompt: [{ type: 'text', text }],
         },
-        deadline(command.timeoutMs ?? 180000),
+        deadline(command.promptTimeoutMs ?? 180000),
       );
 
       return { text: chunks.join(''), stopReason: requireStopReason(result?.stopReason) };

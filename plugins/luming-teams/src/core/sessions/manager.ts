@@ -51,8 +51,13 @@ async function execute<T>(
 export function withSession<T>(
   store: SessionStore,
   key: SessionKey,
-  provider: SessionProvider,
-  operation: Operation<T>,
+  prepare: () => { provider: SessionProvider; operation: Operation<T> },
 ): Promise<T> {
-  return enqueue(key, () => store.exclusive(key, () => execute(store, key, provider, operation)));
+  return enqueue(key, () =>
+    store.exclusive(key, () => {
+      const { provider, operation } = prepare();
+
+      return execute(store, key, provider, operation);
+    }),
+  );
 }
