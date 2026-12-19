@@ -1,8 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ParsedCommand } from '../../contracts/admin.ts';
 import { TeamError } from '../context.ts';
 
 const reasons: [RegExp, string][] = [
-  [/revision conflict/iu, '配置版本冲突，请重新读取最新版本并核对草稿。'],
   [/UNIQUE constraint failed: members/iu, '已存在同名成员，请换一个职位名。'],
   [/UNIQUE constraint failed: providers/iu, '已存在同名提供方，请换一个名称。'],
   [/existing members/iu, '此提供方仍有关联成员，请先处理成员引用。'],
@@ -22,18 +22,31 @@ const reasons: [RegExp, string][] = [
   [/resume|close|protocol version/iu, '提供方的协议版本或会话能力不满足要求。'],
 ];
 
+function failureMessage(error: unknown, action?: ParsedCommand['action']) {
+  const message = error instanceof Error ? error.message : '';
+  if (error instanceof TeamError) {
+    return message;
+  }
+
+  if (/revision conflict/iu.test(message)) {
+    if (action === 'deleteMember' || action === 'deleteProvider') {
+      const target = action === 'deleteMember' ? '成员' : '提供方';
+      return `${target}未删除。目标配置已变更，请核对最新信息后重新确认删除。`;
+    }
+    return '配置版本冲突，请重新读取最新版本并核对草稿。';
+  }
+
+  return reasons.find(([pattern]) => pattern.test(message))?.[1];
+}
+
 export async function managed(
   run: () => CallToolResult | Promise<CallToolResult>,
+  action?: ParsedCommand['action'],
 ): Promise<CallToolResult> {
   try {
     return await run();
   } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    const reason =
-      error instanceof TeamError
-        ? message
-        : reasons.find(([pattern]) => pattern.test(message))?.[1];
-
+    const reason = failureMessage(error, action);
     return {
       isError: true,
       content: [{ type: 'text', text: reason ?? '操作未完成，请检查团队配置和提供方状态。' }],

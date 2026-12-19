@@ -63,7 +63,7 @@ export function registerAdministration(
         const value = await executeAdmin(admin, command, project);
 
         return { content: [], structuredContent: { value } };
-      }),
+      }, command.action),
   );
   registerModelManagement(server, admin);
 }

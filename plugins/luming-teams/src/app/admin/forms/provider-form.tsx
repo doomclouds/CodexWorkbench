@@ -106,6 +106,48 @@ function ConnectionStatus({ connection }: { connection: ProviderFormProps['conne
   );
 }
 
+function ConnectionCheck({
+  connection,
+  diagnosticMessage,
+  launchLocked,
+  disabled,
+  error,
+  busy,
+  onTest,
+}: Pick<ProviderFormProps, 'connection' | 'diagnosticMessage' | 'launchLocked' | 'disabled'> & {
+  error?: string;
+  busy: boolean;
+  onTest: () => void;
+}) {
+  const message = diagnosticMessage ?? error;
+
+  return (
+    <div role="status">
+      <div className="teams-admin-fields__static-row">
+        <span>连接状态</span>
+        <div className="teams-admin-fields__row-action">
+          <ConnectionStatus connection={connection} />
+          <Button label="测试连接" disabled={disabled} busy={busy} onActivate={onTest} />
+        </div>
+      </div>
+      {message && (
+        <div className="teams-admin-fields__message">
+          <p className="teams-admin-fields__notice">
+            <StatusText tone={connection === 'failed' || error ? 'danger' : 'muted'}>
+              {message}
+            </StatusText>
+          </p>
+          {launchLocked && connection === 'failed' && (
+            <p className="teams-admin-fields__notice">
+              若启动文件已移走，可恢复原路径的文件后重新测试连接。必须更换路径时，返回目录添加提供方并测试连接。打开原成员，使用「复制成员」，在副本中选择新提供方和模型并保存。旧成员和历史保留。
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LauncherField({
   value,
   onChange,
@@ -116,20 +158,25 @@ function LauncherField({
   const pathDescription = isDsh
     ? '留空自动定位 DeepSeek Harness，或填写可信的绝对路径。'
     : '填写受信任的本机只读 ACP 适配器绝对路径。';
+  const entryPath = value.settings.entryPath ?? '';
+  const field = {
+    label: isDsh ? '启动文件' : '启动程序',
+    value: entryPath,
+    error: hasInlineCredentials(entryPath) ? credentialError : undefined,
+    required: !isDsh,
+    placeholder: isDsh ? '自动定位' : '绝对路径',
+    description: launchLocked
+      ? '已有会话或任务记录，启动配置已锁定。可选中复制完整路径。'
+      : pathDescription,
+    onValueChange: (entryPath: string) =>
+      onChange({ ...value, settings: { ...value.settings, entryPath: entryPath || null } }),
+    disabled,
+  };
 
-  return (
-    <TextField
-      label={isDsh ? '启动文件' : '启动程序'}
-      value={value.settings.entryPath ?? ''}
-      error={hasInlineCredentials(value.settings.entryPath ?? '') ? credentialError : undefined}
-      required={!isDsh}
-      placeholder={isDsh ? '自动定位' : '绝对路径'}
-      description={launchLocked ? '已有会话或任务记录，无法更改启动配置。' : pathDescription}
-      onValueChange={(entryPath) =>
-        onChange({ ...value, settings: { ...value.settings, entryPath: entryPath || null } })
-      }
-      disabled={disabled || launchLocked}
-    />
+  return launchLocked ? (
+    <TextArea {...field} className="teams-admin-fields__locked-path" rows={3} readOnly />
+  ) : (
+    <TextField {...field} />
   );
 }
 
@@ -142,16 +189,11 @@ function AvailableModels({
   disabled,
   busy,
   error,
-  connection,
-  diagnosticMessage,
-}: Pick<
-  ProviderFormProps,
-  'options' | 'members' | 'onOpenMember' | 'disabled' | 'connection' | 'diagnosticMessage'
-> & {
+}: Pick<ProviderFormProps, 'options' | 'members' | 'onOpenMember' | 'disabled'> & {
   kind: ProviderDraft['kind'];
   onRefresh: () => void;
   busy: boolean;
-  error: string;
+  error?: string;
 }) {
   const models = options.find((option) => option.id === 'model')?.choices;
 
@@ -172,11 +214,9 @@ function AvailableModels({
           请使用受信任的只读适配器。刷新模型可能在适配器中留下诊断会话。
         </p>
       )}
-      {(error || diagnosticMessage) && (
+      {error && (
         <p className="teams-admin-fields__notice" role="status">
-          <StatusText tone={error || connection === 'failed' ? 'danger' : 'muted'}>
-            {error || diagnosticMessage}
-          </StatusText>
+          <StatusText tone="danger">{error}</StatusText>
         </p>
       )}
       {models?.length ? (
@@ -241,7 +281,11 @@ export function ProviderForm({
   diagnosticsDisabled,
 }: ProviderFormProps) {
   const [pending, setPending] = useState<'test' | 'refresh'>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{
+    action: 'test' | 'refresh';
+    draft: ProviderDraft;
+    message: string;
+  }>();
   const name = useRef<TextControlHandle>(null);
   useEffect(() => {
     if (focusName) {
@@ -265,9 +309,13 @@ export function ProviderForm({
     onChange({ ...value, settings: { ...value.settings, ...settings } });
   }
 
+  function errorFor(action: 'test' | 'refresh') {
+    return error?.draft === value && error.action === action ? error.message : undefined;
+  }
+
   async function runDiagnostic(action: 'test' | 'refresh') {
     setPending(action);
-    setError('');
+    setError(undefined);
     try {
       if (action === 'test') {
         await onTest();
@@ -275,7 +323,11 @@ export function ProviderForm({
         await onRefresh();
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '提供方诊断失败。');
+      setError({
+        action,
+        draft: value,
+        message: cause instanceof Error ? cause.message : '提供方诊断失败。',
+      });
     } finally {
       setPending(undefined);
     }
@@ -323,22 +375,20 @@ export function ProviderForm({
             placeholder="每行一个参数"
             description="每行作为独立参数传递，请勿填写密钥。"
             onValueChange={(input) => changeSettings({ args: input ? input.split('\n') : [] })}
-            disabled={disabled || launchLocked}
+            disabled={disabled}
+            readOnly={launchLocked}
           />
         </>
       )}
-      <div className="teams-admin-fields__static-row">
-        <span>连接状态</span>
-        <div className="teams-admin-fields__row-action" role="status">
-          <ConnectionStatus connection={connection} />
-          <Button
-            label="测试连接"
-            disabled={controlsDisabled}
-            busy={pending === 'test'}
-            onActivate={() => void runDiagnostic('test')}
-          />
-        </div>
-      </div>
+      <ConnectionCheck
+        connection={connection}
+        diagnosticMessage={diagnosticMessage}
+        launchLocked={launchLocked}
+        disabled={controlsDisabled}
+        error={errorFor('test')}
+        busy={pending === 'test'}
+        onTest={() => void runDiagnostic('test')}
+      />
       {(creating || diagnosticsDisabled) && (
         <div className="teams-admin-fields__message">
           <StatusText>保存配置后可以测试连接和刷新模型。</StatusText>
@@ -365,9 +415,7 @@ export function ProviderForm({
         onRefresh={() => void runDiagnostic('refresh')}
         disabled={controlsDisabled}
         busy={pending === 'refresh'}
-        error={error}
-        connection={connection}
-        diagnosticMessage={diagnosticMessage}
+        error={errorFor('refresh')}
       />
       <details className="teams-admin-fields__advanced">
         <summary>

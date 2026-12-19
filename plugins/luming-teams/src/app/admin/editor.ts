@@ -11,6 +11,7 @@ export type Section = 'members' | 'providers';
 export interface MemberEditor {
   kind: 'member';
   base?: ManagedMember;
+  createdFirstMember?: boolean;
   initial: MemberDraft;
   draft: MemberDraft;
   key: number;

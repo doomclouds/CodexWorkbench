@@ -32,6 +32,11 @@
   min-width: 0;
 }
 
+.teams-admin-fields__locked-path .teams-ui-textarea {
+  field-sizing: content;
+  resize: none;
+}
+
 .teams-admin-fields__pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);

@@ -10,6 +10,15 @@ import { ChevronDown, LoaderCircle } from 'lucide-react';
 
 export interface FocusHandle {
   focus(): void;
+  isFocused(): boolean;
+}
+
+function isControlFocused(control: HTMLElement | null): boolean {
+  return (
+    control !== null &&
+    control.ownerDocument.activeElement === control &&
+    control.ownerDocument.hasFocus()
+  );
 }
 
 export interface TextControlHandle extends FocusHandle {
@@ -24,6 +33,7 @@ export interface ButtonProps {
   tone?: 'danger';
   disabled?: boolean;
   busy?: boolean;
+  retainFocusWhileBusy?: boolean;
   type?: 'button' | 'submit' | 'reset';
   onActivate?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
@@ -40,6 +50,7 @@ export function Button({
   tone,
   disabled = false,
   busy = false,
+  retainFocusWhileBusy = false,
   type = 'button',
   onActivate,
   className = '',
@@ -48,7 +59,14 @@ export function Button({
   pressed,
 }: ButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
-  useImperativeHandle(ref, () => ({ focus: () => button.current?.focus() }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => button.current?.focus(),
+      isFocused: () => isControlFocused(button.current),
+    }),
+    [],
+  );
 
   return (
     <button
@@ -61,10 +79,17 @@ export function Button({
       aria-label={iconOnly ? label : undefined}
       aria-pressed={pressed}
       title={iconOnly ? label : undefined}
-      disabled={disabled || busy}
+      disabled={disabled || (busy && !retainFocusWhileBusy)}
+      aria-disabled={(busy && retainFocusWhileBusy) || undefined}
       aria-busy={busy || undefined}
       autoFocus={autoFocus}
-      onClick={onActivate}
+      onClick={(event) => {
+        if (disabled || busy) {
+          event.preventDefault();
+          return;
+        }
+        onActivate?.(event);
+      }}
     >
       {busy && <LoaderCircle className="teams-ui-icon teams-ui-spinner" aria-hidden="true" />}
       {!busy && icon != null && (
@@ -169,6 +194,7 @@ export function TextField({
     ref,
     () => ({
       focus: () => input.current?.focus(),
+      isFocused: () => isControlFocused(input.current),
       select: () => input.current?.select(),
     }),
     [],
@@ -210,6 +236,7 @@ export function TextArea({ rows = 4, ref, onValueChange, ...field }: TextAreaPro
     ref,
     () => ({
       focus: () => input.current?.focus(),
+      isFocused: () => isControlFocused(input.current),
       select: () => input.current?.select(),
     }),
     [],
@@ -250,7 +277,9 @@ export interface SelectProps extends FieldProps {
   options: readonly SelectOption[];
   onValueChange: (id: string) => void;
   disabled?: boolean;
+  busy?: boolean;
   placeholder?: string;
+  ref?: Ref<FocusHandle>;
 }
 
 export function Select({
@@ -258,10 +287,21 @@ export function Select({
   value,
   unlistedLabel,
   disabled,
+  busy = false,
   placeholder = '请选择',
   onValueChange,
+  ref,
   ...field
 }: SelectProps) {
+  const select = useRef<HTMLSelectElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => select.current?.focus(),
+      isFocused: () => isControlFocused(select.current),
+    }),
+    [],
+  );
   const available = options.some((option) => option.id === value);
 
   return (
@@ -269,14 +309,31 @@ export function Select({
       {({ id, describedBy, invalid }) => (
         <div className="teams-ui-select">
           <select
+            ref={select}
             id={id}
             className="teams-ui-input"
             value={value}
             required={field.required}
             disabled={disabled}
+            aria-disabled={busy || undefined}
+            aria-busy={busy || undefined}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            onChange={(event) => onValueChange(event.currentTarget.value)}
+            onChange={(event) => {
+              if (!busy) {
+                onValueChange(event.currentTarget.value);
+              }
+            }}
+            onPointerDown={(event) => {
+              if (busy) {
+                event.preventDefault();
+              }
+            }}
+            onKeyDown={(event) => {
+              if (busy && event.key !== 'Tab' && event.key !== 'Escape') {
+                event.preventDefault();
+              }
+            }}
           >
             {!available && (
               <option value={value} disabled hidden>
@@ -284,7 +341,7 @@ export function Select({
               </option>
             )}
             {options.map((option) => (
-              <option key={option.id} value={option.id} disabled={option.disabled}>
+              <option key={option.id} value={option.id} disabled={busy || option.disabled}>
                 {option.label}
               </option>
             ))}

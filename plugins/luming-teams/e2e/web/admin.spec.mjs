@@ -201,6 +201,8 @@ test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排
   await button(frame, '添加成员').last().click();
   await expect(field(frame, '职位名称')).toBeFocused();
   await fillMember(frame, '交互检查官');
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
+  await expect(frame.getByText(/@team/u)).toHaveCount(0);
   await button(frame, '刷新模型').click();
   await select(frame, '模型', 'Small');
   await button(frame, '蓝鲸').click();
@@ -210,17 +212,22 @@ test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排
   expect(created.modelId).toBe('model-small');
   expect(created.instructions).toBe('遵守施工约定，提交具体证据。');
   await expect(field(frame, '职位名称')).toHaveValue(created.name);
+  await expect(frame.getByText(/@team.*鹿鸣团队.*Tab.*职位.*发送任务/u)).toBeInViewport();
+  expect(admin.configuration.members.bindings(created.id)).toHaveLength(0);
   await capture(host, info, '03-成员保存');
 
   const secondPage = await admin.newPage();
-  const reopened = await admin.open(secondPage, { threadId: 'admin-reopen' });
+  const reopened = await admin.open(secondPage, { threadId: 'admin-reopen', root: admin.other });
   await openMember(reopened.frame, created.name);
+  await expect(reopened.frame.getByText(/@team/u)).toHaveCount(0);
+  await expect(reopened.frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
   await expect(field(reopened.frame, '职责指令')).toHaveValue(created.instructions);
   await field(reopened.frame, '职责简介').fill('检查焦点与窄窗');
   await button(reopened.frame, '保存更改').click();
   await expect
     .poll(() => admin.configuration.members.get(created.id).description)
     .toBe('检查焦点与窄窗');
+  await expect(reopened.frame.getByText(/@team/u)).toHaveCount(0);
   await field(reopened.frame, '职责简介').fill('不保存的修改');
   await button(reopened.frame, '取消').click();
   await expect(field(reopened.frame, '职责简介')).toHaveValue('检查焦点与窄窗');
@@ -233,16 +240,38 @@ test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排
   expect(copied.instructions).toBe(created.instructions);
   expect(copied.modelId).toBe(created.modelId);
   expect(admin.configuration.members.bindings(copied.id)).toHaveLength(0);
+  await expect(reopened.frame.getByText(/@team/u)).toHaveCount(0);
   await openMember(reopened.frame, copied.name);
   await openMore(reopened.frame, '成员更多操作', '上移');
   await expect.poll(() => admin.configuration.members.list()[0].id).toBe(copied.id);
   await capture(reopened, info, '04-已复制并调整成员顺序');
   await openMore(reopened.frame, '成员更多操作', '删除成员');
+  await expect(reopened.frame.getByRole('dialog')).toContainText('所有项目');
   await capture(reopened, info, '05-删除确认');
   await confirmDelete(reopened.frame, '删除成员');
   await expect
     .poll(() => admin.configuration.members.list().map((item) => item.id))
     .toEqual([created.id]);
+});
+
+test('首位成员停用时不提示委派，保存不会触发任务', async ({ page, admin }, info) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const host = await admin.open(page, { theme: 'dark' });
+  const { frame } = host;
+  await button(frame, '添加成员').first().click();
+  await fillMember(frame, '待启用成员');
+  await frame.getByRole('checkbox', { name: '已启用' }).uncheck();
+  await button(frame, '刷新模型').click();
+  await select(frame, '模型', 'Small');
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
+  await button(frame, '保存更改').click();
+  await expect(frame.getByText('已保存更改', { exact: true })).toBeVisible();
+  const saved = await memberByName(admin, '待启用成员');
+  expect(saved.enabled).toBe(false);
+  expect(admin.configuration.members.bindings(saved.id)).toHaveLength(0);
+  await expect(frame.getByText(/@team/u)).toHaveCount(0);
+  await assertFits(host);
+  await capture(host, info, '停用成员不展示首次委派');
 });
 
 test('从面板添加职位，通过原生引用协议派发，卡片与项目历史同步同一次验收', async ({
@@ -260,6 +289,7 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   await select(frame, '模型', 'Small');
   await button(frame, '保存更改').click();
   const member = await memberByName(admin, '界面审查官');
+  await expect(frame.getByText(/@team.*Tab/u)).toBeInViewport();
   expect(member.avatar).toBe('panda');
   await expect(frame.locator('.admin-directory-target[aria-current="true"] img')).toHaveAttribute(
     'src',
@@ -312,7 +342,9 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   expect(card.operations.length).toBeGreaterThan(0);
   expect(card.operations.every(({ args }) => args.taskId === taskId)).toBe(true);
   await page.bringToFront();
+  await expect(frame.getByText(/@team/u)).toHaveCount(0, { timeout: 12000 });
   await frame.getByText('项目甲', { exact: true }).click();
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeHidden();
   await frame.getByText(input.title, { exact: true }).click();
   await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
   await expect(
@@ -425,11 +457,20 @@ test('删除确认期间另一条对话修改成员，旧确认不能删除新�
   await expect(frame.locator('.admin-pane-heading h2')).toContainText(nextName, { timeout: 12000 });
   await expect(dialog).toContainText(member.name);
   await confirmDelete(frame, '删除成员');
-  await expect(frame.getByRole('alert')).toContainText('版本冲突');
+  await expect(frame.getByRole('alert')).toHaveText(
+    '成员未删除。目标配置已变更，请核对最新信息后重新确认删除。',
+  );
+  await expect(dialog).toBeHidden();
+  await expect(field(frame, '职位名称')).toHaveValue(nextName);
+  await expect(button(frame, '保存更改')).toBeDisabled();
   await capture(host, info, '18-拒绝删除新版本');
   const preserved = admin.configuration.members.get(member.id);
   expect(preserved.revision).toBe(member.revision + 1);
   expect(preserved.name).toBe(nextName);
+  await openMore(frame, '成员更多操作', '删除成员');
+  await expect(dialog).toContainText(nextName);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
 
 test('提供方可以新增、检测、显示模型与关联成员，并保护有引用的配置', async ({
@@ -441,6 +482,8 @@ test('提供方可以新增、检测、显示模型与关联成员，并保护�
   await providerTab(frame).click();
   await button(frame, '添加提供方').first().click();
   await field(frame, '名称').fill('Codex ACP 测试');
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
+  await expect(frame.getByText(/@team/u)).toHaveCount(0);
   await select(frame, '类型', '本机 ACP');
   await field(frame, '启动程序').fill(process.execPath);
   await field(frame, '启动参数').fill('--api-key\nSYNTHETIC_EXAMPLE');
@@ -472,6 +515,7 @@ test('提供方可以新增、检测、显示模型与关联成员，并保护�
   await frame.getByText('Large', { exact: true }).scrollIntoViewIfNeeded();
   await capture(host, info, '09b-动态模型');
   await field(frame, '名称').fill('Codex ACP 本地');
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
   await button(frame, '保存更改').click();
   await expect
     .poll(() => admin.configuration.provider.get(provider.id).name)
@@ -514,12 +558,17 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   admin,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  const path = join(admin.directory, 'missing-adapter.exe');
+  const path = join(admin.directory, 'trusted-local-'.repeat(8) + 'missing-adapter.exe');
   const provider = admin.configuration.provider.create({
     name: '离线适配器',
     enabled: true,
     kind: 'acp',
-    settings: { entryPath: path, args: [], controlTimeoutMs: 5000, promptTimeoutMs: 5000 },
+    settings: {
+      entryPath: path,
+      args: [admin.fixtureFile, 'normal', admin.trace],
+      controlTimeoutMs: 5000,
+      promptTimeoutMs: 5000,
+    },
   });
   const member = admin.configuration.members.create(
     memberInput('离线检查员', { providerId: provider.id }),
@@ -553,14 +602,103 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   await providerTab(frame).click();
   await frame.getByText(provider.name, { exact: true }).first().click();
   await button(frame, '测试连接').click();
-  await expect(frame.getByRole('status').getByText('连接失败', { exact: true })).toBeVisible();
-  await expect(field(frame, '启动程序')).toHaveValue(path);
-  await expect(field(frame, '启动程序')).toBeDisabled();
+  const failure = frame.getByRole('status').filter({ hasText: '连接失败' });
+  const models = frame.locator('.teams-admin-fields__section');
+  const error = '请检查提供方的本机绝对路径和文件是否可用。';
+  await expect(failure).toBeVisible();
+  const launch = field(frame, '启动程序');
+  await expect(launch).toHaveValue(path);
+  await expect(launch).toBeEnabled();
+  await expect(launch).not.toBeEditable();
+  await expect(launch).toHaveAccessibleDescription(/已有会话或任务记录/);
+  await expect
+    .poll(() =>
+      launch.evaluate(
+        (element) =>
+          element.scrollHeight <= element.clientHeight &&
+          element.scrollWidth <= element.clientWidth,
+      ),
+    )
+    .toBe(true);
+  await field(frame, '名称').focus();
+  await page.keyboard.press('Tab');
+  await expect(launch).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A');
+  await capture(host, info, '22b-只读路径完整可选');
+  expect(
+    await launch.evaluate((element) =>
+      element.value.slice(element.selectionStart, element.selectionEnd),
+    ),
+  ).toBe(path);
+  await page.keyboard.press('Backspace');
+  await expect(launch).toHaveValue(path);
+  await expect(field(frame, '启动参数')).not.toBeEditable();
+
+  await expect(failure).toContainText(error);
+  await expect(failure).toContainText('恢复原路径的文件');
+  await expect(failure).toContainText('添加提供方');
+  await expect(failure).toContainText('复制成员');
+  await expect(failure).toContainText('选择新提供方');
+  await expect(models).not.toContainText(error);
+  await failure.scrollIntoViewIfNeeded();
   await capture(host, info, '23-连接失败保留配置');
+  await button(frame, '刷新模型').click();
+  await expect(models).toContainText(error);
+  await expect(failure).toContainText(error);
   await field(frame, '名称').fill('离线适配器待检查');
   await button(frame, '保存更改').click();
   const saved = await providerByName(admin, '离线适配器待检查');
   expect(saved.settings.entryPath).toBe(path);
+
+  await button(frame, '测试连接').click();
+  await expect(failure).toContainText(error);
+  await expect(models).not.toContainText(error);
+  await expect(launch).toHaveValue(path);
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
+
+  await button(frame, '返回目录').click();
+  await button(frame, '添加提供方').first().click();
+  await field(frame, '名称').fill('新本机适配器');
+  await select(frame, '类型', '本机 ACP');
+  await field(frame, '启动程序').fill(process.execPath);
+  await field(frame, '启动参数').fill([admin.fixtureFile, 'normal', admin.trace].join('\n'));
+  await button(frame, '保存更改').click();
+  const replacement = await providerByName(admin, '新本机适配器');
+  await button(frame, '测试连接').click();
+  const ready = frame.getByRole('status').filter({ hasText: '已连接' });
+  await expect(ready).toContainText('握手成功');
+  await expect(failure).toHaveCount(0);
+  await capture(host, info, '24-新提供方握手成功');
+  await memberTab(frame).click();
+  await openMember(frame, member.name);
+  await expect(frame.getByRole('combobox', { name: '提供方', exact: true })).toBeDisabled();
+  await openMore(frame, '成员更多操作', '复制成员');
+  await field(frame, '职位名称').fill('离线检查员新成员');
+  await select(frame, '提供方', replacement.name);
+  await button(frame, '刷新模型').click();
+  await select(frame, '模型', 'Small');
+  await button(frame, '保存更改').click();
+  const recovered = await memberByName(admin, '离线检查员新成员');
+  expect(recovered.id).not.toBe(member.id);
+  expect(recovered.providerId).toBe(replacement.id);
+  expect(recovered.modelId).toBe('model-small');
+  expect(admin.configuration.members.get(member.id)).toEqual(member);
+  expect(admin.configuration.provider.get(provider.id).settings).toEqual(saved.settings);
+  await capture(host, info, '25-复制成员并使用新提供方');
+  const accepted = await admin.delegate(recovered.id, admin.project, 'migration', 'accept', {
+    title: '新成员恢复验证',
+  });
+  expect(accepted.status).toBe('accepted');
+  expect(admin.configuration.members.bindings(recovered.id)).toHaveLength(1);
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
+  await button(frame, '返回目录').click();
+  await openMember(frame, member.name);
+  await button(frame, '查看当前项目任务').click();
+  await frame.getByText('离线验证', { exact: true }).click();
+  await expect(frame.getByText('暂无交付', { exact: true })).toBeVisible();
+  await expect(frame.getByText('暂无验收结论', { exact: true })).toBeVisible();
+  await expect(frame.getByText('新成员恢复验证', { exact: true })).toHaveCount(0);
+  await capture(host, info, '26-原失败历史仍可读');
   await assertFits(host);
 });
 
@@ -581,6 +719,8 @@ test('当前项目会话的任务历史与验收详情，并保护已使用成�
   await openMember(frame, member.name);
   await expect(frame.getByText('项目甲', { exact: true })).toBeVisible();
   await expect(frame.getByText('项目乙', { exact: true })).toBeVisible();
+  await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
+  await expect(frame.getByText(/@team/u)).toHaveCount(0);
   await expect(frame.getByText('请回到对应项目查看任务', { exact: true })).toBeVisible();
   await frame.getByText('项目乙', { exact: true }).scrollIntoViewIfNeeded();
   await capture(host, info, '11-成员绑定项目会话');
@@ -606,6 +746,7 @@ test('当前项目会话的任务历史与验收详情，并保护已使用成�
   await button(frame.getByRole('dialog'), '确定').click();
   expect(admin.configuration.members.get(member.id).id).toBe(member.id);
   await openMore(frame, '成员更多操作', '停用成员');
+  await expect(frame.getByRole('dialog')).toContainText('所有项目');
   await confirmDelete(frame, '停用成员');
   await expect.poll(() => admin.configuration.members.get(member.id).enabled).toBe(false);
   expect(admin.configuration.members.bindings(member.id)).toHaveLength(2);

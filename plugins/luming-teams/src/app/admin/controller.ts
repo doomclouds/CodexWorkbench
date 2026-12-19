@@ -479,7 +479,10 @@ export class AdminController {
           projects: editor.base?.projects ?? [],
           ...member,
         };
-        this.activateEditor(editMember(managed, editor.key));
+        this.activateEditor({
+          ...editMember(managed, editor.key),
+          createdFirstMember: !editor.base && catalog.members.length === 0,
+        });
       } else {
         const provider = await this.client.saveProvider(editor.draft, editor.base);
         const managed: ManagedProvider = {

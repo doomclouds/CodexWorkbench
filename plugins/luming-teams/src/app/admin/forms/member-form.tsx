@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
   avatars,
@@ -13,6 +13,7 @@ import {
   StatusText,
   TextArea,
   TextField,
+  type FocusHandle,
   type SelectOption,
   type TextControlHandle,
 } from '../../ui/index.ts';
@@ -47,6 +48,14 @@ function choicesFor(options: readonly ProviderOption[], id: string): SelectOptio
   );
 }
 
+function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
+  if (hasModels) {
+    return '请选择模型';
+  }
+
+  return refreshed ? '提供方未列出可选模型' : '请刷新并选择模型';
+}
+
 function ModelFields({
   value,
   onChange,
@@ -56,16 +65,33 @@ function ModelFields({
 }: Pick<MemberFormProps, 'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled'>) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [refreshed, setRefreshed] = useState(false);
+  const modelControl = useRef<FocusHandle>(null);
+  const refreshButton = useRef<FocusHandle>(null);
+  const focusModel = useRef(false);
   const active = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
     };
   }, []);
   const models = choicesFor(options, 'model');
+  const hasDiscoveredModels = refreshed || models.length > 0;
   const missingModel =
-    value.modelId && models.length > 0 && !models.some((model) => model.id === value.modelId);
+    value.modelId && hasDiscoveredModels && !models.some((model) => model.id === value.modelId);
+
+  useLayoutEffect(() => {
+    if (pending || !focusModel.current) {
+      return;
+    }
+
+    focusModel.current = false;
+    const canChooseModel = !disabled && models.length > 0;
+    if (canChooseModel && !value.modelId && refreshButton.current?.isFocused()) {
+      modelControl.current?.focus();
+    }
+  }, [pending, disabled, value.modelId, models.length]);
 
   const inheritId = 'inherit';
   const explicitId = (choice: string) => 'choice:' + choice;
@@ -86,19 +112,29 @@ function ModelFields({
     try {
       if (refreshModels) {
         const discovered = await onDiscover(value.providerId);
-        if (
-          !active.current ||
-          !modelId ||
-          !choicesFor(discovered, 'model').some((option) => option.id === modelId)
-        ) {
+        if (!active.current) {
+          return;
+        }
+
+        const discoveredModels = choicesFor(discovered, 'model');
+        setRefreshed(true);
+        if (!modelId) {
+          focusModel.current = discoveredModels.length > 0;
+          return;
+        }
+        if (!discoveredModels.some((option) => option.id === modelId)) {
           return;
         }
       }
       await onDiscover(value.providerId, modelId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '无法读取提供方选项。');
+      if (active.current) {
+        setError(cause instanceof Error ? cause.message : '无法读取提供方选项。');
+      }
     } finally {
-      setPending(false);
+      if (active.current) {
+        setPending(false);
+      }
     }
   }
 
@@ -112,21 +148,25 @@ function ModelFields({
       <div className="teams-admin-fields__pair">
         <div className="teams-admin-fields__model">
           <Select
+            ref={modelControl}
             required
             label="模型"
             options={models}
             value={value.modelId}
-            placeholder="请刷新并选择模型"
+            placeholder={modelPlaceholder(models.length > 0, refreshed)}
             description={missingModel ? '提供方未列出已保存的模型，请核对。' : undefined}
-            disabled={disabled || !value.providerId || pending || !models.length}
+            disabled={disabled || !value.providerId || !models.length}
+            busy={pending && models.length > 0}
             onValueChange={handleModelChange}
           />
           <Button
+            ref={refreshButton}
             variant="ghost"
             icon={<RefreshCw />}
             iconOnly
             label="刷新模型"
             busy={pending}
+            retainFocusWhileBusy
             disabled={disabled || !value.providerId}
             onActivate={() => void refresh(value.modelId || undefined, true)}
           />

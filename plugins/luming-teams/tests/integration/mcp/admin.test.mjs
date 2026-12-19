@@ -176,10 +176,11 @@ test('direct Thread management saves shared configuration with revisions and ref
   });
   assert.equal(changedProvider.revision, 2);
   assert.equal(changedProvider.id, createdProvider.id);
-  await panel.fail({
+  const providerConflict = await panel.fail({
     action: 'updateProvider',
     ...updateProvider(createdProvider, { enabled: false }),
   });
+  assert.equal(providerConflict.content[0].text, '配置版本冲突，请重新读取最新版本并核对草稿。');
 
   const input = memberInput('代码审查员', { providerId: changedProvider.id, sortOrder: 20 });
   const createdMember = await panel.call({ action: 'createMember', input });
@@ -191,10 +192,11 @@ test('direct Thread management saves shared configuration with revisions and ref
   });
   assert.equal(changedMember.id, createdMember.id);
   assert.equal(changedMember.revision, 2);
-  await panel.fail({
+  const memberConflict = await panel.fail({
     action: 'updateMember',
     ...updateMember(createdMember, { instructions: 'stale draft' }),
   });
+  assert.equal(memberConflict.content[0].text, '配置版本冲突，请重新读取最新版本并核对草稿。');
   await panel.call({ action: 'moveMember', ...deleteMember(changedMember), direction: 'up' });
 
   const second = await open();
@@ -210,7 +212,11 @@ test('direct Thread management saves shared configuration with revisions and ref
     catalog.providers.find((item) => item.id === changedProvider.id).references.members,
     1,
   );
-  await reloaded.fail({ action: 'deleteProvider', ...deleteProvider(changedProvider) });
+  const referencedProvider = await reloaded.fail({
+    action: 'deleteProvider',
+    ...deleteProvider(changedProvider),
+  });
+  assert.equal(referencedProvider.content[0].text, '此提供方仍有关联成员，请先处理成员引用。');
 
   const disabled = await reloaded.call({
     action: 'updateMember',
@@ -236,6 +242,51 @@ test('direct Thread management saves shared configuration with revisions and ref
   assert.deepEqual(createTeamTasks({ directory, project }).list(), []);
   assert.equal(existsSync(offline.marker), false);
   assert.equal(connection.elicitations.length + second.elicitations.length, 0);
+});
+
+test('Thread deletion with a stale revision explains that the member or provider must be confirmed again', async (t) => {
+  const { connection, member, directory, project, open } = await setupTeam(t);
+  const panel = await manage(connection, context(project));
+  const other = await manage(await open(), context(project, 'thread-2'));
+  const originalProvider = await panel.call({
+    action: 'createProvider',
+    input: offlineProvider(directory).input,
+  });
+  const changedMember = await other.call({
+    action: 'updateMember',
+    ...updateMember(member, { name: '另一对话的成员名称' }),
+  });
+  const changedProvider = await other.call({
+    action: 'updateProvider',
+    ...updateProvider(originalProvider, { name: '另一对话的提供方名称' }),
+  });
+
+  const memberConflict = await panel.fail({ action: 'deleteMember', ...deleteMember(member) });
+  const providerConflict = await panel.fail({
+    action: 'deleteProvider',
+    ...deleteProvider(originalProvider),
+  });
+  assert.equal(
+    memberConflict.content[0].text,
+    '成员未删除。目标配置已变更，请核对最新信息后重新确认删除。',
+  );
+  assert.equal(
+    providerConflict.content[0].text,
+    '提供方未删除。目标配置已变更，请核对最新信息后重新确认删除。',
+  );
+
+  const current = await panel.call({ action: 'catalog' });
+  const latestMember = current.members.find((item) => item.id === member.id);
+  const latestProvider = current.providers.find((item) => item.id === originalProvider.id);
+  assert.equal(latestMember.name, changedMember.name);
+  assert.equal(latestMember.revision, changedMember.revision);
+  assert.equal(latestProvider.name, changedProvider.name);
+  assert.equal(latestProvider.revision, changedProvider.revision);
+  assert.equal(await panel.call({ action: 'deleteMember', ...deleteMember(latestMember) }), null);
+  assert.equal(
+    await panel.call({ action: 'deleteProvider', ...deleteProvider(latestProvider) }),
+    null,
+  );
 });
 
 test('Astra writes use redacted catalog summaries and host confirmation for launchers and deletion', async (t) => {
@@ -362,10 +413,43 @@ test('confirmation cannot delete a member edited in another connection while the
       return { action: 'accept', content: { confirm: true } };
     },
   });
-  await failTool(connection, 'team_member_delete', deleteMember(member), context(project));
+  const conflict = await failTool(
+    connection,
+    'team_member_delete',
+    deleteMember(member),
+    context(project),
+  );
+  assert.equal(
+    conflict.content[0].text,
+    '成员未删除。目标配置已变更，请核对最新信息后重新确认删除。',
+  );
   assert.equal(connection.elicitations.length, 1);
   assert.equal(members.get(member.id).description, 'concurrent edit');
   assert.equal(members.get(member.id).revision, member.revision + 1);
+});
+
+test('confirmation cannot delete a provider edited in another connection while the prompt is open', async (t) => {
+  const { open, provider, project, directory } = await setupTeam(t);
+  const original = provider.create(offlineProvider(directory).input);
+  const connection = await open({
+    confirm: () => {
+      provider.update(original.id, original.revision, { name: 'Concurrent edit' });
+      return { action: 'accept', content: { confirm: true } };
+    },
+  });
+  const conflict = await failTool(
+    connection,
+    'team_provider_delete',
+    deleteProvider(original),
+    context(project),
+  );
+  assert.equal(
+    conflict.content[0].text,
+    '提供方未删除。目标配置已变更，请核对最新信息后重新确认删除。',
+  );
+  assert.equal(connection.elicitations.length, 1);
+  assert.equal(provider.get(original.id).name, 'Concurrent edit');
+  assert.equal(provider.get(original.id).revision, original.revision + 1);
 });
 
 for (const tool of [

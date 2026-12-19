@@ -73,7 +73,7 @@ function DeletionDialog({
   const record = editor.base as ManagedMember | ManagedProvider;
   const blocked = hasReferences(editor);
   const title = blocked ? '无法删除' + label : '删除' + label;
-  let description = '删除「' + record.name + '」的本机配置？';
+  let description = '删除所有项目共享的「' + record.name + '」配置？';
   if (blocked) {
     description = '「' + record.name + '」仍有关联记录，无法删除。';
   }
@@ -227,7 +227,7 @@ export function AdminDialogs({ state, controller }: { state: State; controller: 
         description={
           '停用「' +
           dialog.member.name +
-          '」后，职位候选中将不再显示该成员。正在执行的任务及历史记录会保留。'
+          '」后，所有项目的职位候选中都将不再显示该成员。正在执行的任务及历史记录会保留。'
         }
         onRequestClose={() => controller.closeDialog()}
         footer={

@@ -178,7 +178,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
 
       request.signal.throwIfAborted();
       return executeModelCommand(admin, command);
-    });
+    }, command.action);
   }
 
   function writeTool<Schema extends MutationSchema>(

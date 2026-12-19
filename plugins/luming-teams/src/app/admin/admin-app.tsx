@@ -93,6 +93,30 @@ function ProviderFields({
   );
 }
 
+function FirstDelegationHint({ state }: { state: State }) {
+  const { editor, catalog, notice } = state;
+  const firstMember = editor?.kind === 'member' && editor.createdFirstMember;
+  if (!firstMember || !notice || !catalog?.projectName) {
+    return null;
+  }
+
+  const member = editor.base;
+  if (!member?.enabled || member.references.tasks || member.references.bindings) {
+    return null;
+  }
+  if (
+    !catalog.providers.some((provider) => provider.id === member.providerId && provider.enabled)
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="admin-first-delegation" role="status">
+      <StatusText>回到对话输入 @team，选中「鹿鸣团队」后按 Tab，选择职位并发送任务。</StatusText>
+    </div>
+  );
+}
+
 function EditorPanel({ state, controller }: { state: State; controller: AdminController }) {
   const editor = state.editor;
   const headingTarget = useRef<HTMLHeadingElement>(null);
@@ -147,13 +171,15 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
           <h2 ref={headingTarget} tabIndex={-1}>
             {heading}
           </h2>
-          <Checkbox
-            label="已启用"
-            checked={editor.draft.enabled}
-            onCheckedChange={handleEnabled}
-            disabled={state.pending}
-          />
-          <EditorMenu state={state} controller={controller} />
+          <div className="admin-pane-actions">
+            <Checkbox
+              label="已启用"
+              checked={editor.draft.enabled}
+              onCheckedChange={handleEnabled}
+              disabled={state.pending}
+            />
+            <EditorMenu state={state} controller={controller} />
+          </div>
         </header>
         {state.conflict && (
           <div className="admin-conflict-banner" role="alert">
@@ -173,7 +199,9 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
         )}
       </div>
       <footer hidden={Boolean(state.history)} className="admin-editor-footer">
+        <FirstDelegationHint state={state} />
         <div ref={saveFeedback} role="status" tabIndex={-1} className="admin-editor-note">
+          <StatusText>所有项目共享</StatusText>
           {state.notice && <StatusText tone="success">{state.notice}</StatusText>}
           {changed && !state.notice && <StatusText>未保存的更改</StatusText>}
         </div>

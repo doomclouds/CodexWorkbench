@@ -1,6 +1,258 @@
 import { test, expect } from '@playwright/test';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { memberInput } from '../../tests/support/member.mjs';
-import { setupAdmin } from './support/admin.mjs';
+import { capture, setupAdmin } from './support/admin.mjs';
+
+function gatedDiscovery(admin) {
+  const provider = admin.configuration.provider.get('deepseek-harness');
+  const gate = join(admin.directory, 'discovery-gate');
+  const entryPath = join(admin.directory, 'gated-acp-agent.mjs');
+  writeFileSync(
+    entryPath,
+    'process.env.LUMING_ACP_FIXTURE_PHASE_TRACE = ' +
+      JSON.stringify(gate) +
+      '; await import(' +
+      JSON.stringify(pathToFileURL(admin.fixtureFile).href) +
+      ');\n',
+  );
+  writeFileSync(gate + '.initialize', '');
+  admin.configuration.provider.update(provider.id, provider.revision, {
+    settings: { ...provider.settings, entryPath },
+  });
+
+  return {
+    release: () => writeFileSync(gate + '.open', ''),
+    hold: () => rmSync(gate + '.open', { force: true }),
+  };
+}
+
+test('成员模型刷新后键盘连续选择模型与推理强度', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  const gate = gatedDiscovery(admin);
+  try {
+    const host = await admin.open(page);
+    const { frame } = host;
+    const provider = frame.getByRole('combobox', { name: '提供方', exact: true });
+    const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
+    const model = frame.getByRole('combobox', { name: '模型', exact: true });
+    const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
+    await frame.getByRole('button', { name: '添加成员', exact: true }).last().click();
+    await expect(model.locator('option:checked')).toHaveText('请刷新并选择模型');
+    await expect(model).toBeDisabled();
+    await provider.focus();
+    await page.keyboard.press('Tab');
+    await expect(refresh).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await capture(host, info, '键盘刷新等待模型');
+    await expect.soft(refresh).toBeFocused({ timeout: 500 });
+    await page.keyboard.press('Enter');
+    gate.release();
+    await expect(model).toBeEnabled();
+    await capture(host, info, '模型列表已可选');
+    await expect.soft(model.locator('option:checked')).toHaveText('请选择模型', { timeout: 500 });
+    await expect(model).toHaveValue('');
+    await expect(model).toBeFocused();
+
+    gate.hold();
+    await page.keyboard.press('ArrowDown');
+    await expect(model).toHaveValue('model-small');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await expect(model).toBeFocused();
+    await capture(host, info, '键盘选择模型后读取推理选项');
+    await page.keyboard.press('ArrowDown');
+    await expect(model).toHaveValue('model-small');
+    gate.release();
+    await expect(effort).toBeEnabled();
+    await expect(model).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(refresh).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(effort).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(effort).toHaveValue('choice:medium');
+    await capture(host, info, '完成键盘模型与推理选择');
+    const discoveries = host.operations.filter(
+      ({ args }) => args.command.action === 'discoverOptions',
+    );
+    expect(discoveries).toHaveLength(2);
+  } finally {
+    gate.release();
+    await admin.close(info);
+  }
+});
+
+test('成员模型慢刷新完成不抢正在编辑的职责指令焦点', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  const gate = gatedDiscovery(admin);
+  try {
+    const host = await admin.open(page, { theme: 'dark' });
+    const { frame } = host;
+    const provider = frame.getByRole('combobox', { name: '提供方', exact: true });
+    const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
+    const model = frame.getByRole('combobox', { name: '模型', exact: true });
+    const instructions = frame.getByRole('textbox', { name: '职责指令', exact: true });
+    await frame.getByRole('button', { name: '添加成员', exact: true }).last().click();
+    await provider.focus();
+    await page.keyboard.press('Tab');
+    await expect(refresh).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await page.keyboard.press('Tab');
+    await expect(instructions).toBeFocused();
+    await page.keyboard.type('继续编辑职责');
+    gate.release();
+    await expect(model).toBeEnabled();
+    await expect(model).toHaveValue('');
+    await expect(instructions).toBeFocused();
+    await expect(instructions).toHaveValue('继续编辑职责');
+    await capture(host, info, '暗色慢刷新保留职责指令焦点');
+  } finally {
+    gate.release();
+    await admin.close(info);
+  }
+});
+
+test('成员模型旧刷新完成不改变新选中成员及焦点', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  const gate = gatedDiscovery(admin);
+  try {
+    const first = admin.configuration.members.create(memberInput('原成员'));
+    const second = admin.configuration.members.create(
+      memberInput('目标成员', { modelId: 'model-large', reasoningEffort: 'high' }),
+    );
+    const host = await admin.open(page);
+    const { frame } = host;
+    const name = frame.getByRole('textbox', { name: '职位名称', exact: true });
+    const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
+    const model = frame.getByRole('combobox', { name: '模型', exact: true });
+    const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
+    await frame.getByText(first.name, { exact: true }).first().click();
+    await expect(name).toHaveValue(first.name);
+    await refresh.focus();
+    await page.keyboard.press('Enter');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await frame.getByText(second.name, { exact: true }).first().click();
+    await expect(name).toHaveValue(second.name);
+    await name.focus();
+    gate.release();
+    await expect(model).toBeEnabled();
+    await expect(model).toHaveValue('model-large');
+    await expect(effort).toHaveValue('choice:high');
+    await expect(name).toBeFocused();
+    await expect(refresh).not.toHaveAttribute('aria-busy', 'true');
+    const discoveries = host.operations.filter(
+      ({ args }) => args.command.action === 'discoverOptions',
+    );
+    expect(discoveries).toHaveLength(1);
+    await capture(host, info, '旧刷新完成保留新选中成员及焦点');
+  } finally {
+    gate.release();
+    await admin.close(info);
+  }
+});
+
+test('成员模型已有值刷新与切换推理选项时保持键盘焦点', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  const gate = gatedDiscovery(admin);
+  try {
+    const member = admin.configuration.members.create(
+      memberInput('现有成员', { modelId: 'model-large', reasoningEffort: 'max' }),
+    );
+    const host = await admin.open(page);
+    const { frame } = host;
+    const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
+    const model = frame.getByRole('combobox', { name: '模型', exact: true });
+    const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
+    await expect(frame.getByRole('textbox', { name: '职位名称', exact: true })).toHaveValue(
+      member.name,
+    );
+    await refresh.focus();
+    await page.keyboard.press('Enter');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    gate.release();
+    await expect(effort).toBeEnabled();
+    await expect(model).toHaveValue('model-large');
+    await expect(effort).toHaveValue('choice:max');
+    await expect.soft(refresh).toBeFocused({ timeout: 500 });
+    await model.focus();
+    gate.hold();
+    await page.keyboard.press('ArrowUp');
+    await expect(model).toHaveValue('model-small');
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await capture(host, info, '已有模型切换时正在读取推理选项');
+    await expect.soft(model).toBeFocused({ timeout: 500 });
+    gate.release();
+    await expect(effort).toBeEnabled();
+    await expect(model).toBeFocused();
+    await expect(effort).toHaveValue('choice:max');
+    await expect(frame.getByText('当前模型尚未确认支持原推理强度，请核对后选择。')).toBeVisible();
+    await capture(host, info, '已有推理值待核对且模型仍聚焦');
+  } finally {
+    gate.release();
+    await admin.close(info);
+  }
+});
+
+test('成员模型空列表及刷新失败时仍可键盘重试', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const providers = [
+      ['空模型列表', [admin.fixtureFile, 'misleading-model-option', admin.trace]],
+      ['诊断失败', [join(admin.directory, 'missing-acp-agent.mjs')]],
+    ].map(([name, args]) =>
+      admin.configuration.provider.create({
+        name,
+        kind: 'acp',
+        enabled: true,
+        settings: {
+          entryPath: process.execPath,
+          args,
+          controlTimeoutMs: 5000,
+          promptTimeoutMs: 5000,
+        },
+      }),
+    );
+    const host = await admin.open(page);
+    const { frame } = host;
+    const provider = frame.getByRole('combobox', { name: '提供方', exact: true });
+    const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
+    const model = frame.getByRole('combobox', { name: '模型', exact: true });
+    await frame.getByRole('button', { name: '添加成员', exact: true }).last().click();
+    await provider.selectOption(providers[0].id);
+    await refresh.focus();
+    await page.keyboard.press('Enter');
+    await expect(model.locator('option:checked')).toHaveText('提供方未列出可选模型');
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toBeFocused();
+    await expect(model).toBeDisabled();
+    await expect(model).toHaveValue('');
+    await capture(host, info, '提供方未列出模型');
+
+    await provider.selectOption(providers[1].id);
+    await expect(model.locator('option:checked')).toHaveText('请刷新并选择模型');
+    await refresh.focus();
+    await page.keyboard.press('Enter');
+    await expect(frame.getByRole('alert')).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toBeFocused();
+    await expect(model).toBeDisabled();
+    await expect(model).toHaveValue('');
+    await page.keyboard.press('Enter');
+    await expect(frame.getByRole('alert')).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toBeFocused();
+    const discoveries = host.operations.filter(
+      ({ args }) => args.command.action === 'discoverOptions',
+    );
+    expect(discoveries).toHaveLength(3);
+    await capture(host, info, '模型刷新失败后键盘重试');
+  } finally {
+    await admin.close(info);
+  }
+});
 
 test('任务管理导航随窗口宽度切换方向及键盘操作', async ({ page, context }, info) => {
   const admin = await setupAdmin(context);
@@ -54,7 +306,8 @@ test('键盘保存后保留反馈焦点并继续编辑', async ({ page, context 
     await description.fill('键盘提交后的焦点');
     await save.focus();
     await save.press('Enter');
-    await expect(feedback).toHaveText('已保存更改');
+    await expect(feedback).toContainText('已保存更改');
+    await expect(feedback).toContainText('所有项目共享');
     await expect(save).toBeDisabled();
     await expect(feedback).toBeFocused();
     expect(admin.configuration.members.get(member.id).description).toBe('键盘提交后的焦点');
