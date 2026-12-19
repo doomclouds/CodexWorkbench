@@ -100,7 +100,11 @@ test('成员模型慢刷新完成不抢正在编辑的职责指令焦点', async
     await expect(refresh).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(refresh).toHaveAttribute('aria-busy', 'true');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(provider).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(frame.getByRole('button', { name: '查看提供方' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(instructions).toBeFocused();
     await page.keyboard.type('继续编辑职责');
     gate.release();
@@ -130,13 +134,14 @@ test('成员模型旧刷新完成不改变新选中成员及焦点', async ({ pa
     const model = frame.getByRole('combobox', { name: '模型', exact: true });
     const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
     await frame.getByText(first.name, { exact: true }).first().click();
-    await expect(name).toHaveValue(first.name);
+    await expect(frame.getByRole('heading', { name: first.name, exact: true })).toBeVisible();
     await refresh.focus();
     await page.keyboard.press('Enter');
     await expect(refresh).toHaveAttribute('aria-busy', 'true');
     await frame.getByText(second.name, { exact: true }).first().click();
+    await frame.getByRole('button', { name: '编辑职位与简介' }).click();
     await expect(name).toHaveValue(second.name);
-    await name.focus();
+    await expect(name).toBeFocused();
     gate.release();
     await expect(model).toBeEnabled();
     await expect(model).toHaveValue('model-large');
@@ -166,9 +171,7 @@ test('成员模型已有值刷新与切换推理选项时保持键盘焦点', as
     const refresh = frame.getByRole('button', { name: '刷新模型', exact: true });
     const model = frame.getByRole('combobox', { name: '模型', exact: true });
     const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
-    await expect(frame.getByRole('textbox', { name: '职位名称', exact: true })).toHaveValue(
-      member.name,
-    );
+    await expect(frame.getByRole('heading', { name: member.name, exact: true })).toBeVisible();
     await refresh.focus();
     await page.keyboard.press('Enter');
     await expect(refresh).toHaveAttribute('aria-busy', 'true');
@@ -248,6 +251,7 @@ test('成员模型空列表及刷新失败时仍可键盘重试', async ({ page,
       ({ args }) => args.command.action === 'discoverOptions',
     );
     expect(discoveries).toHaveLength(3);
+    await expect(frame.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await capture(host, info, '模型刷新失败后键盘重试');
   } finally {
     await admin.close(info);
@@ -302,6 +306,8 @@ test('键盘保存后保留反馈焦点并继续编辑', async ({ page, context 
     const description = frame.getByRole('textbox', { name: '职责简介', exact: true });
     const save = frame.getByRole('button', { name: '保存更改', exact: true });
     const feedback = frame.locator('.admin-editor-note');
+    const edit = frame.getByRole('button', { name: '编辑职位与简介' });
+    await edit.click();
     await expect(name).toHaveValue(member.name);
     await description.fill('键盘提交后的焦点');
     await save.focus();
@@ -312,7 +318,8 @@ test('键盘保存后保留反馈焦点并继续编辑', async ({ page, context 
     await expect(feedback).toBeFocused();
     expect(admin.configuration.members.get(member.id).description).toBe('键盘提交后的焦点');
     await feedback.press('Shift+Tab');
-    await expect(frame.getByRole('button', { name: '小熊', exact: true })).toBeFocused();
+    await expect(frame.getByRole('combobox', { name: '推理强度', exact: true })).toBeFocused();
+    await edit.click();
     await description.fill('继续修改');
     await page.waitForTimeout(4500);
     await expect(description).toBeFocused();

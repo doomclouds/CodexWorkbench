@@ -23,8 +23,9 @@ import {
   type ActionMenuItem,
   type FocusHandle,
 } from '../ui/index.ts';
-import { type AdminController, providerDiagnostic } from './controller.ts';
+import { type AdminController, providerDiagnostic, providerOptions } from './controller.ts';
 import { dirty } from './editor.ts';
+import { modelIdentity } from './forms/index.ts';
 
 type State = ReturnType<AdminController['getState']>;
 
@@ -78,15 +79,19 @@ export function ProviderIcon({
 
 function MemberRow({
   member,
+  model,
   state,
   controller,
 }: {
   member: ManagedMember;
+  model: ReturnType<typeof modelIdentity>;
   state: State;
   controller: AdminController;
 }) {
   const selected = state.editor?.base?.id === member.id;
   const blocked = state.pending || Boolean(state.conflict);
+  const modelTitle =
+    model.name !== member.modelId ? model.name + ' · ' + member.modelId : member.modelId;
 
   return (
     <li className="admin-directory-row" data-selected={selected || undefined}>
@@ -94,14 +99,17 @@ function MemberRow({
         type="button"
         className="admin-directory-target"
         aria-current={selected ? 'true' : undefined}
+        aria-description={
+          model.compactLabel !== member.modelId ? '模型 ID：' + member.modelId : undefined
+        }
         disabled={state.pending}
         onClick={() => controller.select('members', member.id)}
       >
         <Avatar avatar={member.avatar} />
         <span className="admin-directory-text">
           <strong>{member.name}</strong>
-          <span>
-            {member.modelId || '未选择模型'}
+          <span title={modelTitle || undefined}>
+            {model.compactLabel || '未选择模型'}
             {!member.enabled && ' · 已停用'}
           </span>
         </span>
@@ -183,11 +191,19 @@ export function Directory({ state, controller }: { state: State; controller: Adm
   const memberMatches = memberQuery.trim().toLocaleLowerCase();
   const providerMatches = providerQuery.trim().toLocaleLowerCase();
   const members =
-    state.catalog?.members.filter((member) =>
-      [member.name, member.description, member.modelId].some((value) =>
-        value.toLocaleLowerCase().includes(memberMatches),
-      ),
-    ) ?? [];
+    state.catalog?.members
+      .map((member) => ({
+        member,
+        model: modelIdentity(
+          providerOptions(state, member.providerId, member.modelId),
+          member.modelId,
+        ),
+      }))
+      .filter(({ member, model }) =>
+        [member.name, member.description, member.modelId, model.name].some((value) =>
+          value.toLocaleLowerCase().includes(memberMatches),
+        ),
+      ) ?? [];
   const providers =
     state.catalog?.providers.filter((provider) =>
       provider.name.toLocaleLowerCase().includes(providerMatches),
@@ -230,8 +246,14 @@ export function Directory({ state, controller }: { state: State; controller: Adm
       </div>
       <div className="admin-directory-list" hidden={!memberTab}>
         <ul aria-label="成员">
-          {members.map((member) => (
-            <MemberRow key={member.id} member={member} state={state} controller={controller} />
+          {members.map(({ member, model }) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              model={model}
+              state={state}
+              controller={controller}
+            />
           ))}
         </ul>
         {!members.length && (

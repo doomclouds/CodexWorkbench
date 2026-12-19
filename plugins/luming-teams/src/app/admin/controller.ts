@@ -367,6 +367,13 @@ export class AdminController {
     });
   }
 
+  editIdentity() {
+    const { editor, pending } = this.state;
+    if (editor?.kind === 'member' && !pending) {
+      this.update({ editor: { ...editor, editingIdentity: true }, notice: undefined });
+    }
+  }
+
   changeMember(draft: MemberDraft) {
     const editor = this.state.editor;
     if (editor?.kind === 'member') {

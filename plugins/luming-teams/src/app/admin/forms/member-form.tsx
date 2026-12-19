@@ -1,13 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import {
-  avatars,
-  type MemberDraft,
-  type ProviderConfiguration,
-} from '../../../contracts/configuration.ts';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import type { MemberDraft, ProviderConfiguration } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import {
-  Avatar,
   Button,
   Select,
   StatusText,
@@ -17,6 +12,8 @@ import {
   type SelectOption,
   type TextControlHandle,
 } from '../../ui/index.ts';
+import { effortChoices, inheritEffortLabel, modelChoices } from './model-labels.ts';
+import { ConnectionStatus } from './provider-form.tsx';
 
 export interface MemberFormProps {
   value: MemberDraft;
@@ -26,26 +23,24 @@ export interface MemberFormProps {
   onDiscover: (providerId: string, modelId?: string) => Promise<readonly ProviderOption[]>;
   disabled?: boolean;
   providerLocked?: boolean;
-  focusName?: boolean;
+  editingIdentity?: boolean;
+  nameRef: Ref<TextControlHandle>;
+  nameError?: string;
+  connection?: 'unknown' | 'ready' | 'failed';
+  onOpenProvider: (id: string) => void;
 }
 
-const avatarLabels: Readonly<Record<MemberDraft['avatar'], string>> = {
-  whale: '蓝鲸',
-  chick: '黄鸡',
-  owl: '猫头鹰',
-  fox: '狐狸',
-  frog: '青蛙',
-  rabbit: '兔子',
-  panda: '熊猫',
-  bear: '小熊',
-};
+function modelDescription(models: readonly SelectOption[], id: string, refreshed: boolean) {
+  if (!id) {
+    return undefined;
+  }
 
-function choicesFor(options: readonly ProviderOption[], id: string): SelectOption[] {
-  return (
-    options
-      .find((option) => option.id === id)
-      ?.choices.map((choice) => ({ id: choice.value, label: choice.name || choice.value })) ?? []
-  );
+  const model = models.find((item) => item.id === id);
+  if (!model && (refreshed || models.length)) {
+    return '提供方未列出已保存的模型，请核对。';
+  }
+
+  return model && model.label !== id ? '模型 ID：' + id : undefined;
 }
 
 function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
@@ -68,6 +63,7 @@ function ModelFields({
   const [refreshed, setRefreshed] = useState(false);
   const modelControl = useRef<FocusHandle>(null);
   const refreshButton = useRef<FocusHandle>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const focusModel = useRef(false);
   const active = useRef(true);
   useLayoutEffect(() => {
@@ -76,10 +72,13 @@ function ModelFields({
       active.current = false;
     };
   }, []);
-  const models = choicesFor(options, 'model');
-  const hasDiscoveredModels = refreshed || models.length > 0;
-  const missingModel =
-    value.modelId && hasDiscoveredModels && !models.some((model) => model.id === value.modelId);
+  const models = modelChoices(options, 'compact');
+
+  useLayoutEffect(() => {
+    if (error && (refreshButton.current?.isFocused() || modelControl.current?.isFocused())) {
+      feedback.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [error]);
 
   useLayoutEffect(() => {
     if (pending || !focusModel.current) {
@@ -97,11 +96,7 @@ function ModelFields({
   const explicitId = (choice: string) => 'choice:' + choice;
   const effort = value.reasoningEffort;
   const efforts = value.modelId
-    ? choicesFor(options, 'reasoning_effort').map((choice) => ({
-        ...choice,
-        id: explicitId(choice.id),
-        label: choice.label || '默认',
-      }))
+    ? effortChoices(options).map(({ id, label }) => ({ id: explicitId(id), label }))
     : [];
 
   const missingEffort = effort != null && !efforts.some((item) => item.id === explicitId(effort));
@@ -116,7 +111,7 @@ function ModelFields({
           return;
         }
 
-        const discoveredModels = choicesFor(discovered, 'model');
+        const discoveredModels = modelChoices(discovered, 'compact');
         setRefreshed(true);
         if (!modelId) {
           focusModel.current = discoveredModels.length > 0;
@@ -144,58 +139,56 @@ function ModelFields({
   }
 
   return (
-    <>
-      <div className="teams-admin-fields__pair">
-        <div className="teams-admin-fields__model">
-          <Select
-            ref={modelControl}
-            required
-            label="模型"
-            options={models}
-            value={value.modelId}
-            placeholder={modelPlaceholder(models.length > 0, refreshed)}
-            description={missingModel ? '提供方未列出已保存的模型，请核对。' : undefined}
-            disabled={disabled || !value.providerId || !models.length}
-            busy={pending && models.length > 0}
-            onValueChange={handleModelChange}
-          />
-          <Button
-            ref={refreshButton}
-            variant="ghost"
-            icon={<RefreshCw />}
-            iconOnly
-            label="刷新模型"
-            busy={pending}
-            retainFocusWhileBusy
-            disabled={disabled || !value.providerId}
-            onActivate={() => void refresh(value.modelId || undefined, true)}
-          />
-        </div>
+    <div className="teams-admin-fields__pair">
+      <div className="teams-admin-fields__model">
         <Select
-          label="推理强度"
-          description={
-            options.length && missingEffort && !pending
-              ? '当前模型尚未确认支持原推理强度，请核对后选择。'
-              : undefined
-          }
-          value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
-          unlistedLabel={effort || '默认'}
-          options={[{ id: inheritId, label: '沿用会话配置' }, ...efforts]}
-          disabled={disabled || pending || !value.modelId}
-          onValueChange={(id) =>
-            onChange({
-              ...value,
-              reasoningEffort: id === inheritId ? null : id.slice('choice:'.length),
-            })
-          }
+          ref={modelControl}
+          required
+          label="模型"
+          options={models}
+          value={value.modelId}
+          placeholder={modelPlaceholder(models.length > 0, refreshed)}
+          description={modelDescription(models, value.modelId, refreshed)}
+          disabled={disabled || !value.providerId || !models.length}
+          busy={pending && models.length > 0}
+          onValueChange={handleModelChange}
         />
+        <Button
+          ref={refreshButton}
+          variant="ghost"
+          icon={<RefreshCw />}
+          iconOnly
+          label="刷新模型"
+          busy={pending}
+          retainFocusWhileBusy
+          disabled={disabled || !value.providerId}
+          onActivate={() => void refresh(value.modelId || undefined, true)}
+        />
+        {error && (
+          <div ref={feedback} className="teams-admin-fields__message" role="alert">
+            <StatusText tone="danger">{error}</StatusText>
+          </div>
+        )}
       </div>
-      {error && (
-        <div className="teams-admin-fields__message" role="alert">
-          <StatusText tone="danger">{error}</StatusText>
-        </div>
-      )}
-    </>
+      <Select
+        label="推理强度"
+        description={
+          options.length && missingEffort && !pending
+            ? '当前模型尚未确认支持原推理强度，请核对后选择。'
+            : undefined
+        }
+        value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
+        unlistedLabel={effort || '默认'}
+        options={[{ id: inheritId, label: inheritEffortLabel }, ...efforts]}
+        disabled={disabled || pending || !value.modelId}
+        onValueChange={(id) =>
+          onChange({
+            ...value,
+            reasoningEffort: id === inheritId ? null : id.slice('choice:'.length),
+          })
+        }
+      />
+    </div>
   );
 }
 
@@ -207,36 +200,60 @@ export function MemberForm({
   onDiscover,
   disabled,
   providerLocked,
-  focusName,
+  editingIdentity,
+  nameRef,
+  nameError,
+  connection,
+  onOpenProvider,
 }: MemberFormProps) {
-  const name = useRef<TextControlHandle>(null);
-  useEffect(() => {
-    if (focusName) {
-      name.current?.focus();
-      name.current?.select();
-    }
-  }, [focusName]);
-
   const selectedProvider = providers.find((provider) => provider.id === value.providerId);
   const description =
     selectedProvider?.kind === 'acp' ? '读取模型和推理选项可能留下诊断会话。' : undefined;
 
   return (
-    <div className="teams-admin-fields">
-      <TextField
-        ref={name}
-        label="职位名称"
-        value={value.name}
-        onValueChange={(name) => onChange({ ...value, name })}
+    <div className="teams-admin-fields teams-admin-fields--member">
+      {editingIdentity && (
+        <>
+          <TextField
+            ref={nameRef}
+            error={nameError}
+            label="职位名称"
+            value={value.name}
+            onValueChange={(name) => onChange({ ...value, name })}
+            disabled={disabled}
+            required
+          />
+          <TextField
+            label="职责简介"
+            value={value.description ?? ''}
+            disabled={disabled}
+            onValueChange={(description) => onChange({ ...value, description })}
+          />
+        </>
+      )}
+      <TextArea
+        label="职责指令"
+        rows={4}
+        value={value.instructions}
+        onValueChange={(instructions) => onChange({ ...value, instructions })}
         disabled={disabled}
         required
       />
-      <TextField
-        label="职责简介"
-        value={value.description ?? ''}
-        disabled={disabled}
-        onValueChange={(description) => onChange({ ...value, description })}
-      />
+      <div className="teams-admin-fields__section-heading teams-admin-fields__execution">
+        <h3>执行配置</h3>
+        {selectedProvider && (
+          <div className="teams-admin-fields__provider-links">
+            <ConnectionStatus connection={connection} />
+            <Button
+              variant="ghost"
+              icon={<ArrowUpRight />}
+              label="查看提供方"
+              disabled={disabled}
+              onActivate={() => onOpenProvider(value.providerId)}
+            />
+          </div>
+        )}
+      </div>
       <div className="teams-admin-fields__pair">
         <Select
           required
@@ -261,32 +278,6 @@ export function MemberForm({
         onDiscover={onDiscover}
         disabled={disabled}
       />
-      <TextArea
-        label="职责指令"
-        rows={4}
-        value={value.instructions}
-        onValueChange={(instructions) => onChange({ ...value, instructions })}
-        disabled={disabled}
-        required
-      />
-      <section className="teams-admin-fields__avatars">
-        <h3>成员头像</h3>
-        <div className="teams-admin-fields__avatar-options" role="group" aria-label="成员头像">
-          {avatars.map((avatar) => (
-            <Button
-              key={avatar}
-              variant="ghost"
-              className="teams-admin-fields__avatar-button"
-              icon={<Avatar avatar={avatar} />}
-              label={avatarLabels[avatar]}
-              iconOnly
-              pressed={value.avatar === avatar}
-              disabled={disabled}
-              onActivate={() => onChange({ ...value, avatar })}
-            />
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

@@ -168,6 +168,92 @@ test('a save supersedes an older in-flight catalog and refreshes its committed r
   assert.equal(controller.getState().conflict, undefined);
 });
 
+test('keeping my changes rebases the complete model configuration and merges independent fields', async () => {
+  const original = member('甲');
+  const providerId = '00000000-0000-4000-8000-000000000101';
+  const mine = { modelId: 'model-large', reasoningEffort: 'max' };
+  const other = { providerId, modelId: 'model-large', reasoningEffort: null };
+  const scenarios = [
+    { local: mine, latest: other, expected: mine },
+    { local: { reasoningEffort: 'high' }, latest: other, expected: { reasoningEffort: 'high' } },
+    { local: { name: '新名称' }, latest: other, expected: other },
+    { local: mine, latest: {}, expected: mine },
+    { local: other, latest: other, expected: other },
+  ];
+
+  for (const { local, latest, expected } of scenarios) {
+    let current = catalog([original]);
+    const controller = new AdminController({ catalog: async () => current });
+    await controller.refresh();
+    controller.changeMember({
+      ...controller.getState().editor.draft,
+      ...local,
+      instructions: '我的职责',
+    });
+    const related = { bindings: 2, tasks: 3 };
+    const projects = [{ name: '项目甲', current: true }];
+    const newest = {
+      ...original,
+      ...latest,
+      description: '最新简介',
+      avatar: 'rabbit',
+      revision: 2,
+      references: related,
+      projects,
+    };
+    current = catalog([newest]);
+    await controller.refresh();
+    assert.equal(controller.getState().conflict.latest.base.revision, 2);
+    controller.compareConflict();
+    controller.resolveConflict(true);
+    const rebased = controller.getState().editor;
+    const fullCombination = { ...original, ...expected };
+    assert.equal(rebased.draft.providerId, fullCombination.providerId);
+    assert.equal(rebased.draft.modelId, fullCombination.modelId);
+    assert.equal(rebased.draft.reasoningEffort, fullCombination.reasoningEffort);
+    assert.equal(rebased.draft.name, local.name ?? original.name);
+    assert.equal(rebased.draft.instructions, '我的职责');
+    assert.equal(rebased.draft.description, '最新简介');
+    assert.equal(rebased.draft.avatar, 'rabbit');
+    assert.deepEqual(rebased.base, newest);
+    assert.equal(controller.getState().conflict, undefined);
+  }
+});
+
+test('adopting the latest configuration keeps its complete model configuration and discards local edits', async () => {
+  const original = member('甲');
+  let current = catalog([original]);
+  const controller = new AdminController({ catalog: async () => current });
+  await controller.refresh();
+  controller.changeMember({
+    ...controller.getState().editor.draft,
+    modelId: 'model-large',
+    reasoningEffort: 'max',
+    instructions: '我的职责',
+  });
+  const latest = {
+    ...original,
+    providerId: '00000000-0000-4000-8000-000000000101',
+    modelId: 'model-large',
+    reasoningEffort: null,
+    description: '最新简介',
+    revision: 2,
+  };
+  current = catalog([latest]);
+  await controller.refresh();
+  controller.compareConflict();
+  controller.resolveConflict(false);
+  const editor = controller.getState().editor;
+  assert.equal(editor.draft.providerId, latest.providerId);
+  assert.equal(editor.draft.modelId, latest.modelId);
+  assert.equal(editor.draft.reasoningEffort, latest.reasoningEffort);
+  assert.equal(editor.draft.description, latest.description);
+  assert.equal(editor.draft.instructions, original.instructions);
+  assert.deepEqual(editor.draft, editor.initial);
+  assert.deepEqual(editor.base, latest);
+  assert.equal(controller.getState().conflict, undefined);
+});
+
 function task(order, status = 'running') {
   return {
     id: String(order).padStart(4, '0'),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, type Ref } from 'react';
 import { CheckCircle2, ChevronRight, CircleAlert, Circle, RefreshCw } from 'lucide-react';
 import {
   hasInlineCredentials,
@@ -6,6 +6,7 @@ import {
   type ProviderDraft,
 } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
+import { modelChoices } from './model-labels.ts';
 import {
   Avatar,
   Button,
@@ -30,7 +31,8 @@ export interface ProviderFormProps {
   disabled?: boolean;
   launchLocked?: boolean;
   creating?: boolean;
-  focusName?: boolean;
+  nameRef: Ref<TextControlHandle>;
+  nameError?: string;
   onOpenMember?: (id: string) => void;
   diagnosticsDisabled?: boolean;
 }
@@ -80,7 +82,7 @@ function TimeoutField({
   );
 }
 
-function ConnectionStatus({ connection }: { connection: ProviderFormProps['connection'] }) {
+export function ConnectionStatus({ connection }: { connection: ProviderFormProps['connection'] }) {
   if (connection === 'ready') {
     return (
       <StatusText tone="success" className="teams-admin-fields__diagnostic-state">
@@ -221,11 +223,13 @@ function AvailableModels({
       )}
       {models?.length ? (
         <div className="teams-admin-fields__model-list">
-          {models.map((model) => (
-            <div className="teams-admin-fields__model-row" key={model.value}>
-              <span className="teams-admin-fields__model-name">{model.name || model.value}</span>
+          {modelChoices(options, 'full').map((model) => (
+            <div className="teams-admin-fields__model-row" key={model.id}>
+              <span className="teams-admin-fields__model-name" title={model.id}>
+                {model.label}
+              </span>
               <RelatedMembers
-                members={members.filter((member) => member.modelId === model.value)}
+                members={members.filter((member) => member.modelId === model.id)}
                 onOpenMember={onOpenMember}
               />
             </div>
@@ -276,7 +280,8 @@ export function ProviderForm({
   disabled,
   launchLocked,
   creating,
-  focusName,
+  nameRef,
+  nameError,
   onOpenMember,
   diagnosticsDisabled,
 }: ProviderFormProps) {
@@ -286,13 +291,6 @@ export function ProviderForm({
     draft: ProviderDraft;
     message: string;
   }>();
-  const name = useRef<TextControlHandle>(null);
-  useEffect(() => {
-    if (focusName) {
-      name.current?.focus();
-      name.current?.select();
-    }
-  }, [focusName]);
 
   const isDsh = value.kind === 'deepseek-harness';
   const controlsDisabled = disabled || creating || diagnosticsDisabled || pending !== undefined;
@@ -336,7 +334,8 @@ export function ProviderForm({
   return (
     <div className="teams-admin-fields teams-admin-fields--provider">
       <TextField
-        ref={name}
+        ref={nameRef}
+        error={nameError}
         required
         label="名称"
         value={value.name}

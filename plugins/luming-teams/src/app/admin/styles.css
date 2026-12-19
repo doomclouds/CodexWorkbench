@@ -279,6 +279,94 @@ body {
   margin-inline-start: auto;
 }
 
+.admin-pane-heading[data-member] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'avatar name actions'
+    'avatar bio actions'
+    'avatar edit actions';
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-4);
+}
+
+.admin-pane-heading[data-member] h2 {
+  grid-area: name;
+  max-width: none;
+}
+
+.admin-pane-heading[data-member] .admin-pane-actions {
+  grid-area: actions;
+  align-self: start;
+}
+
+.admin-role-summary {
+  grid-area: bio;
+  margin: 0;
+  color: var(--teams-ui-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-avatar-trigger,
+.admin-edit-identity {
+  padding-inline: var(--teams-ui-space-1);
+  font-size: var(--teams-ui-text-sm);
+  color: var(--teams-ui-link);
+}
+
+.admin-avatar-trigger {
+  grid-area: avatar;
+  align-self: stretch;
+  flex-direction: column;
+  justify-content: space-between;
+  max-height: calc(
+    var(--teams-ui-profile) + var(--teams-ui-toolbar-height) + var(--teams-ui-space-3)
+  );
+  gap: var(--teams-ui-space-1);
+  padding-block: var(--teams-ui-space-1) var(--teams-ui-space-2);
+}
+
+.admin-edit-identity {
+  grid-area: edit;
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--teams-ui-space-1));
+}
+
+.admin-avatar-options {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: repeat(8, max-content);
+  gap: var(--teams-ui-space-2);
+}
+
+.admin-avatar-options [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 var(--teams-ui-hairline) var(--teams-ui-control-border);
+  background: var(--teams-ui-selected);
+}
+
+@media (max-width: 520px) {
+  .admin-avatar-options {
+    grid-template-columns: repeat(4, max-content);
+  }
+}
+
+@container (max-width: 540px) {
+  .admin-pane-heading[data-member] {
+    grid-template-areas:
+      'avatar name name'
+      'avatar bio bio'
+      'edit edit actions';
+    column-gap: var(--teams-ui-space-2);
+  }
+
+  .admin-pane-heading[data-member] h2 {
+    align-self: end;
+  }
+
+  .admin-role-summary {
+    align-self: start;
+  }
+}
+
 .admin-editor-footer {
   display: flex;
   flex-wrap: wrap;
@@ -535,17 +623,13 @@ button.admin-project-target:hover {
   margin: 0;
 }
 
-.admin-conflict-banner,
-.admin-error {
+.admin-conflict-banner {
   margin-bottom: var(--teams-ui-space-4);
   padding: var(--teams-ui-space-3);
   border-radius: var(--teams-ui-radius-control);
   border: var(--teams-ui-hairline) solid var(--teams-ui-border);
   background: var(--teams-ui-soft);
   overflow-wrap: anywhere;
-}
-
-.admin-conflict-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -554,7 +638,21 @@ button.admin-project-target:hover {
 }
 
 .admin-error {
+  order: -1;
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-2);
   color: var(--teams-ui-danger);
+  font-size: var(--teams-ui-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.admin-error > span {
+  min-width: 0;
+  max-height: 25vh;
+  overflow: auto;
 }
 
 .admin-dialog-references {
@@ -707,6 +805,29 @@ button.admin-project-target:hover {
   .admin-pane-heading {
     padding-bottom: var(--teams-ui-space-2);
     margin-bottom: var(--teams-ui-space-2);
+  }
+
+  .admin-pane-heading[data-member] {
+    row-gap: 0;
+  }
+
+  .admin-pane-heading .admin-avatar-trigger {
+    padding-block: 0;
+    max-height: calc(var(--teams-ui-avatar) + var(--teams-ui-control-height));
+  }
+
+  .admin-pane-heading .admin-avatar-trigger img {
+    width: var(--teams-ui-avatar);
+    height: var(--teams-ui-avatar);
+  }
+
+  @container (min-width: 380px) {
+    .admin-pane-heading[data-member] {
+      grid-template-areas:
+        'avatar name actions'
+        'avatar bio actions'
+        'avatar edit actions';
+    }
   }
 
   .admin-editor-footer {

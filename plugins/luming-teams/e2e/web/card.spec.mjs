@@ -87,6 +87,69 @@ const stateExamples = [
   },
 ];
 
+const cardColors = {
+  light: {
+    muted: 'rgb(100, 99, 93)',
+    link: 'rgb(37, 70, 207)',
+    success: 'rgb(23, 112, 82)',
+    warning: 'rgb(137, 80, 11)',
+    danger: 'rgb(179, 42, 49)',
+    text: 'rgb(25, 24, 18)',
+  },
+  dark: {
+    muted: 'rgb(184, 184, 182)',
+    link: 'rgb(167, 182, 255)',
+    success: 'rgb(131, 220, 182)',
+    warning: 'rgb(255, 192, 117)',
+    danger: 'rgb(255, 151, 156)',
+    text: 'rgb(241, 241, 239)',
+  },
+};
+
+async function expectMilestoneHierarchy(frame, example, theme) {
+  const colors = cardColors[theme];
+  const statusTone = {
+    queued: 'muted',
+    running: 'link',
+    submitted: 'warning',
+    accepted: 'success',
+    rejected: 'danger',
+    failed: 'danger',
+    cancelled: 'muted',
+    interrupted: 'warning',
+  };
+  const stepTone = {
+    pending: 'muted',
+    queued: 'muted',
+    done: 'muted',
+    active: 'link',
+    awaiting: 'warning',
+    rejected: 'danger',
+    failed: 'danger',
+    cancelled: 'muted',
+    interrupted: 'warning',
+  };
+  const markers = frame.locator('.milestones li');
+  await expect(frame.locator('.status .teams-ui-status')).toHaveCSS(
+    'color',
+    colors[statusTone[example.status]],
+  );
+  await expect(frame.locator('.status .teams-ui-status')).toHaveCSS('font-weight', '600');
+  for (const [index, step] of example.steps.entries()) {
+    const marker = markers.nth(index).locator('.milestone');
+    await expect(marker).toHaveCSS('color', colors[stepTone[step]]);
+    if (step === 'done' || step === 'pending') {
+      await expect(marker.locator('svg')).toHaveCSS(
+        'fill',
+        step === 'done' ? colors.muted : 'none',
+      );
+      await expect(marker).toHaveCSS('font-weight', '400');
+    } else {
+      await expect(marker).toHaveCSS('font-weight', '600');
+    }
+  }
+}
+
 async function openCard(page, width, task = initialTask) {
   await page.setContent('<iframe title="任务卡片" style="border:0;display:block"></iframe>');
   await page.evaluate(
@@ -250,9 +313,23 @@ test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同�
       content: [{ type: 'text', text: 'internal example error' }],
     }),
   );
-  await expect(frame.getByText('连接暂不可用，显示上次确认的状态')).toBeVisible();
+  const connection = frame
+    .getByRole('status')
+    .filter({ hasText: '连接暂不可用，显示上次确认的状态' });
+  await expect(connection).toBeVisible();
+  await expect(connection).toHaveCSS('color', cardColors.light.warning);
+  await expect(frame.locator('.status')).toHaveText('执行中');
   await expect(frame.getByText('成员正在处理')).toBeVisible();
   await captureCard(frame, info, '明色-失联');
+  await page.evaluate(() => {
+    window.teamsCardTest.theme('dark');
+    document.querySelector('iframe').width = '270';
+  });
+  await expect(connection).toHaveCSS('color', cardColors.dark.warning);
+  await expect(frame.locator('.status')).toHaveText('执行中');
+  await expect(frame.getByText('成员正在处理')).toBeVisible();
+  await expect(frame.locator('.milestones')).toBeVisible();
+  await captureCard(frame, info, '暗色-窄窗-失联');
   await expectProgressRequest(page, 3, 5);
   await respond(page, {
     ...initialTask,
@@ -376,9 +453,13 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
   await expect(progress).toHaveCSS('color', 'rgb(192, 192, 192)');
   await captureCard(frame, info, '保留深色背景时的状态色');
-  await expect(card.locator('.milestone[data-tone="success"]')).toHaveCSS(
+  await expect(card.locator('.milestones [data-step="active"] .milestone')).toHaveCSS(
     'color',
-    'rgb(131, 220, 182)',
+    cardColors.dark.link,
+  );
+  await expect(card.locator('.milestones [data-step="done"] .milestone')).toHaveCSS(
+    'color',
+    'rgb(192, 192, 192)',
   );
 
   await page.evaluate(() =>
@@ -390,9 +471,13 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   await expect(progress).toHaveCSS('color', 'rgb(184, 184, 182)');
   await page.evaluate(() => window.teamsCardTest.theme('light', {}));
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(card.locator('.milestone[data-tone="success"]')).toHaveCSS(
+  await expect(card.locator('.milestones [data-step="active"] .milestone')).toHaveCSS(
     'color',
-    'rgb(23, 112, 82)',
+    cardColors.light.link,
+  );
+  await expect(card.locator('.milestones [data-step="done"] .milestone')).toHaveCSS(
+    'color',
+    cardColors.light.muted,
   );
 });
 
@@ -433,13 +518,25 @@ for (const example of stateExamples) {
     const observed = await markers.evaluateAll((nodes) => nodes.map((node) => node.dataset.step));
     expect(observed).toEqual(steps);
     await expect(frame.locator('.status')).toHaveText(label);
+    await expectMilestoneHierarchy(frame, example, 'light');
     if (!example.dispatched) {
       await expect(frame.locator('.model')).toHaveCount(0);
     }
     if (example.review) {
-      await expect(
-        frame.getByText(`${example.review.passed} / ${example.review.total} 项通过`),
-      ).toBeVisible();
+      const count = frame
+        .locator('.progress')
+        .getByText(`${example.review.passed} / ${example.review.total} 项通过`);
+      await expect(count).toBeVisible();
+      await expect(count).toHaveCSS(
+        'color',
+        example.status === 'rejected' ? cardColors.light.danger : cardColors.light.success,
+      );
+      await expect(count).toHaveCSS('white-space', 'nowrap');
+      if (example.status === 'rejected') {
+        const summary = frame.locator('.progress').getByText(example.review.summary);
+        await expect(summary).toBeVisible();
+        await expect(summary).toHaveCSS('color', cardColors.light.text);
+      }
       await frame.locator('summary').press('Enter');
       await expect(
         frame.locator('.detail-content').getByText(example.review.summary),
@@ -448,8 +545,10 @@ for (const example of stateExamples) {
     }
     await captureCard(frame, info, label);
     await page.evaluate(() => {
+      window.teamsCardTest.theme('dark');
       document.querySelector('iframe').width = '270';
     });
+    await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect
       .poll(() =>
         frame.locator('html').evaluate((element) => ({
@@ -458,6 +557,24 @@ for (const example of stateExamples) {
         })),
       )
       .toEqual({ width: 270, fits: true });
+    await expectMilestoneHierarchy(frame, example, 'dark');
+    if (example.status === 'rejected') {
+      const progress = frame.locator('.progress');
+      const count = progress.getByText(`${example.review.passed} / ${example.review.total} 项通过`);
+      const unmet = progress.getByText(example.review.summary);
+      await expect(count).toHaveCSS('color', cardColors.dark.danger);
+      await expect(unmet).toHaveCSS('color', cardColors.dark.text);
+      const progressBounds = await progress.boundingBox();
+      const detailsBounds = await frame.locator('summary').boundingBox();
+      expect(progressBounds.y + progressBounds.height).toBeLessThanOrEqual(detailsBounds.y + 1);
+      await expect(frame.locator('details')).not.toHaveAttribute('open', '');
+      await frame.locator('summary').press('Enter');
+      await expect(
+        frame.locator('.detail-content').getByText(example.review.summary),
+      ).toBeVisible();
+      await frame.locator('summary').press('Enter');
+    }
+    await captureCard(frame, info, `暗色-窄窗-${label}`);
   });
 }
 

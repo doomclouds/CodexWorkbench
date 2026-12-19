@@ -13,8 +13,7 @@
 }
 
 .teams-admin-fields .teams-ui-field,
-.teams-admin-fields__static-row,
-.teams-admin-fields__avatars {
+.teams-admin-fields__static-row {
   display: grid;
   grid-template-columns: var(--teams-admin-label-width) minmax(0, 1fr);
   align-items: start;
@@ -29,7 +28,9 @@
 }
 
 .teams-admin-fields .teams-ui-field__content {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .teams-admin-fields__locked-path .teams-ui-textarea {
@@ -50,22 +51,33 @@
   align-items: start;
 }
 
-.teams-admin-fields__avatars {
-  align-items: center;
-  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
-  padding-top: var(--teams-ui-space-4);
+.teams-admin-fields__model .teams-admin-fields__message {
+  grid-column: 1 / -1;
 }
 
-.teams-admin-fields__avatar-options {
-  display: grid;
-  grid-template-columns: repeat(8, max-content);
+.teams-admin-fields__execution {
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  padding-top: var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__execution h3 {
+  font-size: var(--teams-ui-text-section);
+}
+
+.teams-admin-fields__execution .teams-ui-button {
+  color: var(--teams-ui-link);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.teams-admin-fields__provider-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--teams-ui-space-2);
 }
 
-@container (max-width: 520px) {
-  .teams-admin-fields__avatar-options {
-    grid-template-columns: repeat(4, max-content);
-  }
+.teams-admin-fields__provider-links .teams-ui-button {
+  padding-inline: var(--teams-ui-space-1);
 }
 
 .teams-admin-fields__related {
@@ -73,15 +85,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--teams-ui-space-2);
-}
-
-.teams-admin-fields__avatar-button[aria-pressed='true'] {
-  outline: var(--teams-ui-hairline) solid var(--teams-ui-control-border);
-  background: var(--teams-ui-selected);
-}
-
-.teams-admin-fields__avatar-button[aria-pressed='true']:focus-visible {
-  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
 }
 
 .teams-admin-fields__static-row {
@@ -213,7 +216,6 @@
 
 @container (max-width: 400px) {
   .teams-admin-fields .teams-ui-field,
-  .teams-admin-fields__avatars,
   .teams-admin-fields__static-row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--teams-ui-space-2);
@@ -228,7 +230,17 @@
   }
 
   .teams-admin-fields__model > .teams-ui-button {
-    align-self: end;
+    margin-top: calc(1.5 * var(--teams-ui-text-md) + var(--teams-ui-space-2));
+  }
+}
+
+@media (max-height: 420px) {
+  .teams-admin-fields--member > .teams-ui-field:has(textarea) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .teams-admin-fields--member .teams-ui-textarea {
+    height: calc(var(--teams-ui-control-height) + var(--teams-ui-space-6));
   }
 }
 

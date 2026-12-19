@@ -64,6 +64,7 @@ body {
   align-items: center;
   flex-shrink: 0;
   font-size: var(--teams-ui-text-sm);
+  font-weight: var(--teams-ui-text-section-weight);
   white-space: nowrap;
 }
 
@@ -156,6 +157,19 @@ body {
   font-size: var(--teams-ui-text-sm);
 }
 
+.milestones li:is([data-step='done'], [data-step='pending']) svg {
+  width: var(--teams-ui-space-3);
+  height: var(--teams-ui-space-3);
+}
+
+.milestones li[data-step='done'] svg {
+  fill: currentColor;
+}
+
+.milestones li:not([data-step='done'], [data-step='pending']) .milestone {
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
 .connection-error {
   color: var(--card-warning);
   margin: 0 0 var(--teams-ui-space-2);
@@ -228,6 +242,22 @@ body {
   font-weight: var(--teams-ui-text-section-weight);
 }
 
+.review-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-2);
+}
+
+.review-count {
+  white-space: nowrap;
+}
+
+.review-summary {
+  color: var(--card-text);
+  min-width: 0;
+}
+
 .details::details-content {
   grid-column: 1 / -1;
   grid-row: 2;
@@ -293,6 +323,19 @@ body {
 
   .milestone {
     font-size: var(--teams-ui-text-xs);
+  }
+
+  .card-feedback:has(.review-summary) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-feedback:has(.review-summary) .details {
+    grid-row: 2 / span 2;
+  }
+
+  .card-feedback:has(.review-summary) .details > summary {
+    grid-column: 1;
+    justify-self: end;
   }
 }
 

@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { ArrowLeft, Network, UsersRound } from 'lucide-react';
-import { Avatar, Button, Checkbox, StatusText, Tabs } from '../ui/index.ts';
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { ArrowLeft, Network, Pencil, UsersRound } from 'lucide-react';
+import { Button, Checkbox, StatusText, Tabs, type TextControlHandle } from '../ui/index.ts';
+import { AvatarPicker } from './avatar-picker.tsx';
 import { type AdminController, providerDiagnostic, providerOptions } from './controller.ts';
 import { AdminDialogs } from './dialogs.tsx';
 import { Directory, EditorMenu, Projects, ProviderIcon } from './directory.tsx';
 import {
   dirty,
   validEditor,
+  type Editor,
   type MemberEditor,
   type ProviderEditor,
   type Section,
@@ -16,6 +18,10 @@ import { HistoryPanel } from './history.tsx';
 import './styles.css';
 
 type State = ReturnType<AdminController['getState']>;
+interface NameFieldProps {
+  nameRef: RefObject<TextControlHandle | null>;
+  nameError?: string;
+}
 
 const sections = [
   { id: 'members', label: '成员', icon: <UsersRound /> },
@@ -26,12 +32,15 @@ function MemberFields({
   editor,
   state,
   controller,
-}: {
+  nameRef,
+  nameError,
+}: NameFieldProps & {
   editor: MemberEditor;
   state: State;
   controller: AdminController;
 }) {
   const references = editor.base?.references;
+  const provider = state.catalog?.providers.find((item) => item.id === editor.draft.providerId);
   return (
     <>
       <MemberForm
@@ -41,7 +50,11 @@ function MemberFields({
         providers={state.catalog?.providers ?? []}
         options={providerOptions(state, editor.draft.providerId, editor.draft.modelId)}
         onDiscover={(providerId, modelId) => controller.discover(providerId, modelId)}
-        focusName={editor.focusName}
+        nameRef={nameRef}
+        nameError={nameError}
+        editingIdentity={editor.editingIdentity}
+        connection={provider && providerDiagnostic(state, provider)?.connection}
+        onOpenProvider={(id) => controller.select('providers', id)}
         providerLocked={Boolean(references?.bindings || references?.tasks)}
         disabled={state.pending}
       />
@@ -54,7 +67,9 @@ function ProviderFields({
   editor,
   state,
   controller,
-}: {
+  nameRef,
+  nameError,
+}: NameFieldProps & {
   editor: ProviderEditor;
   state: State;
   controller: AdminController;
@@ -85,7 +100,8 @@ function ProviderFields({
         }
       }}
       onOpenMember={(id) => controller.select('members', id)}
-      focusName={editor.focusName}
+      nameRef={nameRef}
+      nameError={nameError}
       creating={!provider}
       launchLocked={provider?.kind === 'acp' && Boolean(references?.bindings || references?.tasks)}
       disabled={state.pending}
@@ -117,12 +133,117 @@ function FirstDelegationHint({ state }: { state: State }) {
   );
 }
 
-function EditorPanel({ state, controller }: { state: State; controller: AdminController }) {
+interface PanelProps {
+  state: State;
+  controller: AdminController;
+}
+
+interface HeadingProps extends PanelProps {
+  editor: Editor;
+  headingTarget: RefObject<HTMLHeadingElement | null>;
+}
+
+function EditorHeading({ editor, state, controller, headingTarget }: HeadingProps) {
+  const member = editor.kind === 'member';
+  const viewingProfile = member && !editor.editingIdentity;
+  const heading = editor.base?.name ?? (member ? '新建成员' : '添加提供方');
+  const handleEnabled = (enabled: boolean) => {
+    if (editor.kind === 'member') {
+      controller.changeMember({ ...editor.draft, enabled });
+    } else {
+      controller.changeProvider({ ...editor.draft, enabled });
+    }
+  };
+
+  return (
+    <header className="admin-pane-heading" data-member={member || undefined}>
+      {member ? (
+        <AvatarPicker
+          key={editor.key}
+          value={editor.draft.avatar}
+          disabled={state.pending}
+          onChange={(avatar) => controller.changeMember({ ...editor.draft, avatar })}
+        />
+      ) : (
+        <ProviderIcon provider={editor.draft} profile />
+      )}
+      <h2 ref={headingTarget} tabIndex={-1}>
+        {member && editor.base && editor.editingIdentity ? '编辑职位与简介' : heading}
+      </h2>
+      {viewingProfile && editor.draft.description && (
+        <p className="admin-role-summary">{editor.draft.description}</p>
+      )}
+      {viewingProfile && (
+        <Button
+          variant="ghost"
+          className="admin-edit-identity"
+          label="编辑职位与简介"
+          icon={<Pencil />}
+          disabled={state.pending}
+          onActivate={() => controller.editIdentity()}
+        />
+      )}
+      <div className="admin-pane-actions">
+        <Checkbox
+          label="已启用"
+          checked={editor.draft.enabled}
+          onCheckedChange={handleEnabled}
+          disabled={state.pending}
+        />
+        <EditorMenu state={state} controller={controller} />
+      </div>
+    </header>
+  );
+}
+
+function duplicateNameError({ editor, error, catalog }: State) {
+  if (!error || !editor) {
+    return undefined;
+  }
+
+  const records = editor.kind === 'member' ? catalog?.members : catalog?.providers;
+  const duplicate = records?.some(
+    (record) => record.id !== editor.base?.id && record.name === editor.draft.name.trim(),
+  );
+
+  return duplicate ? error : undefined;
+}
+
+function PanelError({ state, nameRef, nameError }: NameFieldProps & { state: State }) {
+  const { error, editor } = state;
+  if (!error || !editor) {
+    return null;
+  }
+
+  return (
+    <div className="admin-error">
+      <span role={nameError ? undefined : 'alert'}>{error}</span>
+      {nameError && (
+        <Button
+          label={editor.kind === 'member' ? '定位职位名称' : '定位名称'}
+          onActivate={() => {
+            nameRef.current?.focus();
+            nameRef.current?.select();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function EditorPanel({ state, controller }: PanelProps) {
   const editor = state.editor;
   const headingTarget = useRef<HTMLHeadingElement>(null);
+  const nameRef = useRef<TextControlHandle>(null);
   const saveFeedback = useRef<HTMLDivElement>(null);
   const previousPane = useRef(state.showPane);
-  const focusName = Boolean(editor?.focusName);
+  const focusName = editor?.kind === 'member' ? editor.editingIdentity : editor?.focusName;
+  useLayoutEffect(() => {
+    if (focusName) {
+      nameRef.current?.focus();
+      nameRef.current?.select();
+    }
+  }, [focusName, editor?.key]);
   useLayoutEffect(() => {
     const enteringPane = state.showPane && !previousPane.current;
     const feedbackFocused =
@@ -138,19 +259,9 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
     return <EmptyPane state={state} controller={controller} />;
   }
 
-  const member = editor.kind === 'member';
-  const label = member ? '新建成员' : '添加提供方';
-  const heading = editor.base?.name ?? label;
   const changed = dirty(editor);
   const disabled = state.pending || !changed || !validEditor(editor) || Boolean(state.conflict);
-
-  const handleEnabled = (enabled: boolean) => {
-    if (editor.kind === 'member') {
-      controller.changeMember({ ...editor.draft, enabled });
-    } else {
-      controller.changeProvider({ ...editor.draft, enabled });
-    }
-  };
+  const nameField = { nameRef, nameError: duplicateNameError(state) };
 
   return (
     <section className="admin-editor">
@@ -162,40 +273,22 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
           className="admin-back admin-back-directory"
           onActivate={() => controller.backToDirectory()}
         />
-        <header className="admin-pane-heading">
-          {member ? (
-            <Avatar avatar={editor.draft.avatar} size="profile" />
-          ) : (
-            <ProviderIcon provider={editor.draft} profile />
-          )}
-          <h2 ref={headingTarget} tabIndex={-1}>
-            {heading}
-          </h2>
-          <div className="admin-pane-actions">
-            <Checkbox
-              label="已启用"
-              checked={editor.draft.enabled}
-              onCheckedChange={handleEnabled}
-              disabled={state.pending}
-            />
-            <EditorMenu state={state} controller={controller} />
-          </div>
-        </header>
+        <EditorHeading
+          editor={editor}
+          state={state}
+          controller={controller}
+          headingTarget={headingTarget}
+        />
         {state.conflict && (
           <div className="admin-conflict-banner" role="alert">
             <StatusText tone="warning">配置已在其他对话中更新</StatusText>
             <Button label="核对更改" onActivate={() => controller.compareConflict()} />
           </div>
         )}
-        {state.error && (
-          <div className="admin-error" role="alert">
-            {state.error}
-          </div>
-        )}
         {editor.kind === 'member' ? (
-          <MemberFields editor={editor} state={state} controller={controller} />
+          <MemberFields editor={editor} state={state} controller={controller} {...nameField} />
         ) : (
-          <ProviderFields editor={editor} state={state} controller={controller} />
+          <ProviderFields editor={editor} state={state} controller={controller} {...nameField} />
         )}
       </div>
       <footer hidden={Boolean(state.history)} className="admin-editor-footer">
@@ -205,9 +298,10 @@ function EditorPanel({ state, controller }: { state: State; controller: AdminCon
           {state.notice && <StatusText tone="success">{state.notice}</StatusText>}
           {changed && !state.notice && <StatusText>未保存的更改</StatusText>}
         </div>
+        <PanelError state={state} {...nameField} />
         <Button
           label="取消"
-          disabled={state.pending || (!changed && Boolean(editor.base))}
+          disabled={state.pending || (!changed && !focusName)}
           onActivate={() => controller.cancelEditor()}
         />
         <Button

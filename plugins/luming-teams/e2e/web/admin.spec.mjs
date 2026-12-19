@@ -54,8 +54,20 @@ async function providerByName(admin, name) {
 }
 
 async function openMember(frame, name) {
-  await frame.getByText(name, { exact: true }).first().click();
-  await expect(field(frame, '职位名称')).toHaveValue(name);
+  await frame.locator('.admin-directory-target').getByText(name, { exact: true }).click();
+  await expect(frame.getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
+async function changeAvatar(frame, name) {
+  const trigger = button(frame, '更换头像');
+  await trigger.click();
+  const option = button(frame.getByRole('dialog'), name);
+  const icon = await option.locator('img').getAttribute('src');
+  await option.click();
+  await expect(frame.getByRole('dialog')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger.locator('img')).toHaveAttribute('src', icon);
+  return icon;
 }
 
 async function fillMember(frame, name) {
@@ -75,6 +87,44 @@ async function confirmDelete(frame, action) {
   await expect(dialog).toBeVisible();
   await button(dialog, action).click();
 }
+
+test('成员档案聚合身份和简介，职责先于执行配置，取消还原，头像可用键盘选择', async ({
+  page,
+  admin,
+}, info) => {
+  const original = admin.configuration.members.create(
+    memberInput('架构师', { description: '梳理系统边界', avatar: 'owl' }),
+  );
+  await page.setViewportSize({ width: 1220, height: 820 });
+  const host = await admin.open(page);
+  const { frame } = host;
+  const profile = frame.locator('.admin-pane-heading');
+  await expect(profile.getByText(original.description, { exact: true })).toBeVisible();
+  await expect(field(frame, '职位名称')).toHaveCount(0);
+  await expect(frame.getByRole('group', { name: '成员头像' })).toHaveCount(0);
+  const instructions = field(frame, '职责指令');
+  const config = frame.getByRole('heading', { name: '执行配置' });
+  await expect(config).toBeVisible();
+  const textBox = await instructions.boundingBox();
+  expect((await config.boundingBox()).y).toBeGreaterThanOrEqual(textBox.y + textBox.height);
+  await capture(host, info, '成员档案-身份职责与执行配置');
+  const change = button(profile, '更换头像');
+  await change.press('Enter');
+  await expect(button(frame.getByRole('dialog'), '猫头鹰')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(change).toBeFocused();
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await button(profile, '编辑职位与简介').press('Enter');
+  await expect(field(frame, '职位名称')).toBeFocused();
+  await field(frame, '职位名称').fill('架构复核员');
+  await field(frame, '职责简介').fill('新的介绍');
+  await changeAvatar(frame, '蓝鲸');
+  await capture(host, info, '成员档案-原位编辑');
+  await button(frame, '取消').click();
+  await expect(profile.getByRole('heading', { name: original.name })).toBeVisible();
+  await expect(profile.getByText(original.description)).toBeVisible();
+  expect(admin.configuration.members.get(original.id)).toEqual(original);
+});
 
 test('已保存的模型只展示当前值，按需刷新后明暗主题下均能选择', async ({ page, admin }, info) => {
   const member = admin.configuration.members.create(
@@ -156,6 +206,8 @@ test('八个头像在窄窗分两行，切换主题保留选择，重新打开�
   await openMember(frame, member.name);
   await expect(frame.locator('.admin-brand')).toHaveCSS('font-size', '22px');
   const group = frame.getByRole('group', { name: '成员头像' });
+  const trigger = button(frame, '更换头像');
+  await trigger.click();
   const choices = group.getByRole('button');
   await expect(choices).toHaveCount(8);
   const images = await group
@@ -170,11 +222,13 @@ test('八个头像在窄窗分两行，切换主题保留选择，重新打开�
   expect(rows[7]).toBe(rows[4]);
   for (const name of ['青蛙', '兔子', '熊猫', '小熊']) {
     const choice = button(group, name);
+    const icon = await choice.locator('img').getAttribute('src');
     await choice.click();
+    await expect(trigger).toBeFocused();
+    await expect(trigger.locator('img')).toHaveAttribute('src', icon);
+    await trigger.click();
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
     await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);
-    const icon = await choice.locator('img').getAttribute('src');
-    await expect(frame.locator('.admin-pane-heading img')).toHaveAttribute('src', icon);
   }
   await group.scrollIntoViewIfNeeded();
   await assertFits(host);
@@ -183,10 +237,12 @@ test('八个头像在窄窗分两行，切换主题保留选择，重新打开�
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(button(group, '小熊')).toHaveAttribute('aria-pressed', 'true');
   await capture(host, info, '窄窗-暗色八个头像');
+  await page.keyboard.press('Escape');
   await button(frame, '保存更改').click();
   await expect.poll(() => admin.configuration.members.get(member.id).avatar).toBe('bear');
   const reopened = await admin.open(await admin.newPage(), { threadId: 'check-avatar' });
   await openMember(reopened.frame, member.name);
+  await button(reopened.frame, '更换头像').click();
   await expect(button(reopened.frame, '小熊')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -205,13 +261,13 @@ test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排
   await expect(frame.getByText(/@team/u)).toHaveCount(0);
   await button(frame, '刷新模型').click();
   await select(frame, '模型', 'Small');
-  await button(frame, '蓝鲸').click();
+  await changeAvatar(frame, '蓝鲸');
   await capture(host, info, '02-新增成员与动态模型选择');
   await button(frame, '保存更改').click();
   const created = await memberByName(admin, '交互检查官');
   expect(created.modelId).toBe('model-small');
   expect(created.instructions).toBe('遵守施工约定，提交具体证据。');
-  await expect(field(frame, '职位名称')).toHaveValue(created.name);
+  await expect(frame.getByRole('heading', { name: created.name, exact: true })).toBeVisible();
   await expect(frame.getByText(/@team.*鹿鸣团队.*Tab.*职位.*发送任务/u)).toBeInViewport();
   expect(admin.configuration.members.bindings(created.id)).toHaveLength(0);
   await capture(host, info, '03-成员保存');
@@ -222,15 +278,17 @@ test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排
   await expect(reopened.frame.getByText(/@team/u)).toHaveCount(0);
   await expect(reopened.frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
   await expect(field(reopened.frame, '职责指令')).toHaveValue(created.instructions);
+  await button(reopened.frame, '编辑职位与简介').click();
   await field(reopened.frame, '职责简介').fill('检查焦点与窄窗');
   await button(reopened.frame, '保存更改').click();
   await expect
     .poll(() => admin.configuration.members.get(created.id).description)
     .toBe('检查焦点与窄窗');
   await expect(reopened.frame.getByText(/@team/u)).toHaveCount(0);
+  await button(reopened.frame, '编辑职位与简介').click();
   await field(reopened.frame, '职责简介').fill('不保存的修改');
   await button(reopened.frame, '取消').click();
-  await expect(field(reopened.frame, '职责简介')).toHaveValue('检查焦点与窄窗');
+  await expect(reopened.frame.locator('.admin-pane-heading')).toContainText('检查焦点与窄窗');
 
   await openMore(reopened.frame, '成员更多操作', '复制成员');
   await field(reopened.frame, '职位名称').fill('交互检查官副本');
@@ -283,8 +341,7 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   const { frame } = panel;
   await button(frame, '添加成员').last().click();
   await fillMember(frame, '界面审查官');
-  await button(frame, '熊猫').click();
-  const icon = await button(frame, '熊猫').locator('img').getAttribute('src');
+  const icon = await changeAvatar(frame, '熊猫');
   await button(frame, '刷新模型').click();
   await select(frame, '模型', 'Small');
   await button(frame, '保存更改').click();
@@ -386,10 +443,11 @@ test('用户编辑与 Astra 同时写入时，保留草稿并提示核对新版�
     frame.getByRole('dialog').getByText('尚未保存的职责修改', { exact: true }),
   ).toBeVisible();
   await button(frame, '采用最新配置').click();
-  await expect(field(frame, '职责简介')).toHaveValue('Astra 负责核对已确认值');
+  await expect(frame.locator('.admin-pane-heading')).toContainText('Astra 负责核对已确认值');
   await expect(field(frame, '职责指令')).toHaveValue(member.instructions);
   expect(admin.configuration.members.get(member.id).instructions).toBe(member.instructions);
   await capture(host, info, '07-核对并采用Astra的配置');
+  await button(frame, '编辑职位与简介').click();
   await field(frame, '职责简介').fill('用户确认的职责简介');
   await connection.invoke(
     'team_member_update',
@@ -421,6 +479,7 @@ test('放弃草稿前目标行消失不会误移其他成员', async ({ page, ad
   const host = await admin.open(page);
   const { frame } = host;
   const draft = field(frame, '职责简介');
+  await button(frame, '编辑职位与简介').click();
   await draft.fill('尚未保存的简介');
   await openMore(frame, target.name + '更多操作', '下移');
   const discard = button(frame.getByRole('dialog'), '放弃更改');
@@ -461,7 +520,7 @@ test('删除确认期间另一条对话修改成员，旧确认不能删除新�
     '成员未删除。目标配置已变更，请核对最新信息后重新确认删除。',
   );
   await expect(dialog).toBeHidden();
-  await expect(field(frame, '职位名称')).toHaveValue(nextName);
+  await expect(frame.getByRole('heading', { name: nextName, exact: true })).toBeVisible();
   await expect(button(frame, '保存更改')).toBeDisabled();
   await capture(host, info, '18-拒绝删除新版本');
   const preserved = admin.configuration.members.get(member.id);
@@ -740,7 +799,7 @@ test('当前项目会话的任务历史与验收详情，并保护已使用成�
   await capture(host, info, '13b-验收详情与逐项依据');
   await button(frame, '任务历史').click();
   await button(frame, member.name).click();
-  await expect(field(frame, '职位名称')).toHaveValue(member.name);
+  await expect(frame.getByRole('heading', { name: member.name, exact: true })).toBeVisible();
   await openMore(frame, '成员更多操作', '删除成员');
   await expect(frame.getByRole('dialog')).toBeVisible();
   await button(frame.getByRole('dialog'), '确定').click();
@@ -773,6 +832,7 @@ test('保留焦点和编辑草稿，同步宿主主题并适应窄窗和短窗',
   await expect(frame.getByRole('menuitem', { name: '复制成员' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(frame.getByRole('menu')).toHaveCount(0);
+  await button(frame, '编辑职位与简介').click();
   await field(frame, '职责简介').fill('保留未保存的输入');
   await providerTab(frame).click();
   await expect(frame.getByRole('dialog')).toBeVisible();
@@ -803,7 +863,11 @@ test('保留焦点和编辑草稿，同步宿主主题并适应窄窗和短窗',
   await page.evaluate(() => window.teamsHost.theme('light'));
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
   await assertFits(host);
+  await expect(field(frame, '职责简介')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(field(frame, '职责指令')).toBeFocused();
   await field(frame, '职责指令').fill('短窗中仍可滚动并编辑职责指令');
+  await expect(field(frame, '职责指令')).toBeInViewport({ ratio: 1 });
   await expect(field(frame, '职责指令')).toBeFocused();
   await capture(host, info, '17-短窗可编辑');
   await button(frame, '保存更改').click();

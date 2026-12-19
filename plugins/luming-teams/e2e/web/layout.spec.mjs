@@ -15,7 +15,7 @@ function button(frame, name) {
 
 async function openMember(frame, name) {
   await frame.locator('.admin-directory-target').filter({ hasText: name }).click();
-  await expect(field(frame, '职位名称')).toHaveValue(name);
+  await expect(frame.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
 async function setTheme(host, theme) {
@@ -116,7 +116,8 @@ test('长职位名跨越 690/691px 断点时保持可读，字段和草稿可用
     const host = await admin.open(page);
     const { frame } = host;
     await openMember(frame, longName);
-    await field(frame, '职责简介').fill('跨断点保留的草稿');
+    await field(frame, '职责指令').fill('跨断点保留的草稿');
+    await field(frame, '职责指令').press('Control+Home');
     const tabs = frame.getByRole('tablist', { name: '团队管理' });
     const back = button(frame, '返回目录');
     const directory = frame.locator('.admin-directory');
@@ -141,8 +142,8 @@ test('长职位名跨越 690/691px 断点时保持可读，字段和草稿可用
             await expect(back).toBeHidden();
             await expectReadableDirectory(tabs, directory);
           }
-          await expect(field(frame, '职位名称')).toHaveValue(longName);
-          await expect(field(frame, '职责简介')).toHaveValue('跨断点保留的草稿');
+          await expect(frame.getByRole('heading', { name: longName, exact: true })).toBeVisible();
+          await expect(field(frame, '职责指令')).toHaveValue('跨断点保留的草稿');
           const layout = await measure(host, info, `${theme}-${width}x700${suffix}`);
           expectReadableHeading(layout);
           expectFieldInView(layout);
@@ -158,8 +159,11 @@ test('长职位名跨越 690/691px 断点时保持可读，字段和草稿可用
     }
     const avatars = frame.getByRole('group', { name: '成员头像' });
     await page.setViewportSize({ width: 320, height: 700 });
+    await button(frame, '更换头像').click();
     await button(avatars, '小熊').click();
+    await button(frame, '更换头像').click();
     await expect(button(avatars, '小熊')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
     await expect(button(frame, '保存更改')).toBeEnabled();
     await capture(host, info, '320-头像和可用的保存操作');
     await button(frame, '保存更改').click();
@@ -183,14 +187,22 @@ test('420×345 短窗首字段完整可见，长名称和表单末端可访问',
       const short = await measure(host, info, `${theme}-420x345-短名称`);
       expectReadableHeading(short);
       expectFieldInView(short);
+      await expect(button(frame, '编辑职位与简介')).toBeInViewport({ ratio: 1 });
       const name = field(frame, '职位名称');
-      await name.focus();
+      await button(frame, '编辑职位与简介').click();
       await expect(name).toBeFocused();
+      expectFieldInView(await measure(host, info, `${theme}-420x345-编辑短名称`));
+      await page.keyboard.press('Tab');
+      await expect(field(frame, '职责简介')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(field(frame, '职责指令')).toBeFocused();
+      await expect(field(frame, '职责指令')).toBeInViewport({ ratio: 1 });
+      await capture(host, info, `${theme}-420x345-连续键盘到达职责`);
       await button(frame, '返回目录').click();
       await openMember(frame, longName);
       const long = await measure(host, info, `${theme}-420x345-长名称`);
       expectReadableHeading(long);
-      await name.focus();
+      await button(frame, '编辑职位与简介').click();
       await expect(name).toBeFocused();
       const focused = await measure(host, info, `${theme}-420x345-名称焦点`);
       expectFieldInView(focused);
@@ -206,8 +218,11 @@ test('420×345 短窗首字段完整可见，长名称和表单末端可访问',
     const scroll = await frame.locator('.admin-pane-scroll').boundingBox();
     expect(bottom.y).toBeGreaterThanOrEqual(scroll.y - 1);
     expect(bottom.y + bottom.height).toBeLessThanOrEqual(scroll.y + scroll.height + 1);
-    await button(frame, '小熊').click();
-    await expect(button(frame, '小熊')).toHaveAttribute('aria-pressed', 'true');
+    await button(frame, '更换头像').click();
+    const bear = button(frame.getByRole('dialog'), '小熊');
+    const src = await bear.locator('img').getAttribute('src');
+    await bear.click();
+    await expect(button(frame, '更换头像').locator('img')).toHaveAttribute('src', src);
     await capture(host, info, '420x345-头像和可用的保存操作');
     await button(frame, '保存更改').click();
     await expect

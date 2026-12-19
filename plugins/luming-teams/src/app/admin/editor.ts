@@ -15,7 +15,7 @@ export interface MemberEditor {
   initial: MemberDraft;
   draft: MemberDraft;
   key: number;
-  focusName?: boolean;
+  editingIdentity?: boolean;
 }
 
 export interface ProviderEditor {
@@ -28,6 +28,19 @@ export interface ProviderEditor {
 }
 
 export type Editor = MemberEditor | ProviderEditor;
+
+export type MemberModelConfiguration = Pick<
+  MemberDraft,
+  'providerId' | 'modelId' | 'reasoningEffort'
+>;
+
+function memberModelConfiguration({
+  providerId,
+  modelId,
+  reasoningEffort,
+}: MemberDraft): MemberModelConfiguration {
+  return { providerId, modelId, reasoningEffort };
+}
 
 export function equalValue(left: unknown, right: unknown) {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -102,7 +115,7 @@ export function newMember(catalog: Catalog, key: number, from?: MemberDraft): Me
   initial.name = '';
   initial.sortOrder = sortOrder;
 
-  return { kind: 'member', draft: initial, initial, key, focusName: true };
+  return { kind: 'member', draft: initial, initial, key, editingIdentity: true };
 }
 
 export function newProvider(key: number): ProviderEditor {
@@ -141,7 +154,17 @@ function rebaseFields<T extends object>(initial: T, local: T, latest: T): T {
 export function rebaseEditor(editor: Editor, latest: Editor): Editor {
   if (editor.kind === 'member' && latest.kind === 'member') {
     const draft = rebaseFields(editor.initial, editor.draft, latest.draft);
-    return { ...latest, draft };
+    const initial = memberModelConfiguration(editor.initial);
+    const local = memberModelConfiguration(editor.draft);
+    const configuration = equalValue(initial, local)
+      ? memberModelConfiguration(latest.draft)
+      : local;
+
+    return {
+      ...latest,
+      editingIdentity: editor.editingIdentity,
+      draft: { ...draft, ...configuration },
+    };
   }
   if (editor.kind === 'provider' && latest.kind === 'provider') {
     const draft = rebaseFields(editor.initial, editor.draft, latest.draft);
@@ -163,9 +186,6 @@ const labels: Record<string, string> = {
   avatar: '头像',
   enabled: '启用',
   sortOrder: '排序',
-  providerId: '提供方',
-  modelId: '模型',
-  reasoningEffort: '推理强度',
   instructions: '职责指令',
   kind: '类型',
   settings: '启动设置',
@@ -188,11 +208,29 @@ function readable(value: unknown): string {
   return value == null ? '（空）' : JSON.stringify(value, null, 2);
 }
 
-export function differences(editor: Editor, latest: Editor): ChangeRow[] {
-  const local = Object.entries(editor.draft);
+export function differences(
+  editor: Editor,
+  latest: Editor,
+  describeModel: (configuration: MemberModelConfiguration) => string,
+): ChangeRow[] {
   const rows: ChangeRow[] = [];
+  const localModel = editor.kind === 'member' ? memberModelConfiguration(editor.draft) : undefined;
+  if (localModel && latest.kind === 'member') {
+    const latestModel = memberModelConfiguration(latest.draft);
+    if (!equalValue(localModel, latestModel)) {
+      rows.push({
+        label: '提供方、模型与推理强度',
+        local: describeModel(localModel),
+        latest: describeModel(latestModel),
+      });
+    }
+  }
 
-  for (const [key, value] of local) {
+  for (const [key, value] of Object.entries(editor.draft)) {
+    if (localModel && key in localModel) {
+      continue;
+    }
+
     const current = Object.entries(latest.draft).find(([field]) => field === key)?.[1];
     if (!equalValue(value, current)) {
       rows.push({ label: labels[key] ?? key, local: readable(value), latest: readable(current) });

@@ -1,4 +1,4 @@
-import { ChevronDown, Circle, CircleCheck, Clock } from 'lucide-react';
+import { ChevronDown, Circle, CircleDot, Clock } from 'lucide-react';
 import type { CardView } from '../../contracts/card.ts';
 import type { CardState } from '../../bridge/mcp/card.ts';
 import { Avatar, StatusText } from '../ui/index.ts';
@@ -7,8 +7,8 @@ import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display
 const stepStatus = {
   pending: { label: '尚未开始', tone: 'muted', icon: Circle },
   queued: { label: '等待', tone: 'muted', icon: Clock },
-  done: { label: '已完成', tone: 'success', icon: CircleCheck },
-  active: { label: '执行中', tone: 'link', icon: Circle },
+  done: { label: '已完成', tone: 'muted', icon: Circle },
+  active: { label: '执行中', tone: 'link', icon: CircleDot },
   awaiting: taskStatusDisplay.submitted,
   rejected: taskStatusDisplay.rejected,
   failed: taskStatusDisplay.failed,
@@ -96,11 +96,13 @@ function TaskDetails({ task }: { task: CardView }) {
 function Progress({ task }: { task: CardView }) {
   if (task.review) {
     return (
-      <span>
-        <StatusText tone={taskStatusDisplay[task.status].tone}>
+      <span className="review-progress">
+        <StatusText tone={taskStatusDisplay[task.status].tone} className="review-count">
           {task.review.passed} / {task.review.total} 项通过
         </StatusText>
-        {task.status === 'rejected' && <span> · {task.review.summary}</span>}
+        {task.status === 'rejected' && (
+          <span className="review-summary">{task.review.summary}</span>
+        )}
       </span>
     );
   }

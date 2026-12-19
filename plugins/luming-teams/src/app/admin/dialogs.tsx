@@ -1,7 +1,8 @@
 import type { ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
 import { Button, Dialog, StatusText } from '../ui/index.ts';
-import type { AdminController } from './controller.ts';
-import { differences, type Editor } from './editor.ts';
+import { providerOptions, type AdminController } from './controller.ts';
+import { differences, type Editor, type MemberModelConfiguration } from './editor.ts';
+import { effortChoices, inheritEffortLabel, modelIdentity } from './forms/index.ts';
 
 type State = ReturnType<AdminController['getState']>;
 
@@ -114,6 +115,19 @@ function DeletionDialog({
   );
 }
 
+function describeModel(state: State, configuration: MemberModelConfiguration) {
+  const { providerId, modelId, reasoningEffort } = configuration;
+  const provider = state.catalog?.providers.find((item) => item.id === providerId);
+  const providerName = provider?.name ?? (providerId ? '已删除或不可用的提供方' : '未选择提供方');
+  const options = providerOptions(state, providerId, modelId);
+  const model = modelId ? modelIdentity(options, modelId).label : '未选择模型';
+  const effort = effortChoices(options).find((choice) => choice.id === reasoningEffort);
+  const effortName =
+    reasoningEffort == null ? inheritEffortLabel : effort?.label || reasoningEffort || '默认';
+
+  return `提供方：${providerName}\n模型：${model}\n推理强度：${effortName}`;
+}
+
 function ConflictDialog({ state, controller }: { state: State; controller: AdminController }) {
   const editor = state.editor;
   const latest = state.conflict?.latest;
@@ -141,15 +155,18 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
     );
   }
 
+  let description = '另一个对话更新了此配置。你的更改仍保留，请在保存前核对。';
+  if (comparing) {
+    description =
+      editor.kind === 'member'
+        ? '保留我的修改时，若改动过提供方、模型或推理强度，将保留草稿中的整组配置。其他未修改的字段采用最新值。采用最新配置会放弃草稿。'
+        : '核对本地草稿与最新配置中的差异。';
+  }
   return (
     <Dialog
       open
       title={label + '配置已更新'}
-      description={
-        comparing
-          ? '核对本地草稿与最新配置中的差异。'
-          : '另一个对话更新了此配置。你的更改仍保留，请在保存前核对。'
-      }
+      description={description}
       onRequestClose={() => controller.closeDialog()}
       footer={
         comparing ? (
@@ -175,17 +192,19 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
     >
       {comparing && (
         <div className="admin-conflict-list">
-          {differences(editor, latest).map((row) => (
-            <section key={row.label}>
-              <h3>{row.label}</h3>
-              <dl>
-                <dt>当前草稿</dt>
-                <dd>{row.local}</dd>
-                <dt>最新配置</dt>
-                <dd>{row.latest}</dd>
-              </dl>
-            </section>
-          ))}
+          {differences(editor, latest, (configuration) => describeModel(state, configuration)).map(
+            (row) => (
+              <section key={row.label}>
+                <h3>{row.label}</h3>
+                <dl>
+                  <dt>当前草稿</dt>
+                  <dd>{row.local}</dd>
+                  <dt>最新配置</dt>
+                  <dd>{row.latest}</dd>
+                </dl>
+              </section>
+            ),
+          )}
         </div>
       )}
     </Dialog>
