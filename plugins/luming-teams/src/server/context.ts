@@ -3,6 +3,7 @@ import type { createTaskService } from '../core/tasks/service.ts';
 
 export type Tasks = ReturnType<typeof createTaskService>;
 export interface Project {
+  id: string;
   tasks: Tasks;
   assertCurrent(): void;
 }
@@ -37,19 +38,24 @@ function localProject(meta: Metadata) {
   return fileURLToPath(url);
 }
 
+export function requireThread(meta: Metadata) {
+  const threadId = meta?.threadId;
+  if (typeof threadId !== 'string' || !threadId.trim()) {
+    throw new TeamError('缺少宿主对话标识，无法确认任务归属。');
+  }
+  if (!threadId.isWellFormed() || threadId.includes('\0')) {
+    throw new TeamError('宿主对话标识无效。');
+  }
+
+  return threadId;
+}
+
 export function createContexts(open: OpenProject) {
   const contexts = new Map<string, Project>();
   const services = new Map<string, Tasks>();
 
   function current(meta: Metadata) {
-    const threadId = meta?.threadId;
-    if (typeof threadId !== 'string' || !threadId.trim()) {
-      throw new TeamError('缺少宿主对话标识，无法确认任务归属。');
-    }
-    if (!threadId.isWellFormed() || threadId.includes('\0')) {
-      throw new TeamError('宿主对话标识无效。');
-    }
-
+    const threadId = requireThread(meta);
     const directory = localProject(meta);
     const key = JSON.stringify([threadId, directory]);
     let project = contexts.get(key);
@@ -61,7 +67,7 @@ export function createContexts(open: OpenProject) {
         tasks = binding.createTasks();
         services.set(identity, tasks);
       }
-      project = { tasks, assertCurrent: binding.assertCurrent };
+      project = { id: binding.id, tasks, assertCurrent: binding.assertCurrent };
       contexts.set(key, project);
     }
 

@@ -1,0 +1,453 @@
+---
+version: alpha
+name: Luming Teams
+description: 鹿鸣团队的成员与提供方管理、项目会话、任务详情及内联协作卡片。
+colors:
+  primary: "{colors.light.accent}"
+  light:
+    canvas: "#FBFAF7"
+    chrome: "#FFFFFF"
+    surface: "#FFFFFF"
+    soft: "#F4F4F1"
+    hover: "#F4F4F1"
+    text: "#191812"
+    muted: "#64635D"
+    accent: "#3859FF"
+    accent-text: "#FFFFFF"
+    accent-hover: "#314CD9"
+    accent-pressed: "#2A41B6"
+    selected: "#EEEEEB"
+    selected-text: "#191812"
+    success: "#177052"
+    success-surface: "#E3F6ED"
+    warning: "#89500B"
+    danger: "#B32A31"
+    backdrop: "#00000066"
+    border: "#E7E7E5"
+    control-border: "#868680"
+    focus: "#2B4DF8"
+    shadow: "#2224281F"
+    ink: "#2A2923"
+    ink-text: "#FFFFFF"
+    ink-hover: "#42413A"
+    ink-pressed: "#191812"
+    link: "#2546CF"
+  dark:
+    canvas: "#141412"
+    chrome: "#232321"
+    surface: "#2D2D2B"
+    soft: "#232321"
+    hover: "#373735"
+    text: "#F1F1EF"
+    muted: "#B8B8B6"
+    accent: "#97A8FE"
+    accent-text: "#131A38"
+    accent-hover: "#B1BDFD"
+    accent-pressed: "#7A90FE"
+    selected: "#424240"
+    selected-text: "#F1F1EF"
+    success: "#83DCB6"
+    success-surface: "#193D33"
+    warning: "#FFC075"
+    danger: "#FF979C"
+    backdrop: "#00000088"
+    border: "#424240"
+    control-border: "#919397"
+    focus: "#7A90FE"
+    shadow: "#00000055"
+    ink: "#F1F1EF"
+    ink-text: "#191812"
+    ink-hover: "#E1E2DD"
+    ink-pressed: "#D1D2CD"
+    link: "#A7B6FF"
+typography:
+  text-xs:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 12px
+  text-sm:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 13px
+  text-md:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 14px
+  text-lg:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 16px
+  text-xl:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 18px
+  text-section:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 20px
+    fontWeight: 600
+  text-page:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 32px
+    fontWeight: 600
+  text-display:
+    fontFamily: "'Songti SC', 'Noto Serif CJK SC', SimSun, serif"
+    fontSize: 44px
+    fontWeight: 400
+spacing:
+  hairline: 1px
+  focus-ring: 2px
+  focus-offset: 2px
+  space-1: 4px
+  space-2: 8px
+  space-3: 12px
+  space-4: 16px
+  space-6: 24px
+  space-8: 32px
+  control-height: 36px
+  icon-size: 18px
+  toolbar-height: 48px
+  rail: 64px
+  compact-rail: 52px
+  avatar: 32px
+  profile: 48px
+  touch: 44px
+  tool-size: 40px
+  tool-gap: 4px
+  edge: 8px
+  sidebar: 260px
+  row: 64px
+rounded:
+  control: 8px
+  item: 12px
+  panel: 16px
+  pane: 24px
+motion:
+  state-change:
+    duration: 100ms
+    delay: 0ms
+    timingFunction: ease-out
+  tool-appear:
+    duration: 120ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.2, 0, 0, 1)
+  surface-enter:
+    duration: 300ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
+  dialog-enter:
+    duration: 250ms
+    delay: 0ms
+    timingFunction: ease-out
+  view:
+    duration: 160ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
+  notice:
+    duration: 300ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.19, 1, 0.22, 1)
+  save-confirm:
+    duration: 120ms
+    delay: 0ms
+    timingFunction: ease-out
+  loading-hint:
+    duration: 120ms
+    delay: 120ms
+    timingFunction: cubic-bezier(0.2, 0, 0, 1)
+  busy-spin:
+    duration: 800ms
+    delay: 0ms
+    timingFunction: linear
+components:
+  administrator-light:
+    backgroundColor: "{colors.light.canvas}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-md}"
+  rail-light:
+    backgroundColor: "{colors.light.chrome}"
+    textColor: "{colors.light.text}"
+    width: "{spacing.rail}"
+  directory-light:
+    backgroundColor: "{colors.light.chrome}"
+    textColor: "{colors.light.text}"
+    width: "{spacing.sidebar}"
+  member-row-light:
+    rounded: "{rounded.item}"
+    height: "{spacing.row}"
+    typography: "{typography.text-lg}"
+  current-item-light:
+    backgroundColor: "{colors.light.selected}"
+    textColor: "{colors.light.selected-text}"
+    rounded: "{rounded.item}"
+  menu-item-hover-light:
+    backgroundColor: "{colors.light.hover}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.item}"
+  task-card-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.item}"
+  caption-light:
+    backgroundColor: "{colors.light.soft}"
+    textColor: "{colors.light.muted}"
+    typography: "{typography.text-xs}"
+  menu-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.panel}"
+  dialog-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.panel}"
+    typography: "{typography.text-xl}"
+  text-field-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.text}"
+    rounded: "{rounded.control}"
+    height: "{spacing.control-height}"
+  create-light:
+    backgroundColor: "{colors.light.ink}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+    size: "{spacing.tool-size}"
+  button-primary-light:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.light.accent-text}"
+    rounded: "{rounded.control}"
+  create-hover-light:
+    backgroundColor: "{colors.light.ink-hover}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+  button-primary-hover-light:
+    backgroundColor: "{colors.light.accent-hover}"
+    textColor: "{colors.light.accent-text}"
+    rounded: "{rounded.control}"
+  create-pressed-light:
+    backgroundColor: "{colors.light.ink-pressed}"
+    textColor: "{colors.light.ink-text}"
+    rounded: "{rounded.item}"
+  button-primary-pressed-light:
+    backgroundColor: "{colors.light.accent-pressed}"
+    textColor: "{colors.light.accent-text}"
+    rounded: "{rounded.control}"
+  status-success-light:
+    backgroundColor: "{colors.light.success-surface}"
+    textColor: "{colors.light.success}"
+    typography: "{typography.text-sm}"
+  warning-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.warning}"
+  danger-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.danger}"
+  link-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.link}"
+  control-border-light:
+    backgroundColor: "{colors.light.control-border}"
+  focus-light:
+    backgroundColor: "{colors.light.focus}"
+  border-light:
+    backgroundColor: "{colors.light.border}"
+  backdrop-light:
+    backgroundColor: "{colors.light.backdrop}"
+  shadow-light:
+    backgroundColor: "{colors.light.shadow}"
+  heading-light:
+    typography: "{typography.text-page}"
+  section-light:
+    typography: "{typography.text-section}"
+  empty-title-light:
+    typography: "{typography.text-display}"
+  administrator-dark:
+    backgroundColor: "{colors.dark.canvas}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.pane}"
+    typography: "{typography.text-md}"
+  rail-dark:
+    backgroundColor: "{colors.dark.chrome}"
+    textColor: "{colors.dark.text}"
+    width: "{spacing.rail}"
+  directory-dark:
+    backgroundColor: "{colors.dark.chrome}"
+    textColor: "{colors.dark.text}"
+    width: "{spacing.sidebar}"
+  member-row-dark:
+    rounded: "{rounded.item}"
+    height: "{spacing.row}"
+    typography: "{typography.text-lg}"
+  current-item-dark:
+    backgroundColor: "{colors.dark.selected}"
+    textColor: "{colors.dark.selected-text}"
+    rounded: "{rounded.item}"
+  menu-item-hover-dark:
+    backgroundColor: "{colors.dark.hover}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.item}"
+  task-card-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.item}"
+  caption-dark:
+    backgroundColor: "{colors.dark.soft}"
+    textColor: "{colors.dark.muted}"
+    typography: "{typography.text-xs}"
+  menu-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.panel}"
+  dialog-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.panel}"
+    typography: "{typography.text-xl}"
+  text-field-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.text}"
+    rounded: "{rounded.control}"
+    height: "{spacing.control-height}"
+  create-dark:
+    backgroundColor: "{colors.dark.ink}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+    size: "{spacing.tool-size}"
+  button-primary-dark:
+    backgroundColor: "{colors.dark.accent}"
+    textColor: "{colors.dark.accent-text}"
+    rounded: "{rounded.control}"
+  create-hover-dark:
+    backgroundColor: "{colors.dark.ink-hover}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+  button-primary-hover-dark:
+    backgroundColor: "{colors.dark.accent-hover}"
+    textColor: "{colors.dark.accent-text}"
+    rounded: "{rounded.control}"
+  create-pressed-dark:
+    backgroundColor: "{colors.dark.ink-pressed}"
+    textColor: "{colors.dark.ink-text}"
+    rounded: "{rounded.item}"
+  button-primary-pressed-dark:
+    backgroundColor: "{colors.dark.accent-pressed}"
+    textColor: "{colors.dark.accent-text}"
+    rounded: "{rounded.control}"
+  status-success-dark:
+    backgroundColor: "{colors.dark.success-surface}"
+    textColor: "{colors.dark.success}"
+    typography: "{typography.text-sm}"
+  warning-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.warning}"
+  danger-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.danger}"
+  link-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.link}"
+  control-border-dark:
+    backgroundColor: "{colors.dark.control-border}"
+  focus-dark:
+    backgroundColor: "{colors.dark.focus}"
+  border-dark:
+    backgroundColor: "{colors.dark.border}"
+  backdrop-dark:
+    backgroundColor: "{colors.dark.backdrop}"
+  shadow-dark:
+    backgroundColor: "{colors.dark.shadow}"
+  heading-dark:
+    typography: "{typography.text-page}"
+  section-dark:
+    typography: "{typography.text-section}"
+  empty-title-dark:
+    typography: "{typography.text-display}"
+---
+
+# Luming Teams · 鹿鸣团队
+
+## Overview
+
+本稿用于视觉评审。按 [Google DESIGN.md](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的 alpha 格式编写，YAML 记录取值，正文说明使用条件。以 [Studio II 设计规范](../luming-studio-ii/DESIGN.md) 和 1.1.3 工作台实屏为参照。这里描述目标样式，当前运行包中的卡片未按本稿改版。功能边界以 [SPEC.md](SPEC.md) 为准。
+
+**管理 MCP App 只有 [Thread 入口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#thread-entrypoint)。** 在当前对话的内容标签栏选择「＋ → 鹿鸣团队」，在对话旁编辑成员和提供方。不要注册 Global 入口、插件设置动作或另一个管理弹窗。宿主决定对话和内容面板的相对位置。用户在原生输入框选职位、发任务，内联卡片只显示该次委派的进展和验收结果。
+
+每个对话独立保留页签、选中项、滚动位置与未保存草稿。成员和提供方跨项目共用。另一个对话或 Astra 保存后，管理页重新读取新值。有本地修改时保留草稿并核对差异，不能静默覆盖。打开标签页不启动成员，也不自动探测提供方。只允许在已核实授权的当前项目查看任务历史。其他项目只给出绑定提示，不展示任务内容。目录不明确时显示「请回到对应项目查看任务」。
+
+## Colors
+
+- 管理区的图标栏和目录栏用 chrome，主面用 canvas，输入框、菜单和确认窗用 surface。soft 为辅助分组。明色主面略暖，暗色主面比目录更深。内联卡片随宿主主题，面与文字优先采用宿主提供的可读配对。不得把基础值相同的角色合并。
+- 目录当前项用 selected 与 selected-text，悬停用 hover。新建按钮用 ink，保存和提交用 accent，链接用 link，键盘焦点用 focus。蓝色不整行铺底。避免品牌渐变和发光边框。
+- **主题由 Codex 统一控制。** Thread 面板、菜单、确认窗和内联卡片均在首次加载和宿主上下文变化时同步主题与样式变量。宿主仅更新主题时保留样式变量。提供新变量集合时移除已撤回的值。插件不保存独立偏好，不提供日月按钮、主题菜单或额外切换快捷键。切换时保持草稿、焦点、滚动位置、选中成员和卡片展开状态，不触发保存、派发或诊断。原生职位候选由宿主绘制。
+- 头像沿用已有四种身份符号，蓝鲸、黄鸡、紫色猫头鹰、橙狐。列表、编辑、候选和任务卡片使用同一套扁平图形。颜色只区分身份，不代表能力、状态或模型。宿主不显示图片时仍保留职位名。
+- 成功使用 success，需核对使用 warning，明确错误使用 danger。每种状态都带文字，图标承担补充区分。浅描边 border 只分隔；表单需要清楚边界时用 control-border。
+
+## Typography
+
+本地系统字体沿用 Studio II。常规界面文字 14 px，辅助文字 12 或 13 px，列表主项与内联任务标题 16 px，弹窗标题 18 px，分区标题 20 px，桌面右侧主标题 32 px。宋体只用于首用空状态的欢迎语，常规表单、状态和验收结论用无衬线。中英文混排留足行高。路径、模型原始值可换行，不能靠缩小字号解决截断。
+
+## Layout
+
+- 按 Thread 内容区实际宽度排版，不把宿主导航和对话列计入。宽窗用 64 px 图标栏，放 L 标识、成员和提供方两个图文页签。中部 260 px 目录栏顶部为 Luming Teams，按当前页签提供 40 px 墨色加号，分别命名为「添加成员」或「添加提供方」。下方为对应目录。右侧为距外边缘 8 px、内边距 32 px 的单一圆角主面。沿用 Studio II 的目录结构，不搬入作品、回收站、主题按钮或画布工具。
+- 列表和详情独立滚动。全局成员在左，所选成员的字段与项目会话在右。每个项目一行，进入项目后右侧换为该成员在该项目中的任务历史，再进入只读详情；返回保留选中项与滚动位置。没有可信项目上下文时只显示本地绑定，不跨项目读取正文。
+- 宽度 691 至 959 px 时图标栏缩到 52 px，目录 200 至 244 px，主面内边距 24 px。690 px 及以下改为顶部横排「成员」「提供方」，成员列表与详情逐级进退。详情标题左侧保留返回，字段改为单列，保存动作不遮挡最后一个字段。短窗只压缩留白。复核 1220、960、720、450、390、320 px 和 420 × 345 px。
+- 内联任务卡片使用一个 12 px 圆角表面，16 px 内边距，紧凑模式 12 px。先读任务标题和当前状态，再读执行人、模型和最新进展。详情在原位置展开。宽度不足 360 px 时将状态换到标题下一行。窄至 270 px 仍可读完整状态和验收结论。每项委派只对应一张卡片。
+- Codex 拥有菜单、导航、窗口控件、内容标签、职位候选框和输入框。插件不重复绘制标签或关闭控件。Windows 与 macOS 的顶栏分别以[宿主对照](../../docs/references/codex-plugin-ui/README.md)为准。
+
+## Elevation & Depth
+
+主面贴合目录，两者只用色差和细线分开。表单与会话行不叠卡片。菜单靠近触发器，使用 surface、1 px border 和轻阴影，空间不足向上翻转。只有确认窗使用遮罩和独立焦点范围。内联卡片服从宿主的边框策略，避免双框。
+
+## Shapes
+
+输入、按钮与头像底板圆角 8 px，导航选中项、工具与内联卡片 12 px，弹层和确认窗 16 px，管理主面 24 px。图标以 18 px 细线为主，成员列表头像 32 px，详情头像 48 px。触控目标至少 44 px，视觉图标无需同步放大。
+
+## Motion & Micro-interaction
+
+沿用 Studio II 的 motion 取值。控件状态用 state-change，菜单用 surface-enter，确认窗用 dialog-enter，列表换详情用 view。保存成功回执才触发 save-confirm。超过 loading-hint.delay 才显示等待提示。只在允许动效时使用 busy-spin。滚动、异步进度和状态文本不重复触发入场动画。减少动效时立即呈现终态。
+
+Tab 顺序与阅读方向一致。方向键切换页签，Enter 或空格激活，Esc 先关最上层菜单并还焦。输入法组字期间保留确认键。焦点环 2 px，外偏移 2 px。卡片展开不挪动焦点，刷新不折叠内容。复制或新增后将焦点移到职位名称。离开有未保存修改的表单前提供继续编辑或放弃更改，写入失败保留输入。
+
+## Voice & Content Strategy
+
+使用动作和实际结果，例如「添加成员」「测试连接」「刷新模型」「保存更改」。不要将「已启用」写成「已连接」。未测试时显示「尚未检测」，失败时保留离线配置入口。模型显示名称来自提供方，保存原始值。「沿用会话配置」与提供方的默认选项分开。示例数据不构成支持承诺。
+
+成员返回时显示「待验收」。只有主代理正式通过后才显示「验收通过」。失联提示「连接暂不可用，显示上次确认的状态」，与任务状态同时保留。显示可核实的步骤、时间和结论，不推算完成百分比、费用或剩余时间。
+
+## Components
+
+### 管理团队
+
+| 控件 | 内容与行为 |
+| --- | --- |
+| 导航与搜索 | 两个页签共享选择样式。名称或简介筛选成员。无匹配提供清除搜索，首次无成员提供「添加成员」。新建时空白表单不写入数据库。 |
+| 成员行 | 左头像，中部职位和简短模型名，右侧更多菜单。停用项仍在管理列表内，附「已停用」，从候选中移除。更多菜单提供复制、排序和停用操作。 |
+| 成员表单 | 名称、简介、头像、启用、提供方、模型、推理强度、职责指令。名称必填且唯一。先选模型再读取该模型的推理选项。明确选择才改变原值。职责多行可编辑。排序通过上下移动完成。 |
+| 保存与冲突 | 更改时才启用「保存更改」。取消恢复最近读到的值。版本冲突保留草稿并提示重新核对。停用影响下一次派发，已执行工作保持原快照。 |
+| 复制与删除 | 复制要求新名称，不携带绑定。无绑定、无任务才可删除。有历史时提供停用并说明原因。危险动作在确认窗写明成员名与结果。 |
+| 提供方目录 | 同一目录容纳 DSH ACP、Codex ACP 等本机 ACP 配置。区分名称、连接状态、启用状态。右上「＋」添加，选中行后在右侧直接编辑，更多菜单提供删除。示例中的 Codex ACP 不表示已有可直接使用的内置适配器。 |
+| 添加与编辑提供方 | 名称、类型、启用、受信任的本机启动入口、逐项启动参数和超时。DSH 专属设置只在对应适配器显示。仅保存不执行程序。测试连接仅握手，刷新模型单独探测，诊断失败保留输入。引用头像可通过悬停、键盘或读屏取得名称。 |
+| 删除与影响范围 | 确认框显示目标名、当前引用及影响。有成员、历史任务或会话引用时阻止删除提供方，列出关联成员并允许定位。没有引用时确认后只删本机配置。不得卸载程序、清空第三方会话或级联删成员。 |
+| 操作渠道 | 用户在面板内直接编辑并保存，不要求通过聊天执行。Astra 只在用户明确要求时调用管理工具。两个渠道共用版本检查、约束和结果，草稿和确认状态各自独立。 |
+| 高级配置 | 启动脚本支持自动定位或指定可信绝对路径。控制请求和任务请求超时分别编辑，单位明确。失败时给出检查入口，禁止索取、显示或保存密钥。 |
+| 项目会话与任务 | 以真实项目名、必要的路径片段和状态区分。无会话时说明首次派发自动建立。历史按时间排序，提供状态筛选和查看更多。详情展示原目标、执行时的成员与模型、验收条件、交付、逐项结论和返工关系。当前成员名称不能覆盖历史快照。 |
+
+### 协作卡片
+
+顶部用任务标题和状态文字，成员头像、职位、已确认模型构成第二层。下方以细线和小图标标记「委派、交付、验收」三个里程碑，只点亮已发生的步骤。下方保留当前真实反馈，右下「任务详情」展开时间与可用的验收摘要。卡片仅用于阅读，取消、返工和验收沿用当前对话。缺少数据时省略该项。
+
+| 业务状态 | 可见文字 | 标记和内容 |
+| --- | --- | --- |
+| queued | 排队中 | muted 时钟，显示等待成员 |
+| running | 执行中 | link 活动环，显示实际阶段 |
+| submitted | 待验收 | warning 时钟指向验收，交付已完成，验收仍在等待 |
+| accepted | 验收通过 | success 对勾，展示通过数量与结论 |
+| rejected | 验收未通过 | danger 叉号，展示未满足项摘要 |
+| failed | 执行失败 | danger 感叹号，说明技术原因，无验收结论。若启动前即失败，模型名只能作为配置目标，不代表实际运行模型。 |
+| cancelled | 已取消 | muted 停止标记，确认停止后才显示 |
+| interrupted | 已中断 | warning 警示，先核对现场，部分回复不可验收 |
+
+### 控件复用
+
+按 Studio II 的 [基础控件](../luming-studio-ii/apps/web/src/ui/base/index.ts) 核对 Button、Tabs、TextField、TextArea、Select、ActionMenu、Dialog、ScrollRegion 和 StatusText。保持公开操作和语义取值一致。Teams 自身不从 Studio II 的私有源码目录导入实现。管理主面内不得重建宿主外壳。
+
+## Do's and Don'ts
+
+- 鼠标悬停、键盘焦点、当前项、按下、禁用、保存中、失败和重试都要有独立可辨认的反馈。区分断开连接、执行失败和验收未通过。
+- 从「＋ → 鹿鸣团队」开始验证首次配置、保存重开、两处编辑冲突、停用与历史可读性，再用同一职位核对原生引用和卡片。切换明暗模式时保留草稿、焦点和展开状态。
+- 不新增群聊、独立输入框、权限提升按钮或手工会话 ID。卡片不提交验收。没有可核实的授权时，不展示其他项目的任务详情。
+- YAML 变更后在插件目录运行 `pnpm check:design`。检查排版、焦点与操作顺序仍需真实界面验证。

@@ -25,7 +25,7 @@ export function summary(row: TaskSummary) {
   };
 }
 
-export function card(task: TaskRecord, memberName?: string) {
+export function card(task: TaskRecord, memberName?: string, avatar?: string) {
   const { review, snapshot } = task;
   return {
     taskId: task.id,
@@ -38,6 +38,8 @@ export function card(task: TaskRecord, memberName?: string) {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     memberName: snapshot?.memberName ?? memberName,
+    avatar: snapshot?.memberAvatar ?? avatar,
+    dispatched: task.dispatchStartedAt !== null,
     modelId: snapshot?.actualModelId ?? undefined,
     errorMessage: task.errorMessage ?? undefined,
     review: review

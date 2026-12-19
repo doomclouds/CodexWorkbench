@@ -6,7 +6,7 @@ const binding = JSON.parse(process.argv[3]);
 const store = createSessionStore(directory);
 
 await store.exclusive(binding.key, async () => {
-  store.insert(binding);
+  store.insert(binding, { kind: 'deepseek-harness', entryPath: null });
   const release = once(process, 'message');
   process.send('locked');
   await release;

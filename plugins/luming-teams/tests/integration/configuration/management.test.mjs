@@ -35,7 +35,7 @@ test('management works offline and rejects stale edits and unsafe launcher value
       provider.update(initial.revision, {
         settings: { ...initial.settings, entryPath: 'relative.js' },
       }),
-    /absolute DSH/,
+    /absolute provider/,
   );
   const offline = provider.update(initial.revision, {
     settings: { ...initial.settings, entryPath: join(directory, 'absent.js') },

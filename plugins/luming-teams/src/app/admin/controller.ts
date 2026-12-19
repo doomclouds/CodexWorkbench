@@ -1,0 +1,620 @@
+import type { AdminClient } from '../../bridge/mcp/admin.ts';
+import type {
+  Catalog,
+  HistoryDetail,
+  ManagedMember,
+  ManagedProvider,
+} from '../../contracts/admin.ts';
+import type { MemberDraft, ProviderDraft } from '../../contracts/configuration.ts';
+import type { ProviderOption } from '../../contracts/provider.ts';
+import type { TaskStatus, TaskSummary } from '../../contracts/task.ts';
+import {
+  dirty,
+  editMember,
+  editProvider,
+  latestEditor,
+  newMember,
+  newProvider,
+  rebaseEditor,
+  validEditor,
+  type Editor,
+  type Section,
+} from './editor.ts';
+
+export type PanelDialog =
+  | { kind: 'discard'; proceed: () => void }
+  | { kind: 'delete'; editor: Editor }
+  | { kind: 'disable'; member: ManagedMember }
+  | { kind: 'conflict'; compare: boolean };
+
+interface HistoryPage {
+  member: ManagedMember;
+  projectName: string;
+  items: readonly TaskSummary[];
+  filter?: TaskStatus;
+  pending: boolean;
+  error?: string;
+  hasMore: boolean;
+  detailId?: string;
+  detail?: HistoryDetail;
+  detailError?: string;
+}
+
+interface Diagnostic {
+  connection: 'unknown' | 'ready' | 'failed';
+  message?: string;
+}
+
+interface PanelState {
+  catalog?: Catalog;
+  section: Section;
+  editor?: Editor;
+  selectedMember?: string;
+  selectedProvider?: string;
+  showPane: boolean;
+  dialog?: PanelDialog;
+  conflict?: { latest?: Editor };
+  error?: string;
+  notice?: string;
+  pending: boolean;
+  history?: HistoryPage;
+  options: ReadonlyMap<string, readonly ProviderOption[]>;
+  diagnostics: ReadonlyMap<string, Diagnostic>;
+}
+
+const pageSize = 20;
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function providerKey(provider: ManagedProvider, modelId?: string) {
+  return JSON.stringify([provider.id, provider.revision, modelId ?? null]);
+}
+
+function updateMap<T>(current: ReadonlyMap<string, T>, key: string, value: T) {
+  return new Map(current).set(key, value);
+}
+
+export function providerOptions(state: PanelState, providerId: string, modelId?: string) {
+  const provider = state.catalog?.providers.find((item) => item.id === providerId);
+
+  if (!provider) {
+    return [];
+  }
+
+  const general = state.options.get(providerKey(provider)) ?? [];
+  if (!modelId) {
+    return general;
+  }
+
+  const specific = state.options.get(providerKey(provider, modelId)) ?? [];
+  const ambiguous = general.filter((option) => option.id === 'model');
+
+  return [
+    ...ambiguous.filter((option) => !specific.some((item) => item.id === option.id)),
+    ...specific,
+  ];
+}
+
+export function providerDiagnostic(state: PanelState, provider: ManagedProvider) {
+  return state.diagnostics.get(providerKey(provider));
+}
+
+export class AdminController {
+  private readonly client: AdminClient;
+  private state: PanelState = {
+    section: 'members',
+    showPane: false,
+    pending: false,
+    options: new Map(),
+    diagnostics: new Map(),
+  };
+  private readonly listeners = new Set<() => void>();
+  private key = 0;
+  private catalogSequence = 0;
+  private historySequence = 0;
+  private detailSequence = 0;
+
+  constructor(client: AdminClient) {
+    this.client = client;
+  }
+
+  getState = () => this.state;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private update(changes: Partial<PanelState>) {
+    this.state = { ...this.state, ...changes };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private nextKey() {
+    this.key += 1;
+    return this.key;
+  }
+
+  private selectEditor(section: Section, id?: string) {
+    const catalog = this.state.catalog;
+    if (!catalog) {
+      return undefined;
+    }
+
+    const key = this.nextKey();
+    if (section === 'members') {
+      const member = catalog.members.find((item) => item.id === id) ?? catalog.members[0];
+      return member && editMember(member, key);
+    }
+    const provider = catalog.providers.find((item) => item.id === id) ?? catalog.providers[0];
+
+    return provider && editProvider(provider, key);
+  }
+
+  private activateEditor(editor?: Editor, section = this.state.section, showPane = true) {
+    const selection =
+      editor?.kind === 'member'
+        ? { selectedMember: editor.base?.id }
+        : { selectedProvider: editor?.base?.id };
+    this.update({
+      ...selection,
+      section,
+      editor,
+      showPane,
+      history: undefined,
+      dialog: undefined,
+      conflict: undefined,
+      error: undefined,
+      notice: undefined,
+    });
+  }
+
+  private reconcile(editor: Editor, catalog: Catalog) {
+    const latest = latestEditor(catalog, editor);
+    if (!editor.base) {
+      return;
+    }
+
+    if (latest?.base?.revision === editor.base.revision && latest) {
+      this.update({ editor: { ...editor, base: latest.base } as Editor });
+      return;
+    }
+
+    if (dirty(editor)) {
+      const conflict = { latest };
+      const existing = this.state.conflict;
+      const unchanged = existing && existing.latest?.base?.revision === latest?.base?.revision;
+      const dialog = unchanged
+        ? this.state.dialog
+        : (this.state.dialog ?? ({ kind: 'conflict', compare: false } as const));
+      this.update({ conflict, dialog });
+      return;
+    }
+
+    this.update({ editor: latest, conflict: undefined });
+    if (!latest) {
+      this.activateEditor(this.selectEditor(this.state.section), this.state.section, false);
+    }
+  }
+
+  async refresh(force = false) {
+    if (this.state.pending && !force) {
+      return;
+    }
+
+    const sequence = ++this.catalogSequence;
+    try {
+      const catalog = await this.client.catalog();
+      if (sequence !== this.catalogSequence) {
+        return;
+      }
+
+      const firstLoad = !this.state.catalog;
+      this.update({ catalog, ...(firstLoad ? { error: undefined } : {}) });
+      const editor = this.state.editor;
+      if (editor) {
+        this.reconcile(editor, catalog);
+      } else {
+        this.activateEditor(this.selectEditor(this.state.section), this.state.section, false);
+      }
+      if (this.state.history) {
+        await this.refreshHistory();
+      }
+    } catch (error) {
+      if (sequence === this.catalogSequence) {
+        this.update({ error: message(error) });
+      }
+    }
+  }
+
+  private guard(proceed: () => void) {
+    if (this.state.pending) {
+      return;
+    }
+
+    if (dirty(this.state.editor)) {
+      this.update({ dialog: { kind: 'discard', proceed } });
+      return;
+    }
+
+    proceed();
+  }
+
+  select(section: Section, id?: string) {
+    if (section === this.state.section && this.state.editor?.base?.id === id && id) {
+      this.update({ showPane: true, history: undefined, dialog: undefined });
+      return;
+    }
+    this.guard(() => this.activateEditor(this.selectEditor(section, id), section, true));
+  }
+
+  selectSection(section: Section) {
+    if (section === this.state.section) {
+      return;
+    }
+
+    const id = section === 'members' ? this.state.selectedMember : this.state.selectedProvider;
+    this.guard(() => this.activateEditor(this.selectEditor(section, id), section, false));
+  }
+
+  add() {
+    const { catalog, section } = this.state;
+    if (!catalog) {
+      return;
+    }
+
+    this.guard(() => {
+      const editor =
+        section === 'members' ? newMember(catalog, this.nextKey()) : newProvider(this.nextKey());
+      this.activateEditor(editor, section);
+    });
+  }
+
+  copy() {
+    const { catalog, editor } = this.state;
+    if (!catalog || editor?.kind !== 'member') {
+      return;
+    }
+
+    this.guard(() => this.activateEditor(newMember(catalog, this.nextKey(), editor.draft)));
+  }
+
+  editorAction(action: string) {
+    switch (action) {
+      case 'copy':
+        this.copy();
+        break;
+      case 'up':
+      case 'down':
+        this.move(action).catch((error) => this.update({ error: message(error) }));
+        break;
+      case 'disable':
+        this.requestDisable();
+        break;
+      case 'delete':
+        this.requestDelete();
+        break;
+    }
+  }
+
+  rowAction(section: Section, id: string, action: string) {
+    this.guard(() => {
+      this.activateEditor(this.selectEditor(section, id), section);
+      this.editorAction(action);
+    });
+  }
+
+  backToDirectory() {
+    this.guard(() => {
+      this.cancelEditor();
+      this.update({ showPane: false });
+    });
+  }
+
+  changeMember(draft: MemberDraft) {
+    const editor = this.state.editor;
+    if (editor?.kind === 'member') {
+      this.update({ editor: { ...editor, draft }, error: undefined, notice: undefined });
+    }
+  }
+
+  changeProvider(draft: ProviderDraft) {
+    const editor = this.state.editor;
+    if (editor?.kind === 'provider') {
+      this.update({ editor: { ...editor, draft }, error: undefined, notice: undefined });
+    }
+  }
+
+  cancelEditor() {
+    const { catalog, editor } = this.state;
+    if (!catalog || !editor) {
+      return;
+    }
+
+    const latest = latestEditor(catalog, editor);
+    this.activateEditor(
+      latest ?? this.selectEditor(this.state.section),
+      this.state.section,
+      Boolean(editor.base),
+    );
+  }
+
+  closeDialog() {
+    this.update({ dialog: undefined });
+  }
+
+  discard() {
+    const dialog = this.state.dialog;
+    if (dialog?.kind === 'discard') {
+      this.closeDialog();
+      dialog.proceed();
+    }
+  }
+
+  compareConflict() {
+    this.update({ dialog: { kind: 'conflict', compare: true } });
+  }
+
+  resolveConflict(keep: boolean) {
+    const { editor, conflict } = this.state;
+    if (!editor || !conflict) {
+      return;
+    }
+
+    if (keep && conflict.latest) {
+      this.update({
+        editor: rebaseEditor(editor, conflict.latest),
+        conflict: undefined,
+        dialog: undefined,
+        error: undefined,
+      });
+
+      return;
+    }
+    this.cancelEditor();
+  }
+
+  requestDelete() {
+    const editor = this.state.editor;
+    if (editor?.base) {
+      this.update({ dialog: { kind: 'delete', editor } });
+    }
+  }
+
+  requestDisable() {
+    const editor = this.state.editor;
+    if (editor?.kind === 'member' && editor.base) {
+      this.update({ dialog: { kind: 'disable', member: editor.base } });
+    }
+  }
+
+  private async mutate(action: () => Promise<void>, notice: string) {
+    if (this.state.pending) {
+      return;
+    }
+
+    ++this.catalogSequence;
+    this.update({ pending: true, dialog: undefined, error: undefined, notice: undefined });
+    try {
+      await action();
+      this.update({ notice });
+    } catch (error) {
+      this.update({ error: message(error) });
+    } finally {
+      await this.refresh(true);
+      this.update({ pending: false });
+    }
+  }
+
+  async save() {
+    const { editor, catalog, conflict } = this.state;
+    if (!editor || !catalog || conflict) {
+      return;
+    }
+    if (!dirty(editor) || !validEditor(editor)) {
+      return;
+    }
+
+    await this.mutate(async () => {
+      if (editor.kind === 'member') {
+        const member = await this.client.saveMember(editor.draft, editor.base);
+        const managed: ManagedMember = {
+          references: editor.base?.references ?? { bindings: 0, tasks: 0 },
+          projects: editor.base?.projects ?? [],
+          ...member,
+        };
+        this.activateEditor(editMember(managed, editor.key));
+      } else {
+        const provider = await this.client.saveProvider(editor.draft, editor.base);
+        const managed: ManagedProvider = {
+          references: editor.base?.references ?? { members: 0, bindings: 0, tasks: 0 },
+          ...provider,
+        };
+        this.activateEditor(editProvider(managed, editor.key));
+      }
+    }, '已保存更改');
+  }
+
+  async remove() {
+    const dialog = this.state.dialog;
+    if (dialog?.kind !== 'delete' || !dialog.editor.base) {
+      return;
+    }
+
+    const editor = dialog.editor;
+    await this.mutate(async () => {
+      if (editor.kind === 'member' && editor.base) {
+        await this.client.removeMember(editor.base);
+      }
+      if (editor.kind === 'provider' && editor.base) {
+        await this.client.removeProvider(editor.base);
+      }
+      this.activateEditor(undefined, this.state.section, false);
+    }, '已删除');
+  }
+
+  async disable() {
+    const dialog = this.state.dialog;
+    if (dialog?.kind !== 'disable') {
+      return;
+    }
+
+    const editor = editMember(dialog.member, this.nextKey());
+    await this.mutate(async () => {
+      const saved = await this.client.saveMember(
+        { ...editor.draft, enabled: false },
+        dialog.member,
+      );
+      const member = { ...dialog.member, ...saved };
+      this.activateEditor(editMember(member, editor.key));
+    }, '已停用成员');
+  }
+
+  async move(direction: 'up' | 'down') {
+    const editor = this.state.editor;
+    if (editor?.kind === 'member' && editor.base) {
+      const base = editor.base;
+      await this.mutate(() => this.client.moveMember(base, direction), '已调整成员顺序');
+    }
+  }
+
+  async discover(providerId: string, modelId?: string) {
+    const provider = this.state.catalog?.providers.find((item) => item.id === providerId);
+    if (!provider) {
+      throw new Error('请先保存提供方配置');
+    }
+
+    const options = await this.client.discoverOptions(providerId, modelId);
+    const key = providerKey(provider, modelId);
+    this.update({ options: updateMap(this.state.options, key, options) });
+    return options;
+  }
+
+  async testConnection(provider: ManagedProvider) {
+    const key = providerKey(provider);
+    try {
+      const result = await this.client.testConnection(provider.id);
+      const diagnostic = {
+        connection: 'ready' as const,
+        message: result.canResume ? '握手成功，支持恢复会话' : '握手成功，尚不支持恢复会话',
+      };
+      this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
+    } catch (error) {
+      const diagnostic = { connection: 'failed' as const, message: message(error) };
+      this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
+      throw error;
+    }
+  }
+
+  openHistory(member: ManagedMember, projectName: string) {
+    this.guard(() => {
+      if (dirty(this.state.editor)) {
+        this.cancelEditor();
+      }
+      this.update({
+        history: {
+          member,
+          projectName,
+          items: [],
+          pending: false,
+          hasMore: false,
+        },
+      });
+      this.loadHistory().catch((error) => this.update({ error: message(error) }));
+    });
+  }
+
+  closeHistory() {
+    ++this.historySequence;
+    ++this.detailSequence;
+    this.update({ history: undefined });
+  }
+
+  async loadHistory(filter?: TaskStatus, append = false, keep = false) {
+    const history = this.state.history;
+    if (!history) {
+      return;
+    }
+
+    const sequence = ++this.historySequence;
+    const offset = append ? history.items.length : 0;
+    const itemsBefore = history.filter === filter ? history.items : [];
+    const requested = { ...history, filter, items: itemsBefore, pending: true, error: undefined };
+    this.update({ history: requested });
+    try {
+      const limit = keep ? Math.min(99, Math.max(pageSize, history.items.length)) : pageSize;
+      const results = await this.client.history(history.member.id, {
+        status: filter,
+        offset,
+        limit,
+      });
+
+      if (sequence !== this.historySequence || !this.state.history) {
+        return;
+      }
+
+      const items = append ? [...history.items, ...results.items] : results.items;
+      this.update({
+        history: { ...this.state.history, items, hasMore: results.hasMore, pending: false },
+      });
+    } catch (error) {
+      if (sequence === this.historySequence && this.state.history) {
+        this.update({ history: { ...this.state.history, error: message(error), pending: false } });
+      }
+    }
+  }
+
+  private async refreshHistory() {
+    const history = this.state.history;
+    if (!history || history.pending) {
+      return;
+    }
+
+    if (history.items.length <= 99) {
+      await this.loadHistory(history.filter, false, true);
+    }
+    if (history.detailId && this.state.history?.detailId === history.detailId) {
+      await this.openDetail(history.detailId, true);
+    }
+  }
+
+  async openDetail(id: string, keep = false) {
+    const history = this.state.history;
+    if (!history) {
+      return;
+    }
+
+    const sequence = ++this.detailSequence;
+    const detail = keep ? history.detail : undefined;
+    this.update({ history: { ...history, detailId: id, detail, detailError: undefined } });
+    try {
+      const result = await this.client.detail(id);
+      if (sequence === this.detailSequence && this.state.history) {
+        this.update({ history: { ...this.state.history, detail: result } });
+      }
+    } catch (error) {
+      if (sequence === this.detailSequence && this.state.history) {
+        this.update({ history: { ...this.state.history, detailError: message(error) } });
+      }
+    }
+  }
+
+  closeDetail() {
+    ++this.detailSequence;
+    const history = this.state.history;
+    if (history) {
+      this.update({
+        history: { ...history, detailId: undefined, detail: undefined, detailError: undefined },
+      });
+    }
+  }
+
+  reportHistoryError(error: unknown) {
+    const history = this.state.history;
+    if (history) {
+      this.update({ history: { ...history, detailError: message(error) } });
+    }
+  }
+}

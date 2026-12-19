@@ -20,6 +20,7 @@ const layers = new Map([
       './core',
       './contracts',
       'node:child_process',
+      'node:path',
       'node:stream',
       'node:stream/web',
       '@agentclientprotocol/sdk',
@@ -38,7 +39,7 @@ const layers = new Map([
       '@modelcontextprotocol/sdk/server/stdio.js',
     ],
   ],
-  ['./app', ['./bridge', './contracts', 'react', 'react-dom/client']],
+  ['./app', ['./bridge', './contracts', 'react', 'react-dom/client', 'lucide-react']],
   ['./bridge', ['./contracts', '@modelcontextprotocol/ext-apps']],
 ]);
 const layerPaths = [...layers.keys()];
@@ -49,7 +50,7 @@ const scopedAccess = [
   },
   {
     package: 'node:crypto',
-    caller: /^\.\/(?:storage\/.+|server\/tools\/tasks\.ts)$/u,
+    caller: /^\.\/(?:storage\/.+|server\/tools\/(?:tasks|admin)\.ts)$/u,
   },
   {
     package: 'node:sqlite',
@@ -86,6 +87,23 @@ function layerOf(path) {
   return layerPaths.find((layer) => path.startsWith(layer + '/'));
 }
 
+function permitsUi(caller, target) {
+  if (/^\.\/app\/ui\//iu.test(caller) && /^\.\/(?:bridge|app\/(?:card|admin))\//iu.test(target)) {
+    return false;
+  }
+  if (
+    /^\.\/(?:app\/card\/|bridge\/mcp\/card\.)/iu.test(caller) &&
+    /^\.\/(?:app\/admin\/|bridge\/mcp\/admin\.|contracts\/admin\.)/iu.test(target)
+  ) {
+    return false;
+  }
+  if (/^\.\/app\/admin\//iu.test(caller) && /^\.\/app\/card\//iu.test(target)) {
+    return false;
+  }
+
+  return true;
+}
+
 function permits(layer, filename, node) {
   const specifier = node.source.value;
   const caller = sourcePath(filename);
@@ -105,6 +123,12 @@ function permits(layer, filename, node) {
   }
 
   const target = localImport ? sourcePath(resolve(dirname(filename), specifier)) : specifier;
+  if (layer === './bootstrap' && /^\.\/providers\/acp\/provider\.ts$/u.test(target)) {
+    return true;
+  }
+  if (!permitsUi(caller, target)) {
+    return false;
+  }
   if (
     localImport &&
     /^\.\/server\/mentions\//iu.test(caller) &&

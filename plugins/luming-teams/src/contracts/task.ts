@@ -57,32 +57,36 @@ export const statuses = [
 ] as const;
 
 export type TaskStatus = (typeof statuses)[number];
-export type TaskPhase =
-  | 'waiting_member'
-  | 'preparing'
-  | 'connecting'
-  | 'creating_session'
-  | 'resuming_session'
-  | 'configuring'
-  | 'prompting'
-  | 'working'
-  | 'tool_call'
-  | 'delivering'
-  | 'awaiting_review'
-  | 'cancelling'
-  | 'finished';
+
+export const phases = [
+  'waiting_member',
+  'preparing',
+  'connecting',
+  'creating_session',
+  'resuming_session',
+  'configuring',
+  'prompting',
+  'working',
+  'tool_call',
+  'delivering',
+  'awaiting_review',
+  'cancelling',
+  'finished',
+] as const;
+
+export type TaskPhase = (typeof phases)[number];
 
 export type TaskInput = z.input<typeof taskRequestSchema>;
 export type TaskRequest = z.output<typeof taskRequestSchema>;
 export type TaskOrigin = z.infer<typeof origin>;
 export type ReviewInput = z.infer<typeof reviewSchema>;
 
-const taskReview = reviewSchema.extend({
+export const taskReview = reviewSchema.extend({
   reviewerKind: z.literal('codex'),
   reviewerModel: required.nullable(),
   reviewedAt: z.int(),
 });
-const delivery = z.strictObject({
+export const delivery = z.strictObject({
   content: required,
   summary: text.nullable(),
   artifacts: z.array(resource),

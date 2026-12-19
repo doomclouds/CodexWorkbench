@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
+import { defaultProviderId } from '../contracts/configuration.ts';
 
 export const schemaVersion = 2;
-export const builtInProviderId = 'deepseek-harness';
+export const builtInProviderId = defaultProviderId;
 
 let expectedSchema: string | undefined;
 
@@ -35,8 +36,8 @@ export function createSchema(database: DatabaseSync): void {
   database.exec(`
     CREATE TABLE providers (
       id TEXT PRIMARY KEY NOT NULL,
-      kind TEXT NOT NULL,
-      name TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('deepseek-harness', 'acp')),
+      name TEXT NOT NULL UNIQUE,
       enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
       settings_json TEXT NOT NULL CHECK (json_valid(settings_json)),
       revision INTEGER NOT NULL CHECK (revision >= 1),

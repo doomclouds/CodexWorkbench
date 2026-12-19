@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { parseRequest } from '../../../src/contracts/task.ts';
+import { initialTask } from '../../../src/core/tasks/lifecycle.ts';
 import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
+import { createTaskStore } from '../../../src/storage/tasks/store.ts';
 
 const providerId = 'deepseek-harness';
 const memberInput = {
@@ -26,6 +29,7 @@ const storedBinding = {
   providerId,
   sessionId: 'session',
 };
+const dshEndpoint = { kind: 'deepseek-harness', entryPath: null };
 
 function setup(context) {
   const directory = mkdtempSync(join(tmpdir(), 'luming-teams-config-'));
@@ -41,6 +45,122 @@ function setup(context) {
 function providerInput(provider) {
   return { name: provider.name, enabled: provider.enabled, settings: provider.settings };
 }
+
+function acpInput(directory, name = 'Codex ACP') {
+  return {
+    kind: 'acp',
+    name,
+    enabled: false,
+    settings: {
+      entryPath: join(directory, 'agent.exe'),
+      args: ['--profile', 'A B', ''],
+      controlTimeoutMs: 15000,
+      promptTimeoutMs: 60000,
+    },
+  };
+}
+
+test('persists multiple independent provider identities and supports revision-bound deletion', (t) => {
+  const { directory, store } = setup(t);
+  const preset = store.getProvider();
+  const input = acpInput(directory);
+  const acp = store.createProvider(input);
+  assert.match(acp.id, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
+  assert.equal(acp.kind, 'acp');
+  assert.deepEqual(acp.settings, input.settings);
+  assert.equal(acp.revision, 1);
+  assert.throws(() => store.createProvider({ ...input, name: ' Codex ACP ' }), /UNIQUE/);
+
+  const reopened = createConfigurationStore(directory);
+  assert.equal(reopened.listProviders().length, 2);
+  assert.deepEqual(reopened.getProvider(acp.id), acp);
+  const changed = reopened.updateProvider(acp.id, acp.revision, (current) => ({
+    ...providerInput(current),
+    name: 'Codex Agent',
+    enabled: true,
+  }));
+  assert.equal(changed.id, acp.id);
+  assert.equal(changed.kind, acp.kind);
+  assert.equal(changed.revision, 2);
+  assert.deepEqual(store.getProvider(), preset);
+  assert.throws(() => reopened.deleteProvider(acp.id, acp.revision), /revision conflict/i);
+  reopened.deleteProvider(acp.id, changed.revision);
+  assert.throws(() => store.getProvider(acp.id), /Unknown provider/);
+  assert.deepEqual(store.listProviders(), [preset]);
+  store.deleteProvider(preset.id, preset.revision);
+  assert.deepEqual(reopened.listProviders(), []);
+});
+
+test('provider references prevent deletion and guard the launcher once task history exists', (t) => {
+  const { directory, store } = setup(t);
+  const acp = store.createProvider(acpInput(directory));
+  const member = store.createMember({ ...memberInput, providerId: acp.id });
+  assert.deepEqual(store.providerReferences(acp.id), { members: 1, bindings: 0, tasks: 0 });
+  assert.deepEqual(store.memberReferences(member.id), { bindings: 0, tasks: 0 });
+  assert.deepEqual(store.snapshot(member.id), { member, provider: acp });
+  assert.throws(() => store.deleteProvider(acp.id, acp.revision), /existing members/i);
+
+  const edited = store.updateProvider(acp.id, acp.revision, (current) => ({
+    ...providerInput(current),
+    settings: { ...current.settings, args: ['--acp'] },
+  }));
+  const tasks = createTaskStore(directory, 'project');
+  const task = initialTask(
+    'history',
+    'project',
+    parseRequest({
+      requestId: 'task',
+      memberId: member.id,
+      title: 'Inspect',
+      objective: 'Read',
+      instructions: 'Review',
+      scope: { access: 'read-only', paths: [] },
+      acceptanceCriteria: [{ id: 'one', description: 'Verify' }],
+    }),
+    {},
+  );
+  tasks.create(task, () => {});
+  assert.deepEqual(store.providerReferences(acp.id), { members: 1, bindings: 0, tasks: 1 });
+  assert.deepEqual(store.memberReferences(member.id), { bindings: 0, tasks: 1 });
+  assert.throws(
+    () =>
+      store.updateProvider(edited.id, edited.revision, () => ({
+        ...providerInput(edited),
+        settings: { ...edited.settings, args: ['--other'] },
+      })),
+    /existing tasks/i,
+  );
+  assert.throws(
+    () => store.updateMember(member.id, member.revision, () => memberInput),
+    /existing tasks/i,
+  );
+  assert.throws(() => store.deleteMember(member.id, member.revision), /existing tasks/i);
+  const sessions = createSessionStore(directory);
+  sessions.insert(
+    {
+      ...storedBinding,
+      providerId: acp.id,
+      key: { ...storedBinding.key, memberId: member.id },
+    },
+    { kind: edited.kind, entryPath: edited.settings.entryPath, args: edited.settings.args },
+  );
+  assert.deepEqual(store.providerReferences(acp.id), { members: 1, bindings: 1, tasks: 1 });
+  assert.throws(
+    () =>
+      store.updateProvider(edited.id, edited.revision, () => ({
+        ...providerInput(edited),
+        settings: { ...edited.settings, entryPath: join(directory, 'other.exe') },
+      })),
+    /existing session bindings/i,
+  );
+  const disabled = store.updateProvider(edited.id, edited.revision, () => ({
+    ...providerInput(edited),
+    name: 'New name',
+    settings: { ...edited.settings, promptTimeoutMs: 120000 },
+  }));
+  assert.equal(disabled.name, 'New name');
+  assert.equal(disabled.settings.promptTimeoutMs, 120000);
+});
 
 test('initializes only the built-in provider, and retains edits across instances', (context) => {
   const { directory, store, databasePath } = setup(context);
@@ -59,21 +179,18 @@ test('initializes only the built-in provider, and retains edits across instances
     using database = new DatabaseSync(databasePath);
     assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
   }
-  const changed = store.updateProvider(
-    {
-      ...providerInput(provider),
-      name: '本机 DSH',
-      enabled: false,
-      settings: { ...provider.settings, promptTimeoutMs: 60000 },
-    },
-    provider.revision,
-  );
+  const changed = store.updateProvider(provider.id, provider.revision, () => ({
+    ...providerInput(provider),
+    name: '本机 DSH',
+    enabled: false,
+    settings: { ...provider.settings, promptTimeoutMs: 60000 },
+  }));
   const reopened = createConfigurationStore(directory);
   assert.deepEqual(reopened.getProvider(), changed);
   assert.equal(changed.createdAt, provider.createdAt);
   assert.equal(changed.revision, 2);
   assert.throws(
-    () => reopened.updateProvider(providerInput(provider), provider.revision),
+    () => reopened.updateProvider(provider.id, provider.revision, () => providerInput(provider)),
     /revision conflict/i,
   );
   assert.deepEqual(store.getProvider(), changed);
@@ -91,9 +208,9 @@ test(
     const store = createConfigurationStore(directory);
     const provider = store.getProvider();
     try {
-      const saved = store.updateProvider({
+      const saved = store.updateProvider(provider.id, 1, () => ({
         name, enabled: provider.enabled, settings: provider.settings
-      }, 1);
+      }));
       process.stdout.write(saved.name);
     } catch (error) {
       if (!error.message.includes('revision conflict')) {
@@ -154,13 +271,45 @@ test('stores exact member configuration, protects unique names and preserves sta
   assert.deepEqual(store.listMembers(), [renamed]);
 });
 
+test('moves adjacent members with equal or sparse ordering and protects all affected revisions', (t) => {
+  const { directory, store } = setup(t);
+  const first = store.createMember({ ...memberInput, name: 'A', sortOrder: 0 });
+  const second = store.createMember({ ...memberInput, name: 'B', sortOrder: 0 });
+  const third = store.createMember({ ...memberInput, name: 'C', sortOrder: 100 });
+  store.moveMember(first.id, first.revision, 'up');
+  assert.deepEqual(store.listMembers(), [first, second, third]);
+
+  store.moveMember(first.id, first.revision, 'down');
+  const reopened = createConfigurationStore(directory);
+  const ordered = reopened.listMembers();
+  assert.deepEqual(
+    ordered.map(({ id, revision, sortOrder }) => ({ id, revision, sortOrder })),
+    [
+      { id: second.id, revision: 2, sortOrder: 0 },
+      { id: first.id, revision: 2, sortOrder: 1 },
+      { id: third.id, revision: 2, sortOrder: 2 },
+    ],
+  );
+  assert.throws(
+    () => reopened.moveMember(second.id, second.revision, 'down'),
+    /revision conflict/i,
+  );
+  assert.deepEqual(store.listMembers(), ordered);
+  store.moveMember(first.id, 2, 'down');
+  assert.deepEqual(
+    reopened.listMembers().map(({ id }) => id),
+    [second.id, third.id, first.id],
+  );
+  assert.equal(store.getMember(second.id).revision, 2);
+});
+
 test('requires a still-registered member before committing a new production binding', (context) => {
   const { directory, store } = setup(context);
   const sessions = createSessionStore(directory);
   const member = store.createMember(memberInput);
   const binding = { ...storedBinding, key: { ...storedBinding.key, memberId: member.id } };
   store.deleteMember(member.id, member.revision);
-  assert.throws(() => sessions.insert(binding), /no longer belongs/i);
+  assert.throws(() => sessions.insert(binding, dshEndpoint), /no longer belongs/i);
   assert.equal(sessions.find(binding.key), undefined);
   const next = store.createMember(memberInput);
   const nextBinding = { ...binding, key: { ...binding.key, memberId: next.id } };
@@ -169,10 +318,10 @@ test('requires a still-registered member before committing a new production bind
     enabled: false,
   }));
   assert.throws(
-    () => sessions.insert({ ...nextBinding, providerId: 'other' }),
+    () => sessions.insert({ ...nextBinding, providerId: 'other' }, dshEndpoint),
     /no longer belongs/i,
   );
-  sessions.insert(nextBinding);
+  sessions.insert(nextBinding, dshEndpoint);
   assert.deepEqual(store.bindings(next.id), [nextBinding]);
   assert.deepEqual(store.snapshot(next.id), { member: paused, provider: store.getProvider() });
   assert.throws(() => store.deleteMember(next.id, paused.revision), /existing session bindings/i);
@@ -271,15 +420,18 @@ for (const [damage, mutate] of [
       assert.throws(() => store.getProvider(), /Unsupported Teams database schema/);
       assert.throws(
         () =>
-          store.updateProvider(
-            { ...providerInput(provider), name: 'Should not save' },
-            provider.revision,
-          ),
+          store.updateProvider(provider.id, provider.revision, () => ({
+            ...providerInput(provider),
+            name: 'Should not save',
+          })),
         /Unsupported Teams database schema/,
       );
       assert.throws(() => store.createMember(memberInput), /Unsupported Teams database schema/);
       assert.throws(() => sessions.find(storedBinding.key), /Unsupported Teams database schema/);
-      assert.throws(() => sessions.insert(storedBinding), /Unsupported Teams database schema/);
+      assert.throws(
+        () => sessions.insert(storedBinding, dshEndpoint),
+        /Unsupported Teams database schema/,
+      );
       assert.deepEqual(readFileSync(databasePath), original);
     },
   );

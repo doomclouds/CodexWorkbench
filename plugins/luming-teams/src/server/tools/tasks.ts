@@ -105,13 +105,13 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     },
     (input, extra) =>
       call(extra._meta, ({ tasks }, grants) => {
-        const { task, memberName } = tasks.startSelected(input);
+        const { task, memberName, memberAvatar } = tasks.startSelected(input);
         const cardToken = grants.cards.get(task.id) ?? randomUUID();
         grants.cards.set(task.id, cardToken);
 
         return result(
           {
-            ...card(task, memberName),
+            ...card(task, memberName, memberAvatar),
             nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
           },
           { cardToken },

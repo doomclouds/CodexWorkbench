@@ -1,37 +1,13 @@
 import { dirname, join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { ProviderInput } from '../../contracts/configuration.ts';
-import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
+import type { ProviderId } from '../../contracts/identity.ts';
+import type { SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from '../acp/client.ts';
+import { readSessionOptions, validateEntry } from '../acp/provider.ts';
 
-export interface ModelSelection {
-  readonly model?: string;
-  readonly reasoningEffort?: string;
-}
-
-export async function configure(session: ProviderSession, selection: ModelSelection) {
-  if (selection.model !== undefined) {
-    await session.setOption('model', selection.model);
-  }
-  if (selection.reasoningEffort !== undefined) {
-    await session.setOption('reasoning_effort', selection.reasoningEffort);
-    if (
-      selection.model !== undefined &&
-      session.options.find((item) => item.id === 'model')?.currentValue !== selection.model
-    ) {
-      throw new Error('The configured model changed while applying reasoning effort.');
-    }
-  }
-}
-
-export function validateEntry(entry?: string): void {
-  if (entry !== undefined && !isFullyQualifiedPath(entry, sep)) {
-    throw new Error('Expected an absolute DSH JavaScript entry path.');
-  }
-}
-
-function command(settings: ProviderInput['settings']) {
+function command(settings: ProviderInput['settings'], id: ProviderId) {
   const entry = settings.entryPath ?? undefined;
   validateEntry(entry);
   const script =
@@ -39,7 +15,7 @@ function command(settings: ProviderInput['settings']) {
   const useNode = entry !== undefined || platform === 'win32';
 
   return {
-    id: 'deepseek-harness',
+    id,
     command: useNode ? execPath : 'dsh',
     args: [...(useNode ? [script] : []), '--profile', 'acp'],
     env: { ...env, DSH_PERMISSION_MODE: 'read-only' },
@@ -48,18 +24,26 @@ function command(settings: ProviderInput['settings']) {
   };
 }
 
-export function createDeepSeekProvider(settings: ProviderInput['settings']): SessionProvider {
-  return createAcpProvider(command(settings));
+export function createDeepSeekProvider(
+  settings: ProviderInput['settings'],
+  id: ProviderId,
+): SessionProvider {
+  return createAcpProvider(command(settings, id));
 }
 
-export async function testConnection(settings: ProviderInput['settings'], cwd: string) {
-  return testAcpConnection(command(settings), cwd);
+export async function testConnection(
+  settings: ProviderInput['settings'],
+  cwd: string,
+  id: ProviderId,
+) {
+  return testAcpConnection(command(settings, id), cwd);
 }
 
 export async function discoverOptions(
   settings: ProviderInput['settings'],
   cwd: string,
   writeInput: (contents: string) => string,
+  id: ProviderId,
   modelId?: string,
 ) {
   const patch = [{ id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } }];
@@ -68,16 +52,7 @@ export async function discoverOptions(
     throw new Error('Expected an absolute diagnostic patch path.');
   }
 
-  const probe = command(settings);
+  const probe = command(settings, id);
   const provider = createAcpProvider({ ...probe, args: [...probe.args, '--patch', patchPath] });
-  const session = await provider.open(cwd);
-  try {
-    if (modelId !== undefined) {
-      await session.setOption('model', modelId);
-    }
-
-    return session.options;
-  } finally {
-    await session.close();
-  }
+  return readSessionOptions(provider, cwd, modelId);
 }

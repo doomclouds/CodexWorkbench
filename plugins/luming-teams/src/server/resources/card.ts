@@ -14,7 +14,7 @@ export function registerCard(server: McpServer, html: string) {
           uri: cardUri,
           mimeType,
           text: html,
-          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } },
+          _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } },
         },
       ],
     }),

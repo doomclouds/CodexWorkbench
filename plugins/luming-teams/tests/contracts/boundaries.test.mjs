@@ -13,13 +13,20 @@ async function diagnostics(file, code) {
 }
 
 const allowed = [
+  ['app/admin/editor.tsx', 'const field = <TextField label="成员" />;'],
+  ['app/ui/menu.tsx', 'const trigger = <input style={{anchorName: name}} />;'],
+  ['app/admin/main.tsx', "import { Users } from 'lucide-react';"],
+  ['app/admin/forms/member.tsx', "import { Select } from '../../ui/index.ts';"],
+  ['providers/acp/provider.ts', "import { sep } from 'node:path';"],
+  ['bootstrap/configuration.ts', "import '../providers/acp/provider.ts';"],
+  ['server/tools/admin.ts', "import { randomUUID } from 'node:crypto';"],
   ['bootstrap/main.ts', "import '@modelcontextprotocol/sdk/server/stdio.js';"],
   ['server/context.ts', "import { fileURLToPath } from 'node:url';"],
   ['server/tools/tasks.ts', "import { randomUUID } from 'node:crypto';"],
   ['storage/tasks/ownership.ts', "import { randomUUID } from 'node:crypto';"],
-  ['server/mentions/search.ts', "import { memberIcon } from './icons.ts';"],
+  ['server/mentions/search.ts', "import { memberIcon } from '../../contracts/avatars.ts';"],
   ['server/mentions/search.ts', "import { mentionInput } from '../../contracts/mcp.ts';"],
-  ['server/Mentions/search.ts', "import { memberIcon } from './icons.ts';"],
+  ['server/Mentions/search.ts', "import { memberIcon } from '../../contracts/avatars.ts';"],
   ['server/Mentions/search.ts', "import { mentionInput } from '../../contracts/mcp.ts';"],
   ['app/card/main.tsx', "import 'react-dom/client';"],
   ['storage/tasks/store.ts', "import 'node:sqlite';"],
@@ -80,6 +87,18 @@ for (const [file, code, rule] of [
   });
 }
 
+for (const code of ['<input />', '<select />', '<textarea />', '<div style={{padding:1}} />']) {
+  test('require shared controls and CSS for ' + code, async () => {
+    for (const file of ['app/admin/forms/editor.tsx', 'app/card/body.tsx']) {
+      assert.ok(
+        (await diagnostics(file, 'const fragment = ' + code + ';')).includes(
+          'no-restricted-syntax',
+        ),
+      );
+    }
+  });
+}
+
 for (const [file, code] of allowed) {
   test('allow ' + file + ' ' + code, async () => {
     assert.deepEqual(await diagnostics(file, code), []);
@@ -87,6 +106,15 @@ for (const [file, code] of allowed) {
 }
 
 const rejected = [
+  ['app/admin/page.tsx', "import '../card/task-card.tsx';"],
+  ['app/card/task-card.tsx', "import '../../bridge/mcp/admin.ts';"],
+  ['app/ui/index.ts', "import '../../bridge/mcp/admin.ts';"],
+  ['bridge/mcp/card.ts', "import './admin.ts';"],
+  ['app/admin/form.tsx', "import '@modelcontextprotocol/ext-apps';"],
+  ['bootstrap/main.ts', "import '../providers/acp/transport.ts';"],
+  ['server/tools/admin.ts', "import '../../storage/configuration/store.ts';"],
+  ['server/tools/admin.ts', "import '../../core/ports/configuration.ts';"],
+  ['server/mentions/search.ts', "import '../tools/admin.ts';"],
   ['server/tools/start.ts', "import '../../core/sessions/manager.ts';"],
   ['server/tools/start.ts', "import '../../core/ports/provider.ts';"],
   ['server/tools/start.ts', "import '../../providers/deepseek-harness/provider.ts';"],

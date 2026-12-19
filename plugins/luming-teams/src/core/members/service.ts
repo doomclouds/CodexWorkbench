@@ -11,16 +11,31 @@ export function createMemberService(store: ConfigurationStore) {
   return {
     list: () => store.listMembers(),
     get: (id: string) => store.getMember(memberId(id)),
+    catalog() {
+      return store.readCatalog((catalog) => ({
+        members: catalog.listMembers().map((member) => ({
+          ...member,
+          references: catalog.memberReferences(member.id),
+          bindings: catalog.bindings(member.id),
+        })),
+        providers: catalog.listProviders().map((provider) => ({
+          ...provider,
+          references: catalog.providerReferences(provider.id),
+        })),
+      }));
+    },
     candidates() {
       return store.readCatalog((catalog) => {
-        const provider = catalog.getProvider();
-        if (!provider.enabled) {
-          return [];
-        }
+        const available = new Set(
+          catalog
+            .listProviders()
+            .filter((provider) => provider.enabled)
+            .map((provider) => provider.id),
+        );
 
         return catalog
           .listMembers()
-          .filter((member) => member.enabled && member.providerId === provider.id)
+          .filter((member) => member.enabled && available.has(member.providerId))
           .map(({ id, name, avatar, description }) => ({ id, name, avatar, description }));
       });
     },
@@ -40,6 +55,14 @@ export function createMemberService(store: ConfigurationStore) {
     remove(id: string, revision: number) {
       store.deleteMember(memberId(id), checkRevision(revision));
     },
+    move(id: string, revision: number, direction: 'up' | 'down') {
+      if (direction !== 'up' && direction !== 'down') {
+        throw new Error('Invalid move direction.');
+      }
+
+      store.moveMember(memberId(id), checkRevision(revision), direction);
+    },
+    references: (id: string) => store.memberReferences(memberId(id)),
     bindings: (id: string) => store.bindings(memberId(id)),
   };
 }

@@ -1,0 +1,508 @@
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--teams-ui-font);
+  font-size: var(--teams-ui-text-md);
+  line-height: 1.5;
+  color: var(--teams-ui-text);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
+  outline-offset: var(--teams-ui-focus-offset);
+}
+
+.teams-ui-button {
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-control);
+  background: var(--teams-ui-surface);
+  color: var(--teams-ui-text);
+  min-height: var(--teams-ui-control-height);
+  padding-inline: var(--teams-ui-space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--teams-ui-space-2);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--teams-ui-motion-state-change),
+    border-color var(--teams-ui-motion-state-change);
+}
+
+.teams-ui-button:not(:disabled):hover,
+.teams-ui-button[data-variant='ghost']:not(:disabled):hover {
+  background: var(--teams-ui-hover);
+}
+
+.teams-ui-button:not(:disabled):active,
+.teams-ui-button[data-variant='ghost']:not(:disabled):active,
+.teams-ui-button[aria-pressed='true'] {
+  background: var(--teams-ui-selected);
+}
+
+.teams-ui-button[data-variant='ghost'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.teams-ui-button[data-variant='primary'] {
+  color: var(--teams-ui-accent-text);
+  background: var(--teams-ui-accent);
+  border-color: transparent;
+}
+
+.teams-ui-button[data-variant='primary']:not(:disabled):hover {
+  background: var(--teams-ui-accent-hover);
+}
+
+.teams-ui-button[data-variant='primary']:not(:disabled):active {
+  background: var(--teams-ui-accent-pressed);
+}
+
+.teams-ui-button[data-variant='ink'] {
+  color: var(--teams-ui-ink-text);
+  background: var(--teams-ui-ink);
+  border-color: transparent;
+  border-radius: var(--teams-ui-radius-item);
+}
+
+.teams-ui-button[data-variant='ink']:not(:disabled):hover {
+  background: var(--teams-ui-ink-hover);
+}
+
+.teams-ui-button[data-variant='ink']:not(:disabled):active {
+  background: var(--teams-ui-ink-pressed);
+}
+
+.teams-ui-button[data-tone='danger'] {
+  color: var(--teams-ui-danger);
+}
+
+.teams-ui-button[data-variant='primary'][data-tone='danger'] {
+  color: var(--teams-ui-accent-text);
+  background: var(--teams-ui-danger);
+}
+
+.teams-ui-button[data-variant='primary'][data-tone='danger']:not(:disabled):hover,
+.teams-ui-button[data-variant='primary'][data-tone='danger']:not(:disabled):active {
+  background: color-mix(in srgb, var(--teams-ui-danger) 88%, var(--teams-ui-text));
+}
+
+.teams-ui-button[data-icon-only] {
+  padding: var(--teams-ui-space-1);
+  width: var(--teams-ui-tool-size);
+  height: var(--teams-ui-tool-size);
+}
+
+.teams-ui-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.teams-ui-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.teams-ui-icon > svg,
+svg.teams-ui-icon {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  stroke-width: 1.6;
+}
+
+.teams-ui-spinner {
+  animation: teams-ui-spin var(--teams-ui-motion-busy-spin) infinite;
+}
+
+.teams-ui-field {
+  display: grid;
+  gap: var(--teams-ui-space-2);
+  min-width: 0;
+}
+
+.teams-ui-field__label {
+  color: var(--teams-ui-text);
+  font-size: var(--teams-ui-text-md);
+}
+
+.teams-ui-field__content {
+  display: grid;
+  gap: var(--teams-ui-space-1);
+  min-width: 0;
+}
+
+.teams-ui-field__description,
+.teams-ui-field__error {
+  font-size: var(--teams-ui-text-sm);
+  margin: 0;
+}
+
+.teams-ui-field__description {
+  color: var(--teams-ui-muted);
+}
+
+.teams-ui-field__error {
+  color: var(--teams-ui-danger);
+}
+
+.teams-ui-input {
+  color: var(--teams-ui-text);
+  background: var(--teams-ui-surface);
+  border: var(--teams-ui-hairline) solid var(--teams-ui-control-border);
+  border-radius: var(--teams-ui-radius-control);
+  min-height: var(--teams-ui-control-height);
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--teams-ui-space-1);
+  padding-inline: var(--teams-ui-space-3);
+}
+
+.teams-ui-input::placeholder {
+  color: var(--teams-ui-muted);
+}
+
+.teams-ui-input:not(:disabled):hover {
+  border-color: var(--teams-ui-muted);
+}
+
+.teams-ui-input[aria-invalid='true'] {
+  border-color: var(--teams-ui-danger);
+}
+
+.teams-ui-input:disabled {
+  opacity: 0.66;
+}
+
+.teams-ui-input[readonly] {
+  background: var(--teams-ui-soft);
+}
+
+.teams-ui-textarea {
+  resize: vertical;
+}
+
+.teams-ui-select {
+  position: relative;
+  min-width: 0;
+}
+
+.teams-ui-select select {
+  appearance: none;
+  padding-inline-end: var(--teams-ui-space-8);
+  cursor: pointer;
+}
+
+.teams-ui-select__indicator {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  position: absolute;
+  inset-inline-end: var(--teams-ui-space-3);
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+  color: var(--teams-ui-muted);
+}
+
+.teams-ui-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  min-height: var(--teams-ui-control-height);
+  cursor: pointer;
+}
+
+.teams-ui-checkbox input {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  margin: 0;
+  accent-color: var(--teams-ui-accent);
+}
+
+.teams-ui-checkbox:has(input:disabled) {
+  cursor: default;
+  opacity: 0.66;
+}
+
+.teams-ui-status {
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--teams-ui-space-1);
+  overflow-wrap: anywhere;
+}
+
+.teams-ui-status[data-tone='success'] {
+  color: var(--teams-ui-success);
+}
+
+.teams-ui-status[data-tone='warning'] {
+  color: var(--teams-ui-warning);
+}
+
+.teams-ui-status[data-tone='danger'] {
+  color: var(--teams-ui-danger);
+}
+
+.teams-ui-status[data-tone='link'] {
+  color: var(--teams-ui-link);
+}
+
+.teams-ui-avatar {
+  width: var(--teams-ui-avatar);
+  height: var(--teams-ui-avatar);
+  border-radius: var(--teams-ui-radius-control);
+  background: var(--teams-ui-soft);
+  color: var(--teams-ui-text);
+  font-weight: var(--teams-ui-text-section-weight);
+  flex: 0 0 auto;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+}
+
+.teams-ui-avatar[data-size='profile'] {
+  width: var(--teams-ui-profile);
+  height: var(--teams-ui-profile);
+}
+
+.teams-ui-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.teams-ui-tabs {
+  display: flex;
+  flex-direction: row;
+  gap: var(--teams-ui-tool-gap);
+  align-items: stretch;
+}
+
+.teams-ui-tabs[data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+.teams-ui-tabs__tab {
+  color: var(--teams-ui-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--teams-ui-radius-item);
+  min-height: var(--teams-ui-touch);
+  padding: var(--teams-ui-space-1) var(--teams-ui-space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--teams-ui-space-1);
+  cursor: pointer;
+}
+
+.teams-ui-tabs[data-orientation='vertical'] .teams-ui-tabs__tab {
+  flex-direction: column;
+  font-size: var(--teams-ui-text-xs);
+  padding-inline: var(--teams-ui-space-1);
+}
+
+.teams-ui-tabs__tab[aria-selected='true'] {
+  background: var(--teams-ui-selected);
+  color: var(--teams-ui-selected-text);
+}
+
+.teams-ui-tabs__tab:not(:disabled):not([aria-selected='true']):hover {
+  background: var(--teams-ui-hover);
+}
+
+.teams-ui-tabs__tab:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.teams-ui-scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.teams-ui-action-menu {
+  position: fixed;
+  inset: auto;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block, flip-inline;
+  margin: var(--teams-ui-space-1) 0;
+  min-width: max-content;
+  max-width: calc(100vw - var(--teams-ui-space-4));
+  max-height: calc(100vh - var(--teams-ui-space-8));
+  overflow: auto;
+  padding: var(--teams-ui-space-2);
+  color: var(--teams-ui-text);
+  background: var(--teams-ui-surface);
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-panel);
+  box-shadow: 0 var(--teams-ui-space-1) var(--teams-ui-space-3) var(--teams-ui-shadow);
+}
+
+.teams-ui-action-menu:popover-open {
+  animation: teams-ui-enter var(--teams-ui-motion-surface-enter);
+  display: grid;
+  transform-origin: top right;
+}
+
+.teams-ui-action-menu__item {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: var(--teams-ui-radius-item);
+  text-align: start;
+  min-height: var(--teams-ui-control-height);
+  padding-inline: var(--teams-ui-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  cursor: pointer;
+  white-space: normal;
+}
+
+.teams-ui-action-menu__item:not(:disabled):hover {
+  background: var(--teams-ui-hover);
+}
+
+.teams-ui-action-menu__item:disabled {
+  color: var(--teams-ui-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.teams-ui-action-menu__item[data-tone='danger'] {
+  color: var(--teams-ui-danger);
+}
+
+.teams-ui-action-menu__separator {
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  margin-block: var(--teams-ui-space-1);
+}
+
+.teams-ui-dialog {
+  padding: 0;
+  min-width: min(
+    calc(var(--teams-ui-sidebar) + var(--teams-ui-space-8)),
+    100% - var(--teams-ui-space-4)
+  );
+  max-width: min(90vw, calc(var(--teams-ui-sidebar) * 2));
+  max-height: calc(100vh - var(--teams-ui-space-8));
+  background: var(--teams-ui-surface);
+  color: var(--teams-ui-text);
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-panel);
+  box-shadow: 0 var(--teams-ui-space-1) var(--teams-ui-space-3) var(--teams-ui-shadow);
+}
+
+.teams-ui-dialog::backdrop {
+  background: var(--teams-ui-backdrop);
+}
+
+.teams-ui-dialog[open] {
+  animation: teams-ui-dialog var(--teams-ui-motion-dialog-enter);
+}
+
+.teams-ui-dialog__body {
+  padding: var(--teams-ui-space-6);
+  display: grid;
+  gap: var(--teams-ui-space-4);
+}
+
+.teams-ui-dialog__header {
+  display: flex;
+  gap: var(--teams-ui-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.teams-ui-dialog__header h2 {
+  font-size: var(--teams-ui-text-xl);
+  font-weight: var(--teams-ui-text-section-weight);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.teams-ui-dialog__description {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.teams-ui-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--teams-ui-space-2);
+}
+
+@media (pointer: coarse) {
+  .teams-ui-button,
+  .teams-ui-action-menu__item,
+  .teams-ui-input,
+  .teams-ui-checkbox {
+    min-height: var(--teams-ui-touch);
+  }
+
+  .teams-ui-button[data-icon-only] {
+    width: var(--teams-ui-touch);
+    height: var(--teams-ui-touch);
+  }
+}
+
+@keyframes teams-ui-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes teams-ui-enter {
+  from {
+    scale: 0.96;
+  }
+}
+
+@keyframes teams-ui-dialog {
+  from {
+    scale: 0.98;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teams-ui-button,
+  .teams-ui-spinner,
+  .teams-ui-action-menu:popover-open,
+  .teams-ui-dialog[open] {
+    transition: none;
+    animation: none;
+  }
+}

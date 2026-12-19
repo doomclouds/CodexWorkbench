@@ -1,10 +1,11 @@
 import { createMemberService } from '../core/members/service.ts';
 import { createProviderService } from '../core/providers/service.ts';
 import {
-  discoverOptions,
-  testConnection,
+  discoverLocalOptions,
+  testLocalConnection,
   validateEntry,
-} from '../providers/deepseek-harness/provider.ts';
+} from '../providers/acp/provider.ts';
+import { discoverOptions, testConnection } from '../providers/deepseek-harness/provider.ts';
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import {
   isDiagnosticFile,
@@ -17,34 +18,41 @@ export function createTeamConfiguration(directory = teamsHome()) {
   const store = createConfigurationStore(directory);
   const provider = createProviderService(store, validateEntry);
 
-  function diagnosticSettings() {
-    const { settings } = provider.get();
-    if (settings.entryPath !== null && !isDiagnosticFile(settings.entryPath)) {
-      throw new Error('Configured DSH JavaScript entry path does not point to a file.');
+  function diagnosticProvider(id?: string) {
+    const current = provider.get(id);
+    if (current.settings.entryPath !== null && !isDiagnosticFile(current.settings.entryPath)) {
+      throw new Error('Configured provider entry path does not point to a file.');
     }
 
-    return settings;
+    return current;
   }
 
   return {
     members: createMemberService(store),
     provider: {
       ...provider,
-      async testConnection() {
-        const settings = diagnosticSettings();
-
-        return withDiagnosticDirectory((cwd) => testConnection(settings, cwd));
-      },
-      async discoverOptions(modelId?: string) {
-        const settings = diagnosticSettings();
+      async testConnection(id?: string) {
+        const configuration = diagnosticProvider(id);
 
         return withDiagnosticDirectory((cwd) =>
-          discoverOptions(
-            settings,
-            cwd,
-            (contents) => writeDiagnosticInput(cwd, contents),
-            modelId,
-          ),
+          configuration.kind === 'deepseek-harness'
+            ? testConnection(configuration.settings, cwd, configuration.id)
+            : testLocalConnection(configuration, cwd),
+        );
+      },
+      async discoverOptions(modelId?: string, id?: string) {
+        const configuration = diagnosticProvider(id);
+
+        return withDiagnosticDirectory((cwd) =>
+          configuration.kind === 'deepseek-harness'
+            ? discoverOptions(
+                configuration.settings,
+                cwd,
+                (contents) => writeDiagnosticInput(cwd, contents),
+                configuration.id,
+                modelId,
+              )
+            : discoverLocalOptions(configuration, cwd, modelId),
         );
       },
     },

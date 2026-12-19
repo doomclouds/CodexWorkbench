@@ -126,10 +126,105 @@ async function inspectThread(call, cwd, member) {
   const uri = current.tools.team_start._meta.ui.resourceUri;
   const card = await read(uri);
   assert.equal(card.mimeType, 'text/html;profile=mcp-app');
+  const entrypoints = Object.entries(current.tools)
+    .filter(([, spec]) => spec._meta?.['openai/ui']?.entrypoints?.length)
+    .map(([name, spec]) => [name, spec._meta['openai/ui'].entrypoints]);
+  assert.deepEqual(entrypoints, [['team_manage', [{ type: 'thread' }]]]);
+  const manage = current.tools.team_manage;
+  assert.deepEqual(manage._meta.ui.visibility, ['app']);
+  assert.deepEqual(current.tools.team_admin._meta.ui.visibility, ['app']);
+  assert.notEqual(manage._meta.ui.resourceUri, uri);
+  assert.equal((await read(manage._meta.ui.resourceUri)).mimeType, 'text/html;profile=mcp-app');
   const list = await tool('team_list');
   assert.ok(!list.isError, JSON.stringify(list.content));
 
   return { tool, items: list.structuredContent.items };
+}
+
+async function openAdmin(thread) {
+  const opened = await thread.tool('team_manage');
+  assert.ok(!opened.isError, JSON.stringify(opened.content));
+  const adminToken = opened._meta.adminToken;
+  assert.ok(typeof adminToken === 'string' && adminToken.length > 0);
+  assert.ok(!JSON.stringify(opened.structuredContent ?? {}).includes(adminToken));
+  assert.ok(!JSON.stringify(opened.content).includes(adminToken));
+
+  async function command(input) {
+    const response = await thread.tool('team_admin', { adminToken, command: input });
+    assert.ok(!response.isError, JSON.stringify(response.content));
+
+    return response.structuredContent.value;
+  }
+
+  return { adminToken, command };
+}
+
+async function verifyAdmin(first, second, third, member) {
+  const admin = await openAdmin(first);
+  const catalog = await admin.command({ action: 'catalog' });
+  assert.deepEqual(
+    catalog.members.map(({ id }) => id),
+    [member.id],
+  );
+  assert.equal(catalog.providers[0].id, member.providerId);
+
+  const input = memberInput('管理测试员', { enabled: false });
+  const created = await admin.command({ action: 'createMember', input });
+  assert.equal(created.name, input.name);
+  assert.equal(created.enabled, false);
+  const updated = await admin.command({
+    action: 'updateMember',
+    memberId: created.id,
+    expectedRevision: created.revision,
+    changes: { name: '管理测试员已编辑', instructions: '仅使用临时测试项目。' },
+  });
+  assert.equal(updated.id, created.id);
+  assert.equal(updated.revision, created.revision + 1);
+  assert.equal(updated.name, '管理测试员已编辑');
+  assert.equal(updated.instructions, '仅使用临时测试项目。');
+
+  for (const thread of [second, third]) {
+    const unauthorized = await thread.tool('team_admin', {
+      adminToken: admin.adminToken,
+      command: { action: 'catalog' },
+    });
+    assert.equal(unauthorized.isError, true);
+  }
+  const unauthorizedEdit = await second.tool('team_admin', {
+    adminToken: admin.adminToken,
+    command: {
+      action: 'updateMember',
+      memberId: updated.id,
+      expectedRevision: updated.revision,
+      changes: { name: '跨对话非法编辑' },
+    },
+  });
+  assert.equal(unauthorizedEdit.isError, true);
+  const otherAdmin = await openAdmin(second);
+  assert.notEqual(otherAdmin.adminToken, admin.adminToken);
+  const otherCatalog = await otherAdmin.command({ action: 'catalog' });
+  const readback = otherCatalog.members.find((entry) => entry.id === updated.id);
+  assert.equal(readback?.name, updated.name);
+  assert.equal(readback.revision, updated.revision);
+  assert.equal(readback.instructions, updated.instructions);
+  assert.deepEqual(readback.references, { bindings: 0, tasks: 0 });
+  assert.deepEqual(readback.projects, []);
+  const crossProject = await openAdmin(third);
+  const crossCatalog = await crossProject.command({ action: 'catalog' });
+  assert.equal(crossCatalog.members.find((entry) => entry.id === updated.id)?.name, updated.name);
+
+  await otherAdmin.command({
+    action: 'deleteMember',
+    memberId: updated.id,
+    expectedRevision: updated.revision,
+  });
+  assert.deepEqual(
+    (await admin.command({ action: 'catalog' })).members.map(({ id }) => id),
+    [member.id],
+  );
+  console.log(
+    'Verified the single Thread management entrypoint, app-only operations, thread credentials and global member create/update/delete.',
+  );
 }
 
 async function verify(call, member) {
@@ -169,6 +264,7 @@ async function verify(call, member) {
   assert.equal(third.items.length, 0);
   assert.ok((await third.tool('team_get', { taskId })).isError);
   console.log('Verified two threads in project A and isolation from project B.');
+  await verifyAdmin(first, second, third, member);
 }
 
 async function run(member) {

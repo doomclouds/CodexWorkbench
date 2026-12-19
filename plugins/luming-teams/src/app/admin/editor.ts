@@ -1,0 +1,202 @@
+import type { Catalog, ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
+import {
+  memberSchema,
+  providerDraftSchema,
+  type MemberDraft,
+  type ProviderDraft,
+} from '../../contracts/configuration.ts';
+
+export type Section = 'members' | 'providers';
+
+export interface MemberEditor {
+  kind: 'member';
+  base?: ManagedMember;
+  initial: MemberDraft;
+  draft: MemberDraft;
+  key: number;
+  focusName?: boolean;
+}
+
+export interface ProviderEditor {
+  kind: 'provider';
+  base?: ManagedProvider;
+  initial: ProviderDraft;
+  draft: ProviderDraft;
+  key: number;
+  focusName?: boolean;
+}
+
+export type Editor = MemberEditor | ProviderEditor;
+
+export function equalValue(left: unknown, right: unknown) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export function dirty(editor?: Editor) {
+  return Boolean(editor && !equalValue(editor.initial, editor.draft));
+}
+
+export function validEditor(editor: Editor) {
+  return editor.kind === 'member'
+    ? memberSchema.safeParse(editor.draft).success
+    : providerDraftSchema.safeParse(editor.draft).success;
+}
+
+function memberDraft(member: ManagedMember): MemberDraft {
+  const {
+    name,
+    description,
+    avatar,
+    enabled,
+    sortOrder,
+    providerId,
+    modelId,
+    reasoningEffort,
+    instructions,
+  } = member;
+
+  return {
+    name,
+    description,
+    avatar,
+    enabled,
+    sortOrder,
+    providerId,
+    modelId,
+    reasoningEffort,
+    instructions,
+  };
+}
+
+function providerDraft(provider: ManagedProvider): ProviderDraft {
+  const { kind, name, enabled, settings } = provider;
+  return { kind, name, enabled, settings };
+}
+
+export function editMember(member: ManagedMember, key: number): MemberEditor {
+  const initial = memberDraft(member);
+  return { kind: 'member', base: member, initial, draft: initial, key };
+}
+
+export function editProvider(provider: ManagedProvider, key: number): ProviderEditor {
+  const initial = providerDraft(provider);
+  return { kind: 'provider', base: provider, initial, draft: initial, key };
+}
+
+export function newMember(catalog: Catalog, key: number, from?: MemberDraft): MemberEditor {
+  const provider = catalog.providers.find((item) => item.enabled);
+  const sortOrder = Math.max(0, ...catalog.members.map((item) => item.sortOrder)) + 1;
+  const initial: MemberDraft = {
+    name: '',
+    description: '',
+    avatar: 'whale',
+    enabled: true,
+    sortOrder,
+    providerId: provider?.id ?? '',
+    modelId: '',
+    reasoningEffort: null,
+    instructions: '',
+    ...from,
+  };
+  initial.name = '';
+  initial.sortOrder = sortOrder;
+
+  return { kind: 'member', draft: initial, initial, key, focusName: true };
+}
+
+export function newProvider(key: number): ProviderEditor {
+  const initial: ProviderDraft = {
+    kind: 'acp',
+    name: '',
+    enabled: true,
+    settings: { entryPath: null, args: [], controlTimeoutMs: 15000, promptTimeoutMs: 180000 },
+  };
+
+  return { kind: 'provider', draft: initial, initial, key, focusName: true };
+}
+
+export function latestEditor(catalog: Catalog, editor: Editor): Editor | undefined {
+  if (editor.kind === 'member') {
+    const member = catalog.members.find((item) => item.id === editor.base?.id);
+    return member && editMember(member, editor.key);
+  }
+
+  const provider = catalog.providers.find((item) => item.id === editor.base?.id);
+  return provider && editProvider(provider, editor.key);
+}
+
+function rebaseFields<T extends object>(initial: T, local: T, latest: T): T {
+  const draft = { ...latest };
+
+  for (const key of Object.keys(local) as Array<keyof T>) {
+    if (!equalValue(local[key], initial[key])) {
+      draft[key] = local[key];
+    }
+  }
+
+  return draft;
+}
+
+export function rebaseEditor(editor: Editor, latest: Editor): Editor {
+  if (editor.kind === 'member' && latest.kind === 'member') {
+    const draft = rebaseFields(editor.initial, editor.draft, latest.draft);
+    return { ...latest, draft };
+  }
+  if (editor.kind === 'provider' && latest.kind === 'provider') {
+    const draft = rebaseFields(editor.initial, editor.draft, latest.draft);
+    draft.settings = rebaseFields(
+      editor.initial.settings,
+      editor.draft.settings,
+      latest.draft.settings,
+    );
+
+    return { ...latest, draft };
+  }
+
+  throw new Error('配置类型不一致');
+}
+
+const labels: Record<string, string> = {
+  name: '名称',
+  description: '简介',
+  avatar: '头像',
+  enabled: '启用',
+  sortOrder: '排序',
+  providerId: '提供方',
+  modelId: '模型',
+  reasoningEffort: '推理强度',
+  instructions: '职责指令',
+  kind: '类型',
+  settings: '启动设置',
+};
+
+export interface ChangeRow {
+  label: string;
+  local: string;
+  latest: string;
+}
+
+function readable(value: unknown): string {
+  if (typeof value === 'boolean') {
+    return value ? '已启用' : '已停用';
+  }
+  if (typeof value === 'string') {
+    return value || '（空）';
+  }
+
+  return value == null ? '（空）' : JSON.stringify(value, null, 2);
+}
+
+export function differences(editor: Editor, latest: Editor): ChangeRow[] {
+  const local = Object.entries(editor.draft);
+  const rows: ChangeRow[] = [];
+
+  for (const [key, value] of local) {
+    const current = Object.entries(latest.draft).find(([field]) => field === key)?.[1];
+    if (!equalValue(value, current)) {
+      rows.push({ label: labels[key] ?? key, local: readable(value), latest: readable(current) });
+    }
+  }
+
+  return rows;
+}

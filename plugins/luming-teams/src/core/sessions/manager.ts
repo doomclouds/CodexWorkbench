@@ -1,12 +1,13 @@
 import type { SessionBinding, SessionKey } from '../../contracts/identity.ts';
 import type { ProviderSession, SessionOpenObserver, SessionProvider } from '../ports/provider.ts';
-import type { SessionStore } from '../ports/sessions.ts';
+import type { ProviderEndpoint, SessionStore } from '../ports/sessions.ts';
 
 type Operation<T> = (session: ProviderSession, binding: SessionBinding) => Promise<T>;
 
 interface SessionOperation<T> {
   cwd: string;
   provider: SessionProvider;
+  endpoint: ProviderEndpoint;
   operation: Operation<T>;
   openObserver?: SessionOpenObserver;
 }
@@ -33,7 +34,7 @@ async function enqueue<T>(key: SessionKey, run: () => Promise<T>): Promise<T> {
 async function execute<T>(
   store: SessionStore,
   key: SessionKey,
-  { cwd, provider, operation, openObserver }: SessionOperation<T>,
+  { cwd, provider, endpoint, operation, openObserver }: SessionOperation<T>,
 ): Promise<T> {
   const prior = store.find(key);
   if (prior && prior.providerId !== provider.id) {
@@ -48,7 +49,7 @@ async function execute<T>(
 
   const binding = prior ?? { key, providerId: provider.id, sessionId: session.id };
   if (!prior) {
-    store.insert(binding);
+    store.insert(binding, endpoint);
   }
 
   return await operation(active.session, binding);

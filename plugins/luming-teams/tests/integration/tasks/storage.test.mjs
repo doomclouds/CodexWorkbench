@@ -223,7 +223,12 @@ test('persists idempotent creation and prevents cross-project reads and mutation
   const duplicate = reopened.create(initialTask('other-id', projectId, input, {}), () =>
     assert.fail('duplicate parent check'),
   );
-  assert.deepEqual(duplicate, { task: initial, created: false, memberName: member.name });
+  assert.deepEqual(duplicate, {
+    task: initial,
+    created: false,
+    memberName: member.name,
+    memberAvatar: member.avatar,
+  });
   assert.throws(
     () =>
       reopened.create(

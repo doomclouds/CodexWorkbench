@@ -8,7 +8,11 @@ import type {
   SessionBinding,
   SessionKey,
 } from '../../contracts/identity.ts';
-import { SessionBusyError, type SessionStore } from '../../core/ports/sessions.ts';
+import {
+  SessionBusyError,
+  type ProviderEndpoint,
+  type SessionStore,
+} from '../../core/ports/sessions.ts';
 import { withTeamsDatabase } from '../database.ts';
 
 function lockName(key: SessionKey): string {
@@ -52,18 +56,35 @@ function readBinding(database: DatabaseSync, key: SessionKey): SessionBinding | 
   };
 }
 
-function insertBinding(database: DatabaseSync, binding: SessionBinding): void {
+function insertBinding(
+  database: DatabaseSync,
+  binding: SessionBinding,
+  endpoint: ProviderEndpoint,
+): void {
   const result = database
     .prepare(`
       INSERT INTO session_bindings (project_id, member_id, provider_id, session_id)
-      SELECT ?, id, provider_id, ?
-      FROM members
-      WHERE id = ? AND provider_id = ?
+      SELECT ?, m.id, m.provider_id, ?
+      FROM members m
+      JOIN providers p ON p.id = m.provider_id
+      WHERE m.id = ? AND m.provider_id = ? AND p.kind = ?
+        AND json_extract(p.settings_json, '$.entryPath') IS ?
+        AND json(COALESCE(json_extract(p.settings_json, '$.args'), '[]')) = json(?)
     `)
-    .run(binding.key.projectId, binding.sessionId, binding.key.memberId, binding.providerId);
+    .run(
+      binding.key.projectId,
+      binding.sessionId,
+      binding.key.memberId,
+      binding.providerId,
+      endpoint.kind,
+      endpoint.entryPath,
+      JSON.stringify(endpoint.args ?? []),
+    );
 
   if (result.changes !== 1) {
-    throw new Error('The member no longer belongs to this provider.');
+    throw new Error(
+      'The member no longer belongs to this provider or its startup settings changed.',
+    );
   }
 }
 
@@ -85,8 +106,8 @@ export function createSessionStore(directory: string): SessionStore {
     find(key) {
       return withTeamsDatabase(root, (database) => readBinding(database, key));
     },
-    insert(binding) {
-      withTeamsDatabase(root, (database) => insertBinding(database, binding));
+    insert(binding, endpoint) {
+      withTeamsDatabase(root, (database) => insertBinding(database, binding, endpoint));
     },
   };
 }

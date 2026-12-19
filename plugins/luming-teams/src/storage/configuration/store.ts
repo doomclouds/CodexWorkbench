@@ -2,11 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
+  memberRecordSchema,
   parseMember,
   parseProvider,
+  parseProviderDraft,
+  providerRecordSchema,
   type Member,
   type MemberInput,
   type ProviderConfiguration,
+  type ProviderDraft,
   type ProviderInput,
 } from '../../contracts/configuration.ts';
 import type {
@@ -55,7 +59,7 @@ function metadata(row: Row) {
 }
 
 function memberRecord(row: Row): Member {
-  const input = parseMember({
+  return memberRecordSchema.parse({
     name: row.name,
     description: row.description,
     avatar: row.avatar,
@@ -65,9 +69,9 @@ function memberRecord(row: Row): Member {
     modelId: row.model_id,
     reasoningEffort: row.reasoning_effort,
     instructions: row.instructions,
+    id: row.id,
+    ...metadata(row),
   });
-
-  return { ...input, id: text(row.id) as MemberId, ...metadata(row) };
 }
 
 function getMember(database: DatabaseSync, id: MemberId): Member {
@@ -86,21 +90,36 @@ function listMembers(database: DatabaseSync): Member[] {
     .map(memberRecord);
 }
 
-function getProvider(database: DatabaseSync): ProviderConfiguration {
-  const row = database.prepare('SELECT * FROM providers WHERE id = ?').get(builtInProviderId);
-  if (row?.kind !== builtInProviderId) {
-    throw new Error('Missing or invalid DeepSeek Harness provider.');
+function providerRecord(row: Row): ProviderConfiguration {
+  const settings: unknown = JSON.parse(text(row.settings_json));
+
+  return providerRecordSchema.parse({
+    name: row.name,
+    enabled: enabled(row.enabled),
+    settings,
+    id: row.id,
+    kind: row.kind,
+    ...metadata(row),
+  });
+}
+
+function getProvider(
+  database: DatabaseSync,
+  id: ProviderId = builtInProviderId,
+): ProviderConfiguration {
+  const row = database.prepare('SELECT * FROM providers WHERE id = ?').get(id);
+  if (!row) {
+    throw new Error('Unknown provider: ' + id);
   }
 
-  const settings: unknown = JSON.parse(text(row.settings_json));
-  const input = parseProvider({ name: row.name, enabled: enabled(row.enabled), settings });
+  return providerRecord(row);
+}
 
-  return {
-    ...input,
-    id: builtInProviderId as ProviderId,
-    kind: builtInProviderId,
-    ...metadata(row),
-  };
+function listProviders(database: DatabaseSync): ProviderConfiguration[] {
+  return database
+    .prepare('SELECT * FROM providers ORDER BY created_at, id')
+    .all()
+    .map(providerRecord);
 }
 
 function bindingRecord(row: Row): SessionBinding {
@@ -127,11 +146,54 @@ function requireRevision(current: number, expected: number): void {
   }
 }
 
+function memberReferences(database: DatabaseSync, id: MemberId) {
+  const row = database
+    .prepare(`
+      SELECT
+        (SELECT count(*) FROM session_bindings WHERE member_id = m.id) AS bindings,
+        (SELECT count(*) FROM tasks WHERE member_id = m.id) AS tasks
+      FROM members m WHERE id = ?
+    `)
+    .get(id);
+
+  if (!row) {
+    throw new Error('Unknown member: ' + id);
+  }
+
+  return { bindings: integer(row.bindings), tasks: integer(row.tasks) };
+}
+
+function providerReferences(database: DatabaseSync, id: ProviderId) {
+  const row = database
+    .prepare(`
+      SELECT
+        (SELECT count(*) FROM members WHERE provider_id = p.id) AS members,
+        (SELECT count(*) FROM session_bindings WHERE provider_id = p.id) AS bindings,
+        (SELECT count(*) FROM tasks t WHERE t.provider_id = p.id OR
+          (t.provider_id IS NULL AND t.member_id IN (
+            SELECT id FROM members WHERE provider_id = p.id
+          ))) AS tasks
+      FROM providers p WHERE id = ?
+    `)
+    .get(id);
+
+  if (!row) {
+    throw new Error('Unknown provider: ' + id);
+  }
+
+  return {
+    members: integer(row.members),
+    bindings: integer(row.bindings),
+    tasks: integer(row.tasks),
+  };
+}
+
 function requireUnusedMember(database: DatabaseSync, id: MemberId): void {
-  if (database.prepare('SELECT 1 FROM session_bindings WHERE member_id = ? LIMIT 1').get(id)) {
+  const references = memberReferences(database, id);
+  if (references.bindings) {
     throw new Error('The member has existing session bindings.');
   }
-  if (database.prepare('SELECT 1 FROM tasks WHERE member_id = ? LIMIT 1').get(id)) {
+  if (references.tasks) {
     throw new Error('The member has existing tasks.');
   }
 }
@@ -198,29 +260,133 @@ function deleteMember(database: DatabaseSync, id: MemberId, revision: number): v
   database.prepare('DELETE FROM members WHERE id = ? AND revision = ?').run(id, revision);
 }
 
+function moveMember(
+  database: DatabaseSync,
+  id: MemberId,
+  revision: number,
+  direction: 'up' | 'down',
+): void {
+  const members = listMembers(database);
+  const index = members.findIndex((member) => member.id === id);
+  const current = members[index];
+  if (!current) {
+    throw new Error('Unknown member: ' + id);
+  }
+
+  requireRevision(current.revision, revision);
+
+  const nextIndex = index + (direction === 'up' ? -1 : 1);
+  const neighbor = members[nextIndex];
+  if (!neighbor) {
+    return;
+  }
+
+  members[index] = neighbor;
+  members[nextIndex] = current;
+  const moved = new Set([current.id, neighbor.id]);
+  const update = database.prepare(`
+    UPDATE members SET sort_order = ?, revision = revision + 1, updated_at = ?
+    WHERE id = ?
+  `);
+  const timestamp = Date.now();
+  for (const [order, member] of members.entries()) {
+    if (member.sortOrder !== order || moved.has(member.id)) {
+      update.run(order, timestamp, member.id);
+    }
+  }
+}
+
+function insertProvider(
+  database: DatabaseSync,
+  id: ProviderId,
+  draft: ProviderDraft,
+): ProviderConfiguration {
+  const input = parseProviderDraft(draft);
+  const timestamp = Date.now();
+  database
+    .prepare(`
+      INSERT INTO providers (
+        id, kind, name, enabled, settings_json, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+    `)
+    .run(
+      id,
+      input.kind,
+      input.name,
+      input.enabled ? 1 : 0,
+      JSON.stringify(input.settings),
+      timestamp,
+      timestamp,
+    );
+
+  return getProvider(database, id);
+}
+
+function requireProviderWithoutHistory(database: DatabaseSync, id: ProviderId): void {
+  const references = providerReferences(database, id);
+  if (references.bindings) {
+    throw new Error('The provider has existing session bindings.');
+  }
+  if (references.tasks) {
+    throw new Error('The provider has existing tasks.');
+  }
+}
+
 function updateProvider(
   database: DatabaseSync,
-  input: ProviderInput,
+  id: ProviderId,
   revision: number,
+  edit: (current: ProviderConfiguration) => ProviderInput,
 ): ProviderConfiguration {
-  requireRevision(getProvider(database).revision, revision);
-  const value = parseProvider(input);
-  database
+  const current = getProvider(database, id);
+  requireRevision(current.revision, revision);
+  const kind = current.kind;
+  const entryPath = current.settings.entryPath;
+  const args = current.settings.args ?? [];
+  const originalArgs = [...args];
+  const value = parseProviderDraft({ ...parseProvider(edit(current)), kind });
+  const newArgs = value.settings.args ?? [];
+  const sameEndpoint =
+    entryPath === value.settings.entryPath &&
+    originalArgs.length === newArgs.length &&
+    originalArgs.every((arg, index) => arg === newArgs[index]);
+
+  if (!sameEndpoint && kind === 'acp') {
+    requireProviderWithoutHistory(database, id);
+  }
+
+  const updated = database
     .prepare(`
     UPDATE providers SET
       name = ?, enabled = ?, settings_json = ?, revision = revision + 1, updated_at = ?
     WHERE id = ? AND revision = ?
+    RETURNING *
   `)
-    .run(
+    .get(
       value.name,
       value.enabled ? 1 : 0,
       JSON.stringify(value.settings),
       Date.now(),
-      builtInProviderId,
+      id,
       revision,
     );
 
-  return getProvider(database);
+  if (!updated) {
+    throw new Error('The provider update returned no record.');
+  }
+
+  return providerRecord(updated);
+}
+
+function deleteProvider(database: DatabaseSync, id: ProviderId, revision: number): void {
+  requireRevision(getProvider(database, id).revision, revision);
+  if (providerReferences(database, id).members) {
+    throw new Error('The provider has existing members.');
+  }
+
+  requireProviderWithoutHistory(database, id);
+
+  database.prepare('DELETE FROM providers WHERE id = ? AND revision = ?').run(id, revision);
 }
 
 export function createConfigurationStore(directory: string): ConfigurationStore {
@@ -242,16 +408,29 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
     readCatalog(select) {
       return readSnapshot((database) =>
         select({
-          getProvider: () => getProvider(database),
+          getProvider: (id) => getProvider(database, id),
+          listProviders: () => listProviders(database),
           listMembers: () => listMembers(database),
+          bindings: (id) => bindings(database, id),
+          memberReferences: (id) => memberReferences(database, id),
+          providerReferences: (id) => providerReferences(database, id),
         }),
       );
     },
-    getProvider() {
-      return read(getProvider);
+    getProvider(id) {
+      return read((database) => getProvider(database, id));
     },
-    updateProvider(input, revision) {
-      return write((database) => updateProvider(database, input, revision));
+    listProviders() {
+      return read(listProviders);
+    },
+    createProvider(input) {
+      return write((database) => insertProvider(database, randomUUID() as ProviderId, input));
+    },
+    updateProvider(id, revision, edit) {
+      return write((database) => updateProvider(database, id, revision, edit));
+    },
+    deleteProvider(id, revision) {
+      write((database) => deleteProvider(database, id, revision));
     },
     listMembers() {
       return read(listMembers);
@@ -268,16 +447,22 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
     deleteMember(id, revision) {
       write((database) => deleteMember(database, id, revision));
     },
+    moveMember(id, revision, direction) {
+      write((database) => moveMember(database, id, revision, direction));
+    },
     bindings(id) {
       return read((database) => bindings(database, id));
+    },
+    memberReferences(id) {
+      return read((database) => memberReferences(database, id));
+    },
+    providerReferences(id) {
+      return read((database) => providerReferences(database, id));
     },
     snapshot(id) {
       return readSnapshot((database) => {
         const member = getMember(database, id);
-        const provider = getProvider(database);
-        if (member.providerId !== provider.id) {
-          throw new Error('Unknown member provider: ' + member.providerId);
-        }
+        const provider = getProvider(database, member.providerId);
 
         return { member, provider };
       });

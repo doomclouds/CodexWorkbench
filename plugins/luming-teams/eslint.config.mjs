@@ -81,6 +81,24 @@ export default [
     },
   },
   {
+    files: ['src/app/admin/**/*.tsx', 'src/app/card/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...errorHandlingSyntax,
+        ...indirect,
+        {
+          selector: 'JSXAttribute[name.name="style"]',
+          message: 'Use the Teams design tokens in a stylesheet.',
+        },
+        {
+          selector: 'JSXOpeningElement[name.name=/^(input|select|textarea)$/]',
+          message: 'Use the shared Teams form controls.',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/bridge/' + scripts],
     languageOptions: { globals: { window: 'readonly' } },
     rules: {

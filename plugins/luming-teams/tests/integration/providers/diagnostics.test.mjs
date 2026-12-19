@@ -11,6 +11,8 @@ import {
 } from '../../../src/providers/deepseek-harness/provider.ts';
 import { writeDiagnosticInput } from '../../../src/storage/diagnostics.ts';
 
+const providerId = 'deepseek-harness';
+
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'luming-diagnostic-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -35,7 +37,7 @@ function fixture(t) {
 
 test('DSH connection check uses the configured launcher and leaves no diagnostic session files', async (t) => {
   const { cwd, settings } = fixture(t);
-  assert.deepEqual(await testConnection(settings, cwd), {
+  assert.deepEqual(await testConnection(settings, cwd, providerId), {
     protocolVersion: 1,
     canResume: true,
     canClose: true,
@@ -45,14 +47,14 @@ test('DSH connection check uses the configured launcher and leaves no diagnostic
 
 test('DSH discovery opens a patched diagnostic session, retrieves options and closes it without a prompt', async (t) => {
   const { cwd, writeInput, settings, requests } = fixture(t);
-  const options = await discoverOptions(settings, cwd, writeInput);
+  const options = await discoverOptions(settings, cwd, writeInput, providerId);
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-small');
   assert.deepEqual(requests(), ['initialize', 'session/new', 'session/close']);
 });
 
 test('DSH model-specific discovery returns the newly selected model and its own reasoning options', async (t) => {
   const { cwd, writeInput, settings, requests } = fixture(t);
-  const options = await discoverOptions(settings, cwd, writeInput, 'model-large');
+  const options = await discoverOptions(settings, cwd, writeInput, providerId, 'model-large');
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
   assert.deepEqual(
     options.find((item) => item.id === 'reasoning_effort'),
@@ -76,7 +78,7 @@ test('DSH model-specific discovery returns the newly selected model and its own 
 test('DSH diagnostic selection failure closes the session without retrying or prompting', async (t) => {
   const { cwd, writeInput, settings, requests } = fixture(t);
   await assert.rejects(
-    discoverOptions(settings, cwd, writeInput, 'unknown-model'),
+    discoverOptions(settings, cwd, writeInput, providerId, 'unknown-model'),
     /Unavailable ACP configuration value for model/,
   );
   assert.deepEqual(requests(), ['initialize', 'session/new', 'session/close']);
@@ -84,7 +86,7 @@ test('DSH diagnostic selection failure closes the session without retrying or pr
 
 test('DSH connection check observes the configured control timeout', async (t) => {
   const { cwd, settings } = fixture(t);
-  await assert.rejects(testConnection({ ...settings, controlTimeoutMs: 1 }, cwd));
+  await assert.rejects(testConnection({ ...settings, controlTimeoutMs: 1 }, cwd, providerId));
 });
 
 test('missing scripts and directories are diagnosed on demand after offline saving succeeds', async (t) => {
@@ -96,8 +98,64 @@ test('missing scripts and directories are diagnosed on demand after offline savi
       settings: { ...initial.settings, entryPath },
     });
     assert.equal(saved.settings.entryPath, entryPath);
-    const invalidFile = /Configured DSH JavaScript entry path does not point to a file/;
+    const invalidFile = /Configured provider entry path does not point to a file/;
     await assert.rejects(provider.testConnection(), invalidFile);
     await assert.rejects(provider.discoverOptions(), invalidFile);
   }
+});
+
+test('local ACP checks route to the selected executable without DSH arguments or model calls', async (t) => {
+  const { cwd, settings } = fixture(t);
+  const { provider } = createTeamConfiguration(cwd);
+  const trace = join(cwd, 'local trace.ndjson');
+  const local = provider.create({
+    kind: 'acp',
+    name: 'Local ACP',
+    enabled: true,
+    settings: {
+      ...settings,
+      entryPath: process.execPath,
+      args: [settings.entryPath, 'normal', trace],
+    },
+  });
+  const requests = () =>
+    readFileSync(trace, 'utf8')
+      .trim()
+      .split('\n')
+      .map(JSON.parse)
+      .filter((message) => message.method);
+  assert.equal((await provider.testConnection(local.id)).protocolVersion, 1);
+  assert.deepEqual(
+    requests().map(({ method }) => method),
+    ['initialize'],
+  );
+
+  const options = await provider.discoverOptions('model-large', local.id);
+  assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
+  assert.deepEqual(
+    requests().map(({ method }) => method),
+    ['initialize', 'initialize', 'session/new', 'session/set_config_option', 'session/close'],
+  );
+  await assert.rejects(
+    provider.discoverOptions('unknown', local.id),
+    /Unavailable ACP configuration value/,
+  );
+  assert.deepEqual(
+    requests()
+      .slice(-3)
+      .map(({ method }) => method),
+    ['initialize', 'session/new', 'session/close'],
+  );
+
+  const unsupported = provider.create({
+    kind: 'acp',
+    name: 'No resume capability',
+    enabled: true,
+    settings: { ...local.settings, args: [settings.entryPath, 'no-resume'] },
+  });
+  await assert.rejects(provider.testConnection(unsupported.id), /require ACP resume and close/);
+  await assert.rejects(
+    provider.discoverOptions(undefined, unsupported.id),
+    /require ACP resume and close/,
+  );
 });

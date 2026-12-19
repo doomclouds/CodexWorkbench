@@ -1,5 +1,5 @@
 import { realpathSync, statSync } from 'node:fs';
-import { sep } from 'node:path';
+import { basename, sep } from 'node:path';
 import type { ProjectId } from '../contracts/identity.ts';
 import { isFullyQualifiedPath } from '../core/projects/paths.ts';
 
@@ -21,6 +21,15 @@ function identify(root: string): ProjectId {
     info.ino.toString(),
     info.birthtimeNs.toString(),
   ]) as ProjectId;
+}
+
+export function projectName(id: string): string {
+  const identity: unknown = JSON.parse(id);
+  if (!Array.isArray(identity) || typeof identity[0] !== 'string') {
+    throw new Error('Invalid project identity.');
+  }
+
+  return basename(identity[0]) || '根目录';
 }
 
 export function bindProject(directory: string): BoundProject {

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseMember, parseProvider } from '../../../src/contracts/configuration.ts';
+import {
+  parseMember,
+  parseProvider,
+  parseProviderDraft,
+  providerRecordSchema,
+} from '../../../src/contracts/configuration.ts';
 import { memberPrompt } from '../../../src/core/members/instructions.ts';
 import { memberInput } from '../../support/member.mjs';
 
@@ -35,7 +40,7 @@ test('forbids credential, identity and permission injection in configuration', (
   const defaults = { entryPath: null, controlTimeoutMs: 15000, promptTimeoutMs: 180000 };
   for (const changes of [
     { entryPath: '' },
-    { args: [] },
+    { args: ['\0'] },
     { env: {} },
     { permission: 'write' },
     { controlTimeoutMs: 0 },
@@ -46,4 +51,23 @@ test('forbids credential, identity and permission injection in configuration', (
       parseProvider({ name: 'DSH', enabled: true, settings: { ...defaults, ...changes } }),
     );
   }
+});
+
+test('distinguishes local ACP launch arguments from the fixed DSH launcher', () => {
+  const settings = {
+    entryPath: 'C:/example/agent.exe',
+    controlTimeoutMs: 15000,
+    promptTimeoutMs: 180000,
+    args: ['--profile', 'A B', ''],
+  };
+  const input = { name: 'ACP instance', enabled: false, settings, kind: 'acp' };
+  const valid = parseProviderDraft(input);
+  assert.deepEqual(valid.settings.args, settings.args);
+  assert.throws(() => parseProviderDraft({ ...input, kind: 'deepseek-harness' }));
+  assert.throws(() => parseProviderDraft({ ...input, settings: { ...settings, entryPath: null } }));
+  assert.throws(() => parseProviderDraft({ ...input, kind: 'another-agent' }));
+  assert.throws(() => parseProviderDraft({ ...input, apiKey: 'invalid' }));
+  const record = { ...input, id: 'agent', revision: 1, createdAt: 0, updatedAt: 0 };
+  assert.deepEqual(providerRecordSchema.parse(record), record);
+  assert.throws(() => providerRecordSchema.parse({ ...record, revision: 0 }), /revision/);
 });

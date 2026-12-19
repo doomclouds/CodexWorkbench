@@ -1,10 +1,6 @@
-import {
-  App,
-  applyDocumentTheme,
-  applyHostStyleVariables,
-  type McpUiHostContext,
-} from '@modelcontextprotocol/ext-apps';
+import { App } from '@modelcontextprotocol/ext-apps';
 import { cardSchema, type CardView } from '../../contracts/card.ts';
+import { createThemeSync } from './theme.ts';
 
 export type Connection = 'waiting' | 'connected' | 'unavailable';
 
@@ -33,23 +29,7 @@ export function connectTaskCard(onState: (state: CardState) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: AbortController | undefined;
   let disposed = false;
-  let hostVariableNames: string[] = [];
-
-  function applyContext(context?: McpUiHostContext) {
-    if (context?.theme) {
-      applyDocumentTheme(context.theme);
-    }
-    if (context?.styles) {
-      for (const name of hostVariableNames) {
-        document.documentElement.style.removeProperty(name);
-      }
-      const { variables } = context.styles;
-      if (variables) {
-        applyHostStyleVariables(variables);
-      }
-      hostVariableNames = Object.keys(variables ?? {});
-    }
-  }
+  const applyContext = createThemeSync();
 
   function publish(next: CardState) {
     if (!disposed) {
@@ -82,19 +62,27 @@ export function connectTaskCard(onState: (state: CardState) => void) {
 
   function merge(view: CardView) {
     const current = state.task;
-    if (current && (view.taskId !== current.taskId || view.memberId !== current.memberId)) {
+    if (!current) {
+      publish({ task: view, connection: 'connected' });
+      return;
+    }
+    if (view.taskId !== current.taskId || view.memberId !== current.memberId) {
       throw new Error('Unrelated task or member result');
     }
 
-    if (current && view.revision <= current.revision) {
+    if (view.revision <= current.revision) {
       publish({ task: current, connection: 'connected' });
       return;
     }
 
+    const modelId = view.modelId ?? current.modelId;
     const task = {
       ...view,
-      memberName: view.memberName ?? current?.memberName,
-      modelId: view.modelId ?? current?.modelId,
+      memberName: view.memberName ?? current.memberName,
+      avatar: view.avatar ?? current.avatar,
+      modelId,
+      modelName: view.modelName ?? (modelId === current.modelId ? current.modelName : undefined),
+      dispatched: view.dispatched ?? current.dispatched,
     };
     publish({ task, connection: 'connected' });
   }

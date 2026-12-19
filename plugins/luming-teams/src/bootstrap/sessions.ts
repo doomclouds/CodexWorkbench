@@ -5,7 +5,8 @@ import type { ProviderSession } from '../core/ports/provider.ts';
 import type { ExecutionObserver } from '../core/ports/tasks.ts';
 import { sessionKey } from '../core/projects/project.ts';
 import { withSession } from '../core/sessions/manager.ts';
-import { configure, createDeepSeekProvider } from '../providers/deepseek-harness/provider.ts';
+import { configure, createLocalAcpProvider } from '../providers/acp/provider.ts';
+import { createDeepSeekProvider } from '../providers/deepseek-harness/provider.ts';
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import { teamsHome } from '../storage/home.ts';
 import { bindProject, type BoundProject } from '../storage/projects.ts';
@@ -63,7 +64,15 @@ export function createMemberRunner(options: TeamOptions) {
       return {
         cwd: target.project.root,
         openObserver: observer,
-        provider: createDeepSeekProvider(provider.settings),
+        provider:
+          provider.kind === 'deepseek-harness'
+            ? createDeepSeekProvider(provider.settings, provider.id)
+            : createLocalAcpProvider(provider),
+        endpoint: {
+          kind: provider.kind,
+          entryPath: provider.settings.entryPath,
+          args: provider.settings.args ?? [],
+        },
         operation: (session, binding) => run(session, binding, member),
       };
     });

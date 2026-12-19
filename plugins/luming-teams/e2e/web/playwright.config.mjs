@@ -2,8 +2,13 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
+const runName = process.env.LUMING_E2E_RUN ?? `teams-${Date.now()}`;
+if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(runName)) {
+  throw new Error('Invalid LUMING_E2E_RUN');
+}
+
 const run = fileURLToPath(
-  new URL('../../../../artifacts/luming-teams/v0.0.0/e2e/card/run/', import.meta.url),
+  new URL(`../../../../artifacts/luming-teams/v0.0.0/e2e/${runName}/`, import.meta.url),
 );
 
 export default defineConfig({
@@ -24,7 +29,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'card' }],
+  projects: [{ name: 'teams' }],
   retries: 0,
   workers: 1,
   timeout: 45000,

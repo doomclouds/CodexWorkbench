@@ -3,11 +3,15 @@ import { createContexts, type OpenProject } from './context.ts';
 import { registerMentions } from './mentions/search.ts';
 import { registerCard } from './resources/card.ts';
 import { registerTaskTools } from './tools/tasks.ts';
+import { registerAdministration } from './tools/admin.ts';
+import type { Administration } from './tools/manage-commands.ts';
 
 interface TeamServerOptions {
   candidates: Parameters<typeof registerMentions>[1];
   open: OpenProject;
   cardHtml: string;
+  adminHtml: string;
+  administration: Administration;
 }
 
 export function createServer(options: TeamServerOptions) {
@@ -26,6 +30,7 @@ export function createServer(options: TeamServerOptions) {
   registerMentions(server, options.candidates);
   registerCard(server, options.cardHtml);
   registerTaskTools(server, contexts.current);
+  registerAdministration(server, contexts.current, options.administration, options.adminHtml);
 
   return Object.assign(server, { drain: () => contexts.drain() });
 }

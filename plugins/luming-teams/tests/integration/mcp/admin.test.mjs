@@ -1,0 +1,583 @@
+import assert from 'node:assert/strict';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
+import { memberInput } from '../../support/member.mjs';
+import { context, failTool, settled, setupTeam, waitFor } from '../../support/mcp.mjs';
+import { request, verdict } from '../../support/task.mjs';
+
+async function manage(connection, metadata) {
+  const result = await connection.invoke('team_manage', {}, metadata);
+  const adminToken = result._meta.adminToken;
+  assert.equal(typeof adminToken, 'string');
+  assert.ok(adminToken.length > 0);
+  assert.deepEqual(result.structuredContent, { ready: true });
+
+  function args(command) {
+    return { adminToken, command };
+  }
+
+  return {
+    adminToken,
+    async call(command) {
+      const response = await connection.invoke('team_admin', args(command), metadata);
+      return response.structuredContent.value;
+    },
+    fail: (command) => failTool(connection, 'team_admin', args(command), metadata),
+  };
+}
+
+function offlineProvider(directory) {
+  const launcher = join(directory, 'never-start.mjs');
+  const marker = join(directory, 'launcher-started');
+  writeFileSync(
+    launcher,
+    `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(marker)}, 'started');
+`,
+  );
+
+  return {
+    marker,
+    launcher,
+    input: {
+      name: 'Codex ACP',
+      kind: 'acp',
+      enabled: true,
+      settings: {
+        entryPath: process.execPath,
+        args: [launcher],
+        controlTimeoutMs: 5000,
+        promptTimeoutMs: 5000,
+      },
+    },
+  };
+}
+
+function updateMember(member, changes) {
+  return { memberId: member.id, expectedRevision: member.revision, changes };
+}
+
+function updateProvider(provider, changes) {
+  return { providerId: provider.id, expectedRevision: provider.revision, changes };
+}
+
+function deleteMember(member) {
+  return { memberId: member.id, expectedRevision: member.revision };
+}
+
+function deleteProvider(provider) {
+  return { providerId: provider.id, expectedRevision: provider.revision };
+}
+
+function assertPrivateFieldsAbsent(result, keys) {
+  const serialized = JSON.stringify(result);
+  for (const key of keys) {
+    assert.ok(!serialized.includes(JSON.stringify(key) + ':'), 'Exposed ' + key);
+  }
+}
+
+function assertModelSummary(result) {
+  assertPrivateFieldsAbsent(result, [
+    'entryPath',
+    'args',
+    'settings',
+    'credentials',
+    'instructions',
+    'projects',
+    'history',
+    'sessionId',
+  ]);
+}
+
+async function readTask(connection, member, metadata, requestId, instructions) {
+  const started = await connection.invoke(
+    'team_start',
+    request(member.id, requestId, { instructions }),
+    metadata,
+  );
+  const submitted = await waitFor(connection, started.structuredContent.taskId, metadata, settled);
+  assert.equal(submitted.status, 'submitted');
+  assert.ok(submitted.delivery.content.includes(instructions));
+
+  return { ...submitted, cardToken: started._meta.cardToken };
+}
+
+test('admin grants stay on the issuing Thread, project and connection', async (t) => {
+  const { connection, member, members, project, other, open } = await setupTeam(t);
+  const metadata = context(project);
+  const panel = await manage(connection, metadata);
+  const catalog = await panel.call({ action: 'catalog' });
+  assert.equal(catalog.members[0].id, member.id);
+  assert.equal(catalog.projectName, '项目甲');
+
+  const command = {
+    action: 'updateMember',
+    ...updateMember(member, { name: 'unauthorized rename' }),
+  };
+  await failTool(connection, 'team_admin', { command }, metadata);
+  await failTool(connection, 'team_admin', { adminToken: 'invalid', command }, metadata);
+  const granted = { adminToken: panel.adminToken, command };
+  await failTool(connection, 'team_admin', granted, context(other));
+  await failTool(connection, 'team_admin', granted, context(project, 'thread-2'));
+  await failTool(connection, 'team_admin', granted, {});
+  const second = await open();
+  await failTool(second, 'team_admin', granted, metadata);
+  await panel.fail({ action: 'catalog', project: other });
+  assert.deepEqual(members.get(member.id), member);
+
+  const next = await manage(second, context(other));
+  assert.notEqual(next.adminToken, panel.adminToken);
+  const foreignCatalog = await next.call({ action: 'catalog' });
+  assert.equal(foreignCatalog.members[0].id, member.id);
+  assert.equal(foreignCatalog.projectName, '项目乙');
+  await failTool(connection, 'team_manage', {}, {});
+
+  const unscopedMetadata = { threadId: 'thread-without-project' };
+  const unscoped = await manage(connection, unscopedMetadata);
+  const globalCatalog = await unscoped.call({ action: 'catalog' });
+  assert.equal(globalCatalog.projectName, null);
+  assert.equal(globalCatalog.members[0].id, member.id);
+  await unscoped.fail({ action: 'history', memberId: member.id, offset: 0, limit: 1 });
+  await unscoped.fail({ action: 'detail', taskId: 'unknown-task' });
+  await failTool(
+    connection,
+    'team_admin',
+    { adminToken: unscoped.adminToken, command: { action: 'catalog' } },
+    context(project, unscopedMetadata.threadId),
+  );
+  const renamed = await unscoped.call({
+    action: 'updateMember',
+    ...updateMember(member, { name: 'global rename' }),
+  });
+  assert.equal(renamed.name, 'global rename');
+  assert.equal(members.get(member.id).name, renamed.name);
+  assert.equal(members.bindings(member.id).length, 0);
+});
+
+test('direct Thread management saves shared configuration with revisions and reference protection while offline', async (t) => {
+  const { connection, member, members, provider, directory, project, open } = await setupTeam(t);
+  const offline = offlineProvider(directory);
+  const initial = provider.get();
+  provider.update(initial.revision, {
+    settings: { ...initial.settings, entryPath: offline.launcher },
+  });
+  const panel = await manage(connection, context(project));
+  const createdProvider = await panel.call({ action: 'createProvider', input: offline.input });
+  assert.notEqual(createdProvider.id, initial.id);
+  assert.equal(createdProvider.kind, 'acp');
+  assert.equal(createdProvider.revision, 1);
+  const changedProvider = await panel.call({
+    action: 'updateProvider',
+    ...updateProvider(createdProvider, { name: 'Codex local ACP' }),
+  });
+  assert.equal(changedProvider.revision, 2);
+  assert.equal(changedProvider.id, createdProvider.id);
+  await panel.fail({
+    action: 'updateProvider',
+    ...updateProvider(createdProvider, { enabled: false }),
+  });
+
+  const input = memberInput('代码审查员', { providerId: changedProvider.id, sortOrder: 20 });
+  const createdMember = await panel.call({ action: 'createMember', input });
+  assert.notEqual(createdMember.id, member.id);
+  assert.equal(createdMember.revision, 1);
+  const changedMember = await panel.call({
+    action: 'updateMember',
+    ...updateMember(createdMember, { name: '审查官' }),
+  });
+  assert.equal(changedMember.id, createdMember.id);
+  assert.equal(changedMember.revision, 2);
+  await panel.fail({
+    action: 'updateMember',
+    ...updateMember(createdMember, { instructions: 'stale draft' }),
+  });
+  await panel.call({ action: 'moveMember', ...deleteMember(changedMember), direction: 'up' });
+
+  const second = await open();
+  const reloaded = await manage(second, context(project, 'thread-2'));
+  const catalog = await reloaded.call({ action: 'catalog' });
+  assert.deepEqual(
+    catalog.members.map((item) => item.id),
+    [changedMember.id, member.id],
+  );
+  assert.equal(catalog.members[0].name, '审查官');
+  assert.equal(catalog.members[0].instructions, input.instructions);
+  assert.equal(
+    catalog.providers.find((item) => item.id === changedProvider.id).references.members,
+    1,
+  );
+  await reloaded.fail({ action: 'deleteProvider', ...deleteProvider(changedProvider) });
+
+  const disabled = await reloaded.call({
+    action: 'updateMember',
+    ...updateMember(catalog.members[0], { enabled: false }),
+  });
+  const mentions = (await connection.invoke('team_mentions', { query: '审查官' }))
+    .structuredContent;
+  assert.deepEqual(mentions.items, []);
+  assert.equal(await panel.call({ action: 'deleteMember', ...deleteMember(disabled) }), null);
+  assert.equal(
+    await reloaded.call({ action: 'deleteProvider', ...deleteProvider(changedProvider) }),
+    null,
+  );
+  assert.deepEqual(
+    members.list().map((item) => item.id),
+    [member.id],
+  );
+  assert.deepEqual(
+    provider.list().map((item) => item.id),
+    [initial.id],
+  );
+  assert.deepEqual(members.bindings(member.id), []);
+  assert.deepEqual(createTeamTasks({ directory, project }).list(), []);
+  assert.equal(existsSync(offline.marker), false);
+  assert.equal(connection.elicitations.length + second.elicitations.length, 0);
+});
+
+test('Astra writes use redacted catalog summaries and host confirmation for launchers and deletion', async (t) => {
+  const { connection, open, members, provider, project, directory } = await setupTeam(t);
+  const metadata = context(project);
+  const offline = offlineProvider(directory);
+  await failTool(connection, 'team_provider_create', offline.input, metadata);
+  assert.equal(connection.elicitations.length, 1);
+  assert.equal(connection.elicitations[0].mode, 'form');
+  assert.equal(connection.elicitations[0].requestedSchema.properties.confirm.type, 'boolean');
+  assert.ok(connection.elicitations[0].message.includes(offline.input.name));
+  assert.ok(connection.elicitations[0].message.includes(JSON.stringify(offline.launcher)));
+  const unsupported = await open({ supportsElicitation: false });
+  await failTool(unsupported, 'team_provider_create', offline.input, metadata);
+  assert.equal(provider.list().length, 1);
+
+  const accepted = await open({
+    confirm: () => ({ action: 'accept', content: { confirm: true } }),
+  });
+  const created = (await accepted.invoke('team_provider_create', offline.input, metadata))
+    .structuredContent;
+  assert.equal(accepted.elicitations.length, 1);
+  assertModelSummary(created);
+  assert.equal(created.name, offline.input.name);
+  assert.equal(created.revision, 1);
+  const changed = (
+    await accepted.invoke(
+      'team_provider_update',
+      updateProvider(created, { name: 'Renamed ACP' }),
+      metadata,
+    )
+  ).structuredContent;
+  assert.equal(accepted.elicitations.length, 1);
+  assertModelSummary(changed);
+  assert.equal(changed.revision, 2);
+  assert.equal(changed.id, created.id);
+
+  const launcherChanges = updateProvider(changed, {
+    settings: { ...offline.input.settings, args: [offline.launcher, 'updated'] },
+  });
+  await failTool(connection, 'team_provider_update', launcherChanges, metadata);
+  assert.equal(connection.elicitations.length, 2);
+  assert.equal(provider.get(created.id).revision, changed.revision);
+  const reconfigured = (await accepted.invoke('team_provider_update', launcherChanges, metadata))
+    .structuredContent;
+  assert.equal(accepted.elicitations.length, 2);
+  assert.equal(reconfigured.revision, 3);
+  assertModelSummary(reconfigured);
+
+  const input = memberInput('Astra managed position', { providerId: created.id });
+  const createdMember = (await accepted.invoke('team_member_create', input, metadata))
+    .structuredContent;
+  const changedMember = (
+    await accepted.invoke(
+      'team_member_update',
+      updateMember(createdMember, { enabled: false }),
+      metadata,
+    )
+  ).structuredContent;
+  assert.equal(changedMember.id, createdMember.id);
+  assert.equal(changedMember.revision, 2);
+  assertModelSummary(createdMember);
+  assertModelSummary(changedMember);
+  await failTool(
+    accepted,
+    'team_member_update',
+    updateMember(createdMember, { enabled: true }),
+    metadata,
+  );
+
+  const catalogResponse = await connection.invoke('team_catalog', {}, metadata);
+  const catalog = catalogResponse.structuredContent;
+  assertModelSummary(catalog);
+  const readableContent = catalogResponse.content.map((item) => item.text ?? '').join('\n');
+  assert.ok(!readableContent.includes(offline.launcher));
+  assert.ok(!readableContent.includes(JSON.stringify(offline.launcher).slice(1, -1)));
+  assert.ok(!readableContent.includes(input.instructions));
+  assert.ok(catalog.members.some((item) => item.id === changedMember.id));
+  assert.ok(catalog.providers.some((item) => item.id === created.id));
+  await failTool(accepted, 'team_provider_delete', deleteProvider(reconfigured), metadata);
+  await failTool(
+    connection,
+    'team_member_delete',
+    { ...deleteMember(changedMember), confirm: true },
+    metadata,
+  );
+  await failTool(connection, 'team_member_delete', deleteMember(changedMember), metadata);
+  assert.equal(connection.elicitations.length, 3);
+  assert.ok(connection.elicitations[2].message.includes(changedMember.id));
+  assert.ok(connection.elicitations[2].message.includes(changedMember.name));
+  await failTool(unsupported, 'team_member_delete', deleteMember(changedMember), metadata);
+  assert.equal(members.get(changedMember.id).revision, changedMember.revision);
+  const declined = await open({
+    confirm: () => ({ action: 'accept', content: { confirm: false } }),
+  });
+  await failTool(declined, 'team_member_delete', deleteMember(changedMember), metadata);
+  assert.equal(members.get(changedMember.id).revision, changedMember.revision);
+
+  const removed = (
+    await accepted.invoke('team_member_delete', deleteMember(changedMember), metadata)
+  ).structuredContent;
+  assert.equal(removed.id, changedMember.id);
+  await failTool(connection, 'team_provider_delete', deleteProvider(reconfigured), metadata);
+  assert.equal(connection.elicitations.length, 4);
+  assert.equal(provider.get(created.id).revision, reconfigured.revision);
+  const removedProvider = (
+    await accepted.invoke('team_provider_delete', deleteProvider(reconfigured), metadata)
+  ).structuredContent;
+  assert.equal(removedProvider.id, created.id);
+  assertModelSummary(removedProvider);
+  const panel = await manage(connection, metadata);
+  const reloaded = await panel.call({ action: 'catalog' });
+  assert.ok(!reloaded.providers.some((item) => item.id === created.id));
+  assert.ok(!reloaded.members.some((item) => item.id === changedMember.id));
+  assert.equal(existsSync(offline.marker), false);
+  assert.deepEqual(createTeamTasks({ directory, project }).list(), []);
+});
+
+test('confirmation cannot delete a member edited in another connection while the prompt is open', async (t) => {
+  const { open, members, member, project } = await setupTeam(t);
+  const connection = await open({
+    confirm: () => {
+      members.update(member.id, member.revision, { description: 'concurrent edit' });
+      return { action: 'accept', content: { confirm: true } };
+    },
+  });
+  await failTool(connection, 'team_member_delete', deleteMember(member), context(project));
+  assert.equal(connection.elicitations.length, 1);
+  assert.equal(members.get(member.id).description, 'concurrent edit');
+  assert.equal(members.get(member.id).revision, member.revision + 1);
+});
+
+test('admin task history is scoped to the current project, redacted and protected by references', async (t) => {
+  const { connection, member, members, provider, project, other, directory } = await setupTeam(t);
+  const metadata = context(project);
+  const foreignMetadata = context(other, 'thread-other');
+  const local = await readTask(connection, member, metadata, 'local-task', 'local history marker');
+  const remote = await readTask(
+    connection,
+    member,
+    foreignMetadata,
+    'remote-task',
+    'remote history marker',
+  );
+  const accepted = (
+    await connection.invoke(
+      'team_review',
+      {
+        taskId: local.taskId,
+        reviewToken: local.reviewToken,
+        ...verdict(local.revision),
+      },
+      metadata,
+    )
+  ).structuredContent;
+  assert.equal(accepted.status, 'accepted');
+  const newer = await readTask(
+    connection,
+    member,
+    metadata,
+    'next-local',
+    'new local history marker',
+  );
+
+  const panel = await manage(connection, metadata);
+  await failTool(
+    connection,
+    'team_admin',
+    {
+      adminToken: local.cardToken,
+      command: { action: 'catalog' },
+    },
+    metadata,
+  );
+  await failTool(
+    connection,
+    'team_progress',
+    {
+      taskId: local.taskId,
+      cardToken: panel.adminToken,
+    },
+    metadata,
+  );
+  const catalog = await panel.call({ action: 'catalog' });
+  const managed = catalog.members.find((item) => item.id === member.id);
+  assert.deepEqual(managed.references, { bindings: 2, tasks: 3 });
+  assert.deepEqual(
+    managed.projects.sort((left, right) => left.name.localeCompare(right.name)),
+    [
+      { name: '项目甲', current: true },
+      { name: '项目乙', current: false },
+    ].sort((left, right) => left.name.localeCompare(right.name)),
+  );
+  assertPrivateFieldsAbsent(managed.projects, ['projectId', 'sessionId', 'path', 'cwd']);
+
+  const filter = { action: 'history', memberId: member.id, offset: 0, limit: 1 };
+  const history = await panel.call(filter);
+  assert.equal(history.hasMore, true);
+  assert.deepEqual(
+    history.items.map((item) => item.id),
+    [newer.taskId],
+  );
+  assert.equal(history.items[0].status, 'submitted');
+  assertPrivateFieldsAbsent(history, [
+    'projectId',
+    'sessionId',
+    'snapshot',
+    'reviewToken',
+    'request',
+    'delivery',
+  ]);
+  const first = await panel.call({ ...filter, offset: 1 });
+  assert.equal(first.hasMore, false);
+  assert.deepEqual(
+    first.items.map((item) => item.id),
+    [local.taskId],
+  );
+  assert.deepEqual((await panel.call({ ...filter, offset: 2 })).items, []);
+  assert.deepEqual(
+    (await panel.call({ ...filter, status: 'submitted' })).items.map((item) => item.id),
+    [newer.taskId],
+  );
+  assert.deepEqual(
+    (await panel.call({ ...filter, status: 'accepted' })).items.map((item) => item.id),
+    [local.taskId],
+  );
+  const detail = await panel.call({ action: 'detail', taskId: local.taskId });
+  assert.equal(detail.id, local.taskId);
+  assert.equal(detail.request.instructions, 'local history marker');
+  assert.match(detail.delivery.content, /local history marker/u);
+  assert.equal(detail.review.summary, verdict(local.revision).summary);
+  assertPrivateFieldsAbsent(detail, [
+    'projectId',
+    'origin',
+    'sessionId',
+    'providerId',
+    'snapshot',
+    'reviewToken',
+  ]);
+  assert.ok(!JSON.stringify(detail).includes('remote history marker'));
+  await panel.fail({ action: 'detail', taskId: remote.taskId });
+  await panel.fail({ ...filter, project: other });
+
+  const foreign = await manage(connection, foreignMetadata);
+  const foreignHistory = await foreign.call(filter);
+  assert.deepEqual(
+    foreignHistory.items.map((item) => item.id),
+    [remote.taskId],
+  );
+  await foreign.fail({ action: 'detail', taskId: local.taskId });
+  const globalPanel = await manage(connection, { threadId: 'no-project' });
+  await globalPanel.fail(filter);
+  await globalPanel.fail({ action: 'detail', taskId: local.taskId });
+  await panel.fail({ action: 'deleteMember', ...deleteMember(member) });
+  await panel.fail({ action: 'deleteProvider', ...deleteProvider(provider.get()) });
+  const offline = offlineProvider(directory);
+  const additional = await panel.call({ action: 'createProvider', input: offline.input });
+  await panel.fail({
+    action: 'updateMember',
+    ...updateMember(member, { providerId: additional.id }),
+  });
+  const currentProvider = provider.get();
+  const bindings = members.bindings(member.id);
+  const changedProvider = await panel.call({
+    action: 'updateProvider',
+    ...updateProvider(currentProvider, {
+      settings: { ...currentProvider.settings, entryPath: offline.launcher },
+    }),
+  });
+  assert.equal(changedProvider.revision, currentProvider.revision + 1);
+  assert.equal(changedProvider.settings.entryPath, offline.launcher);
+  await panel.call({ action: 'deleteProvider', ...deleteProvider(additional) });
+  assert.deepEqual(members.get(member.id), member);
+  assert.deepEqual(provider.get(), changedProvider);
+  assert.equal(existsSync(offline.marker), false);
+  assert.deepEqual(members.bindings(member.id), bindings);
+  const ownTasks = createTeamTasks({ directory, project }).list();
+  assert.deepEqual(
+    ownTasks.map((item) => item.id),
+    [newer.taskId, local.taskId],
+  );
+  assert.deepEqual(
+    createTeamTasks({ directory, project: other })
+      .list()
+      .map((item) => item.id),
+    [remote.taskId],
+  );
+});
+
+test('a generic ACP provider with task history cannot change its launcher or be removed', async (t) => {
+  const { connection, members, provider, project, directory } = await setupTeam(t);
+  const metadata = context(project);
+  const panel = await manage(connection, metadata);
+  const offline = offlineProvider(directory);
+  const local = await panel.call({
+    action: 'createProvider',
+    input: {
+      ...offline.input,
+      settings: {
+        ...offline.input.settings,
+        args: [provider.get().settings.entryPath, 'normal', join(directory, 'local-trace.ndjson')],
+      },
+    },
+  });
+  const member = await panel.call({
+    action: 'createMember',
+    input: memberInput('Local ACP position', { providerId: local.id }),
+  });
+  const task = await readTask(connection, member, metadata, 'local-acp', 'generic ACP task marker');
+  const bindings = members.bindings(member.id);
+  assert.equal(bindings.length, 1);
+  await panel.fail({
+    action: 'updateProvider',
+    ...updateProvider(local, { settings: offline.input.settings }),
+  });
+  await panel.fail({ action: 'deleteProvider', ...deleteProvider(local) });
+  await panel.fail({ action: 'deleteMember', ...deleteMember(member) });
+  assert.deepEqual(provider.get(local.id), local);
+  assert.deepEqual(members.bindings(member.id), bindings);
+  assert.equal(existsSync(offline.marker), false);
+  assert.deepEqual(
+    createTeamTasks({ directory, project })
+      .list()
+      .map((item) => item.id),
+    [task.taskId],
+  );
+});
+
+test('explicit panel diagnostics query the selected provider without delegating or binding a member', async (t) => {
+  const { connection, member, members, provider, project, directory } = await setupTeam(t);
+  const panel = await manage(connection, context(project));
+  const providerId = provider.get().id;
+  const health = await panel.call({ action: 'testConnection', providerId });
+  assert.deepEqual(health, { protocolVersion: 1, canResume: true, canClose: true });
+  const options = await panel.call({
+    action: 'discoverOptions',
+    providerId,
+    modelId: 'model-large',
+  });
+  assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
+  assert.deepEqual(options.find((item) => item.id === 'reasoning_effort').choices, [
+    { value: '', name: 'Provider default' },
+    { value: 'max', name: 'Max' },
+  ]);
+  assert.deepEqual(members.bindings(member.id), []);
+  assert.deepEqual(createTeamTasks({ directory, project }).list(), []);
+});

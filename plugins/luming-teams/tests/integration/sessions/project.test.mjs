@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -77,7 +77,7 @@ test(
       assert.throws(
         () =>
           provider.update(initial.revision, { settings: { ...initial.settings, entryPath: path } }),
-        /absolute DSH/,
+        /absolute provider/,
       );
     }
     for (const path of [entryPath, '\\\\server\\share\\bin.js', '//server/share/bin.js']) {
@@ -134,6 +134,66 @@ test('a new service resumes through a directory alias, separating members and wo
   const resumed = await start().prompt({ ...target, project: alias }, 'second');
   assert.deepEqual(resumed.binding, first.binding);
   assert.equal(resumed.reply.text, first.reply.text.replace('first', 'second'));
+});
+
+test('local ACP members use distinct provider IDs and resume across service instances', async (t) => {
+  const { start, project, directory, entryPath, members, provider } = setup(t);
+  const providers = ['first', 'second'].map((name) => {
+    const trace = join(directory, name + ' local trace.ndjson');
+    const local = provider.create({
+      kind: 'acp',
+      name,
+      enabled: true,
+      settings: {
+        entryPath: process.execPath,
+        args: [entryPath, 'permission', trace],
+        controlTimeoutMs: 5000,
+        promptTimeoutMs: 5000,
+      },
+    });
+    const member = members.create(
+      memberInput(name, {
+        providerId: local.id,
+        modelId: 'model-large',
+        reasoningEffort: 'high',
+      }),
+    );
+
+    return {
+      local,
+      target: { project, memberId: member.id },
+      messages: () => readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse),
+    };
+  });
+  const [first, second] = providers;
+  const opened = await Promise.all(providers.map(({ target }) => start().prompt(target, 'once')));
+  assert.equal(opened[0].binding.sessionId, opened[1].binding.sessionId);
+  assert.notEqual(opened[0].binding.providerId, opened[1].binding.providerId);
+  assert.equal(opened[0].binding.providerId, first.local.id);
+  assert.equal(opened[1].binding.providerId, second.local.id);
+  const resumed = await start().prompt(first.target, 'twice');
+  assert.deepEqual(resumed.binding, opened[0].binding);
+  assert.ok(resumed.reply.text.endsWith('twice'));
+  assert.equal(
+    resumed.options.find((option) => option.id === 'reasoning_effort').currentValue,
+    'high',
+  );
+
+  const calls = ({ messages }, method) => messages().filter((item) => item.method === method);
+  assert.equal(calls(first, 'session/new').length, 1);
+  assert.equal(calls(first, 'session/resume').length, 1);
+  assert.equal(calls(first, 'session/prompt').length, 2);
+  assert.equal(calls(second, 'session/resume').length, 0);
+  assert.equal(calls(second, 'session/prompt').length, 1);
+  assert.equal(
+    first
+      .messages()
+      .filter(
+        (message) =>
+          message.id === 'fixture-permission' && message.result?.outcome?.outcome === 'cancelled',
+      ).length,
+    2,
+  );
 });
 
 test('rejects invalid inputs, preserves a binding after an unavailable model', async (t) => {

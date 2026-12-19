@@ -1,0 +1,522 @@
+import { test as base, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { memberInput } from '../../tests/support/member.mjs';
+import { request, verdict } from '../../tests/support/task.mjs';
+import { join } from 'node:path';
+import { assertFits, capture, setupAdmin } from './support/admin.mjs';
+
+const test = base.extend({
+  admin: async ({ context }, use, info) => {
+    const fixture = await setupAdmin(context);
+    try {
+      await use(fixture);
+    } finally {
+      await fixture.close(info);
+    }
+  },
+});
+
+function button(frame, name) {
+  return frame.getByRole('button', { name, exact: true });
+}
+
+function field(frame, name) {
+  return frame.getByRole('textbox', { name, exact: true });
+}
+
+function providerTab(frame) {
+  return frame.getByRole('tab', { name: '提供方' });
+}
+
+function memberTab(frame) {
+  return frame.getByRole('tab', { name: '成员' });
+}
+
+async function select(frame, label, option) {
+  const control = frame.getByRole('combobox', { name: label, exact: true });
+  await control.selectOption({ label: option });
+}
+
+async function memberByName(admin, name) {
+  await expect
+    .poll(() => admin.configuration.members.list().some((item) => item.name === name))
+    .toBe(true);
+
+  return admin.configuration.members.list().find((item) => item.name === name);
+}
+
+async function providerByName(admin, name) {
+  await expect
+    .poll(() => admin.configuration.provider.list().some((item) => item.name === name))
+    .toBe(true);
+
+  return admin.configuration.provider.list().find((item) => item.name === name);
+}
+
+async function openMember(frame, name) {
+  await frame.getByText(name, { exact: true }).first().click();
+  await expect(field(frame, '职位名称')).toHaveValue(name);
+}
+
+async function fillMember(frame, name) {
+  await field(frame, '职位名称').fill(name);
+  await field(frame, '职责简介').fill('负责实际用户界面核查');
+  await field(frame, '职责指令').fill('遵守施工约定，提交具体证据。');
+}
+
+async function openMore(frame, label, action) {
+  const trigger = button(frame, label);
+  await trigger.click();
+  await frame.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+async function confirmDelete(frame, action) {
+  const dialog = frame.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await button(dialog, action).click();
+}
+
+test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排序和删除', async ({
+  page,
+  admin,
+}, info) => {
+  const host = await admin.open(page);
+  const { frame } = host;
+  await expect(frame.getByText('组建你的鹿鸣团队', { exact: true })).toBeVisible();
+  await capture(host, info, '01-空团队');
+  await button(frame, '添加成员').last().click();
+  await expect(field(frame, '职位名称')).toBeFocused();
+  await fillMember(frame, '交互检查官');
+  await button(frame, '刷新模型').click();
+  await select(frame, '模型', 'Small');
+  await button(frame, '蓝鲸').click();
+  await capture(host, info, '02-新增成员与动态模型选择');
+  await button(frame, '保存更改').click();
+  const created = await memberByName(admin, '交互检查官');
+  expect(created.modelId).toBe('model-small');
+  expect(created.instructions).toBe('遵守施工约定，提交具体证据。');
+  await expect(field(frame, '职位名称')).toHaveValue(created.name);
+  await capture(host, info, '03-成员保存');
+
+  const secondPage = await admin.newPage();
+  const reopened = await admin.open(secondPage, { threadId: 'admin-reopen' });
+  await openMember(reopened.frame, created.name);
+  await expect(field(reopened.frame, '职责指令')).toHaveValue(created.instructions);
+  await field(reopened.frame, '职责简介').fill('检查焦点与窄窗');
+  await button(reopened.frame, '保存更改').click();
+  await expect
+    .poll(() => admin.configuration.members.get(created.id).description)
+    .toBe('检查焦点与窄窗');
+  await field(reopened.frame, '职责简介').fill('不保存的修改');
+  await button(reopened.frame, '取消').click();
+  await expect(field(reopened.frame, '职责简介')).toHaveValue('检查焦点与窄窗');
+
+  await openMore(reopened.frame, '成员更多操作', '复制成员');
+  await field(reopened.frame, '职位名称').fill('交互检查官副本');
+  await button(reopened.frame, '保存更改').click();
+  const copied = await memberByName(admin, '交互检查官副本');
+  expect(copied.id).not.toBe(created.id);
+  expect(copied.instructions).toBe(created.instructions);
+  expect(copied.modelId).toBe(created.modelId);
+  expect(admin.configuration.members.bindings(copied.id)).toHaveLength(0);
+  await openMember(reopened.frame, copied.name);
+  await openMore(reopened.frame, '成员更多操作', '上移');
+  await expect.poll(() => admin.configuration.members.list()[0].id).toBe(copied.id);
+  await capture(reopened, info, '04-已复制并调整成员顺序');
+  await openMore(reopened.frame, '成员更多操作', '删除成员');
+  await capture(reopened, info, '05-删除确认');
+  await confirmDelete(reopened.frame, '删除成员');
+  await expect
+    .poll(() => admin.configuration.members.list().map((item) => item.id))
+    .toEqual([created.id]);
+});
+
+test('从面板添加职位，通过原生引用协议派发，卡片与项目历史同步同一次验收', async ({
+  page,
+  admin,
+}, info) => {
+  await page.setViewportSize({ width: 1220, height: 820 });
+  const panel = await admin.open(page);
+  const { frame } = panel;
+  await button(frame, '添加成员').last().click();
+  await fillMember(frame, '界面审查官');
+  await button(frame, '刷新模型').click();
+  await select(frame, '模型', 'Small');
+  await button(frame, '保存更改').click();
+  const member = await memberByName(admin, '界面审查官');
+  const search = frame.getByRole('searchbox', { name: '搜索成员' });
+  await search.fill('实际用户界面');
+  await expect(frame.getByRole('list', { name: '成员' }).getByText(member.name)).toBeVisible();
+  await search.fill('不存在的职位');
+  await button(frame, '清除搜索').click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await capture(panel, info, '19-保存职位并清除搜索');
+
+  const model = await admin.model();
+  const { connection, metadata } = model;
+  const mentions = connection.client.getServerCapabilities().extensions['openai/mentions'];
+  const candidates = await connection.invoke(
+    mentions.searchTool,
+    { query: '实际用户界面' },
+    metadata,
+  );
+  const [choice] = candidates.structuredContent.items;
+  const resource = await connection.client.readResource({ uri: choice.uri });
+  const { memberId } = JSON.parse(resource.contents[0].text);
+  expect(memberId).toBe(member.id);
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
+  const input = request(memberId, 'from-panel', { title: '检查缩放后的焦点' });
+  const start = await connection.invoke('team_start', input, metadata);
+  const { taskId } = start.structuredContent;
+  const card = await admin.openCard(model, start);
+  const delivery = (await connection.invoke('team_wait', { taskId }, metadata)).structuredContent;
+  expect(delivery.status).toBe('submitted');
+  expect(delivery.delivery.content).toContain(input.instructions);
+  await expect(card.frame.locator('[data-status="submitted"]')).toBeVisible();
+  await expect(card.frame.getByText(member.name)).toBeVisible();
+  await capture(card, info, '20-实际任务待验收');
+  await connection.invoke(
+    'team_review',
+    { taskId, reviewToken: delivery.reviewToken, ...verdict(delivery.revision) },
+    metadata,
+  );
+  await expect(card.frame.locator('[data-status="accepted"]')).toBeVisible();
+  await card.frame.locator('summary').click();
+  await expect(card.frame.getByText('已复核', { exact: true })).toBeVisible();
+  await capture(card, info, '21-同一任务验收通过');
+  expect(card.operations.length).toBeGreaterThan(0);
+  expect(card.operations.every(({ args }) => args.taskId === taskId)).toBe(true);
+  await page.bringToFront();
+  await frame.getByText('项目甲', { exact: true }).click();
+  await frame.getByText(input.title, { exact: true }).click();
+  await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
+  const read = panel.operations.find(({ args }) => args.command.action === 'detail');
+  expect(read.args.command.taskId).toBe(taskId);
+  const listed = (await connection.invoke('team_list', { memberId }, metadata)).structuredContent;
+  expect(listed.items.map((task) => task.taskId)).toEqual([taskId]);
+  expect(admin.configuration.members.bindings(memberId)).toHaveLength(1);
+});
+
+test('用户编辑与 Astra 同时写入时，保留草稿并提示核对新版本', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(memberInput('版本协作员'));
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await field(frame, '职责指令').fill('尚未保存的职责修改');
+  const { connection, metadata } = await admin.model();
+  const changed = await connection.invoke(
+    'team_member_update',
+    {
+      memberId: member.id,
+      expectedRevision: member.revision,
+      changes: { description: 'Astra 负责核对已确认值' },
+    },
+    metadata,
+  );
+  expect(changed.structuredContent).toBeTruthy();
+  await expect
+    .poll(() => admin.configuration.members.get(member.id).description)
+    .toBe('Astra 负责核对已确认值');
+  await page.bringToFront();
+  await button(frame, '保存更改').click();
+  await expect(frame.getByText('成员配置已更新', { exact: true })).toBeVisible();
+  await capture(host, info, '06-Astra写入后发生版本冲突');
+  await button(frame.getByRole('dialog'), '核对更改').click();
+  await expect(
+    frame.getByRole('dialog').getByText('尚未保存的职责修改', { exact: true }),
+  ).toBeVisible();
+  await button(frame, '采用最新配置').click();
+  await expect(field(frame, '职责简介')).toHaveValue('Astra 负责核对已确认值');
+  await expect(field(frame, '职责指令')).toHaveValue(member.instructions);
+  expect(admin.configuration.members.get(member.id).instructions).toBe(member.instructions);
+  await capture(host, info, '07-核对并采用Astra的配置');
+  await field(frame, '职责简介').fill('用户确认的职责简介');
+  await connection.invoke(
+    'team_member_update',
+    {
+      memberId: member.id,
+      expectedRevision: admin.configuration.members.get(member.id).revision,
+      changes: { instructions: 'Astra 更新职责指令' },
+    },
+    metadata,
+  );
+  await button(frame, '保存更改').click();
+  await expect(frame.getByText('成员配置已更新', { exact: true })).toBeVisible();
+  await button(frame.getByRole('dialog'), '核对更改').click();
+  await button(frame, '保留我的修改').click();
+  await expect(field(frame, '职责简介')).toHaveValue('用户确认的职责简介');
+  await expect(field(frame, '职责指令')).toHaveValue('Astra 更新职责指令');
+  await button(frame, '保存更改').click();
+  await expect
+    .poll(() => admin.configuration.members.get(member.id).description)
+    .toBe('用户确认的职责简介');
+  expect(admin.configuration.members.get(member.id).instructions).toBe('Astra 更新职责指令');
+});
+
+test('删除确认期间另一条对话修改成员，旧确认不能删除新版本', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(memberInput('待核对的成员'));
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await openMore(frame, '成员更多操作', '删除成员');
+  const dialog = frame.getByRole('dialog');
+  await expect(dialog).toContainText(member.name);
+  const { connection, metadata } = await admin.model();
+  const nextName = '其他对话保存的新名称';
+  await connection.invoke(
+    'team_member_update',
+    {
+      memberId: member.id,
+      expectedRevision: member.revision,
+      changes: { name: nextName },
+    },
+    metadata,
+  );
+  await expect(frame.locator('.admin-pane-heading h2')).toContainText(nextName, { timeout: 12000 });
+  await expect(dialog).toContainText(member.name);
+  await confirmDelete(frame, '删除成员');
+  await expect(frame.getByRole('alert')).toContainText('版本冲突');
+  await capture(host, info, '18-拒绝删除新版本');
+  const preserved = admin.configuration.members.get(member.id);
+  expect(preserved.revision).toBe(member.revision + 1);
+  expect(preserved.name).toBe(nextName);
+});
+
+test('提供方可以新增、检测、显示模型与关联成员，并保护有引用的配置', async ({
+  page,
+  admin,
+}, info) => {
+  const host = await admin.open(page);
+  const { frame } = host;
+  await providerTab(frame).click();
+  await button(frame, '添加提供方').first().click();
+  await field(frame, '名称').fill('Codex ACP 测试');
+  await select(frame, '类型', '本机 ACP');
+  await field(frame, '启动程序').fill(process.execPath);
+  await field(frame, '启动参数').fill([admin.fixtureFile, 'normal', admin.trace].join('\n'));
+  await capture(host, info, '08-新增本地ACP提供方');
+  await button(frame, '保存更改').click();
+  const provider = await providerByName(admin, 'Codex ACP 测试');
+  expect(provider.kind).toBe('acp');
+  expect(provider.settings.entryPath).toBe(process.execPath);
+  expect(provider.settings.args).toEqual([admin.fixtureFile, 'normal', admin.trace]);
+  expect(admin.traceExists()).toBe(false);
+  await button(frame, '测试连接').click();
+  await expect(frame.getByRole('status').getByText('已连接', { exact: true })).toBeVisible();
+  expect(admin.traceExists()).toBe(true);
+  const handshake = readFileSync(admin.trace, 'utf8').trim().split(/\r?\n/u).map(JSON.parse);
+  expect(handshake.some((message) => message.method === 'initialize')).toBe(true);
+  expect(handshake.some((message) => message.method === 'session/new')).toBe(false);
+  await capture(host, info, '09-连接诊断');
+  await button(frame, '刷新模型').click();
+  await expect(frame.getByText('Small', { exact: true })).toBeVisible();
+  await expect(frame.getByText('Large', { exact: true })).toBeVisible();
+  const protocol = readFileSync(admin.trace, 'utf8').trim().split(/\r?\n/u).map(JSON.parse);
+  expect(protocol.some((message) => message.method === 'session/new')).toBe(true);
+  expect(protocol.some((message) => message.method === 'session/prompt')).toBe(false);
+  await frame.getByText('Large', { exact: true }).scrollIntoViewIfNeeded();
+  await capture(host, info, '09b-动态模型');
+  await field(frame, '名称').fill('Codex ACP 本地');
+  await button(frame, '保存更改').click();
+  await expect
+    .poll(() => admin.configuration.provider.get(provider.id).name)
+    .toBe('Codex ACP 本地');
+
+  await memberTab(frame).click();
+  await button(frame, '添加成员').last().click();
+  await fillMember(frame, '本地成员');
+  await select(frame, '提供方', 'Codex ACP 本地');
+  await button(frame, '刷新模型').click();
+  await select(frame, '模型', 'Small');
+  await button(frame, '保存更改').click();
+  const member = await memberByName(admin, '本地成员');
+  expect(member.providerId).toBe(provider.id);
+  await providerTab(frame).click();
+  await frame.getByText('Codex ACP 本地', { exact: true }).first().click();
+  await expect(button(frame, '本地成员').last()).toBeVisible();
+  await openMore(frame, '提供方更多操作', '删除提供方');
+  await expect(frame.getByRole('dialog')).toBeVisible();
+  await capture(host, info, '10-提供方引用保护');
+  await button(frame.getByRole('dialog'), '确定').click();
+  expect(admin.configuration.provider.list().some((item) => item.id === provider.id)).toBe(true);
+
+  await memberTab(frame).click();
+  await openMember(frame, member.name);
+  await openMore(frame, '成员更多操作', '删除成员');
+  await confirmDelete(frame, '删除成员');
+  await expect.poll(() => admin.configuration.members.list().length).toBe(0);
+  await providerTab(frame).click();
+  await frame.getByText('Codex ACP 本地', { exact: true }).first().click();
+  await openMore(frame, '提供方更多操作', '删除提供方');
+  await confirmDelete(frame, '删除提供方');
+  await expect
+    .poll(() => admin.configuration.provider.list().some((item) => item.id === provider.id))
+    .toBe(false);
+});
+
+test('窄窗从目录进入，连接失败时保留配置，也能查到创建会话前的失败任务', async ({
+  page,
+  admin,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const path = join(admin.directory, 'missing-adapter.exe');
+  const provider = admin.configuration.provider.create({
+    name: '离线适配器',
+    enabled: true,
+    kind: 'acp',
+    settings: { entryPath: path, args: [], controlTimeoutMs: 5000, promptTimeoutMs: 5000 },
+  });
+  const member = admin.configuration.members.create(
+    memberInput('离线检查员', { providerId: provider.id }),
+  );
+  const { connection, metadata } = await admin.model();
+  const start = await connection.invoke(
+    'team_start',
+    request(member.id, 'offline', { title: '离线验证' }),
+    metadata,
+  );
+  const result = await connection.invoke(
+    'team_wait',
+    { taskId: start.structuredContent.taskId },
+    metadata,
+  );
+  expect(result.structuredContent.status).toBe('failed');
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await button(frame, '查看当前项目任务').click();
+  await frame.getByText('离线验证', { exact: true }).click();
+  await expect(frame.getByText('配置模型', { exact: true })).toBeVisible();
+  await expect(frame.getByText('暂无交付', { exact: true })).toBeVisible();
+  await frame.getByText('暂无验收结论', { exact: true }).scrollIntoViewIfNeeded();
+  await capture(host, info, '22-未建立会话时查看失败记录');
+  await button(frame, '任务历史').click();
+  await button(frame, member.name).click();
+  await button(frame, '返回目录').click();
+  await expect(frame.locator('.admin-directory-target[aria-current="true"]')).toBeFocused();
+  await providerTab(frame).click();
+  await frame.getByText(provider.name, { exact: true }).first().click();
+  await button(frame, '测试连接').click();
+  await expect(frame.getByRole('status').getByText('连接失败', { exact: true })).toBeVisible();
+  await expect(field(frame, '启动程序')).toHaveValue(path);
+  await expect(field(frame, '启动程序')).toBeDisabled();
+  await capture(host, info, '23-连接失败保留配置');
+  await field(frame, '名称').fill('离线适配器待检查');
+  await button(frame, '保存更改').click();
+  const saved = await providerByName(admin, '离线适配器待检查');
+  expect(saved.settings.entryPath).toBe(path);
+  await assertFits(host);
+});
+
+test('当前项目会话的任务历史与验收详情，并保护已使用成员', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(memberInput('历史核对员'));
+  await admin.delegate(member.id, admin.project, 'review-ok', 'accept', {
+    title: '本项目验收通过',
+  });
+  await admin.delegate(member.id, admin.project, 'review-rejected', 'reject', {
+    title: '本项目验收未通过',
+  });
+  await admin.delegate(member.id, admin.other, 'outside-project', 'accept', {
+    title: '其他项目专属记录',
+  });
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(2);
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await expect(frame.getByText('项目甲', { exact: true })).toBeVisible();
+  await expect(frame.getByText('项目乙', { exact: true })).toBeVisible();
+  await expect(frame.getByText('请回到对应项目查看任务', { exact: true })).toBeVisible();
+  await frame.getByText('项目乙', { exact: true }).scrollIntoViewIfNeeded();
+  await capture(host, info, '11-成员绑定项目会话');
+  await frame.getByText('项目甲', { exact: true }).click();
+  await expect(frame.getByText('本项目验收通过', { exact: true })).toBeVisible();
+  await expect(frame.getByText('本项目验收未通过', { exact: true })).toBeVisible();
+  await expect(frame.getByText('其他项目专属记录', { exact: true })).toHaveCount(0);
+  await capture(host, info, '12-项目内任务历史');
+  await select(frame, '任务状态', '验收通过');
+  await expect(frame.getByText('本项目验收未通过', { exact: true })).toHaveCount(0);
+  await frame.getByText('本项目验收通过', { exact: true }).click();
+  await expect(frame.getByText('成员交付', { exact: true })).toBeVisible();
+  await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
+  await expect(frame.getByText('检查键盘焦点', { exact: true })).toBeVisible();
+  await capture(host, info, '13-任务详情');
+  await frame.getByText('检查键盘焦点', { exact: true }).scrollIntoViewIfNeeded();
+  await capture(host, info, '13b-验收详情与逐项依据');
+  await button(frame, '任务历史').click();
+  await button(frame, member.name).click();
+  await expect(field(frame, '职位名称')).toHaveValue(member.name);
+  await openMore(frame, '成员更多操作', '删除成员');
+  await expect(frame.getByRole('dialog')).toBeVisible();
+  await button(frame.getByRole('dialog'), '确定').click();
+  expect(admin.configuration.members.get(member.id).id).toBe(member.id);
+  await openMore(frame, '成员更多操作', '停用成员');
+  await confirmDelete(frame, '停用成员');
+  await expect.poll(() => admin.configuration.members.get(member.id).enabled).toBe(false);
+  expect(admin.configuration.members.bindings(member.id)).toHaveLength(2);
+  await capture(host, info, '14-停用后历史仍保留');
+});
+
+test('保留焦点和编辑草稿，同步宿主主题并适应窄窗和短窗', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(memberInput('界面验收员'));
+  await page.setViewportSize({ width: 1220, height: 820 });
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await memberTab(frame).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(providerTab(frame)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(providerTab(frame)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(memberTab(frame)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await openMember(frame, member.name);
+  await button(frame, '成员更多操作').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(frame.getByRole('menuitem', { name: '复制成员' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(frame.getByRole('menu')).toHaveCount(0);
+  await field(frame, '职责简介').fill('保留未保存的输入');
+  await providerTab(frame).click();
+  await expect(frame.getByRole('dialog')).toBeVisible();
+  await button(frame.getByRole('dialog'), '继续编辑').click();
+  await expect(field(frame, '职责简介')).toHaveValue('保留未保存的输入');
+  await field(frame, '职责简介').focus();
+  await expect(field(frame, '职责简介')).toBeFocused();
+  await page.evaluate(() => window.teamsHost.theme('dark'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(field(frame, '职责简介')).toHaveValue('保留未保存的输入');
+  await expect(field(frame, '职责简介')).toBeFocused();
+  await capture(host, info, '15-暗色表单与键盘焦点');
+  for (const viewport of [
+    { width: 960, height: 720 },
+    { width: 720, height: 720 },
+    { width: 450, height: 720 },
+    { width: 390, height: 720 },
+    { width: 320, height: 720 },
+    { width: 420, height: 345 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await assertFits(host);
+    await expect(field(frame, '职责简介')).toHaveValue('保留未保存的输入');
+    if (viewport.width === 390 || viewport.height === 345) {
+      await capture(host, info, '16-暗色-' + viewport.width + 'x' + viewport.height);
+    }
+  }
+  await page.evaluate(() => window.teamsHost.theme('light'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertFits(host);
+  await field(frame, '职责指令').fill('短窗中仍可滚动并编辑职责指令');
+  await expect(field(frame, '职责指令')).toBeFocused();
+  await capture(host, info, '17-短窗可编辑');
+  await button(frame, '保存更改').click();
+  await expect
+    .poll(() => admin.configuration.members.get(member.id).description)
+    .toBe('保留未保存的输入');
+  expect(admin.configuration.members.get(member.id).instructions).toBe(
+    '短窗中仍可滚动并编辑职责指令',
+  );
+  await capture(host, info, '17b-短窗可保存');
+});

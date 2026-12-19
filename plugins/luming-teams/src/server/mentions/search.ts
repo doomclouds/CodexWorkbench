@@ -1,7 +1,7 @@
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ErrorCode, McpError, type ResourceLink } from '@modelcontextprotocol/sdk/types.js';
 import { mentionInput } from '../../contracts/mcp.ts';
-import { memberIcon } from './icons.ts';
+import { memberIcon } from '../../contracts/avatars.ts';
 
 export interface Candidate {
   readonly id: string;

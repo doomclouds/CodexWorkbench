@@ -171,9 +171,9 @@ export function createTaskService(
   return {
     start: (input: TaskInput) => start(input, false).task,
     startSelected(input: TaskInput) {
-      const { task, memberName } = start(input, true);
+      const { task, memberName, memberAvatar } = start(input, true);
 
-      return { task, memberName };
+      return { task, memberName, memberAvatar };
     },
     get,
     wait,

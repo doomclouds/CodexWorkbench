@@ -1,182 +1,285 @@
 :root {
   color-scheme: light;
-  --card-text: var(--color-text-primary, #262626);
-  --card-muted: var(--color-text-secondary, #646464);
-  --card-border: var(--color-border-secondary, #dfdfdf);
-  --card-surface: var(--color-background-primary, #fff);
-  --card-soft: var(--color-background-secondary, #f5f5f5);
-  --card-info: var(--color-text-info, #355ca8);
-  --card-success: var(--color-text-success, #27774f);
-  --card-danger: var(--color-text-danger, #a83d3d);
-  --card-warning: var(--color-text-warning, #97610b);
-  --card-focus: var(--color-ring-primary, #2d64c8);
+  --card-text: var(--color-text-primary, var(--teams-ui-text));
+  --card-muted: var(--color-text-secondary, var(--teams-ui-muted));
+  --card-border: var(--color-border-secondary, var(--teams-ui-border));
+  --card-surface: var(--color-background-primary, var(--teams-ui-surface));
+  --card-info: var(--color-text-info, var(--teams-ui-link));
+  --card-success: var(--color-text-success, var(--teams-ui-success));
+  --card-danger: var(--color-text-danger, var(--teams-ui-danger));
+  --card-warning: var(--color-text-warning, var(--teams-ui-warning));
+  --card-focus: var(--color-ring-primary, var(--teams-ui-focus));
   color: var(--card-text);
-  font-family: var(--font-sans, system-ui, 'Microsoft YaHei', sans-serif);
-  font-size: 13px;
+  font-family: var(--teams-ui-font);
+  font-size: var(--teams-ui-text-md);
   line-height: 1.5;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --card-text: var(--color-text-primary, #eee);
-  --card-muted: var(--color-text-secondary, #b0b0b0);
-  --card-border: var(--color-border-secondary, #3e3e3e);
-  --card-surface: var(--color-background-primary, #242424);
-  --card-soft: var(--color-background-secondary, #303030);
-  --card-info: var(--color-text-info, #91afff);
-  --card-success: var(--color-text-success, #89d3ad);
-  --card-danger: var(--color-text-danger, #f5a5a5);
-  --card-warning: var(--color-text-warning, #e4ba77);
-  --card-focus: var(--color-ring-primary, #91afff);
 }
 
-* {
-  box-sizing: border-box;
-}
 body {
   margin: 0;
-  padding: 1px;
   background: transparent;
 }
 
 .card {
-  width: 100%;
-  padding: 14px 16px 0;
+  padding: var(--teams-ui-space-4);
   background: var(--card-surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--border-radius-lg, 12px);
+  border: var(--teams-ui-hairline) solid var(--card-border);
+  border-radius: var(--teams-ui-radius-item);
   overflow-wrap: anywhere;
+  color: var(--card-text);
 }
 
 .card.empty {
-  padding: 14px 16px;
   color: var(--card-muted);
 }
+
 .card-header {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  align-items: flex-start;
+  justify-content: space-between;
+  column-gap: var(--teams-ui-space-3);
 }
-.avatar {
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  font-weight: 650;
-  background: var(--card-soft);
-  color: var(--card-text);
-}
-.identity {
-  flex: 1;
+
+.card h2 {
   min-width: 0;
+  margin: 0;
+  font-size: var(--teams-ui-text-lg);
+  font-weight: var(--teams-ui-text-section-weight);
 }
-.member {
-  font-weight: 620;
-}
-.model {
-  font-size: 11px;
-  color: var(--card-muted);
-}
+
 .status {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 580;
+  font-size: var(--teams-ui-text-sm);
+  white-space: nowrap;
+}
+
+.status .teams-ui-status,
+.milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--teams-ui-space-1);
+}
+
+.card [data-tone='muted'] {
   color: var(--card-muted);
 }
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-.status[data-status='running'],
-.status[data-status='submitted'] {
-  color: var(--card-info);
-}
-.status[data-status='accepted'] {
+
+.card [data-tone='success'] {
   color: var(--card-success);
 }
-.status[data-status='failed'],
-.status[data-status='rejected'] {
-  color: var(--card-danger);
-}
-.status[data-status='interrupted'] {
+
+.card [data-tone='warning'] {
   color: var(--card-warning);
 }
-h2 {
-  font-size: 15px;
-  font-weight: 640;
-  margin: 12px 0 5px;
+
+.card [data-tone='danger'] {
+  color: var(--card-danger);
 }
-p {
+
+.card [data-tone='link'] {
+  color: var(--card-info);
+}
+
+.card svg {
+  flex-shrink: 0;
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  margin-top: var(--teams-ui-space-3);
+}
+
+.card-avatar {
+  flex-shrink: 0;
+}
+
+.member {
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.model {
+  min-width: 0;
+  border-inline-start: var(--teams-ui-hairline) solid var(--card-border);
+  padding-inline-start: var(--teams-ui-space-3);
+  color: var(--card-muted);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.milestones {
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  margin: var(--teams-ui-space-6) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.milestones li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.milestones li:not(:last-child) {
+  flex: 1;
+  gap: var(--teams-ui-space-2);
+}
+
+.milestones li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: var(--teams-ui-hairline);
+  background: var(--card-border);
+}
+
+.milestone {
+  white-space: nowrap;
+  font-size: var(--teams-ui-text-sm);
+}
+
+.connection-error {
+  color: var(--card-warning);
+  margin: 0 0 var(--teams-ui-space-2);
+  font-size: var(--teams-ui-text-xs);
+}
+
+.details {
+  border-top: var(--teams-ui-hairline) solid var(--card-border);
+}
+
+.details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-2);
+  min-height: var(--teams-ui-touch);
+  cursor: pointer;
+  list-style: none;
+}
+
+.details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.details > summary:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--card-focus);
+  outline-offset: var(--teams-ui-focus-offset);
+  border-radius: var(--teams-ui-radius-control);
+}
+
+.detail-control {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--teams-ui-space-1);
+  color: var(--card-muted);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.details > summary:hover .detail-control {
+  color: var(--card-text);
+}
+
+.details[open] .detail-control svg {
+  transform: rotate(180deg);
+}
+
+.progress {
+  min-width: 0;
+  flex: 1;
+  color: var(--card-muted);
+}
+
+.details .progress [data-tone] {
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.detail-content {
+  border-top: var(--teams-ui-hairline) solid var(--card-border);
+  display: grid;
+  gap: var(--teams-ui-space-2);
+  padding-top: var(--teams-ui-space-3);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.detail-content h3 {
+  font-size: var(--teams-ui-text-md);
+  margin: 0 0 var(--teams-ui-space-1);
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.detail-content p {
   margin: 0;
 }
-.activity {
-  margin: 0 0 12px;
+
+.review-note {
+  white-space: pre-wrap;
 }
-.progress,
+
 .muted {
   color: var(--card-muted);
 }
-.connection-error {
-  color: var(--card-warning);
-  margin-top: 6px;
-  font-size: 12px;
-}
-.details {
-  border-top: 1px solid var(--card-border);
-}
-.details summary {
-  cursor: pointer;
-  width: 100%;
-  padding: 9px 2px;
-  color: var(--card-muted);
-  font-size: 12px;
-  user-select: none;
-}
-.details summary:focus-visible {
-  outline: 2px solid var(--card-focus);
-  outline-offset: -2px;
-  border-radius: 4px;
-}
+
 .detail-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 12px;
-  margin: 2px 0 12px;
-  font-size: 12px;
-}
-.detail-grid dt {
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+  margin: 0;
+  font-size: var(--teams-ui-text-xs);
   color: var(--card-muted);
 }
+
 .detail-grid dd {
   margin: 0;
 }
-.review-note {
-  white-space: pre-wrap;
-  margin-bottom: 12px;
-}
-.details .muted {
-  margin-bottom: 12px;
-}
-@media (max-width: 300px) {
+
+@media (max-width: 360px) {
   .card {
-    padding: 11px 10px 0;
+    padding: var(--teams-ui-space-3);
   }
+
   .card-header {
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: var(--teams-ui-space-1);
   }
-  .identity {
-    min-width: 0;
+
+  .milestones {
+    margin: var(--teams-ui-space-4) 0;
+    gap: var(--teams-ui-space-1);
   }
-  .status {
-    flex-basis: 100%;
-    padding-left: 39px;
+
+  .milestones li:not(:last-child) {
+    gap: var(--teams-ui-space-1);
+  }
+
+  .milestone {
+    font-size: var(--teams-ui-text-xs);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status[data-status='running'] svg {
+    animation: card-spin var(--teams-ui-motion-busy-spin) infinite;
+  }
+
+  .detail-control svg {
+    transition: transform var(--teams-ui-motion-state-change);
+  }
+
+  @keyframes card-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 }

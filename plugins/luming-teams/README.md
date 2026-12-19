@@ -1,18 +1,24 @@
 # 鹿鸣团队 · Luming Teams
 
-鹿鸣团队通过 Codex 职位引用委派只读任务，使用 DeepSeek Harness（DSH）执行，由当前主代理独立验收。当前为本地开发版，包含插件清单、stdio 服务、[协作 Skill](skills/luming-team/SKILL.md) 和内联任务卡片。管理页面与商城发布尚未交付。
+鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派只读任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。当前为本地开发版，尚未发布到商城。
 
 ## 在 Codex 中使用
 
-1. 先通过[配置服务](src/bootstrap/configuration.ts)登记成员。新库没有默认职位。DSH 由用户自行安装，真实执行可能产生费用。下文的隔离测试使用临时成员与本地 ACP 对端。
+1. 在对话的内容标签栏打开「＋ → 鹿鸣团队」。在「提供方」选择预置 DeepSeek Harness（DSH）或添加受信任的本机只读 ACP 适配器。保存后可分别测试连接和刷新模型。在「成员」点「＋」，填写职位、提供方、模型和职责并保存。首次使用没有预设成员。主题跟随 Codex。
 2. 在输入框里输入 `@team`，选中鹿鸣团队后按 Tab。按职位或简介搜索并选择成员。示例请求为「检查窄窗下的工具栏，指出源码位置与验证依据」。此操作路径在原型上验证过，当前包的原生菜单仍需实机复核。
 3. 由主代理委派、等待和核对结果。卡片只读进度，展开可查看时间与验收摘要。卡片显示「待验收」时，成员已经交付，主代理尚未确认结果。
 4. 若连接中断，回到原项目请主代理按 taskId 查询任务。如果首次响应丢失，仍需执行时用原 requestId 和完全相同的内容再次调用 `team_start`。已创建的任务会返回原 taskId，成员或提供方随后停用也不影响找回。跨连接恢复验收时需要重新读取交付。
+
+管理页中的编辑直接保存到本机，不经过模型。成员和提供方在不同项目间共享。并发保存时可核对最新值和未保存的草稿。打开成员的「项目会话」只能进入当前项目的任务历史，其他项目仅展示绑定。实际派发可能产生费用。
 
 ### 工具与范围
 
 | 入口 | 业务服务与限制 |
 | --- | --- |
+| `team_manage`、`team_admin` | 仅供 Thread 管理面板使用。以空参数打开，后续操作核对管理凭据和宿主对话。 |
+| `team_catalog` | 主代理只读查询成员、提供方、版本和引用计数。 |
+| `team_member_create`、`team_member_update`、`team_member_delete` | 按用户要求增删改成员。更新和删除核对 ID 及版本。 |
+| `team_provider_create`、`team_provider_update`、`team_provider_delete` | 增删改提供方。主代理新增提供方、更换启动入口或参数，以及删除任何成员或提供方都需宿主表单确认。 |
 | `team_mentions`、`resources/read` | 通过 [Composer Mentions](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#composer-at-mentions) 查找已启用的成员，按 `luming-teams://members/{id}` 读取当前职位。只读，不调用模型。 |
 | `team_start`、`team_wait` | 启动幂等任务并展示内联卡片，单次等待最长 15 秒，等待结束不代表执行结束。 |
 | `team_get`、`team_list` | 在当前项目内读取详情或分页摘要。列表默认 20 项，最多 99 项，hasMore 表示还有下一页。 |
@@ -59,13 +65,14 @@ const current = await tasks.wait(id, 15000);
 
 | 操作 | 配置入口 |
 | --- | --- |
-| 查看提供方与引用成员 | `provider.get()`、`provider.usage()` |
-| 保存设置 | `provider.update(revision, changes)`。传 settings 时提供完整的入口和两个超时字段。只指定受信任的 DSH 脚本，脚本会继承启动环境。 |
-| 检查连接 | `await provider.testConnection()` 只握手，检查恢复和关闭能力 |
-| 查模型、查特定模型的推理选项 | `await provider.discoverOptions()`、`await provider.discoverOptions(modelId)` |
-| 管理成员 | `members.create(input)`、`members.copy(id, name)`、`members.update(id, revision, changes)`、`members.remove(id, revision)` |
+| 查看提供方和引用 | `provider.list()`、`provider.get(id)`、`provider.usage(id)`、`provider.references(id)` |
+| 添加与删除 | `provider.create(input)`、`provider.remove(id, revision)`。无成员、会话和任务引用才可删除。 |
+| 保存设置 | `provider.update(revision, changes, id)`。传 settings 时提供完整的入口、参数和两个超时字段。 |
+| 检查连接 | `await provider.testConnection(id)` 只握手，检查恢复和关闭能力 |
+| 查模型和推理选项 | `await provider.discoverOptions(undefined, id)`、`await provider.discoverOptions(modelId, id)` |
+| 管理成员 | `members.create(input)`、`members.copy(id, name)`、`members.move(id, revision, direction)`、`members.update(id, revision, changes)`、`members.remove(id, revision)` |
 | 读取成员和候选 | `members.list()`、`members.get(id)`、`members.candidates()`。停用成员仍在管理列表中。 |
-| 查询成员的项目会话 | `members.bindings(id)` 只查本地绑定，不打开 DSH |
+| 查询成员的项目会话 | `members.bindings(id)` 只查本地绑定，不启动提供方 |
 
 成员可用头像标识见 [avatars](src/contracts/configuration.ts)。保存新名称、职责或模型后，下一次出队的任务读取新设置。遇到版本冲突先重新读取并核对差异，禁止直接覆盖。已有绑定或历史任务时可停用或复制成员，不能删除或切换提供方。
 
@@ -86,15 +93,19 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 ## 会话入口
 
-[createTeamSessions](src/bootstrap/sessions.ts) 组装本地存储与只读 DSH 适配器。调用方传入已授权的真实项目根目录和已登记成员 ID，宿主授权检查留到 MCP 接入。自定义数据目录通过 `createTeamSessions({ directory })` 传入，与 `createTeamConfiguration(directory)` 一致。
+[createTeamSessions](src/bootstrap/sessions.ts) 按成员配置组装本地存储与 ACP 适配器。调用方传入已授权的真实项目根目录和已登记成员 ID，MCP 入口核对宿主上下文。自定义数据目录通过 `createTeamSessions({ directory })` 传入，与 `createTeamConfiguration(directory)` 一致。
 
 成员 ID 必须是格式正确的 Unicode 字符串，不能全为空白或包含 NUL。Windows 上的项目根目录和自定义 `entryPath` 必须包含盘符和根分隔符，或使用完整的 UNC 共享路径。仅以单个斜杠或反斜杠开头的路径会被拒绝。
 
-- `inspect({ project, memberId })` 打开或创建长期会话，返回绑定与可选配置。首次调用会写入绑定并在 DSH 创建会话。
+- `inspect({ project, memberId })` 打开或创建长期会话，返回绑定与可选配置。首次调用会写入绑定并在提供方创建会话。
 - `prompt({ project, memberId }, text)` 从配置快照读取模型和推理强度，附上职位和职责后发送一次请求，可能产生模型费用。返回绑定、配置、回复文本和停止原因。推理强度为 null 时沿用会话当前值，空字符串保留提供方定义的语义。
 - 两个入口均在返回前关闭 ACP 会话和子进程。下一次重新连接并恢复保存的标识。详见[会话管理](src/core/sessions/manager.ts)、[ACP 客户端](src/providers/acp/client.ts)与[SQLite 存储](src/storage/sessions/store.ts)。
 
 本机验证环境使用 Node.js 24.24.0、DSH 0.3.0-rc.4 和 [ACP TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk) 2.15.0。此版 DSH 要求 Node.js `^24.22.3 || >=26.13.1`。DSH 由用户独立安装与配置。
+
+### 本机 ACP 适配器
+
+`kind: "acp"` 适用于独立的本机适配器，例如用户已安装的 Codex ACP 适配器。填写可执行程序的绝对路径，每行一个启动参数。程序须自行保证只读，支持会话恢复、关闭及模型选择。Teams 拒绝 ACP 额外授权，无法隔离不可信的本机进程。不要在启动参数中填写凭据。模型发现可能在适配器里留下诊断历史。产生绑定或任务后，通用适配器的入口和参数锁定。要使用另一个环境，请新增提供方并创建独立成员。
 
 ### DSH 入口
 
@@ -124,12 +135,14 @@ pnpm --filter @codexworkbench/luming-teams test:integration
 pnpm --filter @codexworkbench/luming-teams test:tasks
 pnpm --filter @codexworkbench/luming-teams test:mcp
 pnpm --filter @codexworkbench/luming-teams build
-pnpm --filter @codexworkbench/luming-teams test:card
+pnpm --filter @codexworkbench/luming-teams test:e2e
 ```
 
-`build` 执行 Lint、前后端类型检查和默认测试，构建单文件卡片并打包到 `runtime/server.mjs`，再将插件运行文件复制到临时目录运行独立 stdio 冒烟验证。默认测试不调用付费模型。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
+`build` 执行 Lint、前后端类型检查和默认测试，构建管理页和卡片两个单文件页面并打包到 `runtime/server.mjs`，再将插件运行文件复制到临时目录运行独立 stdio 冒烟验证。默认测试不调用付费模型。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
 
-先完成构建，再用 Playwright Chromium 运行 `test:card`。在 Windows 有桌面版 Codex 的环境中，可用 PowerShell 执行下列隔离宿主测试。脚本创建独立的用户目录、临时商城和项目，按流程注册插件，核对 Skill、职位、任务、卡片资源和项目隔离。使用 App Server 直接调用工具，不启动真实模型轮次，不会修改当前安装。
+修改 [DESIGN.md](DESIGN.md) 的主题值后执行 `pnpm --filter @codexworkbench/luming-teams design:sync`。Lint 执行 `check:design` 检查规范及生成物。
+
+先完成构建，再用 Playwright Chromium 运行 `test:e2e`。`test:card` 可单独验证卡片。报告、截图和 JSON 结果按运行目录保存在 `artifacts/luming-teams/v0.0.0/e2e/`，可用 `LUMING_E2E_RUN` 指定目录名。在 Windows 有桌面版 Codex 的环境中，可用 PowerShell 执行下列隔离宿主测试。脚本创建独立的用户目录、临时商城和项目，按流程注册插件，核对 Skill、Thread 入口、管理凭据、配置读写、职位、任务、卡片资源和项目隔离。使用 App Server 直接调用工具，不启动真实模型轮次，不会修改当前安装。
 
 ```powershell
 pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).Source

@@ -6,9 +6,34 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createAcpProvider, testAcpConnection } from '../../../src/providers/acp/client.ts';
+import { configure } from '../../../src/providers/acp/provider.ts';
 
 const fixtureScript = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
 const fixtureSessionId = 'fixture-session';
+
+test('applies model and effort through the adapter’s actual config IDs', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'luming-categorized-acp-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const provider = createAcpProvider({
+    id: 'categorized',
+    command: process.execPath,
+    args: [fileURLToPath(new URL('./categorized-agent.mjs', import.meta.url))],
+    controlTimeoutMs: 5000,
+  });
+  const session = await provider.open(cwd);
+  try {
+    await configure(session, { model: 'b', reasoningEffort: 'high' });
+    assert.deepEqual(
+      session.options.map(({ id, currentValue }) => [id, currentValue]),
+      [
+        ['model', 'b'],
+        ['reasoning_effort', 'high'],
+      ],
+    );
+  } finally {
+    await session.close();
+  }
+});
 
 function fixture(t, mode = 'normal', timeouts = { controlTimeoutMs: 5000, promptTimeoutMs: 5000 }) {
   const cwd = mkdtempSync(join(tmpdir(), 'luming-acp-'));

@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { withSession as dispatch } from '../../../src/core/sessions/manager.ts';
 
 const key = { projectId: 'stable-directory-id', memberId: 'A' };
+const endpoint = { kind: 'deepseek-harness', entryPath: null };
 
 function withSession(store, target, provider, operation) {
-  return dispatch(store, target, () => ({ cwd: 'P', provider, operation }));
+  return dispatch(store, target, () => ({ cwd: 'P', provider, endpoint, operation }));
 }
 
 function setup() {

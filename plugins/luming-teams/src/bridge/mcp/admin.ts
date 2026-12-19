@@ -1,0 +1,173 @@
+import { App } from '@modelcontextprotocol/ext-apps';
+import {
+  catalogSchema,
+  diagnosticsSchema,
+  historyDetailSchema,
+  historySchema,
+  optionsSchema,
+  type AdminCommand,
+} from '../../contracts/admin.ts';
+import {
+  memberRecordSchema,
+  providerRecordSchema,
+  type Member,
+  type MemberDraft,
+  type ProviderConfiguration,
+  type ProviderDraft,
+} from '../../contracts/configuration.ts';
+import type { TaskStatus } from '../../contracts/task.ts';
+import { createThemeSync } from './theme.ts';
+
+export function adminRoot(): HTMLElement {
+  const node = document.getElementById('root');
+  if (!node) {
+    throw new Error('管理页面缺少挂载节点。');
+  }
+
+  return node;
+}
+
+function credential(app: App) {
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('未收到管理授权，请重新打开鹿鸣团队。')),
+      15000,
+    );
+    function cancel() {
+      clearTimeout(timer);
+      reject(new Error('无法打开管理界面，请从当前对话重新打开鹿鸣团队。'));
+    }
+
+    app.addEventListener('toolcancelled', cancel);
+    app.addEventListener('toolresult', (result) => {
+      const token = result._meta?.adminToken;
+      if (result.isError || typeof token !== 'string' || !token) {
+        cancel();
+        return;
+      }
+      clearTimeout(timer);
+      resolve(token);
+    });
+  });
+}
+
+function clientFor(app: App, adminToken: string, dispose: () => void) {
+  async function call(command: AdminCommand) {
+    const result = await app.callServerTool({
+      name: 'team_admin',
+      arguments: { adminToken, command },
+    });
+
+    if (result.isError) {
+      const error = result.content.find((item) => item.type === 'text');
+      throw new Error(error?.text ?? '管理操作未完成，请检查当前对话的连接。');
+    }
+
+    return result.structuredContent?.value;
+  }
+
+  return {
+    dispose,
+    async catalog() {
+      return catalogSchema.parse(await call({ action: 'catalog' }));
+    },
+    async saveMember(input: MemberDraft, current?: Member) {
+      const value = current
+        ? await call({
+            action: 'updateMember',
+            memberId: current.id,
+            expectedRevision: current.revision,
+            changes: input,
+          })
+        : await call({ action: 'createMember', input });
+
+      return memberRecordSchema.parse(value);
+    },
+    async removeMember(current: Member) {
+      await call({
+        action: 'deleteMember',
+        memberId: current.id,
+        expectedRevision: current.revision,
+      });
+    },
+    async moveMember(current: Member, direction: 'up' | 'down') {
+      await call({
+        action: 'moveMember',
+        memberId: current.id,
+        expectedRevision: current.revision,
+        direction,
+      });
+    },
+    async saveProvider(input: ProviderDraft, current?: ProviderConfiguration) {
+      const { name, enabled, settings } = input;
+      const value = current
+        ? await call({
+            action: 'updateProvider',
+            providerId: current.id,
+            expectedRevision: current.revision,
+            changes: { name, enabled, settings },
+          })
+        : await call({ action: 'createProvider', input });
+
+      return providerRecordSchema.parse(value);
+    },
+    async removeProvider(current: ProviderConfiguration) {
+      await call({
+        action: 'deleteProvider',
+        providerId: current.id,
+        expectedRevision: current.revision,
+      });
+    },
+    async testConnection(providerId: string) {
+      return diagnosticsSchema.parse(await call({ action: 'testConnection', providerId }));
+    },
+    async discoverOptions(providerId: string, modelId?: string) {
+      return optionsSchema.parse(await call({ action: 'discoverOptions', providerId, modelId }));
+    },
+    async history(
+      memberId: string,
+      filter: { status?: TaskStatus; offset: number; limit: number },
+    ) {
+      return historySchema.parse(await call({ action: 'history', memberId, ...filter }));
+    },
+    async detail(taskId: string) {
+      return historyDetailSchema.parse(await call({ action: 'detail', taskId }));
+    },
+  };
+}
+
+export type AdminClient = ReturnType<typeof clientFor>;
+
+export async function connectAdmin(onRefresh: () => void): Promise<AdminClient> {
+  const app = new App({ name: 'Luming Teams', version: '0.0.0' }, {});
+  const theme = createThemeSync();
+  let disposed = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function refresh() {
+    if (!disposed && !document.hidden) {
+      onRefresh();
+    }
+  }
+  function dispose() {
+    disposed = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', refresh);
+    window.removeEventListener('focus', refresh);
+  }
+
+  app.onteardown = () => {
+    dispose();
+    return {};
+  };
+  app.addEventListener('hostcontextchanged', theme);
+  const [token] = await Promise.all([credential(app), app.connect()]);
+  theme(app.getHostContext());
+  if (!disposed) {
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    timer = setInterval(refresh, 4000);
+  }
+
+  return clientFor(app, token, dispose);
+}

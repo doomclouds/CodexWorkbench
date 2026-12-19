@@ -9,8 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "eslint --max-warnings 0 . && oxlint --deny-warnings src tests && oxlint --deny-warnings lint e2e eslint.config.mjs build.mjs smoke.mjs vite.card.config.mts && pnpm format:check",
-    "format:check": "oxfmt --check --config ../../tooling/.oxfmtrc.json src tests lint e2e eslint.config.mjs build.mjs smoke.mjs vite.card.config.mts",
+    "design:sync": "node design.mjs --write",
+    "check:design": "designmd lint DESIGN.md && node design.mjs",
+    "lint": "pnpm check:design && eslint --max-warnings 0 . && oxlint --deny-warnings src tests && oxlint --deny-warnings lint e2e eslint.config.mjs design.mjs build.mjs smoke.mjs vite.card.config.mts && pnpm format:check",
+    "format:check": "oxfmt --check --config ../../tooling/.oxfmtrc.json src tests lint e2e eslint.config.mjs design.mjs build.mjs smoke.mjs vite.card.config.mts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.card.json",
     "test": "node --test \"tests/{contracts,unit,integration}/**/*.test.mjs\"",
     "test:lint": "node --test \"tests/contracts/**/*.test.mjs\"",
@@ -21,13 +23,15 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "test:mcp": "node --test \"tests/integration/mcp/**/*.test.mjs\" \"tests/unit/server/**/*.test.mjs\"",
     "test:desktop": "node e2e/desktop/app-server.mjs",
-    "test:card": "playwright test --config e2e/web/playwright.config.mjs",
-    "build:runtime": "vite build --config vite.card.config.mts && node build.mjs",
+    "test:card": "playwright test --config e2e/web/playwright.config.mjs card.spec.mjs",
+    "test:e2e": "playwright test --config e2e/web/playwright.config.mjs",
+    "build:runtime": "vite build --config vite.card.config.mts && vite build --mode admin --config vite.card.config.mts && node build.mjs",
     "build": "pnpm check && pnpm build:runtime && node smoke.mjs"
   },
   "devDependencies": {
     "@babel/core": "8.0.7",
     "@babel/eslint-parser": "8.1.2",
+    "@google/design.md": "0.5.0",
     "@playwright/test": "1.65.1",
     "@stylistic/eslint-plugin": "6.0.1",
     "@types/node": "24.12.1",
@@ -47,6 +51,7 @@
     "@agentclientprotocol/sdk": "2.15.0",
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "lucide-react": "1.70.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

@@ -11,7 +11,7 @@ import type {
   SessionOpenObserver,
   SessionProvider,
 } from '../../core/ports/provider.ts';
-import { selectOptions } from './options.ts';
+import { readOptions } from './options.ts';
 import { connect, type AgentCommand } from './transport.ts';
 
 function deadline(timeoutMs: number) {
@@ -80,7 +80,7 @@ async function openSession(
       deadline(timeout),
     );
 
-    return { id: previous, options: selectOptions(result.configOptions) };
+    return { id: previous, options: readOptions(result.configOptions) };
   }
 
   const result = await agent.request<NewSessionResponse>('session/new', request, deadline(timeout));
@@ -90,7 +90,7 @@ async function openSession(
 
   return {
     id: result.sessionId as ProviderSessionId,
-    options: selectOptions(result.configOptions),
+    options: readOptions(result.configOptions),
   };
 }
 
@@ -118,7 +118,11 @@ async function open(
 
     const update = event.update;
     if (update.sessionUpdate === 'config_option_update') {
-      active.options = selectOptions(update.configOptions);
+      try {
+        active.options = readOptions(update.configOptions);
+      } catch (error) {
+        connection.close(error);
+      }
     } else if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
       pending?.chunks.push(update.content.text);
       markWorking();
@@ -142,7 +146,7 @@ async function open(
   const sessionId = session.id;
 
   async function setOption(id: string, value: string) {
-    const option = session.options.find((entry) => entry.id === id);
+    const option = session.options.entries.find((entry) => entry.id === id);
     if (!option?.choices.some((choice) => choice.value === value)) {
       throw new Error('Unavailable ACP configuration value for ' + id);
     }
@@ -150,13 +154,18 @@ async function open(
       return;
     }
 
+    const configId = session.options.protocolIds.get(id);
+    if (!configId) {
+      throw new Error('Missing ACP configuration option ID.');
+    }
+
     const response = await agent.request(
       'session/set_config_option',
-      { sessionId, configId: id, value },
+      { sessionId, configId, value },
       deadline(timeout),
     );
-    session.options = selectOptions(response.configOptions);
-    if (session.options.find((entry) => entry.id === id)?.currentValue !== value) {
+    session.options = readOptions(response.configOptions);
+    if (session.options.entries.find((entry) => entry.id === id)?.currentValue !== value) {
       throw new Error('ACP did not apply the requested value for ' + id);
     }
   }
@@ -217,7 +226,7 @@ async function open(
   return {
     id: sessionId,
     get options() {
-      return session.options;
+      return session.options.entries;
     },
     setOption,
     prompt,

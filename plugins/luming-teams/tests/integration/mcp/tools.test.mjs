@@ -3,7 +3,15 @@ import { test } from 'node:test';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { memberInput } from '../../support/member.mjs';
-import { cardHtml, context, failTool, settled, setupTeam, waitFor } from '../../support/mcp.mjs';
+import {
+  adminHtml,
+  cardHtml,
+  context,
+  failTool,
+  settled,
+  setupTeam,
+  waitFor,
+} from '../../support/mcp.mjs';
 import { request, verdict } from '../../support/task.mjs';
 
 function assertCardSummary(task) {
@@ -38,18 +46,31 @@ test('advertises the exact tools, app visibility and searchable stable member re
   const { tools } = await connection.client.listTools();
   const names = tools.map((tool) => tool.name).sort((left, right) => left.localeCompare(right));
   assert.deepEqual(names, [
+    'team_admin',
     'team_cancel',
+    'team_catalog',
     'team_get',
     'team_list',
+    'team_manage',
+    'team_member_create',
+    'team_member_delete',
+    'team_member_update',
     'team_mentions',
     'team_progress',
+    'team_provider_create',
+    'team_provider_delete',
+    'team_provider_update',
     'team_review',
     'team_start',
     'team_wait',
   ]);
 
   for (const tool of tools) {
-    const expected = ['team_mentions', 'team_progress'].includes(tool.name) ? ['app'] : ['model'];
+    const expected = ['team_admin', 'team_manage', 'team_mentions', 'team_progress'].includes(
+      tool.name,
+    )
+      ? ['app']
+      : ['model'];
     assert.deepEqual(tool._meta.ui.visibility, expected);
   }
 
@@ -57,6 +78,12 @@ test('advertises the exact tools, app visibility and searchable stable member re
   const { contents } = await connection.client.readResource({ uri: cardUri });
   assert.equal(contents[0].text, cardHtml);
   assert.match(contents[0].mimeType, /text\/html/u);
+  const manage = tools.find((tool) => tool.name === 'team_manage');
+  assert.deepEqual(manage._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
+  assert.equal(manage._meta.ui.resourceUri, 'ui://luming-teams/team-admin.html');
+  const panel = await connection.client.readResource({ uri: manage._meta.ui.resourceUri });
+  assert.equal(panel.contents[0].text, adminHtml);
+  assert.match(panel.contents[0].mimeType, /text\/html/u);
 
   const all = await connection.invoke('team_mentions', { query: '' });
   assert.deepEqual(
@@ -255,6 +282,8 @@ test('replays an original delegation after disabling its member or provider with
   const input = request(member.id, 'lost-start-response');
   const started = await connection.invoke('team_start', input, metadata);
   assert.equal(started.structuredContent.memberName, member.name);
+  assert.equal(started.structuredContent.avatar, member.avatar);
+  assert.equal(started.structuredContent.dispatched, false);
   const { taskId } = started.structuredContent;
   const submitted = await waitFor(connection, taskId, metadata, settled);
   assert.equal(submitted.status, 'submitted');
@@ -264,6 +293,8 @@ test('replays an original delegation after disabling its member or provider with
   const repeated = await reconnected.invoke('team_start', input, metadata);
   assert.equal(repeated.structuredContent.taskId, taskId);
   assert.equal(repeated.structuredContent.memberName, member.name);
+  assert.equal(repeated.structuredContent.avatar, member.avatar);
+  assert.equal(repeated.structuredContent.dispatched, true);
   assert.equal(repeated.structuredContent.revision, submitted.revision);
   assert.equal(typeof repeated._meta.cardToken, 'string');
   assert.equal(repeated.structuredContent.nextAction, 'get');

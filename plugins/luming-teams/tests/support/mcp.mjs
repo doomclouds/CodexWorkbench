@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { McpError } from '@modelcontextprotocol/sdk/types.js';
+import { ElicitRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,14 +13,28 @@ import { createTeamTasks } from '../../src/bootstrap/tasks.ts';
 import { memberInput } from './member.mjs';
 
 export const cardHtml = '<!doctype html><html><body>Card integration fixture</body></html>';
+export const adminHtml = '<!doctype html><html><body>Admin integration fixture</body></html>';
 
 export function context(project, threadId = 'thread-1') {
   return { threadId, 'codex/sandbox-state': { sandboxCwd: pathToFileURL(project).href } };
 }
 
-export async function connectTeam(directory) {
-  const server = createTeamMcp({ directory, cardHtml });
-  const client = new Client({ name: 'luming-teams-integration', version: '1.0.0' });
+export async function connectTeam(directory, options = {}) {
+  const server = createTeamMcp({ directory, cardHtml, adminHtml });
+  const elicitations = [];
+  const capabilities = options.supportsElicitation === false ? {} : { elicitation: { form: {} } };
+  const client = new Client(
+    { name: 'luming-teams-integration', version: '1.0.0' },
+    { capabilities },
+  );
+
+  if (capabilities.elicitation) {
+    client.setRequestHandler(ElicitRequestSchema, async ({ params }) => {
+      elicitations.push(params);
+
+      return options.confirm ? await options.confirm(params) : { action: 'decline' };
+    });
+  }
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -43,7 +57,7 @@ export async function connectTeam(directory) {
     await server.close();
   }
 
-  return { client, call, invoke, close };
+  return { client, call, invoke, close, elicitations };
 }
 
 export async function failTool(connection, name, args, metadata) {
@@ -113,12 +127,12 @@ export async function setupTeam(t) {
     rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  async function open() {
-    const connection = await connectTeam(directory);
+  async function open(options) {
+    const connection = await connectTeam(directory, options);
     connections.push(connection);
     return connection;
   }
 
   const connection = await open();
-  return { directory, project, other, members, member, connection, open };
+  return { directory, project, other, members, provider, member, connection, open };
 }

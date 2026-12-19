@@ -5,10 +5,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { SessionBusyError } from '../../../src/core/ports/sessions.ts';
 import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
+
+const endpoint = { kind: 'deepseek-harness', entryPath: null };
 
 function makeBindings(directory) {
   const configuration = createConfigurationStore(directory);
@@ -69,32 +72,72 @@ async function acquireInChild(context) {
 test('requires a registered member and that member’s configured provider for every binding', (context) => {
   const { store, binding } = setup(context);
   const unknown = { ...binding, key: { ...binding.key, memberId: 'unregistered' } };
-  assert.throws(() => store.insert(unknown), /no longer belongs/i);
-  assert.throws(() => store.insert({ ...binding, providerId: 'other' }), /no longer belongs/i);
+  assert.throws(() => store.insert(unknown, endpoint), /no longer belongs/i);
+  assert.throws(
+    () => store.insert({ ...binding, providerId: 'other' }, endpoint),
+    /no longer belongs/i,
+  );
   assert.equal(store.find(unknown.key), undefined);
   assert.equal(store.find(binding.key), undefined);
-  store.insert(binding);
+  store.insert(binding, endpoint);
+  assert.deepEqual(store.find(binding.key), binding);
+});
+
+test('does not associate a newly opened session with changed provider startup settings', (context) => {
+  const { directory, store } = setup(context);
+  const { members, provider } = createTeamConfiguration(directory);
+  const first = provider.create({
+    kind: 'acp',
+    name: 'Local ACP',
+    enabled: true,
+    settings: {
+      entryPath: process.execPath,
+      args: ['original arg', ''],
+      controlTimeoutMs: 5000,
+      promptTimeoutMs: 5000,
+    },
+  });
+  const member = members.create(memberInput('Local member', { providerId: first.id }));
+  const binding = {
+    key: { projectId: 'local-project', memberId: member.id },
+    providerId: first.id,
+    sessionId: 'local-session',
+  };
+
+  const updated = provider.update(
+    first.revision,
+    {
+      settings: { ...first.settings, args: ['different arg', ''] },
+    },
+    first.id,
+  );
+  assert.throws(
+    () => store.insert(binding, { kind: first.kind, ...first.settings }),
+    /startup settings changed/,
+  );
+  assert.equal(store.find(binding.key), undefined);
+  store.insert(binding, { kind: updated.kind, ...updated.settings });
   assert.deepEqual(store.find(binding.key), binding);
 });
 
 test('stores independent keys and rejects duplicate bindings without changing the original', (context) => {
   const { directory, store, binding, differentProject, differentMember } = setup(context);
   assert.equal(store.find(binding.key), undefined);
-  store.insert(binding);
+  store.insert(binding, endpoint);
   const reopened = createSessionStore(directory);
   assert.deepEqual(reopened.find(binding.key), binding);
   assert.equal(reopened.find(differentProject.key), undefined);
   assert.equal(reopened.find(differentMember.key), undefined);
   assert.throws(
-    () => reopened.insert({ ...binding, sessionId: 'replacement' }),
+    () => reopened.insert({ ...binding, sessionId: 'replacement' }, endpoint),
     /UNIQUE constraint failed: session_bindings.project_id, session_bindings.member_id/,
   );
   assert.throws(
-    () => reopened.insert({ ...differentMember, sessionId: binding.sessionId }),
+    () => reopened.insert({ ...differentMember, sessionId: binding.sessionId }, endpoint),
     /UNIQUE constraint failed: session_bindings.provider_id, session_bindings.session_id/,
   );
-  reopened.insert(differentProject);
-  reopened.insert(differentMember);
+  reopened.insert(differentProject, endpoint);
+  reopened.insert(differentMember, endpoint);
   assert.deepEqual(store.find(binding.key), binding);
   assert.deepEqual(store.find(differentProject.key), differentProject);
   assert.deepEqual(store.find(differentMember.key), differentMember);
@@ -110,10 +153,10 @@ test(
     await assert.rejects(store.exclusive(binding.key, denied), SessionBusyError);
     assert.deepEqual(store.find(binding.key), binding);
     await store.exclusive(differentProject.key, async () => {
-      store.insert(differentProject);
+      store.insert(differentProject, endpoint);
     });
     await store.exclusive(differentMember.key, async () => {
-      store.insert(differentMember);
+      store.insert(differentMember, endpoint);
     });
     child.send('release');
     assert.deepEqual(await exited, [0, null]);

@@ -7,7 +7,10 @@ const initialTask = {
   title: '检查会话恢复与项目隔离',
   memberId: 'reviewer',
   memberName: '审查工程师',
-  modelId: 'DeepSeek V3.2',
+  avatar: 'whale',
+  modelId: 'deepseek/deepseek-v3.2',
+  modelName: 'DeepSeek V3.2',
+  dispatched: true,
   status: 'running',
   phase: 'working',
   revision: 5,
@@ -15,6 +18,74 @@ const initialTask = {
   createdAt: Date.UTC(2026, 11, 19, 8, 0),
   updatedAt: Date.UTC(2026, 11, 19, 8, 1),
 };
+
+const stateExamples = [
+  {
+    status: 'queued',
+    label: '排队中',
+    dispatched: false,
+    phase: 'waiting_member',
+    progressMessage: '等待成员会话空闲',
+    steps: ['queued', 'pending', 'pending'],
+  },
+  {
+    status: 'running',
+    label: '执行中',
+    dispatched: true,
+    phase: 'working',
+    progressMessage: '成员正在检查项目会话',
+    steps: ['done', 'active', 'pending'],
+  },
+  {
+    status: 'submitted',
+    label: '待验收',
+    dispatched: true,
+    phase: 'awaiting_review',
+    progressMessage: '成员已交付，等待主代理验收',
+    steps: ['done', 'done', 'awaiting'],
+  },
+  {
+    status: 'accepted',
+    label: '验收通过',
+    dispatched: true,
+    phase: 'finished',
+    review: { summary: '项目与会话隔离均已复核', passed: 2, total: 2 },
+    steps: ['done', 'done', 'done'],
+  },
+  {
+    status: 'rejected',
+    label: '验收未通过',
+    dispatched: true,
+    phase: 'finished',
+    review: { summary: '会话恢复缺少跨项目隔离证据', passed: 1, total: 2 },
+    steps: ['done', 'done', 'rejected'],
+  },
+  {
+    status: 'failed',
+    label: '执行失败',
+    dispatched: false,
+    phase: 'finished',
+    progressMessage: '准备任务失败，请检查会话配置',
+    errorMessage: '提供方握手失败',
+    steps: ['failed', 'pending', 'pending'],
+  },
+  {
+    status: 'cancelled',
+    label: '已取消',
+    dispatched: true,
+    phase: 'finished',
+    progressMessage: '提供方已确认取消',
+    steps: ['done', 'cancelled', 'pending'],
+  },
+  {
+    status: 'interrupted',
+    label: '已中断',
+    dispatched: true,
+    phase: 'finished',
+    progressMessage: '执行进程已退出，请核对现场',
+    steps: ['done', 'interrupted', 'pending'],
+  },
+];
 
 async function openCard(page, width, task = initialTask) {
   await page.setContent('<iframe title="任务卡片" style="border:0;display:block"></iframe>');
@@ -82,13 +153,16 @@ async function openCard(page, width, task = initialTask) {
       iframe.setAttribute('sandbox', 'allow-scripts');
       iframe.srcdoc = html.replace(
         '<head>',
-        "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'\">",
+        "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:\">",
       );
     },
     { html: cardHtml, width, task },
   );
   const frame = page.frameLocator('iframe');
-  await expect(frame.locator('.status')).toContainText('执行中');
+  await expect(frame.locator('.status')).toHaveText(
+    stateExamples.find((example) => example.status === task.status).label,
+  );
+
   return frame;
 }
 
@@ -121,11 +195,17 @@ async function captureCard(frame, info, name) {
 test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同步最终验收', async ({ page }, info) => {
   const frame = await openCard(page, 520);
   const details = frame.locator('details');
-  const summary = frame.getByText('任务详情', { exact: true });
+  const summary = frame.locator('summary');
   await summary.press('Enter');
   await expect(details).toHaveAttribute('open', '');
   await expect(summary).toBeFocused();
-  await expect(frame.getByText('执行模型')).toBeVisible();
+  await expect(frame.getByText('创建时间')).toBeVisible();
+  await expect(frame.getByRole('heading', { name: initialTask.title })).toBeVisible();
+  await expect(frame.locator('.card-avatar img')).toBeVisible();
+  await expect(frame.locator('.card-avatar img')).toHaveJSProperty('complete', true);
+  expect(await frame.locator('.card-avatar img').evaluate((image) => image.naturalWidth > 0)).toBe(
+    true,
+  );
   await captureCard(frame, info, '明色-展开');
 
   await expectProgressRequest(page, 1, 5);
@@ -146,7 +226,7 @@ test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同�
       content: [{ type: 'text', text: 'internal example error' }],
     }),
   );
-  await expect(frame.getByText('连接暂不可用 · 显示最近一次已确认的状态')).toBeVisible();
+  await expect(frame.getByText('连接暂不可用，显示上次确认的状态')).toBeVisible();
   await expect(frame.getByText('成员正在处理')).toBeVisible();
   await captureCard(frame, info, '明色-失联');
   await expectProgressRequest(page, 3, 5);
@@ -220,12 +300,13 @@ test('卡片不会接受另一个任务的状态并展示中断后的核对提�
     progressMessage: '执行进程已退出，请核对现场',
     errorMessage: '执行进程已退出',
     memberName: undefined,
+    modelName: undefined,
     modelId: undefined,
   });
   await expect(frame.getByText('已中断', { exact: true })).toBeVisible();
   await expect(frame.getByText('审查工程师', { exact: true })).toBeVisible();
   await expect(frame.locator('.model')).toHaveText('DeepSeek V3.2');
-  await frame.getByText('任务详情', { exact: true }).click();
+  await frame.locator('summary').click();
   await expect(frame.getByText('请先核对工作现场，再决定是否重新执行。')).toBeVisible();
   await captureCard(frame, info, '明色-中断');
 });
@@ -247,7 +328,7 @@ test('宿主明确清空主题变量后恢复明色默认样式', async ({ page 
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
   await captureCard(frame, info, '宿主切回明色并撤回变量');
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(card).toHaveCSS('color', 'rgb(38, 38, 38)');
+  await expect(card).toHaveCSS('color', 'rgb(25, 24, 18)');
 });
 
 test('仅改变主题时保留宿主变量，替换样式时清理撤回变量', async ({ page }) => {
@@ -276,6 +357,76 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   );
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(card).toHaveCSS('background-color', 'rgb(26, 26, 26)');
-  await expect(card).toHaveCSS('color', 'rgb(238, 238, 238)');
-  await expect(progress).toHaveCSS('color', 'rgb(176, 176, 176)');
+  await expect(card).toHaveCSS('color', 'rgb(241, 241, 239)');
+  await expect(progress).toHaveCSS('color', 'rgb(184, 184, 182)');
+});
+
+for (const example of stateExamples) {
+  test(`里程碑显示实际业务状态 ${example.label}`, async ({ page }, info) => {
+    const { label, steps, ...taskState } = example;
+    const task = {
+      ...initialTask,
+      ...taskState,
+      modelId: taskState.dispatched ? initialTask.modelId : undefined,
+      modelName: taskState.dispatched ? initialTask.modelName : undefined,
+    };
+    const frame = await openCard(page, 520, task);
+    const markers = frame.locator('.milestones li');
+    await expect(markers).toHaveCount(3);
+    const observed = await markers.evaluateAll((nodes) => nodes.map((node) => node.dataset.step));
+    expect(observed).toEqual(steps);
+    await expect(frame.locator('.status')).toHaveText(label);
+    if (!example.dispatched) {
+      await expect(frame.locator('.model')).toHaveCount(0);
+    }
+    if (example.review) {
+      await expect(
+        frame.getByText(`${example.review.passed} / ${example.review.total} 项通过`),
+      ).toBeVisible();
+      await frame.locator('summary').press('Enter');
+      await expect(
+        frame.locator('.detail-content').getByText(example.review.summary),
+      ).toBeVisible();
+      await frame.locator('summary').press('Enter');
+    }
+    await captureCard(frame, info, label);
+    await page.evaluate(() => {
+      document.querySelector('iframe').width = '270';
+    });
+    await expect
+      .poll(() =>
+        frame.locator('html').evaluate((element) => ({
+          width: element.clientWidth,
+          fits: element.scrollWidth <= element.clientWidth,
+        })),
+      )
+      .toEqual({ width: 270, fits: true });
+  });
+}
+
+test('准备会话与派发前取消不会点亮交付里程碑', async ({ page }) => {
+  const preparing = {
+    ...initialTask,
+    dispatched: false,
+    modelId: undefined,
+    modelName: undefined,
+    phase: 'preparing',
+    progressMessage: '正在准备成员会话',
+  };
+  const frame = await openCard(page, 270, preparing);
+  const markers = frame.locator('.milestones li');
+  await expect(markers.nth(0)).toHaveAttribute('data-step', 'active');
+  await expect(markers.nth(1)).toHaveAttribute('data-step', 'pending');
+  await expect(frame.locator('.model')).toHaveCount(0);
+  await expectProgressRequest(page, 1, preparing.revision);
+  await respond(page, {
+    ...preparing,
+    revision: 6,
+    status: 'cancelled',
+    phase: 'finished',
+    progressMessage: '已在派发前取消',
+  });
+  await expect(markers.nth(0)).toHaveAttribute('data-step', 'cancelled');
+  await expect(markers.nth(1)).toHaveAttribute('data-step', 'pending');
+  await expect(markers.nth(2)).toHaveAttribute('data-step', 'pending');
 });

@@ -21,10 +21,10 @@ function getTaskRow(database: DatabaseSync, projectId: string, id: string) {
   return row;
 }
 
-function memberName(database: DatabaseSync, id: string, requireEnabled: boolean): string {
+function memberIdentity(database: DatabaseSync, id: string, requireEnabled: boolean) {
   const member = database
     .prepare(`
-      SELECT m.name FROM members m JOIN providers p ON m.provider_id = p.id
+      SELECT m.name, m.avatar FROM members m JOIN providers p ON m.provider_id = p.id
       WHERE m.id = ? AND (? = 0 OR (m.enabled = 1 AND p.enabled = 1))
     `)
     .get(id, requireEnabled ? 1 : 0);
@@ -36,11 +36,11 @@ function memberName(database: DatabaseSync, id: string, requireEnabled: boolean)
 
     throw new Error('Unknown member: ' + id);
   }
-  if (typeof member.name !== 'string') {
-    throw new Error('Invalid member name.');
+  if (typeof member.name !== 'string' || typeof member.avatar !== 'string') {
+    throw new Error('Invalid member identity.');
   }
 
-  return member.name;
+  return { memberName: member.name, memberAvatar: member.avatar };
 }
 
 function createTask(
@@ -67,11 +67,13 @@ function createTask(
     return {
       task,
       created: false,
-      memberName: task.snapshot?.memberName ?? memberName(database, task.request.memberId, false),
+      ...(task.snapshot
+        ? { memberName: task.snapshot.memberName, memberAvatar: task.snapshot.memberAvatar }
+        : memberIdentity(database, task.request.memberId, false)),
     };
   }
 
-  const name = memberName(database, initial.request.memberId, requireEnabled);
+  const identity = memberIdentity(database, initial.request.memberId, requireEnabled);
   const parentId = initial.request.previousTaskId;
   const parent = parentId === null ? undefined : findTaskRow(database, projectId, parentId);
   beforeInsert(parent && taskRecord(parent));
@@ -80,7 +82,7 @@ function createTask(
   return {
     task: taskRecord(getTaskRow(database, projectId, initial.id)),
     created: true,
-    memberName: name,
+    ...identity,
   };
 }
 
