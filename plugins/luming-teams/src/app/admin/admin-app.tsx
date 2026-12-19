@@ -242,7 +242,7 @@ export function AdminApp({ controller }: { controller: AdminController }) {
   return (
     <div className="admin-shell" data-pane={state.showPane || !state.catalog || undefined}>
       <nav className="admin-rail" aria-label="团队导航">
-        <span className="admin-brand" aria-label="Luming Teams">
+        <span className="admin-brand" aria-hidden="true">
           L
         </span>
         <Tabs

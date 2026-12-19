@@ -51,7 +51,18 @@
   padding-top: var(--teams-ui-space-4);
 }
 
-.teams-admin-fields__avatar-options,
+.teams-admin-fields__avatar-options {
+  display: grid;
+  grid-template-columns: repeat(8, max-content);
+  gap: var(--teams-ui-space-2);
+}
+
+@container (max-width: 520px) {
+  .teams-admin-fields__avatar-options {
+    grid-template-columns: repeat(4, max-content);
+  }
+}
+
 .teams-admin-fields__related {
   display: flex;
   flex-wrap: wrap;

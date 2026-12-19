@@ -29,7 +29,7 @@ export function connectTaskCard(onState: (state: CardState) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: AbortController | undefined;
   let disposed = false;
-  const applyContext = createThemeSync();
+  const applyContext = createThemeSync('card');
 
   function publish(next: CardState) {
     if (!disposed) {

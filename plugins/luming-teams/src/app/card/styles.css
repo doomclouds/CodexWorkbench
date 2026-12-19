@@ -19,6 +19,14 @@
   color-scheme: dark;
 }
 
+:root[data-surface-theme='dark'] {
+  color-scheme: dark !important;
+}
+
+:root[data-surface-theme='light'] {
+  color-scheme: light !important;
+}
+
 body {
   margin: 0;
   background: transparent;

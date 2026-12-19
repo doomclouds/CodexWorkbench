@@ -140,7 +140,7 @@ export type AdminClient = ReturnType<typeof clientFor>;
 
 export async function connectAdmin(onRefresh: () => void): Promise<AdminClient> {
   const app = new App({ name: 'Luming Teams', version: '0.0.0' }, {});
-  const theme = createThemeSync();
+  const theme = createThemeSync('admin');
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
 

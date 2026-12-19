@@ -71,7 +71,7 @@ export const providerRecordSchema = providerDraft
   })
   .refine(validLauncher, launcherRule);
 
-export const avatars = ['whale', 'chick', 'owl', 'fox'] as const;
+export const avatars = ['whale', 'chick', 'owl', 'fox', 'frog', 'rabbit', 'panda', 'bear'] as const;
 export const memberSchema = z.strictObject({
   name,
   description: text.default(''),

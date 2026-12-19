@@ -119,9 +119,16 @@ summary:focus-visible,
   height: var(--teams-ui-tool-size);
 }
 
-.teams-ui-button:disabled {
+.teams-ui-button:disabled:not([aria-busy='true']) {
   cursor: default;
-  opacity: 0.55;
+  color: var(--teams-ui-muted);
+  background: var(--teams-ui-soft);
+  border-color: var(--teams-ui-border);
+}
+
+.teams-ui-button[data-variant='ghost']:disabled:not([aria-busy='true']) {
+  background: transparent;
+  border-color: transparent;
 }
 
 .teams-ui-icon {
@@ -150,6 +157,12 @@ svg.teams-ui-icon {
 .teams-ui-field__label {
   color: var(--teams-ui-text);
   font-size: var(--teams-ui-text-md);
+}
+
+.teams-ui-field__required {
+  margin-inline-start: var(--teams-ui-space-1);
+  color: var(--teams-ui-required);
+  font-weight: var(--teams-ui-text-section-weight);
 }
 
 .teams-ui-field__content {
@@ -192,12 +205,16 @@ svg.teams-ui-icon {
   border-color: var(--teams-ui-muted);
 }
 
-.teams-ui-input[aria-invalid='true'] {
+.teams-ui-input[aria-invalid='true']:enabled {
   border-color: var(--teams-ui-danger);
 }
 
 .teams-ui-input:disabled {
-  opacity: 0.66;
+  color: var(--teams-ui-muted);
+  background: var(--teams-ui-soft);
+  border-color: var(--teams-ui-border);
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
 }
 
 .teams-ui-input[readonly] {
@@ -215,8 +232,24 @@ svg.teams-ui-icon {
 
 .teams-ui-select select {
   appearance: none;
+}
+
+.teams-ui-select select:enabled {
   padding-inline-end: var(--teams-ui-space-8);
   cursor: pointer;
+}
+
+.teams-ui-select select:disabled + .teams-ui-select__indicator {
+  display: none;
+}
+
+.teams-ui-select option {
+  color: var(--teams-ui-text);
+  background-color: var(--teams-ui-surface);
+}
+
+.teams-ui-select option:disabled {
+  color: var(--teams-ui-muted);
 }
 
 .teams-ui-select__indicator {
@@ -247,7 +280,7 @@ svg.teams-ui-icon {
 
 .teams-ui-checkbox:has(input:disabled) {
   cursor: default;
-  opacity: 0.66;
+  color: var(--teams-ui-muted);
 }
 
 .teams-ui-status {
@@ -340,7 +373,7 @@ svg.teams-ui-icon {
 }
 
 .teams-ui-tabs__tab:disabled {
-  opacity: 0.55;
+  color: var(--teams-ui-muted);
   cursor: default;
 }
 
@@ -396,11 +429,10 @@ svg.teams-ui-icon {
 
 .teams-ui-action-menu__item:disabled {
   color: var(--teams-ui-muted);
-  opacity: 0.6;
   cursor: default;
 }
 
-.teams-ui-action-menu__item[data-tone='danger'] {
+.teams-ui-action-menu__item[data-tone='danger']:enabled {
   color: var(--teams-ui-danger);
 }
 

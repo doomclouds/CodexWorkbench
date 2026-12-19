@@ -59,7 +59,7 @@ test('键盘保存后保留反馈焦点并继续编辑', async ({ page, context 
     await expect(feedback).toBeFocused();
     expect(admin.configuration.members.get(member.id).description).toBe('键盘提交后的焦点');
     await feedback.press('Shift+Tab');
-    await expect(frame.getByRole('button', { name: '狐狸', exact: true })).toBeFocused();
+    await expect(frame.getByRole('button', { name: '小熊', exact: true })).toBeFocused();
     await description.fill('继续修改');
     await page.waitForTimeout(4500);
     await expect(description).toBeFocused();

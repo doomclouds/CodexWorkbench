@@ -111,7 +111,11 @@ function Field({
     <div className={'teams-ui-field ' + className}>
       <label className="teams-ui-field__label" htmlFor={controlId}>
         {label}
-        {required && <span aria-hidden="true"> *</span>}
+        {required && (
+          <span className="teams-ui-field__required" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       <div className="teams-ui-field__content">
         {children({
@@ -242,6 +246,7 @@ export interface SelectOption {
 
 export interface SelectProps extends FieldProps {
   value: string;
+  unlistedLabel?: string;
   options: readonly SelectOption[];
   onValueChange: (id: string) => void;
   disabled?: boolean;
@@ -251,6 +256,7 @@ export interface SelectProps extends FieldProps {
 export function Select({
   options,
   value,
+  unlistedLabel,
   disabled,
   placeholder = '请选择',
   onValueChange,
@@ -274,7 +280,7 @@ export function Select({
           >
             {!available && (
               <option value={value} disabled hidden>
-                {value || placeholder}
+                {unlistedLabel ?? (value || placeholder)}
               </option>
             )}
             {options.map((option) => (

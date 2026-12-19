@@ -40,6 +40,7 @@ test('design variables retain independent roles and both color-scheme values', a
     'soft',
     'text',
     'muted',
+    'required',
     'selected',
     'selected-text',
     'success',

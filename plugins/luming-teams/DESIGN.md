@@ -22,6 +22,7 @@ colors:
     success-surface: "#E3F6ED"
     warning: "#89500B"
     danger: "#B32A31"
+    required: "#A33444"
     backdrop: "#00000066"
     border: "#E7E7E5"
     control-border: "#868680"
@@ -50,6 +51,7 @@ colors:
     success-surface: "#193D33"
     warning: "#FFC075"
     danger: "#FF979C"
+    required: "#FF9996"
     backdrop: "#00000088"
     border: "#424240"
     control-border: "#919397"
@@ -80,6 +82,14 @@ typography:
     fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 20px
     fontWeight: 600
+  text-brand:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 29px
+    fontWeight: 900
+  text-brand-compact:
+    fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
+    fontSize: 22px
+    fontWeight: 900
   text-page:
     fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
     fontSize: 32px
@@ -196,6 +206,10 @@ components:
     textColor: "{colors.light.text}"
     rounded: "{rounded.panel}"
     typography: "{typography.text-xl}"
+  required-mark-light:
+    textColor: "{colors.light.required}"
+    backgroundColor: "{colors.light.canvas}"
+    typography: "{typography.text-md}"
   text-field-light:
     backgroundColor: "{colors.light.surface}"
     textColor: "{colors.light.text}"
@@ -297,6 +311,10 @@ components:
     textColor: "{colors.dark.text}"
     rounded: "{rounded.panel}"
     typography: "{typography.text-xl}"
+  required-mark-dark:
+    textColor: "{colors.dark.required}"
+    backgroundColor: "{colors.dark.canvas}"
+    typography: "{typography.text-md}"
   text-field-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.text}"
@@ -362,7 +380,7 @@ components:
 
 ## Overview
 
-本稿用于视觉评审。按 [Google DESIGN.md](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的 alpha 格式编写，YAML 记录取值，正文说明使用条件。以 [Studio II 设计规范](../luming-studio-ii/DESIGN.md) 和 1.1.3 工作台实屏为参照。这里描述目标样式，当前运行包中的卡片未按本稿改版。功能边界以 [SPEC.md](SPEC.md) 为准。
+按 [Google DESIGN.md](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的 alpha 格式编写，YAML 记录取值，正文说明使用条件。管理面板和任务卡片以 [Studio II 设计规范](../luming-studio-ii/DESIGN.md) 和工作台实屏为参照。功能边界以 [SPEC.md](SPEC.md) 为准。
 
 **管理 MCP App 只有 [Thread 入口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#thread-entrypoint)。** 在当前对话的内容标签栏选择「＋ → 鹿鸣团队」，在对话旁编辑成员和提供方。不要注册 Global 入口、插件设置动作或另一个管理弹窗。宿主决定对话和内容面板的相对位置。用户在原生输入框选职位、发任务，内联卡片只显示该次委派的进展和验收结果。
 
@@ -370,10 +388,14 @@ components:
 
 ## Colors
 
+内联卡片保留宿主指定的背景时，状态文字与焦点环沿用该背景对应的明暗配色。只收到主文字色时配以相应的深色或浅色面。宿主撤回配色后，恢复当前主题。
+
 - 管理区的图标栏和目录栏用 chrome，主面用 canvas，输入框、菜单和确认窗用 surface。soft 为辅助分组。明色主面略暖，暗色主面比目录更深。内联卡片随宿主主题，面与文字优先采用宿主提供的可读配对。不得把基础值相同的角色合并。
 - 目录当前项用 selected 与 selected-text，悬停用 hover。新建按钮用 ink，保存和提交用 accent，链接用 link，键盘焦点用 focus。蓝色不整行铺底。避免品牌渐变和发光边框。
 - **主题由 Codex 统一控制。** Thread 面板、菜单、确认窗和内联卡片均在首次加载和宿主上下文变化时同步主题与样式变量。宿主仅更新主题时保留样式变量。提供新变量集合时移除已撤回的值。插件不保存独立偏好，不提供日月按钮、主题菜单或额外切换快捷键。切换时保持草稿、焦点、滚动位置、选中成员和卡片展开状态，不触发保存、派发或诊断。原生职位候选由宿主绘制。
-- 头像沿用已有四种身份符号，蓝鲸、黄鸡、紫色猫头鹰、橙狐。列表、编辑、候选和任务卡片使用同一套扁平图形。颜色只区分身份，不代表能力、状态或模型。宿主不显示图片时仍保留职位名。
+- 成员头像依次为蓝鲸、黄鸡、猫头鹰、狐狸、青蛙、兔子、熊猫和小熊。宽度足够时排一行，空间不足时每行四个。列表、编辑、候选和任务卡片使用同一套扁平图形。颜色只区分身份，不代表能力、状态或模型。宿主不显示图片时仍保留职位名。
+- 明暗两套主题中，下拉菜单的文字和底色同时使用 text 与 surface。已保存值在读取可选项前保持可读。没有可选模型时保留原值，点击「刷新模型」后再选择。禁用按钮、菜单项和字段用 muted 表达，不叠加透明度。
+- 必填星号紧随字段名，间距 4 px，使用 required 色。标签本身保持正文色。控件保留原生 required 语义，星号对读屏隐藏。校验失败时用 danger 描边和文字说明原因。
 - 成功使用 success，需核对使用 warning，明确错误使用 danger。每种状态都带文字，图标承担补充区分。浅描边 border 只分隔；表单需要清楚边界时用 control-border。
 
 ## Typography
@@ -381,6 +403,8 @@ components:
 本地系统字体沿用 Studio II。常规界面文字 14 px，辅助文字 12 或 13 px，列表主项与内联任务标题 16 px，弹窗标题 18 px，分区标题 20 px，桌面右侧主标题 32 px。宋体只用于首用空状态的欢迎语，常规表单、状态和验收结论用无衬线。中英文混排留足行高。路径、模型原始值可换行，不能靠缩小字号解决截断。
 
 除 `text-display` 外，各文字角色的 `fontFamily` 与 `text-md` 一致。生成主题时检查这一约束，修改共享字体需同步全部常规角色。
+
+导航栏的 L 沿用 [Studio II 字标](../luming-studio-ii/apps/web/src/surfaces/workbench/workbench-rail.css)。透明底，跟随正文颜色，使用 900 字重的斜体和单倍行高。桌面 29 px，横排窄窗 22 px。
 
 ## Layout
 

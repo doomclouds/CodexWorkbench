@@ -76,6 +76,120 @@ async function confirmDelete(frame, action) {
   await button(dialog, action).click();
 }
 
+test('已保存的模型只展示当前值，按需刷新后明暗主题下均能选择', async ({ page, admin }, info) => {
+  const member = admin.configuration.members.create(
+    memberInput('前端工程师', { modelId: 'model-large', reasoningEffort: 'max' }),
+  );
+  await page.setViewportSize({ width: 1220, height: 840 });
+  const host = await admin.open(page, { theme: 'dark' });
+  const { frame } = host;
+  await openMember(frame, member.name);
+  const model = frame.getByRole('combobox', { name: '模型', exact: true });
+  const effort = frame.getByRole('combobox', { name: '推理强度', exact: true });
+  const brand = frame.locator('.admin-brand');
+  await expect(brand).toHaveCSS('font-style', 'italic');
+  await expect(brand).toHaveCSS('font-size', '29px');
+  await expect(brand).toHaveCSS('font-weight', '900');
+  await expect(brand).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(model).toHaveValue('model-large');
+  await expect(model).toBeDisabled();
+  await expect(model.locator('option:checked')).toHaveText('model-large');
+  await expect(effort.locator('option:checked')).toHaveText('max');
+  await expect(frame.locator('select option:disabled:not([hidden])')).toHaveCount(0);
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await capture(host, info, '暗色-已保存模型和头像');
+  expect(host.operations.some(({ args }) => args.command.action === 'discoverOptions')).toBe(false);
+  await button(frame, '刷新模型').click();
+  await expect(model).toBeEnabled();
+  await expect(model.locator('option:checked')).toHaveText('Large');
+  await expect(effort.locator('option:checked')).toHaveText('Max');
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  for (const theme of ['light', 'dark']) {
+    await model.focus();
+    await page.evaluate((next) => window.teamsHost.theme(next), theme);
+    await expect(frame.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(model).toBeFocused();
+    const label = frame.locator('.teams-ui-field__required').first();
+    await expect(label).toHaveCSS(
+      'color',
+      theme === 'light' ? 'rgb(163, 52, 68)' : 'rgb(255, 153, 150)',
+    );
+    await expect(label).toHaveAttribute('aria-hidden', 'true');
+    await expect(model).toHaveAttribute('required', '');
+    await expect(model.locator('option:checked')).toHaveCSS(
+      'background-color',
+      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(45, 45, 43)',
+    );
+    await expect(model.locator('option:checked')).toHaveCSS(
+      'color',
+      theme === 'light' ? 'rgb(25, 24, 18)' : 'rgb(241, 241, 239)',
+    );
+    await model.click();
+    await page.keyboard.press('Escape');
+    await expect(model).toHaveValue('model-large');
+    await capture(host, info, theme + '-模型刷新后');
+    await button(frame, '成员更多操作').click();
+    const menu = frame.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: '上移' })).toHaveCSS('opacity', '1');
+    await capture(host, info, theme + '-操作菜单');
+    await menu.getByRole('menuitem', { name: '删除成员' }).click();
+    await expect(frame.getByRole('dialog')).toBeVisible();
+    await capture(host, info, theme + '-确认窗口');
+    await page.keyboard.press('Escape');
+  }
+  await select(frame, '模型', 'Small');
+  await expect(effort).toBeEnabled();
+  await select(frame, '推理强度', 'High');
+  await button(frame, '保存更改').click();
+  await expect.poll(() => admin.configuration.members.get(member.id).reasoningEffort).toBe('high');
+  expect(admin.configuration.members.get(member.id).modelId).toBe('model-small');
+});
+
+test('八个头像在窄窗分两行，切换主题保留选择，重新打开后仍能看到新头像', async ({
+  page,
+  admin,
+}, info) => {
+  const member = admin.configuration.members.create(memberInput('视觉设计师'));
+  await page.setViewportSize({ width: 320, height: 720 });
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await expect(frame.locator('.admin-brand')).toHaveCSS('font-size', '22px');
+  const group = frame.getByRole('group', { name: '成员头像' });
+  const choices = group.getByRole('button');
+  await expect(choices).toHaveCount(8);
+  const images = await group
+    .locator('img')
+    .evaluateAll((nodes) => nodes.map((node) => node.currentSrc));
+  expect(new Set(images).size).toBe(8);
+  const rows = await choices.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().top),
+  );
+  expect(new Set(rows).size).toBe(2);
+  expect(rows[3]).toBe(rows[0]);
+  expect(rows[7]).toBe(rows[4]);
+  for (const name of ['青蛙', '兔子', '熊猫', '小熊']) {
+    const choice = button(group, name);
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);
+    const icon = await choice.locator('img').getAttribute('src');
+    await expect(frame.locator('.admin-pane-heading img')).toHaveAttribute('src', icon);
+  }
+  await group.scrollIntoViewIfNeeded();
+  await assertFits(host);
+  await capture(host, info, '窄窗-明色八个头像');
+  await page.evaluate(() => window.teamsHost.theme('dark'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(button(group, '小熊')).toHaveAttribute('aria-pressed', 'true');
+  await capture(host, info, '窄窗-暗色八个头像');
+  await button(frame, '保存更改').click();
+  await expect.poll(() => admin.configuration.members.get(member.id).avatar).toBe('bear');
+  const reopened = await admin.open(await admin.newPage(), { threadId: 'check-avatar' });
+  await openMember(reopened.frame, member.name);
+  await expect(button(reopened.frame, '小熊')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('在 Thread 中建立第一个成员，保存重开后编辑、复制、排序和删除', async ({
   page,
   admin,
@@ -140,10 +254,17 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   const { frame } = panel;
   await button(frame, '添加成员').last().click();
   await fillMember(frame, '界面审查官');
+  await button(frame, '熊猫').click();
+  const icon = await button(frame, '熊猫').locator('img').getAttribute('src');
   await button(frame, '刷新模型').click();
   await select(frame, '模型', 'Small');
   await button(frame, '保存更改').click();
   const member = await memberByName(admin, '界面审查官');
+  expect(member.avatar).toBe('panda');
+  await expect(frame.locator('.admin-directory-target[aria-current="true"] img')).toHaveAttribute(
+    'src',
+    icon,
+  );
   const search = frame.getByRole('searchbox', { name: '搜索成员' });
   await search.fill('实际用户界面');
   await expect(frame.getByRole('list', { name: '成员' }).getByText(member.name)).toBeVisible();
@@ -162,6 +283,7 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
     metadata,
   );
   const [choice] = candidates.structuredContent.items;
+  expect(choice.icons[0].src).toBe(icon);
   const resource = await connection.client.readResource({ uri: choice.uri });
   const { memberId } = JSON.parse(resource.contents[0].text);
   expect(memberId).toBe(member.id);
@@ -175,6 +297,7 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   expect(delivery.delivery.content).toContain(input.instructions);
   await expect(card.frame.locator('[data-status="submitted"]')).toBeVisible();
   await expect(card.frame.getByText(member.name)).toBeVisible();
+  await expect(card.frame.locator('.card-avatar img')).toHaveAttribute('src', icon);
   await expect(card.frame.getByText('Small', { exact: true })).toBeVisible();
   await capture(card, info, '20-实际任务待验收');
   await connection.invoke(

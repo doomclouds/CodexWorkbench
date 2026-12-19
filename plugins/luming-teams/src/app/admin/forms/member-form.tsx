@@ -33,6 +33,10 @@ const avatarLabels: Readonly<Record<MemberDraft['avatar'], string>> = {
   chick: '黄鸡',
   owl: '猫头鹰',
   fox: '狐狸',
+  frog: '青蛙',
+  rabbit: '兔子',
+  panda: '熊猫',
+  bear: '小熊',
 };
 
 function choicesFor(options: readonly ProviderOption[], id: string): SelectOption[] {
@@ -60,10 +64,8 @@ function ModelFields({
     };
   }, []);
   const models = choicesFor(options, 'model');
-
-  if (value.modelId && !models.some((option) => option.id === value.modelId)) {
-    models.push({ id: value.modelId, label: value.modelId, disabled: true });
-  }
+  const missingModel =
+    value.modelId && models.length > 0 && !models.some((model) => model.id === value.modelId);
 
   const inheritId = 'inherit';
   const explicitId = (choice: string) => 'choice:' + choice;
@@ -76,13 +78,7 @@ function ModelFields({
       }))
     : [];
 
-  if (effort != null && !efforts.some((option) => option.id === explicitId(effort))) {
-    efforts.push({
-      id: explicitId(effort),
-      label: effort || '默认',
-      disabled: true,
-    });
-  }
+  const missingEffort = effort != null && !efforts.some((item) => item.id === explicitId(effort));
 
   async function refresh(modelId?: string, refreshModels = false) {
     setPending(true);
@@ -121,6 +117,7 @@ function ModelFields({
             options={models}
             value={value.modelId}
             placeholder="请刷新并选择模型"
+            description={missingModel ? '提供方未列出已保存的模型，请核对。' : undefined}
             disabled={disabled || !value.providerId || pending || !models.length}
             onValueChange={handleModelChange}
           />
@@ -137,11 +134,12 @@ function ModelFields({
         <Select
           label="推理强度"
           description={
-            options.length && efforts.some((item) => item.disabled) && !pending
+            options.length && missingEffort && !pending
               ? '当前模型尚未确认支持原推理强度，请核对后选择。'
               : undefined
           }
           value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
+          unlistedLabel={effort || '默认'}
           options={[{ id: inheritId, label: '沿用会话配置' }, ...efforts]}
           disabled={disabled || pending || !value.modelId}
           onValueChange={(id) =>

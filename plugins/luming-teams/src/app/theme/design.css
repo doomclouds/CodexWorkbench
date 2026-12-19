@@ -16,6 +16,7 @@
   --teams-ui-success-surface: light-dark(#e3f6ed, #193d33);
   --teams-ui-warning: light-dark(#89500b, #ffc075);
   --teams-ui-danger: light-dark(#b32a31, #ff979c);
+  --teams-ui-required: light-dark(#a33444, #ff9996);
   --teams-ui-backdrop: light-dark(#00000066, #00000088);
   --teams-ui-border: light-dark(#e7e7e5, #424240);
   --teams-ui-control-border: light-dark(#868680, #919397);
@@ -35,6 +36,10 @@
   --teams-ui-text-xl: 18px;
   --teams-ui-text-section: 20px;
   --teams-ui-text-section-weight: 600;
+  --teams-ui-text-brand: 29px;
+  --teams-ui-text-brand-weight: 900;
+  --teams-ui-text-brand-compact: 22px;
+  --teams-ui-text-brand-compact-weight: 900;
   --teams-ui-text-page: 32px;
   --teams-ui-text-page-weight: 600;
   --teams-ui-text-display: 44px;

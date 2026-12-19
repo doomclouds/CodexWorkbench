@@ -355,7 +355,7 @@ test('宿主明确清空主题变量后恢复明色默认样式', async ({ page 
   await expect(card).toHaveCSS('color', 'rgb(25, 24, 18)');
 });
 
-test('仅改变主题时保留宿主变量，替换样式时清理撤回变量', async ({ page }) => {
+test('仅改变主题时保留宿主变量，替换样式时清理撤回变量', async ({ page }, info) => {
   const frame = await openCard(page, 300);
   const card = frame.locator('.card');
   const progress = frame.locator('.progress');
@@ -375,6 +375,11 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   await expect(card).toHaveCSS('background-color', 'rgb(32, 32, 32)');
   await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
   await expect(progress).toHaveCSS('color', 'rgb(192, 192, 192)');
+  await captureCard(frame, info, '保留深色背景时的状态色');
+  await expect(card.locator('.milestone[data-tone="success"]')).toHaveCSS(
+    'color',
+    'rgb(131, 220, 182)',
+  );
 
   await page.evaluate(() =>
     window.teamsCardTest.theme('dark', { '--color-background-primary': '#1a1a1a' }),
@@ -383,6 +388,34 @@ test('仅改变主题时保留宿主变量，替换样式时清理撤回变量',
   await expect(card).toHaveCSS('background-color', 'rgb(26, 26, 26)');
   await expect(card).toHaveCSS('color', 'rgb(241, 241, 239)');
   await expect(progress).toHaveCSS('color', 'rgb(184, 184, 182)');
+  await page.evaluate(() => window.teamsCardTest.theme('light', {}));
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card.locator('.milestone[data-tone="success"]')).toHaveCSS(
+    'color',
+    'rgb(23, 112, 82)',
+  );
+});
+
+test('卡片按宿主实际提供的单个底色或文字色配对，缺少的颜色使用可读主题', async ({ page }, info) => {
+  const frame = await openCard(page, 360);
+  const card = frame.locator('.card');
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('light', { '--color-background-primary': '#202020' }),
+  );
+  await expect(card).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(card).toHaveCSS('color', 'rgb(241, 241, 239)');
+  await captureCard(frame, info, '仅有宿主深色背景');
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('light', { '--color-text-primary': '#f2f2f2' }),
+  );
+  await expect(card).toHaveCSS('color', 'rgb(242, 242, 242)');
+  await expect(card).toHaveCSS('background-color', 'rgb(45, 45, 43)');
+  await page.evaluate(() =>
+    window.teamsCardTest.theme('dark', { '--color-background-primary': 'rgb(250, 250, 250)' }),
+  );
+  await expect(card).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+  await expect(card).toHaveCSS('color', 'rgb(25, 24, 18)');
+  await captureCard(frame, info, '仅有宿主浅色背景');
 });
 
 for (const example of stateExamples) {

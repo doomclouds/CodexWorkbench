@@ -25,19 +25,17 @@ body {
   flex-direction: column;
   align-items: center;
   padding: var(--teams-ui-space-3) var(--teams-ui-space-1);
-  gap: var(--teams-ui-space-6);
+  gap: var(--teams-ui-space-2);
+  border-inline-end: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  background: color-mix(in srgb, var(--teams-ui-chrome), var(--teams-ui-canvas) 65%);
 }
 
 .admin-brand {
-  width: var(--teams-ui-avatar);
-  height: var(--teams-ui-avatar);
   display: grid;
   place-items: center;
-  border-radius: var(--teams-ui-radius-item);
-  font-size: var(--teams-ui-text-xl);
-  font-weight: 700;
-  color: var(--teams-ui-ink-text);
-  background: var(--teams-ui-ink);
+  font: italic var(--teams-ui-text-brand-weight) var(--teams-ui-text-brand) / 1 var(--teams-ui-font);
+  margin-block: 5px 18px;
+  color: var(--teams-ui-text);
 }
 
 .admin-rail .teams-ui-tabs {
@@ -606,9 +604,18 @@ button.admin-project-target:hover {
 
   .admin-rail {
     flex-direction: row;
+    border-inline-end: 0;
+    border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
+    background: transparent;
     gap: var(--teams-ui-space-3);
     min-height: var(--teams-ui-toolbar-height);
     padding: var(--teams-ui-space-2) var(--teams-ui-space-3);
+  }
+
+  .admin-brand {
+    font-size: var(--teams-ui-text-brand-compact);
+    font-weight: var(--teams-ui-text-brand-compact-weight);
+    margin: 0 6px;
   }
 
   .admin-rail .teams-ui-tabs {
