@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { createAcpProvider } from '../../../src/providers/acp/client.ts';
+
+const fixtureScript = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
+const fixtureSessionId = 'fixture-session';
+
+function fixture(t, mode = 'normal', timeoutMs = 5000) {
+  const cwd = mkdtempSync(join(tmpdir(), 'luming-acp-'));
+  const trace = join(cwd, 'trace.ndjson');
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+
+  function messages() {
+    return readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  }
+
+  function requests() {
+    return messages().filter((message) => message.method);
+  }
+
+  const provider = createAcpProvider({
+    id: 'fixture',
+    command: process.execPath,
+    args: [fixtureScript, mode, trace],
+    timeoutMs,
+  });
+
+  return { provider, cwd, messages, requests };
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code !== 'ESRCH') {
+      throw error;
+    }
+
+    return false;
+  }
+}
+
+async function assertExited(messages) {
+  const pids = messages()
+    .filter((message) => message.fixturePid)
+    .map((message) => message.fixturePid);
+  assert.ok(pids.length);
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline && pids.some(isRunning)) {
+    await delay(25);
+  }
+
+  assert.equal(pids.some(isRunning), false);
+}
+
+test('ACP opens, finds grouped options, prompts, resumes and releases independent processes', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t);
+  const first = await provider.open(cwd);
+  try {
+    assert.equal(first.id, fixtureSessionId);
+    const model = first.options.find((option) => option.id === 'model');
+    const effort = first.options.find((option) => option.id === 'reasoning_effort');
+    assert.equal(model.currentValue, 'model-small');
+    assert.deepEqual(model.choices, [
+      { value: 'model-small', name: 'Small' },
+      { value: 'model-large', name: 'Large' },
+    ]);
+    assert.equal(effort.currentValue, 'medium');
+    assert.ok(effort.choices.some((choice) => choice.value === 'high' && choice.name === 'High'));
+
+    await first.setOption('model', 'model-large');
+    await first.setOption('reasoning_effort', 'high');
+    assert.equal(first.options.find((option) => option.id === 'model').currentValue, 'model-large');
+    assert.equal(
+      first.options.find((option) => option.id === 'reasoning_effort').currentValue,
+      'high',
+    );
+
+    const delivery = await first.prompt('first prompt');
+    assert.equal(delivery.text, 'fixture: first prompt');
+    assert.equal(delivery.stopReason, 'end_turn');
+  } finally {
+    await first.close();
+  }
+
+  const second = await provider.open(cwd, first.id);
+  try {
+    assert.equal(second.id, fixtureSessionId);
+    const delivery = await second.prompt('恢复后的回复');
+    assert.equal(delivery.text, 'fixture: 恢复后的回复');
+    assert.equal(delivery.stopReason, 'end_turn');
+  } finally {
+    await second.close();
+  }
+
+  const received = requests();
+  assert.deepEqual(
+    received.map((message) => message.method),
+    [
+      'initialize',
+      'session/new',
+      'session/set_config_option',
+      'session/set_config_option',
+      'session/prompt',
+      'session/close',
+      'initialize',
+      'session/resume',
+      'session/prompt',
+      'session/close',
+    ],
+  );
+  const create = received.find((message) => message.method === 'session/new');
+  const resume = received.find((message) => message.method === 'session/resume');
+  assert.equal(create.params.cwd, cwd);
+  assert.deepEqual(create.params.mcpServers, []);
+  assert.equal(resume.params.cwd, cwd);
+  assert.equal(resume.params.sessionId, first.id);
+  assert.deepEqual(resume.params.mcpServers, []);
+  assert.equal(messages().filter((message) => message.fixturePid).length, 2);
+  await assertExited(messages);
+});
+
+test('missing resume capability rejects without new session or prompt', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'no-resume');
+  await assert.rejects(provider.open(cwd, fixtureSessionId));
+  assert.deepEqual(
+    requests().map((message) => message.method),
+    ['initialize'],
+  );
+  await assertExited(messages);
+});
+
+test('failed resume preserves the requested session id without new session', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'resume-error');
+  await assert.rejects(provider.open(cwd, fixtureSessionId));
+  assert.deepEqual(
+    requests().map((message) => message.method),
+    ['initialize', 'session/resume'],
+  );
+  assert.equal(requests()[1].params.sessionId, fixtureSessionId);
+  await assertExited(messages);
+});
+
+for (const mode of ['option-error', 'option-mismatch']) {
+  test('rejects unconfirmed option change (' + mode + ')', async (t) => {
+    const { provider, cwd, requests, messages } = fixture(t, mode);
+    const session = await provider.open(cwd);
+    try {
+      await assert.rejects(session.setOption('model', 'model-large'));
+      assert.equal(
+        session.options.find((option) => option.id === 'model').currentValue,
+        'model-small',
+      );
+    } finally {
+      await session.close();
+    }
+
+    assert.equal(
+      requests().filter((message) => message.method === 'session/set_config_option').length,
+      1,
+    );
+    assert.ok(!requests().some((message) => message.method === 'session/prompt'));
+    await assertExited(messages);
+  });
+}
+
+test('denies unsolicited permission grant and collects only the active agent reply', async (t) => {
+  const { provider, cwd, messages } = fixture(t, 'permission');
+  const session = await provider.open(cwd);
+  try {
+    const delivery = await session.prompt('review project');
+    assert.equal(delivery.text, 'fixture: review project');
+    const permission = messages().find((message) => message.id === 'fixture-permission');
+    assert.deepEqual(permission.result, { outcome: { outcome: 'cancelled' } });
+  } finally {
+    await session.close();
+  }
+
+  await assertExited(messages);
+});
+
+test('failed prompt propagates the protocol failure without retry', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'prompt-error');
+  const session = await provider.open(cwd);
+  try {
+    await assert.rejects(session.prompt('do not repeat'));
+  } finally {
+    await session.close();
+  }
+
+  assert.equal(requests().filter((message) => message.method === 'session/prompt').length, 1);
+  assert.equal(requests().filter((message) => message.method === 'session/new').length, 1);
+  await assertExited(messages);
+});
+
+for (const mode of ['prompt-exit', 'prompt-timeout']) {
+  test('failed connection rejects its pending prompt (' + mode + ')', async (t) => {
+    const { provider, cwd, requests, messages } = fixture(t, mode, 1500);
+    const session = await provider.open(cwd);
+    try {
+      await assert.rejects(session.prompt('interrupted prompt'));
+    } finally {
+      try {
+        await session.close();
+      } catch (error) {
+        assert.ok(error instanceof Error);
+      }
+    }
+
+    assert.equal(requests().filter((message) => message.method === 'session/prompt').length, 1);
+    assert.equal(requests().filter((message) => message.method === 'session/new').length, 1);
+    await assertExited(messages);
+  });
+}

@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { test } from 'node:test';
+import { ESLint } from 'eslint';
+
+const eslint = new ESLint({ cwd: resolve(import.meta.dirname, '../..') });
+
+async function diagnostics(file, code) {
+  const [result] = await eslint.lintText(code, { filePath: 'src/' + file });
+  assert.ok(result, 'Expected ESLint to check ' + file);
+  assert.equal(result.fatalErrorCount, 0, JSON.stringify(result.messages));
+  return result.messages.map((message) => message.ruleId);
+}
+
+const allowed = [
+  [
+    'providers/deepseek-harness/provider.ts',
+    "import { env, execPath, platform } from 'node:process';",
+  ],
+  ['core/team.ts', 'if (a && b && c) { run(); }'],
+  ['contracts/session.ts', 'export type Member = { id: string };'],
+  ['core/team.ts', "import type { Member } from '../contracts/session.js';"],
+  ['server/team.ts', "export { start } from '../core/team.js';"],
+  ['server/mcp.ts', "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';"],
+  [
+    'bootstrap/main.ts',
+    "import '../server/mcp.js'; import '../providers/deepseek-harness/provider.ts';",
+  ],
+  ['providers/acp/transport.ts', "import { spawn } from 'node:child_process';"],
+  ['providers/acp/client.ts', "import '@agentclientprotocol/sdk';"],
+  ['providers/deepseek-harness/provider.ts', "import '../acp/client.ts';"],
+  ['storage/sessions/store.ts', "import 'node:sqlite';"],
+  ['storage/store.ts', "import { readFile } from 'node:fs/promises';"],
+  ['bridge/host.ts', "import { App } from '@modelcontextprotocol/ext-apps';"],
+  ['app/card.tsx', "import { status } from '../bridge/host.js';\n\nexport const card = <p />;"],
+  ['core/nested/logic.ts', "export * from '../../contracts/session.js';"],
+  ['core/context.ts', 'export function read(process: string) { return process; }'],
+  ['bridge/host.ts', 'window.openai.callTool();'],
+];
+
+for (const [file, code, rule] of [
+  ['core/team.ts', 'try { run(); } catch {}', 'no-restricted-syntax'],
+  ['core/team.ts', 'if (a && b && c && d) { run(); }', 'studio/readable-condition'],
+  ['core/team.ts', '// hidden shortcut', 'studio/no-source-comments'],
+  ['app/card.tsx', 'function Card() { if (ready) { useState(1); } }', 'react-hooks/rules-of-hooks'],
+]) {
+  test('apply shared rule ' + rule, async () => {
+    assert.ok((await diagnostics(file, code)).includes(rule));
+  });
+}
+
+for (const [file, code] of allowed) {
+  test('allow ' + file + ' ' + code, async () => {
+    assert.deepEqual(await diagnostics(file, code), []);
+  });
+}
+
+const rejected = [
+  ['providers/deepseek-harness/launcher.ts', "import { getBuiltinModule } from 'node:process';"],
+  ['providers/deepseek-harness/launcher.ts', "import process from 'node:process';"],
+  ['providers/deepseek-harness/launcher.ts', "export * from 'node:process';"],
+  ['acp/transport.ts', "import 'node:child_process';"],
+  ['core/ports/session.ts', "import '../../storage/sessions/store.ts';"],
+  ['providers/deepseek-harness/launcher.ts', "import 'node:child_process';"],
+  ['providers/deepseek-harness/provider.ts', "import '@agentclientprotocol/sdk';"],
+  ['providers/acp/client.ts', "import '../deepseek-harness/provider.ts';"],
+  ['core/sessions/manage.ts', "import '@agentclientprotocol/sdk';"],
+  ['providers/acp/client.ts', "import 'node:sqlite';"],
+  ['storage/sessions/store.ts', "import '../../providers/acp/client.ts';"],
+  ['other/test.ts', 'export const value = 1;'],
+  ['contracts/keys.ts', "import type { Team } from '../core/team.js';"],
+  ['core/team.ts', "export * from '../providers/dsh.js';"],
+  ['core/team.ts', "export { start } from '../server/mcp.js';"],
+  ['core/team.ts', "import '../contracts/../storage/store.js';"],
+  ['app/card.tsx', "import '../contracts/%2e%2e/server/mcp.js';"],
+  ['app/card.tsx', "import '../server/mcp.js';"],
+  ['app/card.tsx', "import '@modelcontextprotocol/ext-apps';"],
+  ['bridge/host.ts', "import '../core/team.js';"],
+  ['server/team.ts', "import '../storage/db.js';"],
+  ['server/team.ts', "import 'node:child_process';"],
+  ['storage/db.mts', "import 'child_process';"],
+  ['providers/deepseek-harness/provider.ts', "import 'node:fs/promises';"],
+  ['core/team.ts', "import '../../../luming-studio-ii/runtime/shared.mjs';"],
+  ['bootstrap/main.ts', "import '../app/card.js';"],
+  ['core/team.ts', '/* eslint-disable */ import "node:fs";'],
+];
+
+for (const [file, code] of rejected) {
+  test('reject ' + file + ' ' + code, async () => {
+    assert.ok((await diagnostics(file, code)).includes('teams/dependencies'));
+  });
+}
+
+for (const [file, code] of [
+  ['app/card.tsx', 'window.openai.callTool();'],
+  ['app/card.tsx', 'localStorage.getItem("member");'],
+  ['core/team.ts', 'globalThis.fetch(url);'],
+  ['core/team.ts', 'process.env.DSH_HOME;'],
+  ['core/team.ts', 'console.log("stdout");'],
+  ['app/card.jsx', 'fetch(url);'],
+  ['server/tools.cjs', "require('node:child_process');"],
+  ['core/team.ts', 'import(moduleName);'],
+  ['core/team.ts', 'import cp = require("node:child_process");'],
+  ['app/card.tsx', 'import.meta.glob("../core/*.ts");'],
+  ['contracts/keys.ts', 'type Team = import("../core/team.js").Team;'],
+]) {
+  test('reject indirect access ' + code, async () => {
+    const ids = await diagnostics(file, code);
+    assert.ok(ids.includes('no-restricted-globals') || ids.includes('no-restricted-syntax'));
+  });
+}

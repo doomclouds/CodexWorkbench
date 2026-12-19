@@ -1,0 +1,8 @@
+{
+  "extends": ["../../tooling/studio-lint/oxlint.json"],
+  "plugins": ["typescript", "react"],
+  "options": { "typeAware": true, "maxWarnings": 0 },
+  "rules": {
+    "react/no-unsafe": ["error", { "checkAliases": true }]
+  }
+}

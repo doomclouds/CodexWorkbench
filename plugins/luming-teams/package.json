@@ -1,0 +1,39 @@
+{
+  "name": "@codexworkbench/luming-teams",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "鹿鸣团队的 ACP 提供方与项目成员会话",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 . && oxlint --deny-warnings src tests && pnpm format:check",
+    "format:check": "oxfmt --check --config ../../tooling/.oxfmtrc.json src tests lint eslint.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/{contracts,unit,integration}/**/*.test.mjs\"",
+    "test:lint": "node --test \"tests/contracts/**/*.test.mjs\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.mjs\"",
+    "test:integration": "node --test \"tests/integration/**/*.test.mjs\"",
+    "test:dsh": "node tests/live/dsh.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "build": "pnpm check"
+  },
+  "devDependencies": {
+    "@babel/core": "8.0.7",
+    "@babel/eslint-parser": "8.1.2",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@types/node": "24.12.1",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "oxfmt": "0.79.0",
+    "oxlint": "1.94.0",
+    "oxlint-tsgolint": "7.0.2007",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "zod": "4.6.7"
+  }
+}
