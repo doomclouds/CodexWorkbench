@@ -3,7 +3,14 @@ import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts'
 
 export interface PromptControls {
   readonly signal: AbortSignal;
+  onWorking?(): void;
   onTool(): void;
+  onPartial?(text: string): void;
+}
+
+export interface SessionOpenObserver {
+  connecting(): void;
+  opening(previous: boolean): void;
 }
 
 export interface ProviderSession {
@@ -16,5 +23,9 @@ export interface ProviderSession {
 
 export interface SessionProvider {
   readonly id: ProviderId;
-  open(cwd: string, previous?: ProviderSessionId): Promise<ProviderSession>;
+  open(
+    cwd: string,
+    previous?: ProviderSessionId,
+    observer?: SessionOpenObserver,
+  ): Promise<ProviderSession>;
 }

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createSchema, schemaVersion } from './schema.ts';
+import { createSchema, requireCurrentSchema, schemaVersion } from './schema.ts';
 
 export function transaction<T>(
   database: DatabaseSync,
@@ -23,12 +23,14 @@ export function transaction<T>(
 function initialize(database: DatabaseSync): void {
   const version = database.prepare('PRAGMA user_version');
   if (version.get()?.user_version === schemaVersion) {
+    requireCurrentSchema(database);
     return;
   }
 
   transaction(database, () => {
     const current = version.get()?.user_version;
     if (current === schemaVersion) {
+      requireCurrentSchema(database);
       return;
     }
     if (current !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {

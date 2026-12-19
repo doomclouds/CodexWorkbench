@@ -25,6 +25,8 @@ const current = await tasks.wait(id, 15000);
 4. `cancel(id)` 对排队任务直接取消，已派发的任务等待 ACP 回执。进程中断后先核实现场；重新调用 start 时使用新 requestId，并通过 previousTaskId 和 relation 关联 retry 或 rework。原任务记录保留。
 5. 启动服务会核对该项目未结束任务的执行锁，已打开的服务在等待其他进程的任务时也会确认执行者是否仍然存在。可手动调用 `recover()` 核对本项目。`await tasks.drain()` 等待当前实例已安排的执行释放资源，不等待主代理验收。
 
+如果项目目录在服务运行期间被替换或重定向，任务会在派发前停止。请核对项目授权后重新创建服务。任务取消或 ACP 连接中断时，可通过 `get(id).partialOutput` 查看已收到的部分回复。只有 `submitted` 状态下的正式交付可以验收。
+
 任务服务使用四张表，包括 tasks、task_deliveries、task_reviews 和 task_events。正文、职责快照、截断输出和验收意见留在本机，不自动清理。不要把密钥或无关内容放入任务。当前 ACP 交付以文本为准，不从文本猜测结构化附件或证据。执行锁使用 `locks/tasks/<任务 ID>.sqlite`，连接关闭时释放，文件保留。跨进程取消通过数据库请求协调。
 
 ## 配置与成员

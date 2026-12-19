@@ -124,12 +124,16 @@ function insertReview(database: DatabaseSync, id: string, review: TaskReview): v
     );
 }
 
-export function applyChange(database: DatabaseSync, current: TaskRecord, change: TaskChange): void {
+export function applyChange(
+  database: DatabaseSync,
+  current: Pick<TaskRecord, 'id' | 'projectId' | 'revision'>,
+  change: TaskChange,
+) {
   if (change.state.revision !== current.revision + 1) {
     throw new Error('Task revision must advance by one.');
   }
 
-  database
+  const updated = database
     .prepare(`
     UPDATE tasks SET
       provider_id = :providerId, session_id = :sessionId, execution_snapshot_json = :snapshot,
@@ -139,8 +143,13 @@ export function applyChange(database: DatabaseSync, current: TaskRecord, change:
       dispatch_started_at = :dispatchStartedAt, submitted_at = :submittedAt, reviewed_at = :reviewedAt,
       cancel_requested_at = :cancelRequestedAt, finished_at = :finishedAt, updated_at = :updatedAt
     WHERE id = :id AND project_id = :projectId
+    RETURNING *
   `)
-    .run({ id: current.id, projectId: current.projectId, ...stateParameters(change.state) });
+    .get({ id: current.id, projectId: current.projectId, ...stateParameters(change.state) });
+
+  if (!updated) {
+    throw new Error('The task update returned no record.');
+  }
 
   if (change.delivery) {
     insertDelivery(database, current.id, change.delivery);
@@ -150,4 +159,6 @@ export function applyChange(database: DatabaseSync, current: TaskRecord, change:
   }
 
   insertEvent(database, current.id, change.state, change.kind);
+
+  return updated;
 }

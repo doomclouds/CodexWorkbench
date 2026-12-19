@@ -1,7 +1,7 @@
 import type { Member, ProviderConfiguration } from '../../contracts/configuration.ts';
 import type { SessionBinding } from '../../contracts/identity.ts';
 import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts';
-import type { PromptControls } from './provider.ts';
+import type { PromptControls, SessionOpenObserver } from './provider.ts';
 import type {
   TaskDelivery,
   TaskEvent,
@@ -12,12 +12,10 @@ import type {
   TaskSummary,
 } from '../../contracts/task.ts';
 
-export interface ExecutionObserver extends PromptControls {
+export interface ExecutionObserver extends PromptControls, SessionOpenObserver {
   start(member: Member, provider: ProviderConfiguration): void;
-  opening(previous: boolean): void;
   configuring(binding: SessionBinding): void;
   dispatch(options: readonly ProviderOption[]): void;
-  working(): void;
   completed(reply: ProviderReply): void;
 }
 

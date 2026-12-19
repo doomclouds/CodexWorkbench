@@ -45,7 +45,7 @@ const scopedAccess = [
     caller: /^\.\/(?:core\/tasks|storage\/tasks|bootstrap)\//u,
   },
   {
-    module: /^\.\/core\/tasks\/service(?:\.[^/]+)?$/iu,
+    module: /^\.\/core\/tasks\/service\.(?:ts|js)$/iu,
     caller: /^\.\/(?:core\/tasks|server|bootstrap)\//u,
   },
   {

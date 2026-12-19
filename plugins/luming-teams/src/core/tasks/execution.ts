@@ -1,4 +1,9 @@
-import { parseDelivery, type TaskPhase, type TaskRecord } from '../../contracts/task.ts';
+import {
+  parseDelivery,
+  type TaskPhase,
+  type TaskRecord,
+  type TaskRequest,
+} from '../../contracts/task.ts';
 import type { ProviderReply } from '../../contracts/provider.ts';
 import { SessionBusyError } from '../ports/sessions.ts';
 import type { ExecutionObserver, TaskChange, TaskRuntime, TaskStore } from '../ports/tasks.ts';
@@ -9,6 +14,7 @@ function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
   if (stopReason === 'cancelled') {
     const result = transition(task, 'cancelled', 'finished', '提供方已确认取消');
     result.state.stopReason = stopReason;
+    result.state.partialOutput = text || null;
 
     return result;
   }
@@ -36,12 +42,16 @@ function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
   return result;
 }
 
-function failure(task: TaskRecord, error: unknown) {
+function failure(task: TaskRecord, error: unknown, partialOutput: string | null) {
   if (!isActive(task)) {
     return null;
   }
+
   if (task.dispatchStartedAt !== null) {
-    return stop(task, 'interrupted', 'outcome_unknown', '未能确认执行结果，请先检查现场');
+    const result = stop(task, 'interrupted', 'outcome_unknown', '未能确认执行结果，请先检查现场');
+    result.state.partialOutput = partialOutput;
+
+    return result;
   }
   if (task.cancelRequestedAt !== null) {
     return transition(task, 'cancelled', 'finished', '已在派发前取消');
@@ -56,6 +66,7 @@ function failure(task: TaskRecord, error: unknown) {
 function createObserver(store: TaskStore, id: string) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setInterval> | undefined;
+  let partialOutput: string | null = null;
 
   function beforeSend(decide: (task: TaskRecord) => TaskChange) {
     const current = store.change(id, (task) => {
@@ -116,8 +127,10 @@ function createObserver(store: TaskStore, id: string) {
         return update;
       });
     },
-    opening(previous) {
+    connecting() {
       beforeSend((task) => phaseChange(task, 'connecting', '连接提供方'));
+    },
+    opening(previous) {
       beforeSend((task) =>
         previous
           ? phaseChange(task, 'resuming_session', '恢复成员会话')
@@ -149,9 +162,6 @@ function createObserver(store: TaskStore, id: string) {
 
         return result;
       });
-    },
-    working() {
-      beforeSend((task) => phaseChange(task, 'working', '成员正在处理'));
       timer = setInterval(() => {
         try {
           checkCancellation();
@@ -160,8 +170,14 @@ function createObserver(store: TaskStore, id: string) {
         }
       }, 200);
     },
+    onWorking() {
+      progress('working', '成员正在处理');
+    },
     onTool() {
       progress('tool_call', '成员正在使用工具');
+    },
+    onPartial(text) {
+      partialOutput = text || null;
     },
     completed(reply) {
       clearInterval(timer);
@@ -179,6 +195,7 @@ function createObserver(store: TaskStore, id: string) {
             '读取取消请求失败，提供方已停止',
           );
           result.state.stopReason = reply.stopReason;
+          result.state.partialOutput = reply.text || null;
 
           return result;
         }
@@ -188,12 +205,21 @@ function createObserver(store: TaskStore, id: string) {
     },
   };
 
-  return { observer, dispose: () => clearInterval(timer) };
+  return {
+    observer,
+    partialOutput: () => partialOutput,
+    dispose: () => clearInterval(timer),
+  };
 }
 
-export async function executeTask(store: TaskStore, runtime: TaskRuntime, task: TaskRecord) {
-  const { observer, dispose } = createObserver(store, task.id);
-  const { objective, instructions, scope, references, acceptanceCriteria, title } = task.request;
+export async function executeTask(
+  store: TaskStore,
+  runtime: TaskRuntime,
+  id: string,
+  request: TaskRequest,
+) {
+  const { observer, partialOutput, dispose } = createObserver(store, id);
+  const { objective, instructions, scope, references, acceptanceCriteria, title } = request;
   const text = JSON.stringify({
     title,
     objective,
@@ -204,9 +230,9 @@ export async function executeTask(store: TaskStore, runtime: TaskRuntime, task: 
   });
 
   try {
-    await runtime.run(task.request.memberId, text, observer);
+    await runtime.run(request.memberId, text, observer);
   } catch (error) {
-    store.change(task.id, (current) => failure(current, error));
+    store.change(id, (current) => failure(current, error, partialOutput()));
   } finally {
     dispose();
   }

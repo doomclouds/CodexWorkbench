@@ -199,3 +199,102 @@ test('refuses an unrelated database without writing to it', (context) => {
   );
   assert.deepEqual(readFileSync(databasePath), original);
 });
+
+for (const version of [0, 1, 99]) {
+  test(
+    'refuses an unsupported database version ' + version + ' without rewriting it',
+    (context) => {
+      const { directory, store, databasePath } = setup(context);
+      {
+        using database = new DatabaseSync(databasePath);
+        database.exec(`
+        CREATE TABLE session_bindings (
+          project_id TEXT NOT NULL,
+          member_id TEXT NOT NULL,
+          provider_id TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          PRIMARY KEY (project_id, member_id),
+          UNIQUE (provider_id, session_id)
+        ) STRICT;
+        PRAGMA user_version = ${version}
+      `);
+        database
+          .prepare('INSERT INTO session_bindings VALUES (?, ?, ?, ?)')
+          .run(
+            storedBinding.key.projectId,
+            storedBinding.key.memberId,
+            storedBinding.providerId,
+            storedBinding.sessionId,
+          );
+      }
+      const original = readFileSync(databasePath);
+      assert.throws(
+        () => store.getProvider(),
+        new RegExp('Unsupported Teams database schema version: ' + version),
+      );
+      assert.throws(
+        () => createSessionStore(directory).find(storedBinding.key),
+        /Unsupported Teams database schema version/,
+      );
+      assert.deepEqual(readFileSync(databasePath), original);
+    },
+  );
+}
+
+for (const [damage, mutate] of [
+  ['missing table', (database) => database.exec('DROP TABLE task_events')],
+  ['missing column', (database) => database.exec('ALTER TABLE task_events DROP COLUMN message')],
+  [
+    'missing constraint',
+    (database) => {
+      const { sql } = database
+        .prepare("SELECT sql FROM sqlite_schema WHERE name = 'task_events'")
+        .get();
+      const altered = sql.replace(' CHECK (sequence >= 1)', '');
+      assert.notEqual(sql, altered);
+      database.exec('DROP TABLE task_events; ' + altered);
+    },
+  ],
+]) {
+  test(
+    'refuses a current-version database with a ' + damage + ' without writing to it',
+    (context) => {
+      const { directory, store, databasePath } = setup(context);
+      const provider = store.getProvider();
+      {
+        using database = new DatabaseSync(databasePath);
+        mutate(database);
+        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
+      }
+      const original = readFileSync(databasePath);
+      const sessions = createSessionStore(directory);
+      assert.throws(() => store.getProvider(), /Unsupported Teams database schema/);
+      assert.throws(
+        () =>
+          store.updateProvider(
+            { ...providerInput(provider), name: 'Should not save' },
+            provider.revision,
+          ),
+        /Unsupported Teams database schema/,
+      );
+      assert.throws(() => store.createMember(memberInput), /Unsupported Teams database schema/);
+      assert.throws(() => sessions.find(storedBinding.key), /Unsupported Teams database schema/);
+      assert.throws(() => sessions.insert(storedBinding), /Unsupported Teams database schema/);
+      assert.deepEqual(readFileSync(databasePath), original);
+    },
+  );
+}
+
+test('reads current schema without acquiring a write lock', (context) => {
+  const { directory, store, databasePath } = setup(context);
+  const provider = store.getProvider();
+  const sessions = createSessionStore(directory);
+  using writer = new DatabaseSync(databasePath);
+  writer.exec('BEGIN IMMEDIATE');
+  try {
+    assert.deepEqual(store.getProvider(), provider);
+    assert.equal(sessions.find(storedBinding.key), undefined);
+  } finally {
+    writer.exec('ROLLBACK');
+  }
+});

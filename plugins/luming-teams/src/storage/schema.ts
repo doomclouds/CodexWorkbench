@@ -1,7 +1,35 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 
 export const schemaVersion = 2;
 export const builtInProviderId = 'deepseek-harness';
+
+let expectedSchema: string | undefined;
+
+function schemaDefinition(database: DatabaseSync): string {
+  const entries = database
+    .prepare(`
+      SELECT type, name, tbl_name, sql
+      FROM sqlite_schema
+      WHERE name NOT GLOB 'sqlite_*'
+      ORDER BY type, name
+    `)
+    .all();
+
+  return JSON.stringify(entries);
+}
+
+export function requireCurrentSchema(database: DatabaseSync): void {
+  if (expectedSchema === undefined) {
+    using reference = new DatabaseSync(':memory:');
+    createSchema(reference);
+    expectedSchema = schemaDefinition(reference);
+  }
+  if (schemaDefinition(database) !== expectedSchema) {
+    throw new Error(
+      'Unsupported Teams database schema: current version has a different structure.',
+    );
+  }
+}
 
 export function createSchema(database: DatabaseSync): void {
   database.exec(`

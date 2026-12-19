@@ -60,6 +60,136 @@ function submit(store, id) {
   });
 }
 
+function taskReads(t, run) {
+  const prepare = t.mock.method(DatabaseSync.prototype, 'prepare');
+  try {
+    const task = run();
+    const queries = prepare.mock.calls.filter(({ arguments: [sql] }) =>
+      /^\s*SELECT\b[\s\S]*\bFROM\s+(?:tasks|task_deliveries|task_reviews)\b/iu.test(sql),
+    );
+
+    return { task, reads: queries.length };
+  } finally {
+    prepare.mock.restore();
+  }
+}
+
+test('reads a full task once and returns the actual persisted state after a progress change', (t) => {
+  const { store, configuration } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const initial = initialTask('task', projectId, request(member.id), origin);
+  store.create(initial, () => {});
+  const first = taskReads(t, () => store.get(initial.id));
+  assert.equal(first.reads, 1);
+  assert.deepEqual(first.task, initial);
+
+  const changed = taskReads(t, () =>
+    store.change(initial.id, (task) => {
+      const change = phaseChange(task, 'waiting_member', 'updated');
+      task.request.title = 'unsaved';
+
+      return change;
+    }),
+  );
+  assert.equal(changed.reads, 1);
+  assert.equal(changed.task.request.title, initial.request.title);
+  assert.deepEqual(changed.task, store.get(initial.id));
+  assert.equal(changed.task.revision, 2);
+  assert.equal(store.events(initial.id, 1)[0].message, 'updated');
+});
+
+test('keeps the selected task identity and revision while applying changes', (t) => {
+  const { directory, store, configuration } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const input = request(member.id);
+  const initial = initialTask('task', projectId, input, origin);
+  const foreign = initialTask('foreign-task', 'foreign-project', input, origin);
+  const outside = createTaskStore(directory, foreign.projectId);
+  store.create(initial, () => {});
+  outside.create(foreign, () => {});
+
+  const changed = store.change(initial.id, (task) => {
+    const change = phaseChange(task, 'waiting_member', 'updated');
+    task.id = foreign.id;
+    task.projectId = foreign.projectId;
+
+    return change;
+  });
+  assert.equal(changed.id, initial.id);
+  assert.deepEqual(changed, store.get(initial.id));
+  assert.equal(changed.revision, 2);
+  assert.deepEqual(outside.get(foreign.id), foreign);
+  assert.equal(outside.events(foreign.id, 0).length, 1);
+
+  assert.throws(
+    () =>
+      store.change(initial.id, (task) => {
+        task.revision = 10;
+
+        return phaseChange(task, 'waiting_member', 'invalid revision');
+      }),
+    /revision/i,
+  );
+  assert.deepEqual(store.get(initial.id), changed);
+  assert.equal(store.events(initial.id, 0).length, changed.revision);
+  assert.deepEqual(
+    store.change(initial.id, (task) => {
+      task.id = foreign.id;
+      task.request.title = 'unsaved';
+
+      return null;
+    }),
+    changed,
+  );
+});
+
+test('reports malformed stored delivery data and rolls back malformed changes', (t) => {
+  const { store, configuration, directory } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const initial = initialTask('task', projectId, request(member.id), origin);
+  store.create(initial, () => {});
+  assert.throws(
+    () =>
+      store.change(initial.id, (task) => {
+        const change = phaseChange(task, 'waiting_member', 'invalid');
+        change.state.snapshot = {};
+
+        return change;
+      }),
+    /memberName/,
+  );
+  assert.deepEqual(store.get(initial.id), initial);
+  assert.equal(store.events(initial.id, 0).length, 1);
+
+  const submitted = submit(store, initial.id);
+  assert.throws(
+    () =>
+      store.change(initial.id, (task) => {
+        const change = transition(task, 'accepted', 'finished', 'invalid review');
+        change.review = {
+          expectedRevision: task.revision,
+          decision: 'accept',
+          reviewerKind: 'codex',
+          reviewerModel: 'coordinator',
+          summary: 'Reviewed',
+          checks: [{ criterionId: 'c1', result: 'passed', reason: 'Confirmed' }],
+          evidence: {},
+          reviewedAt: change.state.updatedAt,
+        };
+
+        return change;
+      }),
+    /evidence/,
+  );
+  assert.deepEqual(store.get(initial.id), submitted);
+  assert.equal(store.events(initial.id, 0).length, submitted.revision);
+  using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
+  database
+    .prepare('UPDATE task_deliveries SET artifacts_json = ? WHERE task_id = ?')
+    .run('{}', initial.id);
+  assert.throws(() => store.get(initial.id), /artifacts/);
+});
+
 test('a fresh database creates all seven tables in one transaction', (t) => {
   const { configuration, directory } = setup(t);
   assert.deepEqual(configuration.listMembers(), []);
@@ -174,7 +304,9 @@ test('loads immutable deliveries and reviews, with transaction rollback and orde
     return change;
   });
   const reopened = createTaskStore(directory, projectId);
-  assert.deepEqual(reopened.get(initial.id), accepted);
+  const reread = taskReads(t, () => reopened.get(initial.id));
+  assert.equal(reread.reads, 1);
+  assert.deepEqual(reread.task, accepted);
   assert.deepEqual(accepted.delivery, submitted.delivery);
   assert.equal(accepted.review.decision, 'accept');
   assert.deepEqual(reopened.active(), []);

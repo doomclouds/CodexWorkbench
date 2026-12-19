@@ -8,6 +8,7 @@ import type { ProviderId, ProviderSessionId } from '../../contracts/identity.ts'
 import type {
   PromptControls,
   ProviderSession,
+  SessionOpenObserver,
   SessionProvider,
 } from '../../core/ports/provider.ts';
 import { selectOptions } from './options.ts';
@@ -66,8 +67,10 @@ async function openSession(
   cwd: string,
   previous: ProviderSessionId | undefined,
   timeout: number,
+  observer?: SessionOpenObserver,
 ) {
   await initialize(agent, timeout);
+  observer?.opening(previous !== undefined);
 
   const request = { cwd, mcpServers: [] };
   if (previous !== undefined) {
@@ -95,9 +98,19 @@ async function open(
   command: AgentCommand,
   cwd: string,
   previous?: ProviderSessionId,
+  observer?: SessionOpenObserver,
 ): Promise<ProviderSession> {
   let active: Awaited<ReturnType<typeof openSession>> | undefined;
-  let pending: { chunks: string[]; controls?: PromptControls } | undefined;
+  let pending: { chunks: string[]; controls?: PromptControls; working: boolean } | undefined;
+
+  function markWorking() {
+    if (pending && !pending.working) {
+      pending.working = true;
+      pending.controls?.onWorking?.();
+    }
+  }
+
+  observer?.connecting();
   const { connection, dispose } = connect(command, cwd, (event) => {
     if (!active || event.sessionId !== active.id) {
       return;
@@ -108,14 +121,18 @@ async function open(
       active.options = selectOptions(update.configOptions);
     } else if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
       pending?.chunks.push(update.content.text);
+      markWorking();
+    } else if (update.sessionUpdate === 'agent_thought_chunk') {
+      markWorking();
     } else if (update.sessionUpdate === 'tool_call') {
+      markWorking();
       pending?.controls?.onTool();
     }
   });
   const agent = connection.agent;
   const timeout = command.controlTimeoutMs ?? 15000;
   try {
-    active = await openSession(agent, cwd, previous, timeout);
+    active = await openSession(agent, cwd, previous, timeout, observer);
   } catch (error) {
     await dispose();
     throw error;
@@ -153,7 +170,7 @@ async function open(
     }
 
     const chunks: string[] = [];
-    pending = { chunks, controls };
+    pending = { chunks, controls, working: false };
 
     function cancel() {
       agent.notify('session/cancel', { sessionId }).catch((error: unknown) => {
@@ -174,6 +191,13 @@ async function open(
       );
 
       return { text: chunks.join(''), stopReason: requireStopReason(result?.stopReason) };
+    } catch (error) {
+      const partial = chunks.join('');
+      if (partial) {
+        controls?.onPartial?.(partial);
+      }
+
+      throw error;
     } finally {
       controls?.signal.removeEventListener('abort', cancel);
       pending = undefined;
@@ -202,5 +226,8 @@ async function open(
 }
 
 export function createAcpProvider(command: AgentCommand & { id: string }): SessionProvider {
-  return { id: command.id as ProviderId, open: (cwd, previous) => open(command, cwd, previous) };
+  return {
+    id: command.id as ProviderId,
+    open: (cwd, previous, observer) => open(command, cwd, previous, observer),
+  };
 }

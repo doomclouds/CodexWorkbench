@@ -85,16 +85,16 @@ export function createTaskService(
   const faults = new Map<string, unknown>();
   recover(store, runtime);
 
-  function schedule(task: TaskRecord, release: () => void) {
-    const job = executeTask(store, runtime, task)
+  function schedule({ id, request }: TaskRecord, release: () => void) {
+    const job = executeTask(store, runtime, id, request)
       .finally(release)
       .catch((error: unknown) => {
-        faults.set(task.id, error);
+        faults.set(id, error);
       })
       .finally(() => {
-        jobs.delete(task.id);
+        jobs.delete(id);
       });
-    jobs.set(task.id, job);
+    jobs.set(id, job);
   }
 
   function start(input: TaskInput) {

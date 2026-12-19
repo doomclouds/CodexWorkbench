@@ -85,8 +85,14 @@ test('stores independent keys and rejects duplicate bindings without changing th
   assert.deepEqual(reopened.find(binding.key), binding);
   assert.equal(reopened.find(differentProject.key), undefined);
   assert.equal(reopened.find(differentMember.key), undefined);
-  assert.throws(() => reopened.insert({ ...binding, sessionId: 'replacement' }));
-  assert.throws(() => reopened.insert({ ...differentMember, sessionId: binding.sessionId }));
+  assert.throws(
+    () => reopened.insert({ ...binding, sessionId: 'replacement' }),
+    /UNIQUE constraint failed: session_bindings.project_id, session_bindings.member_id/,
+  );
+  assert.throws(
+    () => reopened.insert({ ...differentMember, sessionId: binding.sessionId }),
+    /UNIQUE constraint failed: session_bindings.provider_id, session_bindings.session_id/,
+  );
   reopened.insert(differentProject);
   reopened.insert(differentMember);
   assert.deepEqual(store.find(binding.key), binding);

@@ -8,15 +8,15 @@ import { withSession } from '../core/sessions/manager.ts';
 import { configure, createDeepSeekProvider } from '../providers/deepseek-harness/provider.ts';
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import { teamsHome } from '../storage/home.ts';
-import { projectRoot } from '../storage/projects.ts';
+import { bindProject, type BoundProject } from '../storage/projects.ts';
 import { createSessionStore } from '../storage/sessions/store.ts';
 
 interface TeamOptions {
   readonly directory?: string;
 }
 
-interface MemberTarget {
-  readonly project: string;
+interface MemberTarget<Project> {
+  readonly project: Project;
   readonly memberId: string;
 }
 
@@ -29,9 +29,13 @@ type Operation<T> = (
 export function createTeamSessions(options: TeamOptions = {}) {
   const runner = createMemberRunner(options);
 
+  function bind(target: MemberTarget<string>) {
+    return { project: bindProject(target.project), memberId: target.memberId };
+  }
+
   return {
-    inspect: (target: MemberTarget) => runner.inspect(target),
-    prompt: (target: MemberTarget, text: string) => runner.prompt(target, text),
+    inspect: async (target: MemberTarget<string>) => runner.inspect(bind(target)),
+    prompt: async (target: MemberTarget<string>, text: string) => runner.prompt(bind(target), text),
   };
 }
 
@@ -40,10 +44,15 @@ export function createMemberRunner(options: TeamOptions) {
   const configuration = createConfigurationStore(directory);
   const store = createSessionStore(directory);
 
-  function dispatch<T>(target: MemberTarget, run: Operation<T>, observer?: ExecutionObserver) {
-    const key = sessionKey(projectRoot(target.project), target.memberId);
+  function dispatch<T>(
+    target: MemberTarget<BoundProject>,
+    run: Operation<T>,
+    observer?: ExecutionObserver,
+  ) {
+    const key = sessionKey(target.project.root, target.memberId);
 
     return withSession<T>(store, key, () => {
+      target.project.assertCurrent();
       const { member, provider } = configuration.snapshot(key.memberId);
       if (!member.enabled || !provider.enabled) {
         throw new Error('Member or provider is disabled.');
@@ -52,7 +61,7 @@ export function createMemberRunner(options: TeamOptions) {
       observer?.start(member, provider);
 
       return {
-        opening: (previous) => observer?.opening(previous),
+        openObserver: observer,
         provider: createDeepSeekProvider(provider.settings),
         operation: (session, binding) => run(session, binding, member),
       };
@@ -60,13 +69,13 @@ export function createMemberRunner(options: TeamOptions) {
   }
 
   return {
-    async inspect(target: MemberTarget) {
+    async inspect(target: MemberTarget<BoundProject>) {
       return dispatch(target, async (session, binding) => ({
         binding,
         options: session.options,
       }));
     },
-    async prompt(target: MemberTarget, text: string, observer?: ExecutionObserver) {
+    async prompt(target: MemberTarget<BoundProject>, text: string, observer?: ExecutionObserver) {
       if (!text.trim()) {
         throw new Error('Expected a nonempty prompt.');
       }
@@ -80,8 +89,8 @@ export function createMemberRunner(options: TeamOptions) {
             reasoningEffort: member.reasoningEffort ?? undefined,
           });
           const prompt = memberPrompt(member, text);
+          target.project.assertCurrent();
           observer?.dispatch(session.options);
-          observer?.working();
           const reply = await session.prompt(prompt, observer);
           observer?.completed(reply);
 

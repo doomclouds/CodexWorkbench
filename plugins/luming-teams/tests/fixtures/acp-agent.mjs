@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -8,7 +8,8 @@ const [mode = 'normal', argument, patchFlag, patchPath] = process.argv.slice(2);
 const launcher = mode === '--profile';
 const probe = launcher && patchFlag === '--patch';
 let sessionId = launcher ? randomUUID() : 'fixture-session';
-let trace = launcher ? undefined : argument;
+const phaseTrace = process.env.LUMING_ACP_FIXTURE_PHASE_TRACE;
+let trace = launcher ? phaseTrace : argument;
 if (launcher) {
   assert.equal(argument, 'acp');
   assert.equal(process.env.DSH_PERMISSION_MODE, 'read-only');
@@ -85,6 +86,20 @@ function result(id, value) {
   send({ id, result: value });
 }
 
+function releasePhase(phase, respond) {
+  if (!phaseTrace) {
+    respond();
+    return;
+  }
+
+  const timer = setInterval(() => {
+    if (existsSync(phaseTrace + '.' + phase)) {
+      clearInterval(timer);
+      respond();
+    }
+  }, 10);
+}
+
 function failure(id, message) {
   send({ id, error: { code: -32603, message } });
 }
@@ -125,12 +140,14 @@ function initialize(id, params) {
     sessionCapabilities.resume = {};
   }
 
-  result(id, {
-    protocolVersion: 1,
-    agentCapabilities: { sessionCapabilities },
-    authMethods: [],
-    agentInfo: { name: 'Teams ACP fixture', version: '1.0.0' },
-  });
+  releasePhase('initialize', () =>
+    result(id, {
+      protocolVersion: 1,
+      agentCapabilities: { sessionCapabilities },
+      authMethods: [],
+      agentInfo: { name: 'Teams ACP fixture', version: '1.0.0' },
+    }),
+  );
 }
 
 function open(id, params, resume) {
@@ -154,7 +171,9 @@ function open(id, params, resume) {
   if (mode === 'new-delay') {
     setTimeout(() => result(id, { sessionId, configOptions: options() }), 250);
   } else {
-    result(id, resume ? { configOptions: options() } : { sessionId, configOptions: options() });
+    releasePhase('open', () =>
+      result(id, resume ? { configOptions: options() } : { sessionId, configOptions: options() }),
+    );
   }
 }
 
@@ -232,11 +251,20 @@ function handleTaskPrompt(id, params) {
   switch (marker) {
     case 'cancel-me':
     case 'cancel-timeout':
+      chunk(sessionId, 'fixture thought', 'agent_thought_chunk');
+      chunk('unrelated-session', 'unrelated reply');
+      chunk(sessionId, 'partial fixture reply');
+      taskPrompt = { id, params, marker };
+      toolCall(sessionId);
+      return true;
     case 'race':
       taskPrompt = { id, params, marker };
       toolCall(sessionId);
       return true;
     case 'exit':
+      chunk(sessionId, 'fixture thought', 'agent_thought_chunk');
+      chunk('unrelated-session', 'unrelated reply');
+      chunk(sessionId, 'partial fixture reply');
       process.exitCode = 9;
       process.stdin.destroy();
       return true;
@@ -305,7 +333,7 @@ function prompt(id, params) {
     return;
   }
 
-  finishPrompt(id, params);
+  releasePhase('prompt', () => finishPrompt(id, params));
 }
 
 function permissionResponse(message) {

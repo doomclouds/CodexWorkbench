@@ -3,24 +3,22 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { TaskRecord } from '../../contracts/task.ts';
 import type { TaskStore } from '../../core/ports/tasks.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
-import { taskEvent, taskRecord, taskSummary } from './records.ts';
+import { taskEvent, taskRecord, taskRecordQuery, taskSummary } from './records.ts';
 import { applyChange, insertTask } from './writes.ts';
 
-function findTask(database: DatabaseSync, projectId: string, id: string) {
-  const row = database
-    .prepare('SELECT * FROM tasks WHERE project_id = ? AND id = ?')
+function findTaskRow(database: DatabaseSync, projectId: string, id: string) {
+  return database
+    .prepare(`${taskRecordQuery} WHERE t.project_id = ? AND t.id = ?`)
     .get(projectId, id);
-
-  return row && taskRecord(database, row);
 }
 
-function getTask(database: DatabaseSync, projectId: string, id: string): TaskRecord {
-  const task = findTask(database, projectId, id);
-  if (!task) {
+function getTaskRow(database: DatabaseSync, projectId: string, id: string) {
+  const row = findTaskRow(database, projectId, id);
+  if (!row) {
     throw new Error('Unknown task: ' + id);
   }
 
-  return task;
+  return row;
 }
 
 function createTask(
@@ -34,11 +32,11 @@ function createTask(
   }
 
   const existing = database
-    .prepare('SELECT * FROM tasks WHERE project_id = ? AND request_id = ?')
+    .prepare(`${taskRecordQuery} WHERE t.project_id = ? AND t.request_id = ?`)
     .get(projectId, initial.request.requestId);
 
   if (existing) {
-    const task = taskRecord(database, existing);
+    const task = taskRecord(existing);
     if (JSON.stringify(task.request) !== JSON.stringify(initial.request)) {
       throw new Error('Task request conflict. The request ID is already in use.');
     }
@@ -51,10 +49,11 @@ function createTask(
   }
 
   const parentId = initial.request.previousTaskId;
-  beforeInsert(parentId === null ? undefined : findTask(database, projectId, parentId));
+  const parent = parentId === null ? undefined : findTaskRow(database, projectId, parentId);
+  beforeInsert(parent && taskRecord(parent));
   insertTask(database, initial);
 
-  return { task: getTask(database, projectId, initial.id), created: true };
+  return { task: taskRecord(getTaskRow(database, projectId, initial.id)), created: true };
 }
 
 const summaryColumns =
@@ -79,19 +78,24 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
     },
     change(id, decide) {
       return write((database) => {
-        const task = getTask(database, projectId, id);
+        const row = getTaskRow(database, projectId, id);
+        const task = taskRecord(row);
+        const target = { id: task.id, projectId: task.projectId, revision: task.revision };
         const change = decide(task);
         if (!change) {
-          return task;
+          return taskRecord(row);
         }
 
-        applyChange(database, task, change);
+        const updated = applyChange(database, target, change);
+        if (change.delivery || change.review) {
+          return taskRecord(getTaskRow(database, projectId, id));
+        }
 
-        return getTask(database, projectId, id);
+        return taskRecord({ ...row, ...updated });
       });
     },
     get(id) {
-      return read((database) => getTask(database, projectId, id));
+      return read((database) => taskRecord(getTaskRow(database, projectId, id)));
     },
     progress(id) {
       return read((database) => {

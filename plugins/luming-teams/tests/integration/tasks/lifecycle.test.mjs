@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -7,6 +15,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
+import { createMemberRunner } from '../../../src/bootstrap/sessions.ts';
+import { createTaskService } from '../../../src/core/tasks/service.ts';
+import { bindProject } from '../../../src/storage/projects.ts';
+import { taskOwnership } from '../../../src/storage/tasks/ownership.ts';
+import { createTaskStore } from '../../../src/storage/tasks/store.ts';
 import { memberInput } from '../../support/member.mjs';
 import { request, verdict } from '../../support/task.mjs';
 
@@ -29,7 +42,7 @@ function setup(t) {
     rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  return { directory, members, provider, member, tasks, open, other };
+  return { directory, project, members, provider, member, tasks, open, other };
 }
 
 async function toolCall(tasks, id) {
@@ -149,7 +162,7 @@ test('failed, interrupted and truncated outputs cannot be reviewed or silently r
     assert.equal(task.status, status);
     assert.equal(task.stopReason, reason);
     assert.equal(task.delivery, null);
-    if (marker === 'limited') {
+    if (marker === 'limited' || marker === 'exit') {
       assert.equal(task.partialOutput, 'partial fixture reply');
     }
 
@@ -188,6 +201,110 @@ test('confirmed cancellation, racing delivery and unconfirmed timeout have disti
     assert.equal(result.status, expected);
     assert.ok(result.cancelRequestedAt);
     assert.equal(Boolean(result.delivery), expected === 'submitted');
+    assert.equal(result.partialOutput, expected === 'submitted' ? null : 'partial fixture reply');
+  }
+});
+
+async function waitForRequest(trace, method) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (existsSync(trace)) {
+      const messages = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+      if (messages.some((message) => message.method === method)) {
+        return;
+      }
+    }
+
+    await delay(10);
+  }
+  assert.fail('Expected ACP request ' + method);
+}
+
+test('task phases follow handshake and actual prompt activity for new and resumed sessions', async (t) => {
+  const { directory, member, provider, tasks } = setup(t);
+  const fixture = new URL('../../fixtures/acp-agent.mjs', import.meta.url).href;
+  const entryPath = join(directory, 'phase-agent.mjs');
+  const trace = join(directory, 'phase-trace');
+  writeFileSync(
+    entryPath,
+    'process.env.LUMING_ACP_FIXTURE_PHASE_TRACE=' +
+      JSON.stringify(trace) +
+      ';await import(' +
+      JSON.stringify(fixture) +
+      ');',
+  );
+  const initial = provider.get();
+  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
+
+  for (const [method, phase] of [
+    ['session/new', 'creating_session'],
+    ['session/resume', 'resuming_session'],
+  ]) {
+    for (const path of [trace, trace + '.initialize', trace + '.open', trace + '.prompt']) {
+      rmSync(path, { force: true });
+    }
+    const { id } = tasks.start(request(member.id, method));
+    try {
+      await waitForRequest(trace, 'initialize');
+      assert.equal(tasks.progress(id).phase, 'connecting');
+      writeFileSync(trace + '.initialize', '');
+      await waitForRequest(trace, method);
+      assert.equal(tasks.progress(id).phase, phase);
+      writeFileSync(trace + '.open', '');
+      await waitForRequest(trace, 'session/prompt');
+      assert.equal(tasks.progress(id).phase, 'prompting');
+      writeFileSync(trace + '.prompt', '');
+      assert.equal((await tasks.wait(id)).status, 'submitted');
+      assert.ok(tasks.events(id).some((event) => event.phase === 'working'));
+    } finally {
+      for (const release of ['initialize', 'open', 'prompt']) {
+        writeFileSync(trace + '.' + release, '');
+      }
+      await tasks.drain();
+    }
+  }
+});
+
+test('a failed cancellation-control read retains only partial reply text when cancellation is confirmed', async (t) => {
+  const { directory, project, member } = setup(t);
+  const store = createTaskStore(directory, project);
+  const runner = createMemberRunner({ directory });
+  const boundProject = bindProject(project);
+  let failRead = false;
+  const tasks = createTaskService(
+    project,
+    {
+      ...store,
+      progress(id) {
+        if (failRead) {
+          throw new Error('fixture control read failed');
+        }
+
+        return store.progress(id);
+      },
+    },
+    {
+      ...taskOwnership(directory),
+      async run(memberId, text, observer) {
+        await runner.prompt({ project: boundProject, memberId }, text, observer);
+      },
+    },
+    {},
+  );
+
+  try {
+    const { id } = tasks.start(
+      request(member.id, 'control-read', { instructions: '[[cancel-me]]' }),
+    );
+    await toolCall(store, id);
+    failRead = true;
+    const result = await tasks.wait(id, 6000);
+    assert.equal(result.status, 'failed');
+    assert.equal(result.errorCode, 'control_read_failed');
+    assert.equal(result.partialOutput, 'partial fixture reply');
+    assert.equal(result.delivery, null);
+  } finally {
+    await tasks.drain();
   }
 });
 

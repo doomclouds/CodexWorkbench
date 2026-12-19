@@ -1,4 +1,4 @@
-import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import type { SQLOutputValue } from 'node:sqlite';
 import {
   parseDelivery,
   parseOrigin,
@@ -14,6 +14,19 @@ import {
 } from '../../contracts/task.ts';
 
 type Row = Record<string, SQLOutputValue>;
+
+export const taskRecordQuery = `
+  SELECT t.*,
+    d.task_id AS delivery_id, d.content AS delivery_content, d.summary AS delivery_summary,
+    d.artifacts_json, d.evidence_json AS delivery_evidence_json, d.limitations_json,
+    d.submitted_at AS delivery_submitted_at,
+    r.task_id AS review_id, r.expected_revision, r.decision, r.reviewer_kind, r.reviewer_model,
+    r.summary AS review_summary, r.checks_json, r.evidence_json AS review_evidence_json,
+    r.feedback, r.reviewed_at AS review_reviewed_at
+  FROM tasks t
+  LEFT JOIN task_deliveries d ON d.task_id = t.id
+  LEFT JOIN task_reviews r ON r.task_id = t.id
+`;
 
 const phases: readonly TaskPhase[] = [
   'waiting_member',
@@ -100,38 +113,36 @@ function origin(row: Row) {
   });
 }
 
-function delivery(database: DatabaseSync, id: string) {
-  const row = database.prepare('SELECT * FROM task_deliveries WHERE task_id = ?').get(id);
-  if (!row) {
+function delivery(row: Row) {
+  if (row.delivery_id === null) {
     return null;
   }
 
   return parseDelivery({
-    content: row.content,
-    summary: row.summary,
+    content: row.delivery_content,
+    summary: row.delivery_summary,
     artifacts: json(row.artifacts_json),
-    evidence: json(row.evidence_json),
+    evidence: json(row.delivery_evidence_json),
     limitations: json(row.limitations_json),
-    submittedAt: row.submitted_at,
+    submittedAt: row.delivery_submitted_at,
   });
 }
 
-function review(database: DatabaseSync, id: string) {
-  const row = database.prepare('SELECT * FROM task_reviews WHERE task_id = ?').get(id);
-  if (!row) {
+function review(row: Row) {
+  if (row.review_id === null) {
     return null;
   }
 
   return parseTaskReview({
     expectedRevision: row.expected_revision,
     decision: row.decision,
-    summary: row.summary,
+    summary: row.review_summary,
     checks: json(row.checks_json),
-    evidence: json(row.evidence_json),
+    evidence: json(row.review_evidence_json),
     ...(row.feedback !== null ? { feedback: row.feedback } : {}),
     reviewerKind: row.reviewer_kind,
     reviewerModel: row.reviewer_model,
-    reviewedAt: row.reviewed_at,
+    reviewedAt: row.review_reviewed_at,
   });
 }
 
@@ -161,7 +172,7 @@ function state(row: Row) {
   };
 }
 
-export function taskRecord(database: DatabaseSync, row: Row): TaskRecord {
+export function taskRecord(row: Row): TaskRecord {
   const id = text(row.id);
 
   return {
@@ -171,8 +182,8 @@ export function taskRecord(database: DatabaseSync, row: Row): TaskRecord {
     origin: origin(row),
     createdAt: integer(row.created_at),
     ...state(row),
-    delivery: delivery(database, id),
-    review: review(database, id),
+    delivery: delivery(row),
+    review: review(row),
   };
 }
 

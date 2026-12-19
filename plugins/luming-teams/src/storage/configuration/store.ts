@@ -127,7 +127,7 @@ function requireRevision(current: number, expected: number): void {
   }
 }
 
-function requireUnbound(database: DatabaseSync, id: MemberId): void {
+function requireUnusedMember(database: DatabaseSync, id: MemberId): void {
   if (database.prepare('SELECT 1 FROM session_bindings WHERE member_id = ? LIMIT 1').get(id)) {
     throw new Error('The member has existing session bindings.');
   }
@@ -170,7 +170,7 @@ function updateMember(
   const providerId = current.providerId;
   const input = edit(current);
   if (providerId !== input.providerId) {
-    requireUnbound(database, id);
+    requireUnusedMember(database, id);
   }
 
   const updated = database
@@ -194,7 +194,7 @@ function updateMember(
 
 function deleteMember(database: DatabaseSync, id: MemberId, revision: number): void {
   requireRevision(getMember(database, id).revision, revision);
-  requireUnbound(database, id);
+  requireUnusedMember(database, id);
   database.prepare('DELETE FROM members WHERE id = ? AND revision = ?').run(id, revision);
 }
 

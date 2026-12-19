@@ -1,5 +1,5 @@
 import type { SessionBinding, SessionKey } from '../../contracts/identity.ts';
-import type { ProviderSession, SessionProvider } from '../ports/provider.ts';
+import type { ProviderSession, SessionOpenObserver, SessionProvider } from '../ports/provider.ts';
 import type { SessionStore } from '../ports/sessions.ts';
 
 type Operation<T> = (session: ProviderSession, binding: SessionBinding) => Promise<T>;
@@ -28,15 +28,14 @@ async function execute<T>(
   key: SessionKey,
   provider: SessionProvider,
   operation: Operation<T>,
-  opening?: (previous: boolean) => void,
+  openObserver?: SessionOpenObserver,
 ): Promise<T> {
   const prior = store.find(key);
   if (prior && prior.providerId !== provider.id) {
     throw new Error('The member session belongs to a different provider.');
   }
 
-  opening?.(prior !== undefined);
-  const session = await provider.open(key.projectId, prior?.sessionId);
+  const session = await provider.open(key.projectId, prior?.sessionId, openObserver);
   await using active = { session, [Symbol.asyncDispose]: () => session.close() };
   if (prior && session.id !== prior.sessionId) {
     throw new Error('The provider resumed a different session.');
@@ -56,14 +55,14 @@ export function withSession<T>(
   prepare: () => {
     provider: SessionProvider;
     operation: Operation<T>;
-    opening?: (previous: boolean) => void;
+    openObserver?: SessionOpenObserver;
   },
 ): Promise<T> {
   return enqueue(key, () =>
     store.exclusive(key, () => {
-      const { provider, operation, opening } = prepare();
+      const { provider, operation, openObserver } = prepare();
 
-      return execute(store, key, provider, operation, opening);
+      return execute(store, key, provider, operation, openObserver);
     }),
   );
 }

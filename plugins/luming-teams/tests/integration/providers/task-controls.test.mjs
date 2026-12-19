@@ -63,6 +63,8 @@ for (const [marker, reason] of [
       assert.equal(reply.stopReason, reason);
       if (reason === 'end_turn') {
         assert.equal(reply.text, 'fixture: ' + text);
+      } else {
+        assert.equal(reply.text, 'partial fixture reply');
       }
     } finally {
       await session.close();
@@ -83,11 +85,13 @@ for (const [marker, reason] of [
 test('unacknowledged cancellation rejects on timeout without retrying', async (t) => {
   const { session, requests } = await fixture(t, 400);
   const controller = new AbortController();
+  const partial = [];
   try {
     await assert.rejects(
       session.prompt('[[cancel-timeout]]', {
         signal: controller.signal,
         onTool: () => controller.abort(),
+        onPartial: (text) => partial.push(text),
       }),
     );
   } finally {
@@ -95,6 +99,7 @@ test('unacknowledged cancellation rejects on timeout without retrying', async (t
   }
   assert.equal(requests().filter(({ method }) => method === 'session/prompt').length, 1);
   assert.equal(requests().filter(({ method }) => method === 'session/cancel').length, 1);
+  assert.deepEqual(partial, ['partial fixture reply']);
 });
 
 test('only current-session tool starts produce a payload-free signal', async (t) => {

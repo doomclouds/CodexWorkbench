@@ -9,7 +9,7 @@ import type {
   SessionKey,
 } from '../../contracts/identity.ts';
 import { SessionBusyError, type SessionStore } from '../../core/ports/sessions.ts';
-import { transaction, withTeamsDatabase } from '../database.ts';
+import { withTeamsDatabase } from '../database.ts';
 
 function lockName(key: SessionKey): string {
   const digest = createHash('sha256')
@@ -53,21 +53,18 @@ function readBinding(database: DatabaseSync, key: SessionKey): SessionBinding | 
 }
 
 function insertBinding(database: DatabaseSync, binding: SessionBinding): void {
-  transaction(database, () => {
-    const member = database
-      .prepare('SELECT provider_id FROM members WHERE id = ?')
-      .get(binding.key.memberId);
+  const result = database
+    .prepare(`
+      INSERT INTO session_bindings (project_id, member_id, provider_id, session_id)
+      SELECT ?, id, provider_id, ?
+      FROM members
+      WHERE id = ? AND provider_id = ?
+    `)
+    .run(binding.key.projectId, binding.sessionId, binding.key.memberId, binding.providerId);
 
-    if (member?.provider_id !== binding.providerId) {
-      throw new Error('The member no longer belongs to this provider.');
-    }
-
-    database
-      .prepare(
-        'INSERT INTO session_bindings (project_id, member_id, provider_id, session_id) VALUES (?, ?, ?, ?)',
-      )
-      .run(binding.key.projectId, binding.key.memberId, binding.providerId, binding.sessionId);
-  });
+  if (result.changes !== 1) {
+    throw new Error('The member no longer belongs to this provider.');
+  }
 }
 
 export function createSessionStore(directory: string): SessionStore {
