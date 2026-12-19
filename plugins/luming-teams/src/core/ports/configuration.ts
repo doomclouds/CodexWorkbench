@@ -11,15 +11,19 @@ export interface ConfigurationSnapshot {
   readonly provider: ProviderConfiguration;
 }
 
-export interface ConfigurationStore {
+interface MemberCatalog {
   getProvider(): ProviderConfiguration;
-  updateProvider(input: ProviderInput, revision: number): ProviderConfiguration;
   listMembers(): Member[];
+  bindings(id?: MemberId): SessionBinding[];
+}
+
+export interface ConfigurationStore extends MemberCatalog {
+  readCatalog<T>(select: (catalog: MemberCatalog) => T): T;
+  updateProvider(input: ProviderInput, revision: number): ProviderConfiguration;
   getMember(id: MemberId): Member;
   createMember(input: MemberInput): Member;
   adoptMember(id: MemberId, input: MemberInput): Member;
-  updateMember(id: MemberId, input: MemberInput, revision: number): Member;
+  updateMember(id: MemberId, revision: number, edit: (current: Member) => MemberInput): Member;
   deleteMember(id: MemberId, revision: number): void;
-  bindings(id?: MemberId): SessionBinding[];
   snapshot(id: MemberId): ConfigurationSnapshot;
 }

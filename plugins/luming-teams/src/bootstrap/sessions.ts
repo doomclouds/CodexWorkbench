@@ -4,11 +4,7 @@ import { memberPrompt } from '../core/members/instructions.ts';
 import type { ProviderSession } from '../core/ports/provider.ts';
 import { sessionKey } from '../core/projects/project.ts';
 import { withSession } from '../core/sessions/manager.ts';
-import {
-  configure,
-  createDeepSeekProvider,
-  validateEntry,
-} from '../providers/deepseek-harness/provider.ts';
+import { configure, createDeepSeekProvider } from '../providers/deepseek-harness/provider.ts';
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import { teamsHome } from '../storage/home.ts';
 import { projectRoot } from '../storage/projects.ts';
@@ -16,7 +12,6 @@ import { createSessionStore } from '../storage/sessions/store.ts';
 
 interface TeamOptions {
   readonly directory?: string;
-  readonly dshEntry?: string;
 }
 
 interface MemberTarget {
@@ -31,7 +26,12 @@ type Operation<T> = (
 ) => Promise<T>;
 
 export function createTeamSessions(options: TeamOptions = {}) {
-  validateEntry(options.dshEntry);
+  if ('dshEntry' in options) {
+    throw new Error(
+      'The dshEntry option was removed. Save the launcher in provider settings (entryPath).',
+    );
+  }
+
   const directory = options.directory ?? teamsHome();
   const configuration = createConfigurationStore(directory);
   const store = createSessionStore(directory, { requireMember: true });
@@ -45,10 +45,8 @@ export function createTeamSessions(options: TeamOptions = {}) {
         throw new Error('Member or provider is disabled.');
       }
 
-      const entry = provider.settings.entryPath ?? options.dshEntry;
-
       return {
-        provider: createDeepSeekProvider(entry, provider.settings),
+        provider: createDeepSeekProvider(provider.settings),
         operation: (session, binding) => run(session, binding, member),
       };
     });

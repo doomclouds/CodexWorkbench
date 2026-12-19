@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,37 @@ test('management works offline and rejects stale edits and unsafe launcher value
   assert.equal(provider.usage().length, 2);
   members.remove(copy.id, updated.revision);
   assert.deepEqual(another.members.list(), [original]);
+});
+
+test('a partial member edit reads the current record once and returns the committed row', (t) => {
+  const { directory, members } = setup(t);
+  const other = createTeamConfiguration(directory).members;
+  const original = members.create(memberInput('Original', { reasoningEffort: 'high' }));
+  const prepare = t.mock.method(DatabaseSync.prototype, 'prepare');
+  const saved = members.update(original.id, original.revision, {
+    name: '  Edited  ',
+    sortOrder: -1,
+    reasoningEffort: '',
+  });
+  const reads = prepare.mock.calls.filter(({ arguments: [sql] }) =>
+    /^\s*SELECT\b.*\bFROM\s+members\b/isu.test(sql),
+  );
+  prepare.mock.restore();
+  assert.equal(reads.length, 1);
+  assert.deepEqual(saved, {
+    ...original,
+    name: 'Edited',
+    sortOrder: -1,
+    reasoningEffort: '',
+    revision: original.revision + 1,
+    updatedAt: saved.updatedAt,
+  });
+  assert.deepEqual(other.get(original.id), saved);
+  members.create(memberInput('Taken'));
+  assert.throws(() => members.update(saved.id, saved.revision, { name: 'Taken' }), /UNIQUE/);
+  assert.throws(() => members.update(saved.id, saved.revision, { instructions: ' ' }));
+  assert.throws(() => other.update(saved.id, original.revision, { name: 'Stale' }), /conflict/);
+  assert.deepEqual(other.get(original.id), saved);
 });
 
 test('queued tasks reload the saved model and instructions, keeping the same session', async (t) => {

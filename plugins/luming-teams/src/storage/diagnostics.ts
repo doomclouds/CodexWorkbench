@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,10 +11,13 @@ export async function withDiagnosticDirectory<T>(run: (cwd: string) => Promise<T
   }
 }
 
-export function createDiscoveryPatch(cwd: string) {
-  const file = join(cwd, 'patch.json');
-  const patch = [{ id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } }];
-  writeFileSync(file, JSON.stringify(patch), { flag: 'wx' });
+export function isDiagnosticFile(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+export function writeDiagnosticInput(cwd: string, contents: string) {
+  const file = join(cwd, 'input.json');
+  writeFileSync(file, contents, { flag: 'wx' });
 
   return file;
 }

@@ -138,11 +138,11 @@ test('stores exact member configuration, protects unique names and preserves sta
   assert.equal(member.revision, 1);
   assert.equal(member.reasoningEffort, '');
   assert.throws(() => store.createMember(memberInput), /UNIQUE/);
-  const renamed = store.updateMember(
-    member.id,
-    { ...memberInput, name: '高级前端工程师', enabled: false },
-    member.revision,
-  );
+  const renamed = store.updateMember(member.id, member.revision, () => ({
+    ...memberInput,
+    name: '高级前端工程师',
+    enabled: false,
+  }));
   assert.equal(renamed.id, member.id);
   assert.equal(renamed.createdAt, member.createdAt);
   assert.equal(renamed.revision, 2);
@@ -150,7 +150,7 @@ test('stores exact member configuration, protects unique names and preserves sta
   assert.deepEqual(reopened.getMember(member.id), renamed);
   assert.throws(() => reopened.createMember({ ...memberInput, name: renamed.name }), /UNIQUE/);
   assert.throws(
-    () => reopened.updateMember(member.id, memberInput, member.revision),
+    () => reopened.updateMember(member.id, member.revision, () => memberInput),
     /revision conflict/i,
   );
   assert.throws(() => reopened.deleteMember(member.id, member.revision), /revision conflict/i);
@@ -201,7 +201,10 @@ test('requires a still-registered member before committing a new production bind
   assert.equal(sessions.find(binding.key), undefined);
   const next = store.createMember(memberInput);
   const nextBinding = { ...binding, key: { ...binding.key, memberId: next.id } };
-  const paused = store.updateMember(next.id, { ...memberInput, enabled: false }, next.revision);
+  const paused = store.updateMember(next.id, next.revision, () => ({
+    ...memberInput,
+    enabled: false,
+  }));
   assert.throws(
     () => sessions.insert({ ...nextBinding, providerId: 'other' }),
     /no longer belongs/i,
@@ -209,7 +212,8 @@ test('requires a still-registered member before committing a new production bind
   sessions.insert(nextBinding);
   assert.throws(() => store.deleteMember(next.id, paused.revision), /existing session bindings/i);
   assert.throws(
-    () => store.updateMember(next.id, { ...memberInput, providerId: 'other' }, paused.revision),
+    () =>
+      store.updateMember(next.id, paused.revision, () => ({ ...memberInput, providerId: 'other' })),
     /existing session bindings/i,
   );
   assert.deepEqual(sessions.find(nextBinding.key), nextBinding);

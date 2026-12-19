@@ -12,15 +12,17 @@ export function createMemberService(store: ConfigurationStore) {
     list: () => store.listMembers(),
     get: (id: string) => store.getMember(memberId(id)),
     candidates() {
-      const provider = store.getProvider();
-      if (!provider.enabled) {
-        return [];
-      }
+      return store.readCatalog((catalog) => {
+        const provider = catalog.getProvider();
+        if (!provider.enabled) {
+          return [];
+        }
 
-      return store
-        .listMembers()
-        .filter((member) => member.enabled && member.providerId === provider.id)
-        .map(({ id, name, avatar, description }) => ({ id, name, avatar, description }));
+        return catalog
+          .listMembers()
+          .filter((member) => member.enabled && member.providerId === provider.id)
+          .map(({ id, name, avatar, description }) => ({ id, name, avatar, description }));
+      });
     },
     create(input: MemberDraft) {
       return store.createMember(parseMember(input));
@@ -31,13 +33,8 @@ export function createMemberService(store: ConfigurationStore) {
       return store.createMember(parseMember({ ...input, name }));
     },
     update(id: string, revision: number, changes: Partial<MemberDraft>) {
-      const key = memberId(id);
-      const input = editable(store.getMember(key));
-
-      return store.updateMember(
-        key,
-        parseMember({ ...input, ...changes }),
-        checkRevision(revision),
+      return store.updateMember(memberId(id), checkRevision(revision), (current) =>
+        parseMember({ ...editable(current), ...changes }),
       );
     },
     remove(id: string, revision: number) {
@@ -45,9 +42,11 @@ export function createMemberService(store: ConfigurationStore) {
     },
     bindings: (id: string) => store.bindings(memberId(id)),
     unregistered() {
-      const registered = new Set(store.listMembers().map((member) => member.id));
+      return store.readCatalog((catalog) => {
+        const registered = new Set(catalog.listMembers().map((member) => member.id));
 
-      return store.bindings().filter((binding) => !registered.has(binding.key.memberId));
+        return catalog.bindings().filter((binding) => !registered.has(binding.key.memberId));
+      });
     },
     adopt(id: string, input: MemberDraft) {
       return store.adoptMember(memberId(id), parseMember(input));

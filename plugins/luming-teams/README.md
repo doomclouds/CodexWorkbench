@@ -19,6 +19,8 @@
 
 成员可用头像标识见 [avatars](src/contracts/configuration.ts)。保存新名称、职责或模型后，下一次出队的任务读取新设置。遇到版本冲突先重新读取并核对差异，禁止直接覆盖。已有绑定时可停用或复制成员，不能删除或切换提供方。
 
+候选列表和未登记绑定各自读取一个数据库快照。其他实例在查询中途保存的修改会在下次查询中体现。编辑成员时，版本检查、合并修改和保存都在同一事务内完成，返回值是这次保存后的记录。
+
 当前 DSH 的 Web 模型目录可脱离会话读取。Teams 走 ACP，握手没有模型目录，显式刷新时通过 `--patch` 将默认 JSONL 会话存储重定向到临时目录，创建诊断会话、读取模型选项后关闭并清理目录。该路径不发送提示，不写入成员绑定。自定义 DSH 持久化后端的隔离效果尚未验证。打开配置或浏览成员不触发诊断。
 
 以下代码展示从已登记成员读取绑定的方式，不会执行任务。
@@ -36,13 +38,27 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 [createTeamSessions](src/bootstrap/sessions.ts) 组装本地存储与只读 DSH 适配器。调用方传入已授权的真实项目根目录和已登记成员 ID，宿主授权检查留到 MCP 接入。自定义数据目录通过 `createTeamSessions({ directory })` 传入，与 `createTeamConfiguration(directory)` 一致。
 
-成员 ID 必须是格式正确的 Unicode 字符串，不能全为空白或包含 NUL。Windows 上的项目根目录和自定义 `dshEntry` 必须包含盘符和根分隔符，或使用完整的 UNC 共享路径。仅以单个斜杠或反斜杠开头的路径会被拒绝。
+成员 ID 必须是格式正确的 Unicode 字符串，不能全为空白或包含 NUL。Windows 上的项目根目录和自定义 `entryPath` 必须包含盘符和根分隔符，或使用完整的 UNC 共享路径。仅以单个斜杠或反斜杠开头的路径会被拒绝。
 
 - `inspect({ project, memberId })` 打开或创建长期会话，返回绑定与可选配置。首次调用会写入绑定并在 DSH 创建会话。
 - `prompt({ project, memberId }, text)` 从配置快照读取模型和推理强度，附上职位和职责后发送一次请求，可能产生模型费用。返回绑定、配置、回复文本和停止原因。推理强度为 null 时沿用会话当前值，空字符串保留提供方定义的语义。
 - 两个入口均在返回前关闭 ACP 会话和子进程。下一次重新连接并恢复保存的标识。详见[会话管理](src/core/sessions/manager.ts)、[ACP 客户端](src/providers/acp/client.ts)与[SQLite 存储](src/storage/sessions/store.ts)。
 
-本机验证环境使用 Node.js 24.24.0、DSH 0.3.0-rc.4 和 [ACP TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk) 2.15.0。此版 DSH 要求 Node.js `^24.22.3 || >=26.13.1`。Windows 默认从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。也可以向入口传入 `dshEntry` 指定受信任的 DSH JavaScript 启动文件绝对路径。DSH 由用户独立安装与配置。
+本机验证环境使用 Node.js 24.24.0、DSH 0.3.0-rc.4 和 [ACP TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk) 2.15.0。此版 DSH 要求 Node.js `^24.22.3 || >=26.13.1`。DSH 由用户独立安装与配置。
+
+### 迁移自定义 DSH 入口
+
+连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。旧调用 `createTeamSessions({ directory, dshEntry })` 会在启动前报错。请先核对现有配置，在需要变更入口时保存受信任的脚本绝对路径，再从会话参数中移除 `dshEntry`。
+
+```ts
+const { provider } = createTeamConfiguration(directory);
+const current = provider.get();
+provider.update(current.revision, { settings: { ...current.settings, entryPath } });
+await provider.testConnection();
+const sessions = createTeamSessions({ directory });
+```
+
+保存配置时无需安装 DSH。主动检查连接或发现模型时，如果指定的脚本不存在或指向目录，诊断会报告入口文件问题。
 
 ## 开发检查
 

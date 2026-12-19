@@ -79,6 +79,13 @@ function getMember(database: DatabaseSync, id: MemberId): Member {
   return memberRecord(row);
 }
 
+function listMembers(database: DatabaseSync): Member[] {
+  return database
+    .prepare('SELECT * FROM members ORDER BY sort_order, name, id')
+    .all()
+    .map(memberRecord);
+}
+
 function getProvider(database: DatabaseSync): ProviderConfiguration {
   const row = database.prepare('SELECT * FROM providers WHERE id = ?').get(builtInProviderId);
   if (row?.kind !== builtInProviderId) {
@@ -168,16 +175,18 @@ function adoptMember(database: DatabaseSync, id: MemberId, input: MemberInput): 
 function updateMember(
   database: DatabaseSync,
   id: MemberId,
-  input: MemberInput,
   revision: number,
+  edit: (current: Member) => MemberInput,
 ): Member {
   const current = getMember(database, id);
   requireRevision(current.revision, revision);
-  if (current.providerId !== input.providerId) {
+  const providerId = current.providerId;
+  const input = edit(current);
+  if (providerId !== input.providerId) {
     requireUnbound(database, id);
   }
 
-  database
+  const updated = database
     .prepare(`
     UPDATE members SET
       name = :name, description = :description, avatar = :avatar, enabled = :enabled,
@@ -185,10 +194,15 @@ function updateMember(
       reasoning_effort = :reasoningEffort, instructions = :instructions,
       revision = revision + 1, updated_at = :timestamp
     WHERE id = :id AND revision = :revision
+    RETURNING *
   `)
-    .run({ ...memberParameters(input), id, revision, timestamp: Date.now() });
+    .get({ ...memberParameters(input), id, revision, timestamp: Date.now() });
 
-  return getMember(database, id);
+  if (!updated) {
+    throw new Error('The member update returned no record.');
+  }
+
+  return memberRecord(updated);
 }
 
 function deleteMember(database: DatabaseSync, id: MemberId, revision: number): void {
@@ -229,11 +243,24 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
     return withTeamsDatabase(root, operation);
   }
 
+  function readSnapshot<T>(operation: (database: DatabaseSync) => T): T {
+    return read((database) => transaction(database, () => operation(database), 'read'));
+  }
+
   function write<T>(operation: (database: DatabaseSync) => T): T {
     return read((database) => transaction(database, () => operation(database)));
   }
 
   return {
+    readCatalog(select) {
+      return readSnapshot((database) =>
+        select({
+          getProvider: () => getProvider(database),
+          listMembers: () => listMembers(database),
+          bindings: (id) => bindings(database, id),
+        }),
+      );
+    },
     getProvider() {
       return read(getProvider);
     },
@@ -241,12 +268,7 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
       return write((database) => updateProvider(database, input, revision));
     },
     listMembers() {
-      return read((database) =>
-        database
-          .prepare('SELECT * FROM members ORDER BY sort_order, name, id')
-          .all()
-          .map(memberRecord),
-      );
+      return read(listMembers);
     },
     getMember(id) {
       return read((database) => getMember(database, id));
@@ -257,8 +279,8 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
     adoptMember(id, input) {
       return write((database) => adoptMember(database, id, input));
     },
-    updateMember(id, input, revision) {
-      return write((database) => updateMember(database, id, input, revision));
+    updateMember(id, revision, edit) {
+      return write((database) => updateMember(database, id, revision, edit));
     },
     deleteMember(id, revision) {
       write((database) => deleteMember(database, id, revision));
@@ -267,21 +289,15 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
       return read((database) => bindings(database, id));
     },
     snapshot(id) {
-      return read((database) =>
-        transaction(
-          database,
-          () => {
-            const member = getMember(database, id);
-            const provider = getProvider(database);
-            if (member.providerId !== provider.id) {
-              throw new Error('Unknown member provider: ' + member.providerId);
-            }
+      return readSnapshot((database) => {
+        const member = getMember(database, id);
+        const provider = getProvider(database);
+        if (member.providerId !== provider.id) {
+          throw new Error('Unknown member provider: ' + member.providerId);
+        }
 
-            return { member, provider };
-          },
-          'read',
-        ),
-      );
+        return { member, provider };
+      });
     },
   };
 }

@@ -18,12 +18,14 @@ function setup(t) {
   mkdirSync(project);
   mkdirSync(other);
   symlinkSync(project, alias, 'junction');
-  const dshEntry = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
-  const start = () => createTeamSessions({ directory, dshEntry });
+  const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
+  const start = () => createTeamSessions({ directory });
 
-  const { members } = createTeamConfiguration(directory);
+  const { members, provider } = createTeamConfiguration(directory);
+  const initial = provider.get();
+  provider.update(initial.revision, { settings: { ...initial.settings, entryPath } });
 
-  return { start, project, other, alias, directory, dshEntry, members };
+  return { start, project, other, alias, directory, entryPath, members, provider };
 }
 
 test('malformed member IDs cannot alias a valid binding or create a separate lock', async (t) => {
@@ -74,16 +76,56 @@ test(
   'Windows DSH entries require a drive or UNC share',
   { skip: process.platform !== 'win32' },
   (t) => {
-    const { directory, dshEntry } = setup(t);
-    const rooted = dshEntry.slice(2);
+    const { entryPath, provider } = setup(t);
+    const rooted = entryPath.slice(2);
     for (const path of [rooted, rooted.replaceAll('\\', '/'), 'D:entry.js']) {
-      assert.throws(() => createTeamSessions({ directory, dshEntry: path }), /absolute DSH/);
+      const initial = provider.get();
+      assert.throws(
+        () =>
+          provider.update(initial.revision, { settings: { ...initial.settings, entryPath: path } }),
+        /absolute DSH/,
+      );
     }
-    for (const path of [dshEntry, '\\\\server\\share\\bin.js', '//server/share/bin.js']) {
-      assert.doesNotThrow(() => createTeamSessions({ directory, dshEntry: path }));
+    for (const path of [entryPath, '\\\\server\\share\\bin.js', '//server/share/bin.js']) {
+      const initial = provider.get();
+      assert.doesNotThrow(() =>
+        provider.update(initial.revision, { settings: { ...initial.settings, entryPath: path } }),
+      );
     }
   },
 );
+
+test('the removed launcher option reports how to migrate instead of selecting an entry', (t) => {
+  const { directory, entryPath } = setup(t);
+  for (const entry of [join(directory, 'other-launcher.js'), entryPath, undefined]) {
+    assert.throws(
+      () => createTeamSessions({ directory, dshEntry: entry }),
+      /dshEntry.*provider.*entryPath/,
+    );
+  }
+});
+
+test('diagnostics and existing session services follow saved launcher changes', async (t) => {
+  const { start, project, directory, members, provider, entryPath } = setup(t);
+  const service = start();
+  const target = { project, memberId: members.create(memberInput()).id };
+  assert.equal((await provider.testConnection()).protocolVersion, 1);
+  assert.equal(
+    (await provider.discoverOptions()).find((item) => item.id === 'model').currentValue,
+    'model-small',
+  );
+  const initial = await service.inspect(target);
+
+  const old = provider.get();
+  const edited = provider.update(old.revision, {
+    settings: { ...old.settings, entryPath: join(directory, 'missing.js') },
+  });
+  await assert.rejects(provider.testConnection(), /does not point to a file/);
+  await assert.rejects(service.inspect(target));
+
+  provider.update(edited.revision, { settings: { ...edited.settings, entryPath } });
+  assert.deepEqual((await service.inspect(target)).binding, initial.binding);
+});
 
 test('a new service resumes through a directory alias, separating members and working trees', async (t) => {
   const { start, project, other, alias, members } = setup(t);

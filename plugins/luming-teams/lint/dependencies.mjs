@@ -3,72 +3,82 @@ import { fileURLToPath } from 'node:url';
 
 const source = fileURLToPath(new URL('../src/', import.meta.url));
 const layers = new Map([
-  ['contracts', []],
-  ['core', ['contracts']],
-  ['server', ['core', 'contracts']],
-  ['acp', ['core', 'contracts']],
-  ['deepseek-harness', ['acp', 'core', 'contracts']],
-  ['storage', ['core', 'contracts']],
-  ['bootstrap', ['server', 'core', 'deepseek-harness', 'storage', 'contracts']],
-  ['app', ['bridge', 'contracts']],
-  ['bridge', ['contracts']],
+  ['./contracts', ['zod']],
+  ['./core', ['./contracts']],
+  ['./server', ['./core', './contracts', '@modelcontextprotocol/sdk/server/mcp.js']],
+  [
+    './providers/acp',
+    [
+      './core',
+      './contracts',
+      'node:child_process',
+      'node:stream',
+      'node:stream/web',
+      '@agentclientprotocol/sdk',
+    ],
+  ],
+  ['./providers/deepseek-harness', ['./providers/acp', './core', './contracts', 'node:path']],
+  [
+    './storage',
+    ['./core', './contracts', 'node:fs', 'node:fs/promises', 'node:path', 'node:os', 'node:crypto'],
+  ],
+  [
+    './bootstrap',
+    ['./server', './core', './providers/deepseek-harness', './storage', './contracts'],
+  ],
+  ['./app', ['./bridge', './contracts', 'react', 'react-dom/client']],
+  ['./bridge', ['./contracts', '@modelcontextprotocol/ext-apps']],
 ]);
-const external = new Map([
-  ['contracts', ['zod']],
-  ['app', ['react', 'react-dom/client']],
-  ['bridge', ['@modelcontextprotocol/ext-apps']],
-  ['server', ['@modelcontextprotocol/sdk/server/mcp.js']],
-  ['acp', ['node:child_process', 'node:stream', 'node:stream/web', '@agentclientprotocol/sdk']],
-  ['deepseek-harness', ['node:path']],
-  ['storage', ['node:fs', 'node:fs/promises', 'node:path', 'node:os', 'node:crypto']],
-]);
+const layerPaths = [...layers.keys()];
+const scopedAccess = [
+  {
+    package: 'node:sqlite',
+    module: /^\.\/storage\/(?:database|migrations)(?:\.[^/]+)?$/iu,
+    caller: /^\.\/storage\/(?:database\.ts|migrations\.ts|(?:configuration|sessions)\/.+)$/u,
+  },
+  {
+    module: /^\.\/core\/ports\/configuration(?:\.[^/]+)?$/iu,
+    caller: /^\.\/(?:core\/(?:members|providers|sessions)\/|storage\/|bootstrap\/)/u,
+  },
+];
 
-function layerOf(filename) {
-  const parts = relative(source, filename).split(sep);
+function sourcePath(filename) {
+  return './' + relative(source, filename).split(sep).join('/');
+}
 
-  if (parts[0] === 'providers' && parts.length > 2) {
-    return parts[1] === 'acp' || parts[1] === 'deepseek-harness' ? parts[1] : undefined;
-  }
-  if (parts[0] === 'acp' || parts[0] === 'deepseek-harness') {
-    return undefined;
-  }
-
-  return parts.length > 1 ? parts[0] : undefined;
+function layerOf(path) {
+  return layerPaths.find((layer) => path.startsWith(layer + '/'));
 }
 
 function permits(layer, filename, node) {
   const specifier = node.source.value;
-  const local = relative(source, filename).split(sep).join('/');
-  if (specifier === 'node:sqlite') {
-    return /^storage\/(?:database\.ts|migrations\.ts|(?:configuration|sessions)\/.+)$/u.test(local);
-  }
-
   if (specifier === 'node:process') {
     const allowed = ['env', 'execPath', 'platform'];
 
     return (
-      layer === 'deepseek-harness' &&
+      layer === './providers/deepseek-harness' &&
       node.type === 'ImportDeclaration' &&
       node.specifiers.every((item) => allowed.includes(item.imported?.name))
     );
   }
 
-  if (!/^\.{1,2}\//u.test(specifier)) {
-    return external.get(layer)?.includes(specifier);
-  }
-  if (/[\\%?#:]/u.test(specifier)) {
+  const localImport = /^\.{1,2}\//u.test(specifier);
+  if (localImport && /[\\%?#:]/u.test(specifier)) {
     return false;
   }
 
-  const destination = resolve(dirname(filename), specifier);
-  const path = relative(source, destination).split(sep).join('/');
-  if (/^core\/ports\/configuration(?:\.[^/]+)?$/u.test(path)) {
-    return /^(?:core\/(?:members|providers|sessions)\/|storage\/|bootstrap\/)/u.test(local);
+  const target = localImport ? sourcePath(resolve(dirname(filename), specifier)) : specifier;
+  const scope = scopedAccess.find((item) =>
+    localImport ? item.module.test(target) : item.package === target,
+  );
+
+  if (scope) {
+    return scope.caller.test(sourcePath(filename));
   }
 
-  const target = layerOf(destination);
+  const dependency = localImport ? layerOf(target) : target;
 
-  return target === layer || layers.get(layer).includes(target);
+  return dependency === layer || layers.get(layer).includes(dependency);
 }
 
 export default {
@@ -81,15 +91,19 @@ export default {
   },
   create(context) {
     const filename = context.filename;
-    const layer = layerOf(filename);
-    if (!layers.has(layer)) {
+    const layer = layerOf(sourcePath(filename));
+    if (!layer) {
       return { Program: (node) => context.report({ node, messageId: 'unknown' }) };
     }
 
     function check(node) {
       const specifier = node.source?.value;
       if (node.source && !permits(layer, filename, node)) {
-        context.report({ node: node.source, messageId: 'denied', data: { layer, specifier } });
+        context.report({
+          node: node.source,
+          messageId: 'denied',
+          data: { layer: layer.split('/').at(-1), specifier },
+        });
       }
     }
 

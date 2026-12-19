@@ -31,9 +31,8 @@ export function validateEntry(entry?: string): void {
   }
 }
 
-type Timeouts = Pick<ProviderInput['settings'], 'controlTimeoutMs' | 'promptTimeoutMs'>;
-
-function command(entry?: string, settings?: Timeouts) {
+function command(settings: ProviderInput['settings']) {
+  const entry = settings.entryPath ?? undefined;
   validateEntry(entry);
   const script =
     entry ?? join(dirname(execPath), 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
@@ -44,30 +43,32 @@ function command(entry?: string, settings?: Timeouts) {
     command: useNode ? execPath : 'dsh',
     args: [...(useNode ? [script] : []), '--profile', 'acp'],
     env: { ...env, DSH_PERMISSION_MODE: 'read-only' },
-    controlTimeoutMs: settings?.controlTimeoutMs,
-    promptTimeoutMs: settings?.promptTimeoutMs,
+    controlTimeoutMs: settings.controlTimeoutMs,
+    promptTimeoutMs: settings.promptTimeoutMs,
   };
 }
 
-export function createDeepSeekProvider(entry?: string, settings?: Timeouts): SessionProvider {
-  return createAcpProvider(command(entry, settings));
+export function createDeepSeekProvider(settings: ProviderInput['settings']): SessionProvider {
+  return createAcpProvider(command(settings));
 }
 
 export async function testConnection(settings: ProviderInput['settings'], cwd: string) {
-  return testAcpConnection(command(settings.entryPath ?? undefined, settings), cwd);
+  return testAcpConnection(command(settings), cwd);
 }
 
 export async function discoverOptions(
   settings: ProviderInput['settings'],
   cwd: string,
-  patchPath: string,
+  writeInput: (contents: string) => string,
   modelId?: string,
 ) {
+  const patch = [{ id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } }];
+  const patchPath = writeInput(JSON.stringify(patch));
   if (!isFullyQualifiedPath(patchPath, sep)) {
     throw new Error('Expected an absolute diagnostic patch path.');
   }
 
-  const probe = command(settings.entryPath ?? undefined, settings);
+  const probe = command(settings);
   const provider = createAcpProvider({ ...probe, args: [...probe.args, '--patch', patchPath] });
   const session = await provider.open(cwd);
   try {
