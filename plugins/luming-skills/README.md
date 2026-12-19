@@ -1,14 +1,14 @@
 # Luming Skills
 
-**v1.0.0 · AI 工程方法论初版**
+**v1.1.0 · 新增界面与交互审查**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 24 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 25 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
 ## 1.0.0 标志着什么
 
-这一版将 24 项技能连成一套初步成型的工程方法。人决定目标、约束和可接受的代价。AI 负责查清事实、提出不同做法、在授权范围内实施，并检验自己的判断。
+1.0.0 将最初的 24 项技能连成一套初步成型的工程方法。人决定目标、约束和可接受的代价。AI 负责查清事实、提出不同做法、在授权范围内实施，并检验自己的判断。
 
 例如，面对「折叠 5,000 行太慢了」，先问能否省掉重建整份列表的工作。设计时确定谁维护可见行的位置，编码时验证隐藏期间的修改能否保留，审查时再尝试推翻选定的方案。交付时，既要说明用户实际少等了多久，也要如实列出仍然慢的场景。
 
@@ -49,6 +49,14 @@ codex plugin add luming-skills@codex-workbench
 
 有几个可行做法、需要决定选哪个时，用 `$luming-compare-options`。
 
+用 `$luming-ui-review` 审查界面、原型或截图。默认分四轮独立判断，依次看产品设计、交互设计、视觉设计和真实使用体验。审查时主动试长内容和布局切换前后的尺寸，测量关键位置，连续操作到结果。主审独立复核重要发现，比较局部改法与结构不同的方案，再用反例挑战推荐。每项都给出可追溯的证据和复查条件。只有截图时，会区分可见现象和仍需实操的部分。
+
+每项发现会用专业领域和中英文术语解释眼前的现象。比如「刷新按钮看起来属于另一个字段」涉及视觉设计中的接近原则（Proximity Principle）。可以从[术语简介](skills/luming-ui-review/references/terminology.md)查到辨别方法和追问示例。
+
+- 「`$luming-ui-review` 只看保存弹窗」限定审查对象，仍做四轮。
+- 「`$luming-ui-review` 只审第三轮，看看这张截图为什么显得挤」只做视觉设计审查。
+- 「`$luming-ui-review` 只看交互设计，检查保存失败后怎样继续」只做第二轮。
+
 开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
 
 设计、编写和审查代码时，「见名知意」可以自动介入。也可以单独问「用 `$luming-naming` 看一下，只读这段调用，能分清消息已发送和设备已确认吗？」架构设计与架构审查共用这套判断。
@@ -82,6 +90,7 @@ codex plugin add luming-skills@codex-workbench
 | [多方案比较](skills/luming-compare-options/SKILL.md) | 手动 | 本地编写。对照同类竞品或跨领域软件的相似功能，用同一任务比较各方案的结果与代价，给出推荐及改选条件。参考 pstack 的[设计空间原则](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/principle-exhaust-the-design-space/SKILL.md)与 [Arena](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/arena/SKILL.md)，以及 Piebald 收录的 [Claude Code 选项预览提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-option-previewer.md)。 |
 | [用证据交付任务](skills/luming-delivery-report/SKILL.md) | 可自动 | 本地编写。沿用仓库交付报告的前后取证经验，参考 pstack 的[缺陷复现](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/automations/benny/skills/reproduce-and-fix-issues/SKILL.md)。附单项与多项共用的离线 HTML 模板。 |
 | [画出方案原型](skills/luming-prototype-preview/SKILL.md) | 可自动 | 本地编写。结合现有界面与风格，用 ImageGen 展示推荐方案的关键操作。 |
+| [界面与交互审查](skills/luming-ui-review/SKILL.md) | 可自动 | 本地编写。按真实任务分四轮审查，也可单选一轮。各轮列出参考的 UI UX Pro Max、Google、Impeccable、gstack、Vercel 等资料，使用时无需安装这些工具。 |
 | [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md)与[第一性原理](https://github.com/backnotprop/pstack/blob/main/skills/principle-redesign-from-first-principles/SKILL.md)、ECC 的 [Code Architect](https://github.com/affaan-m/ECC/blob/main/agents/code-architect.md)、Matt Pocock 的 [Codebase Design](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md) 与 [Grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)，以及 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
 | [见名知意](skills/luming-naming/SKILL.md) | 可自动 | 从调用处核对名称传达的对象、动作、数据粒度和完成条件，识别会导致误用的命名。 |
 | [架构审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。用第一性原理检验模块分工和调用关系，按需核对命名和工程约束。 |

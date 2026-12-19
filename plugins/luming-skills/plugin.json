@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-skills",
-  "version": "1.0.1",
-  "description": "Luming Skills 将 AI 工程方法论落实为二十四项技能，用于讲解专业术语、整理需求和协作习惯，同步全局约定，编写和执行任务提示词，撰写中文文稿与技能说明，讲解代码，比较方案，绘制界面原型，设计模块职责和接口，检查代码命名和 Lint 规则，审查待提交的改动或补审历史提交，分析变更影响，优化运行性能，核验性能数据，设计工程护栏、防止同类错误再犯，以及用实测证据交付验收报告。",
+  "version": "1.1.0",
+  "description": "Luming Skills 将 AI 工程方法论落实为二十五项技能，用于讲解专业术语、整理需求和协作习惯，同步全局约定，编写和执行任务提示词，撰写中文文稿与技能说明，讲解代码，比较方案，绘制界面原型，审查界面与交互，设计模块职责和接口，检查代码命名和 Lint 规则，审查待提交的改动或补审历史提交，分析变更影响，优化运行性能，核验性能数据，设计工程护栏、防止同类错误再犯，以及用实测证据交付验收报告。",
   "author": {
     "name": "doomclouds"
   },
@@ -13,7 +13,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Luming Skills",
-        "shortDescription": "用 24 项技能实践 AI 工程方法论，从需求澄清、架构设计到独立审查与交付验收",
+        "shortDescription": "用 25 项技能实践 AI 工程方法论，覆盖需求澄清、架构设计、界面与代码审查、交付验收",
         "developerName": "doomclouds",
         "category": "Productivity",
         "composerIcon": "./assets/icon.png",
