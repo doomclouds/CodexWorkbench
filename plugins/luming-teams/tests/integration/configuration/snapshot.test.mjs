@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
-import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
 function setup(t) {
@@ -62,25 +61,6 @@ test('candidates never combine an enabled provider with members created after it
   assert.deepEqual(candidates, []);
 });
 
-test('unregistered bindings never include a binding of a newly registered member', (t) => {
-  const { directory, reader, writer } = setup(t);
-  assert.deepEqual(reader.members.unregistered(), []);
-  const sessions = createSessionStore(directory, { requireMember: true });
-  const committed = interleaveWrite(t, () => {
-    const member = writer.members.create(memberInput());
-    sessions.insert({
-      key: { projectId: directory, memberId: member.id },
-      providerId: member.providerId,
-      sessionId: 'registered-session',
-    });
-  });
-  const unregistered = reader.members.unregistered();
-  committed();
-  const member = writer.members.list()[0];
-  assert.equal(writer.members.bindings(member.id).length, 1);
-  assert.deepEqual(unregistered, []);
-});
-
 test('collection queries report malformed stored member data', (t) => {
   const { directory, reader, writer } = setup(t);
   const member = writer.members.create(memberInput());
@@ -88,5 +68,4 @@ test('collection queries report malformed stored member data', (t) => {
   database.prepare('UPDATE members SET avatar = ? WHERE id = ?').run('unknown', member.id);
 
   assert.throws(() => reader.members.candidates(), /avatar/);
-  assert.throws(() => reader.members.unregistered(), /avatar/);
 });

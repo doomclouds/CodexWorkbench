@@ -41,15 +41,5 @@ export function createMemberService(store: ConfigurationStore) {
       store.deleteMember(memberId(id), checkRevision(revision));
     },
     bindings: (id: string) => store.bindings(memberId(id)),
-    unregistered() {
-      return store.readCatalog((catalog) => {
-        const registered = new Set(catalog.listMembers().map((member) => member.id));
-
-        return catalog.bindings().filter((binding) => !registered.has(binding.key.memberId));
-      });
-    },
-    adopt(id: string, input: MemberDraft) {
-      return store.adoptMember(memberId(id), parseMember(input));
-    },
   };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -21,10 +21,10 @@ const memberInput = {
   reasoningEffort: '',
   instructions: '按项目约定完成工作。',
 };
-const legacy = {
-  key: { projectId: 'legacy/project', memberId: 'legacy-member' },
+const storedBinding = {
+  key: { projectId: 'project', memberId: 'member' },
   providerId,
-  sessionId: 'legacy-session',
+  sessionId: 'session',
 };
 
 function setup(context) {
@@ -42,25 +42,8 @@ function providerInput(provider) {
   return { name: provider.name, enabled: provider.enabled, settings: provider.settings };
 }
 
-function legacyDatabase(path) {
-  using database = new DatabaseSync(path);
-  database.exec(`
-    CREATE TABLE session_bindings (
-      project_id TEXT NOT NULL,
-      member_id TEXT NOT NULL,
-      provider_id TEXT NOT NULL,
-      session_id TEXT NOT NULL,
-      PRIMARY KEY (project_id, member_id),
-      UNIQUE (provider_id, session_id)
-    ) STRICT
-  `);
-  database
-    .prepare('INSERT INTO session_bindings VALUES (?, ?, ?, ?)')
-    .run(legacy.key.projectId, legacy.key.memberId, legacy.providerId, legacy.sessionId);
-}
-
 test('initializes only the built-in provider, and retains edits across instances', (context) => {
-  const { directory, store } = setup(context);
+  const { directory, store, databasePath } = setup(context);
   const provider = store.getProvider();
   assert.equal(provider.id, providerId);
   assert.equal(provider.kind, providerId);
@@ -72,6 +55,10 @@ test('initializes only the built-in provider, and retains edits across instances
     promptTimeoutMs: 180000,
   });
   assert.deepEqual(store.listMembers(), []);
+  {
+    using database = new DatabaseSync(databasePath);
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
+  }
   const changed = store.updateProvider(
     {
       ...providerInput(provider),
@@ -167,35 +154,11 @@ test('stores exact member configuration, protects unique names and preserves sta
   assert.deepEqual(store.listMembers(), [renamed]);
 });
 
-test('migrates legacy bindings without allocating new member IDs or inventing configuration', (context) => {
-  const { directory, store, databasePath } = setup(context);
-  legacyDatabase(databasePath);
-  assert.deepEqual(store.listMembers(), []);
-  assert.deepEqual(store.bindings(), [legacy]);
-  assert.deepEqual(store.bindings(legacy.key.memberId), [legacy]);
-  assert.throws(() => store.getMember(legacy.key.memberId), /Unknown member/);
-  assert.throws(
-    () => store.adoptMember('missing-id', memberInput),
-    /no existing session bindings/i,
-  );
-  assert.throws(
-    () => store.adoptMember(legacy.key.memberId, { ...memberInput, providerId: 'other' }),
-    /provider differs/i,
-  );
-  const adopted = store.adoptMember(legacy.key.memberId, memberInput);
-  assert.equal(adopted.id, legacy.key.memberId);
-  assert.equal(adopted.revision, 1);
-  assert.deepEqual(store.snapshot(adopted.id), { member: adopted, provider: store.getProvider() });
-  assert.deepEqual(createSessionStore(directory).find(legacy.key), legacy);
-  assert.deepEqual(createConfigurationStore(directory).bindings(adopted.id), [legacy]);
-  assert.throws(() => store.adoptMember(adopted.id, memberInput), /UNIQUE/);
-});
-
 test('requires a still-registered member before committing a new production binding', (context) => {
   const { directory, store } = setup(context);
-  const sessions = createSessionStore(directory, { requireMember: true });
+  const sessions = createSessionStore(directory);
   const member = store.createMember(memberInput);
-  const binding = { ...legacy, key: { ...legacy.key, memberId: member.id } };
+  const binding = { ...storedBinding, key: { ...storedBinding.key, memberId: member.id } };
   store.deleteMember(member.id, member.revision);
   assert.throws(() => sessions.insert(binding), /no longer belongs/i);
   assert.equal(sessions.find(binding.key), undefined);
@@ -210,6 +173,8 @@ test('requires a still-registered member before committing a new production bind
     /no longer belongs/i,
   );
   sessions.insert(nextBinding);
+  assert.deepEqual(store.bindings(next.id), [nextBinding]);
+  assert.deepEqual(store.snapshot(next.id), { member: paused, provider: store.getProvider() });
   assert.throws(() => store.deleteMember(next.id, paused.revision), /existing session bindings/i);
   assert.throws(
     () =>
@@ -220,22 +185,17 @@ test('requires a still-registered member before committing a new production bind
   assert.deepEqual(store.getMember(next.id), paused);
 });
 
-test('rejects unknown database schema versions without applying migrations', (context) => {
+test('refuses an unrelated database without writing to it', (context) => {
   const { directory, store, databasePath } = setup(context);
   {
     using database = new DatabaseSync(databasePath);
-    database.exec('PRAGMA user_version = 99');
+    database.exec('CREATE TABLE unrelated (value TEXT)');
   }
-  assert.throws(() => store.getProvider(), /Unsupported Teams database schema version: 99/);
+  const original = readFileSync(databasePath);
+  assert.throws(() => store.getProvider(), /Unsupported Teams database/);
   assert.throws(
-    () => createSessionStore(directory).find(legacy.key),
-    /Unsupported Teams database schema version: 99/,
+    () => createSessionStore(directory).find(storedBinding.key),
+    /Unsupported Teams database/,
   );
-  using database = new DatabaseSync(databasePath);
-  assert.equal(database.prepare('PRAGMA user_version').get().user_version, 99);
-  assert.equal(
-    database.prepare('SELECT count(*) AS count FROM sqlite_schema WHERE type = ?').get('table')
-      .count,
-    0,
-  );
+  assert.deepEqual(readFileSync(databasePath), original);
 });

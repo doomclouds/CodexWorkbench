@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "鹿鸣团队的 ACP 提供方与项目成员会话",
+  "description": "鹿鸣团队的 ACP 提供方、成员会话、任务与验收",
   "license": "MIT",
   "engines": {
     "node": ">=24"
@@ -16,6 +16,7 @@
     "test:lint": "node --test \"tests/contracts/**/*.test.mjs\"",
     "test:unit": "node --test \"tests/unit/**/*.test.mjs\"",
     "test:integration": "node --test \"tests/integration/**/*.test.mjs\"",
+    "test:tasks": "node --test \"tests/{unit,integration}/tasks/**/*.test.mjs\" tests/integration/providers/task-controls.test.mjs",
     "test:dsh": "node tests/live/dsh.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "build": "pnpm check"

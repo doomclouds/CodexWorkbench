@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createTeamSessions } from '../../src/bootstrap/sessions.ts';
 import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
 import { memberInput } from '../support/member.mjs';
+import { verifyTaskBinding } from './task-lifecycle.mjs';
 
 const shared = process.argv[2] === '--shared-two-prompts';
 const directory = mkdtempSync(join(tmpdir(), 'luming-teams-dsh-'));
@@ -76,6 +77,8 @@ try {
 
   if (shared) {
     await checkMemory(target, next.binding);
+  } else {
+    await verifyTaskBinding(join(directory, 'teams'), project, members, member, next.binding);
   }
 } finally {
   rmSync(directory, { recursive: true, force: true });

@@ -1,10 +1,35 @@
 # 鹿鸣团队 · Luming Teams
 
-当前已接入 DeepSeek Harness（DSH）的 ACP 会话、全局配置和成员管理服务。先读[协作规范与验收用例](SPEC.md)，再看[配置字段](src/contracts/configuration.ts)。插件清单、MCP 服务、原生职位选择、管理页和卡片尚未交付。
+当前已接入 DeepSeek Harness（DSH）的 ACP 会话、全局配置、成员管理和任务生命周期服务。先读[协作规范与验收用例](SPEC.md)，再看[配置字段](src/contracts/configuration.ts)和[任务契约](src/contracts/task.ts)。插件清单、MCP 服务、原生职位选择、管理页和卡片尚未交付。
+
+## 从委派到验收
+
+主代理适配层使用 [createTeamTasks](src/bootstrap/tasks.ts)。每个实例绑定已授权的项目根目录。来源标识和验收模型仅在宿主已可靠提供时传入。服务不会自行调用第二个主模型，也不替主代理做事实核验。以下为调用顺序，在真实配置下启动任务可能产生模型费用。
+
+```ts
+const tasks = createTeamTasks({ directory, project, origin });
+const { id } = tasks.start({
+  requestId, memberId,
+  title: '检查窄窗布局',
+  objective: '确认工具栏在窄窗下仍可用',
+  instructions: '只读检查，列出可复查的源码位置。',
+  scope: { access: 'read-only', paths: ['src'] },
+  acceptanceCriteria: [{ id: 'toolbar', description: '提供溢出处理的依据' }],
+});
+const current = await tasks.wait(id, 15000);
+```
+
+1. 同一项目内重发同一委派要复用 requestId。重复调用返回原任务，内容变化须换新 ID。成员排队、配置更新与会话恢复规则沿用下文。路径为项目相对路径，范围说明不能替代操作系统权限。
+2. `wait` 返回 queued 或 running 时可以继续等待，超时不会重发或取消。卡片可读 `progress(id)`，按 revision 忽略旧消息。`events(id, afterSequence)` 只读指定序号之后的事件，每页最多 100 条。列表用 `list({ memberId, status, limit, offset })` 查询，默认 50 条，最多 100 条。
+3. 只有 submitted 可验收。用 `get(id)` 核对当时的要求、配置快照和 delivery.content，独立复验后调用 `review(id, { expectedRevision, decision, checks, evidence, summary, feedback })`。expectedRevision 取这次交付的 revision。每项 check 包含 criterionId、result、reason。全部 passed 方可 accept；reject 需要未达标项和反馈。evidence 是含 kind 和 description 的非空数组。
+4. `cancel(id)` 对排队任务直接取消，已派发的任务等待 ACP 回执。进程中断后先核实现场；重新调用 start 时使用新 requestId，并通过 previousTaskId 和 relation 关联 retry 或 rework。原任务记录保留。
+5. 启动服务会核对该项目未结束任务的执行锁，已打开的服务在等待其他进程的任务时也会确认执行者是否仍然存在。可手动调用 `recover()` 核对本项目。`await tasks.drain()` 等待当前实例已安排的执行释放资源，不等待主代理验收。
+
+任务服务使用四张表，包括 tasks、task_deliveries、task_reviews 和 task_events。正文、职责快照、截断输出和验收意见留在本机，不自动清理。不要把密钥或无关内容放入任务。当前 ACP 交付以文本为准，不从文本猜测结构化附件或证据。执行锁使用 `locks/tasks/<任务 ID>.sqlite`，连接关闭时释放，文件保留。跨进程取消通过数据库请求协调。
 
 ## 配置与成员
 
-在同一数据目录下使用 [createTeamConfiguration](src/bootstrap/configuration.ts) 和 [createTeamSessions](src/bootstrap/sessions.ts)。默认目录为 `~/.codexworkbench/luming-teams/`。第一次打开数据库时在事务内升级 `bindings.sqlite`，添加 providers、members 两张表，内置一个 DSH 提供方。既有 session_bindings 的 ID 保持不变。
+在同一数据目录下使用 [createTeamConfiguration](src/bootstrap/configuration.ts) 和 [createTeamSessions](src/bootstrap/sessions.ts)。默认目录为 `~/.codexworkbench/luming-teams/`。首次打开空库时通过 [schema.ts](src/storage/schema.ts) 在 `bindings.sqlite` 一次建好七张表，并初始化一个 DSH 提供方。只支持当前结构。
 
 | 操作 | 配置入口 |
 | --- | --- |
@@ -15,11 +40,10 @@
 | 管理成员 | `members.create(input)`、`members.copy(id, name)`、`members.update(id, revision, changes)`、`members.remove(id, revision)` |
 | 读取成员和候选 | `members.list()`、`members.get(id)`、`members.candidates()`。停用成员仍在管理列表中。 |
 | 查询成员的项目会话 | `members.bindings(id)` 只查本地绑定，不打开 DSH |
-| 接续旧绑定 | `members.unregistered()` 查缺少成员配置的绑定，核对每个项目和提供方后调用 `members.adopt(id, input)` 补全同一 ID。禁止用普通创建操作指定 ID。 |
 
-成员可用头像标识见 [avatars](src/contracts/configuration.ts)。保存新名称、职责或模型后，下一次出队的任务读取新设置。遇到版本冲突先重新读取并核对差异，禁止直接覆盖。已有绑定时可停用或复制成员，不能删除或切换提供方。
+成员可用头像标识见 [avatars](src/contracts/configuration.ts)。保存新名称、职责或模型后，下一次出队的任务读取新设置。遇到版本冲突先重新读取并核对差异，禁止直接覆盖。已有绑定或历史任务时可停用或复制成员，不能删除或切换提供方。
 
-候选列表和未登记绑定各自读取一个数据库快照。其他实例在查询中途保存的修改会在下次查询中体现。编辑成员时，版本检查、合并修改和保存都在同一事务内完成，返回值是这次保存后的记录。
+候选列表读取一个一致的数据库快照。其他实例在查询中途保存的修改会在下次查询中体现。编辑成员时，版本检查、合并修改和保存都在同一事务内完成，返回值是这次保存后的记录。
 
 当前 DSH 的 Web 模型目录可脱离会话读取。Teams 走 ACP，握手没有模型目录，显式刷新时通过 `--patch` 将默认 JSONL 会话存储重定向到临时目录，创建诊断会话、读取模型选项后关闭并清理目录。该路径不发送提示，不写入成员绑定。自定义 DSH 持久化后端的隔离效果尚未验证。打开配置或浏览成员不触发诊断。
 
@@ -46,9 +70,9 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 本机验证环境使用 Node.js 24.24.0、DSH 0.3.0-rc.4 和 [ACP TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk) 2.15.0。此版 DSH 要求 Node.js `^24.22.3 || >=26.13.1`。DSH 由用户独立安装与配置。
 
-### 迁移自定义 DSH 入口
+### DSH 入口
 
-连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。旧调用 `createTeamSessions({ directory, dshEntry })` 会在启动前报错。请先核对现有配置，在需要变更入口时保存受信任的脚本绝对路径，再从会话参数中移除 `dshEntry`。
+连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。
 
 ```ts
 const { provider } = createTeamConfiguration(directory);
@@ -71,12 +95,13 @@ pnpm --filter @codexworkbench/luming-teams test
 pnpm --filter @codexworkbench/luming-teams test:lint
 pnpm --filter @codexworkbench/luming-teams test:unit
 pnpm --filter @codexworkbench/luming-teams test:integration
+pnpm --filter @codexworkbench/luming-teams test:tasks
 pnpm --filter @codexworkbench/luming-teams build
 ```
 
 `build` 依次执行 Lint、类型检查和默认测试，任一步出错即停止。默认测试使用临时数据与本地协议对端。当前阶段不生成商城运行资源。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
 
-`pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
+`pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复。随后用不可用模型检查[派发前失败与去重](tests/live/task-lifecycle.mjs)，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
 
 | 检查 | 规则来源 |
 | --- | --- |

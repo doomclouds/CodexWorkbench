@@ -155,29 +155,24 @@ test('disabling members or the provider hides candidates and blocks dispatch wit
   assert.deepEqual((await sessions.inspect(target)).binding, first.binding);
 });
 
-test('legacy IDs can only be adopted from existing bindings and restore their original session', async (t) => {
+test('unknown members cannot create or dispatch sessions', async (t) => {
   const { project, directory, members, sessions } = setup(t);
-  const target = { project, memberId: 'frontend' };
-  const binding = {
-    key: { projectId: project, memberId: target.memberId },
-    providerId: 'deepseek-harness',
-    sessionId: 'preserved',
-  };
-  createSessionStore(directory).insert(binding);
-  assert.deepEqual(members.unregistered(), [binding]);
+  const target = { project, memberId: 'unknown-member' };
   await assert.rejects(sessions.inspect(target), /Unknown member/);
-  assert.throws(() => members.adopt('invented', memberInput()), /no existing/);
-  const member = members.adopt(target.memberId, memberInput());
-  assert.equal(member.id, target.memberId);
-  assert.deepEqual(members.unregistered(), []);
-  assert.deepEqual((await sessions.prompt(target, 'continue')).binding, binding);
+  await assert.rejects(sessions.prompt(target, 'blocked'), /Unknown member/);
+  assert.deepEqual(members.list(), []);
+  assert.equal(
+    createSessionStore(directory).find({ projectId: project, memberId: target.memberId }),
+    undefined,
+  );
 });
 
 test('connection check and model discovery do not create members or bindings', async (t) => {
-  const { members, provider } = setup(t);
+  const { directory, members, provider } = setup(t);
   assert.equal((await provider.testConnection()).protocolVersion, 1);
   const options = await provider.discoverOptions('model-large');
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');
   assert.deepEqual(members.list(), []);
-  assert.deepEqual(members.unregistered(), []);
+  using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
+  assert.equal(database.prepare('SELECT count(*) AS count FROM session_bindings').get().count, 0);
 });

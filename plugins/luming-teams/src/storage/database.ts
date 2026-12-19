@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { migrateVersionZero, readSchemaVersion, schemaVersion } from './migrations.ts';
+import { createSchema, schemaVersion } from './schema.ts';
 
 export function transaction<T>(
   database: DatabaseSync,
@@ -20,15 +20,22 @@ export function transaction<T>(
   }
 }
 
-function migrate(database: DatabaseSync): void {
-  if (readSchemaVersion(database) === schemaVersion) {
+function initialize(database: DatabaseSync): void {
+  const version = database.prepare('PRAGMA user_version');
+  if (version.get()?.user_version === schemaVersion) {
     return;
   }
 
   transaction(database, () => {
-    if (readSchemaVersion(database) === 0) {
-      migrateVersionZero(database);
+    const current = version.get()?.user_version;
+    if (current === schemaVersion) {
+      return;
     }
+    if (current !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {
+      throw new Error('Unsupported Teams database schema version: ' + String(current));
+    }
+
+    createSchema(database);
   });
 }
 
@@ -39,7 +46,7 @@ export function withTeamsDatabase<T>(
   mkdirSync(directory, { recursive: true });
   const database = new DatabaseSync(join(directory, 'bindings.sqlite'), { timeout: 5000 });
   try {
-    migrate(database);
+    initialize(database);
     return operation(database);
   } finally {
     database.close();

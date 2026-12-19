@@ -18,7 +18,7 @@ import type {
 } from '../../contracts/identity.ts';
 import type { ConfigurationStore } from '../../core/ports/configuration.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
-import { builtInProviderId } from '../migrations.ts';
+import { builtInProviderId } from '../schema.ts';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -114,15 +114,11 @@ function bindingRecord(row: Row): SessionBinding {
   };
 }
 
-function bindings(database: DatabaseSync, id?: MemberId): SessionBinding[] {
-  const rows =
-    id === undefined
-      ? database.prepare('SELECT * FROM session_bindings ORDER BY member_id, project_id').all()
-      : database
-          .prepare('SELECT * FROM session_bindings WHERE member_id = ? ORDER BY project_id')
-          .all(id);
-
-  return rows.map(bindingRecord);
+function bindings(database: DatabaseSync, id: MemberId): SessionBinding[] {
+  return database
+    .prepare('SELECT * FROM session_bindings WHERE member_id = ? ORDER BY project_id')
+    .all(id)
+    .map(bindingRecord);
 }
 
 function requireRevision(current: number, expected: number): void {
@@ -134,6 +130,9 @@ function requireRevision(current: number, expected: number): void {
 function requireUnbound(database: DatabaseSync, id: MemberId): void {
   if (database.prepare('SELECT 1 FROM session_bindings WHERE member_id = ? LIMIT 1').get(id)) {
     throw new Error('The member has existing session bindings.');
+  }
+  if (database.prepare('SELECT 1 FROM tasks WHERE member_id = ? LIMIT 1').get(id)) {
+    throw new Error('The member has existing tasks.');
   }
 }
 
@@ -158,18 +157,6 @@ function insertMember(database: DatabaseSync, id: MemberId, input: MemberInput):
     .run({ ...memberParameters(input), id, timestamp });
 
   return getMember(database, id);
-}
-
-function adoptMember(database: DatabaseSync, id: MemberId, input: MemberInput): Member {
-  const existing = bindings(database, id);
-  if (!existing.length) {
-    throw new Error('There are no existing session bindings for this member ID.');
-  }
-  if (existing.some((binding) => binding.providerId !== input.providerId)) {
-    throw new Error('The provided provider differs from an existing session binding.');
-  }
-
-  return insertMember(database, id, input);
 }
 
 function updateMember(
@@ -257,7 +244,6 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
         select({
           getProvider: () => getProvider(database),
           listMembers: () => listMembers(database),
-          bindings: (id) => bindings(database, id),
         }),
       );
     },
@@ -275,9 +261,6 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
     },
     createMember(input) {
       return write((database) => insertMember(database, randomUUID() as MemberId, input));
-    },
-    adoptMember(id, input) {
-      return write((database) => adoptMember(database, id, input));
     },
     updateMember(id, revision, edit) {
       return write((database) => updateMember(database, id, revision, edit));

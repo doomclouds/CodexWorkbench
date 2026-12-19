@@ -1,0 +1,150 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+export const schemaVersion = 2;
+export const builtInProviderId = 'deepseek-harness';
+
+export function createSchema(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE providers (
+      id TEXT PRIMARY KEY NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT NOT NULL,
+      enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+      settings_json TEXT NOT NULL CHECK (json_valid(settings_json)),
+      revision INTEGER NOT NULL CHECK (revision >= 1),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE TABLE members (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL,
+      avatar TEXT NOT NULL,
+      enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+      sort_order INTEGER NOT NULL,
+      provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
+      model_id TEXT NOT NULL,
+      reasoning_effort TEXT,
+      instructions TEXT NOT NULL,
+      revision INTEGER NOT NULL CHECK (revision >= 1),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE TABLE session_bindings (
+      project_id TEXT NOT NULL,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+      provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
+      session_id TEXT NOT NULL,
+      PRIMARY KEY (project_id, member_id),
+      UNIQUE (provider_id, session_id)
+    ) STRICT;
+
+    CREATE INDEX session_bindings_member
+      ON session_bindings (member_id);
+
+    CREATE TABLE tasks (
+      id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT NOT NULL,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+      request_id TEXT NOT NULL,
+      provider_id TEXT REFERENCES providers(id) ON DELETE RESTRICT,
+      session_id TEXT,
+      previous_task_id TEXT,
+      relation TEXT CHECK (relation IN ('retry', 'rework')),
+      title TEXT NOT NULL,
+      objective TEXT NOT NULL,
+      instructions TEXT NOT NULL,
+      scope_json TEXT NOT NULL CHECK (json_valid(scope_json)),
+      criteria_json TEXT NOT NULL CHECK (json_valid(criteria_json)),
+      references_json TEXT NOT NULL CHECK (json_valid(references_json)),
+      execution_snapshot_json TEXT CHECK (json_valid(execution_snapshot_json)),
+      origin_thread_id TEXT,
+      origin_turn_id TEXT,
+      coordinator_model TEXT,
+      status TEXT NOT NULL CHECK (status IN (
+        'queued', 'running', 'submitted', 'accepted', 'rejected', 'failed', 'cancelled', 'interrupted'
+      )),
+      phase TEXT NOT NULL CHECK (phase IN (
+        'waiting_member', 'preparing', 'connecting', 'creating_session', 'resuming_session',
+        'configuring', 'prompting', 'working', 'tool_call', 'delivering', 'awaiting_review',
+        'cancelling', 'finished'
+      )),
+      progress_message TEXT NOT NULL,
+      revision INTEGER NOT NULL CHECK (revision >= 1),
+      stop_reason TEXT,
+      error_code TEXT,
+      error_message TEXT,
+      partial_output TEXT,
+      created_at INTEGER NOT NULL,
+      started_at INTEGER,
+      dispatch_started_at INTEGER,
+      submitted_at INTEGER,
+      reviewed_at INTEGER,
+      cancel_requested_at INTEGER,
+      finished_at INTEGER,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (project_id, request_id),
+      UNIQUE (project_id, id),
+      CHECK ((previous_task_id IS NULL) = (relation IS NULL)),
+      CHECK (session_id IS NULL OR provider_id IS NOT NULL),
+      FOREIGN KEY (project_id, previous_task_id) REFERENCES tasks(project_id, id) ON DELETE RESTRICT
+    ) STRICT;
+    CREATE INDEX tasks_member_history ON tasks (project_id, member_id, created_at DESC);
+    CREATE INDEX tasks_member ON tasks (member_id);
+    CREATE INDEX tasks_status ON tasks (project_id, status, updated_at);
+    CREATE INDEX tasks_session ON tasks (provider_id, session_id);
+    CREATE INDEX tasks_previous ON tasks (previous_task_id);
+
+    CREATE TABLE task_deliveries (
+      task_id TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+      content TEXT NOT NULL,
+      summary TEXT,
+      artifacts_json TEXT NOT NULL CHECK (json_valid(artifacts_json)),
+      evidence_json TEXT NOT NULL CHECK (json_valid(evidence_json)),
+      limitations_json TEXT NOT NULL CHECK (json_valid(limitations_json)),
+      submitted_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE TABLE task_reviews (
+      task_id TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+      expected_revision INTEGER NOT NULL CHECK (expected_revision >= 1),
+      decision TEXT NOT NULL CHECK (decision IN ('accept', 'reject')),
+      reviewer_kind TEXT NOT NULL CHECK (reviewer_kind = 'codex'),
+      reviewer_model TEXT,
+      summary TEXT NOT NULL,
+      checks_json TEXT NOT NULL CHECK (json_valid(checks_json)),
+      evidence_json TEXT NOT NULL CHECK (json_valid(evidence_json)),
+      feedback TEXT,
+      reviewed_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE TABLE task_events (
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+      sequence INTEGER NOT NULL CHECK (sequence >= 1),
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL,
+      phase TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (task_id, sequence)
+    ) STRICT;
+  `);
+  const timestamp = Date.now();
+  const settings = { entryPath: null, controlTimeoutMs: 15000, promptTimeoutMs: 180000 };
+  database
+    .prepare(`
+      INSERT INTO providers (id, kind, name, enabled, settings_json, revision, created_at, updated_at)
+      VALUES (?, ?, ?, 1, ?, 1, ?, ?)
+    `)
+    .run(
+      builtInProviderId,
+      builtInProviderId,
+      'DeepSeek Harness',
+      JSON.stringify(settings),
+      timestamp,
+      timestamp,
+    );
+  database.exec(`PRAGMA user_version = ${schemaVersion}`);
+}

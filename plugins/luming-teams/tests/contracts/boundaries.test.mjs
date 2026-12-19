@@ -13,15 +13,21 @@ async function diagnostics(file, code) {
 }
 
 const allowed = [
+  ['storage/tasks/store.ts', "import 'node:sqlite';"],
+  ['storage/tasks/store.ts', "import '../database.ts';"],
+  ['storage/tasks/store.ts', "import '../../core/ports/tasks.ts';"],
+  ['core/tasks/service.ts', "import '../ports/tasks.ts';"],
+  ['core/tasks/service.ts', "import './review.ts';"],
+  ['server/tools/task.ts', "import '../../core/tasks/service.ts';"],
   ['storage/database.ts', "import 'node:sqlite';"],
-  ['storage/database.ts', "import './migrations.ts';"],
-  ['storage/migrations.ts', "import type { DatabaseSync } from 'node:sqlite';"],
+  ['storage/database.ts', "import './schema.ts';"],
+  ['storage/schema.ts', "import type { DatabaseSync } from 'node:sqlite';"],
   ['storage/configuration/store.ts', "import 'node:sqlite';"],
   ['storage/configuration/store.ts', "import { withTeamsDatabase } from '../database.ts';"],
   ['storage/configuration/store.ts', "import { withTeamsDatabase } from '../Database.ts';"],
-  ['storage/configuration/store.ts', "import { builtInProviderId } from '../migrations.ts';"],
+  ['storage/configuration/store.ts', "import { builtInProviderId } from '../schema.ts';"],
   ['storage/sessions/store.ts', "import { withTeamsDatabase } from '../database.js';"],
-  ['storage/sessions/store.ts', "import { schemaVersion } from '../migrations.ts';"],
+  ['storage/sessions/store.ts', "import { schemaVersion } from '../schema.ts';"],
   [
     'core/members/service.ts',
     "import type { ConfigurationStore } from '../ports/configuration.ts';",
@@ -69,6 +75,16 @@ for (const [file, code] of allowed) {
 }
 
 const rejected = [
+  ['core/tasks/lifecycle.ts', "import 'node:sqlite';"],
+  ['core/tasks/execution.ts', "import '../../storage/tasks/store.ts';"],
+  ['server/tools/task.ts', "export * from '../../core/ports/tasks.ts';"],
+  ['server/tools/task.ts', "import '../../core/tasks/review.ts';"],
+  ['providers/acp/client.ts', "import '../../core/tasks/service.ts';"],
+  ['providers/acp/client.ts', "import '../../core/tasks/lifecycle.ts';"],
+  ['providers/acp/client.ts', "import '../../core/ports/tasks.ts';"],
+  ['storage/configuration/store.ts', "import '../tasks/store.ts';"],
+  ['app/card/task.ts', "import '../../storage/tasks/store.ts';"],
+  ['bootstrap/tasks.ts', "import '../../tests/fixtures/acp-agent.mjs';"],
   ['storage/projects.ts', "import 'node:sqlite';"],
   [
     'storage/projects.ts',
@@ -77,11 +93,11 @@ const rejected = [
   ['storage/projects.ts', "import './configuration/../database.js';"],
   ['storage/projects.ts', "import './database';"],
   ['storage/projects.ts', "import './Database.ts';"],
-  ['storage/projects.ts', "import './migrations.ts';"],
+  ['storage/projects.ts', "import './schema.ts';"],
   ['storage/projects.ts', "import 'storage/database.ts';"],
   ['storage/diagnostics.ts', "export { withTeamsDatabase } from './database.ts';"],
-  ['storage/diagnostics.ts', "export * from './migrations.js';"],
-  ['storage/diagnostics.ts', "export * from './Migrations.JS';"],
+  ['storage/diagnostics.ts', "export * from './schema.js';"],
+  ['storage/diagnostics.ts', "export * from './Schema.JS';"],
   ['storage/Configuration/store.ts', "import 'node:sqlite';"],
   ['storage/Configuration/store.ts', "import '../Database.ts';"],
   ['server/settings/save.ts', "import '../../core/ports/configuration.js';"],

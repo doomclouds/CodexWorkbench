@@ -1,0 +1,213 @@
+import { parseDelivery, type TaskPhase, type TaskRecord } from '../../contracts/task.ts';
+import type { ProviderReply } from '../../contracts/provider.ts';
+import { SessionBusyError } from '../ports/sessions.ts';
+import type { ExecutionObserver, TaskChange, TaskRuntime, TaskStore } from '../ports/tasks.ts';
+import { isActive, phaseChange, stop, transition } from './lifecycle.ts';
+
+function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
+  const { stopReason, text } = reply;
+  if (stopReason === 'cancelled') {
+    const result = transition(task, 'cancelled', 'finished', '提供方已确认取消');
+    result.state.stopReason = stopReason;
+
+    return result;
+  }
+  if (stopReason !== 'end_turn' || !text.trim()) {
+    const code = stopReason === 'end_turn' ? 'empty_delivery' : stopReason;
+    const result = stop(task, 'failed', code, '未收到完整交付');
+    result.state.stopReason = stopReason;
+    result.state.partialOutput = text || null;
+
+    return result;
+  }
+
+  const result = transition(task, 'submitted', 'awaiting_review', '等待主代理验收');
+  result.state.submittedAt = result.state.updatedAt;
+  result.state.stopReason = stopReason;
+  result.delivery = parseDelivery({
+    content: text,
+    summary: null,
+    artifacts: [],
+    evidence: [],
+    limitations: [],
+    submittedAt: result.state.updatedAt,
+  });
+
+  return result;
+}
+
+function failure(task: TaskRecord, error: unknown) {
+  if (!isActive(task)) {
+    return null;
+  }
+  if (task.dispatchStartedAt !== null) {
+    return stop(task, 'interrupted', 'outcome_unknown', '未能确认执行结果，请先检查现场');
+  }
+  if (task.cancelRequestedAt !== null) {
+    return transition(task, 'cancelled', 'finished', '已在派发前取消');
+  }
+  if (error instanceof SessionBusyError) {
+    return stop(task, 'failed', 'member_busy', '另一进程正在使用该成员会话');
+  }
+
+  return stop(task, 'failed', 'preparation_failed', '准备任务失败，请检查成员、提供方和会话配置');
+}
+
+function createObserver(store: TaskStore, id: string) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function beforeSend(decide: (task: TaskRecord) => TaskChange) {
+    const current = store.change(id, (task) => {
+      if (!isActive(task)) {
+        return null;
+      }
+      if (task.cancelRequestedAt !== null) {
+        return transition(task, 'cancelled', 'finished', '已在派发前取消');
+      }
+
+      return decide(task);
+    });
+
+    if (current.status !== 'running') {
+      throw new Error('Task is no longer active.');
+    }
+  }
+
+  function progress(phase: TaskPhase, message: string) {
+    store.change(id, (task) => {
+      if (task.status !== 'running' || task.phase === 'cancelling') {
+        return null;
+      }
+      if (task.phase === phase) {
+        return null;
+      }
+
+      return phaseChange(task, phase, message);
+    });
+  }
+
+  function checkCancellation() {
+    if (store.progress(id).phase === 'cancelling') {
+      controller.abort();
+    }
+  }
+
+  const observer: ExecutionObserver = {
+    signal: controller.signal,
+    start(member, provider) {
+      beforeSend((task) => {
+        const update = transition(task, 'running', 'preparing', '准备执行');
+        update.state.startedAt = update.state.updatedAt;
+        update.state.providerId = provider.id;
+        update.state.snapshot = {
+          memberName: member.name,
+          memberAvatar: member.avatar,
+          memberRevision: member.revision,
+          memberInstructions: member.instructions,
+          providerName: provider.name,
+          providerRevision: provider.revision,
+          modelId: member.modelId,
+          reasoningEffort: member.reasoningEffort,
+          actualModelId: null,
+          actualReasoningEffort: null,
+        };
+
+        return update;
+      });
+    },
+    opening(previous) {
+      beforeSend((task) => phaseChange(task, 'connecting', '连接提供方'));
+      beforeSend((task) =>
+        previous
+          ? phaseChange(task, 'resuming_session', '恢复成员会话')
+          : phaseChange(task, 'creating_session', '创建成员会话'),
+      );
+    },
+    configuring(binding) {
+      beforeSend((task) => {
+        const result = phaseChange(task, 'configuring', '应用成员配置');
+        result.state.sessionId = binding.sessionId;
+
+        return result;
+      });
+    },
+    dispatch(options) {
+      beforeSend((task) => {
+        const result = phaseChange(task, 'prompting', '发送任务');
+        if (!task.snapshot) {
+          throw new Error('Missing execution snapshot.');
+        }
+
+        result.state.dispatchStartedAt = result.state.updatedAt;
+        result.state.snapshot = {
+          ...task.snapshot,
+          actualModelId: options.find((item) => item.id === 'model')?.currentValue ?? null,
+          actualReasoningEffort:
+            options.find((item) => item.id === 'reasoning_effort')?.currentValue ?? null,
+        };
+
+        return result;
+      });
+    },
+    working() {
+      beforeSend((task) => phaseChange(task, 'working', '成员正在处理'));
+      timer = setInterval(() => {
+        try {
+          checkCancellation();
+        } catch (error) {
+          controller.abort(error);
+        }
+      }, 200);
+    },
+    onTool() {
+      progress('tool_call', '成员正在使用工具');
+    },
+    completed(reply) {
+      clearInterval(timer);
+      progress('delivering', '正在接收结果');
+      store.change(id, (task) => {
+        if (
+          reply.stopReason === 'cancelled' &&
+          controller.signal.aborted &&
+          task.cancelRequestedAt === null
+        ) {
+          const result = stop(
+            task,
+            'failed',
+            'control_read_failed',
+            '读取取消请求失败，提供方已停止',
+          );
+          result.state.stopReason = reply.stopReason;
+
+          return result;
+        }
+
+        return completed(task, reply);
+      });
+    },
+  };
+
+  return { observer, dispose: () => clearInterval(timer) };
+}
+
+export async function executeTask(store: TaskStore, runtime: TaskRuntime, task: TaskRecord) {
+  const { observer, dispose } = createObserver(store, task.id);
+  const { objective, instructions, scope, references, acceptanceCriteria, title } = task.request;
+  const text = JSON.stringify({
+    title,
+    objective,
+    instructions,
+    scope,
+    references,
+    acceptanceCriteria,
+  });
+
+  try {
+    await runtime.run(task.request.memberId, text, observer);
+  } catch (error) {
+    store.change(task.id, (current) => failure(current, error));
+  } finally {
+    dispose();
+  }
+}

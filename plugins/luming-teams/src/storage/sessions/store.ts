@@ -53,14 +53,6 @@ function readBinding(database: DatabaseSync, key: SessionKey): SessionBinding | 
 }
 
 function insertBinding(database: DatabaseSync, binding: SessionBinding): void {
-  database
-    .prepare(
-      'INSERT INTO session_bindings (project_id, member_id, provider_id, session_id) VALUES (?, ?, ?, ?)',
-    )
-    .run(binding.key.projectId, binding.key.memberId, binding.providerId, binding.sessionId);
-}
-
-function insertRegisteredBinding(database: DatabaseSync, binding: SessionBinding): void {
   transaction(database, () => {
     const member = database
       .prepare('SELECT provider_id FROM members WHERE id = ?')
@@ -70,14 +62,15 @@ function insertRegisteredBinding(database: DatabaseSync, binding: SessionBinding
       throw new Error('The member no longer belongs to this provider.');
     }
 
-    insertBinding(database, binding);
+    database
+      .prepare(
+        'INSERT INTO session_bindings (project_id, member_id, provider_id, session_id) VALUES (?, ?, ?, ?)',
+      )
+      .run(binding.key.projectId, binding.key.memberId, binding.providerId, binding.sessionId);
   });
 }
 
-export function createSessionStore(
-  directory: string,
-  options: { requireMember?: boolean } = {},
-): SessionStore {
+export function createSessionStore(directory: string): SessionStore {
   const root = resolve(directory);
   const lockDirectory = join(root, 'locks');
   mkdirSync(lockDirectory, { recursive: true });
@@ -96,13 +89,7 @@ export function createSessionStore(
       return withTeamsDatabase(root, (database) => readBinding(database, key));
     },
     insert(binding) {
-      withTeamsDatabase(root, (database) => {
-        if (options.requireMember) {
-          insertRegisteredBinding(database, binding);
-        } else {
-          insertBinding(database, binding);
-        }
-      });
+      withTeamsDatabase(root, (database) => insertBinding(database, binding));
     },
   };
 }

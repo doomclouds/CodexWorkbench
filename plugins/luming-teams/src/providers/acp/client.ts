@@ -5,7 +5,11 @@ import {
   type StopReason,
 } from '@agentclientprotocol/sdk';
 import type { ProviderId, ProviderSessionId } from '../../contracts/identity.ts';
-import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
+import type {
+  PromptControls,
+  ProviderSession,
+  SessionProvider,
+} from '../../core/ports/provider.ts';
 import { selectOptions } from './options.ts';
 import { connect, type AgentCommand } from './transport.ts';
 
@@ -93,7 +97,7 @@ async function open(
   previous?: ProviderSessionId,
 ): Promise<ProviderSession> {
   let active: Awaited<ReturnType<typeof openSession>> | undefined;
-  let pendingChunks: string[] | undefined;
+  let pending: { chunks: string[]; controls?: PromptControls } | undefined;
   const { connection, dispose } = connect(command, cwd, (event) => {
     if (!active || event.sessionId !== active.id) {
       return;
@@ -103,7 +107,9 @@ async function open(
     if (update.sessionUpdate === 'config_option_update') {
       active.options = selectOptions(update.configOptions);
     } else if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
-      pendingChunks?.push(update.content.text);
+      pending?.chunks.push(update.content.text);
+    } else if (update.sessionUpdate === 'tool_call') {
+      pending?.controls?.onTool();
     }
   });
   const agent = connection.agent;
@@ -138,13 +144,24 @@ async function open(
     }
   }
 
-  async function prompt(text: string) {
-    if (pendingChunks) {
+  async function prompt(text: string, controls?: PromptControls) {
+    if (pending) {
       throw new Error('A prompt is already in progress.');
+    }
+    if (controls?.signal.aborted) {
+      return { text: '', stopReason: 'cancelled' };
     }
 
     const chunks: string[] = [];
-    pendingChunks = chunks;
+    pending = { chunks, controls };
+
+    function cancel() {
+      agent.notify('session/cancel', { sessionId }).catch((error: unknown) => {
+        connection.close(error);
+      });
+    }
+
+    controls?.signal.addEventListener('abort', cancel, { once: true });
 
     try {
       const result = await agent.request(
@@ -158,7 +175,8 @@ async function open(
 
       return { text: chunks.join(''), stopReason: requireStopReason(result?.stopReason) };
     } finally {
-      pendingChunks = undefined;
+      controls?.signal.removeEventListener('abort', cancel);
+      pending = undefined;
     }
   }
 

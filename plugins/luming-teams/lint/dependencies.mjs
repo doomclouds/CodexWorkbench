@@ -33,8 +33,24 @@ const layerPaths = [...layers.keys()];
 const scopedAccess = [
   {
     package: 'node:sqlite',
-    module: /^\.\/storage\/(?:database|migrations)(?:\.[^/]+)?$/iu,
-    caller: /^\.\/storage\/(?:database\.ts|migrations\.ts|(?:configuration|sessions)\/.+)$/u,
+    module: /^\.\/storage\/(?:database|schema)(?:\.[^/]+)?$/iu,
+    caller: /^\.\/storage\/(?:database\.ts|schema\.ts|(?:configuration|sessions|tasks)\/.+)$/u,
+  },
+  {
+    module: /^\.\/storage\/tasks\//iu,
+    caller: /^\.\/(?:storage\/tasks|bootstrap)\//u,
+  },
+  {
+    module: /^\.\/core\/ports\/tasks(?:\.[^/]+)?$/iu,
+    caller: /^\.\/(?:core\/tasks|storage\/tasks|bootstrap)\//u,
+  },
+  {
+    module: /^\.\/core\/tasks\/service(?:\.[^/]+)?$/iu,
+    caller: /^\.\/(?:core\/tasks|server|bootstrap)\//u,
+  },
+  {
+    module: /^\.\/core\/tasks\//iu,
+    caller: /^\.\/core\/tasks\//u,
   },
   {
     module: /^\.\/core\/ports\/configuration(?:\.[^/]+)?$/iu,

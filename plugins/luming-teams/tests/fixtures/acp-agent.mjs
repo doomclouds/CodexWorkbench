@@ -31,6 +31,7 @@ let model = 'model-small';
 let effort = 'medium';
 let active = false;
 let permissionPrompt;
+let taskPrompt;
 
 function effortOptions() {
   if (probe && model === 'model-large') {
@@ -102,6 +103,21 @@ function updateOptions(target, configOptions) {
   });
 }
 
+function toolCall(target) {
+  send({
+    method: 'session/update',
+    params: {
+      sessionId: target,
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'synthetic-read',
+        title: 'Fixture internal tool contents',
+        kind: 'read',
+      },
+    },
+  });
+}
+
 function initialize(id, params) {
   assert.equal(params.protocolVersion, 1);
   const sessionCapabilities = { close: {} };
@@ -170,11 +186,15 @@ function setOption(id, params) {
   result(id, { configOptions: options() });
 }
 
-function finishPrompt(id, params) {
-  const text = params.prompt
+function promptText(params) {
+  return params.prompt
     .filter((item) => item.type === 'text')
     .map((item) => item.text)
     .join('');
+}
+
+function finishPrompt(id, params) {
+  const text = promptText(params);
   chunk(sessionId, 'fixture thought', 'agent_thought_chunk');
   chunk('unrelated-session', 'unrelated reply');
   chunk(sessionId, 'fixture: ');
@@ -203,9 +223,52 @@ function finishPrompt(id, params) {
   }
 }
 
+function handleTaskPrompt(id, params) {
+  const text = promptText(params);
+  const marker = /\[\[(cancel-me|cancel-timeout|race|exit|tool|limited|empty|refuse)\]\]/u.exec(
+    text,
+  )?.[1];
+
+  switch (marker) {
+    case 'cancel-me':
+    case 'cancel-timeout':
+    case 'race':
+      taskPrompt = { id, params, marker };
+      toolCall(sessionId);
+      return true;
+    case 'exit':
+      process.exitCode = 9;
+      process.stdin.destroy();
+      return true;
+    case 'tool':
+      toolCall('unrelated-session');
+      toolCall(sessionId);
+      finishPrompt(id, params);
+      return true;
+    case 'limited':
+      chunk(sessionId, 'partial fixture reply');
+      result(id, { stopReason: 'max_tokens' });
+      return true;
+    case 'empty':
+      result(id, { stopReason: 'end_turn' });
+      return true;
+    case 'refuse':
+      chunk(sessionId, 'fixture refusal');
+      result(id, { stopReason: 'refusal' });
+      return true;
+    case undefined:
+    default:
+      return false;
+  }
+}
+
 function prompt(id, params) {
   assert.equal(probe, false, 'Diagnostics must never send a model prompt.');
   checkSession(params);
+  if ((launcher || mode === 'task-controls') && handleTaskPrompt(id, params)) {
+    return;
+  }
+
   if (mode === 'prompt-exit') {
     process.exitCode = 9;
     process.stdin.destroy();
@@ -253,9 +316,27 @@ function permissionResponse(message) {
   permissionPrompt = undefined;
 }
 
+function cancel(params) {
+  checkSession(params);
+  if (!taskPrompt || taskPrompt.marker === 'cancel-timeout') {
+    return;
+  }
+
+  if (taskPrompt.marker === 'race') {
+    finishPrompt(taskPrompt.id, taskPrompt.params);
+  } else {
+    result(taskPrompt.id, { stopReason: 'cancelled' });
+  }
+
+  taskPrompt = undefined;
+}
+
 function handleRequest(message) {
   const { id, method, params } = message;
   if (id === undefined) {
+    if (method === 'session/cancel') {
+      cancel(params);
+    }
     return;
   }
 

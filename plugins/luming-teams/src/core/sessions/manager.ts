@@ -28,12 +28,14 @@ async function execute<T>(
   key: SessionKey,
   provider: SessionProvider,
   operation: Operation<T>,
+  opening?: (previous: boolean) => void,
 ): Promise<T> {
   const prior = store.find(key);
   if (prior && prior.providerId !== provider.id) {
     throw new Error('The member session belongs to a different provider.');
   }
 
+  opening?.(prior !== undefined);
   const session = await provider.open(key.projectId, prior?.sessionId);
   await using active = { session, [Symbol.asyncDispose]: () => session.close() };
   if (prior && session.id !== prior.sessionId) {
@@ -51,13 +53,17 @@ async function execute<T>(
 export function withSession<T>(
   store: SessionStore,
   key: SessionKey,
-  prepare: () => { provider: SessionProvider; operation: Operation<T> },
+  prepare: () => {
+    provider: SessionProvider;
+    operation: Operation<T>;
+    opening?: (previous: boolean) => void;
+  },
 ): Promise<T> {
   return enqueue(key, () =>
     store.exclusive(key, () => {
-      const { provider, operation } = prepare();
+      const { provider, operation, opening } = prepare();
 
-      return execute(store, key, provider, operation);
+      return execute(store, key, provider, operation, opening);
     }),
   );
 }

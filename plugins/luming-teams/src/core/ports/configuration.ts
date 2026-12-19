@@ -14,7 +14,6 @@ export interface ConfigurationSnapshot {
 interface MemberCatalog {
   getProvider(): ProviderConfiguration;
   listMembers(): Member[];
-  bindings(id?: MemberId): SessionBinding[];
 }
 
 export interface ConfigurationStore extends MemberCatalog {
@@ -22,8 +21,8 @@ export interface ConfigurationStore extends MemberCatalog {
   updateProvider(input: ProviderInput, revision: number): ProviderConfiguration;
   getMember(id: MemberId): Member;
   createMember(input: MemberInput): Member;
-  adoptMember(id: MemberId, input: MemberInput): Member;
   updateMember(id: MemberId, revision: number, edit: (current: Member) => MemberInput): Member;
   deleteMember(id: MemberId, revision: number): void;
+  bindings(id: MemberId): SessionBinding[];
   snapshot(id: MemberId): ConfigurationSnapshot;
 }

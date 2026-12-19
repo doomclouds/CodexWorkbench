@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
-import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
 function setup(t) {
@@ -30,16 +29,8 @@ function setup(t) {
 
 test('malformed member IDs cannot alias a valid binding or create a separate lock', async (t) => {
   const { start, project, directory, members } = setup(t);
-  for (const id of ['x\uFFFD', 'x\uD800\uDC00']) {
-    createSessionStore(directory).insert({
-      key: { projectId: project, memberId: id },
-      providerId: 'deepseek-harness',
-      sessionId: id,
-    });
-    members.adopt(id, memberInput(id));
-  }
   const service = start();
-  const target = { project, memberId: 'x\uFFFD' };
+  const target = { project, memberId: members.create(memberInput('x\uFFFD')).id };
   const initial = await service.inspect(target);
   const locks = join(directory, 'locks');
   const before = readdirSync(locks);
@@ -48,7 +39,10 @@ test('malformed member IDs cannot alias a valid binding or create a separate loc
   }
   assert.deepEqual(readdirSync(locks), before);
   assert.deepEqual((await start().inspect(target)).binding, initial.binding);
-  const valid = await start().inspect({ project, memberId: 'x\uD800\uDC00' });
+  const valid = await start().inspect({
+    project,
+    memberId: members.create(memberInput('x\uD800\uDC00')).id,
+  });
   assert.notEqual(valid.binding.sessionId, initial.binding.sessionId);
 });
 
@@ -94,16 +88,6 @@ test(
     }
   },
 );
-
-test('the removed launcher option reports how to migrate instead of selecting an entry', (t) => {
-  const { directory, entryPath } = setup(t);
-  for (const entry of [join(directory, 'other-launcher.js'), entryPath, undefined]) {
-    assert.throws(
-      () => createTeamSessions({ directory, dshEntry: entry }),
-      /dshEntry.*provider.*entryPath/,
-    );
-  }
-});
 
 test('diagnostics and existing session services follow saved launcher changes', async (t) => {
   const { start, project, directory, members, provider, entryPath } = setup(t);
