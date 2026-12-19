@@ -1,51 +1,38 @@
 import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
+import { copyPackage, readRelease, verifyPackage } from '../support/package.mjs';
 import { memberInput } from '../../tests/support/member.mjs';
 import { request, verdict } from '../../tests/support/task.mjs';
 
 const exe = process.argv[2];
 assert.ok(exe, 'Pass the absolute path to the desktop Codex executable');
+const source = resolve(import.meta.dirname, '../..');
+const { manifest, entry, marketplace: catalog } = readRelease(source);
+const server = manifest.name;
+const marketplace = catalog.name;
 const root = mkdtempSync(join(tmpdir(), 'teams-codex-'));
 const env = { ...process.env, CODEX_HOME: join(root, 'codex'), HOME: root, USERPROFILE: root };
 delete env.OPENAI_API_KEY;
 delete env.DEEPSEEK_API_KEY;
-const source = resolve(import.meta.dirname, '../..');
-const server = 'luming-teams';
-const marketplace = 'teams-isolation';
+const market = join(root, 'market');
+const marketFile = join(market, '.agents', 'plugins', 'marketplace.json');
 
 function prepare() {
-  const market = join(root, 'market');
-  const plugin = join(market, 'plugins', server);
-  const catalog = join(market, '.agents', 'plugins');
-  mkdirSync(catalog, { recursive: true });
+  const plugin = resolve(market, entry.source.path);
+  mkdirSync(join(market, '.agents', 'plugins'), { recursive: true });
   mkdirSync(env.CODEX_HOME);
-  for (const file of ['runtime', 'plugin.json', 'mcp.json', 'skills']) {
-    cpSync(join(source, file), join(plugin, file), { recursive: true });
-  }
+  copyPackage(source, plugin);
+  verifyPackage(plugin, manifest);
 
-  writeFileSync(
-    join(catalog, 'marketplace.json'),
-    JSON.stringify({
-      name: marketplace,
-      interface: { displayName: 'Teams test' },
-      plugins: [
-        {
-          name: server,
-          source: { source: 'local', path: './plugins/' + server },
-          policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
-          category: 'Productivity',
-        },
-      ],
-    }),
-  );
+  writeFileSync(marketFile, JSON.stringify({ ...catalog, plugins: [entry] }));
   const run = (args) =>
     execFileSync(exe, args, {
       env,
@@ -59,10 +46,12 @@ function prepare() {
   run(['plugin', 'add', server + '@' + marketplace]);
   const config = createTeamConfiguration(join(root, '.codexworkbench', server));
   const provider = config.provider.get(defaultProviderId);
+  const fixture = join(root, 'agent.mjs');
+  cpSync(join(source, 'tests', 'fixtures', 'acp-agent.mjs'), fixture);
   config.provider.update(provider.id, provider.revision, {
     settings: {
       ...provider.settings,
-      entryPath: join(source, 'tests', 'fixtures', 'acp-agent.mjs'),
+      entryPath: fixture,
     },
   });
 
@@ -107,6 +96,54 @@ function rpcClient(child) {
       return item.promise;
     },
   };
+}
+
+function assertInside(parent, path) {
+  const location = relative(realpathSync(parent), realpathSync(path));
+  assert.ok(location.length && !location.startsWith('..') && !isAbsolute(location));
+}
+
+async function verifyInstalledPackage(call, skill) {
+  const { plugin } = await call('plugin/read', {
+    marketplacePath: marketFile,
+    pluginName: server,
+  });
+  const { summary } = plugin;
+  const presentation = manifest.extensions['com.openai'].interface;
+  assert.equal(summary.id, server + '@' + marketplace);
+  assert.equal(summary.localVersion, manifest.version);
+  assert.equal(summary.installed, true);
+  assert.equal(summary.enabled, true);
+  assert.equal(summary.interface.displayName, presentation.displayName);
+  assert.equal(summary.interface.category, entry.category);
+  assert.deepEqual(plugin.mcpServers, [server]);
+  for (const field of ['logo', 'composerIcon']) {
+    assert.ok(isAbsolute(summary.interface[field]));
+    assertInside(root, summary.interface[field]);
+    assert.deepEqual(
+      readFileSync(summary.interface[field]),
+      readFileSync(join(source, presentation[field])),
+    );
+  }
+
+  const installed = resolve(skill.path, '../../..');
+  assertInside(env.CODEX_HOME, installed);
+  verifyPackage(installed, manifest);
+  assert.equal(
+    realpathSync(skill.interface.iconSmall),
+    realpathSync(join(installed, 'skills/luming-team/assets/icon64.png')),
+  );
+  assert.equal(
+    realpathSync(skill.interface.iconLarge),
+    realpathSync(join(installed, 'skills/luming-team/assets/icon.png')),
+  );
+  assert.deepEqual(
+    readFileSync(join(installed, 'runtime/server.mjs')),
+    readFileSync(join(source, 'runtime/server.mjs')),
+  );
+  console.log(
+    `Installed package ${manifest.version}: repository marketplace, icon assets, skill metadata and prebuilt MCP runtime verified.`,
+  );
 }
 
 async function inspectThread(call, cwd, member) {
@@ -238,6 +275,7 @@ async function verify(call, member) {
   console.log('Installed skill', skill?.name, skill?.enabled, skill?.interface?.displayName);
   assert.equal(skill?.name, 'luming-teams:luming-team');
   assert.equal(skill.enabled, true);
+  await verifyInstalledPackage(call, skill);
   const first = await inspectThread(call, cwd, member);
   assert.equal(first.items.length, 0);
   console.log('Member reference read. No search side effects.');

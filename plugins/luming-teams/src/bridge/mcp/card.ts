@@ -1,5 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 import { cardSchema, type CardView } from '../../contracts/card.ts';
+import { teamsVersion } from '../../contracts/version.ts';
 import { createThemeSync } from './theme.ts';
 
 export type Connection = 'waiting' | 'connected' | 'unavailable';
@@ -23,7 +24,7 @@ export function cardRoot(): HTMLElement {
 }
 
 export function connectTaskCard(onState: (state: CardState) => void) {
-  const app = new App({ name: 'Luming Teams', version: '0.0.0' }, {});
+  const app = new App({ name: 'Luming Teams', version: teamsVersion }, {});
   let state: CardState = { connection: 'waiting' };
   let token: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -1,4 +1,5 @@
 import { defaultProviderId } from '../../../src/contracts/configuration.ts';
+import { teamsVersion } from '../../../src/contracts/version.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -87,6 +88,7 @@ async function render(page, html, initial, connection, metadata, theme, tool = '
         const message = event.data;
         switch (message.method) {
           case 'ui/initialize':
+            window.teamsHost.appVersion = message.params.appInfo.version;
             send({
               id: message.id,
               result: {
@@ -117,6 +119,7 @@ async function render(page, html, initial, connection, metadata, theme, tool = '
     { html, initial, theme },
   );
 
+  await expect.poll(() => page.evaluate(() => window.teamsHost.appVersion)).toBe(teamsVersion);
   return { frame: page.frameLocator('iframe'), page, operations };
 }
 

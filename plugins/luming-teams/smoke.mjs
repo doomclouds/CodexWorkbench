@@ -7,9 +7,11 @@ import { pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createTeamConfiguration } from './src/bootstrap/configuration.ts';
+import { copyPackage, readRelease, verifyPackage } from './e2e/support/package.mjs';
 import { memberInput } from './tests/support/member.mjs';
 import { request, verdict } from './tests/support/task.mjs';
 
+const { manifest } = readRelease(import.meta.dirname);
 const root = mkdtempSync(join(tmpdir(), 'luming-teams-package-'));
 const plugin = join(root, '独立插件');
 const project = join(root, '项目 A');
@@ -17,17 +19,8 @@ const client = new Client({ name: 'teams-package-check', version: '1.0.0' });
 
 try {
   mkdirSync(project);
-  for (const file of ['plugin.json', 'mcp.json', 'runtime', 'skills']) {
-    cpSync(join(import.meta.dirname, file), join(plugin, file), { recursive: true });
-  }
-
-  const manifest = JSON.parse(readFileSync(join(plugin, 'plugin.json'), 'utf8'));
-  const launcher = JSON.parse(readFileSync(join(plugin, 'mcp.json'), 'utf8')).mcpServers[
-    manifest.name
-  ];
-  assert.equal(launcher.command, 'node');
-  assert.equal(launcher.cwd, '${PLUGIN_ROOT}');
-  assert.equal(manifest.name, 'luming-teams');
+  copyPackage(import.meta.dirname, plugin);
+  const launcher = verifyPackage(plugin, manifest);
   const fixture = join(root, 'agent.mjs');
   cpSync(join(import.meta.dirname, 'tests/fixtures/acp-agent.mjs'), fixture);
   const { members, provider } = createTeamConfiguration(
@@ -45,6 +38,9 @@ try {
     env: { HOME: root, USERPROFILE: root },
   });
   await client.connect(transport);
+  const serverInfo = client.getServerVersion();
+  assert.equal(serverInfo?.name, manifest.name);
+  assert.equal(serverInfo.version, manifest.version);
   const meta = {
     threadId: 'package',
     'codex/sandbox-state': { sandboxCwd: pathToFileURL(project).href },
@@ -97,7 +93,7 @@ try {
   const progress = await call('team_progress', { taskId, cardToken: started._meta.cardToken });
   assert.equal(progress.structuredContent.status, 'accepted');
   console.log(
-    'Standalone stdio package: 17 tools, thread panel, member reference, card, submitted, reviewed, accepted.',
+    `Standalone stdio package ${manifest.version}: marketplace entry, assets, skill, 17 tools, thread panel, member reference, card, submitted, reviewed, accepted.`,
   );
 } finally {
   await client.close();

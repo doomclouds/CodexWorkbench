@@ -66,4 +66,4 @@
 - [官方扩展总览](https://developers.openai.com/plugins/build/extensions)
 - [固定提交的完整协议](https://github.com/openai/mcp-extensions/blob/39f91ad0bdf1435aadb879172ab2467d0e97cead/docs/spec.md)
 - [TypeScript SDK 接入示例](https://github.com/openai/mcp-extensions/blob/39f91ad0bdf1435aadb879172ab2467d0e97cead/typescript/README.md)
-- 两张官方图片按上游 Apache-2.0 许可保留，附 [上游许可证原文](UPSTREAM-LICENSE.txt)；平台对照图来自用户本次提供的附件。
+- [官方实图](#官方实图)中的两张图片原样保留自 [openai/mcp-extensions](https://github.com/openai/mcp-extensions)，分别对应上游 `docs/resources/02-thread-tray.png` 和 `docs/resources/07-settings-entrypoint.png`。适用上游 [Apache-2.0 许可](UPSTREAM-LICENSE.txt)。用户提供的平台对照图和生成的原型另有来源。

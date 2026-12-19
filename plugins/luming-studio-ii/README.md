@@ -346,3 +346,10 @@ pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench
 ## 性能基准
 
 用合成白板测开板、拖动、平移、缩放、保存及保留历史的服务写入。命令、计时边界和离线 HTML 报告位置见[白板性能基准](benchmarks/README.md)。
+
+## 第三方组件与补丁
+
+- **工作簿导出**使用 `write-excel-file@4.1.8` 生成 XLSX，使用 `fflate@0.8.3` 写入压缩部件。写入 Excel 字符串时复用[上游 v4.1.10 的转义方式](https://github.com/catamphetamine/write-excel-file/pull/26)，保留 `_x0041_` 一类的字面文本。
+- **工作簿编辑器**使用 FortuneSheet React/Core 1.0.4、Formula Parser 0.2.13（MIT）和 Apache ECharts 6.1.0（Apache-2.0）。仓库补丁支持在禁止动态代码生成的宿主中插入行，保留单元格文本并解析剪贴板表格，让公式中的空白引用参与数值运算。[FortuneSheet React 补丁](../../patches/@fortune-sheet__react@1.0.4.patch)还会在关闭工作簿时取消尚未触发的链接提示，避免延迟回调继续持有工作表。
+- **文档编辑器**使用 [prosemirror-history 1.5.1](assets/prosemirror-history-license.txt)（MIT）管理撤销和重做。[仓库补丁](../../patches/prosemirror-history@1.5.1.patch)改用弱键缓存记录各组插件的历史选项，让关闭后的编辑视图可以释放。
+- **文档导出**使用 docx 9.16.2 生成 Word 文件，使用 Marked 15.0.12 解析 Markdown。docx 使用 nanoid 6.0.2。相关版权与许可随插件分发，详见[文档导出组件许可](assets/document-export-notices.txt)。

@@ -20,7 +20,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,3 +47,7 @@ jobs:
         run: pnpm --filter @codexworkbench/luming-studio-ii exec playwright install chromium --only-shell
       - name: Run Studio II release regression
         run: pnpm test:studio-ii-release
+      - name: Install Teams Chromium
+        run: pnpm --filter @codexworkbench/luming-teams exec playwright install chromium --only-shell
+      - name: Run Teams release regression
+        run: pnpm test:teams-release

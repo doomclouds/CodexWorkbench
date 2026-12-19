@@ -4,16 +4,25 @@
 
 [Luming Studio II](plugins/luming-studio-ii/README.md) 支持在 Codex 对话面板和 Web 工作台中编辑白板、独立 HTML 页面、文档和表格工作簿。
 
+[鹿鸣团队 · Luming Teams](plugins/luming-teams/README.md) 可以把只读任务委派给指定职位。先从对话标签栏的「＋」配置本机 ACP 提供方与成员，再在输入框里用 `@team` 选择职位。成员按项目延续会话，内联卡片显示进度和主代理的验收结果。
+
 [Luming Skills](plugins/luming-skills/README.md) 把一套 AI 工程方法论落实为 25 项技能。先读[工程愿景](plugins/luming-skills/VISION.md)，了解我们希望 AI 如何独立判断、挑战现有设计并验证成果。遇到有取舍的需求，可以比较几种做法，再用 ImageGen 对照现有界面画出原型。用[界面与交互审查](plugins/luming-skills/skills/luming-ui-review/SKILL.md)分别检查产品设计、交互设计、视觉设计和真实使用体验。准备跨模块开发时，可以先设计接口、状态归属和验收方法，核对代码名称能否准确表达行为。提交前可手动审查同一份改动的架构和代码。交付时可用实测截图、录屏或输出生成离线验收报告。其他工程技能可用来审查变更影响、优化运行性能、核验性能数据、核实现有 Lint 规则、为新约定设计护栏，以及排查反复出现的错误。
 
 ## 安装插件
 
-在 Codex 中添加远程商城 `https://github.com/doomclouds/CodexWorkbench`，然后选择要安装的插件。以下 CLI 命令以 Luming Skills 为例。
+在 Codex 中添加远程商城 `https://github.com/doomclouds/CodexWorkbench`，然后选择要安装的插件。使用 CLI 时，先添加商城，再按需运行对应的安装命令。
 
 ```sh
 codex plugin marketplace add doomclouds/CodexWorkbench --ref main
-codex plugin add luming-skills@codex-workbench
 ```
+
+| 插件 | 商城分类 | 安装命令 |
+| --- | --- | --- |
+| Luming Studio II | Creativity | `codex plugin add luming-studio-ii@codex-workbench` |
+| Luming Skills | Developer Tools | `codex plugin add luming-skills@codex-workbench` |
+| Luming Teams | Developer Tools | `codex plugin add luming-teams@codex-workbench` |
+
+已添加商城时可用 `codex plugin marketplace upgrade codex-workbench` 刷新目录。插件列表以远端 `main` 为准。Teams 需要 Node.js 24 及用户配置的本机只读 ACP 提供方，具体要求见[安装和首次使用](plugins/luming-teams/README.md#安装)。
 
 ## 开发方向
 
@@ -61,7 +70,7 @@ node --test tooling/check-repository.test.mjs
 node tooling/check-repository.mjs
 ```
 
-文本检查覆盖编码、换行、JSON、Markdown 本地链接与 Skill 基础结构。仅在推送 Git 标签（tag）时，GitHub Actions 才在 Windows 和 macOS 上运行测试、类型检查和运行文件一致性检查；普通分支推送和 Pull Request 不触发。自动检查不替代真实宿主验收。
+文本检查覆盖编码、换行、JSON、Markdown 本地链接与 Skill 基础结构。推送 Git 标签（tag）时，GitHub Actions 在 Windows 和 macOS 上执行测试、类型检查、构建、Studio II 和 Teams 的运行包一致性检查及浏览器回归。普通分支推送和 Pull Request 不触发。构建后可分别执行 `pnpm test:studio-ii-release` 和 `pnpm test:teams-release`。自动检查不替代真实宿主验收。
 
 ## 当前目录
 
@@ -79,4 +88,4 @@ CONTRIBUTING.md    开发与提交流程
 
 ## License
 
-本项目自有内容采用 [MIT License](LICENSE)。保留的上游参考素材及其来源见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+本项目自有内容采用 [MIT License](LICENSE)。第三方素材和组件的来源、版权及许可见[Codex 界面参考](docs/references/codex-plugin-ui/README.md#来源与许可)、[Luming Skills](plugins/luming-skills/README.md#上游许可)、[Luming Studio II](plugins/luming-studio-ii/README.md#第三方组件与补丁)和 [Luming Teams](plugins/luming-teams/README.md#运行组件与许可)。

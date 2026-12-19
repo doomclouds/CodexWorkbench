@@ -16,6 +16,7 @@ import {
   type ProviderDraft,
 } from '../../contracts/configuration.ts';
 import type { TaskCursor, TaskStatus } from '../../contracts/task.ts';
+import { teamsVersion } from '../../contracts/version.ts';
 import { createThemeSync } from './theme.ts';
 
 export function adminRoot(): HTMLElement {
@@ -139,7 +140,7 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
 export type AdminClient = ReturnType<typeof clientFor>;
 
 export async function connectAdmin(onRefresh: () => void): Promise<AdminClient> {
-  const app = new App({ name: 'Luming Teams', version: '0.0.0' }, {});
+  const app = new App({ name: 'Luming Teams', version: teamsVersion }, {});
   const theme = createThemeSync('admin');
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | undefined;

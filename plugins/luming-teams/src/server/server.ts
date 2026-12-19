@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { teamsVersion } from '../contracts/version.ts';
 import { createContexts, type OpenProject } from './context.ts';
 import { registerMentions } from './mentions/search.ts';
 import { registerCard } from './resources/card.ts';
@@ -16,7 +17,7 @@ interface TeamServerOptions {
 
 export function createServer(options: TeamServerOptions) {
   const server = new McpServer(
-    { name: 'luming-teams', version: '0.0.0' },
+    { name: 'luming-teams', version: teamsVersion },
     {
       capabilities: {
         experimental: { 'codex/sandbox-state': {} },

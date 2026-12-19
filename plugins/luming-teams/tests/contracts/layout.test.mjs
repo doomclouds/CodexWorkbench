@@ -4,9 +4,16 @@ import { globSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { teamsVersion } from '../../src/contracts/version.ts';
 
 const cwd = resolve(import.meta.dirname, '../..');
-const { scripts } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8'));
+const { scripts, version } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8'));
+
+test('both MCP Apps and the server use the marketplace and workspace version', () => {
+  const plugin = JSON.parse(readFileSync(resolve(cwd, 'plugin.json'), 'utf8'));
+  assert.equal(teamsVersion, plugin.version);
+  assert.equal(version, plugin.version);
+});
 
 function selected(command) {
   const pattern = /^node --test "([^"]+)"$/.exec(command)?.[1];

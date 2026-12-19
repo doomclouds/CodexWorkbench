@@ -1,10 +1,31 @@
 # 鹿鸣团队 · Luming Teams
 
-鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派只读任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。当前为本地开发版，尚未发布到商城。
+鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派只读任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
+
+## 0.1.0 早期版本
+
+- 从当前对话管理成员和提供方。成员定义跨项目共享，每位成员在每个项目使用独立的长期会话。
+- 在原生输入框选择职位。主代理负责派发、等待和验收，可按项目查询历史、取消任务或安排返工。
+- 支持预置的 DeepSeek Harness（DSH）和用户配置的本机 ACP 适配器。首次使用没有默认成员。
+
+## 安装
+
+准备支持 Thread 面板和职位引用的 Codex 桌面端，并确保 Codex 可以运行 `node`。建议使用 Node.js 24 的最新补丁版本。使用 DSH 时还需单独安装和配置 DSH，在提供方内完成认证。其他适配器需支持只读执行、会话恢复、关闭和模型选择。
+
+从 CodexWorkbench 商城安装「鹿鸣团队 · Luming Teams」，或在该版本进入远端 `main` 后运行以下命令。
+
+```sh
+codex plugin marketplace add doomclouds/CodexWorkbench --ref main
+codex plugin add luming-teams@codex-workbench
+```
+
+已添加商城时可将第一条命令换成 `codex plugin marketplace upgrade codex-workbench`。插件自带运行包，无需安装开发依赖或构建前端。管理页只在对话中提供，使用时先打开本地项目。
+
+**委派前请确认分享范围。** 任务说明和所选项目材料可能由提供方发往外部模型服务并产生费用。Teams 只接受只读委派，拒绝额外的 ACP 权限申请。本机程序本身能访问哪些文件，取决于程序配置与系统权限。请只选择可信的只读适配器。
 
 ## 在 Codex 中使用
 
-1. 在对话的内容标签栏打开「＋ → 鹿鸣团队」。在「提供方」选择预置 DeepSeek Harness（DSH）或添加受信任的本机只读 ACP 适配器。保存后可分别测试连接和刷新模型。在「成员」点「＋」，填写职位、提供方、模型和职责并保存。首次使用没有预设成员。主题跟随 Codex。
+1. 在对话的内容标签栏打开「＋ → 鹿鸣团队」。在「提供方」选择 DSH 或添加本机只读 ACP 适配器。保存后点「测试连接」，再点「刷新模型」。在「成员」点「＋」，填写职位、提供方、模型和职责并保存。主题跟随 Codex。
 2. 在输入框里输入 `@team`，选中鹿鸣团队后按 Tab。按职位或简介搜索并选择成员。示例请求为「检查窄窗下的工具栏，指出源码位置与验证依据」。此操作路径在原型上验证过，当前包的原生菜单仍需实机复核。
 3. 由主代理委派、等待和核对结果。卡片只读进度，展开可查看时间与验收摘要。卡片显示「待验收」时，成员已经交付，主代理尚未确认结果。
 4. 若连接中断，回到原项目请主代理按 taskId 查询任务。如果首次响应丢失，仍需执行时用原 requestId 和完全相同的内容再次调用 `team_start`。已创建的任务会返回原 taskId，成员或提供方随后停用也不影响找回。跨连接恢复验收时需要重新读取交付。
@@ -126,6 +147,10 @@ const sessions = createTeamSessions({ directory });
 
 请在适配器中单独配置凭据。管理页面和主代理工具会拒绝常见的明文凭据参数、认证请求头及带口令的地址，也不会在错误消息中复述凭据。任意自定义参数的含义无法靠文本检查完全识别，不能把密钥粘贴到启动设置中。
 
+## 运行组件与许可
+
+服务端通过 Agent Client Protocol SDK 和 Model Context Protocol SDK 连接本机适配器与宿主。管理面板和内联卡片使用 MCP Apps、React 与 Lucide。构建时将随包组件的版权和许可原文保留在 [runtime/server.mjs](runtime/server.mjs) 末尾的注释中。更新依赖时，请核对服务端和两个页面实际打包的组件，同步维护[构建脚本](build.mjs)中的清单。
+
 ## 开发检查
 
 在仓库根目录使用 Node.js 24 和仓库锁定的 pnpm，按根锁文件准备依赖后运行以下命令。
@@ -143,11 +168,15 @@ pnpm --filter @codexworkbench/luming-teams build
 pnpm --filter @codexworkbench/luming-teams test:e2e
 ```
 
-`build` 执行 Lint、前后端类型检查和默认测试，构建管理页和卡片两个单文件页面并打包到 `runtime/server.mjs`，再将插件运行文件复制到临时目录运行独立 stdio 冒烟验证。默认测试不调用付费模型。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
+`build` 执行 Lint、前后端类型检查和默认测试，构建管理页和卡片两个单文件页面并打包到 `runtime/server.mjs`。随后按[商城目录](../../.agents/plugins/marketplace.json)核对插件条目，将 `plugin.json`、`mcp.json`、`assets/`、`skills/` 和 `runtime/` 复制到临时目录，检查图标并独立启动 stdio 服务。默认测试不调用付费模型。根目录的 `pnpm check` 和 `pnpm test` 也覆盖此包。
+
+更新版本时同步修改 [插件清单](plugin.json)、[工作区包](package.json)和[服务与两张页面共用的版本号](src/contracts/version.ts)。执行 `pnpm build` 后用 `node tooling/check-marketplace-runtime.mjs` 核对已提交的运行包。检查暂存候选时使用 `--index`。
 
 修改 [DESIGN.md](DESIGN.md) 的主题值后执行 `pnpm --filter @codexworkbench/luming-teams design:sync`。Lint 执行 `check:design` 检查规范及生成物。
 
-先完成构建，再用 Playwright Chromium 运行 `test:e2e`。`test:card` 可单独验证卡片。报告、截图和 JSON 结果按运行目录保存在 `artifacts/luming-teams/v0.0.0/e2e/`，可用 `LUMING_E2E_RUN` 指定目录名。在 Windows 有桌面版 Codex 的环境中，可用 PowerShell 执行下列隔离宿主测试。脚本创建独立的用户目录、临时商城和项目，按流程注册插件，核对 Skill、Thread 入口、管理凭据、配置读写、职位、任务、卡片资源和项目隔离。使用 App Server 直接调用工具，不启动真实模型轮次，不会修改当前安装。
+先完成构建，再用 Playwright Chromium 运行 `pnpm test:teams-release`。`test:card` 可单独验证卡片。报告、截图和 JSON 结果按运行目录保存在 `artifacts/luming-teams/v<插件版本>/e2e/`，可用 `LUMING_E2E_RUN` 指定目录名。
+
+在 Windows 安装了桌面版 Codex 的环境中，可用 PowerShell 执行下列隔离宿主测试。脚本在独立用户目录按仓库的商城条目安装插件，从安装缓存回读版本、图标、Skill 和运行包，再核对 Thread 入口、管理凭据、配置读写、职位、任务、卡片资源和项目隔离。使用 App Server 直接调用工具，不启动真实模型轮次，不会修改当前安装。
 
 ```powershell
 pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).Source
