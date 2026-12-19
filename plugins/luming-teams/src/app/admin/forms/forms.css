@@ -140,18 +140,30 @@
 }
 
 .teams-admin-fields__model-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--teams-ui-space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: start;
+  column-gap: var(--teams-ui-space-2);
   min-height: var(--teams-ui-row);
   padding-block: var(--teams-ui-space-2);
   border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
 }
 
 .teams-admin-fields__model-name {
+  display: flex;
+  align-items: center;
+  min-height: var(--teams-ui-touch);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.teams-admin-fields__model-id {
+  grid-column: 1 / -1;
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: all;
 }
 
 .teams-admin-fields__model-list .teams-admin-fields__related {

@@ -1,8 +1,16 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
-import { Button, Dialog, StatusText } from '../ui/index.ts';
+import { Avatar, Button, Dialog, StatusText } from '../ui/index.ts';
+import { avatarNames } from './avatar-picker.tsx';
 import { providerOptions, type AdminController } from './controller.ts';
-import { differences, type Editor, type MemberModelConfiguration } from './editor.ts';
+import {
+  differences,
+  type ChangeRow,
+  type Editor,
+  type MemberModelConfiguration,
+} from './editor.ts';
 import { effortChoices, inheritEffortLabel, modelIdentity } from './forms/index.ts';
+import './conflict.css';
 
 type State = ReturnType<AdminController['getState']>;
 
@@ -128,15 +136,53 @@ function describeModel(state: State, configuration: MemberModelConfiguration) {
   return `提供方：${providerName}\n模型：${model}\n推理强度：${effortName}`;
 }
 
+function conflictValue(row: ChangeRow, editor: Editor, value: string) {
+  if (row.key !== 'avatar' || editor.kind !== 'member') {
+    return value;
+  }
+
+  const { avatar } = editor.draft;
+  return (
+    <span className="admin-conflict-avatar">
+      <Avatar avatar={avatar} />
+      {avatarNames[avatar]}
+    </span>
+  );
+}
+
+function conflictSummary(rows: ChangeRow[]) {
+  if (!rows.length) {
+    return '当前草稿与最新配置一致。';
+  }
+
+  const fields = rows.map((row) => row.label).join('、');
+  const local = rows
+    .filter((row) => row.localChange)
+    .map((row) => row.label)
+    .join('、');
+  const consequence = local
+    ? `采用最新配置会放弃你对${local}的修改。`
+    : '你的修改已包含在最新配置中。';
+
+  return `${rows.length} 项差异（${fields}）。${consequence}`;
+}
+
 function ConflictDialog({ state, controller }: { state: State; controller: AdminController }) {
   const editor = state.editor;
   const latest = state.conflict?.latest;
+  const comparing = state.dialog?.kind === 'conflict' && state.dialog.compare;
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (comparing) {
+      list.current?.focus();
+    }
+  }, [comparing]);
+
   if (!editor) {
     return null;
   }
 
   const label = editor.kind === 'member' ? '成员' : '提供方';
-  const comparing = state.dialog?.kind === 'conflict' && state.dialog.compare;
   if (!latest) {
     return (
       <Dialog
@@ -155,13 +201,13 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
     );
   }
 
-  let description = '另一个对话更新了此配置。你的更改仍保留，请在保存前核对。';
-  if (comparing) {
-    description =
-      editor.kind === 'member'
-        ? '保留我的修改时，若改动过提供方、模型或推理强度，将保留草稿中的整组配置。其他未修改的字段采用最新值。采用最新配置会放弃草稿。'
-        : '核对本地草稿与最新配置中的差异。';
-  }
+  const rows = comparing
+    ? differences(editor, latest, (configuration) => describeModel(state, configuration))
+    : [];
+  const description = comparing
+    ? conflictSummary(rows)
+    : '另一个对话更新了此配置。你的更改仍保留，请在保存前核对。';
+
   return (
     <Dialog
       open
@@ -191,50 +237,82 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
       }
     >
       {comparing && (
-        <div className="admin-conflict-list">
-          {differences(editor, latest, (configuration) => describeModel(state, configuration)).map(
-            (row) => (
-              <section key={row.label}>
-                <h3>{row.label}</h3>
-                <dl>
-                  <dt>当前草稿</dt>
-                  <dd>{row.local}</dd>
-                  <dt>最新配置</dt>
-                  <dd>{row.latest}</dd>
-                </dl>
-              </section>
-            ),
+        <div
+          ref={list}
+          role="region"
+          aria-label="配置差异"
+          tabIndex={0}
+          className="admin-conflict-list"
+        >
+          {rows.length > 0 ? (
+            <p>
+              {rows.some((row) => row.key === 'execution')
+                ? '「保留我的修改」将提供方、模型与推理强度视作一组。改过其中一项就保留整组草稿值，其他未改动的字段采用最新值。'
+                : '选择「保留我的修改」后，未改动的字段采用最新值。'}
+            </p>
+          ) : (
+            <p>两种选择的结果相同。</p>
           )}
+          {rows.map((row) => (
+            <section key={row.key}>
+              <h3>{row.label}</h3>
+              <dl>
+                <dt>当前草稿</dt>
+                <dd>{conflictValue(row, editor, row.local)}</dd>
+                <dt>最新配置</dt>
+                <dd>{conflictValue(row, latest, row.latest)}</dd>
+              </dl>
+            </section>
+          ))}
         </div>
       )}
     </Dialog>
   );
 }
 
+export function DiscardDialog({
+  editor,
+  controller,
+  onResume,
+}: {
+  editor: Editor;
+  controller: AdminController;
+  onResume: () => void;
+}) {
+  const resume = useRef(false);
+  const name = editor.base?.name || editor.draft.name.trim();
+  const subject = name ? '「' + name + '」' : '当前表单';
+  return (
+    <Dialog
+      open
+      title="未保存的更改"
+      description={subject + '仍有未保存的更改。'}
+      onRequestClose={() => controller.closeDialog()}
+      restoreFocus={() => {
+        if (resume.current) {
+          onResume();
+        }
+      }}
+      footer={
+        <>
+          <Button
+            label="继续编辑"
+            variant="primary"
+            autoFocus
+            onActivate={() => {
+              resume.current = true;
+              controller.closeDialog();
+            }}
+          />
+          <Button label="放弃更改" onActivate={() => controller.discard()} />
+        </>
+      }
+    />
+  );
+}
+
 export function AdminDialogs({ state, controller }: { state: State; controller: AdminController }) {
   const dialog = state.dialog;
-
-  if (dialog?.kind === 'discard') {
-    return (
-      <Dialog
-        open
-        title="未保存的更改"
-        description="当前表单仍有未保存的更改。"
-        onRequestClose={() => controller.closeDialog()}
-        footer={
-          <>
-            <Button
-              label="继续编辑"
-              variant="primary"
-              autoFocus
-              onActivate={() => controller.closeDialog()}
-            />
-            <Button label="放弃更改" onActivate={() => controller.discard()} />
-          </>
-        }
-      />
-    );
-  }
   if (dialog?.kind === 'delete') {
     return <DeletionDialog editor={dialog.editor} state={state} controller={controller} />;
   }

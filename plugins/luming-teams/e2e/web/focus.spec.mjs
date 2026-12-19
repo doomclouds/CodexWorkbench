@@ -18,6 +18,7 @@ function gatedDiscovery(admin) {
       ');\n',
   );
   writeFileSync(gate + '.initialize', '');
+  writeFileSync(gate + '.prompt', '');
   admin.configuration.provider.update(provider.id, provider.revision, {
     settings: { ...provider.settings, entryPath },
   });
@@ -185,14 +186,33 @@ test('成员模型已有值刷新与切换推理选项时保持键盘焦点', as
     await page.keyboard.press('ArrowUp');
     await expect(model).toHaveValue('model-small');
     await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    const save = frame.getByRole('button', { name: '保存更改' });
+    await expect.soft(save).toBeDisabled({ timeout: 500 });
     await capture(host, info, '已有模型切换时正在读取推理选项');
     await expect.soft(model).toBeFocused({ timeout: 500 });
     gate.release();
     await expect(effort).toBeEnabled();
     await expect(model).toBeFocused();
     await expect(effort).toHaveValue('choice:max');
-    await expect(frame.getByText('当前模型尚未确认支持原推理强度，请核对后选择。')).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(effort).toHaveAttribute('aria-invalid', 'true');
+    await expect(effort).toHaveAccessibleDescription(/重新选择/);
     await capture(host, info, '已有推理值待核对且模型仍聚焦');
+    expect(admin.configuration.members.get(member.id)).toEqual(member);
+    await effort.selectOption({ label: 'High' });
+    await expect(effort).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(frame.getByText('已保存更改', { exact: true })).toBeVisible();
+    const reopened = await admin.open(await admin.newPage(), { threadId: 'after-effort-choice' });
+    await expect(reopened.frame.getByRole('combobox', { name: '模型', exact: true })).toHaveValue(
+      'model-small',
+    );
+    await expect(reopened.frame.getByRole('combobox', { name: '推理强度' })).toHaveValue(
+      'choice:high',
+    );
+    await capture(reopened, info, '更正强度保存后重开');
+    await admin.delegate(member.id, admin.project, 'validate-effort', 'accept');
   } finally {
     gate.release();
     await admin.close(info);

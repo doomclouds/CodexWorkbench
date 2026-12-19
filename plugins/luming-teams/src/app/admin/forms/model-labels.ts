@@ -13,7 +13,7 @@ function labels(
   choices: readonly ProviderChoice[],
   format: 'compact' | 'full',
   reserved?: string,
-): SelectOption[] {
+): (SelectOption & { abbreviated?: boolean })[] {
   const suffixes = new Map<string, string>();
   for (const [name, group] of Map.groupBy(choices, choiceName)) {
     if (name !== reserved && group.length === 1) {
@@ -32,12 +32,13 @@ function labels(
     return {
       id: choice.value,
       label: suffix ? name + ' · ' + suffix : name || '默认',
+      ...(format === 'compact' && suffix && suffix !== choice.value && { abbreviated: true }),
     };
   });
 }
 
-export function modelChoices(options: readonly ProviderOption[], format: 'compact' | 'full') {
-  return labels(models(options), format);
+export function modelChoices(options: readonly ProviderOption[]) {
+  return labels(models(options), 'compact');
 }
 
 export const inheritEffortLabel = '沿用会话配置';

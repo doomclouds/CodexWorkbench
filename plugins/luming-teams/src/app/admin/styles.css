@@ -253,19 +253,13 @@ body {
   margin-bottom: var(--teams-ui-space-6);
 }
 
-.admin-pane-heading h2,
-.admin-task-title h2 {
+.admin-pane-heading h2 {
   margin: 0;
   min-width: 0;
-  flex: 1;
-  font-size: var(--teams-ui-text-page);
+  flex: 1 1 auto;
   font-weight: var(--teams-ui-text-page-weight);
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-
-.admin-pane-heading h2 {
-  flex-basis: auto;
   max-width: calc(100% - var(--teams-ui-profile) - var(--teams-ui-space-3));
   font-size: clamp(var(--teams-ui-text-section), 5cqi, var(--teams-ui-text-page));
   text-wrap: balance;
@@ -432,8 +426,7 @@ body {
 }
 
 .admin-projects h3,
-.admin-history h3,
-.admin-detail-section h3 {
+.admin-history h3 {
   font-size: var(--teams-ui-text-section);
   font-weight: var(--teams-ui-text-section-weight);
   margin: 0 0 var(--teams-ui-space-3);
@@ -536,8 +529,7 @@ button.admin-project-target:hover {
 }
 
 .admin-history-row > svg,
-.admin-history-row .teams-ui-status svg,
-.admin-task-title .teams-ui-status svg {
+.admin-history-row .teams-ui-status svg {
   width: var(--teams-ui-icon-size);
   height: var(--teams-ui-icon-size);
   flex: none;
@@ -559,14 +551,6 @@ button.admin-project-target:hover {
   text-align: center;
 }
 
-.admin-task-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--teams-ui-space-3);
-  margin-bottom: var(--teams-ui-space-6);
-}
-
 .admin-detail-metadata {
   margin: 0;
   display: grid;
@@ -575,51 +559,11 @@ button.admin-project-target:hover {
   overflow-wrap: anywhere;
 }
 
-.admin-detail-metadata dt,
-.admin-conflict-list dt {
+.admin-detail-metadata dt {
   color: var(--teams-ui-muted);
 }
 
-.admin-detail-metadata dd,
-.admin-conflict-list dd {
-  margin: 0;
-}
-
-.admin-detail-section {
-  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
-  padding-block: var(--teams-ui-space-4);
-  margin-top: var(--teams-ui-space-4);
-  overflow-wrap: anywhere;
-}
-
-.admin-detail-section p,
-.admin-detail-section ul,
-.admin-detail-section h4 {
-  margin-block: var(--teams-ui-space-2);
-}
-
-.admin-detail-section ul {
-  padding-inline-start: var(--teams-ui-space-6);
-}
-
-.admin-preformatted {
-  white-space: pre-wrap;
-}
-
-.admin-review-list {
-  list-style: none;
-  padding: 0 !important;
-}
-
-.admin-review-list li {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
-  gap: var(--teams-ui-space-2);
-  align-items: start;
-  padding-block: var(--teams-ui-space-2);
-}
-
-.admin-review-list li p {
+.admin-detail-metadata dd {
   margin: 0;
 }
 
@@ -664,29 +608,6 @@ button.admin-project-target:hover {
   flex-wrap: wrap;
   gap: var(--teams-ui-space-2);
   margin-top: var(--teams-ui-space-3);
-}
-
-.admin-conflict-list {
-  max-height: 45vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.admin-conflict-list section {
-  padding-block: var(--teams-ui-space-2);
-  border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
-}
-
-.admin-conflict-list h3 {
-  font-size: var(--teams-ui-text-lg);
-  margin: 0;
-}
-
-.admin-conflict-list dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
 }
 
 @media (min-width: 691px) and (max-width: 959px) {
@@ -766,13 +687,8 @@ button.admin-project-target:hover {
     padding: var(--teams-ui-space-4);
   }
 
-  .admin-pane-heading h2,
-  .admin-task-title h2 {
+  .admin-pane-heading h2 {
     font-size: var(--teams-ui-text-section);
-  }
-
-  .admin-task-title h2 {
-    min-width: 40%;
   }
 
   .admin-editor-footer {
@@ -786,10 +702,6 @@ button.admin-project-target:hover {
 
   .admin-history-row time {
     grid-row: 2;
-  }
-
-  .admin-task-title {
-    align-items: flex-start;
   }
 }
 

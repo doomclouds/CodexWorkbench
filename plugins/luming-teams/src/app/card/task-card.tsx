@@ -135,8 +135,10 @@ export function TaskCard({ state }: { state: CardState }) {
       </header>
       <div className="identity">
         <Avatar avatar={task.avatar} label={name} className="card-avatar" />
-        <span className="member">{name}</span>
-        {model && <span className="model">{model}</span>}
+        <div className="identity-text">
+          <span className="member">{name}</span>
+          {model && <span className="model">{model}</span>}
+        </div>
       </div>
       <Milestones task={task} />
       {state.connection === 'unavailable' && (

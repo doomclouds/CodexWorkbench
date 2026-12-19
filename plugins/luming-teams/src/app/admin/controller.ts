@@ -101,6 +101,28 @@ export function providerDiagnostic(state: PanelState, provider: ManagedProvider)
   return state.diagnostics.get(providerKey(provider));
 }
 
+export function needsEffortSelection(state: PanelState) {
+  const editor = state.editor;
+  if (editor?.kind !== 'member') {
+    return false;
+  }
+
+  const { modelId, providerId, reasoningEffort } = editor.draft;
+  const { initial } = editor;
+  const sameConfiguration =
+    initial.providerId === providerId &&
+    initial.modelId === modelId &&
+    initial.reasoningEffort === reasoningEffort;
+
+  if (reasoningEffort == null || (editor.base && sameConfiguration)) {
+    return false;
+  }
+
+  const options = providerOptions(state, providerId, modelId);
+  const effort = options.find((option) => option.id === 'reasoning_effort');
+  return !effort?.choices.some((choice) => choice.value === reasoningEffort);
+}
+
 export class AdminController {
   private readonly client: AdminClient;
   private state: PanelState = {
@@ -111,6 +133,7 @@ export class AdminController {
     diagnostics: new Map(),
   };
   private readonly listeners = new Set<() => void>();
+  private readonly optionReads = new Map<string, ReturnType<AdminClient['discoverOptions']>>();
   private key = 0;
   private catalogSequence = 0;
   private catalogRead?: Promise<void>;
@@ -367,6 +390,12 @@ export class AdminController {
     });
   }
 
+  focusEditor() {
+    if (!this.state.showPane && this.state.editor) {
+      this.update({ showPane: true });
+    }
+  }
+
   editIdentity() {
     const { editor, pending } = this.state;
     if (editor?.kind === 'member' && !pending) {
@@ -474,7 +503,7 @@ export class AdminController {
     if (!editor || !catalog || conflict) {
       return;
     }
-    if (!dirty(editor) || !validEditor(editor)) {
+    if (!dirty(editor) || !validEditor(editor) || needsEffortSelection(this.state)) {
       return;
     }
 
@@ -550,10 +579,26 @@ export class AdminController {
       throw new Error('请先保存提供方配置');
     }
 
-    const options = await this.client.discoverOptions(providerId, modelId);
     const key = providerKey(provider, modelId);
-    this.update({ options: updateMap(this.state.options, key, options) });
-    return options;
+    if (modelId && this.state.options.has(key)) {
+      const options = new Map(this.state.options);
+      options.delete(key);
+      this.update({ options });
+    }
+    const read = this.client.discoverOptions(providerId, modelId);
+    this.optionReads.set(key, read);
+    try {
+      const options = await read;
+      if (this.optionReads.get(key) === read) {
+        this.update({ options: updateMap(this.state.options, key, options) });
+      }
+
+      return options;
+    } finally {
+      if (this.optionReads.get(key) === read) {
+        this.optionReads.delete(key);
+      }
+    }
   }
 
   async testConnection(provider: ManagedProvider) {

@@ -5,6 +5,7 @@ import { statuses, type TaskStatus } from '../../contracts/task.ts';
 import { Button, Select, StatusText } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 import type { AdminController } from './controller.ts';
+import './history.css';
 
 const statusOptions = [
   { id: '', label: '全部状态' },
@@ -148,14 +149,20 @@ export function HistoryPanel({ state, controller }: { state: State; controller: 
   );
 }
 
-function EvidenceList({ items }: { items: readonly { kind: string; description: string }[] }) {
+function EvidenceList({
+  label,
+  items,
+}: {
+  label: string;
+  items: readonly { kind: string; description: string }[];
+}) {
   if (!items.length) {
     return null;
   }
 
   return (
-    <div className="admin-detail-subsection">
-      <h4>证据</h4>
+    <div>
+      <h4>{label}</h4>
       <ul>
         {items.map((item, index) => (
           <li key={index}>
@@ -177,7 +184,7 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
           {delivery.summary && <p>{delivery.summary}</p>}
           <p className="admin-preformatted">{delivery.content}</p>
           {!!delivery.artifacts.length && (
-            <div className="admin-detail-subsection">
+            <div>
               <h4>交付文件</h4>
               <ul>
                 {delivery.artifacts.map((file, index) => (
@@ -189,9 +196,9 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
               </ul>
             </div>
           )}
-          <EvidenceList items={delivery.evidence} />
+          <EvidenceList label="交付证据" items={delivery.evidence} />
           {!!delivery.limitations.length && (
-            <div className="admin-detail-subsection">
+            <div>
               <h4>限制</h4>
               <ul>
                 {delivery.limitations.map((item, index) => (
@@ -204,13 +211,11 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
       ) : (
         <StatusText>暂无交付</StatusText>
       )}
-      {detail.errorMessage && (
-        <p className="admin-error" role="status">
-          {detail.errorMessage}
-        </p>
-      )}
       {detail.partialOutput && !delivery && (
-        <p className="admin-preformatted">{detail.partialOutput}</p>
+        <div>
+          <h4>部分回复</h4>
+          <p className="admin-preformatted">{detail.partialOutput}</p>
+        </div>
       )}
     </section>
   );
@@ -218,88 +223,114 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
 
 function Review({ detail }: { detail: HistoryDetail }) {
   const review = detail.review;
+  const checks = new Map(review?.checks.map((check) => [check.criterionId, check]));
+
   return (
     <section className="admin-detail-section">
-      <h3>Astra 验收</h3>
+      <h3>验收条件与结论</h3>
       {!review && <StatusText>暂无验收结论</StatusText>}
-      {review && (
-        <>
-          <TaskStatusText status={review.decision === 'accept' ? 'accepted' : 'rejected'} />
-          <p className="admin-preformatted">{review.summary}</p>
-          <ul className="admin-review-list">
-            {review.checks.map((check) => (
-              <li key={check.criterionId}>
-                <StatusText tone={checkDisplay[check.result].tone}>
-                  {checkDisplay[check.result].label}
-                </StatusText>
-                <div>
-                  <strong>
-                    {detail.request.acceptanceCriteria.find(
-                      (criterion) => criterion.id === check.criterionId,
-                    )?.description ?? check.criterionId}
-                  </strong>
-                  <p>{check.reason}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <EvidenceList items={review.evidence} />
-          {review.feedback && <p className="admin-preformatted">{review.feedback}</p>}
-        </>
+      <ul className="admin-review-list">
+        {detail.request.acceptanceCriteria.map((criterion) => {
+          const check = checks.get(criterion.id);
+
+          return (
+            <li key={criterion.id}>
+              <div className="admin-criterion">
+                <strong>{criterion.description}</strong>
+                {check && (
+                  <StatusText tone={checkDisplay[check.result].tone}>
+                    {checkDisplay[check.result].label}
+                  </StatusText>
+                )}
+              </div>
+              {check && <p className="admin-preformatted">{check.reason}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {review && <EvidenceList label="验收证据" items={review.evidence} />}
+      {review?.feedback && (
+        <div>
+          <h4>返工建议</h4>
+          <p className="admin-preformatted">{review.feedback}</p>
+        </div>
       )}
     </section>
   );
 }
 
+function Execution({ detail }: { detail: HistoryDetail }) {
+  const { memberName, modelName, modelId, reasoningEffort, dispatchStartedAt, finishedAt } = detail;
+  const dispatched = dispatchStartedAt !== null;
+
+  return (
+    <>
+      {(memberName || modelName || modelId || reasoningEffort) && (
+        <dl className="admin-detail-metadata admin-execution">
+          {memberName && (
+            <div>
+              <dt>{dispatched ? '执行成员' : '指定成员'}</dt>
+              <dd>{memberName}</dd>
+            </div>
+          )}
+          {(modelName || modelId) && (
+            <div className="admin-execution-model">
+              <dt>{dispatched ? '执行模型' : '配置模型'}</dt>
+              <dd>
+                {modelName && modelName !== modelId && <span>{modelName}</span>}
+                {modelId && (
+                  <code
+                    tabIndex={0}
+                    onFocus={({ currentTarget }) =>
+                      currentTarget.ownerDocument.getSelection()?.selectAllChildren(currentTarget)
+                    }
+                  >
+                    {modelId}
+                  </code>
+                )}
+              </dd>
+            </div>
+          )}
+          {reasoningEffort && (
+            <div>
+              <dt>{dispatched ? '推理强度' : '配置推理强度'}</dt>
+              <dd>{reasoningEffort}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <div className="admin-task-times">
+        <span>创建 {dateLabel(detail.createdAt)}</span>
+        {dispatched && <span>开始 {dateLabel(dispatchStartedAt)}</span>}
+        {finishedAt !== null && <span>结束 {dateLabel(finishedAt)}</span>}
+      </div>
+    </>
+  );
+}
+
 function TaskDetail({ detail }: { detail: HistoryDetail }) {
-  const { request } = detail;
-  const model = detail.modelName || detail.modelId;
+  const { request, review } = detail;
 
   return (
     <article className="admin-task-detail">
-      <header className="admin-task-title">
-        <h2>{request.title}</h2>
-        <TaskStatusText status={detail.status} />
+      <header>
+        <div className="admin-task-title">
+          <h2>{request.title}</h2>
+          <TaskStatusText status={detail.status} />
+        </div>
+        {review && <p className="admin-preformatted">{review.summary}</p>}
+        {detail.errorMessage && (
+          <p className="admin-error" role="status">
+            {detail.errorMessage}
+          </p>
+        )}
       </header>
-      <dl className="admin-detail-metadata">
-        {detail.memberName && (
-          <>
-            <dt>执行成员</dt>
-            <dd>{detail.memberName}</dd>
-          </>
-        )}
-        {model && (
-          <>
-            <dt>{detail.dispatchStartedAt === null ? '配置模型' : '模型'}</dt>
-            <dd>{model}</dd>
-          </>
-        )}
-        {detail.reasoningEffort && (
-          <>
-            <dt>{detail.dispatchStartedAt === null ? '配置推理强度' : '推理强度'}</dt>
-            <dd>{detail.reasoningEffort}</dd>
-          </>
-        )}
-        <dt>创建时间</dt>
-        <dd>{dateLabel(detail.createdAt)}</dd>
-        {detail.finishedAt && (
-          <>
-            <dt>结束时间</dt>
-            <dd>{dateLabel(detail.finishedAt)}</dd>
-          </>
-        )}
-      </dl>
+      <Execution detail={detail} />
       <section className="admin-detail-section">
         <h3>任务目标</h3>
         <p className="admin-preformatted">{request.objective}</p>
         <h4>任务指令</h4>
         <p className="admin-preformatted">{request.instructions}</p>
-        <h4>验收条件</h4>
-        <ul>
-          {request.acceptanceCriteria.map((criterion) => (
-            <li key={criterion.id}>{criterion.description}</li>
-          ))}
-        </ul>
         {request.previousTaskId && (
           <p>
             {request.relation === 'retry' ? '重试任务' : '返工任务'} · {request.previousTaskId}

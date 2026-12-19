@@ -23,6 +23,7 @@ export interface MemberFormProps {
   onDiscover: (providerId: string, modelId?: string) => Promise<readonly ProviderOption[]>;
   disabled?: boolean;
   providerLocked?: boolean;
+  needsEffortSelection: boolean;
   editingIdentity?: boolean;
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
@@ -57,7 +58,11 @@ function ModelFields({
   options,
   onDiscover,
   disabled,
-}: Pick<MemberFormProps, 'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled'>) {
+  needsEffortSelection,
+}: Pick<
+  MemberFormProps,
+  'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled' | 'needsEffortSelection'
+>) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [refreshed, setRefreshed] = useState(false);
@@ -72,7 +77,7 @@ function ModelFields({
       active.current = false;
     };
   }, []);
-  const models = modelChoices(options, 'compact');
+  const models = modelChoices(options);
 
   useLayoutEffect(() => {
     if (error && (refreshButton.current?.isFocused() || modelControl.current?.isFocused())) {
@@ -99,7 +104,10 @@ function ModelFields({
     ? effortChoices(options).map(({ id, label }) => ({ id: explicitId(id), label }))
     : [];
 
-  const missingEffort = effort != null && !efforts.some((item) => item.id === explicitId(effort));
+  const missingEffort =
+    !needsEffortSelection &&
+    effort != null &&
+    !efforts.some((item) => item.id === explicitId(effort));
 
   async function refresh(modelId?: string, refreshModels = false) {
     setPending(true);
@@ -111,7 +119,7 @@ function ModelFields({
           return;
         }
 
-        const discoveredModels = modelChoices(discovered, 'compact');
+        const discoveredModels = modelChoices(discovered);
         setRefreshed(true);
         if (!modelId) {
           focusModel.current = discoveredModels.length > 0;
@@ -177,6 +185,11 @@ function ModelFields({
             ? '当前模型尚未确认支持原推理强度，请核对后选择。'
             : undefined
         }
+        error={
+          needsEffortSelection && !pending
+            ? '原强度尚未确认可用。请重新选择推理强度，或选择「沿用会话配置」。'
+            : undefined
+        }
         value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
         unlistedLabel={effort || '默认'}
         options={[{ id: inheritId, label: inheritEffortLabel }, ...efforts]}
@@ -200,6 +213,7 @@ export function MemberForm({
   onDiscover,
   disabled,
   providerLocked,
+  needsEffortSelection,
   editingIdentity,
   nameRef,
   nameError,
@@ -276,6 +290,7 @@ export function MemberForm({
         onChange={onChange}
         options={options}
         onDiscover={onDiscover}
+        needsEffortSelection={needsEffortSelection}
         disabled={disabled}
       />
     </div>

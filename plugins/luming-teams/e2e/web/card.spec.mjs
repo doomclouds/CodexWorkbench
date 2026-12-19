@@ -41,7 +41,7 @@ const stateExamples = [
     label: '待验收',
     dispatched: true,
     phase: 'awaiting_review',
-    progressMessage: '成员已交付，等待主代理验收',
+    progressMessage: '等待主代理验收',
     steps: ['done', 'done', 'awaiting'],
   },
   {
@@ -381,6 +381,117 @@ test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同�
   expect(await page.evaluate(() => window.teamsCardTest.calls().length)).toBe(4);
 });
 
+test('270 px 待验收卡片折叠失联时保留进度，恢复后可展开验收结论', async ({ page }, info) => {
+  const submitted = stateExamples.find((example) => example.status === 'submitted');
+  const frame = await openCard(page, 270, { ...initialTask, ...submitted });
+  const details = frame.locator('details');
+  const warning = frame.getByText('连接暂不可用，显示上次确认的状态');
+  await page.evaluate(() => window.teamsCardTest.theme('dark'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await expectProgressRequest(page, 1, initialTask.revision);
+  await page.evaluate(() => window.teamsCardTest.respond({ isError: true, content: [] }));
+  await expect(warning).toBeVisible();
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(frame.locator('.status')).toHaveText('待验收');
+  await expect(frame.locator('.milestones li')).toHaveText(['委派', '交付', '验收']);
+  await captureCard(frame, info, '暗色-待验收-折叠失联');
+  const progress = frame.locator('.progress');
+  await expect(progress).toHaveText('等待主代理验收');
+  expect(
+    await progress.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return (
+        range.getBoundingClientRect().height <= parseFloat(getComputedStyle(element).lineHeight)
+      );
+    }),
+  ).toBe(true);
+
+  await expectProgressRequest(page, 2, initialTask.revision);
+  const accepted = stateExamples.find((example) => example.status === 'accepted');
+  await respond(page, { ...initialTask, ...accepted, revision: initialTask.revision + 1 });
+  await expect(frame.locator('.status')).toHaveText('验收通过');
+  await expect(warning).toHaveCount(0);
+  await expect(progress).toHaveText('2 / 2 项通过');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(frame.locator('button, input, textarea, select')).toHaveCount(0);
+  await frame.locator('summary').press('Enter');
+  await expect(details.getByText(accepted.review.summary)).toBeVisible();
+  await captureCard(frame, info, '暗色-连接恢复-展开验收结论');
+});
+
+test('待验收进度保留完整业务反馈', async ({ page }) => {
+  const submitted = stateExamples.find((example) => example.status === 'submitted');
+  const message = submitted.progressMessage + '，请核对两个项目的隔离结果';
+  const frame = await openCard(page, 270, {
+    ...initialTask,
+    ...submitted,
+    progressMessage: message,
+  });
+  await expect(frame.locator('.status')).toHaveText('待验收');
+  await expect(frame.locator('.progress')).toHaveText(message);
+});
+
+test('长职位跨越 360 px 时头像紧邻首行，换行模型与职位对齐', async ({ page }, info) => {
+  const task = {
+    ...initialTask,
+    ...stateExamples.find((example) => example.status === 'rejected'),
+    title: '检查重复委派时的任务身份与项目级权限隔离',
+    memberName: '跨平台桌面应用无障碍及视觉一致性复核工程师',
+  };
+  const frame = await openCard(page, 359, task);
+  await expect(frame.locator('.member')).toHaveText(task.memberName);
+  await expect(frame.locator('.model')).toHaveText(task.modelName);
+  for (const width of [359, 360, 361, 367, 368, 270, 520]) {
+    await page.locator('iframe').evaluate((frame, width) => {
+      frame.width = String(width);
+    }, width);
+    await expect.poll(() => frame.locator('html').evaluate((root) => root.clientWidth)).toBe(width);
+    const avatar = await frame.locator('.card-avatar').boundingBox();
+    const member = await frame.locator('.member').boundingBox();
+    const model = await frame.locator('.model').boundingBox();
+    const check = expect.configure({ soft: true, message: width + ' px' });
+    check(avatar.width).toBe(32);
+    check(member.x).toBeGreaterThan(avatar.x + avatar.width);
+    check(member.y).toBeLessThan(avatar.y + avatar.height);
+    const lineWidths = await frame.locator('.member').evaluate((node) => {
+      const range = node.ownerDocument.createRange();
+      range.selectNodeContents(node);
+      return Array.from(range.getClientRects(), (rect) => rect.width);
+    });
+
+    if (lineWidths.length > 1) {
+      check(Math.min(...lineWidths)).toBeGreaterThan(Math.max(...lineWidths) / 2);
+    }
+    if (width === 520) {
+      check(model.x).toBeGreaterThan(member.x + member.width);
+    } else {
+      check(model.x).toBe(member.x);
+      check(model.y).toBeGreaterThanOrEqual(member.y + member.height);
+      check(
+        await frame
+          .locator('.model')
+          .evaluate((node) => getComputedStyle(node).borderInlineStartWidth),
+      ).toBe('0px');
+    }
+    check(
+      await frame.locator('html').evaluate((root) => root.scrollWidth <= root.clientWidth),
+    ).toBe(true);
+    check(
+      await frame
+        .locator('.member, .model')
+        .evaluateAll((nodes) =>
+          nodes.every(
+            (node) =>
+              node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight,
+          ),
+        ),
+    ).toBe(true);
+    await captureCard(frame, info, '长职位-' + width);
+  }
+});
+
 test('卡片不会接受另一个任务的状态并展示中断后的核对提示', async ({ page }, info) => {
   const frame = await openCard(page, 300);
   await expectProgressRequest(page, 1, 5);
@@ -521,6 +632,14 @@ for (const example of stateExamples) {
     await expectMilestoneHierarchy(frame, example, 'light');
     if (!example.dispatched) {
       await expect(frame.locator('.model')).toHaveCount(0);
+    }
+    if (!example.review) {
+      await expect(frame.locator('.progress')).toHaveText(example.progressMessage);
+    }
+    if (example.errorMessage) {
+      await frame.locator('summary').press('Enter');
+      await expect(frame.locator('.detail-content').getByText(example.errorMessage)).toBeVisible();
+      await frame.locator('summary').press('Enter');
     }
     if (example.review) {
       const count = frame

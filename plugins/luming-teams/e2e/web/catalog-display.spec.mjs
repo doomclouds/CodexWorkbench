@@ -198,11 +198,27 @@ test('同名模型在选项、提供方和窄目录内均可辨认，长原始 I
   await expect.poll(() => admin.configuration.members.get(second.id).modelId).toBe(ids[0]);
   const afterSelection = diagnostics(host).length;
   await button(frame, '查看提供方').click();
-  for (const id of ids) {
-    const option = frame.getByText('同名模型 · ' + id, { exact: true });
-    await option.scrollIntoViewIfNeeded();
-    await expect(option).toBeInViewport({ ratio: 1 });
+  const rows = frame.locator('.teams-admin-fields__model-row');
+  await rows.first().scrollIntoViewIfNeeded();
+  await expect(rows.locator('.teams-admin-fields__model-name')).toHaveText(labels);
+  for (const [index, id] of ids.entries()) {
+    const row = rows.nth(index);
+    const label = row.getByText(labels[index], { exact: true });
+    const fullId = row.getByText(id, { exact: true });
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
+    const titleBox = await label.boundingBox();
+    expect((await fullId.boundingBox()).y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+    await fullId.click();
+    expect(await fullId.evaluate(() => window.getSelection().toString())).toBe(id);
   }
+  const title = await rows.first().getByText(labels[0], { exact: true }).boundingBox();
+  for (const member of [first, second]) {
+    const avatar = await button(rows.first(), member.name).boundingBox();
+    expect(avatar.y).toBeLessThan(title.y + title.height);
+    expect(avatar.y + avatar.height).toBeGreaterThan(title.y);
+  }
+  await expect(rows.last().getByRole('button')).toHaveCount(0);
   expect(diagnostics(host)).toHaveLength(afterSelection);
   await assertFits(host);
   await capture(host, info, '320px-提供方模型区别');

@@ -2,8 +2,13 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'r
 import { ArrowLeft, Network, Pencil, UsersRound } from 'lucide-react';
 import { Button, Checkbox, StatusText, Tabs, type TextControlHandle } from '../ui/index.ts';
 import { AvatarPicker } from './avatar-picker.tsx';
-import { type AdminController, providerDiagnostic, providerOptions } from './controller.ts';
-import { AdminDialogs } from './dialogs.tsx';
+import {
+  type AdminController,
+  needsEffortSelection,
+  providerDiagnostic,
+  providerOptions,
+} from './controller.ts';
+import { AdminDialogs, DiscardDialog } from './dialogs.tsx';
 import { Directory, EditorMenu, Projects, ProviderIcon } from './directory.tsx';
 import {
   dirty,
@@ -49,6 +54,7 @@ function MemberFields({
         onChange={(draft) => controller.changeMember(draft)}
         providers={state.catalog?.providers ?? []}
         options={providerOptions(state, editor.draft.providerId, editor.draft.modelId)}
+        needsEffortSelection={needsEffortSelection(state)}
         onDiscover={(providerId, modelId) => controller.discover(providerId, modelId)}
         nameRef={nameRef}
         nameError={nameError}
@@ -233,6 +239,8 @@ function PanelError({ state, nameRef, nameError }: NameFieldProps & { state: Sta
 
 function EditorPanel({ state, controller }: PanelProps) {
   const editor = state.editor;
+  const panel = useRef<HTMLElement>(null);
+  const lastEdit = useRef<HTMLElement>(null);
   const headingTarget = useRef<HTMLHeadingElement>(null);
   const nameRef = useRef<TextControlHandle>(null);
   const saveFeedback = useRef<HTMLDivElement>(null);
@@ -246,10 +254,9 @@ function EditorPanel({ state, controller }: PanelProps) {
   }, [focusName, editor?.key]);
   useLayoutEffect(() => {
     const enteringPane = state.showPane && !previousPane.current;
-    const feedbackFocused =
-      saveFeedback.current?.ownerDocument.activeElement === saveFeedback.current;
+    const pane = panel.current;
 
-    if (enteringPane && !focusName && !feedbackFocused) {
+    if (enteringPane && !focusName && !pane?.contains(pane.ownerDocument.activeElement)) {
       headingTarget.current?.focus();
     }
     previousPane.current = state.showPane;
@@ -260,11 +267,25 @@ function EditorPanel({ state, controller }: PanelProps) {
   }
 
   const changed = dirty(editor);
-  const disabled = state.pending || !changed || !validEditor(editor) || Boolean(state.conflict);
+  const disabled =
+    state.pending ||
+    !changed ||
+    !validEditor(editor) ||
+    Boolean(state.conflict) ||
+    needsEffortSelection(state);
   const nameField = { nameRef, nameError: duplicateNameError(state) };
 
   return (
-    <section className="admin-editor">
+    <section
+      ref={panel}
+      className="admin-editor"
+      onFocusCapture={() => controller.focusEditor()}
+      onChangeCapture={({ target }) => {
+        if (target instanceof HTMLElement) {
+          lastEdit.current = target;
+        }
+      }}
+    >
       <div className="admin-pane-scroll" hidden={Boolean(state.history)}>
         <Button
           label="返回目录"
@@ -302,7 +323,10 @@ function EditorPanel({ state, controller }: PanelProps) {
         <Button
           label="取消"
           disabled={state.pending || (!changed && !focusName)}
-          onActivate={() => controller.cancelEditor()}
+          onActivate={() => {
+            controller.cancelEditor();
+            headingTarget.current?.focus();
+          }}
         />
         <Button
           label="保存更改"
@@ -318,6 +342,20 @@ function EditorPanel({ state, controller }: PanelProps) {
         />
       </footer>
       {state.history && <HistoryPanel state={state} controller={controller} />}
+      {state.dialog?.kind === 'discard' && (
+        <DiscardDialog
+          editor={editor}
+          controller={controller}
+          onResume={() => {
+            const field = lastEdit.current;
+            if (field?.isConnected && !field.matches(':disabled')) {
+              field.focus();
+            } else {
+              headingTarget.current?.focus();
+            }
+          }}
+        />
+      )}
     </section>
   );
 }

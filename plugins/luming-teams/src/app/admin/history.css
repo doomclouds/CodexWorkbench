@@ -1,0 +1,126 @@
+.admin-task-detail {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.admin-task-detail :is(h2, h3, h4, p, ul) {
+  margin: 0;
+}
+
+.admin-task-title,
+.admin-criterion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+}
+
+.admin-task-title h2 {
+  flex: 1 1 12em;
+  font-size: clamp(var(--teams-ui-text-section), 5cqi, var(--teams-ui-text-page));
+  font-weight: var(--teams-ui-text-page-weight);
+  line-height: 1.25;
+}
+
+.admin-task-title .teams-ui-status {
+  font-size: var(--teams-ui-text-lg);
+  font-weight: 600;
+}
+
+.admin-task-title svg {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+}
+
+.admin-task-detail header p {
+  margin-top: var(--teams-ui-space-2);
+  font-size: var(--teams-ui-text-md);
+}
+
+.admin-task-detail .admin-execution {
+  display: flex;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-6);
+  margin-top: var(--teams-ui-space-4);
+}
+
+.admin-execution > div {
+  flex: 1;
+}
+
+.admin-execution > .admin-execution-model {
+  flex: 2;
+}
+
+.admin-execution dt,
+.admin-task-times,
+.admin-execution span + code {
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.admin-execution dd {
+  font-weight: 500;
+}
+
+.admin-execution code {
+  display: block;
+  width: fit-content;
+  font: inherit;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+.admin-task-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-4);
+  margin-top: var(--teams-ui-space-3);
+}
+
+.admin-detail-section {
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  margin-top: var(--teams-ui-space-6);
+  padding-top: var(--teams-ui-space-4);
+  display: grid;
+  gap: var(--teams-ui-space-2);
+}
+
+.admin-detail-section h3 {
+  font-size: var(--teams-ui-text-section);
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.admin-detail-section h4 {
+  margin-top: var(--teams-ui-space-1);
+}
+
+.admin-detail-section ul {
+  padding-inline-start: var(--teams-ui-space-6);
+}
+
+.admin-preformatted {
+  white-space: pre-wrap;
+}
+
+.admin-detail-section .admin-review-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--teams-ui-space-3);
+}
+
+.admin-criterion .teams-ui-status {
+  font-weight: 600;
+}
+
+@container (max-width: 540px) {
+  .admin-task-detail .admin-execution {
+    flex-direction: column;
+  }
+
+  .admin-execution > div {
+    display: grid;
+    grid-template-columns: 6em minmax(0, 1fr);
+    gap: var(--teams-ui-space-2);
+  }
+}

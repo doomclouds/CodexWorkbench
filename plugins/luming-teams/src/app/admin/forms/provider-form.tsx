@@ -223,7 +223,7 @@ function AvailableModels({
       )}
       {models?.length ? (
         <div className="teams-admin-fields__model-list">
-          {modelChoices(options, 'full').map((model) => (
+          {modelChoices(options).map((model) => (
             <div className="teams-admin-fields__model-row" key={model.id}>
               <span className="teams-admin-fields__model-name" title={model.id}>
                 {model.label}
@@ -232,6 +232,9 @@ function AvailableModels({
                 members={members.filter((member) => member.modelId === model.id)}
                 onOpenMember={onOpenMember}
               />
+              {model.abbreviated && (
+                <span className="teams-admin-fields__model-id">{model.id}</span>
+              )}
             </div>
           ))}
         </div>

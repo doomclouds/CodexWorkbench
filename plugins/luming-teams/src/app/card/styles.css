@@ -102,25 +102,27 @@ body {
 }
 
 .identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: var(--teams-ui-avatar) minmax(0, 1fr);
+  align-items: start;
   gap: var(--teams-ui-space-2);
   margin-top: var(--teams-ui-space-3);
 }
 
-.card-avatar {
-  flex-shrink: 0;
+.identity-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  align-items: baseline;
+  column-gap: var(--teams-ui-space-3);
 }
 
 .member {
   font-weight: var(--teams-ui-text-section-weight);
+  text-wrap: balance;
 }
 
 .model {
-  min-width: 0;
-  border-inline-start: var(--teams-ui-hairline) solid var(--card-border);
-  padding-inline-start: var(--teams-ui-space-3);
   color: var(--card-muted);
   font-size: var(--teams-ui-text-sm);
 }

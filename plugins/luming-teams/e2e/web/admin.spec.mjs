@@ -838,7 +838,6 @@ test('保留焦点和编辑草稿，同步宿主主题并适应窄窗和短窗',
   await expect(frame.getByRole('dialog')).toBeVisible();
   await button(frame.getByRole('dialog'), '继续编辑').click();
   await expect(field(frame, '职责简介')).toHaveValue('保留未保存的输入');
-  await field(frame, '职责简介').focus();
   await expect(field(frame, '职责简介')).toBeFocused();
   await page.evaluate(() => window.teamsHost.theme('dark'));
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');

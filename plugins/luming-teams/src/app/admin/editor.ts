@@ -192,9 +192,11 @@ const labels: Record<string, string> = {
 };
 
 export interface ChangeRow {
+  key: string;
   label: string;
   local: string;
   latest: string;
+  localChange: boolean;
 }
 
 function readable(value: unknown): string {
@@ -214,26 +216,37 @@ export function differences(
   describeModel: (configuration: MemberModelConfiguration) => string,
 ): ChangeRow[] {
   const rows: ChangeRow[] = [];
+  const kept = rebaseEditor(editor, latest);
   const localModel = editor.kind === 'member' ? memberModelConfiguration(editor.draft) : undefined;
-  if (localModel && latest.kind === 'member') {
+  if (localModel && latest.kind === 'member' && kept.kind === 'member') {
     const latestModel = memberModelConfiguration(latest.draft);
     if (!equalValue(localModel, latestModel)) {
       rows.push({
-        label: '提供方、模型与推理强度',
+        key: 'execution',
+        label: '执行配置',
         local: describeModel(localModel),
         latest: describeModel(latestModel),
+        localChange: !equalValue(memberModelConfiguration(kept.draft), latestModel),
       });
     }
   }
 
+  const latestFields: Record<string, unknown> = latest.draft;
+  const retainedFields: Record<string, unknown> = kept.draft;
   for (const [key, value] of Object.entries(editor.draft)) {
     if (localModel && key in localModel) {
       continue;
     }
 
-    const current = Object.entries(latest.draft).find(([field]) => field === key)?.[1];
+    const current = latestFields[key];
     if (!equalValue(value, current)) {
-      rows.push({ label: labels[key] ?? key, local: readable(value), latest: readable(current) });
+      rows.push({
+        key,
+        label: labels[key] ?? key,
+        local: readable(value),
+        latest: readable(current),
+        localChange: !equalValue(retainedFields[key], current),
+      });
     }
   }
 

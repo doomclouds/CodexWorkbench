@@ -146,6 +146,7 @@ test('delegates once, enforces the delivery revision and independently records A
   );
   const submitted = await waitFor(connection, task.taskId, metadata, settled);
   assert.equal(submitted.status, 'submitted');
+  assert.equal(submitted.progressMessage, '等待主代理验收');
   assert.equal(submitted.nextAction, 'review');
   assert.match(submitted.delivery.content, /fixture unique verification marker/u);
   assert.deepEqual(submitted.acceptanceCriteria, input.acceptanceCriteria);

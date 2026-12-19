@@ -21,6 +21,126 @@ function catalog(members) {
   return { members, providers: [], projectName: '项目甲' };
 }
 
+function effortEditor() {
+  const original = { ...member('甲'), modelId: 'model-large', reasoningEffort: 'max' };
+  const providers = [{ id: original.providerId, revision: 1 }];
+  const saved = [];
+  const discovery = [];
+  const controller = new AdminController({
+    catalog: async () => ({ ...catalog([original]), providers }),
+    discoverOptions: async () => discovery.shift(),
+    saveMember: async (draft) => {
+      saved.push(draft);
+      return { ...original, ...draft, revision: 2 };
+    },
+  });
+  const change = (draft) =>
+    controller.changeMember({ ...controller.getState().editor.draft, ...draft });
+  function discover(modelId, ...values) {
+    discovery.push([
+      { id: 'reasoning_effort', choices: values.map((value) => ({ value, name: value })) },
+    ]);
+
+    return controller.discover(original.providerId, modelId);
+  }
+
+  return { controller, change, discover, saved, discovery, original };
+}
+
+test('a switched model cannot inherit an unsupported explicit effort from another model', async () => {
+  const { controller, change, discover, saved } = effortEditor();
+  await controller.refresh();
+  await discover('model-large', 'max');
+  change({ modelId: 'model-small' });
+  await discover('model-small', 'high');
+  await controller.save();
+  assert.equal(saved.length, 0);
+  assert.equal(controller.getState().editor.draft.reasoningEffort, 'max');
+  change({ reasoningEffort: null });
+  await controller.save();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].reasoningEffort, null);
+});
+
+test('checking effort blocks stale choices during refresh and after a failed lookup until retry', async () => {
+  const { controller, change, discover, saved, discovery, original } = effortEditor();
+  await controller.refresh();
+  await discover('model-small', 'max');
+  change({ modelId: 'model-small' });
+  const reply = Promise.withResolvers();
+  discovery.push(reply.promise);
+  const pending = controller.discover(original.providerId, 'model-small');
+  await controller.save();
+  assert.equal(saved.length, 0);
+  reply.reject(new Error('offline'));
+  await assert.rejects(pending, /offline/u);
+  await controller.save();
+  assert.equal(saved.length, 0);
+  await discover('model-small', 'max', 'high');
+  await controller.save();
+  assert.equal(saved[0].reasoningEffort, 'max');
+});
+
+test('saving unrelated edits does not require discovery or replace an existing effort', async () => {
+  const { controller, change, discover, saved } = effortEditor();
+  await controller.refresh();
+  await discover('model-large', 'high');
+  change({ instructions: '只改职责' });
+  await controller.save();
+  assert.equal(saved[0].instructions, '只改职责');
+  assert.equal(saved[0].reasoningEffort, 'max');
+});
+
+test('a copied configuration must not save an unlisted effort as if it were already saved', async () => {
+  const { controller, change, discover, saved } = effortEditor();
+  await controller.refresh();
+  await discover('model-large', 'high');
+  controller.copy();
+  change({ name: '新的甲' });
+  await controller.save();
+  assert.equal(saved.length, 0);
+  change({ reasoningEffort: 'high' });
+  await controller.save();
+  assert.equal(saved[0].reasoningEffort, 'high');
+});
+
+test('an older model lookup cannot undo a newer exclusion or failed lookup', async () => {
+  for (const failed of [false, true]) {
+    const { controller, change, discover, saved, discovery, original } = effortEditor();
+    await controller.refresh();
+    const old = Promise.withResolvers();
+    discovery.push(old.promise);
+    const pending = controller.discover(original.providerId, 'model-small');
+    change({ modelId: 'model-small' });
+    if (failed) {
+      discovery.push(Promise.reject(new Error('offline')));
+      await assert.rejects(controller.discover(original.providerId, 'model-small'), /offline/u);
+    } else {
+      await discover('model-small', 'high');
+    }
+    old.resolve([{ id: 'reasoning_effort', choices: [{ value: 'max', name: 'Max' }] }]);
+    await pending;
+    await controller.save();
+    assert.equal(saved.length, 0);
+    await discover('model-small', 'high');
+    change({ reasoningEffort: 'high' });
+    await controller.save();
+    assert.equal(saved[0].reasoningEffort, 'high');
+  }
+});
+
+test('an explicit empty provider choice is not the same as inheriting effort', async () => {
+  const { controller, change, discover, saved } = effortEditor();
+  await controller.refresh();
+  change({ modelId: 'model-small', reasoningEffort: '' });
+  await discover('model-small', 'high');
+  await controller.save();
+  assert.equal(saved.length, 0);
+  await discover('model-small', '', 'high');
+  await controller.save();
+  assert.equal(saved[0].reasoningEffort, '');
+});
+
 test('a row action keeps its explicit target when another editor has unsaved changes', async () => {
   const first = member('甲');
   const second = member('乙', 1);

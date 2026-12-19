@@ -1,0 +1,64 @@
+.teams-ui-dialog:has(.admin-conflict-list) {
+  width: calc(var(--teams-ui-sidebar) * 2);
+  max-height: none;
+}
+
+.teams-ui-dialog__body:has(> .admin-conflict-list) {
+  max-height: calc(100dvh - var(--teams-ui-space-8));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-conflict-list {
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border-radius: var(--teams-ui-radius-control);
+}
+
+.admin-conflict-list p {
+  margin: 0;
+  color: var(--teams-ui-muted);
+}
+
+.admin-conflict-list section {
+  padding-block: var(--teams-ui-space-2);
+}
+
+.admin-conflict-list section + section {
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.admin-conflict-list h3 {
+  font-size: var(--teams-ui-text-lg);
+  margin: 0;
+}
+
+.admin-conflict-list dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: var(--teams-ui-space-2) 0 0;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+}
+
+.admin-conflict-list dt {
+  color: var(--teams-ui-muted);
+}
+
+.admin-conflict-list dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.admin-conflict-avatar {
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+}
+
+@media (max-height: 420px), (max-width: 390px) {
+  .teams-ui-dialog__body:has(> .admin-conflict-list) {
+    padding: var(--teams-ui-space-3);
+    gap: var(--teams-ui-space-2);
+  }
+}

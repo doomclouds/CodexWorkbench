@@ -4,7 +4,7 @@ import { Avatar, Button, Dialog, type FocusHandle } from '../ui/index.ts';
 
 type MemberAvatar = MemberDraft['avatar'];
 
-const labels: Record<MemberAvatar, string> = {
+export const avatarNames: Record<MemberAvatar, string> = {
   whale: '蓝鲸',
   chick: '黄鸡',
   owl: '猫头鹰',
@@ -50,7 +50,7 @@ export function AvatarPicker({ value, disabled, onChange }: AvatarPickerProps) {
               <Button
                 key={avatar}
                 ref={value === avatar ? selected : undefined}
-                label={labels[avatar]}
+                label={avatarNames[avatar]}
                 icon={<Avatar avatar={avatar} />}
                 variant="ghost"
                 iconOnly
