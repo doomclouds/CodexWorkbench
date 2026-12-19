@@ -56,6 +56,7 @@ codex plugin add luming-skills@codex-workbench
 - 「`$luming-ui-review` 只看保存弹窗」限定审查对象，仍做四轮。
 - 「`$luming-ui-review` 只审第三轮，看看这张截图为什么显得挤」只做视觉设计审查。
 - 「`$luming-ui-review` 只看审美，为什么这两页像通用模板？」会指出值得保留的产品特征，比较局部精修与重新构图的效果和代价，说明什么证据会改变推荐。
+- 「`$luming-ui-review` 我想删掉这个标签，能更干净吗？」会先核对目标，再找最依赖标签的状态，比较删减前后还能否分清对象和下一步操作。
 - 「`$luming-ui-review` 只看交互设计，检查保存失败后怎样继续」只做第二轮。
 
 开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
