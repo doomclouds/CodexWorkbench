@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timelineEventSchema } from './card.ts';
 import {
   memberRecordSchema,
   memberSchema,
@@ -58,6 +59,7 @@ export const historySchema = z.strictObject({
 });
 export const historyDetailSchema = summary.extend({
   request: taskRequestSchema,
+  events: z.array(timelineEventSchema),
   memberName: id.optional(),
   modelId: id.optional(),
   modelName: id.optional(),

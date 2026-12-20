@@ -130,7 +130,7 @@ function updateOptions(target, configOptions) {
   });
 }
 
-function toolCall(target) {
+function toolCall(target, call = {}) {
   send({
     method: 'session/update',
     params: {
@@ -140,9 +140,69 @@ function toolCall(target) {
         toolCallId: 'synthetic-read',
         title: 'Fixture internal tool contents',
         kind: 'read',
+        ...call,
       },
     },
   });
+}
+
+function toolResult(target, toolCallId, status) {
+  send({
+    method: 'session/update',
+    params: {
+      sessionId: target,
+      update: {
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        status,
+        content: [{ type: 'content', content: { type: 'text', text: 'SECRET tool output' } }],
+      },
+    },
+  });
+}
+
+function finishActivityPrompt(id) {
+  chunk(sessionId, 'SECRET thought chunk', 'agent_thought_chunk');
+  chunk(sessionId, 'another SECRET thought fragment', 'agent_thought_chunk');
+  toolCall('unrelated-session', { toolCallId: 'foreign', title: 'edit' });
+  const first = {
+    toolCallId: 'SECRET first id',
+    title: 'read',
+    kind: 'other',
+    status: 'in_progress',
+    rawInput: { file_path: 'C:\\SECRET directory\\参考.ts', query: 'SECRET extra argument' },
+  };
+  toolCall(sessionId, first);
+  toolCall(sessionId, {
+    toolCallId: 'SECRET second id',
+    title: 'pwsh',
+    kind: 'other',
+    status: 'in_progress',
+    rawInput: { command: 'SECRET command', file_path: 'unexpected.txt' },
+  });
+  toolCall(sessionId, first);
+  toolResult(sessionId, 'SECRET second id', 'completed');
+  toolResult(sessionId, 'SECRET second id', 'completed');
+  toolResult(sessionId, 'unknown', 'failed');
+  toolResult(sessionId, 'SECRET first id', 'failed');
+  toolCall(sessionId, {
+    toolCallId: 'SECRET third id',
+    title: 'SECRET unsupported title',
+    kind: 'other',
+    rawInput: { file_path: 'do-not-show.txt' },
+  });
+  toolResult(sessionId, 'SECRET third id', 'completed');
+  toolCall(sessionId, {
+    toolCallId: 'SECRET fourth id',
+    title: 'read',
+    kind: 'other',
+    rawInput: { file_path: 'https://example.com/SECRET.txt?key=SECRET' },
+  });
+  toolResult(sessionId, 'SECRET fourth id', 'failed');
+  chunk(sessionId, 'SECRET thought after tools', 'agent_thought_chunk');
+  chunk(sessionId, 'fixture delivery ');
+  chunk(sessionId, 'after activities');
+  result(id, { stopReason: 'end_turn' });
 }
 
 function initialize(id, params) {
@@ -256,9 +316,10 @@ function finishPrompt(id, params) {
 
 function handleTaskPrompt(id, params) {
   const text = promptText(params);
-  const marker = /\[\[(cancel-me|cancel-timeout|race|exit|tool|limited|empty|refuse)\]\]/u.exec(
-    text,
-  )?.[1];
+  const marker =
+    /\[\[(cancel-me|cancel-timeout|race|exit|tool|activity|limited|empty|refuse)\]\]/u.exec(
+      text,
+    )?.[1];
 
   switch (marker) {
     case 'cancel-me':
@@ -270,8 +331,15 @@ function handleTaskPrompt(id, params) {
       toolCall(sessionId);
       return true;
     case 'race':
+      chunk(sessionId, 'private thought', 'agent_thought_chunk');
+      toolCall(sessionId, { title: 'grep', toolCallId: 'scan' });
+      toolResult(sessionId, 'scan', 'completed');
       taskPrompt = { id, params, marker };
-      toolCall(sessionId);
+      toolCall(sessionId, {
+        title: 'read',
+        rawInput: { file_path: 'src/core/tasks/execution.ts' },
+      });
+
       return true;
     case 'exit':
       chunk(sessionId, 'fixture thought', 'agent_thought_chunk');
@@ -284,6 +352,9 @@ function handleTaskPrompt(id, params) {
       toolCall('unrelated-session');
       toolCall(sessionId);
       finishPrompt(id, params);
+      return true;
+    case 'activity':
+      finishActivityPrompt(id);
       return true;
     case 'limited':
       chunk(sessionId, 'partial fixture reply');
@@ -319,6 +390,12 @@ function prompt(id, params) {
     return;
   }
   if (mode === 'prompt-timeout') {
+    return;
+  }
+
+  if (mode === 'prompt-stream-timeout') {
+    chunk(sessionId, 'active');
+    setInterval(() => chunk(sessionId, 'active'), 30).unref();
     return;
   }
 

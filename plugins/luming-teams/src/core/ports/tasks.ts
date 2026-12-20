@@ -41,16 +41,29 @@ export interface TaskChange {
   review?: TaskReview;
 }
 
+export interface CreatedTask {
+  task: TaskRecord;
+  created: boolean;
+  memberName: string;
+  memberAvatar: string;
+}
+
 export interface TaskStore {
+  createGroup(
+    initial: TaskRecord[],
+    beforeInsert: (task: TaskRecord, parent: TaskRecord | undefined) => void,
+    requireEnabled: boolean,
+  ): CreatedTask[];
   create(
     initial: TaskRecord,
     beforeInsert: (parent: TaskRecord | undefined) => void,
     requireEnabled?: boolean,
-  ): { task: TaskRecord; created: boolean; memberName: string; memberAvatar: string };
+  ): CreatedTask;
   change(id: string, decide: (task: TaskRecord) => TaskChange | null): TaskRecord;
   get(id: string): TaskRecord;
   progress(id: string): TaskSummary;
   list(filter: TaskFilter): TaskSummary[];
   events(id: string, afterSequence: number): TaskEvent[];
+  recentEvents(id: string, limit: number): TaskEvent[];
   active(): string[];
 }

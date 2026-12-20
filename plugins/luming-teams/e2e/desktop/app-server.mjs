@@ -1,3 +1,4 @@
+import { cardSchema } from '../../src/contracts/card.ts';
 import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -19,9 +20,21 @@ const { manifest, entry, marketplace: catalog } = readRelease(source);
 const server = manifest.name;
 const marketplace = catalog.name;
 const root = mkdtempSync(join(tmpdir(), 'teams-codex-'));
-const env = { ...process.env, CODEX_HOME: join(root, 'codex'), HOME: root, USERPROFILE: root };
+const env = {
+  ...process.env,
+  CODEX_HOME: join(root, 'codex'),
+  HOME: root,
+  USERPROFILE: root,
+  APPDATA: join(root, 'appdata'),
+  LOCALAPPDATA: join(root, 'localappdata'),
+  XDG_CONFIG_HOME: join(root, 'config'),
+  XDG_DATA_HOME: join(root, 'data'),
+  XDG_CACHE_HOME: join(root, 'cache'),
+  XDG_STATE_HOME: join(root, 'state'),
+};
 delete env.OPENAI_API_KEY;
 delete env.DEEPSEEK_API_KEY;
+delete env.LUMING_ACP_FIXTURE_PHASE_TRACE;
 const market = join(root, 'market');
 const marketFile = join(market, '.agents', 'plugins', 'marketplace.json');
 
@@ -55,7 +68,10 @@ function prepare() {
     },
   });
 
-  return config.members.create(memberInput('审查官'));
+  return [
+    config.members.create(memberInput('审查官')),
+    config.members.create(memberInput('验证官', { avatar: 'owl', sortOrder: 20 })),
+  ];
 }
 
 function rpcClient(child) {
@@ -146,7 +162,7 @@ async function verifyInstalledPackage(call, skill) {
   );
 }
 
-async function inspectThread(call, cwd, member) {
+async function inspectThread(call, cwd, members) {
   const { thread } = await call('thread/start', { cwd, ephemeral: true, sandbox: 'read-only' });
   const threadId = thread.id;
   const { data } = await call('mcpServerStatus/list', { threadId, detail: 'full' });
@@ -157,13 +173,19 @@ async function inspectThread(call, cwd, member) {
     call('mcpServer/tool/call', { ...base, tool: name, arguments: args });
   const read = async (uri) => (await call('mcpServer/resource/read', { ...base, uri })).contents[0];
   const search = current.serverCapabilities.extensions['openai/mentions'].searchTool;
-  const items = (await tool(search, { query: '审查' })).structuredContent.items;
-  assert.equal(items.length, 1);
-  const selected = JSON.parse((await read(items[0].uri)).text);
-  assert.equal(selected.memberId, member.id);
+  for (const member of members) {
+    const items = (await tool(search, { query: member.name.slice(0, 2) })).structuredContent.items;
+    assert.equal(items.length, 1);
+    const selected = JSON.parse((await read(items[0].uri)).text);
+    assert.equal(selected.memberId, member.id);
+  }
   const uri = current.tools.team_start._meta.ui.resourceUri;
   const card = await read(uri);
   assert.equal(card.mimeType, 'text/html;profile=mcp-app');
+  const groupStart = current.tools.team_start_group;
+  assert.deepEqual(groupStart._meta.ui.visibility, ['model']);
+  assert.equal((await read(groupStart._meta.ui.resourceUri)).mimeType, 'text/html;profile=mcp-app');
+  assert.deepEqual(current.tools.team_group_progress._meta.ui.visibility, ['app']);
   const entrypoints = Object.entries(current.tools)
     .filter(([, spec]) => spec._meta?.['openai/ui']?.entrypoints?.length)
     .map(([name, spec]) => [name, spec._meta['openai/ui'].entrypoints]);
@@ -197,14 +219,15 @@ async function openAdmin(thread) {
   return { adminToken, command };
 }
 
-async function verifyAdmin(first, second, third, member) {
+async function verifyAdmin(first, second, third, members) {
+  const memberIds = members.map(({ id }) => id);
   const admin = await openAdmin(first);
   const catalog = await admin.command({ action: 'catalog' });
   assert.deepEqual(
     catalog.members.map(({ id }) => id),
-    [member.id],
+    memberIds,
   );
-  assert.equal(catalog.providers[0].id, member.providerId);
+  assert.equal(catalog.providers[0].id, members[0].providerId);
 
   const input = memberInput('管理测试员', { enabled: false });
   const created = await admin.command({ action: 'createMember', input });
@@ -258,14 +281,119 @@ async function verifyAdmin(first, second, third, member) {
   });
   assert.deepEqual(
     (await admin.command({ action: 'catalog' })).members.map(({ id }) => id),
-    [member.id],
+    memberIds,
   );
   console.log(
     'Verified the single Thread management entrypoint, app-only operations, thread credentials and global member create/update/delete.',
   );
 }
 
-async function verify(call, member) {
+async function verifyGroup(thread, members, singleToken) {
+  const title = '检查缩放与焦点';
+  const requests = [
+    request(members[0].id, 'host-group-layout', {
+      title: '核查视口尺寸',
+      instructions: '复核缩放范围与视口尺寸',
+    }),
+    request(members[1].id, 'host-group-focus', {
+      title: '核查键盘焦点',
+      instructions: '复核键盘切换顺序与焦点恢复',
+    }),
+  ];
+  const started = await thread.tool('team_start_group', { title, tasks: requests });
+  assert.ok(!started.isError, JSON.stringify(started.content));
+  assert.equal(started.structuredContent.title, title);
+  const tasks = started.structuredContent.tasks.map((task) => cardSchema.parse(task));
+  assert.deepEqual(
+    tasks.map(({ memberId, title }) => ({ memberId, title })),
+    requests.map(({ memberId, title }) => ({ memberId, title })),
+  );
+  const taskIds = tasks.map(({ taskId }) => taskId);
+  assert.equal(new Set(taskIds).size, requests.length);
+  const groupToken = started._meta.groupToken;
+  assert.ok(typeof groupToken === 'string' && groupToken.length > 0);
+  assert.notEqual(groupToken, singleToken);
+  assert.ok(!JSON.stringify(started.structuredContent).includes(groupToken));
+  assert.ok(!JSON.stringify(started.content).includes(groupToken));
+
+  async function progress(afterRevisions) {
+    const response = await thread.tool('team_group_progress', { groupToken, afterRevisions });
+    assert.ok(!response.isError, JSON.stringify(response.content));
+    return response.structuredContent.updates.map((task) => cardSchema.parse(task));
+  }
+
+  const initial = await progress([0, 0]);
+  assert.deepEqual(
+    initial.map(({ taskId }) => taskId),
+    taskIds,
+  );
+  assert.deepEqual(
+    initial.map(({ memberId }) => memberId),
+    members.map(({ id }) => id),
+  );
+  initial.forEach((task, index) => assert.ok(task.revision >= tasks[index].revision));
+
+  const deliveries = await Promise.all(
+    taskIds.map((taskId) => thread.tool('team_wait', { taskId })),
+  );
+
+  for (const [index, response] of deliveries.entries()) {
+    assert.ok(!response.isError, JSON.stringify(response.content));
+    const delivery = response.structuredContent;
+    assert.equal(delivery.taskId, taskIds[index]);
+    assert.equal(delivery.memberId, requests[index].memberId);
+    assert.equal(delivery.status, 'submitted');
+    assert.ok(delivery.delivery.content.startsWith('fixture: '));
+    assert.ok(delivery.delivery.content.includes(requests[index].instructions));
+    assert.ok(!delivery.delivery.content.includes(requests[1 - index].instructions));
+  }
+
+  const submitted = await progress([0, 0]);
+  assert.deepEqual(
+    submitted.map(({ taskId }) => taskId),
+    taskIds,
+  );
+  assert.ok(submitted.every(({ status }) => status === 'submitted'));
+  const revisions = submitted.map(({ revision }) => revision);
+  for (const [index, { structuredContent: delivery }] of deliveries.entries()) {
+    const review = await thread.tool('team_review', {
+      taskId: delivery.taskId,
+      reviewToken: delivery.reviewToken,
+      ...verdict(delivery.revision),
+    });
+    assert.ok(!review.isError, JSON.stringify(review.content));
+    assert.equal(review.structuredContent.status, 'accepted');
+    const updates = await progress(revisions);
+    assert.equal(updates.length, 1);
+    const [updated] = updates;
+    assert.equal(updated.taskId, taskIds[index]);
+    assert.equal(updated.memberId, requests[index].memberId);
+    assert.equal(updated.status, 'accepted');
+    assert.equal(updated.revision, review.structuredContent.revision);
+    assert.ok(updated.revision > revisions[index]);
+    assert.deepEqual(updated.review, { summary: '已复核', passed: 2, total: 2 });
+    revisions[index] = updated.revision;
+  }
+  assert.deepEqual(await progress(revisions), []);
+  const accepted = await progress([0, 0]);
+  assert.deepEqual(
+    accepted.map(({ taskId }) => taskId),
+    taskIds,
+  );
+  assert.ok(accepted.every(({ status }) => status === 'accepted'));
+  const unauthorized = await thread.tool('team_group_progress', {
+    groupToken: singleToken,
+    afterRevisions: [0, 0],
+  });
+  assert.equal(unauthorized.isError, true);
+  console.log(
+    'App Server verified one two-member group, independent fixture deliveries and revision-based aggregate progress.',
+  );
+
+  return { taskIds, groupToken };
+}
+
+async function verify(call, members) {
   const cwd = join(root, 'project-A');
   const other = join(root, 'project-B');
   mkdirSync(cwd);
@@ -276,10 +404,10 @@ async function verify(call, member) {
   assert.equal(skill?.name, 'luming-teams:luming-team');
   assert.equal(skill.enabled, true);
   await verifyInstalledPackage(call, skill);
-  const first = await inspectThread(call, cwd, member);
+  const first = await inspectThread(call, cwd, members);
   assert.equal(first.items.length, 0);
   console.log('Member reference read. No search side effects.');
-  const started = await first.tool('team_start', request(member.id, 'host-proof'));
+  const started = await first.tool('team_start', request(members[0].id, 'host-proof'));
   assert.ok(!started.isError, JSON.stringify(started.content));
   const { taskId } = started.structuredContent;
   const delivery = (await first.tool('team_wait', { taskId })).structuredContent;
@@ -297,16 +425,32 @@ async function verify(call, member) {
   });
   assert.equal(progress.structuredContent.status, 'accepted');
   console.log('App Server returned submitted, reviewed, accepted via local fixture.');
-  const second = await inspectThread(call, cwd, member);
-  assert.equal(second.items[0].taskId, taskId);
-  const third = await inspectThread(call, other, member);
+  const group = await verifyGroup(first, members, started._meta.cardToken);
+  const second = await inspectThread(call, cwd, members);
+  assert.deepEqual(
+    new Set(second.items.map(({ taskId }) => taskId)),
+    new Set([taskId, ...group.taskIds]),
+  );
+  assert.ok(second.items.every(({ status }) => status === 'accepted'));
+  const third = await inspectThread(call, other, members);
   assert.equal(third.items.length, 0);
-  assert.ok((await third.tool('team_get', { taskId })).isError);
-  console.log('Verified two threads in project A and isolation from project B.');
-  await verifyAdmin(first, second, third, member);
+  for (const id of [taskId, ...group.taskIds]) {
+    assert.ok((await third.tool('team_get', { taskId: id })).isError);
+  }
+  for (const thread of [second, third]) {
+    const unauthorized = await thread.tool('team_group_progress', {
+      groupToken: group.groupToken,
+      afterRevisions: [0, 0],
+    });
+    assert.equal(unauthorized.isError, true);
+  }
+  console.log(
+    'Verified two threads in project A, group card token isolation and isolation from project B.',
+  );
+  await verifyAdmin(first, second, third, members);
 }
 
-async function run(member) {
+async function run(members) {
   const child = spawn(exe, ['app-server', '--stdio'], {
     cwd: tmpdir(),
     env,
@@ -325,7 +469,7 @@ async function run(member) {
       capabilities: { experimentalApi: true },
     });
     send({ method: 'initialized' });
-    await verify(call, member);
+    await verify(call, members);
   } finally {
     child.stdin.end();
     const kill = setTimeout(() => {

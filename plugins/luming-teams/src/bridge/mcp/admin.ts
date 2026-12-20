@@ -150,10 +150,27 @@ export async function connectAdmin(onRefresh: () => void): Promise<AdminClient> 
       onRefresh();
     }
   }
+  function stopPolling() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+  function startPolling() {
+    if (!disposed && !document.hidden && timer === undefined) {
+      timer = setInterval(refresh, 4000);
+    }
+  }
+  function visibilityChanged() {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      refresh();
+      startPolling();
+    }
+  }
   function dispose() {
     disposed = true;
-    clearInterval(timer);
-    document.removeEventListener('visibilitychange', refresh);
+    stopPolling();
+    document.removeEventListener('visibilitychange', visibilityChanged);
     window.removeEventListener('focus', refresh);
   }
 
@@ -165,9 +182,9 @@ export async function connectAdmin(onRefresh: () => void): Promise<AdminClient> 
   const [token] = await Promise.all([credential(app), app.connect()]);
   theme(app.getHostContext());
   if (!disposed) {
-    document.addEventListener('visibilitychange', refresh);
+    document.addEventListener('visibilitychange', visibilityChanged);
     window.addEventListener('focus', refresh);
-    timer = setInterval(refresh, 4000);
+    startPolling();
   }
 
   return clientFor(app, token, dispose);

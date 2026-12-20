@@ -170,15 +170,25 @@ export async function setupAdmin(browserContext) {
   }
 
   async function openCard({ connection, metadata }, started) {
+    const group = Boolean(started._meta.groupToken);
     const page = await browserContext.newPage();
     pages.push(page);
     await page.setViewportSize({ width: 460, height: 350 });
     const { tools } = await connection.client.listTools();
-    const uri = tools.find((tool) => tool.name === 'team_start')._meta.ui.resourceUri;
+    const uri = tools.find((tool) => tool.name === (group ? 'team_start_group' : 'team_start'))
+      ._meta.ui.resourceUri;
     const { contents } = await connection.client.readResource({ uri });
     assert.equal(contents[0].text, cardHtml);
 
-    return render(page, contents[0].text, started, connection, metadata, 'light', 'team_progress');
+    return render(
+      page,
+      contents[0].text,
+      started,
+      connection,
+      metadata,
+      'light',
+      group ? 'team_group_progress' : 'team_progress',
+    );
   }
 
   async function delegate(memberId, root, id, decision, changes) {

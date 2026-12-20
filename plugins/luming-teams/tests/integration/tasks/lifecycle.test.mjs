@@ -59,6 +59,46 @@ async function toolCall(tasks, id) {
   assert.fail('Expected a tool event');
 }
 
+test('persists a compact, ordered, payload-safe activity timeline including parallel tool outcomes', async (t) => {
+  const { member, tasks, open, other } = setup(t);
+  const { id } = tasks.start(request(member.id, 'activity', { instructions: '[[activity]]' }));
+  const task = await tasks.wait(id);
+  assert.equal(task.status, 'submitted');
+  assert.equal(task.delivery.content, 'fixture delivery after activities');
+  const events = tasks.events(id);
+  const activity = events.filter((event) =>
+    ['analysis', 'reply', 'tool_started', 'tool_completed', 'tool_failed'].includes(event.kind),
+  );
+  assert.deepEqual(
+    activity.map(({ kind, message, phase }) => [kind, message, phase]),
+    [
+      ['analysis', '正在分析任务', 'working'],
+      ['tool_started', '开始读取文件 参考.ts', 'tool_call'],
+      ['tool_started', '开始运行 PowerShell 命令', 'tool_call'],
+      ['tool_completed', '运行 PowerShell 命令已完成', 'tool_call'],
+      ['tool_failed', '读取文件 参考.ts失败', 'working'],
+      ['tool_started', '开始使用工具', 'tool_call'],
+      ['tool_completed', '使用工具已完成', 'working'],
+      ['tool_started', '开始读取文件', 'tool_call'],
+      ['tool_failed', '读取文件失败', 'working'],
+      ['analysis', '正在分析任务', 'working'],
+      ['reply', '正在生成回复', 'working'],
+    ],
+  );
+  assert.ok(!JSON.stringify(events).includes('SECRET'));
+  assert.ok(!JSON.stringify(events).includes('unexpected.txt'));
+  assert.ok(!JSON.stringify(events).includes('do-not-show.txt'));
+  assert.deepEqual(
+    events.map((event) => event.sequence),
+    Array.from({ length: task.revision }, (_, index) => index + 1),
+  );
+  assert.deepEqual(open().recentEvents(id, 4), events.slice(-4));
+  assert.deepEqual(open().recentEvents(id, 0), []);
+  assert.throws(() => open().recentEvents(id, -1), /query range/);
+  assert.throws(() => open().recentEvents(id, 101), /query range/);
+  assert.throws(() => open(other).recentEvents(id, 4), /unknown task/i);
+});
+
 test('queued work gets one immutable dispatch snapshot, its own delivery and a versioned review', async (t) => {
   const { directory, tasks, members, member, open } = setup(t);
   const input = request(member.id, 'one', { instructions: '[[tool]]' });
@@ -97,7 +137,7 @@ test('queued work gets one immutable dispatch snapshot, its own delivery and a v
   assert.equal(tasks.list({ status: 'submitted', memberId: member.id }).length, 2);
   assert.ok(tasks.list().every((row) => !('snapshot' in row) && !('request' in row)));
   const events = tasks.events(a.id);
-  assert.equal(events.filter((event) => event.phase === 'tool_call').length, 1);
+  assert.equal(events.filter((event) => event.kind === 'tool_started').length, 1);
   assert.deepEqual(
     events.map((event) => event.sequence),
     Array.from({ length: a.revision }, (_, index) => index + 1),
@@ -203,6 +243,10 @@ test('confirmed cancellation, racing delivery and unconfirmed timeout have disti
     assert.ok(result.cancelRequestedAt);
     assert.equal(Boolean(result.delivery), expected === 'submitted');
     assert.equal(result.partialOutput, expected === 'submitted' ? null : 'partial fixture reply');
+    if (marker === 'cancel-timeout') {
+      assert.equal(result.errorCode, 'provider_timeout');
+      assert.match(result.errorMessage, /任务总时限.*取消结果未确认/u);
+    }
   }
 });
 
@@ -333,4 +377,89 @@ test('disabled or cancelled work never sends a prompt and historical tasks prote
   );
   assert.throws(() => tasks.start({ ...invalid, memberId: 'x\uD800' }));
   assert.equal(tasks.list().length, 2);
+});
+
+test('configured total and control timeouts and lost connections persist specific reasons', async (t) => {
+  const { tasks, member, provider, open } = setup(t);
+  const initial = provider.get(defaultProviderId);
+  const shortened = provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, promptTimeoutMs: 800 },
+  });
+
+  for (const [marker, code, message] of [
+    ['cancel-timeout', 'provider_timeout', /任务总时限.*0\.8 秒/u],
+    ['exit', 'provider_disconnected', /失去连接/u],
+  ]) {
+    const input = request(member.id, marker, { instructions: '[[' + marker + ']]' });
+    const task = await tasks.wait(tasks.start(input).id, 6000);
+    assert.equal(task.status, 'interrupted');
+    assert.equal(task.errorCode, code);
+    assert.match(task.errorMessage, message);
+    assert.equal(task.partialOutput, 'partial fixture reply');
+    assert.deepEqual(open().get(task.id), task);
+    assert.deepEqual(tasks.start(input), task);
+  }
+
+  provider.update(shortened.id, shortened.revision, {
+    settings: { ...shortened.settings, controlTimeoutMs: 1 },
+  });
+  const failed = await tasks.wait(tasks.start(request(member.id, 'control-timeout')).id, 6000);
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.errorCode, 'provider_control_timeout');
+  assert.match(failed.errorMessage, /控制请求超时/u);
+  assert.equal(failed.dispatchStartedAt, null);
+  assert.deepEqual(open().get(failed.id), failed);
+});
+
+test('same-service wait and progress recover a task after its result could not be persisted', async (t) => {
+  const { directory, project, member } = setup(t);
+  const runner = createMemberRunner({ directory });
+  const boundProject = bindProject(project);
+  const store = createTaskStore(directory, boundProject.id);
+  let failWrite = false;
+  let runs = 0;
+  const tasks = createTaskService(
+    boundProject.id,
+    {
+      ...store,
+      change(...args) {
+        if (failWrite) {
+          throw new Error('private fixture write fault');
+        }
+
+        return store.change(...args);
+      },
+    },
+    {
+      ...taskOwnership(directory),
+      async run(memberId, text, observer) {
+        runs += 1;
+        await runner.prompt({ project: boundProject, memberId }, text, {
+          ...observer,
+          completed(reply) {
+            failWrite = true;
+            observer.completed(reply);
+          },
+        });
+      },
+    },
+    {},
+  );
+
+  for (const [index, read] of [(id) => tasks.wait(id, 0), (id) => tasks.progress(id)].entries()) {
+    const input = request(member.id, 'recording-fault-' + index);
+    const { id } = tasks.start(input);
+    await tasks.drain();
+    assert.equal(store.get(id).status, 'running');
+    assert.equal(failWrite, true);
+    failWrite = false;
+    assert.equal((await read(id)).status, 'interrupted');
+    const recovered = store.get(id);
+    assert.equal(recovered.errorCode, 'recording_failed');
+    assert.match(recovered.errorMessage, /未能保存/u);
+    assert.ok(!JSON.stringify(recovered).includes('private fixture write fault'));
+    assert.deepEqual(tasks.start(input), recovered);
+    assert.deepEqual(tasks.get(id), recovered);
+    assert.equal(runs, index + 1);
+  }
 });

@@ -1,0 +1,108 @@
+import { test, expect } from '@playwright/test';
+import { memberInput } from '../../tests/support/member.mjs';
+import { request, verdict } from '../../tests/support/task.mjs';
+import { settled, waitFor } from '../../tests/support/mcp.mjs';
+import { assertFits, capture, setupAdmin } from './support/admin.mjs';
+
+test('同轮四位成员共用卡片，逐人展开、跟踪执行时间线和独立验收', async ({ context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const { members, provider } = admin.configuration;
+    const current = provider.get('deepseek-harness');
+    provider.update(current.id, current.revision, {
+      settings: { ...current.settings, promptTimeoutMs: 30000 },
+    });
+    const roles = [
+      ['代码调查员', 'owl', '追踪任务生命周期', '[[activity]]'],
+      ['质量审查员', 'fox', '审查并发与异常恢复', '[[race]]'],
+      ['测试分析师', 'rabbit', '核对测试覆盖缺口', '[[tool]]'],
+      ['方案质疑者', 'frog', '检验架构与简化方案', '[[cancel-me]]'],
+    ];
+    const model = await admin.model();
+    const { connection, metadata } = model;
+    const tasks = roles.map(([name, avatar, title, instructions], i) => {
+      const member = members.create(memberInput(name, { avatar, reasoningEffort: 'high' }));
+      return request(member.id, 'group-' + i, { title, instructions });
+    });
+    const result = await connection.invoke(
+      'team_start_group',
+      { title: '鹿鸣团队可靠性审查', tasks },
+      metadata,
+    );
+    const ids = result.structuredContent.tasks.map((item) => item.taskId);
+    const host = await admin.openCard(model, result);
+    const { frame, page } = host;
+    await page.setViewportSize({ width: 760, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => window.teamsHost.theme('dark'));
+    const group = frame.locator('.group-card');
+    const rows = group.locator('.group-member');
+    const state = (i) => rows.nth(i).locator('.group-status');
+    const first = await waitFor(connection, ids[0], metadata, settled);
+    async function approve(delivery) {
+      return connection.invoke(
+        'team_review',
+        {
+          taskId: delivery.taskId,
+          reviewToken: delivery.reviewToken,
+          ...verdict(delivery.revision),
+          summary: '**已复核** `execution.ts`',
+        },
+        metadata,
+      );
+    }
+    await approve(first);
+    await expect(rows).toHaveCount(4);
+    for (const [i, role] of roles.entries()) {
+      await expect(rows.nth(i).locator('summary')).toContainText(role[0]);
+      await expect(rows.nth(i).locator('summary')).toContainText(role[2]);
+      await expect(state(i)).toHaveAttribute(
+        'data-status',
+        ['accepted', 'running', 'submitted', 'running'][i],
+      );
+    }
+    const summary = rows.nth(1).locator('summary');
+    await summary.focus();
+    await summary.press('Enter');
+    const timeline = rows.nth(1).getByRole('list', { name: '执行时间线' });
+    await expect(timeline).toContainText('execution.ts');
+    await expect(timeline).toContainText('已完成');
+    await expect(group).not.toContainText('private thought');
+    const spinner = state(1).locator('svg');
+    const orientation = () => spinner.evaluate((el) => el.getScreenCTM().a);
+    const rotation = await orientation();
+    await expect.poll(orientation).not.toEqual(rotation);
+    const elapsed = rows.nth(1).locator('.task-elapsed');
+    const time = await elapsed.innerText();
+    await expect(elapsed).not.toHaveText(time);
+    await expect(summary).toBeFocused();
+    await capture(host, info, '多人执行与时间线-暗色');
+    await assertFits(host);
+    await page.setViewportSize({ width: 320, height: 990 });
+    await page.evaluate(() => window.teamsHost.theme('light'));
+    await expect(timeline).toBeVisible();
+    await assertFits(host);
+    await capture(host, info, '窄窗展开-亮色');
+    const pending = await waitFor(connection, ids[2], metadata, settled);
+    await approve(pending);
+    await connection.invoke('team_cancel', { taskId: ids[3] }, metadata);
+    await connection.invoke('team_cancel', { taskId: ids[1] }, metadata);
+    const raced = await waitFor(connection, ids[1], metadata, settled);
+    expect(raced.status).toBe('submitted');
+    await approve(raced);
+    await expect(state(3)).toHaveAttribute('data-status', 'cancelled');
+    for (let i = 0; i < 3; i++) {
+      await expect(state(i)).toHaveAttribute('data-status', 'accepted');
+    }
+    await expect(timeline).toBeVisible();
+    await page.setViewportSize({ width: 760, height: 820 });
+    await expect(rows.nth(1).locator('.task-markdown strong')).toHaveText('已复核');
+    await expect(rows.nth(1).locator('.task-markdown code')).toHaveText('execution.ts');
+    await summary.press('Space');
+    await expect(timeline).toBeHidden();
+    await capture(host, info, '逐项验收与取消');
+    expect(host.operations.every((op) => op.name === 'team_group_progress')).toBe(true);
+  } finally {
+    await admin.close(info);
+  }
+});

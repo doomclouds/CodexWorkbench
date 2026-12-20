@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-teams",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "鹿鸣团队的 ACP 提供方、成员会话、任务与验收",
@@ -51,7 +51,9 @@
     "@agentclientprotocol/sdk": "2.15.0",
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "entities": "9.0.0",
     "lucide-react": "1.70.0",
+    "marked": "15.0.12",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

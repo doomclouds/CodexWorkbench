@@ -59,6 +59,7 @@ function thirdPartyNotices() {
     reactDom,
     dependency(reactDom, 'scheduler'),
     installedPackage('lucide-react'),
+    installedPackage('entities'),
   ];
   const notices = new Map();
 
@@ -71,6 +72,8 @@ function thirdPartyNotices() {
   for (const owner of runtimePackages) {
     add(owner, licenseText(owner));
   }
+  const marked = installedPackage('marked');
+  add(marked, licenseText(marked, 'LICENSE.md'));
   add(
     vite,
     licenseText(vite, 'LICENSE.md').split('\n# Licenses of bundled dependencies')[0].trimEnd(),

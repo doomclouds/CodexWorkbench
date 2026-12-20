@@ -4,7 +4,7 @@ import {
   type TaskRecord,
   type TaskRequest,
 } from '../../contracts/task.ts';
-import type { ProviderReply } from '../../contracts/provider.ts';
+import { ProviderExecutionError, type ProviderReply } from '../../contracts/provider.ts';
 import { SessionBusyError } from '../ports/sessions.ts';
 import type { ExecutionObserver, TaskChange, TaskRuntime, TaskStore } from '../ports/tasks.ts';
 import { isActive, phaseChange, stop, transition } from './lifecycle.ts';
@@ -42,13 +42,43 @@ function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
   return result;
 }
 
+function providerFailure(error: unknown) {
+  while (error instanceof SuppressedError) {
+    error = error.suppressed;
+  }
+  if (!(error instanceof ProviderExecutionError)) {
+    return null;
+  }
+
+  const duration = error.timeoutMs === undefined ? '' : `（${error.timeoutMs / 1000} 秒）`;
+  const reasons = {
+    provider_timeout: `已达到任务总时限${duration}`,
+    provider_control_timeout: `提供方控制请求超时${duration}`,
+    provider_disconnected: '与提供方失去连接',
+    provider_update_failed: '处理提供方进度失败',
+    provider_request_failed: '提供方请求失败',
+  };
+
+  return { code: error.code, message: reasons[error.code] };
+}
+
 function failure(task: TaskRecord, error: unknown, partialOutput: string | null) {
   if (!isActive(task)) {
     return null;
   }
 
+  const reason = providerFailure(error);
   if (task.dispatchStartedAt !== null) {
-    const result = stop(task, 'interrupted', 'outcome_unknown', '未能确认执行结果，请先检查现场');
+    const outcome =
+      task.cancelRequestedAt === null
+        ? '未能确认执行结果，请先检查现场'
+        : '取消结果未确认，请先检查现场';
+    const result = stop(
+      task,
+      'interrupted',
+      reason?.code ?? 'outcome_unknown',
+      reason ? `${reason.message}，${outcome}` : outcome,
+    );
     result.state.partialOutput = partialOutput;
 
     return result;
@@ -58,6 +88,9 @@ function failure(task: TaskRecord, error: unknown, partialOutput: string | null)
   }
   if (error instanceof SessionBusyError) {
     return stop(task, 'failed', 'member_busy', '另一进程正在使用该成员会话');
+  }
+  if (reason) {
+    return stop(task, 'failed', reason.code, `${reason.message}，请检查提供方和会话配置`);
   }
 
   return stop(task, 'failed', 'preparation_failed', '准备任务失败，请检查成员、提供方和会话配置');
@@ -174,11 +207,18 @@ function createObserver(store: TaskStore, id: string) {
         }
       }, 200);
     },
-    onWorking() {
-      progress('working', '成员正在处理');
-    },
-    onTool() {
-      progress('tool_call', '成员正在使用工具');
+    onActivity(activity) {
+      store.change(id, (task) => {
+        if (task.status !== 'running' || task.phase === 'cancelling') {
+          return null;
+        }
+
+        const phase = activity.toolsActive ? 'tool_call' : 'working';
+        const update = phaseChange(task, phase, activity.message);
+        update.kind = activity.kind;
+
+        return update;
+      });
     },
     onPartial(text) {
       partialOutput = text || null;

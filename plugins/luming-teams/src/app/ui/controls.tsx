@@ -40,6 +40,7 @@ export interface ButtonProps {
   ref?: Ref<FocusHandle>;
   autoFocus?: boolean;
   pressed?: boolean;
+  expanded?: boolean;
 }
 
 export function Button({
@@ -57,6 +58,7 @@ export function Button({
   ref,
   autoFocus,
   pressed,
+  expanded,
 }: ButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   useImperativeHandle(
@@ -78,6 +80,7 @@ export function Button({
       data-icon-only={iconOnly || undefined}
       aria-label={iconOnly ? label : undefined}
       aria-pressed={pressed}
+      aria-expanded={expanded}
       title={iconOnly ? label : undefined}
       disabled={disabled || (busy && !retainFocusWhileBusy)}
       aria-disabled={(busy && retainFocusWhileBusy) || undefined}

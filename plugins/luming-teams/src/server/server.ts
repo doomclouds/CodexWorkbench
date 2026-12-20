@@ -27,7 +27,7 @@ export function createServer(options: TeamServerOptions) {
         extensions: { 'openai/mentions': { searchTool: 'team_mentions', searchHint: '团队成员' } },
       },
       instructions:
-        '用户明确委派给已引用的职位后，使用 team_start。保持同一轮，以同一任务 ID 调用 team_wait 直到交付或结束。独立检查交付后带当前版本和凭据调用 team_review。不得将成员回复直接当作验收通过。',
+        '用户明确委派给已引用的职位后，单人使用 team_start。多位成员独立执行时一次调用 team_start_group 展示聚合卡片，不逐人启动。保持同一轮，按各自的任务 ID 调用 team_wait 直到每项交付或结束。独立检查交付后带当前版本和凭据调用 team_review。不得将成员回复直接当作验收通过。',
     },
   );
   const contexts = createContexts(options.open);

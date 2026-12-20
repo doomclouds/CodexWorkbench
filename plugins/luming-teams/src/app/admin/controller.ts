@@ -12,6 +12,7 @@ import {
   dirty,
   editMember,
   editProvider,
+  equalValue,
   latestEditor,
   newMember,
   newProvider,
@@ -172,6 +173,8 @@ export class AdminController {
   private catalogRead?: Promise<void>;
   private historySequence = 0;
   private detailSequence = 0;
+  private detailPending?: number;
+  private catalogError?: string;
 
   constructor(client: AdminClient) {
     this.client = client;
@@ -217,8 +220,8 @@ export class AdminController {
     ++this.historySequence;
     ++this.detailSequence;
     const selection =
-      editor?.kind === 'member'
-        ? { selectedMember: editor.base?.id }
+      section === 'members'
+        ? { selectedMember: editor?.base?.id }
         : { selectedProvider: editor?.base?.id };
     this.update({
       ...selection,
@@ -240,28 +243,57 @@ export class AdminController {
     }
 
     if (latest?.base?.revision === editor.base.revision && latest) {
-      this.update({ editor: { ...editor, base: latest.base } as Editor });
+      this.refreshReferences(editor, latest);
       return;
     }
 
     if (dirty(editor)) {
-      const conflict = { latest };
-      const existing = this.state.conflict;
-      const unchanged = existing && existing.latest?.base?.revision === latest?.base?.revision;
-      let dialog = this.state.dialog;
-      if (!unchanged && dialog?.kind === 'conflict' && dialog.compare) {
-        dialog = { ...dialog, refreshed: true };
-      } else if (!unchanged && !dialog) {
-        dialog = { kind: 'conflict', compare: false };
-      }
-      this.update({ conflict, dialog });
+      this.refreshConflict(latest);
       return;
     }
 
-    this.update({ editor: latest, conflict: undefined });
-    if (!latest) {
+    if (latest) {
+      if (latest.kind === 'member' && editor.kind === 'member') {
+        latest.editingIdentity = editor.editingIdentity;
+      }
+      const dialog = this.state.dialog?.kind === 'conflict' ? undefined : this.state.dialog;
+      this.update({ editor: latest, conflict: undefined, dialog });
+    } else {
       this.activateEditor(this.selectEditor(this.state.section), this.state.section, false);
     }
+  }
+
+  private refreshReferences(editor: Editor, latest: Editor) {
+    if (equalValue(editor.base, latest.base)) {
+      return;
+    }
+
+    const changes: Partial<PanelState> = { editor: { ...editor, base: latest.base } as Editor };
+    const dialog = this.state.dialog;
+    if (
+      dialog?.kind === 'delete' &&
+      dialog.editor.base?.id === latest.base?.id &&
+      dialog.editor.base?.revision === latest.base?.revision
+    ) {
+      changes.dialog = { kind: 'delete', editor: latest };
+    }
+    this.update(changes);
+  }
+
+  private refreshConflict(latest?: Editor) {
+    const existing = this.state.conflict;
+    const unchanged = existing && existing.latest?.base?.revision === latest?.base?.revision;
+    if (unchanged && equalValue(existing.latest?.base, latest?.base)) {
+      return;
+    }
+
+    let dialog = this.state.dialog;
+    if (!unchanged && dialog?.kind === 'conflict' && dialog.compare) {
+      dialog = { ...dialog, refreshed: true };
+    } else if (!unchanged && !dialog) {
+      dialog = { kind: 'conflict', compare: false };
+    }
+    this.update({ conflict: { latest }, dialog });
   }
 
   async refresh(force = false) {
@@ -292,21 +324,45 @@ export class AdminController {
         return;
       }
 
-      const firstLoad = !this.state.catalog;
-      this.update({ catalog, ...(firstLoad ? { error: undefined } : {}) });
+      const changes: Partial<PanelState> = {};
+      if (!equalValue(this.state.catalog, catalog)) {
+        changes.catalog = catalog;
+      }
+      if (this.catalogError && this.state.error === this.catalogError) {
+        changes.error = undefined;
+      }
+      this.catalogError = undefined;
+      if (Object.keys(changes).length) {
+        this.update(changes);
+      }
       const editor = this.state.editor;
       if (editor) {
         this.reconcile(editor, catalog);
       } else {
-        this.activateEditor(this.selectEditor(this.state.section), this.state.section, false);
+        const next = this.selectEditor(this.state.section);
+        if (next) {
+          this.activateEditor(next, this.state.section, false);
+        }
       }
       if (this.state.history) {
         await this.refreshHistory();
       }
     } catch (error) {
       if (sequence === this.catalogSequence) {
-        this.update({ error: message(error) });
+        this.reportCatalogError(error);
       }
+    }
+  }
+
+  private reportCatalogError(error: unknown) {
+    if (this.state.error && this.state.error !== this.catalogError) {
+      return;
+    }
+
+    const failure = message(error);
+    this.catalogError = failure;
+    if (this.state.error !== failure) {
+      this.update({ error: failure });
     }
   }
 
@@ -713,8 +769,10 @@ export class AdminController {
 
     const sequence = ++this.historySequence;
     const itemsBefore = history.filter === filter ? history.items : [];
-    const requested = { ...history, filter, items: itemsBefore, pending: true, error: undefined };
-    this.update({ history: requested });
+    if (!keep) {
+      const requested = { ...history, filter, items: itemsBefore, pending: true, error: undefined };
+      this.update({ history: requested });
+    }
     try {
       const items = append ? [...itemsBefore] : [];
       let remaining = keep ? Math.max(pageSize, itemsBefore.length) : pageSize;
@@ -737,14 +795,33 @@ export class AdminController {
         remaining -= limit;
       }
 
-      const latest = this.state.history;
-      if (latest && sequence === this.historySequence) {
-        this.update({ history: { ...latest, items, hasMore, pending: false } });
-      }
+      this.publishHistory(sequence, items, hasMore, keep);
     } catch (error) {
-      if (sequence === this.historySequence && this.state.history) {
-        this.update({ history: { ...this.state.history, error: message(error), pending: false } });
-      }
+      this.failHistory(sequence, error);
+    }
+  }
+
+  private publishHistory(sequence: number, items: TaskSummary[], hasMore: boolean, keep: boolean) {
+    const latest = this.state.history;
+    if (!latest || sequence !== this.historySequence) {
+      return;
+    }
+
+    const changed = latest.hasMore !== hasMore || !equalValue(latest.items, items);
+    if (!keep || latest.error || changed) {
+      this.update({ history: { ...latest, items, hasMore, pending: false, error: undefined } });
+    }
+  }
+
+  private failHistory(sequence: number, error: unknown) {
+    const latest = this.state.history;
+    if (!latest || sequence !== this.historySequence) {
+      return;
+    }
+
+    const failure = message(error);
+    if (latest.error !== failure || latest.pending) {
+      this.update({ history: { ...latest, error: failure, pending: false } });
     }
   }
 
@@ -754,9 +831,25 @@ export class AdminController {
       return;
     }
 
+    const detailSequence = this.detailSequence;
+    const historySequence = this.historySequence + 1;
     await this.loadHistory(history.filter, false, true);
-    if (history.detailId && this.state.history?.detailId === history.detailId) {
-      await this.openDetail(history.detailId, true);
+    const current = this.state.history;
+    const superseded =
+      historySequence !== this.historySequence || detailSequence !== this.detailSequence;
+
+    if (!current?.detailId || superseded || detailSequence === this.detailPending) {
+      return;
+    }
+
+    const summary = current.items.find((item) => item.id === current.detailId);
+    const detail = current.detail;
+    if (
+      current.detailError ||
+      !detail ||
+      (summary ? summary.revision > detail.revision : detail.finishedAt === null)
+    ) {
+      await this.openDetail(current.detailId, true);
     }
   }
 
@@ -767,16 +860,30 @@ export class AdminController {
     }
 
     const sequence = ++this.detailSequence;
-    const detail = keep ? history.detail : undefined;
-    this.update({ history: { ...history, detailId: id, detail, detailError: undefined } });
+    this.detailPending = sequence;
+    if (!keep) {
+      this.update({
+        history: { ...history, detailId: id, detail: undefined, detailError: undefined },
+      });
+    }
     try {
       const result = await this.client.detail(id);
       if (sequence === this.detailSequence && this.state.history) {
-        this.update({ history: { ...this.state.history, detail: result } });
+        const current = this.state.history;
+        if (current.detailError || !equalValue(current.detail, result)) {
+          this.update({ history: { ...current, detail: result, detailError: undefined } });
+        }
       }
     } catch (error) {
       if (sequence === this.detailSequence && this.state.history) {
-        this.update({ history: { ...this.state.history, detailError: message(error) } });
+        const failure = message(error);
+        if (this.state.history.detailError !== failure) {
+          this.update({ history: { ...this.state.history, detailError: failure } });
+        }
+      }
+    } finally {
+      if (this.detailPending === sequence) {
+        this.detailPending = undefined;
       }
     }
   }

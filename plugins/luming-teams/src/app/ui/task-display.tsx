@@ -26,7 +26,7 @@ export function TaskStatusText({ status }: { status: TaskStatus }) {
 
   return (
     <StatusText tone={tone}>
-      <Icon aria-hidden="true" />
+      <Icon aria-hidden="true" className={status === 'running' ? 'teams-ui-spinner' : undefined} />
       {label}
     </StatusText>
   );

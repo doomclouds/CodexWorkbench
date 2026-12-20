@@ -7,7 +7,7 @@ import type {
   ProviderReferences,
 } from '../../contracts/configuration.ts';
 import type { ProviderOption } from '../../contracts/provider.ts';
-import type { TaskRecord } from '../../contracts/task.ts';
+import { timeline } from './presentation.ts';
 import type { createMemberService } from '../../core/members/service.ts';
 import { TeamError, type Project } from '../context.ts';
 
@@ -62,11 +62,15 @@ function scopedTasks(project?: Project) {
   return project.tasks;
 }
 
-function historyDetail(task: TaskRecord): HistoryDetail {
+function historyDetail(tasks: Project['tasks'], taskId: string): HistoryDetail {
+  const task = tasks.get(taskId);
   const { projectId, origin, sessionId, providerId, snapshot, ...record } = task;
 
   return {
     ...record,
+    events: timeline(
+      tasks.recentEvents(taskId, 100).filter((event) => event.sequence <= task.revision),
+    ),
     memberName: snapshot?.memberName,
     modelId: snapshot?.actualModelId ?? snapshot?.modelId,
     modelName: snapshot?.actualModelName ?? undefined,
@@ -123,6 +127,6 @@ export function executeAdmin(admin: Administration, command: ParsedCommand, proj
       return { items: rows.slice(0, limit), hasMore: rows.length > limit };
     }
     case 'detail':
-      return historyDetail(scopedTasks(project).get(command.taskId));
+      return historyDetail(scopedTasks(project), command.taskId);
   }
 }

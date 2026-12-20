@@ -45,6 +45,14 @@ const layers = new Map([
 const layerPaths = [...layers.keys()];
 const scopedAccess = [
   {
+    package: 'marked',
+    caller: /^\.\/app\/ui\/markdown\.tsx$/u,
+  },
+  {
+    package: 'entities',
+    caller: /^\.\/app\/ui\/markdown\.tsx$/u,
+  },
+  {
     package: 'node:url',
     caller: /^\.\/server\/context\.ts$/u,
   },

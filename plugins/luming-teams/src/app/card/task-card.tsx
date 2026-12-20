@@ -1,8 +1,11 @@
-import { ChevronDown, Circle, CircleDot, Clock } from 'lucide-react';
-import type { CardView } from '../../contracts/card.ts';
+import { ChevronDown, Circle, CircleDot, Clock, FileText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { CardView, TimelineEvent } from '../../contracts/card.ts';
 import type { CardState } from '../../bridge/mcp/card.ts';
 import { Avatar, StatusText } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
+import { Markdown } from '../ui/markdown.tsx';
+import { TaskTimeline } from '../ui/task-timeline.tsx';
 
 const stepStatus = {
   pending: { label: '尚未开始', tone: 'muted', icon: Circle },
@@ -62,6 +65,197 @@ function Milestones({ task }: { task: CardView }) {
   );
 }
 
+function useCardClock(running: boolean) {
+  const cardRef = useRef<HTMLElement>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const ownerDocument = cardRef.current?.ownerDocument;
+    if (!running || !ownerDocument) {
+      return;
+    }
+
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const update = () => setNow(Date.now());
+    const restart = () => {
+      clearInterval(timer);
+      if (!ownerDocument.hidden) {
+        timer = setInterval(update, 1000);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (!ownerDocument.hidden) {
+        update();
+      }
+      restart();
+    };
+    restart();
+    ownerDocument.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      ownerDocument.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [running]);
+
+  return { cardRef, now };
+}
+
+function durationLabel(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const clock = [minutes, seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+  return hours ? String(hours).padStart(2, '0') + ':' + clock : clock;
+}
+
+function TaskElapsed({
+  task,
+  now,
+  showUnavailable = false,
+}: {
+  task: CardView;
+  now: number;
+  showUnavailable?: boolean;
+}) {
+  const end = task.status === 'running' ? now : (task.submittedAt ?? task.finishedAt);
+  if (task.startedAt === undefined || end === undefined) {
+    return showUnavailable ? (
+      <span className="task-elapsed" title="暂无执行耗时">
+        —
+      </span>
+    ) : null;
+  }
+
+  const seconds = Math.max(0, Math.floor((end - task.startedAt) / 1000));
+  return (
+    <time className="task-elapsed" dateTime={'PT' + seconds + 'S'} title="执行耗时">
+      {durationLabel(seconds)}
+    </time>
+  );
+}
+
+function TaskModel({ task }: { task: CardView }) {
+  const model = task.modelName || task.modelId;
+  if (!model && task.reasoningEffort === undefined) {
+    return null;
+  }
+
+  return (
+    <span className="model">
+      {model && <span>{model}</span>}
+      {task.reasoningEffort !== undefined && (
+        <span className="reasoning-effort" title="推理强度">
+          {model && ' · '}
+          {task.reasoningEffort || '默认（空字符串）'}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function latestActivity(task: CardView) {
+  const latest = task.events?.reduce<TimelineEvent | undefined>(
+    (previous, event) => (!previous || event.sequence > previous.sequence ? event : previous),
+    undefined,
+  );
+
+  if (latest && latest.at >= task.updatedAt) {
+    return { at: latest.at, message: latest.message };
+  }
+
+  return {
+    at: task.updatedAt,
+    message: task.progressMessage || taskStatusDisplay[task.status].label,
+  };
+}
+
+function relativeLabel(seconds: number) {
+  if (seconds < 60) {
+    return seconds + ' 秒前';
+  }
+  if (seconds < 3600) {
+    return Math.floor(seconds / 60) + ' 分钟前';
+  }
+
+  return Math.floor(seconds / 3600) + ' 小时前';
+}
+
+function TaskSilence({ task, now }: { task: CardView; now: number }) {
+  const seconds = Math.max(0, Math.floor((now - latestActivity(task).at) / 1000));
+  if (task.status !== 'running' || seconds < 60) {
+    return null;
+  }
+
+  const stalled = seconds >= 180;
+  return (
+    <span className="task-silence" data-level={stalled ? 'stalled' : 'quiet'} role="status">
+      {stalled ? '持续未收到更新，请留意任务状态 · ' : ''}
+      最近活动于 {relativeLabel(seconds)}
+    </span>
+  );
+}
+
+function TaskRecent({ task, now }: { task: CardView; now: number }) {
+  const recent = latestActivity(task);
+  const when =
+    task.status === 'running'
+      ? relativeLabel(Math.max(0, Math.floor((now - recent.at) / 1000)))
+      : dateLabel(recent.at);
+
+  return (
+    <div className="task-recent">
+      <span className="task-recent-message">
+        <FileText aria-hidden="true" />
+        <span>{recent.message}</span>
+      </span>
+      <span className="task-recent-time" title={dateLabel(recent.at)}>
+        {when}
+      </span>
+    </div>
+  );
+}
+
+function TaskDetailsContent({
+  task,
+  showReviewCount = false,
+}: {
+  task: CardView;
+  showReviewCount?: boolean;
+}) {
+  return (
+    <>
+      {task.review && (
+        <div>
+          <h3>主代理验收</h3>
+          {showReviewCount && (
+            <StatusText tone={taskStatusDisplay[task.status].tone} className="review-count">
+              {task.review.passed} / {task.review.total} 项通过
+            </StatusText>
+          )}
+          <Markdown text={task.review.summary} />
+        </div>
+      )}
+      {task.errorMessage && (
+        <div>
+          <h3>失败原因</h3>
+          <p className="review-note" data-tone="danger">
+            {task.errorMessage}
+          </p>
+        </div>
+      )}
+      {task.status === 'interrupted' && (
+        <p className="muted">请先核对工作现场，再决定是否重新执行。</p>
+      )}
+      {task.events && task.events.length > 0 && (
+        <div className="task-activity">
+          <h3>执行时间线</h3>
+          <TaskTimeline events={task.events} compact />
+        </div>
+      )}
+    </>
+  );
+}
+
 function TaskDetails({ task }: { task: CardView }) {
   return (
     <details className="details">
@@ -72,16 +266,7 @@ function TaskDetails({ task }: { task: CardView }) {
         </span>
       </summary>
       <div className="detail-content">
-        {task.review && (
-          <div>
-            <h3>主代理验收</h3>
-            <p className="review-note">{task.review.summary}</p>
-          </div>
-        )}
-        {task.errorMessage && <p className="review-note">{task.errorMessage}</p>}
-        {task.status === 'interrupted' && (
-          <p className="muted">请先核对工作现场，再决定是否重新执行。</p>
-        )}
+        <TaskDetailsContent task={task} />
         <dl className="detail-grid">
           <dt>创建时间</dt>
           <dd>{dateLabel(task.createdAt)}</dd>
@@ -96,62 +281,158 @@ function TaskDetails({ task }: { task: CardView }) {
 function Progress({ task }: { task: CardView }) {
   if (task.review) {
     return (
-      <span className="review-progress">
+      <div className="review-progress">
         <StatusText tone={taskStatusDisplay[task.status].tone} className="review-count">
           {task.review.passed} / {task.review.total} 项通过
         </StatusText>
         {task.status === 'rejected' && (
-          <span className="review-summary">{task.review.summary}</span>
+          <div className="review-summary">
+            <Markdown text={task.review.summary} />
+          </div>
         )}
-      </span>
+      </div>
     );
   }
 
   return <span>{task.progressMessage || taskStatusDisplay[task.status].label}</span>;
 }
 
-export function TaskCard({ state }: { state: CardState }) {
-  const task = state.task;
-  if (!task) {
-    const message =
-      state.connection === 'unavailable' ? '暂时无法取得任务状态。' : '正在获取任务状态…';
+function ConnectionNotice({ connection }: { connection: CardState['connection'] }) {
+  return connection === 'unavailable' ? (
+    <p className="connection-error" role="status">
+      连接暂不可用，显示上次确认的状态
+    </p>
+  ) : null;
+}
 
-    return (
-      <section className="card empty" role="status">
-        {message}
-      </section>
-    );
-  }
-
+function SingleTaskCard({
+  task,
+  connection,
+}: {
+  task: CardView;
+  connection: CardState['connection'];
+}) {
+  const { cardRef, now } = useCardClock(task.status === 'running');
   const name = task.memberName || '团队成员';
-  const model = task.modelName || task.modelId;
   return (
-    <section className="card" aria-label="鹿鸣团队协作任务">
+    <section ref={cardRef} className="card" aria-label="鹿鸣团队协作任务">
       <header className="card-header">
         <h2>{task.title}</h2>
-        <div className="status" data-status={task.status} role="status" aria-live="polite">
-          <TaskStatusText status={task.status} />
+        <div className="card-state">
+          <div className="status" data-status={task.status} role="status" aria-live="polite">
+            <TaskStatusText status={task.status} />
+          </div>
+          <TaskElapsed task={task} now={now} />
         </div>
       </header>
       <div className="identity">
         <Avatar avatar={task.avatar} label={name} className="card-avatar" />
         <div className="identity-text">
           <span className="member">{name}</span>
-          {model && <span className="model">{model}</span>}
+          <TaskModel task={task} />
         </div>
       </div>
       <Milestones task={task} />
-      {state.connection === 'unavailable' && (
-        <p className="connection-error" role="status">
-          连接暂不可用，显示上次确认的状态
-        </p>
-      )}
+      <ConnectionNotice connection={connection} />
+      <TaskSilence task={task} now={now} />
       <div className="card-feedback">
         <div className="progress" role="status" aria-live="polite">
           <Progress task={task} />
         </div>
         <TaskDetails task={task} />
       </div>
+    </section>
+  );
+}
+
+function GroupMember({ task, now }: { task: CardView; now: number }) {
+  const name = task.memberName || '团队成员';
+  const { label, tone, icon: Icon } = taskStatusDisplay[task.status];
+  return (
+    <details className="group-member" data-task-id={task.taskId}>
+      <summary>
+        <Avatar avatar={task.avatar} label={name} size="profile" className="group-avatar" />
+        <span className="group-identity">
+          <span className="group-name">{name}</span>
+          <span className="group-task-title">{task.title}</span>
+          <TaskSilence task={task} now={now} />
+        </span>
+        <span className="group-status" data-status={task.status} role="status">
+          <StatusText tone={tone}>
+            <Icon
+              aria-hidden="true"
+              className={task.status === 'running' ? 'teams-ui-spinner' : undefined}
+            />
+            {task.status === 'accepted' ? '已通过' : label}
+          </StatusText>
+        </span>
+        <TaskElapsed task={task} now={now} showUnavailable />
+        <ChevronDown className="group-chevron" aria-hidden="true" />
+      </summary>
+      <div className="group-member-detail">
+        <TaskModel task={task} />
+        <TaskRecent task={task} now={now} />
+        <TaskDetailsContent task={task} showReviewCount />
+      </div>
+    </details>
+  );
+}
+
+function GroupTaskCard({
+  group,
+  connection,
+}: {
+  group: NonNullable<CardState['group']>;
+  connection: CardState['connection'];
+}) {
+  const running = group.tasks.filter((task) => task.status === 'running').length;
+  const { cardRef, now } = useCardClock(running > 0);
+  const outcomeLabels = {
+    queued: '排队中',
+    submitted: '待验收',
+    accepted: '通过',
+    rejected: '未通过',
+    failed: '失败',
+    cancelled: '取消',
+    interrupted: '中断',
+  };
+  const outcomes = Object.entries(outcomeLabels).flatMap(([status, label]) => {
+    const count = group.tasks.filter((task) => task.status === status).length;
+    return count ? [count + ' 人' + label] : [];
+  });
+  const summary = running ? running + ' 人执行中' : outcomes.join(' · ');
+  return (
+    <section ref={cardRef} className="card group-card" aria-label="鹿鸣团队协作任务组">
+      <header className="group-summary">
+        <h2>{group.title}</h2>
+        <span className="group-count" role="status">
+          {group.tasks.length} 位成员 · {summary}
+        </span>
+      </header>
+      <ConnectionNotice connection={connection} />
+      <div className="group-members">
+        {group.tasks.map((task) => (
+          <GroupMember key={task.taskId} task={task} now={now} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function TaskCard({ state }: { state: CardState }) {
+  if (state.group) {
+    return <GroupTaskCard group={state.group} connection={state.connection} />;
+  }
+  if (state.task) {
+    return <SingleTaskCard task={state.task} connection={state.connection} />;
+  }
+
+  const message =
+    state.connection === 'unavailable' ? '暂时无法取得任务状态。' : '正在获取任务状态…';
+
+  return (
+    <section className="card empty" role="status">
+      {message}
     </section>
   );
 }

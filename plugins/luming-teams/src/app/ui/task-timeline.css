@@ -1,0 +1,81 @@
+.teams-task-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  font-size: var(--teams-ui-text-sm);
+  min-width: 0;
+}
+
+.teams-task-timeline > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 0 var(--teams-ui-space-3) var(--teams-ui-space-6);
+  overflow-wrap: anywhere;
+}
+
+.teams-task-timeline > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--teams-ui-space-1);
+  border-inline-start: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.teams-task-timeline-dot {
+  background: var(--teams-ui-muted);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  inset-inline-start: 0;
+}
+
+.teams-task-timeline > li[data-kind='accepted'] .teams-task-timeline-dot,
+.teams-task-timeline > li[data-kind='tool_completed'] .teams-task-timeline-dot {
+  background: var(--teams-ui-success);
+}
+
+.teams-task-timeline > li[data-kind='failed'] .teams-task-timeline-dot,
+.teams-task-timeline > li[data-kind='rejected'] .teams-task-timeline-dot,
+.teams-task-timeline > li[data-kind='tool_failed'] .teams-task-timeline-dot {
+  background: var(--teams-ui-danger);
+}
+
+.teams-task-timeline > li:last-child {
+  padding-block-end: 0;
+}
+
+.teams-task-timeline > li:last-child .teams-task-timeline-dot {
+  outline: var(--teams-ui-hairline) solid var(--teams-ui-muted);
+  outline-offset: 2px;
+}
+
+.teams-task-timeline time {
+  color: var(--teams-ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.teams-task-timeline p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.teams-task-timeline[data-compact] > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+  padding-block-end: var(--teams-ui-space-2);
+}
+
+.teams-task-timeline[data-compact] > li:last-child {
+  padding-block-end: 0;
+}
+
+.teams-task-timeline[data-compact] p {
+  flex: 1 1 10em;
+  min-width: 0;
+}

@@ -47,7 +47,12 @@ function checkParent(request: TaskRequest, parent?: TaskRecord) {
   }
 }
 
-function recover(store: TaskStore, runtime: TaskRuntime, ids = store.active()) {
+function recover(
+  store: TaskStore,
+  runtime: TaskRuntime,
+  ids = store.active(),
+  writeFaults?: Map<string, unknown>,
+) {
   for (const id of ids) {
     const release = runtime.acquire(id);
     if (!release) {
@@ -55,11 +60,16 @@ function recover(store: TaskStore, runtime: TaskRuntime, ids = store.active()) {
     }
 
     try {
-      store.change(id, (task) =>
-        isActive(task)
-          ? stop(task, 'interrupted', 'owner_lost', '执行进程已退出，请核对现场')
-          : null,
-      );
+      store.change(id, (task) => {
+        if (!isActive(task)) {
+          return null;
+        }
+
+        return writeFaults?.has(id)
+          ? stop(task, 'interrupted', 'recording_failed', '执行结果未能保存，请核对现场')
+          : stop(task, 'interrupted', 'owner_lost', '执行进程已退出，请核对现场');
+      });
+      writeFaults?.delete(id);
     } finally {
       release();
     }
@@ -97,43 +107,61 @@ export function createTaskService(
     jobs.set(id, job);
   }
 
-  function start(input: TaskInput, requireEnabled: boolean) {
-    const request = parseRequest(input);
-    validate(request);
-    const id = runtime.newId();
-    let release: (() => void) | undefined;
+  function start(inputs: TaskInput[], requireEnabled: boolean) {
+    const requests = inputs.map(parseRequest);
+    for (const field of ['requestId', 'memberId'] as const) {
+      if (new Set(requests.map((item) => item[field])).size !== requests.length) {
+        throw new Error('Duplicate group ' + field);
+      }
+    }
+
+    const initial = requests.map((request) => {
+      validate(request);
+      return initialTask(runtime.newId(), projectId, request, origin);
+    });
+    const locks = new Map<string, () => void>();
     try {
-      const initial = initialTask(id, projectId, request, origin);
-      const result = store.create(
+      const records = store.createGroup(
         initial,
-        (parent) => {
+        ({ id, request }, parent) => {
           checkParent(request, parent);
-          release = runtime.acquire(id);
+          const release = runtime.acquire(id);
           if (!release) {
             throw new Error('Could not acquire task ownership.');
           }
+
+          locks.set(id, release);
         },
         requireEnabled,
       );
 
-      if (release) {
-        schedule(result.task, release);
-        release = undefined;
+      for (const { task } of records) {
+        const release = locks.get(task.id);
+        if (release) {
+          schedule(task, release);
+          locks.delete(task.id);
+        }
       }
-
-      return result;
+      return records;
     } finally {
-      release?.();
+      for (const release of locks.values()) {
+        release();
+      }
     }
   }
 
-  function get(id: string) {
-    const task = store.get(id);
-    if (isActive(task) && faults.has(id)) {
-      throw new Error('Task execution could not be recorded.', { cause: faults.get(id) });
-    }
+  function recoverWriteFaults(ids = [...faults.keys()]) {
+    recover(
+      store,
+      runtime,
+      ids.filter((id) => faults.has(id) && !jobs.has(id)),
+      faults,
+    );
+  }
 
-    return task;
+  function get(id: string) {
+    recoverWriteFaults([id]);
+    return store.get(id);
   }
 
   async function wait(id: string, timeoutMs = 15000) {
@@ -141,7 +169,7 @@ export function createTaskService(
     let task = get(id);
     while (isActive(task) && Date.now() < deadline) {
       if (!jobs.has(id)) {
-        recover(store, runtime, [id]);
+        recover(store, runtime, [id], faults);
       }
       const duration = Math.min(100, deadline - Date.now());
       await new Promise<void>((resolve) => {
@@ -161,6 +189,8 @@ export function createTaskService(
       throw new Error('Invalid task status.');
     }
 
+    recoverWriteFaults();
+
     return store.list({
       ...filter,
       limit: bounded(filter.limit ?? 50, 100),
@@ -169,9 +199,10 @@ export function createTaskService(
   }
 
   return {
-    start: (input: TaskInput) => start(input, false).task,
+    start: (input: TaskInput) => start([input], false)[0]!.task,
+    startGroup: (inputs: TaskInput[]) => start(inputs, true),
     startSelected(input: TaskInput) {
-      const { task, memberName, memberAvatar } = start(input, true);
+      const { task, memberName, memberAvatar } = start([input], true)[0]!;
 
       return { task, memberName, memberAvatar };
     },
@@ -179,12 +210,23 @@ export function createTaskService(
     wait,
     list,
     cancel: (id: string) => store.change(id, requestCancellation),
-    progress: (id: string) => store.progress(id),
-    events: (id: string, afterSequence = 0) =>
-      store.events(id, bounded(afterSequence, Number.MAX_SAFE_INTEGER)),
+    progress(id: string) {
+      recoverWriteFaults([id]);
+      return store.progress(id);
+    },
+    events(id: string, afterSequence = 0) {
+      const sequence = bounded(afterSequence, Number.MAX_SAFE_INTEGER);
+      recoverWriteFaults([id]);
+      return store.events(id, sequence);
+    },
+    recentEvents(id: string, limit: number) {
+      const size = bounded(limit, 100);
+      recoverWriteFaults([id]);
+      return store.recentEvents(id, size);
+    },
     review: (id: string, input: ReviewInput) =>
       store.change(id, (task) => reviewTask(task, input, origin)),
-    recover: () => recover(store, runtime),
+    recover: () => recover(store, runtime, store.active(), faults),
     async drain() {
       await Promise.all(jobs.values());
     },

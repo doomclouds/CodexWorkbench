@@ -59,6 +59,20 @@ body {
   font-weight: var(--teams-ui-text-section-weight);
 }
 
+.card-state {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--teams-ui-space-2);
+}
+
+.task-elapsed {
+  color: var(--card-muted);
+  font-size: var(--teams-ui-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .status {
   display: flex;
   align-items: center;
@@ -176,6 +190,17 @@ body {
   color: var(--card-warning);
   margin: 0 0 var(--teams-ui-space-2);
   font-size: var(--teams-ui-text-xs);
+}
+
+.task-silence {
+  display: block;
+  font-size: var(--teams-ui-text-xs);
+  color: var(--card-muted);
+  margin: 0 0 var(--teams-ui-space-2);
+}
+
+.task-silence[data-level='stalled'] {
+  color: var(--card-warning);
 }
 
 .card-feedback {
@@ -304,6 +329,226 @@ body {
   margin: 0;
 }
 
+.group-card {
+  font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Microsoft YaHei', var(--teams-ui-font);
+}
+
+.group-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-3);
+  padding-bottom: var(--teams-ui-space-3);
+  border-bottom: var(--teams-ui-hairline) solid var(--card-border);
+}
+
+.group-summary .group-count {
+  max-width: 55%;
+  color: var(--card-muted);
+  font-size: var(--teams-ui-text-md);
+  text-align: end;
+}
+
+.group-card .connection-error {
+  margin: var(--teams-ui-space-2) 0 0;
+}
+
+.group-member {
+  border-bottom: var(--teams-ui-hairline) solid var(--card-border);
+}
+
+.group-member:last-child {
+  border-bottom: 0;
+}
+
+.group-member > summary {
+  display: grid;
+  grid-template-columns: var(--teams-ui-profile) minmax(0, 1fr) 7em minmax(7ch, max-content) auto;
+  gap: var(--teams-ui-space-3);
+  align-items: center;
+  min-height: var(--teams-ui-touch);
+  padding: var(--teams-ui-space-3) 0;
+  border-radius: var(--teams-ui-radius-control);
+  cursor: pointer;
+  list-style: none;
+}
+
+.group-member > summary::-webkit-details-marker {
+  display: none;
+}
+
+.group-member > summary:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--card-focus);
+  outline-offset: var(--teams-ui-focus-offset);
+}
+
+.group-member > summary:hover {
+  background: var(--teams-ui-hover);
+}
+
+.group-member:last-child:not([open]) > summary {
+  padding-bottom: 0;
+}
+
+.group-identity {
+  display: grid;
+  min-width: 0;
+  gap: var(--teams-ui-space-1);
+}
+
+.group-name {
+  font-weight: var(--teams-ui-text-section-weight);
+  font-size: var(--teams-ui-text-lg);
+  line-height: 1.35;
+}
+
+.group-task-title {
+  color: var(--card-muted);
+  font-size: var(--teams-ui-text-md);
+  line-height: 1.4;
+}
+
+.group-identity .task-silence {
+  margin: 0;
+}
+
+.group-status {
+  white-space: nowrap;
+}
+
+.group-status .teams-ui-status {
+  font-size: var(--teams-ui-text-md);
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.group-card .group-status[data-status='running'] .teams-ui-status {
+  color: var(--teams-ui-activity);
+}
+
+.group-card .group-status[data-status='submitted'] .teams-ui-status {
+  color: var(--teams-ui-awaiting);
+}
+
+.group-card .task-elapsed {
+  min-width: 5ch;
+  text-align: end;
+  font-size: var(--teams-ui-text-md);
+}
+
+.group-chevron {
+  color: var(--card-muted);
+  justify-self: end;
+}
+
+.group-member[open] .group-chevron {
+  transform: rotate(180deg);
+}
+
+.group-member-detail {
+  display: grid;
+  gap: var(--teams-ui-space-2);
+  margin-inline-start: calc(var(--teams-ui-profile) + var(--teams-ui-space-3));
+  padding-bottom: var(--teams-ui-space-3);
+  font-size: var(--teams-ui-text-md);
+}
+
+.group-member-detail .model {
+  font-size: var(--teams-ui-text-md);
+}
+
+.group-member:last-child .group-member-detail {
+  padding-bottom: 0;
+}
+
+.group-member-detail h3 {
+  margin: 0 0 var(--teams-ui-space-1);
+  font-size: var(--teams-ui-text-sm);
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.group-member-detail p {
+  margin: 0;
+}
+
+.task-recent {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-2);
+  color: var(--card-muted);
+}
+
+.task-recent-message {
+  display: flex;
+  gap: var(--teams-ui-space-2);
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.task-recent-message svg {
+  color: var(--teams-ui-activity);
+}
+
+.task-recent-time {
+  flex: 0 0 auto;
+  max-width: 40%;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 420px) {
+  .group-summary {
+    flex-direction: column;
+    gap: var(--teams-ui-space-1);
+  }
+
+  .group-summary .group-count {
+    max-width: none;
+    text-align: start;
+  }
+
+  .group-member > summary {
+    grid-template-columns: var(--teams-ui-avatar) minmax(0, 1fr) max-content;
+    row-gap: var(--teams-ui-space-1);
+    column-gap: var(--teams-ui-space-2);
+  }
+
+  .group-member .group-avatar {
+    width: var(--teams-ui-avatar);
+    height: var(--teams-ui-avatar);
+    align-self: start;
+  }
+
+  .group-avatar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .group-identity {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .group-status {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .group-card .task-elapsed {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .group-chevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .group-member-detail {
+    margin-inline-start: calc(var(--teams-ui-avatar) + var(--teams-ui-space-2));
+  }
+}
+
 @media (max-width: 360px) {
   .card {
     padding: var(--teams-ui-space-3);
@@ -342,17 +587,8 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .status[data-status='running'] svg {
-    animation: card-spin var(--teams-ui-motion-busy-spin) infinite;
-  }
-
-  .detail-control svg {
+  .detail-control svg,
+  .group-chevron {
     transition: transform var(--teams-ui-motion-state-change);
-  }
-
-  @keyframes card-spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 }

@@ -345,6 +345,19 @@ test('limits event pages without changing sequence and rejects malformed revisio
     store.events(id, 100).map((event) => event.sequence),
     [101, 102],
   );
+  assert.deepEqual(
+    store.recentEvents(id, 3).map((event) => event.sequence),
+    [100, 101, 102],
+  );
+  store.change(id, (task) => ({
+    ...phaseChange(task, 'waiting_member', 'active'),
+    kind: 'heartbeat',
+  }));
+  assert.equal(store.events(id, 102)[0].kind, 'heartbeat');
+  assert.deepEqual(
+    store.recentEvents(id, 3).map((event) => event.sequence),
+    [100, 101, 102],
+  );
   const current = store.get(id);
   assert.throws(
     () =>

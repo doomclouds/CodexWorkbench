@@ -1,5 +1,5 @@
 import { App } from '@modelcontextprotocol/ext-apps';
-import { cardSchema, type CardView } from '../../contracts/card.ts';
+import { cardSchema, groupSchema, groupUpdates, type CardView } from '../../contracts/card.ts';
 import { teamsVersion } from '../../contracts/version.ts';
 import { createThemeSync } from './theme.ts';
 
@@ -7,6 +7,7 @@ export type Connection = 'waiting' | 'connected' | 'unavailable';
 
 export interface CardState {
   task?: CardView;
+  group?: { title: string; tasks: CardView[] };
   connection: Connection;
 }
 
@@ -41,17 +42,17 @@ export function connectTaskCard(onState: (state: CardState) => void) {
 
   function schedule() {
     clearTimeout(timer);
-    if (!state.task || !token || disposed) {
+    const tasks = state.group?.tasks ?? (state.task ? [state.task] : []);
+    if (!token || disposed || tasks.every(isFinal)) {
       return;
     }
-    if (document.hidden || pending || isFinal(state.task)) {
+    if (document.hidden || pending) {
       return;
     }
 
-    let interval = state.task.status === 'submitted' ? 3000 : 1000;
-    if (state.connection === 'unavailable') {
-      interval = 5000;
-    }
+    const active = tasks.some((task) => task.status === 'queued' || task.status === 'running');
+    const delay = active ? 1000 : 3000;
+    const interval = state.connection === 'unavailable' ? 5000 : delay;
     timer = setTimeout(() => {
       refresh().catch(markUnavailable).finally(schedule);
     }, interval);
@@ -61,23 +62,16 @@ export function connectTaskCard(onState: (state: CardState) => void) {
     publish({ ...state, connection: 'unavailable' });
   }
 
-  function merge(view: CardView) {
-    const current = state.task;
-    if (!current) {
-      publish({ task: view, connection: 'connected' });
-      return;
-    }
+  function merge(current: CardView, view: CardView): CardView {
     if (view.taskId !== current.taskId || view.memberId !== current.memberId) {
       throw new Error('Unrelated task or member result');
     }
-
-    if (view.revision <= current.revision) {
-      publish({ task: current, connection: 'connected' });
-      return;
+    if (view.revision <= current.revision || isFinal(current)) {
+      return current;
     }
 
     const modelId = view.modelId ?? current.modelId;
-    const task = {
+    return {
       ...view,
       memberName: view.memberName ?? current.memberName,
       avatar: view.avatar ?? current.avatar,
@@ -85,33 +79,66 @@ export function connectTaskCard(onState: (state: CardState) => void) {
       modelName: view.modelName ?? (modelId === current.modelId ? current.modelName : undefined),
       dispatched: view.dispatched ?? current.dispatched,
     };
-    publish({ task, connection: 'connected' });
   }
 
   async function refresh() {
-    const task = state.task;
-    if (!task || !token || disposed) {
+    const { task, group } = state;
+    if (!token || disposed) {
       return;
     }
-    if (document.hidden || pending || isFinal(task)) {
+    if (document.hidden || pending) {
+      return;
+    }
+
+    const request = group
+      ? {
+          name: 'team_group_progress',
+          arguments: {
+            groupToken: token,
+            afterRevisions: group.tasks.map((item) => item.revision),
+          },
+        }
+      : task && {
+          name: 'team_progress',
+          arguments: { taskId: task.taskId, cardToken: token, afterRevision: task.revision },
+        };
+
+    if (!request) {
       return;
     }
 
     pending = new AbortController();
     try {
-      const result = await app.callServerTool(
-        {
-          name: 'team_progress',
-          arguments: { taskId: task.taskId, cardToken: token, afterRevision: task.revision },
-        },
-        { signal: pending.signal, timeout: 10000, resetTimeoutOnProgress: false },
-      );
+      const result = await app.callServerTool(request, {
+        signal: pending.signal,
+        timeout: 10000,
+        resetTimeoutOnProgress: false,
+      });
 
       if (result.isError) {
         throw new Error('Task progress unavailable');
       }
 
-      merge(cardSchema.parse(result.structuredContent));
+      if (group) {
+        const { updates } = groupUpdates.parse(result.structuredContent);
+        const byId = new Map(updates.map((item) => [item.taskId, item]));
+        const tasks = group.tasks.map((item) => {
+          const update = byId.get(item.taskId);
+          byId.delete(item.taskId);
+          return update ? merge(item, update) : item;
+        });
+
+        if (byId.size || new Set(updates.map((item) => item.taskId)).size !== updates.length) {
+          throw new Error('Unexpected group task');
+        }
+
+        publish({ group: { title: group.title, tasks }, connection: 'connected' });
+      } else if (task) {
+        publish({
+          task: merge(task, cardSchema.parse(result.structuredContent)),
+          connection: 'connected',
+        });
+      }
     } finally {
       pending = undefined;
     }
@@ -125,27 +152,29 @@ export function connectTaskCard(onState: (state: CardState) => void) {
   }
 
   app.addEventListener('toolresult', (result) => {
-    if (disposed || state.task) {
+    if (disposed || state.task || state.group) {
       return;
     }
 
-    const view = cardSchema.safeParse(result.structuredContent);
-    const cardToken = result._meta?.cardToken;
-    if (result.isError || !view.success) {
-      publish({ connection: 'unavailable' });
+    const group = groupSchema.safeParse(result.structuredContent);
+    const single = cardSchema.safeParse(result.structuredContent);
+    if (result.isError || (!group.success && !single.success)) {
+      markUnavailable();
       return;
     }
-    token = typeof cardToken === 'string' && cardToken ? cardToken : undefined;
-    if (!token && !isFinal(view.data)) {
-      publish({ task: view.data, connection: 'unavailable' });
-      return;
-    }
-    merge(view.data);
+    const grant = group.success ? result._meta?.groupToken : result._meta?.cardToken;
+    token = typeof grant === 'string' && grant ? grant : undefined;
+    const tasks = group.data?.tasks ?? (single.data ? [single.data] : []);
+    publish({
+      group: group.data,
+      task: single.data,
+      connection: token || tasks.every(isFinal) ? 'connected' : 'unavailable',
+    });
     schedule();
   });
   app.addEventListener('toolcancelled', () => {
-    if (!state.task) {
-      publish({ connection: 'unavailable' });
+    if (!state.task && !state.group) {
+      markUnavailable();
     }
   });
   app.addEventListener('hostcontextchanged', applyContext);

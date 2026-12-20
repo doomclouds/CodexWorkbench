@@ -57,7 +57,7 @@ try {
   }
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 19);
   const manage = tools.find((tool) => tool.name === 'team_manage');
   assert.deepEqual(manage._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
   const { resources } = await client.listResources();
@@ -99,7 +99,7 @@ try {
   const progress = await call('team_progress', { taskId, cardToken: started._meta.cardToken });
   assert.equal(progress.structuredContent.status, 'accepted');
   console.log(
-    `Standalone stdio package ${manifest.version}: marketplace entry, assets, skill, 17 tools, thread panel, member reference, card, submitted, reviewed, accepted.`,
+    `Standalone stdio package ${manifest.version}: marketplace entry, assets, skill, ${tools.length} tools, thread panel, member reference, card, submitted, reviewed, accepted.`,
   );
 } finally {
   await client.close();

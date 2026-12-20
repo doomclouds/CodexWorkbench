@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   memberRecordSchema,
+  defaultPromptTimeoutMs,
+  defaultProviderId,
   parseMember,
   parseProvider,
   parseProviderDraft,
@@ -423,11 +425,37 @@ function deleteProvider(database: DatabaseSync, id: ProviderId, revision: number
   database.prepare('DELETE FROM providers WHERE id = ? AND revision = ?').run(id, revision);
 }
 
+function updateLegacyPreset(database: DatabaseSync): void {
+  const condition = `id = ? AND kind = ? AND revision = 1
+    AND json_extract(settings_json, '$.promptTimeoutMs') = 180000`;
+  const identity = [defaultProviderId, defaultProviderId] as const;
+  if (!database.prepare(`SELECT 1 FROM providers WHERE ${condition}`).get(...identity)) {
+    return;
+  }
+
+  transaction(database, () => {
+    database
+      .prepare(`
+        UPDATE providers SET settings_json = json_set(settings_json, '$.promptTimeoutMs', ?),
+          revision = revision + 1, updated_at = ? WHERE ${condition}
+      `)
+      .run(defaultPromptTimeoutMs, Date.now(), ...identity);
+  });
+}
+
 export function createConfigurationStore(directory: string): ConfigurationStore {
   const root = resolve(directory);
+  let initialized = false;
 
   function read<T>(operation: (database: DatabaseSync) => T): T {
-    return withTeamsDatabase(root, operation);
+    return withTeamsDatabase(root, (database) => {
+      if (!initialized) {
+        updateLegacyPreset(database);
+        initialized = true;
+      }
+
+      return operation(database);
+    });
   }
 
   function readSnapshot<T>(operation: (database: DatabaseSync) => T): T {

@@ -1,5 +1,7 @@
 import type { Catalog, ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
 import {
+  defaultControlTimeoutMs,
+  defaultPromptTimeoutMs,
   hasInlineCredentials,
   memberSchema,
   providerDraftSchema,
@@ -124,7 +126,12 @@ export function newProvider(key: number): ProviderEditor {
     kind: 'acp',
     name: '',
     enabled: true,
-    settings: { entryPath: null, args: [], controlTimeoutMs: 15000, promptTimeoutMs: 180000 },
+    settings: {
+      entryPath: null,
+      args: [],
+      controlTimeoutMs: defaultControlTimeoutMs,
+      promptTimeoutMs: defaultPromptTimeoutMs,
+    },
   };
 
   return { kind: 'provider', draft: initial, initial, key, focusName: true };

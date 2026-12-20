@@ -86,7 +86,10 @@ test('DSH diagnostic selection failure closes the session without retrying or pr
 
 test('DSH connection check observes the configured control timeout', async (t) => {
   const { cwd, settings } = fixture(t);
-  await assert.rejects(testConnection({ ...settings, controlTimeoutMs: 1 }, cwd, providerId));
+  await assert.rejects(testConnection({ ...settings, controlTimeoutMs: 1 }, cwd, providerId), {
+    code: 'provider_control_timeout',
+    timeoutMs: 1,
+  });
 });
 
 test('missing scripts and directories are diagnosed on demand after offline saving succeeds', async (t) => {

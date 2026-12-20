@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, Folder } from 'lucide-react';
 import type { HistoryDetail } from '../../contracts/admin.ts';
 import { statuses, type TaskStatus } from '../../contracts/task.ts';
 import { Button, Select, StatusText } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
+import { TaskTimeline } from '../ui/task-timeline.tsx';
 import type { AdminController } from './controller.ts';
+import { Markdown } from '../ui/markdown.tsx';
 import './history.css';
 
 const statusOptions = [
@@ -167,7 +169,8 @@ function EvidenceList({
       <ul>
         {items.map((item, index) => (
           <li key={index}>
-            {item.kind} · {item.description}
+            <span>{item.kind}</span>
+            <Markdown text={item.description} />
           </li>
         ))}
       </ul>
@@ -182,8 +185,8 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
       <h3>成员交付</h3>
       {delivery ? (
         <>
-          {delivery.summary && <p>{delivery.summary}</p>}
-          <p className="admin-preformatted">{delivery.content}</p>
+          {delivery.summary && <Markdown text={delivery.summary} />}
+          <Markdown text={delivery.content} />
           {!!delivery.artifacts.length && (
             <div>
               <h4>交付文件</h4>
@@ -203,7 +206,9 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
               <h4>限制</h4>
               <ul>
                 {delivery.limitations.map((item, index) => (
-                  <li key={index}>{item}</li>
+                  <li key={index}>
+                    <Markdown text={item} />
+                  </li>
                 ))}
               </ul>
             </div>
@@ -215,7 +220,7 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
       {detail.partialOutput && !delivery && (
         <div>
           <h4>部分回复</h4>
-          <p className="admin-preformatted">{detail.partialOutput}</p>
+          <Markdown text={detail.partialOutput} />
         </div>
       )}
     </section>
@@ -237,14 +242,14 @@ function Review({ detail }: { detail: HistoryDetail }) {
           return (
             <li key={criterion.id}>
               <div className="admin-criterion">
-                <strong>{criterion.description}</strong>
+                <Markdown text={criterion.description} />
                 {check && (
                   <StatusText tone={checkDisplay[check.result].tone}>
                     {checkDisplay[check.result].label}
                   </StatusText>
                 )}
               </div>
-              {check && <p className="admin-preformatted">{check.reason}</p>}
+              {check && <Markdown text={check.reason} />}
             </li>
           );
         })}
@@ -253,7 +258,7 @@ function Review({ detail }: { detail: HistoryDetail }) {
       {review?.feedback && (
         <div>
           <h4>返工建议</h4>
-          <p className="admin-preformatted">{review.feedback}</p>
+          <Markdown text={review.feedback} />
         </div>
       )}
     </section>
@@ -318,6 +323,28 @@ function Execution({ detail }: { detail: HistoryDetail }) {
   );
 }
 
+function Timeline({ detail }: { detail: HistoryDetail }) {
+  const [expanded, setExpanded] = useState(false);
+  const olderCount = Math.max(0, detail.events.length - 6);
+  const events = expanded ? detail.events : detail.events.slice(-6);
+
+  return (
+    <section className="admin-detail-section">
+      <h3>执行时间线</h3>
+      {olderCount > 0 && (
+        <Button
+          label={expanded ? '收起较早记录' : `查看较早的 ${olderCount} 条记录`}
+          className="admin-timeline-toggle"
+          variant="ghost"
+          expanded={expanded}
+          onActivate={() => setExpanded(!expanded)}
+        />
+      )}
+      {events.length > 0 ? <TaskTimeline events={events} /> : <StatusText>暂无执行记录</StatusText>}
+    </section>
+  );
+}
+
 function TaskDetail({ detail }: { detail: HistoryDetail }) {
   const { request, review } = detail;
 
@@ -328,7 +355,7 @@ function TaskDetail({ detail }: { detail: HistoryDetail }) {
           <h2>{request.title}</h2>
           <TaskStatusText status={detail.status} />
         </div>
-        {review && <p className="admin-preformatted">{review.summary}</p>}
+        {review && <Markdown text={review.summary} />}
         {detail.errorMessage && (
           <p className="admin-error" role="status">
             {detail.errorMessage}
@@ -336,11 +363,12 @@ function TaskDetail({ detail }: { detail: HistoryDetail }) {
         )}
       </header>
       <Execution detail={detail} />
+      <Timeline detail={detail} />
       <section className="admin-detail-section">
         <h3>任务目标</h3>
-        <p className="admin-preformatted">{request.objective}</p>
+        <Markdown text={request.objective} />
         <h4>任务指令</h4>
-        <p className="admin-preformatted">{request.instructions}</p>
+        <Markdown text={request.instructions} />
         {request.previousTaskId && (
           <p>
             {request.relation === 'retry' ? '重试任务' : '返工任务'} · {request.previousTaskId}

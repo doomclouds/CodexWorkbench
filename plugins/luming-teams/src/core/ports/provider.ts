@@ -1,10 +1,17 @@
 import type { ProviderId, ProviderSessionId } from '../../contracts/identity.ts';
 import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts';
 
+export interface PromptActivity {
+  kind: 'analysis' | 'reply' | 'tool_started' | 'tool_completed' | 'tool_failed' | 'heartbeat';
+  message: string;
+  toolsActive: boolean;
+}
+
 export interface PromptControls {
   readonly signal: AbortSignal;
   onWorking?(): void;
-  onTool(): void;
+  onTool?(): void;
+  onActivity?(activity: PromptActivity): void;
   onPartial?(text: string): void;
 }
 

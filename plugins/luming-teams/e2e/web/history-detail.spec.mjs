@@ -95,6 +95,7 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await expect(detail).toContainText('检查窄窗布局');
   await expect(detail).toContainText('fixture: ');
   await expect(detail.getByRole('heading', { level: 3 })).toHaveText([
+    '执行时间线',
     '任务目标',
     '成员交付',
     '验收条件与结论',
@@ -113,6 +114,174 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await expect(detail).toContainText('请补充验证');
   await detail.getByText(/独立比对视口和焦点顺序/u).scrollIntoViewIfNeeded();
   await capture(host, info, '按条件核对结论与独立验收证据');
+});
+
+test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整时间线', async ({ page, admin }, info) => {
+  const reply = [
+    '## 检查报告',
+    '',
+    '中文**「通过。」**继续，中文**（复核结果）**可用，**强调。**继续。',
+    '内联 `src/view.ts`、*说明* 与 ~~旧结果~~。',
+    '实体 &amp; &lt;tag&gt;，保留 \\*\\*字面量\\*\\*。',
+    '',
+    '- 第一项',
+    '  - 嵌套项',
+    '- [x] 第二项',
+    '',
+    '1. 核对',
+    '2. 验收',
+    '',
+    '| 文件 | 状态 | 内容 | 位置 | 依据 | 结论 |',
+    '| --- | :---: | --- | --- | --- | --- |',
+    '| view.ts | 通过 | 长内容 | 项目甲 | 已核对 | 无问题 |',
+    '',
+    '```ts',
+    'const value = "' + 'long'.repeat(70) + '";',
+    'console.log(value);',
+    '```',
+    '',
+    '[网页](https://example.invalid/link)',
+    '![外部图](https://example.invalid/image.png)',
+    '[危险链接](javascript:alert(1))',
+    '',
+    '<img src="https://example.invalid/raw.png" onerror="alert(1)">',
+    '<script>alert(1)</script>',
+  ].join('\n');
+  const entryPath = join(admin.directory, 'markdown-agent.mjs');
+  writeFileSync(
+    entryPath,
+    readFileSync(admin.fixtureFile, 'utf8').replace(
+      /chunk\(sessionId, 'fixture: '\);\r?\n  chunk\(sessionId, text\);/u,
+      'chunk(sessionId, ' + JSON.stringify(reply) + ');',
+    ),
+  );
+  const { provider, members } = admin.configuration;
+  const initial = provider.list()[0];
+  provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, entryPath },
+  });
+  const member = members.create(memberInput('排版核对员'));
+  await admin.delegate(member.id, admin.project, 'markdown', 'accept', {
+    title: 'Markdown 排版',
+    objective: '检查 **目标**',
+    instructions: '使用 `src/view.ts` 核对。',
+  });
+  const host = await openMember(admin, page, member.name);
+  const { frame } = host;
+  const external = [];
+  const dialogs = [];
+  page.on('request', (request) => {
+    if (request.url().includes('example.invalid')) {
+      external.push(request.url());
+    }
+  });
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+
+  await frame.getByText('项目甲', { exact: true }).click();
+  await frame.getByText('Markdown 排版', { exact: true }).click();
+  const detail = frame.getByRole('article');
+  const delivery = detail
+    .locator('section')
+    .filter({ has: frame.getByRole('heading', { name: '成员交付' }) });
+  await expect(delivery.getByRole('heading', { name: '检查报告' })).toBeVisible();
+  await expect(detail.locator('.task-markdown strong').filter({ hasText: '目标' })).toBeVisible();
+  await expect(delivery.locator('strong')).toHaveText(['「通过。」', '（复核结果）', '强调。']);
+  await expect(delivery.locator('code').first()).toHaveText('src/view.ts');
+  await expect(delivery).toContainText('实体 & <tag>，保留 **字面量**。');
+  await expect(delivery.getByText('嵌套项', { exact: true })).toBeVisible();
+  await expect(delivery.getByRole('columnheader', { name: '状态' })).toBeVisible();
+  await expect(delivery.locator('pre')).toContainText('console.log(value)');
+  await expect(delivery.locator('a, img, script, [onerror]')).toHaveCount(0);
+  await expect(delivery).toContainText('https://example.invalid/image.png');
+  await expect(delivery).toContainText('javascript:alert(1)');
+  await expect(delivery).toContainText('<script>alert(1)</script>');
+  expect(external).toEqual([]);
+  expect(dialogs).toEqual([]);
+
+  const timeline = detail.getByRole('list', { name: '执行时间线' });
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  const expand = detail.getByRole('button', { name: /查看较早的 .* 条记录/u });
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect(detail.getByRole('button', { name: '收起较早记录' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(await timeline.getByRole('listitem').count()).toBeGreaterThan(6);
+  const timestamps = await timeline
+    .locator('time')
+    .evaluateAll((items) => items.map((item) => item.dateTime));
+  expect(timestamps).toEqual([...timestamps].sort((left, right) => left.localeCompare(right)));
+  await capture(host, info, '展开执行时间线');
+  await detail.getByRole('button', { name: '收起较早记录' }).click();
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+
+  await delivery.getByRole('heading', { name: '检查报告' }).scrollIntoViewIfNeeded();
+  await assertReadable(host);
+  await capture(host, info, '明亮主题 Markdown 正文');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.evaluate(() => window.teamsHost.theme('dark'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await delivery.getByRole('heading', { name: '检查报告' }).scrollIntoViewIfNeeded();
+  await assertReadable(host);
+  await capture(host, info, '窄窗暗色 Markdown 正文');
+  const table = delivery.getByRole('region', { name: '表格' });
+  await table.focus();
+  await expect(table).toBeFocused();
+  expect(await table.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  const code = delivery.locator('pre');
+  await code.focus();
+  await expect(code).toBeFocused();
+  expect(await code.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await capture(host, info, '窄窗可滚动表格与代码');
+  expect(external).toEqual([]);
+  expect(dialogs).toEqual([]);
+});
+
+test('管理面板历史列表和详情的执行图标持续转动，并尊重减少动效设置', async ({
+  page,
+  admin,
+}, info) => {
+  const { provider } = admin.configuration;
+  const initial = provider.list()[0];
+  provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, promptTimeoutMs: 30000 },
+  });
+  const member = admin.configuration.members.create(memberInput('执行动画核对员'));
+  const { connection, metadata } = await admin.model();
+  const start = await connection.invoke(
+    'team_start',
+    request(member.id, 'spinner', { title: '进行中的任务', instructions: '[[cancel-me]]' }),
+    metadata,
+  );
+  const { taskId } = start.structuredContent;
+  const host = await openMember(admin, page, member.name);
+  const { frame } = host;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await frame.getByText('项目甲', { exact: true }).click();
+  const row = frame.getByRole('button', { name: /进行中的任务/u });
+  const rowSpinner = row.locator('.teams-ui-spinner');
+  await expect(rowSpinner).toBeVisible();
+  async function expectSpinning(spinner) {
+    const orientation = () => spinner.evaluate((element) => element.getScreenCTM().a);
+    const initial = await orientation();
+    await expect.poll(orientation).not.toEqual(initial);
+  }
+  await expectSpinning(rowSpinner);
+  await row.click();
+  const detail = frame.getByRole('article');
+  const detailSpinner = detail.locator('.admin-task-title .teams-ui-spinner');
+  await expect(detailSpinner).toBeVisible();
+  await expectSpinning(detailSpinner);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(detailSpinner).toHaveCSS('animation-name', 'none');
+  await capture(host, info, '运行中详情与减少动效');
+  await connection.invoke('team_cancel', { taskId }, metadata);
+  await expect(detail.locator('.admin-task-title')).toContainText('已取消');
+  await expect(detailSpinner).toHaveCount(0);
 });
 
 test('打开历史后成员改名、项目重名，导航更新且执行快照保留原名', async ({ page, admin }, info) => {

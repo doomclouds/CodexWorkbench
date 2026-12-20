@@ -13,6 +13,8 @@ async function diagnostics(file, code) {
 }
 
 const allowed = [
+  ['app/ui/markdown.tsx', "import { Marked } from 'marked';"],
+  ['app/ui/markdown.tsx', "import { decodeHTMLStrict } from 'entities';"],
   ['app/admin/editor.tsx', 'const field = <TextField label="成员" />;'],
   ['app/admin/editor.tsx', 'const field = <TextField {...(props as Props)} />;'],
   ['app/admin/editor.tsx', 'const field = <TextField {...({[style]: value} as const)} />;'],
@@ -146,6 +148,8 @@ for (const [file, code] of allowed) {
 }
 
 const rejected = [
+  ['core/tasks/service.ts', "import { Marked } from 'marked';"],
+  ['app/card/task-card.tsx', "import { decodeHTMLStrict } from 'entities';"],
   ['app/admin/page.tsx', "import '../card/task-card.tsx';"],
   ['app/card/task-card.tsx', "import '../../bridge/mcp/admin.ts';"],
   ['app/card/task-card.tsx', "import '../../bridge/mcp/admin';"],

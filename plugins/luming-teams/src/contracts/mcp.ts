@@ -3,6 +3,14 @@ import { reviewSchema, statuses, taskRequestSchema } from './task.ts';
 
 export const mentionInput = z.strictObject({ query: z.string() });
 export const startInput = taskRequestSchema;
+export const groupInput = z.strictObject({
+  title: z.string().trim().min(1),
+  tasks: z.array(taskRequestSchema).min(2),
+});
+export const groupProgressInput = z.strictObject({
+  groupToken: z.uuid(),
+  afterRevisions: z.array(z.int().nonnegative()),
+});
 export const taskInput = z.strictObject({ taskId: z.uuid() });
 export const waitInput = taskInput.extend({ timeoutMs: z.int().min(0).max(15000).default(15000) });
 export const reviewInput = reviewSchema.extend({ taskId: z.uuid(), reviewToken: z.uuid() });

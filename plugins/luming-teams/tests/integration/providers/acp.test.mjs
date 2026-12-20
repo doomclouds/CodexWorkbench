@@ -409,7 +409,7 @@ test('failed prompt propagates the protocol failure without retry', async (t) =>
   const { provider, cwd, requests, messages } = fixture(t, 'prompt-error');
   const session = await provider.open(cwd);
   try {
-    await assert.rejects(session.prompt('do not repeat'));
+    await assert.rejects(session.prompt('do not repeat'), { code: 'provider_request_failed' });
   } finally {
     await session.close();
   }
@@ -427,7 +427,9 @@ for (const mode of ['prompt-exit', 'prompt-timeout']) {
     });
     const session = await provider.open(cwd);
     try {
-      await assert.rejects(session.prompt('interrupted prompt'));
+      await assert.rejects(session.prompt('interrupted prompt'), {
+        code: mode === 'prompt-exit' ? 'provider_disconnected' : 'provider_timeout',
+      });
     } finally {
       try {
         await session.close();
@@ -441,3 +443,26 @@ for (const mode of ['prompt-exit', 'prompt-timeout']) {
     await assertExited(messages);
   });
 }
+
+test('ongoing current-session updates do not extend the prompt total deadline', async (t) => {
+  const { provider, cwd, requests, messages } = fixture(t, 'prompt-stream-timeout', {
+    controlTimeoutMs: 5000,
+    promptTimeoutMs: 600,
+  });
+  const session = await provider.open(cwd);
+  const partial = [];
+  try {
+    await assert.rejects(
+      session.prompt('interrupted prompt', {
+        signal: new AbortController().signal,
+        onPartial: (text) => partial.push(text),
+      }),
+      { code: 'provider_timeout', timeoutMs: 600 },
+    );
+  } finally {
+    await session.close();
+  }
+  assert.match(partial[0], /activeactive/u);
+  assert.equal(requests().filter(({ method }) => method === 'session/prompt').length, 1);
+  await assertExited(messages);
+});

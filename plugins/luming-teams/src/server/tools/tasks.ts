@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
+  groupInput,
+  groupProgressInput,
   listInput,
   progressInput,
   reviewInput,
@@ -23,6 +25,7 @@ interface Receipt {
 interface Grants {
   cards: Map<string, string>;
   receipts: Map<string, Receipt>;
+  groups: Map<string, string[]>;
 }
 
 function failure(error: unknown): CallToolResult {
@@ -35,6 +38,8 @@ function failure(error: unknown): CallToolResult {
     message = '请求标识已用于不同的委派，请先核对原任务。';
   } else if (error instanceof Error && error.message === 'Selected member unavailable.') {
     message = '所选职位当前不可用，请重新选择已启用的成员。';
+  } else if (error instanceof Error && error.message.startsWith('Duplicate group ')) {
+    message = '同组请使用不同成员和不同请求标识。';
   }
 
   return { isError: true, content: [{ type: 'text', text: message }] };
@@ -63,6 +68,11 @@ function readDelivery(task: TaskRecord, grants: Grants) {
   return result({ ...data, reviewToken: receipt.token });
 }
 
+function withActivity(tasks: Project['tasks'], task: TaskRecord, name?: string, avatar?: string) {
+  const events = tasks.recentEvents(task.id, 6).filter((event) => event.sequence <= task.revision);
+  return card(task, name, avatar, events);
+}
+
 const model = { ui: { visibility: ['model'] } };
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const localWrite = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -78,7 +88,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
       const project = current(meta);
       let grants = access.get(project.tasks);
       if (!grants) {
-        grants = { cards: new Map(), receipts: new Map() };
+        grants = { cards: new Map(), receipts: new Map(), groups: new Map() };
         access.set(project.tasks, grants);
       }
 
@@ -93,7 +103,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '委派团队成员',
       description:
-        '仅在用户明确委派给所选职位时启动只读任务。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮调用 team_wait。',
+        '只用于单人只读委派。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮调用 team_wait。',
       inputSchema: startInput,
       annotations: {
         readOnlyHint: false,
@@ -111,11 +121,76 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
 
         return result(
           {
-            ...card(task, memberName, memberAvatar),
+            ...withActivity(tasks, task, memberName, memberAvatar),
             nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
           },
           { cardToken },
         );
+      }),
+  );
+
+  server.registerTool(
+    'team_start_group',
+    {
+      title: '并行委派团队成员',
+      description:
+        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项只读任务，使用不同 requestId。会发送给外部提供方并可能计费。分别按返回的 taskId 等待并独立验收。不要再逐人调用 team_start。',
+      inputSchema: groupInput,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      _meta: { ui: { resourceUri: cardUri, visibility: ['model'] } },
+    },
+    ({ title, tasks: inputs }, extra) =>
+      call(extra._meta, ({ tasks }, grants) => {
+        const records = tasks.startGroup(inputs);
+        const groupToken = randomUUID();
+        grants.groups.set(
+          groupToken,
+          records.map(({ task }) => task.id),
+        );
+
+        return result(
+          {
+            title,
+            tasks: records.map(({ task, memberName, memberAvatar }) => ({
+              ...withActivity(tasks, task, memberName, memberAvatar),
+              nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
+            })),
+          },
+          { groupToken },
+        );
+      }),
+  );
+
+  server.registerTool(
+    'team_group_progress',
+    {
+      title: '刷新团队任务卡片',
+      description: '仅供原聚合卡片读取各任务的进度和验收摘要。',
+      inputSchema: groupProgressInput,
+      annotations: readOnly,
+      _meta: { ui: { visibility: ['app'] } },
+    },
+    ({ groupToken, afterRevisions }, extra) =>
+      call(extra._meta, ({ tasks }, grants) => {
+        const ids = grants.groups.get(groupToken);
+        if (!ids || ids.length !== afterRevisions.length) {
+          throw new TeamError('此团队卡片的连接已过期，请在原项目查询任务。');
+        }
+
+        const updates = ids.flatMap((id, index) => {
+          if (tasks.progress(id).revision === afterRevisions[index]) {
+            return [];
+          }
+
+          return [withActivity(tasks, tasks.get(id))];
+        });
+
+        return result({ updates });
       }),
   );
 
@@ -244,7 +319,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
           return result({ taskId: id, ...fields });
         }
 
-        return result(card(tasks.get(taskId)));
+        return result(withActivity(tasks, tasks.get(taskId)));
       }),
   );
 }

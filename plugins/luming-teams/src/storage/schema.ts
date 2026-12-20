@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import { defaultProviderId } from '../contracts/configuration.ts';
+import {
+  defaultControlTimeoutMs,
+  defaultPromptTimeoutMs,
+  defaultProviderId,
+} from '../contracts/configuration.ts';
 
 export const schemaVersion = 3;
 export const builtInProviderId = defaultProviderId;
@@ -161,7 +165,11 @@ export function createSchema(database: DatabaseSync): void {
     ) STRICT;
   `);
   const timestamp = Date.now();
-  const settings = { entryPath: null, controlTimeoutMs: 15000, promptTimeoutMs: 180000 };
+  const settings = {
+    entryPath: null,
+    controlTimeoutMs: defaultControlTimeoutMs,
+    promptTimeoutMs: defaultPromptTimeoutMs,
+  };
   database
     .prepare(`
       INSERT INTO providers (id, kind, name, enabled, settings_json, revision, created_at, updated_at)

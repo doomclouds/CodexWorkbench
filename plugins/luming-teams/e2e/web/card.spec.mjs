@@ -762,3 +762,93 @@ test('准备会话与派发前取消不会点亮交付里程碑', async ({ page 
   await expect(markers.nth(1)).toHaveAttribute('data-step', 'pending');
   await expect(markers.nth(2)).toHaveAttribute('data-step', 'pending');
 });
+
+test('单任务耗时逐秒更新，活动后消除静默提示，提交后固定耗时', async ({ page }, info) => {
+  const now = Date.now();
+  const task = {
+    ...initialTask,
+    createdAt: now - 240000,
+    startedAt: now - 220000,
+    dispatchStartedAt: now - 210000,
+    updatedAt: now - 65000,
+    reasoningEffort: 'max',
+    events: [
+      { sequence: 1, kind: 'analysis', at: now - 200000, message: '分析任务约束' },
+      { sequence: 2, kind: 'tool_started', at: now - 65000, message: '正在读取 execution.ts' },
+    ],
+  };
+  const frame = await openCard(page, 520, task);
+  await expect(frame.locator('.model')).toHaveText('DeepSeek V3.2 · max');
+  await expect(frame.locator('.task-silence')).toHaveAttribute('data-level', 'quiet');
+  await expect(frame.locator('.task-silence')).toHaveText('最近活动于 1 分钟前');
+  const elapsed = frame.locator('.task-elapsed');
+  const initialElapsed = await elapsed.getAttribute('datetime');
+  await expect.poll(() => elapsed.getAttribute('datetime')).not.toBe(initialElapsed);
+
+  const summary = frame.locator('summary');
+  await summary.press('Enter');
+  const timeline = frame.locator('.teams-task-timeline');
+  await expect(timeline.getByText('分析任务约束')).toBeVisible();
+  await expect(timeline.getByText('正在读取 execution.ts')).toBeVisible();
+  await expectProgressRequest(page, 1, task.revision);
+  const recent = Date.now();
+  const working = {
+    ...task,
+    revision: 6,
+    updatedAt: recent,
+    events: [
+      ...task.events,
+      { sequence: 3, kind: 'tool_completed', at: recent, message: '已读取 execution.ts' },
+    ],
+  };
+  await respond(page, working);
+  await expect(frame.locator('.task-silence')).toHaveCount(0);
+  await expect(timeline.getByText('已读取 execution.ts')).toBeVisible();
+  await expect(summary).toBeFocused();
+
+  await expectProgressRequest(page, 2, working.revision);
+  const submittedAt = Date.now();
+  const submitted = {
+    ...working,
+    revision: 7,
+    status: 'submitted',
+    phase: 'awaiting_review',
+    progressMessage: '等待主代理验收',
+    updatedAt: submittedAt,
+    submittedAt,
+  };
+  await respond(page, submitted);
+  const finalElapsed = 'PT' + Math.floor((submittedAt - task.startedAt) / 1000) + 'S';
+  await expect(elapsed).toHaveAttribute('datetime', finalElapsed);
+  await expect(frame.locator('.status')).toHaveText('待验收');
+  await expectProgressRequest(page, 3, submitted.revision);
+  await expect(elapsed).toHaveAttribute('datetime', finalElapsed);
+  await respond(page, {
+    ...submitted,
+    revision: 8,
+    status: 'accepted',
+    phase: 'finished',
+    updatedAt: Date.now(),
+    finishedAt: Date.now(),
+    review: { summary: '证据已复核', passed: 2, total: 2 },
+  });
+  await expect(frame.locator('.status')).toHaveText('验收通过');
+  await expect(elapsed).toHaveAttribute('datetime', finalElapsed);
+  await expect(summary).toBeFocused();
+  await captureCard(frame, info, '单任务-执行时间线及固定耗时');
+});
+
+test('执行中三分钟未收到更新仅显示静默提醒', async ({ page }, info) => {
+  const now = Date.now();
+  const frame = await openCard(page, 270, {
+    ...initialTask,
+    createdAt: now - 245000,
+    startedAt: now - 240000,
+    updatedAt: now - 181000,
+  });
+  await expect(frame.locator('.task-silence')).toHaveAttribute('data-level', 'stalled');
+  await expect(frame.locator('.task-silence')).toContainText('持续未收到更新');
+  await expect(frame.locator('.status')).toHaveText('执行中');
+  await expect(frame.locator('.milestones li').nth(1)).toHaveAttribute('data-step', 'active');
+  await captureCard(frame, info, '单任务-长时间静默提醒');
+});

@@ -51,6 +51,7 @@ test('advertises the exact tools, app visibility and searchable stable member re
     'team_cancel',
     'team_catalog',
     'team_get',
+    'team_group_progress',
     'team_list',
     'team_manage',
     'team_member_create',
@@ -63,13 +64,18 @@ test('advertises the exact tools, app visibility and searchable stable member re
     'team_provider_update',
     'team_review',
     'team_start',
+    'team_start_group',
     'team_wait',
   ]);
 
   for (const tool of tools) {
-    const expected = ['team_admin', 'team_manage', 'team_mentions', 'team_progress'].includes(
-      tool.name,
-    )
+    const expected = [
+      'team_admin',
+      'team_manage',
+      'team_mentions',
+      'team_progress',
+      'team_group_progress',
+    ].includes(tool.name)
       ? ['app']
       : ['model'];
     assert.deepEqual(tool._meta.ui.visibility, expected);

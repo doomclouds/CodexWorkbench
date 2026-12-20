@@ -14,6 +14,8 @@ const metadata = {
 };
 
 export const defaultProviderId = 'deepseek-harness' as ProviderId;
+export const defaultControlTimeoutMs = 15000;
+export const defaultPromptTimeoutMs = 900000;
 const providerIdentifier = z
   .union([z.literal(defaultProviderId), identifier])
   .transform((value) => value as ProviderId);

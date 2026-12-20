@@ -27,6 +27,8 @@
   --teams-ui-ink-hover: light-dark(#42413a, #e1e2dd);
   --teams-ui-ink-pressed: light-dark(#191812, #d1d2cd);
   --teams-ui-link: light-dark(#2546cf, #a7b6ff);
+  --teams-ui-activity: light-dark(#0868bd, #64b9ff);
+  --teams-ui-awaiting: light-dark(#7040bb, #c59aff);
   --teams-ui-font: 'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --teams-ui-display-font: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
   --teams-ui-text-xs: 12px;

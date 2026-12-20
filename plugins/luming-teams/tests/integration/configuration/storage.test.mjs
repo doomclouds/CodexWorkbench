@@ -172,7 +172,7 @@ test('initializes only the built-in provider, and retains edits across instances
   assert.deepEqual(provider.settings, {
     entryPath: null,
     controlTimeoutMs: 15000,
-    promptTimeoutMs: 180000,
+    promptTimeoutMs: 900000,
   });
   assert.deepEqual(store.listMembers(), []);
   {
@@ -195,6 +195,46 @@ test('initializes only the built-in provider, and retains edits across instances
   );
   assert.deepEqual(store.getProvider(providerId), changed);
 });
+
+test('version 3 migration updates only the untouched preset and permits saving 180s again', (t) => {
+  const { directory, store, databasePath } = setup(t);
+  const original = store.getProvider(providerId);
+  const input = acpInput(directory);
+  const custom = store.createProvider({
+    ...input,
+    settings: { ...input.settings, promptTimeoutMs: 180000 },
+  });
+  {
+    using database = new DatabaseSync(databasePath);
+    database
+      .prepare(
+        `UPDATE providers SET settings_json = json_set(settings_json, '$.promptTimeoutMs', 180000) WHERE id = ?`,
+      )
+      .run(providerId);
+  }
+  const migrated = createConfigurationStore(directory).getProvider(providerId);
+  assert.equal(migrated.settings.promptTimeoutMs, 900000);
+  assert.equal(migrated.settings.controlTimeoutMs, original.settings.controlTimeoutMs);
+  assert.equal(migrated.revision, original.revision + 1);
+  assert.deepEqual(store.getProvider(custom.id), custom);
+  const edited = store.updateProvider(migrated.id, migrated.revision, (provider) => ({
+    ...providerInput(provider),
+    settings: { ...provider.settings, promptTimeoutMs: 180000 },
+  }));
+  assert.deepEqual(store.getProvider(providerId), edited);
+});
+
+for (const promptTimeoutMs of [180000, 60000]) {
+  test('version 3 migration retains an edited preset with timeout ' + promptTimeoutMs, (t) => {
+    const { directory, store } = setup(t);
+    const original = store.getProvider(providerId);
+    const edited = store.updateProvider(providerId, original.revision, (provider) => ({
+      ...providerInput(provider),
+      settings: { ...provider.settings, promptTimeoutMs },
+    }));
+    assert.deepEqual(createConfigurationStore(directory).getProvider(providerId), edited);
+  });
+}
 
 test(
   'serializes concurrent initialization and only commits one revision across processes',

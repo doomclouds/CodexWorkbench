@@ -377,6 +377,71 @@ test('periodic reads share one in-flight request and publish its completed catal
   assert.equal(controller.getState().catalog.members[0].name, '甲');
 });
 
+test('an unchanged catalog preserves the editor state and does not notify the view', async () => {
+  const first = member('甲');
+  let current = catalog([first]);
+  const controller = new AdminController({ catalog: async () => structuredClone(current) });
+  await controller.refresh();
+  controller.editIdentity();
+  const editing = controller.getState().editor;
+  let notifications = 0;
+  controller.subscribe(() => notifications++);
+  await controller.refresh();
+  assert.equal(notifications, 0);
+  assert.equal(controller.getState().editor, editing);
+
+  current = catalog([{ ...first, instructions: '新职责', revision: 2 }]);
+  await controller.refresh();
+  const updated = controller.getState().editor;
+  assert.equal(updated.key, editing.key);
+  assert.equal(updated.editingIdentity, true);
+  assert.equal(updated.draft.instructions, '新职责');
+});
+
+test('a background read recovers from a transient error without clearing a save failure', async () => {
+  const first = member('甲');
+  let failed = false;
+  const controller = new AdminController({
+    catalog: async () => {
+      if (failed) {
+        throw new Error('离线');
+      }
+
+      return catalog([first]);
+    },
+    saveMember: async () => {
+      throw new Error('保存失败');
+    },
+  });
+  await controller.refresh();
+  failed = true;
+  await controller.refresh();
+  assert.equal(controller.getState().error, '离线');
+  failed = false;
+  await controller.refresh();
+  assert.equal(controller.getState().error, undefined);
+
+  controller.changeMember({ ...controller.getState().editor.draft, instructions: '草稿' });
+  failed = true;
+  await controller.save();
+  assert.equal(controller.getState().error, '保存失败');
+  failed = false;
+  await controller.refresh();
+  assert.equal(controller.getState().error, '保存失败');
+});
+
+test('deletion confirmation reflects new references with an unchanged member revision', async () => {
+  const first = member('甲');
+  let current = catalog([first]);
+  const controller = new AdminController({ catalog: async () => current });
+  await controller.refresh();
+  controller.requestDelete();
+  current = catalog([{ ...first, references: { bindings: 1, tasks: 1 } }]);
+  await controller.refresh();
+  assert.equal(controller.getState().dialog.editor.base.references.tasks, 1);
+  assert.equal(controller.getState().editor.base.references.tasks, 1);
+});
+
 test('a save supersedes an older in-flight catalog and refreshes its committed result', async () => {
   const initial = member('甲');
   const remote = member('乙', 1);
@@ -598,4 +663,89 @@ test('refresh updates more than 99 visible tasks and applies changes to the acti
   assert.equal(updated.hasMore, true);
   assert.ok(requests.every(({ limit }) => limit > 0 && limit <= 99));
   assert.ok(requests.slice(-2).every(({ offset }) => offset === undefined));
+});
+
+test('background history and detail refresh preserves settled rows, selection and the last known detail', async () => {
+  const currentMember = member('甲');
+  let row = task(1, 'running');
+  let details = 0;
+  let notifications = 0;
+  let historyRead = Promise.resolve({ items: [row], hasMore: false });
+  const controller = new AdminController({
+    catalog: async () => catalog([currentMember]),
+    history: async () => historyRead,
+    detail: async () => {
+      details++;
+      return { ...row, finishedAt: row.status === 'accepted' ? 2 : null };
+    },
+  });
+  await controller.refresh();
+  controller.openHistory(currentMember.id);
+  await nextTurn();
+  await controller.openDetail(row.id);
+  const initialState = controller.getState();
+  controller.subscribe(() => notifications++);
+  await controller.refresh();
+  assert.equal(details, 1);
+  assert.equal(notifications, 0);
+  assert.equal(controller.getState(), initialState);
+
+  const response = Promise.withResolvers();
+  row = { ...row, revision: 2, status: 'accepted' };
+  historyRead = response.promise;
+  const refreshing = controller.refresh();
+  await nextTurn();
+  assert.equal(controller.getState(), initialState);
+  response.resolve({ items: [row], hasMore: false });
+  await refreshing;
+  assert.equal(details, 2);
+  assert.equal(controller.getState().history.detail.status, 'accepted');
+  assert.equal(controller.getState().history.detailId, row.id);
+  assert.equal(controller.getState().history.items[0].status, 'accepted');
+
+  historyRead = Promise.resolve({ items: [task(2)], hasMore: true });
+  await controller.refresh();
+  assert.equal(details, 2);
+  assert.equal(controller.getState().history.detail.status, 'accepted');
+});
+
+test('a slow background history read cannot overwrite a new filter or replace explicit detail reads', async () => {
+  const currentMember = member('甲');
+  const first = task(1);
+  const second = task(2, 'accepted');
+  const older = Promise.withResolvers();
+  const firstDetail = Promise.withResolvers();
+  const requests = [];
+  let historyAttempts = 0;
+  const controller = new AdminController({
+    catalog: async () => catalog([currentMember]),
+    history: async () => {
+      historyAttempts++;
+      if (historyAttempts === 2) {
+        return older.promise;
+      }
+
+      return { items: historyAttempts === 1 ? [first, second] : [second], hasMore: false };
+    },
+    detail: async (id) => {
+      requests.push(id);
+      return id === first.id ? firstDetail.promise : { ...second, finishedAt: 2 };
+    },
+  });
+  await controller.refresh();
+  controller.openHistory(currentMember.id);
+  await nextTurn();
+  const refreshing = controller.refresh();
+  await nextTurn();
+  const opening = controller.openDetail(first.id);
+  await controller.loadHistory('accepted');
+  await controller.openDetail(second.id);
+  older.resolve({ items: [first], hasMore: false });
+  await refreshing;
+  firstDetail.resolve({ ...first, finishedAt: null });
+  await opening;
+  assert.deepEqual(requests, [first.id, second.id]);
+  assert.equal(controller.getState().history.filter, 'accepted');
+  assert.deepEqual(controller.getState().history.items, [second]);
+  assert.equal(controller.getState().history.detail.id, second.id);
 });

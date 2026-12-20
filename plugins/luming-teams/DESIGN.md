@@ -33,6 +33,8 @@ colors:
     ink-hover: "#42413A"
     ink-pressed: "#191812"
     link: "#2546CF"
+    activity: "#0868BD"
+    awaiting: "#7040BB"
   dark:
     canvas: "#141412"
     chrome: "#232321"
@@ -62,6 +64,8 @@ colors:
     ink-hover: "#E1E2DD"
     ink-pressed: "#D1D2CD"
     link: "#A7B6FF"
+    activity: "#64B9FF"
+    awaiting: "#C59AFF"
 typography:
   text-xs:
     fontFamily: "'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
@@ -253,6 +257,12 @@ components:
   link-light:
     backgroundColor: "{colors.light.surface}"
     textColor: "{colors.light.link}"
+  group-activity-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.activity}"
+  group-awaiting-light:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.awaiting}"
   control-border-light:
     backgroundColor: "{colors.light.control-border}"
   focus-light:
@@ -358,6 +368,12 @@ components:
   link-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.link}"
+  group-activity-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.activity}"
+  group-awaiting-dark:
+    backgroundColor: "{colors.dark.surface}"
+    textColor: "{colors.dark.awaiting}"
   control-border-dark:
     backgroundColor: "{colors.dark.control-border}"
   focus-dark:
@@ -412,7 +428,7 @@ components:
 - 列表和详情独立滚动。全局成员在左，所选成员的字段与项目会话在右。每个项目一行，进入项目后右侧换为该成员在该项目中的任务历史，再进入只读详情；返回保留选中项与滚动位置。没有可信项目上下文时只显示本地绑定，不跨项目读取正文。
 - 宽度 691 至 959 px 时图标栏缩到 56 px，目录宽 244 px，主面内边距 24 px。「提供方」保持一行，目录长名称均衡换行。690 px 及以下改为顶部横排「成员」「提供方」，列表与详情逐级进退，详情保留返回目录。 仅预览默认项时缩窄显示目录。进入编辑区后，即使未先点选目录，跨断点也保留当前详情、草稿、焦点和选区。
 - 编辑页标题随详情实际宽度取 5%，下限 20 px、上限 32 px。单栏取 20 px。保留头像和完整标题，启用与更多操作成组，空间不足时整组移到下一行。高度不超过 420 px 时收紧垂直留白，成员头像使用目录尺寸，职责指令保留可滚动、可调高度的编辑区。复核 1220、960、720、691、690、450、390、320 px 和 420 × 345 px，跨断点检查长短名称，短窗普通名称的首字段完整可见，末字段可滚入编辑区。
-- 内联任务卡片使用一个 12 px 圆角表面，16 px 内边距，紧凑模式 12 px。先读任务标题和当前状态，再读执行人、模型和最新进展。详情在原位置展开。宽度不足 360 px 时将状态换到标题下一行。窄至 270 px 仍可读完整状态和验收结论。每项委派只对应一张卡片。
+- 内联任务卡片使用一个 12 px 圆角表面，16 px 内边距，紧凑模式 12 px。先读任务标题和当前状态，再读执行人、模型和最新进展。详情在原位置展开。宽度不足 360 px 时将状态换到标题下一行。窄至 270 px 仍可读完整状态和验收结论。单人任务和多人批次各自只占一张卡片。
 - Codex 拥有菜单、导航、窗口控件、内容标签、职位候选框和输入框。插件不重复绘制标签或关闭控件。Windows 与 macOS 的顶栏分别以[宿主对照](../../docs/references/codex-plugin-ui/README.md)为准。
 
 ## Elevation & Depth
@@ -467,7 +483,11 @@ Tab 顺序与阅读方向一致。方向键切换页签，Enter 或空格激活�
 
 ### 协作卡片
 
-顶部保留任务标题和带语义色的状态文字，状态用 600 字重。左侧头像固定占 32 px，右侧职位与已确认模型有空间时并排，换行后与职位左缘对齐，不留孤立竖线。「委派、交付、验收」三个里程碑始终可见，细线连接。已完成和未开始分别用辅助色实心点和空心点，重点突出当前或异常阶段，保留文字与符号。待验收时交付点已完成，进度写「等待主代理验收」。详情折叠时也保留失联提示。验收未通过时把通过数和未满足项摘要放在一起，窄至 360 px 及以下时详情入口另起一行。右下「任务详情」展开时间与可用的验收摘要。卡片仅用于阅读，取消、返工和验收沿用当前对话。缺少数据时省略该项。
+多人卡片以共同目标为标题，右侧汇总人数和进度。按委派顺序列出成员，左侧为头像、职位和任务，右侧是状态、耗时和展开箭头。执行中用 activity 蓝，待验收用 awaiting 紫，验收成功简写为「已通过」。每行可独立用键盘展开，更新不改变顺序、焦点或展开状态。详情展示模型、推理强度、近期时间线和可用的验收或异常信息。任务停止执行后固定耗时，不累计等待主代理验收的时间。
+
+运行中使用旋转图标和计时，尊重减少动态效果设置。60 秒未收到更新显示最近活动时间，180 秒提示暂未收到新消息，不能据此断定任务失败。卡片显示最近六条执行事件，详情可展开至最近一百条。历史详情按 Markdown 排版任务文本，图片、链接和 HTML 仅作文字展示，禁止加载外部内容。管理面板在其他实例更新时保留正在编辑的草稿与原版本。
+
+单人卡片顶部保留任务标题和带语义色的状态文字，状态用 600 字重。左侧头像固定占 32 px，右侧职位与已确认模型有空间时并排，换行后与职位左缘对齐，不留孤立竖线。「委派、交付、验收」三个里程碑始终可见，细线连接。已完成和未开始分别用辅助色实心点和空心点，重点突出当前或异常阶段，保留文字与符号。待验收时交付点已完成，进度写「等待主代理验收」。详情折叠时也保留失联提示。验收未通过时把通过数和未满足项摘要放在一起，窄至 360 px 及以下时详情入口另起一行。右下「任务详情」展开时间与可用的验收摘要。卡片仅用于阅读，取消、返工和验收沿用当前对话。缺少数据时省略该项。
 
 | 业务状态 | 可见文字 | 标记和内容 |
 | --- | --- | --- |

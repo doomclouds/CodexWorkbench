@@ -1,4 +1,5 @@
-import type { TaskRecord, TaskStatus, TaskSummary } from '../../contracts/task.ts';
+import type { TimelineEvent } from '../../contracts/card.ts';
+import type { TaskEvent, TaskRecord, TaskStatus, TaskSummary } from '../../contracts/task.ts';
 
 export function nextAction(status: TaskStatus) {
   switch (status) {
@@ -25,7 +26,11 @@ export function summary(row: TaskSummary) {
   };
 }
 
-export function card(task: TaskRecord, memberName?: string, avatar?: string) {
+export function timeline(events: TaskEvent[]): TimelineEvent[] {
+  return events.map(({ sequence, kind, at, message }) => ({ sequence, kind, at, message }));
+}
+
+export function card(task: TaskRecord, memberName?: string, avatar?: string, events?: TaskEvent[]) {
   const { review, snapshot } = task;
   return {
     taskId: task.id,
@@ -40,6 +45,12 @@ export function card(task: TaskRecord, memberName?: string, avatar?: string) {
     memberName: snapshot?.memberName ?? memberName,
     avatar: snapshot?.memberAvatar ?? avatar,
     dispatched: task.dispatchStartedAt !== null,
+    startedAt: task.startedAt ?? undefined,
+    dispatchStartedAt: task.dispatchStartedAt ?? undefined,
+    submittedAt: task.submittedAt ?? undefined,
+    finishedAt: task.finishedAt ?? undefined,
+    reasoningEffort: snapshot?.actualReasoningEffort ?? snapshot?.reasoningEffort ?? undefined,
+    events: events && timeline(events),
     modelId: snapshot?.actualModelId ?? undefined,
     modelName: snapshot?.actualModelName ?? undefined,
     errorMessage: task.errorMessage ?? undefined,
