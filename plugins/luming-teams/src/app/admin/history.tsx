@@ -1,18 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Folder } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Clock } from 'lucide-react';
 import type { HistoryDetail } from '../../contracts/admin.ts';
-import { statuses, type TaskStatus } from '../../contracts/task.ts';
-import { Button, Select, StatusText } from '../ui/index.ts';
+import type { GroupItem, TaskGroup } from '../../contracts/task-groups.ts';
+import type { TaskStatus } from '../../contracts/task.ts';
+import { Avatar, Button, StatusText, Tabs } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 import { TaskTimeline } from '../ui/task-timeline.tsx';
-import type { AdminController } from './controller.ts';
 import { Markdown } from '../ui/markdown.tsx';
+import { permissionLabel } from './permission-labels.ts';
+import { effortLabel } from './forms/model-labels.ts';
 import './history.css';
-
-const statusOptions = [
-  { id: '', label: '全部状态' },
-  ...statuses.map((id) => ({ id, label: taskStatusDisplay[id].label })),
-];
 
 const checkDisplay = {
   passed: { tone: 'success', label: '通过' },
@@ -20,132 +17,265 @@ const checkDisplay = {
   unverified: { tone: 'warning', label: '未核实' },
 } as const;
 
-type State = ReturnType<AdminController['getState']>;
+interface TaskPanelProps {
+  group: TaskGroup;
+  detail?: HistoryDetail;
+  detailId?: string;
+  error?: string;
+  onSelect: (id: string) => void;
+  onBack: () => void;
+  onDirectory: () => void;
+  onRetry: () => void;
+}
 
-export function HistoryPanel({ state, controller }: { state: State; controller: AdminController }) {
-  const history = state.history;
-  const lastTarget = useRef<HTMLButtonElement>(null);
-  const detailOpen = Boolean(history?.detailId);
-  const previousDetail = useRef(detailOpen);
-  useLayoutEffect(() => {
-    if (previousDetail.current && !detailOpen) {
-      lastTarget.current?.focus();
+function groupDateLabel(timestamp: number, now: number) {
+  const date = new Date(timestamp);
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === today.toDateString()) {
+    return '今天 ' + time;
+  }
+  if (date.toDateString() === yesterday.toDateString()) {
+    return '昨天 ' + time;
+  }
+
+  return dateLabel(timestamp);
+}
+
+function durationLabel(
+  task: Pick<GroupItem, 'startedAt' | 'submittedAt' | 'finishedAt' | 'status'>,
+  now: number,
+) {
+  if (task.startedAt === null) {
+    return '—';
+  }
+
+  const end = task.submittedAt ?? task.finishedAt ?? (task.status === 'running' ? now : null);
+  if (end === null) {
+    return '—';
+  }
+
+  const elapsed = Math.max(0, Math.floor((end - task.startedAt) / 1000));
+  const seconds = String(elapsed % 60).padStart(2, '0');
+  const minutes = String(Math.floor(elapsed / 60) % 60).padStart(2, '0');
+  const hours = Math.floor(elapsed / 3600);
+
+  return (hours ? String(hours).padStart(2, '0') + ':' : '') + minutes + ':' + seconds;
+}
+
+function TaskPill({ status }: { status: TaskStatus }) {
+  return (
+    <span className="admin-task-pill" data-status={status}>
+      <TaskStatusText status={status} />
+    </span>
+  );
+}
+
+function GroupStatus({ tasks }: { tasks: readonly GroupItem[] }) {
+  const outstanding = tasks.filter((task) => task.status !== 'accepted');
+  const statuses = Map.groupBy(outstanding.length ? outstanding : tasks, (task) => task.status);
+  return (
+    <div className="admin-batch-status" role="status">
+      {Array.from(statuses, ([status, items]) => {
+        const { label, icon: Icon } = taskStatusDisplay[status];
+        const people = new Set(items.map((item) => item.memberId)).size;
+        return (
+          <span key={status} className="admin-batch-status-item" data-status={status}>
+            <Icon aria-hidden="true" />
+            {people} 人{label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+interface BatchOverviewProps extends Pick<TaskPanelProps, 'group' | 'onSelect' | 'onDirectory'> {
+  now: number;
+  onRowRef: (id: string, element: HTMLButtonElement | null) => void;
+}
+
+function BatchOverview({ group, now, onRowRef, onSelect, onDirectory }: BatchOverviewProps) {
+  const count = new Set(group.tasks.map((task) => task.memberId)).size;
+  return (
+    <>
+      <Button
+        label="返回任务目录"
+        icon={<ArrowLeft />}
+        variant="ghost"
+        className="admin-back admin-back-directory"
+        onActivate={onDirectory}
+      />
+      <header className="admin-batch-heading">
+        <span className="admin-provider-icon" data-profile aria-hidden="true">
+          <ClipboardList />
+        </span>
+        <div className="admin-batch-heading-title">
+          <h2>{group.title}</h2>
+          <div className="admin-batch-caption">
+            <time dateTime={new Date(group.createdAt).toISOString()}>
+              {groupDateLabel(group.createdAt, now)}
+            </time>
+            <span>{count} 位成员</span>
+          </div>
+        </div>
+        <GroupStatus tasks={group.tasks} />
+      </header>
+      <section className="admin-batch-members">
+        <h3>成员任务</h3>
+        <ul className="admin-batch-tasks">
+          {group.tasks.map((task) => (
+            <li key={task.id}>
+              <button
+                ref={(element) => onRowRef(task.id, element)}
+                type="button"
+                className="admin-batch-task-row"
+                onClick={() => onSelect(task.id)}
+              >
+                <span className="admin-batch-task-member">
+                  <Avatar avatar={task.avatar} size="profile" />
+                  <strong>{task.memberName}</strong>
+                </span>
+                <span className="admin-batch-task-title">{task.title}</span>
+                <TaskPill status={task.status} />
+                <span className="admin-batch-task-duration">{durationLabel(task, now)}</span>
+                <span className="admin-batch-task-link">
+                  详情 <ChevronRight aria-hidden="true" />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!group.tasks.length && <p className="admin-empty-history">暂无成员任务</p>}
+      </section>
+    </>
+  );
+}
+
+function TaskNavigation({
+  group,
+  detailId,
+  onBack,
+  onSelect,
+}: Pick<TaskPanelProps, 'group' | 'detailId' | 'onBack' | 'onSelect'>) {
+  const index = group.tasks.findIndex((task) => task.id === detailId);
+  const previous = group.tasks[index - 1];
+  const next = group.tasks[index + 1];
+  return (
+    <div className="admin-task-navigation">
+      <Button
+        label={group.title}
+        icon={<ArrowLeft />}
+        variant="ghost"
+        className="admin-task-return"
+        autoFocus
+        onActivate={onBack}
+      />
+      {group.tasks.length > 1 && index >= 0 && (
+        <div className="admin-task-pager" aria-label="批次任务切换">
+          <Button
+            label="上一项任务"
+            icon={<ChevronLeft />}
+            iconOnly
+            variant="ghost"
+            disabled={!previous}
+            onActivate={() => previous && onSelect(previous.id)}
+          />
+          <span aria-live="polite">
+            {index + 1} / {group.tasks.length}
+          </span>
+          <Button
+            label="下一项任务"
+            icon={<ChevronRight />}
+            iconOnly
+            variant="ghost"
+            disabled={!next}
+            onActivate={() => next && onSelect(next.id)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TaskPanel({
+  group,
+  detail,
+  detailId,
+  error,
+  onSelect,
+  onBack,
+  onDirectory,
+  onRetry,
+}: TaskPanelProps) {
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const detailPane = useRef<HTMLDivElement>(null);
+  const last = useRef<{ groupId: string; detailId?: string }>(undefined);
+  const [now, setNow] = useState(Date.now);
+  const running = group.tasks.some((task) => task.status === 'running');
+  useEffect(() => {
+    if (!running) {
+      return;
     }
-    previousDetail.current = detailOpen;
-  }, [detailOpen]);
 
-  const member = state.catalog?.members.find((item) => item.id === history?.memberId);
-  if (!history || !member) {
-    return null;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+
+    return () => clearInterval(timer);
+  }, [running]);
+  useLayoutEffect(() => {
+    const previous = last.current;
+    if (!detailId && previous?.detailId && previous.groupId === group.id) {
+      rows.current.get(previous.detailId)?.focus();
+    }
+    if (detailId && detailId !== previous?.detailId && detailPane.current) {
+      detailPane.current.scrollTop = 0;
+    }
+    last.current = { groupId: group.id, detailId };
+  }, [group.id, detailId]);
+
+  const task = group.tasks.find((item) => item.id === detailId);
+  const loaded = detail && task && detail.id === detailId;
+
+  function handleRowRef(id: string, element: HTMLButtonElement | null) {
+    if (element) {
+      rows.current.set(id, element);
+    } else {
+      rows.current.delete(id);
+    }
   }
 
   return (
     <>
-      <div className="admin-pane-scroll" hidden={Boolean(history.detailId)}>
-        <Button
-          label={member.name}
-          icon={<ArrowLeft />}
-          variant="ghost"
-          className="admin-back"
-          autoFocus
-          onActivate={() => controller.closeHistory()}
+      <div
+        className="admin-pane-scroll admin-batch-panel"
+        hidden={Boolean(detailId)}
+        key={group.id}
+      >
+        <BatchOverview
+          group={group}
+          now={now}
+          onRowRef={handleRowRef}
+          onSelect={onSelect}
+          onDirectory={onDirectory}
         />
-        <header className="admin-pane-heading">
-          <span className="admin-provider-icon" data-profile>
-            <Folder aria-hidden="true" />
-          </span>
-          <h2>{state.catalog?.projectName}</h2>
-        </header>
-        <section className="admin-history">
-          <header className="admin-history-heading">
-            <h3>任务历史</h3>
-            <Select
-              label="任务状态"
-              className="admin-status-filter"
-              value={history.filter ?? ''}
-              options={statusOptions}
-              onValueChange={(filter) =>
-                void controller.loadHistory(filter ? (filter as TaskStatus) : undefined)
-              }
-              disabled={history.pending && !history.items.length}
-            />
-          </header>
-          {history.error && (
-            <div className="admin-error" role="alert">
-              <p>{history.error}</p>
-              <Button
-                label="重新读取"
-                onActivate={() => void controller.loadHistory(history.filter)}
-              />
-            </div>
-          )}
-          {history.pending && !history.items.length && (
-            <p role="status" className="admin-muted">
-              正在读取任务历史…
-            </p>
-          )}
-          {!history.pending && !history.error && !history.items.length && (
-            <p className="admin-empty-history">暂无任务记录</p>
-          )}
-          <ul className="admin-history-list">
-            {history.items.map((task) => (
-              <li key={task.id}>
-                <button
-                  className="admin-history-row"
-                  type="button"
-                  onClick={(event) => {
-                    lastTarget.current = event.currentTarget;
-                    controller
-                      .openDetail(task.id)
-                      .catch((error) => controller.reportHistoryError(error));
-                  }}
-                >
-                  <strong>{task.title}</strong>
-                  <TaskStatusText status={task.status} />
-                  <time dateTime={new Date(task.createdAt).toISOString()}>
-                    {dateLabel(task.createdAt)}
-                  </time>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {history.hasMore && (
-            <div className="admin-history-more">
-              <Button
-                label="查看更多"
-                busy={history.pending}
-                onActivate={() => void controller.loadHistory(history.filter, true)}
-              />
-            </div>
-          )}
-        </section>
       </div>
-      {history.detailId && (
-        <div className="admin-pane-scroll" key={history.detailId}>
-          <Button
-            label="任务历史"
-            icon={<ArrowLeft />}
-            variant="ghost"
-            className="admin-back"
-            autoFocus
-            onActivate={() => controller.closeDetail()}
-          />
-          {history.detailError && (
+      {detailId && (
+        <div className="admin-pane-scroll admin-task-panel" ref={detailPane}>
+          <TaskNavigation group={group} detailId={detailId} onBack={onBack} onSelect={onSelect} />
+          {error && (
             <div className="admin-error" role="alert">
-              <p>{history.detailError}</p>
-              <Button
-                label="重新读取"
-                onActivate={() => void controller.openDetail(history.detailId!)}
-              />
+              <p>{error}</p>
+              <Button label="重新读取" onActivate={onRetry} />
             </div>
           )}
-          {!history.detail && !history.detailError && (
+          {!loaded && !error && (
             <p role="status" className="admin-muted">
               正在读取任务详情…
             </p>
           )}
-          {history.detail && <TaskDetail detail={history.detail} />}
+          {loaded && <TaskDetail detail={detail} task={task} now={now} key={detailId} />}
         </div>
       )}
     </>
@@ -181,8 +311,7 @@ function EvidenceList({
 function Delivery({ detail }: { detail: HistoryDetail }) {
   const delivery = detail.delivery;
   return (
-    <section className="admin-detail-section">
-      <h3>成员交付</h3>
+    <section className="admin-detail-section admin-task-delivery">
       {delivery ? (
         <>
           {delivery.summary && <Markdown text={delivery.summary} />}
@@ -223,6 +352,12 @@ function Delivery({ detail }: { detail: HistoryDetail }) {
           <Markdown text={detail.partialOutput} />
         </div>
       )}
+      {detail.status === 'submitted' && (
+        <div className="admin-delivery-footer">
+          <Clock aria-hidden="true" />
+          等待主代理验收
+        </div>
+      )}
     </section>
   );
 }
@@ -234,6 +369,7 @@ function Review({ detail }: { detail: HistoryDetail }) {
   return (
     <section className="admin-detail-section">
       <h3>验收条件与结论</h3>
+      {review && <Markdown text={review.summary} />}
       {!review && <StatusText>暂无验收结论</StatusText>}
       <ul className="admin-review-list">
         {detail.request.acceptanceCriteria.map((criterion) => {
@@ -265,6 +401,19 @@ function Review({ detail }: { detail: HistoryDetail }) {
   );
 }
 
+function CopyableId({ value }: { value: string }) {
+  return (
+    <code
+      tabIndex={0}
+      onFocus={({ currentTarget }) =>
+        currentTarget.ownerDocument.getSelection()?.selectAllChildren(currentTarget)
+      }
+    >
+      {value}
+    </code>
+  );
+}
+
 function Execution({ detail }: { detail: HistoryDetail }) {
   const {
     memberName,
@@ -279,40 +428,39 @@ function Execution({ detail }: { detail: HistoryDetail }) {
 
   return (
     <>
-      {(memberName || modelName || modelId || reasoningEffort !== undefined) && (
-        <dl className="admin-detail-metadata admin-execution">
-          {memberName && (
-            <div>
-              <dt>{dispatched ? '执行成员' : '指定成员'}</dt>
-              <dd>{memberName}</dd>
-            </div>
-          )}
-          {(modelName || modelId) && (
-            <div className="admin-execution-model">
-              <dt>{dispatched ? '执行模型' : '配置模型'}</dt>
-              <dd>
-                {modelName && modelName !== modelId && <span>{modelName}</span>}
-                {modelId && (
-                  <code
-                    tabIndex={0}
-                    onFocus={({ currentTarget }) =>
-                      currentTarget.ownerDocument.getSelection()?.selectAllChildren(currentTarget)
-                    }
-                  >
-                    {modelId}
-                  </code>
-                )}
-              </dd>
-            </div>
-          )}
-          {reasoningEffort !== undefined && (
-            <div>
-              <dt>{dispatched ? '推理强度' : '配置推理强度'}</dt>
-              <dd>{reasoningEffort === '' ? '默认（空字符串）' : reasoningEffort}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+      <dl className="admin-detail-metadata admin-execution">
+        <div>
+          <dt>任务 ID</dt>
+          <dd>
+            <CopyableId value={detail.id} />
+          </dd>
+        </div>
+        {memberName && (
+          <div>
+            <dt>{dispatched ? '执行成员' : '指定成员'}</dt>
+            <dd>{memberName}</dd>
+          </div>
+        )}
+        {(modelName || modelId) && (
+          <div className="admin-execution-model">
+            <dt>{dispatched ? '执行模型' : '配置模型'}</dt>
+            <dd>
+              {modelName && modelName !== modelId && <span>{modelName}</span>}
+              {modelId && <CopyableId value={modelId} />}
+            </dd>
+          </div>
+        )}
+        {reasoningEffort !== undefined && (
+          <div>
+            <dt>{dispatched ? '推理强度' : '配置推理强度'}</dt>
+            <dd>{reasoningEffort === '' ? '默认（空字符串）' : reasoningEffort}</dd>
+          </div>
+        )}
+        <div>
+          <dt>任务权限</dt>
+          <dd>{permissionLabel(detail.request.scope.access)}</dd>
+        </div>
+      </dl>
       <div className="admin-task-times">
         <span>创建 {dateLabel(detail.createdAt)}</span>
         {startedAt !== null && <span>开始 {dateLabel(startedAt)}</span>}
@@ -330,7 +478,6 @@ function Timeline({ detail }: { detail: HistoryDetail }) {
 
   return (
     <section className="admin-detail-section">
-      <h3>执行时间线</h3>
       {olderCount > 0 && (
         <Button
           label={expanded ? '收起较早记录' : `查看较早的 ${olderCount} 条记录`}
@@ -345,38 +492,145 @@ function Timeline({ detail }: { detail: HistoryDetail }) {
   );
 }
 
-function TaskDetail({ detail }: { detail: HistoryDetail }) {
-  const { request, review } = detail;
-
+function TaskRequirements({ detail }: { detail: HistoryDetail }) {
+  const { request } = detail;
   return (
-    <article className="admin-task-detail">
-      <header>
-        <div className="admin-task-title">
-          <h2>{request.title}</h2>
-          <TaskStatusText status={detail.status} />
-        </div>
-        {review && <Markdown text={review.summary} />}
-        {detail.errorMessage && (
-          <p className="admin-error" role="status">
-            {detail.errorMessage}
-          </p>
-        )}
-      </header>
-      <Execution detail={detail} />
-      <Timeline detail={detail} />
+    <>
       <section className="admin-detail-section">
         <h3>任务目标</h3>
         <Markdown text={request.objective} />
         <h4>任务指令</h4>
         <Markdown text={request.instructions} />
+        <h4>验收条件</h4>
+        <ul>
+          {request.acceptanceCriteria.map((criterion) => (
+            <li key={criterion.id}>
+              <Markdown text={criterion.description} />
+            </li>
+          ))}
+        </ul>
         {request.previousTaskId && (
           <p>
-            {request.relation === 'retry' ? '重试任务' : '返工任务'} · {request.previousTaskId}
+            {request.relation === 'retry' ? '重试任务' : '返工任务'} ·{' '}
+            <CopyableId value={request.previousTaskId} />
           </p>
         )}
       </section>
-      <Delivery detail={detail} />
-      <Review detail={detail} />
+      <section className="admin-detail-section admin-task-execution">
+        <h3>执行信息</h3>
+        <Execution detail={detail} />
+      </section>
+    </>
+  );
+}
+
+const taskTabs = [
+  { id: 'delivery', label: '成员交付' },
+  { id: 'requirements', label: '任务要求' },
+  { id: 'timeline', label: '执行时间线' },
+  { id: 'review', label: '验收记录' },
+] as const;
+
+type TaskTab = (typeof taskTabs)[number]['id'];
+
+function TaskBody({ tab, detail }: { tab: TaskTab; detail: HistoryDetail }) {
+  switch (tab) {
+    case 'delivery':
+      return <Delivery detail={detail} />;
+    case 'requirements':
+      return <TaskRequirements detail={detail} />;
+    case 'timeline':
+      return <Timeline detail={detail} />;
+    case 'review':
+      return <Review detail={detail} />;
+  }
+}
+
+function TaskSummary({
+  detail,
+  task,
+  now,
+}: {
+  detail: HistoryDetail;
+  task: GroupItem;
+  now: number;
+}) {
+  const model = detail.modelName || detail.modelId;
+  const modelLabel = detail.dispatchStartedAt === null ? '配置模型 ' : '';
+  return (
+    <div className="admin-task-summary">
+      <Avatar avatar={task.avatar} size="profile" />
+      <div className="admin-task-summary-items">
+        <strong>{detail.memberName ?? task.memberName}</strong>
+        {model && (
+          <span title={detail.modelId}>
+            {modelLabel}
+            {model}
+          </span>
+        )}
+        {detail.reasoningEffort !== undefined && <span>{effortLabel(detail.reasoningEffort)}</span>}
+        <span>{permissionLabel(detail.request.scope.access)}</span>
+        <span>耗时 {durationLabel(detail, now)}</span>
+      </div>
+    </div>
+  );
+}
+
+function failureReason(detail: HistoryDetail) {
+  if (detail.errorMessage) {
+    return detail.errorMessage;
+  }
+  if (detail.status === 'failed' || detail.status === 'interrupted') {
+    return detail.stopReason ?? detail.errorCode ?? '未记录具体失败原因。';
+  }
+  if (detail.status === 'cancelled') {
+    return detail.stopReason;
+  }
+}
+
+function TaskDetail({
+  detail,
+  task,
+  now,
+}: {
+  detail: HistoryDetail;
+  task: GroupItem;
+  now: number;
+}) {
+  const [selection, setSelection] = useState<TaskTab>();
+  const tab = selection ?? (detail.delivery ? 'delivery' : 'timeline');
+  const panelId = useId();
+  const error = failureReason(detail);
+  return (
+    <article className="admin-task-detail">
+      <header>
+        <div className="admin-task-title">
+          <h2>{detail.request.title}</h2>
+          <TaskPill status={detail.status} />
+        </div>
+        <TaskSummary detail={detail} task={task} now={now} />
+        {error && (
+          <p className="admin-error" role="status">
+            {error}
+          </p>
+        )}
+      </header>
+      <Tabs
+        label="任务详情"
+        items={taskTabs}
+        value={tab}
+        panelId={panelId}
+        onValueChange={(id) => setSelection(id as TaskTab)}
+      />
+      <div
+        role="tabpanel"
+        id={panelId}
+        aria-label={taskTabs.find((item) => item.id === tab)?.label}
+        tabIndex={0}
+        className="admin-task-tab-body"
+      >
+        <TaskBody tab={tab} detail={detail} />
+      </div>
     </article>
   );
 }

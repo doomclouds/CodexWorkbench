@@ -44,12 +44,29 @@ function result(data: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
 }
 
-function memberSummary({ id, name, revision, enabled, providerId, modelId }: Member) {
-  return { id, name, revision, enabled, providerId, modelId };
+function memberSummary({
+  id,
+  name,
+  revision,
+  enabled,
+  providerId,
+  modelId,
+  permissionMode,
+}: Member) {
+  return {
+    id,
+    name,
+    revision,
+    enabled,
+    providerId,
+    modelId,
+    ...(permissionMode && { permissionMode }),
+  };
 }
 
-function providerSummary({ id, name, kind, revision, enabled }: ProviderConfiguration) {
-  return { id, name, kind, revision, enabled };
+function providerSummary({ id, name, kind, revision, enabled, settings }: ProviderConfiguration) {
+  const { permissionMode } = settings;
+  return { id, name, kind, revision, enabled, ...(permissionMode && { permissionMode }) };
 }
 
 function verifyRevision(
@@ -68,25 +85,74 @@ function launcher(settings: ProviderInput['settings']) {
   ]);
 }
 
+function permissionsNotice(enabled: boolean) {
+  return enabled
+    ? '允许已获授权的成员在任务所在工作区写文件。此设置适用于所有项目，权限切换后新建会话。'
+    : '仅允许只读任务。';
+}
+
+function confirmProviderChange(
+  provider: Administration['provider'],
+  command: Extract<ModelCommand, { action: 'updateProvider' }>,
+) {
+  const { providerId, expectedRevision, changes } = command;
+  if (!changes.settings && changes.enabled !== true) {
+    return;
+  }
+
+  const current = provider.get(providerId);
+  verifyRevision(current, command);
+  const settings = changes.settings ?? current.settings;
+  const nextLauncher = launcher(settings);
+  const writable = settings.permissionMode === 'workspace-write';
+  const elevated =
+    writable &&
+    (current.settings.permissionMode !== 'workspace-write' ||
+      (!current.enabled && changes.enabled === true));
+
+  if (!elevated && nextLauncher === launcher(current.settings)) {
+    return;
+  }
+
+  return `更改提供方「${current.name}」（${providerId}，版本 ${expectedRevision}）的本机程序或权限？${permissionsNotice(writable)}请核实启动入口。\n${nextLauncher}`;
+}
+
+function confirmMemberChange(
+  members: Administration['members'],
+  command: Extract<ModelCommand, { action: 'updateMember' }>,
+) {
+  const { changes } = command;
+  const mayElevate =
+    changes.permissionMode === 'workspace-write' ||
+    changes.enabled === true ||
+    changes.providerId !== undefined;
+
+  if (!mayElevate) {
+    return;
+  }
+
+  const current = members.get(command.memberId);
+  verifyRevision(current, command);
+  const write = (changes.permissionMode ?? current.permissionMode) === 'workspace-write';
+  if (!write) {
+    return;
+  }
+
+  const move = changes.providerId !== undefined && changes.providerId !== current.providerId;
+  const enabling = !current.enabled && changes.enabled === true;
+  if (current.permissionMode === 'workspace-write' && !move && !enabling) {
+    return;
+  }
+
+  return `允许成员「${current.name}」在任务所在工作区写文件？此设置适用于所有项目，权限切换后新建会话。`;
+}
+
 function confirmationMessage({ members, provider }: Administration, command: ModelCommand) {
   switch (command.action) {
     case 'createProvider':
-      return `添加提供方「${command.input.name}」？今后诊断和派发可在本机运行以下程序及参数，请只允许可信的只读适配器。\n${launcher(command.input.settings)}`;
-    case 'updateProvider': {
-      const { providerId, expectedRevision, changes } = command;
-      if (!changes.settings) {
-        return undefined;
-      }
-
-      const current = provider.get(providerId);
-      verifyRevision(current, command);
-      const nextLauncher = launcher(changes.settings);
-      if (nextLauncher !== launcher(current.settings)) {
-        return `更改提供方「${current.name}」（${providerId}，版本 ${expectedRevision}）的本机程序或参数？请核实新入口为可信只读适配器。\n${nextLauncher}`;
-      }
-
-      return undefined;
-    }
+      return `添加提供方「${command.input.name}」？诊断和派发可在本机运行以下程序及参数。${permissionsNotice(command.input.settings.permissionMode === 'workspace-write')}\n${launcher(command.input.settings)}`;
+    case 'updateProvider':
+      return confirmProviderChange(provider, command);
     case 'deleteProvider': {
       const { providerId, expectedRevision } = command;
       const current = provider.get(providerId);
@@ -114,8 +180,11 @@ function confirmationMessage({ members, provider }: Administration, command: Mod
       return `从所有项目删除成员「${current.name}」（${memberId}，版本 ${expectedRevision}）？`;
     }
     case 'createMember':
+      return command.input.permissionMode === 'workspace-write'
+        ? `添加可在工作区写文件的成员「${command.input.name}」？此设置适用于所有项目。`
+        : undefined;
     case 'updateMember':
-      return undefined;
+      return confirmMemberChange(members, command);
   }
 }
 
@@ -231,7 +300,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     {
       title: '添加团队提供方',
       description:
-        '用户明确要求时添加提供方。acp 使用可信只读适配器绝对路径及逐项参数，deepseek-harness 允许 entryPath 为 null。不得传密钥。保存前向用户确认程序，不启动。',
+        '用户明确要求时添加提供方。仅 DSH 可将 settings.permissionMode 设为 workspace-write。acp 使用可信只读适配器绝对路径及逐项参数，deepseek-harness 允许 entryPath 为 null。不得传密钥。保存前向用户确认程序，不启动。',
       inputSchema: providerDraftSchema,
     },
     (input, extra) => run({ action: 'createProvider', input }, extra),
@@ -241,7 +310,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     {
       title: '修改团队提供方',
       description:
-        '按用户要求用 team_catalog 的 ID 和版本修改名称、启用状态或完整设置。启动入口或参数变化需用户确认。',
+        '按用户要求用 team_catalog 的 ID 和版本修改名称、启用状态或完整设置。启动入口、参数变化或提升权限须经用户确认。',
       inputSchema: providerUpdate,
     },
     (input, extra) => run({ action: 'updateProvider', ...input }, extra),
@@ -260,7 +329,8 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_member_create',
     {
       title: '添加团队成员',
-      description: '仅在用户要求时创建全局成员。引用已配置的提供方 ID 和原始模型 ID，不创建会话。',
+      description:
+        '仅在用户要求时创建全局成员。默认只读，允许工作区写入需明确配置 permissionMode 并经宿主确认。引用已配置的提供方 ID 和原始模型 ID，不创建会话。',
       inputSchema: memberSchema,
     },
     (input, extra) => run({ action: 'createMember', input }, extra),

@@ -1,4 +1,264 @@
+.admin-batch-panel,
+.admin-task-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-batch-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-3) var(--teams-ui-space-4);
+  align-items: center;
+  padding-bottom: var(--teams-ui-space-6);
+  border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.admin-batch-heading-title {
+  min-width: 0;
+  flex: 1 1 15em;
+}
+
+.admin-batch-heading-title h2,
+.admin-task-title h2 {
+  margin: 0;
+  font-size: clamp(var(--teams-ui-text-section), 5cqi, var(--teams-ui-text-page));
+  font-weight: var(--teams-ui-text-page-weight);
+  line-height: 1.25;
+}
+
+.admin-batch-caption {
+  margin-top: var(--teams-ui-space-1);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-2);
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-md);
+}
+
+.admin-batch-caption > span::before,
+.admin-task-summary-items > :not(:first-child)::before {
+  content: '·';
+  margin-inline-end: var(--teams-ui-space-2);
+  color: var(--teams-ui-muted);
+}
+
+.admin-batch-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-4);
+}
+
+.admin-task-pill,
+.admin-batch-status-item {
+  --admin-task-status: var(--teams-ui-muted);
+  color: var(--admin-task-status);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--teams-ui-space-2);
+  white-space: nowrap;
+  font-size: var(--teams-ui-text-sm);
+  line-height: 1.5;
+}
+
+.admin-task-pill {
+  justify-self: start;
+  padding: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  border: var(--teams-ui-hairline) solid
+    color-mix(in srgb, var(--admin-task-status) 45%, var(--teams-ui-border));
+  border-radius: var(--teams-ui-radius-control);
+  background: color-mix(in srgb, var(--admin-task-status) 12%, var(--teams-ui-canvas));
+}
+
+.admin-task-pill[data-status='accepted'],
+.admin-batch-status-item[data-status='accepted'] {
+  --admin-task-status: var(--teams-ui-success);
+}
+
+.admin-task-pill[data-status='submitted'],
+.admin-batch-status-item[data-status='submitted'] {
+  --admin-task-status: var(--teams-ui-awaiting);
+}
+
+.admin-task-pill[data-status='running'],
+.admin-batch-status-item[data-status='running'] {
+  --admin-task-status: var(--teams-ui-activity);
+}
+
+.admin-task-pill:is([data-status='failed'], [data-status='rejected']),
+.admin-batch-status-item:is([data-status='failed'], [data-status='rejected']) {
+  --admin-task-status: var(--teams-ui-danger);
+}
+
+.admin-task-pill[data-status='interrupted'],
+.admin-batch-status-item[data-status='interrupted'] {
+  --admin-task-status: var(--teams-ui-warning);
+}
+
+.admin-task-pill .teams-ui-status[data-tone] {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.admin-task-pill svg,
+.admin-batch-status-item svg {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  flex: none;
+}
+
+.admin-batch-members {
+  margin-top: var(--teams-ui-space-6);
+}
+
+.admin-batch-members h3 {
+  margin: 0 0 var(--teams-ui-space-3);
+  font-size: var(--teams-ui-text-section);
+  font-weight: var(--teams-ui-text-section-weight);
+}
+
+.admin-batch-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.admin-batch-tasks > li {
+  border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.admin-batch-task-row {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--teams-ui-row);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) max-content auto auto;
+  grid-template-areas: 'member title status duration link';
+  gap: var(--teams-ui-space-3) var(--teams-ui-space-4);
+  align-items: center;
+  padding: var(--teams-ui-space-3);
+  border: 0;
+  border-radius: var(--teams-ui-radius-item);
+  background: transparent;
+  color: var(--teams-ui-text);
+  appearance: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.admin-batch-task-row:hover {
+  background: var(--teams-ui-hover);
+}
+
+.admin-batch-task-row:active {
+  background: var(--teams-ui-selected);
+}
+
+.admin-batch-task-row:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
+  outline-offset: calc(-1 * var(--teams-ui-focus-offset));
+}
+
+.admin-batch-task-member {
+  grid-area: member;
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-3);
+  min-width: 0;
+}
+
+.admin-batch-task-member strong {
+  font-weight: 600;
+  font-size: var(--teams-ui-text-lg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-batch-task-member .teams-ui-avatar {
+  flex: none;
+}
+
+.admin-batch-task-title {
+  grid-area: title;
+  min-width: 0;
+  padding-inline-start: var(--teams-ui-space-4);
+  border-inline-start: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.admin-batch-task-row .admin-task-pill {
+  grid-area: status;
+  justify-self: end;
+}
+
+.admin-batch-task-duration {
+  grid-area: duration;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.admin-batch-task-link {
+  grid-area: link;
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: var(--teams-ui-space-1);
+  color: var(--teams-ui-link);
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.admin-batch-task-link svg,
+.admin-delivery-footer svg {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  flex: none;
+}
+
+.admin-task-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-3);
+  margin-bottom: var(--teams-ui-space-4);
+}
+
+.admin-task-navigation .admin-task-return {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--teams-ui-link);
+  padding-inline-start: 0;
+}
+
+.admin-task-pager {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  gap: var(--teams-ui-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-task-pager > span {
+  min-width: 3em;
+  text-align: center;
+}
+
 .admin-task-detail {
+  min-width: 0;
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
@@ -17,19 +277,38 @@
 
 .admin-task-title h2 {
   flex: 1 1 12em;
-  font-size: clamp(var(--teams-ui-text-section), 5cqi, var(--teams-ui-text-page));
-  font-weight: var(--teams-ui-text-page-weight);
-  line-height: 1.25;
+  min-width: 0;
 }
 
-.admin-task-title .teams-ui-status {
-  font-size: var(--teams-ui-text-lg);
+.admin-task-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--teams-ui-space-3);
+  margin-block: var(--teams-ui-space-4) var(--teams-ui-space-3);
+}
+
+.admin-task-summary .teams-ui-avatar {
+  flex: none;
+}
+
+.admin-task-summary-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: center;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-task-summary-items strong {
   font-weight: 600;
+  font-size: var(--teams-ui-text-lg);
 }
 
-.admin-task-title svg {
-  width: var(--teams-ui-icon-size);
-  height: var(--teams-ui-icon-size);
+.admin-task-summary-items > span {
+  min-width: 0;
 }
 
 .admin-task-detail header p {
@@ -37,22 +316,54 @@
   font-size: var(--teams-ui-text-md);
 }
 
-.admin-task-detail header .task-markdown {
+.admin-task-detail .teams-ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 var(--teams-ui-space-3);
+  border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
   margin-top: var(--teams-ui-space-2);
 }
 
+.admin-task-detail .teams-ui-tabs__tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--teams-ui-touch);
+  padding-inline: var(--teams-ui-space-3);
+  border-radius: 0;
+  border-bottom: var(--teams-ui-focus-ring) solid transparent;
+  color: var(--teams-ui-muted);
+}
+
+.admin-task-detail .teams-ui-tabs__tab[aria-selected='true'] {
+  background: transparent;
+  color: var(--teams-ui-text);
+  font-weight: 600;
+  border-bottom-color: var(--teams-ui-text);
+}
+
+.admin-task-tab-body {
+  min-width: 0;
+  padding-top: var(--teams-ui-space-6);
+}
+
+.admin-task-tab-body:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
+  outline-offset: var(--teams-ui-focus-offset);
+}
+
 .admin-task-detail .admin-execution {
-  display: flex;
-  gap: var(--teams-ui-space-2) var(--teams-ui-space-6);
-  margin-top: var(--teams-ui-space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: var(--teams-ui-space-3) var(--teams-ui-space-6);
 }
 
 .admin-execution > div {
-  flex: 1;
+  min-width: 0;
 }
 
-.admin-execution > .admin-execution-model {
-  flex: 2;
+.admin-execution .admin-execution-model {
+  grid-column: 1 / -1;
 }
 
 .admin-execution dt,
@@ -63,15 +374,25 @@
 }
 
 .admin-execution dd {
+  margin: 0;
   font-weight: 500;
 }
 
 .admin-execution code {
   display: block;
   width: fit-content;
-  font: inherit;
+}
+
+.admin-task-detail code {
   white-space: pre-wrap;
   user-select: all;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.admin-task-detail code[tabindex]:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
+  outline-offset: var(--teams-ui-focus-offset);
 }
 
 .admin-task-times {
@@ -79,15 +400,19 @@
   flex-wrap: wrap;
   gap: var(--teams-ui-space-1) var(--teams-ui-space-4);
   margin-top: var(--teams-ui-space-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-detail-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--teams-ui-space-3);
+}
+
+.admin-detail-section + .admin-detail-section {
   border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
   margin-top: var(--teams-ui-space-6);
   padding-top: var(--teams-ui-space-4);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--teams-ui-space-2);
 }
 
 .admin-detail-section h3 {
@@ -96,7 +421,12 @@
 }
 
 .admin-detail-section h4 {
+  font-size: var(--teams-ui-text-lg);
   margin-top: var(--teams-ui-space-1);
+}
+
+.admin-task-delivery .task-markdown > h4 {
+  font-size: var(--teams-ui-text-section);
 }
 
 .admin-timeline-toggle {
@@ -105,6 +435,16 @@
 
 .admin-detail-section ul {
   padding-inline-start: var(--teams-ui-space-6);
+}
+
+.admin-delivery-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  padding-top: var(--teams-ui-space-4);
+  margin-top: var(--teams-ui-space-4);
+  color: var(--teams-ui-muted);
 }
 
 .admin-preformatted {
@@ -126,14 +466,70 @@
   font-weight: 600;
 }
 
-@container (max-width: 540px) {
-  .admin-task-detail .admin-execution {
-    flex-direction: column;
+@container (max-width: 760px) {
+  .admin-batch-task-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'member status link'
+      'title duration link';
+    row-gap: var(--teams-ui-space-2);
   }
 
-  .admin-execution > div {
-    display: grid;
-    grid-template-columns: 6em minmax(0, 1fr);
+  .admin-batch-task-title {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .admin-batch-task-member .teams-ui-avatar {
+    width: var(--teams-ui-avatar);
+    height: var(--teams-ui-avatar);
+  }
+}
+
+@container (max-width: 440px) {
+  .admin-batch-heading {
     gap: var(--teams-ui-space-2);
+  }
+
+  .admin-batch-heading-title {
+    flex-basis: 0;
+  }
+
+  .admin-batch-status {
+    flex-basis: 100%;
+  }
+
+  .admin-batch-task-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'member status'
+      'title title'
+      'duration link';
+    padding: var(--teams-ui-space-2);
+  }
+
+  .admin-batch-task-duration {
+    text-align: start;
+  }
+
+  .admin-task-navigation {
+    gap: var(--teams-ui-space-1);
+  }
+
+  .admin-task-summary .teams-ui-avatar {
+    width: var(--teams-ui-avatar);
+    height: var(--teams-ui-avatar);
+  }
+
+  .admin-task-detail .teams-ui-tabs {
+    column-gap: var(--teams-ui-space-2);
+  }
+
+  .admin-task-detail .teams-ui-tabs__tab {
+    flex: 1 1 calc(50% - var(--teams-ui-space-2));
+  }
+
+  .admin-task-detail .admin-execution {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

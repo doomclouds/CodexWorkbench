@@ -96,10 +96,15 @@ function labels(
 }
 
 export function modelChoices(options: readonly ProviderOption[], kind?: ProviderKind) {
-  const choices = models(options).map(({ name, value }) => {
+  const choices = models(options).map(({ name, value, group }) => {
     const route = channelModel(value, kind);
     const displayName = name.trim() && name !== value ? name : (route?.model ?? value);
-    return { value, name: displayName, ...route };
+    return {
+      value,
+      name: displayName,
+      channel: route?.channel ?? group,
+      model: route?.model ?? value,
+    };
   });
 
   return labels(choices, 'compact');
@@ -168,10 +173,11 @@ export function modelIdentity(
   const saved = savedName && savedName !== modelId ? savedName : undefined;
   const name = choice?.name ?? saved ?? route?.model ?? modelId;
   const compactLabel = choice?.label ?? name;
-  const suffix = route?.channel ?? (compactLabel !== name ? modelId : undefined);
+  const channel = route?.channel ?? choice?.channel;
+  const suffix = channel ?? (compactLabel !== name ? modelId : undefined);
   return {
     name,
-    channel: route?.channel,
+    channel,
     label: suffix ? name + ' · ' + suffix : name,
     compactLabel,
   };

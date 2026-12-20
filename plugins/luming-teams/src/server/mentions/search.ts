@@ -8,6 +8,7 @@ export interface Candidate {
   readonly name: string;
   readonly description: string;
   readonly avatar: string;
+  readonly permissionMode?: 'workspace-write';
 }
 
 const members = 'luming-teams://members/';
@@ -63,6 +64,7 @@ function readMember(
           name: member.name,
           description: member.description,
           enabled: true,
+          permissionMode: member.permissionMode,
         }),
       },
     ],

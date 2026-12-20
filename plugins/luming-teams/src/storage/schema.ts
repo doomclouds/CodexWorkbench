@@ -5,7 +5,7 @@ import {
   defaultProviderId,
 } from '../contracts/configuration.ts';
 
-export const schemaVersion = 3;
+export const schemaVersion = 4;
 export const builtInProviderId = defaultProviderId;
 
 let expectedSchema: string | undefined;
@@ -59,6 +59,7 @@ export function createSchema(database: DatabaseSync): void {
       provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
       model_id TEXT NOT NULL,
       reasoning_effort TEXT,
+      permission_mode TEXT NOT NULL DEFAULT 'read-only' CHECK (permission_mode IN ('read-only','workspace-write')),
       instructions TEXT NOT NULL,
       revision INTEGER NOT NULL CHECK (revision >= 1),
       created_at INTEGER NOT NULL,
@@ -70,6 +71,7 @@ export function createSchema(database: DatabaseSync): void {
       member_id TEXT NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
       provider_id TEXT NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
       session_id TEXT NOT NULL,
+      permission_mode TEXT NOT NULL DEFAULT 'read-only' CHECK (permission_mode IN ('read-only','workspace-write')),
       PRIMARY KEY (project_id, member_id),
       UNIQUE (provider_id, session_id)
     ) STRICT;
@@ -86,6 +88,12 @@ export function createSchema(database: DatabaseSync): void {
       session_id TEXT,
       previous_task_id TEXT,
       relation TEXT CHECK (relation IN ('retry', 'rework')),
+      group_id TEXT REFERENCES tasks(id) ON DELETE RESTRICT,
+      group_title TEXT,
+      group_order INTEGER CHECK (
+        (group_id IS NULL AND group_title IS NULL AND group_order IS NULL) OR
+        (group_id IS NOT NULL AND group_title IS NOT NULL AND group_order IS NOT NULL AND group_order >= 0)
+      ),
       title TEXT NOT NULL,
       objective TEXT NOT NULL,
       instructions TEXT NOT NULL,
@@ -128,6 +136,9 @@ export function createSchema(database: DatabaseSync): void {
     CREATE INDEX tasks_member ON tasks (member_id);
     CREATE INDEX tasks_status ON tasks (project_id, status, updated_at);
     CREATE INDEX tasks_session ON tasks (provider_id, session_id);
+    CREATE INDEX tasks_group_members ON tasks (project_id, COALESCE(group_id, id), group_order);
+    CREATE INDEX tasks_group_history ON tasks (project_id, created_at DESC, id DESC)
+      WHERE group_id IS NULL OR group_id = id;
     CREATE INDEX tasks_previous ON tasks (previous_task_id);
 
     CREATE TABLE task_deliveries (

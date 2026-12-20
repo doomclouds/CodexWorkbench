@@ -11,7 +11,7 @@ import { createConfigurationStore } from '../../../src/storage/configuration/sto
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
-const endpoint = { kind: 'deepseek-harness', entryPath: null };
+const endpoint = { kind: 'deepseek-harness', entryPath: null, permissionMode: 'read-only' };
 
 function makeBindings(directory) {
   const configuration = createConfigurationStore(directory);
@@ -21,6 +21,7 @@ function makeBindings(directory) {
     key: { projectId: '项目/test', memberId: member.id },
     providerId: member.providerId,
     sessionId: 'session1',
+    permissionMode: 'read-only',
   };
   const differentProject = {
     ...binding,
@@ -102,17 +103,19 @@ test('does not associate a newly opened session with changed provider startup se
     key: { projectId: 'local-project', memberId: member.id },
     providerId: first.id,
     sessionId: 'local-session',
+    permissionMode: 'read-only',
   };
 
   const updated = provider.update(first.id, first.revision, {
     settings: { ...first.settings, args: ['different arg', ''] },
   });
   assert.throws(
-    () => store.insert(binding, { kind: first.kind, ...first.settings }),
+    () =>
+      store.insert(binding, { kind: first.kind, ...first.settings, permissionMode: 'read-only' }),
     /startup settings changed/,
   );
   assert.equal(store.find(binding.key), undefined);
-  store.insert(binding, { kind: updated.kind, ...updated.settings });
+  store.insert(binding, { kind: updated.kind, ...updated.settings, permissionMode: 'read-only' });
   assert.deepEqual(store.find(binding.key), binding);
 });
 

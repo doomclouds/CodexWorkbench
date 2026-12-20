@@ -41,16 +41,24 @@ async function execute<T>(
     throw new Error('The member session belongs to a different provider.');
   }
 
-  const session = await provider.open(cwd, prior?.sessionId, openObserver);
+  const permissionMode = endpoint.permissionMode;
+  const resume = prior?.permissionMode === permissionMode ? prior : undefined;
+  const session = await provider.open(cwd, resume?.sessionId, openObserver);
   await using active = { session, [Symbol.asyncDispose]: () => session.close() };
-  if (prior && session.id !== prior.sessionId) {
+  if (resume && session.id !== resume.sessionId) {
     throw new Error('The provider resumed a different session.');
   }
+  if (prior && !resume && session.id === prior.sessionId) {
+    throw new Error('The provider reused a session from a different permission mode.');
+  }
 
-  const binding = prior ?? { key, providerId: provider.id, sessionId: session.id };
+  const binding = resume ?? { key, providerId: provider.id, sessionId: session.id, permissionMode };
   if (!prior) {
     store.insert(binding, endpoint);
+  } else if (!resume) {
+    store.replace(prior, binding, endpoint);
   }
+  store.assertCurrent(binding, endpoint);
 
   return await operation(active.session, binding);
 }

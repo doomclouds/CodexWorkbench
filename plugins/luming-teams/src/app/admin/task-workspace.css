@@ -1,0 +1,46 @@
+.admin-task-project {
+  display: flex;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  min-height: var(--teams-ui-control-height);
+  margin-inline: var(--teams-ui-space-2);
+  padding: var(--teams-ui-space-2) var(--teams-ui-space-3);
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-control);
+  overflow-wrap: anywhere;
+}
+.admin-task-directory svg {
+  flex: none;
+}
+.admin-task-project svg,
+.admin-task-day svg {
+  width: var(--teams-ui-icon-size);
+  height: var(--teams-ui-icon-size);
+  color: var(--teams-ui-muted);
+}
+.admin-task-directory .admin-status-filter {
+  margin-inline: var(--teams-ui-space-2);
+  min-width: 0;
+}
+.admin-task-day h2 {
+  padding: var(--teams-ui-space-3);
+  font-size: var(--teams-ui-text-md);
+  font-weight: 600;
+}
+.admin-task-day .admin-directory-text strong {
+  font-size: var(--teams-ui-text-md);
+}
+.admin-task-day .admin-directory-text {
+  gap: var(--teams-ui-space-1);
+}
+.admin-task-day + .admin-task-day {
+  margin-top: var(--teams-ui-space-2);
+}
+@media (max-width: 390px) {
+  .admin-rail .teams-ui-tabs__tab {
+    padding-inline: var(--teams-ui-space-2);
+  }
+  .admin-rail {
+    gap: var(--teams-ui-space-1);
+  }
+}

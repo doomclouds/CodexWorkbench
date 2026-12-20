@@ -1,6 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { memberInput } from '../../tests/support/member.mjs';
 import { request } from '../../tests/support/task.mjs';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
@@ -16,11 +16,23 @@ const test = base.extend({
   },
 });
 
-async function openMember(admin, page, name) {
+async function openTasks(admin, page) {
   const host = await admin.open(page);
-  await host.frame.locator('.admin-directory-target').filter({ hasText: name }).click();
+  await host.frame.getByRole('tab', { name: '任务', exact: true }).click();
 
   return host;
+}
+
+async function openTask(frame, title) {
+  await frame.locator('.admin-directory-target').getByText(title, { exact: true }).click();
+  await frame.locator('.admin-batch-task-row').filter({ hasText: title }).click();
+  await expect(
+    frame.getByRole('article').getByRole('heading', { name: title, exact: true }),
+  ).toBeVisible();
+}
+
+async function selectDetailTab(frame, name) {
+  await frame.getByRole('article').getByRole('tab', { name, exact: true }).click();
 }
 
 async function assertReadable(host) {
@@ -60,11 +72,11 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
     ],
   });
 
-  const host = await openMember(admin, page, '新复核员');
+  const host = await openTasks(admin, page);
   const { frame } = host;
-  await frame.getByText('项目甲', { exact: true }).click();
-  await frame.getByText('初次核查', { exact: true }).click();
+  await openTask(frame, '初次核查');
   const detail = frame.getByRole('article');
+  await selectDetailTab(frame, '任务要求');
   const metadata = detail.locator('.admin-detail-metadata');
   await expect(metadata.getByText('同名模型', { exact: true })).toBeVisible();
   await capture(host, info, '初次核查的执行快照');
@@ -73,14 +85,15 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await expect(metadata).toContainText('medium');
   await expect(metadata).not.toContainText(large);
   await expect(detail.locator('header')).toContainText('验收通过');
-  await expect(detail.locator('header')).toContainText('已复核');
   await assertReadable(host);
+  await selectDetailTab(frame, '验收记录');
+  await expect(detail).toContainText('已复核');
 
-  await frame.getByRole('button', { name: '任务历史', exact: true }).click();
+  await openTask(frame, '再次核查');
   await page.setViewportSize({ width: 320, height: 700 });
   await page.evaluate(() => window.teamsHost.theme('dark'));
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await frame.getByText('再次核查', { exact: true }).click();
+  await selectDetailTab(frame, '任务要求');
   await expect(metadata.getByText('同名模型', { exact: true })).toBeVisible();
   await expect(metadata).toContainText('新复核员');
   await expect(metadata).toContainText('high');
@@ -93,15 +106,17 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await expect(detail.locator('header')).toContainText('验收未通过');
   await expect(detail).toContainText('确认渲染范围');
   await expect(detail).toContainText('检查窄窗布局');
-  await expect(detail).toContainText('fixture: ');
-  await expect(detail.getByRole('heading', { level: 3 })).toHaveText([
-    '执行时间线',
-    '任务目标',
+  await expect(detail.getByRole('tab')).toHaveText([
     '成员交付',
-    '验收条件与结论',
+    '任务要求',
+    '执行时间线',
+    '验收记录',
   ]);
   await assertReadable(host);
   await capture(host, info, '窄窗核对同名模型的完整 ID');
+  await selectDetailTab(frame, '成员交付');
+  await expect(detail).toContainText('fixture: ');
+  await selectDetailTab(frame, '验收记录');
 
   const focus = detail.getByRole('listitem').filter({ hasText: '确认焦点' });
   await expect(focus).toHaveCount(1);
@@ -166,7 +181,7 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
     objective: '检查 **目标**',
     instructions: '使用 `src/view.ts` 核对。',
   });
-  const host = await openMember(admin, page, member.name);
+  const host = await openTasks(admin, page);
   const { frame } = host;
   const external = [];
   const dialogs = [];
@@ -180,14 +195,13 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
     await dialog.dismiss();
   });
 
-  await frame.getByText('项目甲', { exact: true }).click();
-  await frame.getByText('Markdown 排版', { exact: true }).click();
+  await openTask(frame, 'Markdown 排版');
   const detail = frame.getByRole('article');
-  const delivery = detail
-    .locator('section')
-    .filter({ has: frame.getByRole('heading', { name: '成员交付' }) });
-  await expect(delivery.getByRole('heading', { name: '检查报告' })).toBeVisible();
+  await selectDetailTab(frame, '任务要求');
   await expect(detail.locator('.task-markdown strong').filter({ hasText: '目标' })).toBeVisible();
+  await selectDetailTab(frame, '成员交付');
+  const delivery = detail.getByRole('tabpanel', { name: '成员交付' });
+  await expect(delivery.getByRole('heading', { name: '检查报告' })).toBeVisible();
   await expect(delivery.locator('strong')).toHaveText(['「通过。」', '（复核结果）', '强调。']);
   await expect(delivery.locator('code').first()).toHaveText('src/view.ts');
   await expect(delivery).toContainText('实体 & <tag>，保留 **字面量**。');
@@ -201,6 +215,7 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
   expect(external).toEqual([]);
   expect(dialogs).toEqual([]);
 
+  await selectDetailTab(frame, '执行时间线');
   const timeline = detail.getByRole('list', { name: '执行时间线' });
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
   const expand = detail.getByRole('button', { name: /查看较早的 .* 条记录/u });
@@ -219,6 +234,7 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
   await detail.getByRole('button', { name: '收起较早记录' }).click();
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
 
+  await selectDetailTab(frame, '成员交付');
   await delivery.getByRole('heading', { name: '检查报告' }).scrollIntoViewIfNeeded();
   await assertReadable(host);
   await capture(host, info, '明亮主题 Markdown 正文');
@@ -258,11 +274,11 @@ test('管理面板历史列表和详情的执行图标持续转动，并尊重�
     metadata,
   );
   const { taskId } = start.structuredContent;
-  const host = await openMember(admin, page, member.name);
+  const host = await openTasks(admin, page);
   const { frame } = host;
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await frame.getByText('项目甲', { exact: true }).click();
-  const row = frame.getByRole('button', { name: /进行中的任务/u });
+  await frame.locator('.admin-directory-target').getByText('进行中的任务', { exact: true }).click();
+  const row = frame.locator('.admin-batch-task-row').filter({ hasText: '进行中的任务' });
   const rowSpinner = row.locator('.teams-ui-spinner');
   await expect(rowSpinner).toBeVisible();
   async function expectSpinning(spinner) {
@@ -284,15 +300,17 @@ test('管理面板历史列表和详情的执行图标持续转动，并尊重�
   await expect(detailSpinner).toHaveCount(0);
 });
 
-test('打开历史后成员改名、项目重名，导航更新且执行快照保留原名', async ({ page, admin }, info) => {
+test('打开历史后成员改名、项目重名，当前项目目录与执行快照保持正确', async ({
+  page,
+  admin,
+}, info) => {
   const { members } = admin.configuration;
   const member = members.create(memberInput('原复核员'));
   await admin.delegate(member.id, admin.project, 'original', 'accept', { title: '当前项目任务' });
-  const host = await openMember(admin, page, member.name);
+  const host = await openTasks(admin, page);
   const { frame } = host;
-  await frame.getByText('项目甲', { exact: true }).click();
-  await expect(frame.getByRole('heading', { name: '项目甲', exact: true })).toBeVisible();
-  await expect(frame.getByText('当前项目任务', { exact: true })).toBeVisible();
+  const directory = frame.locator('.admin-directory-target');
+  await expect(directory.getByText('当前项目任务', { exact: true })).toBeVisible();
 
   const sibling = join(admin.other, '项目甲');
   cpSync(join(admin.project, 'src'), join(sibling, 'src'), { recursive: true });
@@ -302,27 +320,25 @@ test('打开历史后成员改名、项目重名，导航更新且执行快照�
     .locator('html')
     .evaluate((node) => node.ownerDocument.defaultView.dispatchEvent(new Event('focus')));
 
-  const back = frame.getByRole('button', { name: '新复核员', exact: true });
-  await expect(back).toBeVisible();
-  await expect(
-    frame.getByRole('heading', { name: basename(admin.directory) + '/项目甲', exact: true }),
-  ).toBeVisible();
-  await expect(frame.getByText('同名项目任务', { exact: true })).toHaveCount(0);
-  await capture(host, info, '历史导航显示新成员名和当前项目路径');
-  await frame.getByText('当前项目任务', { exact: true }).click();
+  await expect(directory.getByText('当前项目任务', { exact: true })).toBeVisible();
+  await expect(directory.getByText('同名项目任务', { exact: true })).toHaveCount(0);
+  await capture(host, info, '历史目录仅显示宿主当前项目的任务');
+  await openTask(frame, '当前项目任务');
+  await selectDetailTab(frame, '任务要求');
   await expect(frame.locator('.admin-execution')).toContainText(member.name);
   await expect(frame.locator('.admin-execution')).not.toContainText('新复核员');
   await capture(host, info, '执行快照保留原成员名');
-  await frame.getByRole('button', { name: '任务历史', exact: true }).click();
-  await back.click();
-  await expect(frame.getByText('当前项目', { exact: true })).toBeVisible();
+  await frame.getByRole('tab', { name: '成员', exact: true }).click();
+  await expect(
+    frame.locator('.admin-directory-target').getByText('新复核员', { exact: true }),
+  ).toBeVisible();
 });
 
 test('区分开始与派发时间，推理强度只在显式空值时显示默认', async ({ page, admin }, info) => {
   const member = admin.configuration.members.create(memberInput('时间核验员'));
   await admin.delegate(member.id, admin.project, 'empty', 'accept', { title: '显式默认' });
   await admin.delegate(member.id, admin.project, 'omitted', 'accept', { title: '未记录强度' });
-  const host = await openMember(admin, page, member.name);
+  const host = await openTasks(admin, page);
   const { frame, connection } = host;
   const call = connection.call;
   connection.call = async (name, args, metadata) => {
@@ -346,9 +362,9 @@ test('区分开始与派发时间，推理强度只在显式空值时显示默�
     return result;
   };
 
-  await frame.getByText('项目甲', { exact: true }).click();
-  await frame.getByText('显式默认', { exact: true }).click();
+  await openTask(frame, '显式默认');
   const detail = frame.getByRole('article');
+  await selectDetailTab(frame, '任务要求');
   await expect(detail.locator('.admin-task-times span')).toHaveText([
     /^创建 .*08:00$/u,
     /^开始 .*08:01$/u,
@@ -358,8 +374,8 @@ test('区分开始与派发时间，推理强度只在显式空值时显示默�
   await expect(detail.getByText('推理强度', { exact: true })).toBeVisible();
   await expect(detail.getByText('默认（空字符串）', { exact: true })).toBeVisible();
   await capture(host, info, '开始与派发各自的时间和显式默认强度');
-  await frame.getByRole('button', { name: '任务历史', exact: true }).click();
-  await frame.getByText('未记录强度', { exact: true }).click();
+  await openTask(frame, '未记录强度');
+  await selectDetailTab(frame, '任务要求');
   await expect(detail.getByRole('heading', { name: '未记录强度' })).toBeVisible();
   await expect(detail.locator('.admin-execution')).not.toContainText('推理强度');
   await expect(detail.locator('.admin-execution')).not.toContainText('默认');
@@ -378,11 +394,11 @@ test('开始后派发前失败只展示配置模型，保留原因和待核对�
   const { taskId } = start.structuredContent;
   const result = await connection.invoke('team_wait', { taskId }, metadata);
   expect(result.structuredContent.status).toBe('failed');
-  const host = await openMember(admin, page, member.name);
+  const host = await openTasks(admin, page);
   const { frame } = host;
-  await frame.getByRole('button', { name: '查看当前项目任务' }).click();
-  await frame.getByText('检查缩放', { exact: true }).click();
+  await openTask(frame, '检查缩放');
   const detail = frame.getByRole('article');
+  await selectDetailTab(frame, '任务要求');
   await expect(detail.getByText('配置模型', { exact: true })).toBeVisible();
   await expect(detail).toContainText('model-small');
   await expect(detail.getByText('配置推理强度', { exact: true })).toBeVisible();
@@ -394,6 +410,7 @@ test('开始后派发前失败只展示配置模型，保留原因和待核对�
   await expect(detail.getByText(/^(模型|执行模型|执行成员|推理强度)$/u)).toHaveCount(0);
   await expect(detail.locator('header')).toContainText('执行失败');
   await expect(detail.locator('header .admin-error')).toHaveText(/\S/u);
+  await selectDetailTab(frame, '验收记录');
   await expect(detail).toContainText('暂无验收结论');
   await expect(detail).toContainText('确认焦点');
   await assertReadable(host);

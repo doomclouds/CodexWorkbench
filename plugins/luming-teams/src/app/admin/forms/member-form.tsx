@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ArrowUpRight, ChevronRight, RefreshCw } from 'lucide-react';
 import type { MemberDraft, ProviderConfiguration } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
+import type { ProviderState } from '../../../contracts/provider-state.ts';
 import {
   Button,
   Select,
@@ -19,7 +20,8 @@ import {
   modelChoices,
   modelIdentity,
 } from './model-labels.ts';
-import { ConnectionStatus } from './provider-form.tsx';
+import { ConnectionStatus, ServiceTimes, type ConnectionState } from './service-status.tsx';
+import { allowsWorkspaceWrite, permissionOptions } from '../permission-labels.ts';
 
 type DiscoveredOptions = readonly ProviderOption[];
 
@@ -36,7 +38,8 @@ export interface MemberFormProps {
   editingIdentity?: boolean;
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
-  connection?: 'unknown' | 'ready' | 'failed';
+  connection?: ConnectionState;
+  service?: ProviderState;
   onOpenProvider: (id: string) => void;
 }
 
@@ -223,6 +226,52 @@ function ModelFields({
   );
 }
 
+function MemberPermission({
+  provider,
+  value,
+  onChange,
+  disabled,
+}: Pick<MemberFormProps, 'value' | 'onChange' | 'disabled'> & {
+  provider?: ProviderConfiguration;
+}) {
+  if (!provider) {
+    return null;
+  }
+  if (allowsWorkspaceWrite(provider)) {
+    return (
+      <Select
+        label="默认权限"
+        value={value.permissionMode ?? 'read-only'}
+        disabled={disabled}
+        options={permissionOptions}
+        description="保存后下次执行生效。切换权限时创建新会话，正在执行的任务沿用启动权限。"
+        onValueChange={(permissionMode) =>
+          onChange({
+            ...value,
+            permissionMode: permissionMode === 'workspace-write' ? 'workspace-write' : 'read-only',
+          })
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="teams-admin-fields__static-row teams-admin-fields__permission">
+      <span>实际权限</span>
+      <div className="teams-admin-fields__permission-details">
+        <span>只读</span>
+        {value.permissionMode === 'workspace-write' ? (
+          <StatusText tone="warning">
+            提供方权限上限为只读，已保留成员原默认权限为工作区可读写。
+          </StatusText>
+        ) : (
+          <StatusText>提供方仅允许只读访问。</StatusText>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function MemberForm({
   savedName,
   value,
@@ -237,10 +286,14 @@ export function MemberForm({
   nameRef,
   nameError,
   connection,
+  service,
   onOpenProvider,
 }: MemberFormProps) {
   const selectedProvider = providers.find((provider) => provider.id === value.providerId);
   const identity = modelIdentity(options, value.modelId, selectedProvider?.kind, savedName);
+  const unconfirmed = service?.models.some(
+    (model) => model.id === value.modelId && !model.confirmed,
+  );
   const description =
     selectedProvider?.kind === 'acp' ? '读取模型和推理选项可能留下诊断会话。' : undefined;
 
@@ -288,6 +341,7 @@ export function MemberForm({
           </div>
         )}
       </div>
+      {selectedProvider && <ServiceTimes service={service} />}
       <div className="teams-admin-fields__pair">
         <Select
           required
@@ -300,7 +354,13 @@ export function MemberForm({
             label: provider.name + (provider.enabled ? '' : '（已停用）'),
           }))}
           onValueChange={(providerId) =>
-            onChange({ ...value, providerId, modelId: '', reasoningEffort: null })
+            onChange({
+              ...value,
+              providerId,
+              modelId: '',
+              reasoningEffort: null,
+              permissionMode: 'read-only',
+            })
           }
         />
         {identity.channel && (
@@ -321,6 +381,15 @@ export function MemberForm({
         selectionIssue={selectionIssue}
         disabled={disabled}
       />
+      <MemberPermission
+        provider={selectedProvider}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
+      {unconfirmed && (
+        <StatusText tone="warning">当前模型待确认，已保留原配置。执行前会重新核对。</StatusText>
+      )}
       {value.modelId && (
         <details className="teams-admin-fields__advanced teams-admin-fields__model-details">
           <summary>

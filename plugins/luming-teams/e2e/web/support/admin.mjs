@@ -15,7 +15,7 @@ import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { context, iconSrc, settled, waitFor } from '../../../tests/support/mcp.mjs';
 import { request, verdict } from '../../../tests/support/task.mjs';
 
-const adminUri = 'ui://luming-teams/team-admin.html';
+const adminUri = `ui://luming-teams/admin-${teamsVersion}.html`;
 const fixtureFile = fileURLToPath(
   new URL('../../../tests/fixtures/acp-agent.mjs', import.meta.url),
 );

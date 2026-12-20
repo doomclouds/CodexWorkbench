@@ -1,7 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Icon } from '@modelcontextprotocol/sdk/types.js';
 
-export const adminUri = 'ui://luming-teams/team-admin.html';
+import { teamsVersion } from '../../contracts/version.ts';
+
+export const adminUri = `ui://luming-teams/admin-${teamsVersion}.html`;
 const mimeType = 'text/html;profile=mcp-app';
 
 export function registerAdminPage(server: McpServer, html: string, icons: Icon[]) {

@@ -269,6 +269,7 @@ export function TextArea({ rows = 4, ref, onValueChange, ...field }: TextAreaPro
 }
 
 export interface SelectOption {
+  channel?: string;
   id: string;
   label: string;
   disabled?: boolean;
@@ -306,6 +307,12 @@ export function Select({
     [],
   );
   const available = options.some((option) => option.id === value);
+  const groups = Map.groupBy(options, (option) => option.channel);
+  const renderOption = (option: SelectOption) => (
+    <option key={option.id} value={option.id} disabled={busy || option.disabled}>
+      {option.label}
+    </option>
+  );
 
   return (
     <Field {...field}>
@@ -343,11 +350,15 @@ export function Select({
                 {unlistedLabel ?? (value || placeholder)}
               </option>
             )}
-            {options.map((option) => (
-              <option key={option.id} value={option.id} disabled={busy || option.disabled}>
-                {option.label}
-              </option>
-            ))}
+            {Array.from(groups, ([channel, items]) =>
+              channel ? (
+                <optgroup key={channel} label={channel}>
+                  {items.map(renderOption)}
+                </optgroup>
+              ) : (
+                items.map(renderOption)
+              ),
+            )}
           </select>
           <ChevronDown aria-hidden="true" className="teams-ui-select__indicator" />
         </div>

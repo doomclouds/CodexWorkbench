@@ -1,6 +1,11 @@
-import type { Member, ProviderConfiguration } from '../../contracts/configuration.ts';
+import type {
+  Member,
+  PermissionMode,
+  ProviderConfiguration,
+} from '../../contracts/configuration.ts';
 import type { SessionBinding } from '../../contracts/identity.ts';
 import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts';
+import type { TaskGroup } from '../../contracts/task-groups.ts';
 import type { PromptControls, SessionOpenObserver } from './provider.ts';
 import type {
   TaskCursor,
@@ -23,7 +28,12 @@ export interface ExecutionObserver extends PromptControls, SessionOpenObserver {
 export interface TaskRuntime {
   newId(): string;
   acquire(id: string): (() => void) | undefined;
-  run(memberId: string, text: string, observer: ExecutionObserver): Promise<void>;
+  run(
+    memberId: string,
+    text: string,
+    observer: ExecutionObserver,
+    access: PermissionMode,
+  ): Promise<void>;
 }
 
 export interface TaskFilter {
@@ -32,6 +42,13 @@ export interface TaskFilter {
   after?: TaskCursor;
   limit: number;
   offset: number;
+}
+
+export interface TaskGroupFilter {
+  status?: TaskStatus;
+  after?: TaskCursor;
+  query?: string;
+  limit: number;
 }
 
 export interface TaskChange {
@@ -53,6 +70,7 @@ export interface TaskStore {
     initial: TaskRecord[],
     beforeInsert: (task: TaskRecord, parent: TaskRecord | undefined) => void,
     requireEnabled: boolean,
+    title?: string,
   ): CreatedTask[];
   create(
     initial: TaskRecord,
@@ -63,6 +81,7 @@ export interface TaskStore {
   get(id: string): TaskRecord;
   progress(id: string): TaskSummary;
   list(filter: TaskFilter): TaskSummary[];
+  groups(filter: TaskGroupFilter): TaskGroup[];
   events(id: string, afterSequence: number): TaskEvent[];
   recentEvents(id: string, limit: number): TaskEvent[];
   active(): string[];

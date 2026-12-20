@@ -8,7 +8,7 @@ import {
   type TaskRecord,
   type ReviewInput,
 } from '../../contracts/task.ts';
-import type { TaskFilter, TaskRuntime, TaskStore } from '../ports/tasks.ts';
+import type { TaskFilter, TaskGroupFilter, TaskRuntime, TaskStore } from '../ports/tasks.ts';
 import { memberId } from '../projects/project.ts';
 import { executeTask } from './execution.ts';
 import { initialTask, isActive, requestCancellation, stop } from './lifecycle.ts';
@@ -107,7 +107,7 @@ export function createTaskService(
     jobs.set(id, job);
   }
 
-  function start(inputs: TaskInput[], requireEnabled: boolean) {
+  function start(inputs: TaskInput[], requireEnabled: boolean, title?: string) {
     const requests = inputs.map(parseRequest);
     for (const field of ['requestId', 'memberId'] as const) {
       if (new Set(requests.map((item) => item[field])).size !== requests.length) {
@@ -133,6 +133,7 @@ export function createTaskService(
           locks.set(id, release);
         },
         requireEnabled,
+        title,
       );
 
       for (const { task } of records) {
@@ -198,9 +199,30 @@ export function createTaskService(
     });
   }
 
+  function groups(filter: TaskGroupFilter) {
+    if (filter.status !== undefined && !statuses.includes(filter.status)) {
+      throw new Error('Invalid task status.');
+    }
+    if (!bounded(filter.limit, 51)) {
+      throw new Error('Invalid task query range.');
+    }
+
+    recoverWriteFaults();
+
+    return store.groups(filter);
+  }
+
   return {
     start: (input: TaskInput) => start([input], false)[0]!.task,
-    startGroup: (inputs: TaskInput[]) => start(inputs, true),
+    startGroup(inputs: TaskInput[], title: string) {
+      const validText = typeof title === 'string' && title.isWellFormed() && !title.includes('\0');
+
+      if (!validText || !title.trim()) {
+        throw new Error('Invalid task group title.');
+      }
+
+      return start(inputs, true, title);
+    },
     startSelected(input: TaskInput) {
       const { task, memberName, memberAvatar } = start([input], true)[0]!;
 
@@ -209,6 +231,7 @@ export function createTaskService(
     get,
     wait,
     list,
+    groups,
     cancel: (id: string) => store.change(id, requestCancellation),
     progress(id: string) {
       recoverWriteFaults([id]);

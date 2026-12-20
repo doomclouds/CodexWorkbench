@@ -1,5 +1,5 @@
 import { createServer } from '../server/server.ts';
-import { bindProject, projectNames } from '../storage/projects.ts';
+import { bindProject, projectName } from '../storage/projects.ts';
 import { createTeamConfiguration } from './configuration.ts';
 import { createBoundTasks } from './tasks.ts';
 
@@ -17,7 +17,7 @@ export function createTeamMcp({ directory, cardHtml, adminHtml, iconSrc }: Optio
     cardHtml,
     adminHtml,
     iconSrc,
-    administration: { members, provider, projectNames },
+    administration: { members, provider, projectName },
     candidates: () => members.candidates(),
     open(path, threadId) {
       const project = bindProject(path);

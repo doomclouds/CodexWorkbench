@@ -1,0 +1,350 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { parseRequest } from '../../../src/contracts/task.ts';
+import { initialTask, transition } from '../../../src/core/tasks/lifecycle.ts';
+import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
+import { createTaskStore } from '../../../src/storage/tasks/store.ts';
+import { memberInput } from '../../support/member.mjs';
+
+const ids = ['a', 'b', 'c', JSON.stringify(['渠道', '模型 / "d"']), 'e'];
+
+function options(modelIds, selection = modelIds[0], efforts) {
+  return [
+    {
+      id: 'model',
+      currentValue: selection,
+      choices: modelIds.map((value) => ({ value, name: 'Model ' + value, group: 'Channel A' })),
+    },
+    ...(efforts === undefined
+      ? []
+      : [
+          {
+            id: 'reasoning_effort',
+            currentValue: efforts[0].value,
+            choices: efforts,
+          },
+        ]),
+  ];
+}
+
+function setup(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'teams-provider-state-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const store = createConfigurationStore(directory);
+  const provider = store.getProvider('deepseek-harness');
+  return { directory, store, provider };
+}
+
+test('persists fresh and historical directory entries across partial refreshes and failures', (t) => {
+  const { directory, store, provider } = setup(t);
+  const member = store.createMember(
+    memberInput('Configured', { modelId: ids[3], reasoningEffort: 'high' }),
+  );
+  const initialOptions = options(ids);
+  const reopened = createConfigurationStore(directory);
+  store.recordProbe(provider, {
+    at: 100,
+    status: 'ready',
+    discovery: true,
+    options: initialOptions,
+  });
+  assert.deepEqual(reopened.providerState(provider), {
+    status: 'ready',
+    checkedAt: 100,
+    lastSuccessAt: 100,
+    attemptedAt: 100,
+    refreshedAt: 100,
+    completeAt: 100,
+    models: initialOptions[0].choices.map(({ value, name, group }) => ({
+      id: value,
+      name,
+      channel: group,
+      confirmed: true,
+    })),
+  });
+
+  store.recordProbe(provider, {
+    at: 200,
+    status: 'ready',
+    discovery: true,
+    options: options(ids.slice(0, 3)),
+  });
+  const partial = reopened.providerState(provider);
+  assert.deepEqual(
+    partial.models.map(({ id, confirmed }) => [id, confirmed]),
+    ids.map((id, index) => [id, index < 3]),
+  );
+  assert.equal(partial.refreshedAt, 200);
+  assert.equal(partial.completeAt, 100);
+  assert.equal(store.catalog({ projectId: 'project' }).members[0].modelName, 'Model ' + ids[3]);
+
+  reopened.recordProbe(provider, { at: 300, status: 'failed', discovery: true });
+  assert.deepEqual(store.providerState(provider), {
+    ...partial,
+    status: 'failed',
+    checkedAt: 300,
+    attemptedAt: 300,
+  });
+  store.recordProbe(provider, {
+    at: 400,
+    status: 'ready',
+    discovery: true,
+    options: initialOptions,
+  });
+  const recovered = reopened.providerState(provider);
+  assert.equal(recovered.completeAt, 400);
+  assert.ok(recovered.models.every(({ confirmed }) => confirmed));
+  assert.deepEqual(store.getMember(member.id), member);
+  assert.equal(store.catalog().providers[0].service, undefined);
+  assert.deepEqual(store.catalog({ projectId: 'project' }).providers[0].service, recovered);
+
+  store.recordProbe(provider, { at: 500, status: 'ready', discovery: true, options: [] });
+  const empty = reopened.providerState(provider);
+  assert.equal(empty.refreshedAt, 500);
+  assert.equal(empty.completeAt, 400);
+  assert.deepEqual(
+    empty.models.map(({ id, confirmed }) => [id, confirmed]),
+    ids.map((id) => [id, false]),
+  );
+});
+
+test('caches each model’s effort choices independently and ignores stale probe results', (t) => {
+  const { store, provider } = setup(t);
+  const low = [{ value: 'low', name: 'Low' }];
+  const high = [{ value: 'high', name: 'High' }];
+  store.recordProbe(provider, {
+    at: 100,
+    status: 'ready',
+    discovery: true,
+    options: options(ids, ids[0], low),
+  });
+  store.recordProbe(provider, {
+    at: 250,
+    status: 'ready',
+    discovery: false,
+    modelId: ids[1],
+    options: options([ids[1]], ids[1], high),
+  });
+  store.recordProbe(provider, {
+    at: 200,
+    status: 'ready',
+    discovery: false,
+    modelId: ids[1],
+    options: options([ids[1]], ids[1], low),
+  });
+  store.recordProbe(provider, {
+    at: 300,
+    status: 'ready',
+    discovery: false,
+    modelId: ids[1],
+    options: options([ids[1]]),
+  });
+  store.recordProbe(provider, { at: 275, status: 'auth', discovery: false });
+  const state = store.providerState(provider);
+  assert.equal(state.status, 'ready');
+  assert.equal(state.checkedAt, 300);
+  assert.equal(state.refreshedAt, 100);
+  assert.equal(state.attemptedAt, 100);
+  assert.deepEqual(
+    state.models.map(({ id, efforts, confirmed }) => [id, efforts, confirmed]),
+    [[ids[0], low, true], [ids[1], high, true], ...ids.slice(2).map((id) => [id, undefined, true])],
+  );
+});
+
+test('keeps historical models from a late discovery without changing newer confirmations', (t) => {
+  const { store, provider } = setup(t);
+  store.recordProbe(provider, {
+    at: 200,
+    status: 'ready',
+    discovery: true,
+    options: options(ids.slice(0, 3)),
+  });
+  store.recordProbe(provider, { at: 300, status: 'auth', discovery: true });
+  store.recordProbe(provider, { at: 100, status: 'ready', discovery: true, options: options(ids) });
+  const state = store.providerState(provider);
+  assert.equal(state.status, 'auth');
+  assert.equal(state.checkedAt, 300);
+  assert.equal(state.attemptedAt, 300);
+  assert.equal(state.lastSuccessAt, 200);
+  assert.equal(state.refreshedAt, 200);
+  assert.equal(state.completeAt, 100);
+  assert.deepEqual(
+    state.models.map(({ id, confirmed }) => [id, confirmed]),
+    ids.map((id, index) => [id, index < 3]),
+  );
+});
+
+test('isolates saved models by provider revision', (t) => {
+  const { store, provider } = setup(t);
+  const member = store.createMember(memberInput('Configured', { modelId: ids[0] }));
+  store.recordProbe(provider, { at: 100, status: 'ready', discovery: true, options: options(ids) });
+  assert.equal(store.catalog({}).members[0].modelName, 'Model ' + ids[0]);
+  assert.equal(store.providerState(provider).models.length, 5);
+  const updated = store.updateProvider(provider.id, provider.revision, (current) => ({
+    name: 'New revision',
+    enabled: current.enabled,
+    settings: current.settings,
+  }));
+  store.recordProbe(provider, { at: 200, status: 'failed', discovery: true });
+  assert.equal(store.providerState(updated), undefined);
+  assert.equal(store.providerState(provider), undefined);
+  assert.equal(store.catalog({}).members[0].modelName, undefined);
+  assert.deepEqual(store.getMember(member.id), member);
+});
+
+test(
+  'concurrent processes merge their directory observations without overwriting newer probe state',
+  { timeout: 15000 },
+  async (t) => {
+    const { directory, store, provider } = setup(t);
+    const moduleUrl = new URL('../../../src/storage/configuration/store.ts', import.meta.url).href;
+    const script = `
+    import { createConfigurationStore } from ${JSON.stringify(moduleUrl)};
+    const [directory, probe] = process.argv.slice(1);
+    const store = createConfigurationStore(directory);
+    store.recordProbe(store.getProvider('deepseek-harness'), JSON.parse(probe));
+  `;
+    const run = promisify(execFile);
+    await Promise.all(
+      [
+        { at: 100, status: 'ready', discovery: true, options: options(ids) },
+        { at: 200, status: 'ready', discovery: true, options: options(ids.slice(0, 3)) },
+      ].map((probe) =>
+        run(
+          process.execPath,
+          ['--input-type=module', '-e', script, directory, JSON.stringify(probe)],
+          { timeout: 10000 },
+        ),
+      ),
+    );
+    const state = store.providerState(provider);
+    assert.equal(state.checkedAt, 200);
+    assert.equal(state.refreshedAt, 200);
+    assert.equal(state.completeAt, 100);
+    assert.deepEqual(
+      state.models.map(({ id, confirmed }) => [id, confirmed]),
+      ids.map((id, index) => [id, index < 3]),
+    );
+  },
+);
+
+function addTask(directory, member, provider, id, changes) {
+  const project = 'private project';
+  const tasks = createTaskStore(directory, project);
+  const task = initialTask(
+    id,
+    project,
+    parseRequest({
+      requestId: id,
+      memberId: member.id,
+      title: 'Private title',
+      objective: 'Private objective',
+      instructions: 'Private instructions',
+      scope: { access: 'read-only', paths: [] },
+      acceptanceCriteria: [{ id: 'one', description: 'Verify' }],
+    }),
+    {},
+  );
+  tasks.create(task, () => {});
+  tasks.change(id, (current) => {
+    const result = transition(current, 'running', 'preparing', 'Prepare');
+    result.state.providerId = provider.id;
+    result.state.snapshot = {
+      memberName: member.name,
+      memberAvatar: member.avatar,
+      memberRevision: member.revision,
+      memberInstructions: member.instructions,
+      providerName: provider.name,
+      providerRevision: provider.revision,
+      modelId: member.modelId,
+      reasoningEffort: member.reasoningEffort,
+      actualModelId: member.modelId,
+      actualModelName: 'Model',
+      actualReasoningEffort: null,
+    };
+
+    return result;
+  });
+  tasks.change(id, (current) => {
+    const result = transition(current, changes.status, 'finished', 'Finish');
+    Object.assign(result.state, changes);
+    if (changes.status === 'submitted') {
+      result.delivery = {
+        content: 'Private delivery',
+        summary: null,
+        artifacts: [],
+        evidence: [],
+        limitations: [],
+        submittedAt: changes.submittedAt,
+      };
+    }
+    return result;
+  });
+}
+
+test('derives health from newer real task evidence across projects without leaking task details', (t) => {
+  const { directory, store, provider } = setup(t);
+  const member = store.createMember(memberInput());
+  const failure = { status: 'failed', errorCode: 'provider_disconnected', finishedAt: 200 };
+  addTask(directory, member, provider, 'disconnect', failure);
+  assert.deepEqual(store.providerState(provider), { status: 'failed', checkedAt: 200, models: [] });
+  store.recordProbe(provider, { at: 300, status: 'ready', discovery: false });
+  assert.equal(store.providerState(provider).status, 'ready');
+
+  addTask(directory, member, provider, 'success', {
+    status: 'submitted',
+    stopReason: 'end_turn',
+    dispatchStartedAt: 350,
+    submittedAt: 400,
+  });
+  addTask(directory, member, provider, 'refusal', {
+    ...failure,
+    errorCode: 'provider_request_failed',
+    finishedAt: 500,
+  });
+  addTask(directory, member, provider, 'cancel', {
+    ...failure,
+    status: 'interrupted',
+    cancelRequestedAt: 500,
+    finishedAt: 600,
+  });
+  addTask(directory, member, provider, 'deadline', {
+    ...failure,
+    errorCode: 'provider_timeout',
+    finishedAt: 700,
+  });
+  assert.deepEqual(store.catalog({ projectId: 'another project' }).providers[0].service, {
+    status: 'ready',
+    checkedAt: 400,
+    lastSuccessAt: 400,
+    lastTaskAt: 400,
+    models: [],
+  });
+  addTask(directory, member, provider, 'connection timeout', {
+    ...failure,
+    errorCode: 'provider_control_timeout',
+    finishedAt: 800,
+  });
+  const newer = store.providerState(provider);
+  assert.equal(newer.status, 'failed');
+  assert.equal(newer.checkedAt, 800);
+  assert.equal(newer.lastTaskAt, 400);
+  addTask(directory, member, provider, 'auth', {
+    ...failure,
+    errorCode: 'provider_auth_required',
+    finishedAt: 900,
+  });
+  assert.equal(store.providerState(provider).status, 'auth');
+  assert.equal(store.providerState(provider).lastSuccessAt, 400);
+  const updated = store.updateProvider(provider.id, provider.revision, (current) => ({
+    name: 'New provider revision',
+    enabled: current.enabled,
+    settings: current.settings,
+  }));
+  assert.equal(store.providerState(updated), undefined);
+});

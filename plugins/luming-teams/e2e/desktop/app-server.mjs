@@ -57,7 +57,7 @@ function prepare() {
   console.log(run(['--version']).trim());
   run(['plugin', 'marketplace', 'add', market]);
   run(['plugin', 'add', server + '@' + marketplace]);
-  const config = createTeamConfiguration(join(root, '.codexworkbench', server));
+  const config = createTeamConfiguration(join(root, '.codexworkbench', server, 'data'));
   const provider = config.provider.get(defaultProviderId);
   const fixture = join(root, 'agent.mjs');
   cpSync(join(source, 'tests', 'fixtures', 'acp-agent.mjs'), fixture);
@@ -219,7 +219,7 @@ async function openAdmin(thread) {
   return { adminToken, command };
 }
 
-async function verifyAdmin(first, second, third, members) {
+async function verifyAdmin(first, second, third, members, taskId, groupTaskIds) {
   const memberIds = members.map(({ id }) => id);
   const admin = await openAdmin(first);
   const catalog = await admin.command({ action: 'catalog' });
@@ -228,6 +228,28 @@ async function verifyAdmin(first, second, third, members) {
     memberIds,
   );
   assert.equal(catalog.providers[0].id, members[0].providerId);
+  assert.equal(catalog.providers[0].service.status, 'ready');
+  assert.ok(catalog.providers[0].service.lastTaskAt > 0);
+  const groups = await admin.command({ action: 'groups', limit: 10 });
+  assert.equal(groups.hasMore, false);
+  assert.equal(groups.items.length, 2);
+  const standalone = groups.items.find(({ id }) => id === taskId);
+  assert.deepEqual(
+    standalone.tasks.map(({ id, status }) => [id, status]),
+    [[taskId, 'accepted']],
+  );
+  const batch = groups.items.find(({ id }) => id === groupTaskIds[0]);
+  assert.equal(batch.title, '检查缩放与焦点');
+  assert.deepEqual(
+    batch.tasks.map(({ id, status }) => [id, status]),
+    groupTaskIds.map((id) => [id, 'accepted']),
+  );
+
+  for (const id of [taskId, ...groupTaskIds]) {
+    const detail = await admin.command({ action: 'detail', taskId: id });
+    assert.equal(detail.id, id);
+    assert.equal(detail.review.summary, '已复核');
+  }
 
   const input = memberInput('管理测试员', { enabled: false });
   const created = await admin.command({ action: 'createMember', input });
@@ -269,10 +291,23 @@ async function verifyAdmin(first, second, third, members) {
   assert.equal(readback.revision, updated.revision);
   assert.equal(readback.instructions, updated.instructions);
   assert.deepEqual(readback.references, { bindings: 0, tasks: 0 });
-  assert.deepEqual(readback.projects, []);
+  assert.ok(!('projects' in readback));
+  assert.deepEqual(await otherAdmin.command({ action: 'groups', limit: 10 }), groups);
   const crossProject = await openAdmin(third);
   const crossCatalog = await crossProject.command({ action: 'catalog' });
   assert.equal(crossCatalog.members.find((entry) => entry.id === updated.id)?.name, updated.name);
+  assert.deepEqual(await crossProject.command({ action: 'groups', limit: 10 }), {
+    items: [],
+    hasMore: false,
+  });
+
+  for (const id of [taskId, ...groupTaskIds]) {
+    const forbidden = await third.tool('team_admin', {
+      adminToken: crossProject.adminToken,
+      command: { action: 'detail', taskId: id },
+    });
+    assert.equal(forbidden.isError, true);
+  }
 
   await otherAdmin.command({
     action: 'deleteMember',
@@ -447,7 +482,7 @@ async function verify(call, members) {
   console.log(
     'Verified two threads in project A, group card token isolation and isolation from project B.',
   );
-  await verifyAdmin(first, second, third, members);
+  await verifyAdmin(first, second, third, members, taskId, group.taskIds);
 }
 
 async function run(members) {

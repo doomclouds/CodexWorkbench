@@ -1,3 +1,4 @@
+import { teamsVersion } from '../../../src/contracts/version.ts';
 import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -87,7 +88,7 @@ test('advertises the exact tools, app visibility and searchable stable member re
   assert.match(contents[0].mimeType, /text\/html/u);
   const manage = tools.find((tool) => tool.name === 'team_manage');
   assert.deepEqual(manage._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
-  assert.equal(manage._meta.ui.resourceUri, 'ui://luming-teams/team-admin.html');
+  assert.equal(manage._meta.ui.resourceUri, `ui://luming-teams/admin-${teamsVersion}.html`);
   const panel = await connection.client.readResource({ uri: manage._meta.ui.resourceUri });
   assert.equal(panel.contents[0].text, adminHtml);
   assert.match(panel.contents[0].mimeType, /text\/html/u);

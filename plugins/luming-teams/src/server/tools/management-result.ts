@@ -3,6 +3,9 @@ import type { ParsedCommand } from '../../contracts/admin.ts';
 import { TeamError } from '../context.ts';
 
 const reasons: [RegExp, string][] = [
+  [/workspace write|workspace-write/iu, '请先核对 DSH 提供方的权限上限和成员默认权限。'],
+  [/^ACP authentication required$/u, '请在提供方中完成认证后重新检测。'],
+  [/provider diagnostic is already in progress/iu, '已有检测正在进行，结果会自动更新。'],
   [/UNIQUE constraint failed: members/iu, '已存在同名成员，请换一个职位名。'],
   [/UNIQUE constraint failed: providers/iu, '已存在同名提供方，请换一个名称。'],
   [/existing members/iu, '此提供方仍有关联成员，请先处理成员引用。'],

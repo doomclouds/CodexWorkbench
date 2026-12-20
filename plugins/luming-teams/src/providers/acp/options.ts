@@ -47,7 +47,8 @@ export function readOptions(options?: SessionConfigOption[] | null): AcpOption[]
     const choices: ProviderChoice[] = [];
     for (const item of option.options) {
       for (const { value, name } of 'group' in item ? item.options : [item]) {
-        choices.push({ value, name });
+        const group = 'group' in item ? item.name?.trim() || item.group : undefined;
+        choices.push({ value, name, ...(group && id === 'model' && { group }) });
       }
     }
 

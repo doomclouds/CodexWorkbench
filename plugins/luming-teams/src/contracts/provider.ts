@@ -1,5 +1,6 @@
 export interface ProviderChoice {
   readonly value: string;
+  readonly group?: string;
   readonly name: string;
 }
 
@@ -19,6 +20,7 @@ export type ProviderFailureCode =
   | 'provider_control_timeout'
   | 'provider_disconnected'
   | 'provider_update_failed'
+  | 'provider_auth_required'
   | 'provider_request_failed';
 
 const failureMessages: Record<ProviderFailureCode, string> = {
@@ -26,6 +28,7 @@ const failureMessages: Record<ProviderFailureCode, string> = {
   provider_control_timeout: 'ACP control timeout',
   provider_disconnected: 'ACP provider disconnected',
   provider_update_failed: 'ACP update processing failed',
+  provider_auth_required: 'ACP authentication required',
   provider_request_failed: 'ACP request failed',
 };
 

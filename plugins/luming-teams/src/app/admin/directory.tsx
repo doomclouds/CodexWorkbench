@@ -1,23 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  Bot,
-  ChevronRight,
-  Copy,
-  ArrowUp,
-  ArrowDown,
-  Power,
-  Plus,
-  Search,
-  Server,
-  Trash2,
-  Folder,
-} from 'lucide-react';
+import { Bot, Copy, ArrowUp, ArrowDown, Power, Plus, Search, Server, Trash2 } from 'lucide-react';
 import type { ManagedMember, ManagedProvider } from '../../contracts/admin.ts';
+import type { ProviderState } from '../../contracts/provider-state.ts';
 import {
   ActionMenu,
   Avatar,
   Button,
-  StatusText,
   TextField,
   type TextControlHandle,
   type ActionMenuItem,
@@ -26,6 +14,7 @@ import {
 import { type AdminController, providerDiagnostic, providerOptions } from './controller.ts';
 import { dirty } from './editor.ts';
 import { modelIdentity } from './forms/index.ts';
+import { ConnectionStatus, ServiceTime, type ConnectionState } from './forms/service-status.tsx';
 
 type State = ReturnType<AdminController['getState']>;
 
@@ -77,6 +66,30 @@ export function ProviderIcon({
   );
 }
 
+function DirectoryService({
+  connection,
+  service,
+}: {
+  connection?: ConnectionState;
+  service?: ProviderState;
+}) {
+  return (
+    <small className="teams-admin-fields__directory-service">
+      <ConnectionStatus connection={connection} />
+      {service?.checkedAt !== undefined && (
+        <span>
+          最近检测 <ServiceTime timestamp={service.checkedAt} />
+        </span>
+      )}
+      {service?.lastTaskAt !== undefined && (
+        <span>
+          最近成功执行 <ServiceTime timestamp={service.lastTaskAt} />
+        </span>
+      )}
+    </small>
+  );
+}
+
 function MemberRow({
   member,
   model,
@@ -94,6 +107,8 @@ function MemberRow({
     !model.channel && model.name !== member.modelId
       ? model.name + ' · ' + member.modelId
       : model.label;
+  const provider = state.catalog?.providers.find((item) => item.id === member.providerId);
+  const condition = provider && providerDiagnostic(state, provider);
 
   return (
     <li className="admin-directory-row" data-selected={selected || undefined}>
@@ -112,10 +127,11 @@ function MemberRow({
         <Avatar avatar={member.avatar} />
         <span className="admin-directory-text">
           <strong>{member.name}</strong>
-          <span title={modelTitle || undefined}>
-            {model.compactLabel || '未选择模型'}
-            {!member.enabled && ' · 已停用'}
-          </span>
+          <span title={modelTitle || undefined}>{model.compactLabel || '未选择模型'}</span>
+          <DirectoryService
+            connection={member.enabled ? condition?.connection : 'disabled'}
+            service={condition?.service}
+          />
         </span>
       </button>
       <ActionMenu
@@ -140,8 +156,6 @@ function ProviderRow({
 }) {
   const selected = state.editor?.base?.id === provider.id;
   const condition = providerDiagnostic(state, provider);
-  const connectionLabels = { ready: '已连接', failed: '连接失败', unknown: '尚未检测' };
-  const connection = connectionLabels[condition?.connection ?? 'unknown'];
 
   return (
     <li className="admin-directory-row" data-selected={selected || undefined}>
@@ -155,7 +169,7 @@ function ProviderRow({
         <ProviderIcon provider={provider} />
         <span className="admin-directory-text">
           <strong>{provider.name}</strong>
-          <span>{provider.enabled ? connection : '已停用'}</span>
+          <DirectoryService connection={condition?.connection} service={condition?.service} />
         </span>
       </button>
       <ActionMenu
@@ -290,80 +304,6 @@ export function Directory({ state, controller }: { state: State; controller: Adm
         )}
       </div>
     </aside>
-  );
-}
-
-export function Projects({ state, controller }: { state: State; controller: AdminController }) {
-  const currentButton = useRef<HTMLButtonElement>(null);
-  const fallbackButton = useRef<FocusHandle>(null);
-  const historyOpen = Boolean(state.history);
-  const previousHistory = useRef(historyOpen);
-  useLayoutEffect(() => {
-    if (previousHistory.current && !historyOpen) {
-      if (currentButton.current) {
-        currentButton.current.focus();
-      } else {
-        fallbackButton.current?.focus();
-      }
-    }
-    previousHistory.current = historyOpen;
-  }, [historyOpen]);
-
-  const editor = state.editor;
-  if (editor?.kind !== 'member' || !editor.base) {
-    return null;
-  }
-
-  const member = editor.base;
-  const projectName = state.catalog?.projectName;
-  const showCurrentHistory =
-    projectName &&
-    member.references.tasks > 0 &&
-    !member.projects.some((project) => project.current);
-
-  return (
-    <section className="admin-projects">
-      <h3>项目会话</h3>
-      {!member.projects.length && (
-        <StatusText>首次派发任务时，将为该项目自动建立长期会话。</StatusText>
-      )}
-      {member.projects.length > 0 && (
-        <ul className="admin-project-list">
-          {member.projects.map((project, index) => (
-            <li key={project.name + ':' + index}>
-              {project.current ? (
-                <button
-                  ref={currentButton}
-                  type="button"
-                  className="admin-project-target"
-                  onClick={() => controller.openHistory(member.id)}
-                >
-                  <Folder aria-hidden="true" />
-                  <span>{project.name}</span>
-                  <StatusText tone="success">当前项目</StatusText>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="admin-project-target">
-                  <Folder aria-hidden="true" />
-                  <span>{project.name}</span>
-                  <StatusText>请回到对应项目查看任务</StatusText>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {showCurrentHistory && (
-        <Button
-          ref={fallbackButton}
-          label="查看当前项目任务"
-          variant="ghost"
-          icon={<ChevronRight />}
-          onActivate={() => controller.openHistory(member.id)}
-        />
-      )}
-    </section>
   );
 }
 

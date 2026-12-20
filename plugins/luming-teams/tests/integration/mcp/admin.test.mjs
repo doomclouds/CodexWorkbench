@@ -128,6 +128,8 @@ test('admin grants stay on the issuing Thread, project and connection', async (t
   const second = await open();
   await failTool(second, 'team_admin', granted, metadata);
   await panel.fail({ action: 'catalog', project: other });
+  await panel.fail({ action: 'catalog', includeService: true });
+  await panel.fail({ action: 'history', memberId: member.id, limit: 1 });
   assert.deepEqual(members.get(member.id), member);
 
   const next = await manage(second, context(other));
@@ -142,7 +144,7 @@ test('admin grants stay on the issuing Thread, project and connection', async (t
   const globalCatalog = await unscoped.call({ action: 'catalog' });
   assert.equal(globalCatalog.projectName, null);
   assert.equal(globalCatalog.members[0].id, member.id);
-  await unscoped.fail({ action: 'history', memberId: member.id, limit: 1 });
+  await unscoped.fail({ action: 'groups', limit: 1 });
   await unscoped.fail({ action: 'detail', taskId: 'unknown-task' });
   await failTool(
     connection,
@@ -172,7 +174,11 @@ test('management displays remembered model names from explicit discovery across 
   const panel = await manage(connection, context(project));
   const before = await panel.call({ action: 'catalog' });
   assert.equal(before.members.find((item) => item.id === member.id).modelName, undefined);
-  const options = await panel.call({ action: 'discoverOptions', providerId: configuration.id });
+  const options = await panel.call({
+    action: 'discoverOptions',
+    providerId: configuration.id,
+    expectedRevision: configuration.revision,
+  });
   assert.deepEqual(options.find((item) => item.id === 'model').choices, [
     { value: 'model-small', name: 'Small' },
     { value: 'model-large', name: 'Large' },
@@ -184,6 +190,15 @@ test('management displays remembered model names from explicit discovery across 
   const reloaded = await manage(await open(), context(other));
   const next = await reloaded.call({ action: 'catalog' });
   const managed = next.members.find((item) => item.id === member.id);
+  const service = next.providers.find((item) => item.id === configuration.id).service;
+  assert.equal(service.status, 'ready');
+  assert.deepEqual(
+    service.models.map(({ id, name }) => ({ id, name })),
+    [
+      { id: 'model-small', name: 'Small' },
+      { id: 'model-large', name: 'Large' },
+    ],
+  );
   assert.equal(managed.modelId, 'model-large');
   assert.equal(managed.modelName, 'Large');
   assert.equal(managed.revision, saved.revision);
@@ -193,12 +208,16 @@ test('management displays remembered model names from explicit discovery across 
   const changed = provider.update(configuration.id, configuration.revision, { name: 'Changed' });
   const after = await reloaded.call({ action: 'catalog' });
   assert.equal(after.members.find((item) => item.id === member.id).modelName, undefined);
-  await reloaded.call({ action: 'discoverOptions', providerId: changed.id });
+  await reloaded.call({
+    action: 'discoverOptions',
+    providerId: changed.id,
+    expectedRevision: changed.revision,
+  });
   const global = await manage(connection, { threadId: 'unscoped-catalog' });
   const globalCatalog = await global.call({ action: 'catalog' });
   assert.equal(globalCatalog.members.find((item) => item.id === member.id).modelName, 'Large');
   const modelCatalog = (await connection.invoke('team_catalog', {})).structuredContent;
-  assertPrivateFieldsAbsent(modelCatalog, ['modelName']);
+  assertPrivateFieldsAbsent(modelCatalog, ['modelName', 'service']);
 });
 
 test('management uses only a matching actual execution name from the authorized project', async (t) => {
@@ -683,23 +702,23 @@ test('admin task history is scoped to the current project, redacted and protecte
   const catalog = await panel.call({ action: 'catalog' });
   const managed = catalog.members.find((item) => item.id === member.id);
   assert.deepEqual(managed.references, { bindings: 2, tasks: 3 });
-  assert.deepEqual(
-    managed.projects.sort((left, right) => left.name.localeCompare(right.name)),
-    [
-      { name: '项目甲', current: true },
-      { name: '项目乙', current: false },
-    ].sort((left, right) => left.name.localeCompare(right.name)),
-  );
-  assertPrivateFieldsAbsent(managed.projects, ['projectId', 'sessionId', 'path', 'cwd']);
+  assert.equal(catalog.projectName, '项目甲');
+  assertPrivateFieldsAbsent(managed, ['projects', 'projectId', 'sessionId', 'path', 'cwd']);
+  assert.ok(!JSON.stringify(catalog).includes('项目乙'));
 
-  const filter = { action: 'history', memberId: member.id, limit: 1 };
+  const filter = { action: 'groups', limit: 1 };
   const history = await panel.call(filter);
   assert.equal(history.hasMore, true);
   assert.deepEqual(
     history.items.map((item) => item.id),
     [newer.taskId],
   );
-  assert.equal(history.items[0].status, 'submitted');
+  assert.equal(history.items[0].tasks[0].status, 'submitted');
+  assert.deepEqual(
+    history.items[0].tasks.map((item) => item.id),
+    [newer.taskId],
+  );
+  assert.equal(history.items[0].tasks[0].memberId, member.id);
   assertPrivateFieldsAbsent(history, [
     'projectId',
     'sessionId',
@@ -844,11 +863,15 @@ test('explicit panel diagnostics query the selected provider without delegating 
   const { connection, member, members, project, directory } = await setupTeam(t);
   const panel = await manage(connection, context(project));
   const providerId = defaultProviderId;
-  const health = await panel.call({ action: 'testConnection', providerId });
+  const expectedRevision = (await panel.call({ action: 'catalog' })).providers.find(
+    (p) => p.id === providerId,
+  ).revision;
+  const health = await panel.call({ action: 'testConnection', providerId, expectedRevision });
   assert.deepEqual(health, { protocolVersion: 1, canResume: true, canClose: true });
   const options = await panel.call({
     action: 'discoverOptions',
     providerId,
+    expectedRevision,
     modelId: 'model-large',
   });
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-large');

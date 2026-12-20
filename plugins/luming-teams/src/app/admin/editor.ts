@@ -8,6 +8,7 @@ import {
   type MemberDraft,
   type ProviderDraft,
 } from '../../contracts/configuration.ts';
+import { permissionLabel } from './permission-labels.ts';
 
 export type Section = 'members' | 'providers';
 
@@ -69,6 +70,7 @@ function memberDraft(member: ManagedMember): MemberDraft {
     providerId,
     modelId,
     reasoningEffort,
+    permissionMode,
     instructions,
   } = member;
 
@@ -81,6 +83,7 @@ function memberDraft(member: ManagedMember): MemberDraft {
     providerId,
     modelId,
     reasoningEffort,
+    permissionMode,
     instructions,
   };
 }
@@ -117,6 +120,7 @@ export function newMember(catalog: Catalog, key: number, from?: MemberDraft): Me
   };
   initial.name = '';
   initial.sortOrder = sortOrder;
+  initial.permissionMode = 'read-only';
 
   return { kind: 'member', draft: initial, initial, key, editingIdentity: true };
 }
@@ -129,6 +133,7 @@ export function newProvider(key: number): ProviderEditor {
     settings: {
       entryPath: null,
       args: [],
+      permissionMode: 'read-only',
       controlTimeoutMs: defaultControlTimeoutMs,
       promptTimeoutMs: defaultPromptTimeoutMs,
     },
@@ -168,6 +173,13 @@ export function rebaseEditor(editor: Editor, latest: Editor): Editor {
       ? memberModelConfiguration(latest.draft)
       : local;
 
+    if (local.providerId !== latest.draft.providerId) {
+      draft.permissionMode =
+        configuration.providerId === local.providerId
+          ? editor.draft.permissionMode
+          : latest.draft.permissionMode;
+    }
+
     return {
       ...latest,
       editingIdentity: editor.editingIdentity,
@@ -197,6 +209,8 @@ const labels: Record<string, string> = {
   instructions: '职责指令',
   kind: '类型',
   settings: '启动设置',
+  permissionMode: '默认权限',
+  permissionLimit: '权限上限',
 };
 
 export interface ChangeRow {
@@ -207,9 +221,34 @@ export interface ChangeRow {
   localChange: boolean;
 }
 
+function launcherSettings(settings: ProviderDraft['settings']) {
+  const launch = { ...settings };
+  delete launch.permissionMode;
+  return launch;
+}
+
+function comparableFields(editor: Editor): Record<string, unknown> {
+  if (editor.kind === 'member') {
+    return { ...editor.draft, permissionMode: editor.draft.permissionMode ?? 'read-only' };
+  }
+
+  return {
+    ...editor.draft,
+    settings: launcherSettings(editor.draft.settings),
+    permissionLimit: editor.draft.settings.permissionMode ?? 'read-only',
+  };
+}
+
 function readable(editor: Editor, key: string): string {
+  if (editor.kind === 'member' && key === 'permissionMode') {
+    return permissionLabel(editor.draft.permissionMode);
+  }
+  if (editor.kind === 'provider' && key === 'permissionLimit') {
+    return permissionLabel(editor.draft.settings.permissionMode);
+  }
+
   if (editor.kind === 'provider' && key === 'settings') {
-    const settings = { ...editor.draft.settings };
+    const settings = launcherSettings(editor.draft.settings);
     const hidden = '（含明文凭据，已隐藏）';
     if (settings.entryPath && hasInlineCredentials(settings.entryPath)) {
       settings.entryPath = hidden;
@@ -254,9 +293,9 @@ export function differences(
     }
   }
 
-  const latestFields: Record<string, unknown> = latest.draft;
-  const retainedFields: Record<string, unknown> = kept.draft;
-  for (const [key, value] of Object.entries(editor.draft)) {
+  const latestFields = comparableFields(latest);
+  const retainedFields = comparableFields(kept);
+  for (const [key, value] of Object.entries(comparableFields(editor))) {
     if (localModel && key in localModel) {
       continue;
     }

@@ -56,6 +56,7 @@ function providerFailure(error: unknown) {
     provider_control_timeout: `提供方控制请求超时${duration}`,
     provider_disconnected: '与提供方失去连接',
     provider_update_failed: '处理提供方进度失败',
+    provider_auth_required: '提供方需要认证，请在提供方中完成登录',
     provider_request_failed: '提供方请求失败',
   };
 
@@ -85,6 +86,14 @@ function failure(task: TaskRecord, error: unknown, partialOutput: string | null)
   }
   if (task.cancelRequestedAt !== null) {
     return transition(task, 'cancelled', 'finished', '已在派发前取消');
+  }
+  if (error instanceof Error && error.message === 'Workspace write access denied.') {
+    return stop(
+      task,
+      'failed',
+      'write_denied',
+      '写入权限已变更，未派发任务。请核对成员及提供方的权限。',
+    );
   }
   if (error instanceof SessionBusyError) {
     return stop(task, 'failed', 'member_busy', '另一进程正在使用该成员会话');
@@ -274,7 +283,7 @@ export async function executeTask(
   });
 
   try {
-    await runtime.run(request.memberId, text, observer);
+    await runtime.run(request.memberId, text, observer, scope.access);
   } catch (error) {
     store.change(id, (current) => failure(current, error, partialOutput()));
   } finally {

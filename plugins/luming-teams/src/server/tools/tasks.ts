@@ -40,6 +40,8 @@ function failure(error: unknown): CallToolResult {
     message = '所选职位当前不可用，请重新选择已启用的成员。';
   } else if (error instanceof Error && error.message.startsWith('Duplicate group ')) {
     message = '同组请使用不同成员和不同请求标识。';
+  } else if (error instanceof Error && error.message === 'Workspace write access denied.') {
+    message = '未创建新任务。工作区写入需要 DSH 提供方和成员同时允许，请在鹿鸣团队面板中核对权限。';
   }
 
   return { isError: true, content: [{ type: 'text', text: message }] };
@@ -103,11 +105,11 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '委派团队成员',
       description:
-        '只用于单人只读委派。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮调用 team_wait。',
+        '单人委派默认只读。仅用户明确要求修改且所选成员允许时可用 workspace-write。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮调用 team_wait。',
       inputSchema: startInput,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: true,
       },
@@ -134,11 +136,11 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '并行委派团队成员',
       description:
-        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项只读任务，使用不同 requestId。会发送给外部提供方并可能计费。分别按返回的 taskId 等待并独立验收。不要再逐人调用 team_start。',
+        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项任务，默认只读。只有用户明确要求修改且成员允许时才用 workspace-write。使用不同 requestId。会发送给外部提供方并可能计费。分别按返回的 taskId 等待并独立验收。不要再逐人调用 team_start。',
       inputSchema: groupInput,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: true,
       },
@@ -146,7 +148,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     },
     ({ title, tasks: inputs }, extra) =>
       call(extra._meta, ({ tasks }, grants) => {
-        const records = tasks.startGroup(inputs);
+        const records = tasks.startGroup(inputs, title);
         const groupToken = randomUUID();
         grants.groups.set(
           groupToken,

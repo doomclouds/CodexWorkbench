@@ -111,9 +111,7 @@ body {
   padding-inline: var(--teams-ui-space-2);
 }
 
-.admin-directory-list ul,
-.admin-project-list,
-.admin-history-list {
+.admin-directory-list ul {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -419,126 +417,9 @@ body {
   display: none;
 }
 
-.admin-projects {
-  margin-top: var(--teams-ui-space-6);
-  padding-top: var(--teams-ui-space-6);
-  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
-}
-
-.admin-projects h3,
-.admin-history h3 {
-  font-size: var(--teams-ui-text-section);
-  font-weight: var(--teams-ui-text-section-weight);
-  margin: 0 0 var(--teams-ui-space-3);
-}
-
-.admin-project-list {
-  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
-  border-radius: var(--teams-ui-radius-item);
-  overflow: hidden;
-}
-
-.admin-project-list li + li {
-  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
-}
-
-.admin-project-target {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--teams-ui-space-3);
-  text-align: start;
-  background: var(--teams-ui-surface);
-  border: 0;
-  padding: var(--teams-ui-space-3);
-  color: var(--teams-ui-text);
-  min-height: var(--teams-ui-touch);
-  overflow-wrap: anywhere;
-}
-
-button.admin-project-target {
-  cursor: pointer;
-}
-
-button.admin-project-target:hover {
-  background: var(--teams-ui-hover);
-}
-
-.admin-project-target > svg {
-  width: var(--teams-ui-icon-size);
-  height: var(--teams-ui-icon-size);
-  flex: none;
-  color: var(--teams-ui-muted);
-}
-
-.admin-project-target > span:nth-child(2) {
-  flex: 1;
-}
-
-.admin-history-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--teams-ui-space-4);
-  padding-bottom: var(--teams-ui-space-3);
-}
-
-.admin-history-heading h3 {
-  margin: 0;
-}
-
 .admin-status-filter {
   position: relative;
   min-width: 120px;
-}
-
-.admin-history-list {
-  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
-}
-
-.admin-history-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: var(--teams-ui-space-3);
-  min-height: var(--teams-ui-row);
-  background: transparent;
-  border: 0;
-  border-bottom: var(--teams-ui-hairline) solid var(--teams-ui-border);
-  padding: var(--teams-ui-space-3) 0;
-  color: var(--teams-ui-text);
-  text-align: start;
-  border-radius: var(--teams-ui-radius-control);
-  cursor: pointer;
-}
-
-.admin-history-row:hover {
-  background: var(--teams-ui-hover);
-}
-
-.admin-history-row strong {
-  overflow-wrap: anywhere;
-  font-size: var(--teams-ui-text-lg);
-  font-weight: 500;
-}
-
-.admin-history-row time {
-  color: var(--teams-ui-muted);
-  font-size: var(--teams-ui-text-sm);
-}
-
-.admin-history-row > svg,
-.admin-history-row .teams-ui-status svg {
-  width: var(--teams-ui-icon-size);
-  height: var(--teams-ui-icon-size);
-  flex: none;
-}
-
-.admin-history-more {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--teams-ui-space-4);
 }
 
 .admin-empty-history,
@@ -626,14 +507,6 @@ button.admin-project-target:hover {
   .admin-editor-footer {
     padding-inline: var(--teams-ui-space-6);
   }
-
-  .admin-history-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .admin-history-row time {
-    grid-row: 2;
-  }
 }
 
 @media (max-width: 690px) {
@@ -694,14 +567,6 @@ button.admin-project-target:hover {
   .admin-editor-footer {
     padding: var(--teams-ui-space-3) var(--teams-ui-space-4);
     gap: var(--teams-ui-space-2);
-  }
-
-  .admin-history-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .admin-history-row time {
-    grid-row: 2;
   }
 }
 

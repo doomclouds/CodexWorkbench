@@ -1,5 +1,10 @@
-import type { Member } from '../contracts/configuration.ts';
+import {
+  permissionModeSchema,
+  type Member,
+  type PermissionMode,
+} from '../contracts/configuration.ts';
 import type { SessionBinding } from '../contracts/identity.ts';
+import { canWrite } from '../contracts/permissions.ts';
 import { memberPrompt } from '../core/members/instructions.ts';
 import type { ProviderSession } from '../core/ports/provider.ts';
 import type { ExecutionObserver } from '../core/ports/tasks.ts';
@@ -10,6 +15,7 @@ import { createDeepSeekProvider } from '../providers/deepseek-harness/provider.t
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import { teamsHome } from '../storage/home.ts';
 import { bindProject, type BoundProject } from '../storage/projects.ts';
+import { createPermissionPatch } from '../storage/sessions/permission-patch.ts';
 import { createSessionStore } from '../storage/sessions/store.ts';
 
 interface TeamOptions {
@@ -25,6 +31,7 @@ type Operation<T> = (
   session: ProviderSession,
   binding: SessionBinding,
   member: Member,
+  assertCurrent: () => void,
 ) => Promise<T>;
 
 export function createTeamSessions(options: TeamOptions = {}) {
@@ -36,7 +43,11 @@ export function createTeamSessions(options: TeamOptions = {}) {
 
   return {
     inspect: async (target: MemberTarget<string>) => runner.inspect(bind(target)),
-    prompt: async (target: MemberTarget<string>, text: string) => runner.prompt(bind(target), text),
+    prompt: async (
+      target: MemberTarget<string>,
+      text: string,
+      access: PermissionMode = 'read-only',
+    ) => runner.prompt(bind(target), text, undefined, access),
   };
 }
 
@@ -49,6 +60,7 @@ export function createMemberRunner(options: TeamOptions) {
     target: MemberTarget<BoundProject>,
     run: Operation<T>,
     observer?: ExecutionObserver,
+    access: PermissionMode = 'read-only',
   ) {
     const key = sessionKey(target.project.id, target.memberId);
 
@@ -58,22 +70,28 @@ export function createMemberRunner(options: TeamOptions) {
       if (!member.enabled || !provider.enabled) {
         throw new Error('Member or provider is disabled.');
       }
+      if (access === 'workspace-write' && !canWrite(provider, member)) {
+        throw new Error('Workspace write access denied.');
+      }
 
       observer?.start(member, provider);
+      const endpoint = {
+        kind: provider.kind,
+        entryPath: provider.settings.entryPath,
+        args: provider.settings.args ?? [],
+        permissionMode: access,
+      };
 
       return {
         cwd: target.project.root,
         openObserver: observer,
         provider:
           provider.kind === 'deepseek-harness'
-            ? createDeepSeekProvider(provider.settings, provider.id)
+            ? createDeepSeekProvider(provider.settings, provider.id, access, createPermissionPatch)
             : createLocalAcpProvider(provider),
-        endpoint: {
-          kind: provider.kind,
-          entryPath: provider.settings.entryPath,
-          args: provider.settings.args ?? [],
-        },
-        operation: (session, binding) => run(session, binding, member),
+        endpoint,
+        operation: (session, binding) =>
+          run(session, binding, member, () => store.assertCurrent(binding, endpoint)),
       };
     });
   }
@@ -85,14 +103,21 @@ export function createMemberRunner(options: TeamOptions) {
         options: session.options,
       }));
     },
-    async prompt(target: MemberTarget<BoundProject>, text: string, observer?: ExecutionObserver) {
+    async prompt(
+      target: MemberTarget<BoundProject>,
+      text: string,
+      observer?: ExecutionObserver,
+      access: PermissionMode = 'read-only',
+    ) {
       if (!text.trim()) {
         throw new Error('Expected a nonempty prompt.');
       }
 
+      permissionModeSchema.parse(access);
+
       return dispatch(
         target,
-        async (session, binding, member) => {
+        async (session, binding, member, assertCurrent) => {
           observer?.configuring(binding);
           await configure(session, {
             model: member.modelId,
@@ -100,6 +125,7 @@ export function createMemberRunner(options: TeamOptions) {
           });
           const prompt = memberPrompt(member, text);
           target.project.assertCurrent();
+          assertCurrent();
           observer?.dispatch(session.options);
           const reply = await session.prompt(prompt, observer);
           observer?.completed(reply);
@@ -107,6 +133,7 @@ export function createMemberRunner(options: TeamOptions) {
           return { binding, reply, options: session.options };
         },
         observer,
+        access,
       );
     },
   };

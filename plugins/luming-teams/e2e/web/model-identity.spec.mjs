@@ -205,10 +205,12 @@ test('DSH 同名模型按渠道区分，刷新与保存后保留名称及原始 
   expect(diagnostics(host).map(({ args }) => args.command.modelId)).toEqual([undefined, official]);
   await button(frame, '查看提供方').click();
   const rows = frame.locator('.teams-admin-fields__model-row');
-  await expect(rows.locator('.teams-admin-fields__model-name')).toHaveText([
-    accountLabel,
-    officialLabel,
-  ]);
+  await expect(rows.locator('.teams-admin-fields__model-name')).toHaveText([modelName, modelName]);
+  for (const channel of ['DeepSeek Official', 'DeepSeek Account']) {
+    await expect(frame.getByRole('region', { name: channel, exact: true })).toContainText(
+      modelName,
+    );
+  }
   await expect(rows.getByText(account, { exact: true })).toHaveCount(0);
   await expect(rows.getByText(official, { exact: true })).toHaveCount(0);
   await capture(host, info, '提供方模型按渠道区分');
@@ -220,7 +222,7 @@ test('DSH 同名模型按渠道区分，刷新与保存后保留名称及原始 
   await openMember(reopened.frame, first.name);
   const reopenedModel = modelControl(reopened.frame);
   await expect(reopenedModel).toHaveValue(official);
-  await expect(reopenedModel.locator('option:checked')).toHaveText(modelName);
+  await expect(reopenedModel.locator('option:checked')).toHaveText(officialLabel);
   await expectChannel(reopened.frame, 'DeepSeek Official');
   await expect(effortControl(reopened.frame).locator('option:checked')).toHaveText('Max');
   const pane = reopened.frame.getByRole('main');

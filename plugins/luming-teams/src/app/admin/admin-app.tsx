@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { ArrowLeft, Network, Pencil, UsersRound } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Network, Pencil, UsersRound } from 'lucide-react';
 import {
   Button,
   Checkbox,
@@ -16,7 +16,7 @@ import {
   providerOptions,
 } from './controller.ts';
 import { AdminDialogs, DiscardDialog } from './dialogs.tsx';
-import { Directory, EditorMenu, Projects, ProviderIcon } from './directory.tsx';
+import { Directory, EditorMenu, ProviderIcon } from './directory.tsx';
 import {
   dirty,
   validEditor,
@@ -26,7 +26,7 @@ import {
   type Section,
 } from './editor.ts';
 import { MemberForm, ProviderForm } from './forms/index.ts';
-import { HistoryPanel } from './history.tsx';
+import { TaskWorkspace } from './task-workspace.tsx';
 import './styles.css';
 
 type State = ReturnType<AdminController['getState']>;
@@ -36,6 +36,7 @@ interface NameFieldProps {
 }
 
 const sections = [
+  { id: 'tasks', label: '任务', icon: <ClipboardList /> },
   { id: 'members', label: '成员', icon: <UsersRound /> },
   { id: 'providers', label: '提供方', icon: <Network /> },
 ];
@@ -53,6 +54,7 @@ function MemberFields({
 }) {
   const references = editor.base?.references;
   const provider = state.catalog?.providers.find((item) => item.id === editor.draft.providerId);
+  const condition = provider && providerDiagnostic(state, provider);
   return (
     <>
       <MemberForm
@@ -72,12 +74,12 @@ function MemberFields({
         nameRef={nameRef}
         nameError={nameError}
         editingIdentity={editor.editingIdentity}
-        connection={provider && providerDiagnostic(state, provider)?.connection}
+        connection={editor.draft.enabled ? condition?.connection : 'disabled'}
+        service={condition?.service}
         onOpenProvider={(id) => controller.select('providers', id)}
         providerLocked={Boolean(references?.bindings || references?.tasks)}
         disabled={state.pending}
       />
-      <Projects state={state} controller={controller} />
     </>
   );
 }
@@ -97,6 +99,8 @@ function ProviderFields({
   const references = provider?.references;
   const condition = provider && providerDiagnostic(state, provider);
   const changed = dirty(editor);
+  const savedConnection = changed ? 'unknown' : condition?.connection;
+  const connection = editor.draft.enabled ? savedConnection : 'disabled';
 
   return (
     <ProviderForm
@@ -105,9 +109,11 @@ function ProviderFields({
       onChange={(draft) => controller.changeProvider(draft)}
       members={state.catalog?.members.filter((member) => member.providerId === provider?.id) ?? []}
       options={provider ? providerOptions(state, provider.id) : []}
-      connection={changed ? 'unknown' : condition?.connection}
+      connection={connection}
+      service={condition?.service}
       diagnosticMessage={changed ? undefined : condition?.message}
       diagnosticsDisabled={changed}
+      maintaining={condition?.automatic}
       onTest={async () => {
         if (provider) {
           await controller.testConnection(provider);
@@ -338,7 +344,7 @@ function EditorPanel({ state, controller }: PanelProps) {
         }
       }}
     >
-      <div className="admin-pane-scroll" hidden={Boolean(state.history)}>
+      <div className="admin-pane-scroll">
         <Button
           label="返回目录"
           icon={<ArrowLeft />}
@@ -367,7 +373,7 @@ function EditorPanel({ state, controller }: PanelProps) {
           <ProviderFields editor={editor} state={state} controller={controller} {...nameField} />
         )}
       </div>
-      <footer hidden={Boolean(state.history)} className="admin-editor-footer">
+      <footer className="admin-editor-footer">
         <FirstDelegationHint state={state} />
         <div ref={saveFeedback} role="status" tabIndex={-1} className="admin-editor-note">
           <StatusText>所有项目共享</StatusText>
@@ -398,7 +404,6 @@ function EditorPanel({ state, controller }: PanelProps) {
           }}
         />
       </footer>
-      {state.history && <HistoryPanel state={state} controller={controller} />}
       {state.dialog?.kind === 'discard' && (
         <DiscardDialog
           editor={editor}
@@ -449,6 +454,7 @@ function EmptyPane({ state, controller }: { state: State; controller: AdminContr
 
 export function AdminApp({ controller }: { controller: AdminController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const directoryTitle = state.section === 'members' ? '成员管理' : '提供方管理';
   return (
     <div className="admin-shell" data-pane={state.showPane || !state.catalog || undefined}>
       <nav className="admin-rail" aria-label="团队导航">
@@ -457,9 +463,13 @@ export function AdminApp({ controller }: { controller: AdminController }) {
         </span>
         <Tabs
           label="团队管理"
-          value={state.section}
+          value={state.history ? 'tasks' : state.section}
           items={sections}
-          onValueChange={(section) => controller.selectSection(section as Section)}
+          onValueChange={(section) =>
+            section === 'tasks'
+              ? controller.openHistory()
+              : controller.selectSection(section as Section)
+          }
           orientation="vertical"
           panelId="teams-workspace"
         />
@@ -468,12 +478,18 @@ export function AdminApp({ controller }: { controller: AdminController }) {
         className="admin-workspace"
         id="teams-workspace"
         role="tabpanel"
-        aria-label={state.section === 'members' ? '成员管理' : '提供方管理'}
+        aria-label={state.history ? '任务' : directoryTitle}
       >
-        <Directory state={state} controller={controller} />
-        <main className="admin-pane">
-          <EditorPanel state={state} controller={controller} />
-        </main>
+        {state.history ? (
+          <TaskWorkspace state={state} history={state.history} controller={controller} />
+        ) : (
+          <>
+            <Directory state={state} controller={controller} />
+            <main className="admin-pane">
+              <EditorPanel state={state} controller={controller} />
+            </main>
+          </>
+        )}
       </div>
       <AdminDialogs state={state} controller={controller} />
     </div>

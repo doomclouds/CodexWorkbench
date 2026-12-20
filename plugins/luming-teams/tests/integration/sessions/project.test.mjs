@@ -1,9 +1,19 @@
 import { defaultProviderId } from '../../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
@@ -191,6 +201,11 @@ test('local ACP members use distinct provider IDs and resume across service inst
   assert.equal(calls(first, 'session/prompt').length, 2);
   assert.equal(calls(second, 'session/resume').length, 0);
   assert.equal(calls(second, 'session/prompt').length, 1);
+  await assert.rejects(
+    start().prompt(first.target, 'unapproved writing', 'workspace-write'),
+    /Workspace write access denied/,
+  );
+  assert.equal(calls(first, 'session/prompt').length, 2);
   assert.equal(
     first
       .messages()
@@ -218,4 +233,109 @@ test('rejects invalid inputs, preserves a binding after an unavailable model', a
   members.update(member.id, member.revision, { modelId: 'missing' });
   await assert.rejects(service.prompt(target, 'go'), /Unavailable/);
   assert.deepEqual((await start().inspect(target)).binding, initial.binding);
+});
+
+test('only an explicitly authorized writing task opens a writable DSH session', async (t) => {
+  const { start, project, directory, members, provider } = setup(t);
+  const trace = join(directory, 'permission-trace.ndjson');
+  const originalTrace = process.env.LUMING_ACP_FIXTURE_PERMISSION_TRACE;
+  process.env.LUMING_ACP_FIXTURE_PERMISSION_TRACE = trace;
+  t.after(() => {
+    if (originalTrace === undefined) {
+      delete process.env.LUMING_ACP_FIXTURE_PERMISSION_TRACE;
+    } else {
+      process.env.LUMING_ACP_FIXTURE_PERMISSION_TRACE = originalTrace;
+    }
+  });
+
+  const service = start();
+  const member = members.create(memberInput());
+  const target = { project, memberId: member.id };
+  const writing = 'workspace-write';
+  const accessDenied = /Workspace write access denied/;
+  await assert.rejects(service.prompt(target, 'unapproved', writing), accessDenied);
+  assert.equal(existsSync(trace), false);
+  assert.deepEqual(members.bindings(member.id), []);
+
+  const initialProvider = provider.get(defaultProviderId);
+  const writableProvider = provider.update(initialProvider.id, initialProvider.revision, {
+    settings: { ...initialProvider.settings, permissionMode: writing },
+  });
+  await assert.rejects(service.prompt(target, 'provider only', writing), accessDenied);
+  assert.equal(existsSync(trace), false);
+
+  const writableMember = members.update(member.id, member.revision, { permissionMode: writing });
+  const read = await service.prompt(target, 'read-only by default');
+  assert.equal(read.binding.permissionMode, 'read-only');
+  const write = await service.prompt(target, 'authorized', writing);
+  assert.equal(write.binding.permissionMode, writing);
+  assert.notEqual(write.binding.sessionId, read.binding.sessionId);
+  const resumed = await start().prompt(target, 'same permission', writing);
+  assert.deepEqual(resumed.binding, write.binding);
+
+  members.update(writableMember.id, writableMember.revision, { permissionMode: 'read-only' });
+  await assert.rejects(service.prompt(target, 'permission revoked', writing), accessDenied);
+  assert.deepEqual(members.bindings(member.id), [write.binding]);
+  const restored = await service.prompt(target, 'read after revoke');
+  assert.equal(restored.binding.permissionMode, 'read-only');
+  assert.notEqual(restored.binding.sessionId, write.binding.sessionId);
+  assert.deepEqual(members.bindings(member.id), [restored.binding]);
+  provider.update(writableProvider.id, writableProvider.revision, {
+    settings: { ...writableProvider.settings, permissionMode: 'read-only' },
+  });
+  const launches = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(
+    launches.map(({ permissionMode }) => permissionMode),
+    ['read-only', writing, writing, 'read-only'],
+  );
+  assert.ok(launches.every(({ patchPath }) => !existsSync(patchPath)));
+});
+
+test('revocation while a writable session is opening preserves the existing binding and prevents dispatch', async (t) => {
+  const { start, project, directory, members, provider } = setup(t);
+  const initialProvider = provider.get(defaultProviderId);
+  provider.update(initialProvider.id, initialProvider.revision, {
+    settings: { ...initialProvider.settings, permissionMode: 'workspace-write' },
+  });
+  const member = members.create(memberInput('writer', { permissionMode: 'workspace-write' }));
+  const target = { project, memberId: member.id };
+  const initial = await start().prompt(target, 'read-only');
+  const trace = join(directory, 'opening-trace.ndjson');
+  const originalTrace = process.env.LUMING_ACP_FIXTURE_PHASE_TRACE;
+  process.env.LUMING_ACP_FIXTURE_PHASE_TRACE = trace;
+  t.after(() => {
+    if (originalTrace === undefined) {
+      delete process.env.LUMING_ACP_FIXTURE_PHASE_TRACE;
+    } else {
+      process.env.LUMING_ACP_FIXTURE_PHASE_TRACE = originalTrace;
+    }
+  });
+  writeFileSync(trace + '.initialize', '');
+  const pending = assert.rejects(
+    start().prompt(target, 'must not dispatch', 'workspace-write'),
+    /startup settings changed/,
+  );
+  const requests = () =>
+    existsSync(trace)
+      ? readFileSync(trace, 'utf8')
+          .trim()
+          .split('\n')
+          .map(JSON.parse)
+          .map(({ method }) => method)
+          .filter(Boolean)
+      : [];
+
+  try {
+    const deadline = Date.now() + 4000;
+    while (!requests().includes('session/new') && Date.now() < deadline) {
+      await delay(10);
+    }
+    assert.ok(requests().includes('session/new'));
+    members.update(member.id, member.revision, { permissionMode: 'read-only' });
+  } finally {
+    writeFileSync(trace + '.open', '');
+  }
+  await pending;
+  assert.deepEqual(members.bindings(member.id), [initial.binding]);
+  assert.equal(requests().includes('session/prompt'), false);
 });

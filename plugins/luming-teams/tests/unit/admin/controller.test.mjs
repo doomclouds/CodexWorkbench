@@ -17,7 +17,6 @@ function member(name, order = 0) {
     createdAt: 1,
     updatedAt: 1,
     references: { bindings: 0, tasks: 0 },
-    projects: [],
   };
 }
 
@@ -495,7 +494,6 @@ test('keeping my changes rebases the complete model configuration and merges ind
       instructions: '我的职责',
     });
     const related = { bindings: 2, tasks: 3 };
-    const projects = [{ name: '项目甲', current: true }];
     const newest = {
       ...original,
       ...latest,
@@ -503,7 +501,6 @@ test('keeping my changes rebases the complete model configuration and merges ind
       avatar: 'rabbit',
       revision: 2,
       references: related,
-      projects,
     };
     current = catalog([newest]);
     await controller.refresh();
@@ -562,6 +559,7 @@ function task(order, status = 'running') {
   return {
     id: String(order).padStart(4, '0'),
     status,
+    tasks: [{ id: String(order).padStart(4, '0'), status, revision: 1 }],
     createdAt: order,
     revision: 1,
   };
@@ -573,8 +571,8 @@ function historyFixture(size) {
   const requests = [];
   const controller = new AdminController({
     catalog: async () => catalog([currentMember]),
-    async history(memberId, { status, limit, after, offset }) {
-      requests.push({ memberId, status, limit, after, offset });
+    async groups({ status, limit, after, offset }) {
+      requests.push({ status, limit, after, offset });
       const filtered = rows
         .filter((row) => !status || row.status === status)
         .filter(
@@ -591,13 +589,13 @@ function historyFixture(size) {
     },
   });
 
-  return { controller, currentMember, rows, requests };
+  return { controller, rows, requests };
 }
 
 test('history pagination retains distinct task IDs when a newer task arrives between pages', async () => {
-  const { controller, currentMember, rows, requests } = historyFixture(21);
+  const { controller, rows, requests } = historyFixture(21);
   await controller.refresh();
-  controller.openHistory(currentMember.id);
+  controller.openHistory();
   await nextTurn();
   assert.equal(controller.getState().history.items.length, 20);
   rows.unshift(task(22));
@@ -620,9 +618,9 @@ test('history pagination retains distinct task IDs when a newer task arrives bet
 });
 
 test('a cursor continues to work after its task leaves the selected status filter', async () => {
-  const { controller, currentMember, rows } = historyFixture(21);
+  const { controller, rows } = historyFixture(21);
   await controller.refresh();
-  controller.openHistory(currentMember.id);
+  controller.openHistory();
   await nextTurn();
   await controller.loadHistory('running');
   assert.equal(controller.getState().history.items.at(-1).id, '0002');
@@ -641,9 +639,9 @@ test('a cursor continues to work after its task leaves the selected status filte
 });
 
 test('refresh updates more than 99 visible tasks and applies changes to the active status filter', async () => {
-  const { controller, currentMember, rows, requests } = historyFixture(125);
+  const { controller, rows, requests } = historyFixture(125);
   await controller.refresh();
-  controller.openHistory(currentMember.id);
+  controller.openHistory();
   await nextTurn();
   await controller.loadHistory('running');
   for (let page = 0; page < 5; page++) {
@@ -673,14 +671,14 @@ test('background history and detail refresh preserves settled rows, selection an
   let historyRead = Promise.resolve({ items: [row], hasMore: false });
   const controller = new AdminController({
     catalog: async () => catalog([currentMember]),
-    history: async () => historyRead,
+    groups: async () => historyRead,
     detail: async () => {
       details++;
       return { ...row, finishedAt: row.status === 'accepted' ? 2 : null };
     },
   });
   await controller.refresh();
-  controller.openHistory(currentMember.id);
+  controller.openHistory();
   await nextTurn();
   await controller.openDetail(row.id);
   const initialState = controller.getState();
@@ -691,7 +689,12 @@ test('background history and detail refresh preserves settled rows, selection an
   assert.equal(controller.getState(), initialState);
 
   const response = Promise.withResolvers();
-  row = { ...row, revision: 2, status: 'accepted' };
+  row = {
+    ...row,
+    revision: 2,
+    status: 'accepted',
+    tasks: [{ id: row.id, revision: 2, status: 'accepted' }],
+  };
   historyRead = response.promise;
   const refreshing = controller.refresh();
   await nextTurn();
@@ -719,7 +722,7 @@ test('a slow background history read cannot overwrite a new filter or replace ex
   let historyAttempts = 0;
   const controller = new AdminController({
     catalog: async () => catalog([currentMember]),
-    history: async () => {
+    groups: async () => {
       historyAttempts++;
       if (historyAttempts === 2) {
         return older.promise;
@@ -733,7 +736,7 @@ test('a slow background history read cannot overwrite a new filter or replace ex
     },
   });
   await controller.refresh();
-  controller.openHistory(currentMember.id);
+  controller.openHistory();
   await nextTurn();
   const refreshing = controller.refresh();
   await nextTurn();

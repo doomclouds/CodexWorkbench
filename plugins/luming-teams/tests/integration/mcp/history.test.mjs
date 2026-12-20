@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, renameSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
@@ -23,7 +23,7 @@ async function panel(connection, meta) {
   };
 }
 
-test('administration distinguishes repeated project names without exposing full paths or identities', async (t) => {
+test('administration displays only the current project name and does not expose historical project paths or identities', async (t) => {
   const { connection, directory, project, member } = await setupTeam(t);
   const sessions = createTeamSessions({ directory });
   for (const team of ['qa', 'release']) {
@@ -33,22 +33,24 @@ test('administration distinguishes repeated project names without exposing full 
   }
   const command = await panel(connection, context(project));
   const catalog = await command({ action: 'catalog' });
-  const names = catalog.members[0].projects.map((item) => item.name).sort();
-  assert.deepEqual(names, ['qa/app', 'release/app']);
+  assert.equal(catalog.projectName, basename(project));
+  assert.deepEqual(catalog.members[0].references, { bindings: 2, tasks: 0 });
+  assert.doesNotMatch(
+    JSON.stringify(catalog.members),
+    /projects|projectId|sessionId|qa\/app|release\/app/u,
+  );
   const root = join(directory, 'qa', 'app');
   renameSync(root, root + '-old');
   mkdirSync(root);
   await sessions.inspect({ project: root, memberId: member.id });
   const local = await panel(connection, context(root, 'new-root'));
   const updated = await local({ action: 'catalog' });
-  const bindings = updated.members[0].projects;
-  assert.equal(new Set(bindings.map((item) => item.name)).size, 3);
-  assert.equal(bindings.filter((item) => item.current).length, 1);
-  assert.equal(bindings.find((item) => item.current).name, updated.projectName);
-  for (const item of bindings) {
-    assert.deepEqual(Object.keys(item).sort(), ['current', 'name']);
-    assert.ok(!item.name.includes(directory));
-  }
+  assert.equal(updated.projectName, 'app');
+  assert.deepEqual(updated.members[0].references, { bindings: 3, tasks: 0 });
+  assert.doesNotMatch(
+    JSON.stringify(updated.members),
+    /projects|projectId|sessionId|qa\/app|release\/app/u,
+  );
 });
 
 test('the actual model name and its opaque ID survive member edits in progress and history', async (t) => {
@@ -91,9 +93,13 @@ test('a history cursor survives new arrivals and status changes before the next 
   };
   const original = await start('original');
   const newest = await start('newest');
-  const filter = { action: 'history', memberId: member.id, limit: 1 };
+  const filter = { action: 'groups', limit: 1 };
   const first = await command(filter);
   assert.equal(first.items[0].id, newest.id);
+  assert.deepEqual(
+    first.items[0].tasks.map(({ id }) => id),
+    [newest.id],
+  );
   assert.ok(first.hasMore);
   const after = { createdAt: newest.createdAt, id: newest.id };
   await start('arrival');

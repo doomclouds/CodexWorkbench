@@ -1,9 +1,9 @@
+import { groupsSchema } from '../../contracts/task-groups.ts';
 import { App } from '@modelcontextprotocol/ext-apps';
 import {
   catalogSchema,
   diagnosticsSchema,
   historyDetailSchema,
-  historySchema,
   optionsSchema,
   type AdminCommand,
 } from '../../contracts/admin.ts';
@@ -119,17 +119,30 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
         expectedRevision: current.revision,
       });
     },
-    async testConnection(providerId: string) {
-      return diagnosticsSchema.parse(await call({ action: 'testConnection', providerId }));
+    async maintainProvider(providerId: string, expectedRevision: number) {
+      await call({ action: 'maintainProvider', providerId, expectedRevision });
     },
-    async discoverOptions(providerId: string, modelId?: string) {
-      return optionsSchema.parse(await call({ action: 'discoverOptions', providerId, modelId }));
+    async testConnection(providerId: string, expectedRevision: number) {
+      return diagnosticsSchema.parse(
+        await call({ action: 'testConnection', providerId, expectedRevision }),
+      );
     },
-    async history(
-      memberId: string,
-      filter: { status?: TaskStatus; after?: TaskCursor; limit: number },
+    async discoverOptions(
+      providerId: string,
+      modelId: string | undefined,
+      expectedRevision: number,
     ) {
-      return historySchema.parse(await call({ action: 'history', memberId, ...filter }));
+      return optionsSchema.parse(
+        await call({ action: 'discoverOptions', providerId, modelId, expectedRevision }),
+      );
+    },
+    async groups(filter: {
+      query?: string;
+      status?: TaskStatus;
+      after?: TaskCursor;
+      limit: number;
+    }) {
+      return groupsSchema.parse(await call({ action: 'groups', ...filter }));
     },
     async detail(taskId: string) {
       return historyDetailSchema.parse(await call({ action: 'detail', taskId }));

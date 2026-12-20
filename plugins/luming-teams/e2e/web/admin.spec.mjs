@@ -32,6 +32,31 @@ function memberTab(frame) {
   return frame.getByRole('tab', { name: '成员' });
 }
 
+function taskTab(frame) {
+  return frame.getByRole('tab', { name: '任务', exact: true });
+}
+
+function batchTarget(frame, title) {
+  return frame.locator('.admin-directory-target').getByText(title, { exact: true });
+}
+
+async function openTask(frame, title) {
+  await batchTarget(frame, title).click();
+  await expect(
+    frame.getByRole('main').getByRole('heading', { name: title, exact: true }),
+  ).toBeVisible();
+  await expect(frame.getByRole('heading', { name: '成员任务', exact: true })).toBeVisible();
+  const row = frame.locator('.admin-batch-task-row');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText('详情', { exact: true })).toBeVisible();
+  await row.click();
+  await expect(frame.getByRole('article')).toBeVisible();
+}
+
+function detailTab(frame, name) {
+  return frame.getByRole('tab', { name, exact: true });
+}
+
 async function select(frame, label, option) {
   const control = frame.getByRole('combobox', { name: label, exact: true });
   await control.selectOption({ label: option });
@@ -400,10 +425,11 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   expect(card.operations.every(({ args }) => args.taskId === taskId)).toBe(true);
   await page.bringToFront();
   await expect(frame.getByText(/@team/u)).toHaveCount(0, { timeout: 12000 });
-  await frame.getByText('项目甲', { exact: true }).click();
-  await expect(frame.getByText('所有项目共享', { exact: true })).toBeHidden();
-  await frame.getByText(input.title, { exact: true }).click();
+  await taskTab(frame).click();
+  await openTask(frame, input.title);
+  await detailTab(frame, '验收记录').click();
   await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
+  await detailTab(frame, '任务要求').click();
   await expect(
     frame.locator('.admin-detail-metadata').getByText('Small', { exact: true }),
   ).toBeVisible();
@@ -557,11 +583,19 @@ test('提供方可以新增、检测、显示模型与关联成员，并保护�
   expect(provider.kind).toBe('acp');
   expect(provider.settings.entryPath).toBe(process.execPath);
   expect(provider.settings.args).toEqual([admin.fixtureFile, 'normal', admin.trace]);
-  expect(admin.traceExists()).toBe(false);
-  await button(frame, '测试连接').click();
-  await expect(frame.getByRole('status').getByText('已连接', { exact: true })).toBeVisible();
+  await expect(frame.locator('.teams-admin-fields__service')).toContainText('最近可用');
+  await expect(frame.getByText('Small', { exact: true })).toBeVisible();
+  const initialTrace = readFileSync(admin.trace, 'utf8').trim().split(/\r?\n/u).map(JSON.parse);
+  expect(initialTrace.filter((message) => message.method === 'session/new')).toHaveLength(1);
+  await button(frame, '重新检测').click();
+  await expect(frame.getByRole('status').getByText('最近可用', { exact: true })).toBeVisible();
   expect(admin.traceExists()).toBe(true);
-  const handshake = readFileSync(admin.trace, 'utf8').trim().split(/\r?\n/u).map(JSON.parse);
+  await expect(frame.locator('.teams-admin-fields__service')).toContainText('握手成功');
+  const handshake = readFileSync(admin.trace, 'utf8')
+    .trim()
+    .split(/\r?\n/u)
+    .map(JSON.parse)
+    .slice(initialTrace.length);
   expect(handshake.some((message) => message.method === 'initialize')).toBe(true);
   expect(handshake.some((message) => message.method === 'session/new')).toBe(false);
   await capture(host, info, '09-连接诊断');
@@ -647,20 +681,33 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
   const host = await admin.open(page);
   const { frame } = host;
-  await openMember(frame, member.name);
-  await button(frame, '查看当前项目任务').click();
-  await frame.getByText('离线验证', { exact: true }).click();
+  await taskTab(frame).click();
+  await openTask(frame, '离线验证');
+  const failureMessage = result.structuredContent.errorMessage;
+  expect(failureMessage).toBeTruthy();
+  const taskError = frame
+    .getByRole('article')
+    .locator('header')
+    .getByText(failureMessage, { exact: true });
+  await expect(taskError).toBeVisible();
+  await detailTab(frame, '任务要求').click();
   await expect(frame.getByText('配置模型', { exact: true })).toBeVisible();
+  await detailTab(frame, '成员交付').click();
   await expect(frame.getByText('暂无交付', { exact: true })).toBeVisible();
+  await expect(taskError).toBeVisible();
+  await detailTab(frame, '验收记录').click();
   await frame.getByText('暂无验收结论', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(taskError).toBeVisible();
   await capture(host, info, '22-未建立会话时查看失败记录');
-  await button(frame, '任务历史').click();
-  await button(frame, member.name).click();
+  await button(frame, '离线验证').click();
+  await button(frame, '返回任务目录').click();
+  await memberTab(frame).click();
+  await openMember(frame, member.name);
   await button(frame, '返回目录').click();
   await expect(frame.locator('.admin-directory-target[aria-current="true"]')).toBeFocused();
   await providerTab(frame).click();
   await frame.getByText(provider.name, { exact: true }).first().click();
-  await button(frame, '测试连接').click();
+  await button(frame, '重新检测').click();
   const failure = frame.getByRole('status').filter({ hasText: '连接失败' });
   const models = frame.locator('.teams-admin-fields__section');
   const error = '请检查提供方的本机绝对路径和文件是否可用。';
@@ -709,7 +756,7 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   const saved = await providerByName(admin, '离线适配器待检查');
   expect(saved.settings.entryPath).toBe(path);
 
-  await button(frame, '测试连接').click();
+  await button(frame, '重新检测').click();
   await expect(failure).toContainText(error);
   await expect(models).not.toContainText(error);
   await expect(launch).toHaveValue(path);
@@ -723,8 +770,8 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   await field(frame, '启动参数').fill([admin.fixtureFile, 'normal', admin.trace].join('\n'));
   await button(frame, '保存更改').click();
   const replacement = await providerByName(admin, '新本机适配器');
-  await button(frame, '测试连接').click();
-  const ready = frame.getByRole('status').filter({ hasText: '已连接' });
+  await button(frame, '重新检测').click();
+  const ready = frame.getByRole('status').filter({ hasText: '最近可用' });
   await expect(ready).toContainText('握手成功');
   await expect(failure).toHaveCount(0);
   await capture(host, info, '24-新提供方握手成功');
@@ -750,18 +797,21 @@ test('窄窗从目录进入，连接失败时保留配置，也能查到创建�
   expect(accepted.status).toBe('accepted');
   expect(admin.configuration.members.bindings(recovered.id)).toHaveLength(1);
   expect(admin.configuration.members.bindings(member.id)).toHaveLength(0);
-  await button(frame, '返回目录').click();
-  await openMember(frame, member.name);
-  await button(frame, '查看当前项目任务').click();
-  await frame.getByText('离线验证', { exact: true }).click();
+  await taskTab(frame).click();
+  await expect(batchTarget(frame, '新成员恢复验证')).toBeVisible();
+  await openTask(frame, '离线验证');
+  await detailTab(frame, '成员交付').click();
   await expect(frame.getByText('暂无交付', { exact: true })).toBeVisible();
+  await detailTab(frame, '验收记录').click();
   await expect(frame.getByText('暂无验收结论', { exact: true })).toBeVisible();
-  await expect(frame.getByText('新成员恢复验证', { exact: true })).toHaveCount(0);
+  await expect(frame.getByRole('article').getByText('新成员恢复验证', { exact: true })).toHaveCount(
+    0,
+  );
   await capture(host, info, '26-原失败历史仍可读');
   await assertFits(host);
 });
 
-test('当前项目会话的任务历史与验收详情，并保护已使用成员', async ({ page, admin }, info) => {
+test('当前项目任务目录、验收详情及跨项目隔离，并保护已使用成员', async ({ page, admin }, info) => {
   const member = admin.configuration.members.create(memberInput('历史核对员'));
   await admin.delegate(member.id, admin.project, 'review-ok', 'accept', {
     title: '本项目验收通过',
@@ -776,30 +826,30 @@ test('当前项目会话的任务历史与验收详情，并保护已使用成�
   const host = await admin.open(page);
   const { frame } = host;
   await openMember(frame, member.name);
-  await expect(frame.getByText('项目甲', { exact: true })).toBeVisible();
-  await expect(frame.getByText('项目乙', { exact: true })).toBeVisible();
   await expect(frame.getByText('所有项目共享', { exact: true })).toBeInViewport();
   await expect(frame.getByText(/@team/u)).toHaveCount(0);
-  await expect(frame.getByText('请回到对应项目查看任务', { exact: true })).toBeVisible();
-  await frame.getByText('项目乙', { exact: true }).scrollIntoViewIfNeeded();
-  await capture(host, info, '11-成员绑定项目会话');
-  await frame.getByText('项目甲', { exact: true }).click();
-  await expect(frame.getByText('本项目验收通过', { exact: true })).toBeVisible();
-  await expect(frame.getByText('本项目验收未通过', { exact: true })).toBeVisible();
-  await expect(frame.getByText('其他项目专属记录', { exact: true })).toHaveCount(0);
+  await expect(frame.getByText('项目会话', { exact: true })).toHaveCount(0);
+  await capture(host, info, '11-成员档案不展示项目会话');
+  await taskTab(frame).click();
+  await expect(batchTarget(frame, '本项目验收通过')).toBeVisible();
+  await expect(batchTarget(frame, '本项目验收未通过')).toBeVisible();
+  await expect(batchTarget(frame, '其他项目专属记录')).toHaveCount(0);
+  await expect(frame.getByText('项目乙', { exact: true })).toHaveCount(0);
   await capture(host, info, '12-项目内任务历史');
   await select(frame, '任务状态', '验收通过');
-  await expect(frame.getByText('本项目验收未通过', { exact: true })).toHaveCount(0);
-  await frame.getByText('本项目验收通过', { exact: true }).click();
-  await expect(frame.getByText('成员交付', { exact: true })).toBeVisible();
+  await expect(batchTarget(frame, '本项目验收未通过')).toHaveCount(0);
+  await openTask(frame, '本项目验收通过');
+  await expect(detailTab(frame, '成员交付')).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.getByRole('article').getByText(/fixture:/u)).toBeVisible();
+  await capture(host, info, '13-任务详情');
+  await detailTab(frame, '验收记录').click();
   await expect(frame.getByText('已复核', { exact: true })).toBeVisible();
   await expect(frame.getByText('检查键盘焦点', { exact: true })).toBeVisible();
-  await capture(host, info, '13-任务详情');
   await frame.getByText('检查键盘焦点', { exact: true }).scrollIntoViewIfNeeded();
   await capture(host, info, '13b-验收详情与逐项依据');
-  await button(frame, '任务历史').click();
-  await button(frame, member.name).click();
-  await expect(frame.getByRole('heading', { name: member.name, exact: true })).toBeVisible();
+  await button(frame, '本项目验收通过').click();
+  await memberTab(frame).click();
+  await openMember(frame, member.name);
   await openMore(frame, '成员更多操作', '删除成员');
   await expect(frame.getByRole('dialog')).toBeVisible();
   await button(frame.getByRole('dialog'), '确定').click();
@@ -809,6 +859,10 @@ test('当前项目会话的任务历史与验收详情，并保护已使用成�
   await confirmDelete(frame, '停用成员');
   await expect.poll(() => admin.configuration.members.get(member.id).enabled).toBe(false);
   expect(admin.configuration.members.bindings(member.id)).toHaveLength(2);
+  await taskTab(frame).click();
+  await openTask(frame, '本项目验收通过');
+  await detailTab(frame, '验收记录').click();
+  await expect(frame.getByText('检查键盘焦点', { exact: true })).toBeVisible();
   await capture(host, info, '14-停用后历史仍保留');
 });
 

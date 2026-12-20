@@ -304,6 +304,9 @@ test('任务管理导航随窗口宽度切换方向及键盘操作', async ({ pa
     await members.press('ArrowRight');
     await expect(providers).toBeFocused();
     await providers.press('Home');
+    const tasks = tabs.getByRole('tab', { name: '任务', exact: true });
+    await expect(tasks).toBeFocused();
+    await tasks.press('ArrowRight');
     await expect(members).toBeFocused();
 
     await page.setViewportSize({ width: 1000, height: 700 });

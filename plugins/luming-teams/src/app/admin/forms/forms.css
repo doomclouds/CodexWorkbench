@@ -272,3 +272,193 @@
     transition: none;
   }
 }
+
+.teams-admin-fields__service {
+  display: grid;
+  gap: var(--teams-ui-space-3);
+  min-width: 0;
+  padding: var(--teams-ui-space-4);
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-item);
+  background: var(--teams-ui-surface);
+}
+
+.teams-admin-fields__service-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__service-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__service-title .teams-admin-fields__diagnostic-state {
+  padding: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  border-radius: var(--teams-ui-radius-control);
+  background: var(--teams-ui-soft);
+  font-weight: 600;
+}
+
+.teams-admin-fields__service-title .teams-admin-fields__diagnostic-state[data-tone='success'] {
+  background: var(--teams-ui-success-surface);
+}
+
+.teams-admin-fields__service-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-4);
+  align-items: flex-start;
+  min-width: 0;
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.teams-admin-fields__service-times time {
+  color: var(--teams-ui-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.teams-admin-fields__service-message {
+  padding-top: var(--teams-ui-space-2);
+  border-top: var(--teams-ui-hairline) solid var(--teams-ui-border);
+}
+
+.teams-admin-fields__service-message .teams-admin-fields__notice {
+  margin: 0;
+}
+
+.teams-admin-fields__service-message .teams-admin-fields__notice + .teams-admin-fields__notice {
+  margin-top: var(--teams-ui-space-2);
+}
+
+.teams-admin-fields__directory-service {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: var(--teams-ui-space-1);
+  font-size: var(--teams-ui-text-xs);
+  color: var(--teams-ui-muted);
+  overflow-wrap: anywhere;
+}
+
+.teams-admin-fields__directory-service .teams-admin-fields__diagnostic-state {
+  font-size: inherit;
+  gap: var(--teams-ui-space-1);
+}
+
+.teams-admin-fields__directory-service .teams-admin-fields__diagnostic-state svg {
+  width: var(--teams-ui-text-sm);
+  height: var(--teams-ui-text-sm);
+}
+
+.teams-admin-fields__model-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--teams-ui-space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--teams-ui-text-sm);
+  color: var(--teams-ui-muted);
+}
+
+.teams-admin-fields__model-summary:not(:empty) {
+  padding-block: var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__model-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-2);
+  color: var(--teams-ui-text);
+}
+
+.teams-admin-fields__model-list[data-grouped] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__model-list[data-grouped] .teams-admin-fields__model-group {
+  min-width: 0;
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-item);
+  background: var(--teams-ui-surface);
+}
+
+.teams-admin-fields__model-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+  padding: var(--teams-ui-space-3);
+  border-radius: var(--teams-ui-radius-item) var(--teams-ui-radius-item) 0 0;
+  background: var(--teams-ui-soft);
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.teams-admin-fields__model-group-heading h4 {
+  margin: 0;
+  font-weight: 600;
+  color: var(--teams-ui-text);
+}
+
+.teams-admin-fields__model-list[data-grouped] .teams-admin-fields__model-row {
+  padding-inline: var(--teams-ui-space-3);
+}
+
+.teams-admin-fields__model-list[data-grouped] .teams-admin-fields__model-row:last-child {
+  border-bottom: 0;
+}
+
+.teams-admin-fields__model-description {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  min-width: 0;
+}
+
+.teams-admin-fields__model-unconfirmed {
+  flex: none;
+  padding: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  border-radius: var(--teams-ui-radius-control);
+  background: var(--teams-ui-soft);
+  font-size: var(--teams-ui-text-xs);
+}
+
+.teams-admin-fields__permission {
+  align-items: start;
+}
+
+.teams-admin-fields__permission-details {
+  display: grid;
+  gap: var(--teams-ui-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 400px) {
+  .teams-admin-fields__service {
+    padding: var(--teams-ui-space-3);
+  }
+
+  .teams-admin-fields__service-heading {
+    gap: var(--teams-ui-space-2);
+  }
+
+  .teams-admin-fields__service-times {
+    flex-direction: column;
+    gap: var(--teams-ui-space-1);
+  }
+}

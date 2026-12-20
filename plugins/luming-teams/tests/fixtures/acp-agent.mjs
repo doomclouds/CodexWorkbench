@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 
 const [mode = 'normal', argument, patchFlag, patchPath] = process.argv.slice(2);
 const launcher = mode === '--profile';
-const probe = launcher && patchFlag === '--patch';
+let probe = false;
 let sessionId = launcher ? randomUUID() : 'fixture-session';
 const sessionIds = new Map([
   ['session-id-malformed', 'x\uD800'],
@@ -24,16 +24,32 @@ const phaseTrace = process.env.LUMING_ACP_FIXTURE_PHASE_TRACE;
 let trace = launcher ? phaseTrace : argument;
 if (launcher) {
   assert.equal(argument, 'acp');
-  assert.equal(process.env.DSH_PERMISSION_MODE, 'read-only');
-}
-
-if (probe) {
+  assert.equal(patchFlag, '--patch');
   assert.ok(isAbsolute(patchPath));
   const patch = JSON.parse(readFileSync(patchPath, 'utf8'));
-  const root = patch.find((row) => row.id === 'session-persistence-jsonl').config.root;
-  assert.ok(isAbsolute(root));
-  mkdirSync(root, { recursive: true });
-  trace = join(root, 'trace.ndjson');
+  const permissionMode = process.env.DSH_PERMISSION_MODE;
+  assert.ok(['read-only', 'workspace-write'].includes(permissionMode));
+  assert.equal(patch.find((row) => row.id === 'sandbox-policy').config.mode, permissionMode);
+  assert.equal(patch.find((row) => row.id === 'approval').config.policy, 'ask');
+  assert.deepEqual(patch.find((row) => row.id === 'permission').config, {
+    defaultPreset: permissionMode,
+    presets: {
+      'read-only': { sandbox: 'read-only', approval: 'ask' },
+      'workspace-write': { sandbox: 'workspace-write', approval: 'ask' },
+    },
+  });
+  const persistence = patch.find((row) => row.id === 'session-persistence-jsonl');
+  if (persistence) {
+    probe = true;
+    const root = persistence.config.root;
+    assert.ok(isAbsolute(root));
+    mkdirSync(root, { recursive: true });
+    trace = join(root, 'trace.ndjson');
+  }
+  const permissionsTrace = process.env.LUMING_ACP_FIXTURE_PERMISSION_TRACE;
+  if (permissionsTrace) {
+    appendFileSync(permissionsTrace, JSON.stringify({ permissionMode, patchPath }) + '\n');
+  }
 }
 if (trace) {
   appendFileSync(trace, JSON.stringify({ fixturePid: process.pid }) + '\n');

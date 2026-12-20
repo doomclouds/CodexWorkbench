@@ -1,12 +1,20 @@
 import { useState, type Ref } from 'react';
-import { CheckCircle2, ChevronRight, CircleAlert, Circle, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import {
   hasInlineCredentials,
   type Member,
   type ProviderDraft,
 } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
+import type { ProviderState } from '../../../contracts/provider-state.ts';
 import { modelChoices } from './model-labels.ts';
+import { permissionOptions } from '../permission-labels.ts';
+import {
+  ConnectionStatus,
+  ServiceTime,
+  ServiceTimes,
+  type ConnectionState,
+} from './service-status.tsx';
 import {
   Avatar,
   Button,
@@ -23,7 +31,8 @@ export interface ProviderFormProps {
   value: ProviderDraft;
   onChange: (value: ProviderDraft) => void;
   members: readonly Member[];
-  connection?: 'unknown' | 'ready' | 'failed';
+  connection?: ConnectionState;
+  service?: ProviderState;
   diagnosticMessage?: string;
   options: readonly ProviderOption[];
   onTest: () => Promise<void>;
@@ -34,6 +43,7 @@ export interface ProviderFormProps {
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
   onOpenMember?: (id: string) => void;
+  maintaining?: boolean;
   diagnosticsDisabled?: boolean;
 }
 
@@ -82,71 +92,58 @@ function TimeoutField({
   );
 }
 
-export function ConnectionStatus({ connection }: { connection: ProviderFormProps['connection'] }) {
-  if (connection === 'ready') {
-    return (
-      <StatusText tone="success" className="teams-admin-fields__diagnostic-state">
-        <CheckCircle2 aria-hidden="true" />
-        已连接
-      </StatusText>
-    );
-  }
-  if (connection === 'failed') {
-    return (
-      <StatusText tone="danger" className="teams-admin-fields__diagnostic-state">
-        <CircleAlert aria-hidden="true" />
-        连接失败
-      </StatusText>
-    );
-  }
-
-  return (
-    <StatusText className="teams-admin-fields__diagnostic-state">
-      <Circle aria-hidden="true" />
-      尚未检测
-    </StatusText>
-  );
-}
-
 function ConnectionCheck({
   connection,
+  service,
   diagnosticMessage,
   launchLocked,
   disabled,
   error,
   busy,
   onTest,
-}: Pick<ProviderFormProps, 'connection' | 'diagnosticMessage' | 'launchLocked' | 'disabled'> & {
+}: Pick<
+  ProviderFormProps,
+  'connection' | 'service' | 'diagnosticMessage' | 'launchLocked' | 'disabled'
+> & {
   error?: string;
   busy: boolean;
   onTest: () => void;
 }) {
-  const message = diagnosticMessage ?? error;
+  const message = error ?? diagnosticMessage;
+  let tone: 'warning' | 'danger' | 'muted' = connection === 'failed' || error ? 'danger' : 'muted';
+  if (connection === 'auth' || connection === 'partial') {
+    tone = 'warning';
+  }
 
   return (
-    <div role="status">
-      <div className="teams-admin-fields__static-row">
-        <span>连接状态</span>
-        <div className="teams-admin-fields__row-action">
-          <ConnectionStatus connection={connection} />
-          <Button label="测试连接" disabled={disabled} busy={busy} onActivate={onTest} />
+    <section className="teams-admin-fields__service" role="status">
+      <div className="teams-admin-fields__service-heading">
+        <div className="teams-admin-fields__service-title">
+          <h3>服务状态</h3>
+          <ConnectionStatus connection={busy ? 'checking' : connection} />
         </div>
+        <Button
+          label="重新检测"
+          disabled={disabled}
+          busy={busy}
+          retainFocusWhileBusy
+          onActivate={onTest}
+        />
       </div>
+      <ServiceTimes service={service} />
       {message && (
-        <div className="teams-admin-fields__message">
+        <div className="teams-admin-fields__service-message">
           <p className="teams-admin-fields__notice">
-            <StatusText tone={connection === 'failed' || error ? 'danger' : 'muted'}>
-              {message}
-            </StatusText>
+            <StatusText tone={tone}>{message}</StatusText>
           </p>
           {launchLocked && connection === 'failed' && (
             <p className="teams-admin-fields__notice">
-              若启动文件已移走，可恢复原路径的文件后重新测试连接。必须更换路径时，返回目录添加提供方并测试连接。打开原成员，使用「复制成员」，在副本中选择新提供方和模型并保存。旧成员和历史保留。
+              若启动文件已移走，可恢复原路径的文件后重新检测。必须更换路径时，返回目录添加提供方并检测服务。打开原成员，使用「复制成员」，在副本中选择新提供方和模型并保存。旧成员和历史保留。
             </p>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -182,22 +179,123 @@ function LauncherField({
   );
 }
 
+function displayedModels(
+  options: readonly ProviderOption[],
+  kind: ProviderDraft['kind'],
+  service?: ProviderState,
+) {
+  const supplied = modelChoices(options, kind);
+  if (!service?.models.length) {
+    return supplied.map((model) => ({ ...model, confirmed: true }));
+  }
+
+  const stored = new Map(service.models.map((model) => [model.id, model]));
+  const current = new Map(supplied.map((model) => [model.id, model]));
+  const choices = service.models.map((model) => ({
+    value: model.id,
+    name: model.name || current.get(model.id)?.name || model.id,
+    group: current.get(model.id)?.channel ?? model.channel,
+  }));
+
+  return modelChoices([{ id: 'model', currentValue: '', choices }], kind).map((model) => ({
+    ...model,
+    confirmed: stored.get(model.id)!.confirmed,
+  }));
+}
+
+function ModelRefreshSummary({
+  service,
+  count,
+  uncertain,
+  busy,
+  error,
+  savedConfiguration,
+  previousResult,
+}: {
+  service?: ProviderState;
+  count: number;
+  uncertain: number;
+  busy: boolean;
+  error?: string;
+  savedConfiguration?: boolean;
+  previousResult: boolean;
+}) {
+  const { refreshedAt, attemptedAt, completeAt } = service ?? {};
+  const failed =
+    Boolean(error) ||
+    (attemptedAt !== undefined && (refreshedAt === undefined || attemptedAt > refreshedAt));
+  const stale = busy || failed || savedConfiguration || previousResult;
+  const hasRead = refreshedAt !== undefined || count > 0;
+
+  return (
+    <div className="teams-admin-fields__model-summary" role="status">
+      {busy ? (
+        <StatusText tone="link">
+          {hasRead ? '正在刷新模型，保留上次读取结果。' : '正在读取模型…'}
+        </StatusText>
+      ) : (
+        <>
+          {error && <StatusText tone="danger">{error}</StatusText>}
+          {failed && (
+            <StatusText tone="warning">
+              {hasRead
+                ? '本次刷新未取得结果，保留上次读取结果。'
+                : '本次刷新未取得模型，请重新刷新。'}
+            </StatusText>
+          )}
+        </>
+      )}
+      {savedConfiguration && <StatusText>以下为已保存配置的模型清单。</StatusText>}
+      {hasRead && (
+        <div className="teams-admin-fields__model-counts">
+          <span>
+            {stale ? '上次获取' : '本次获取'} {count - uncertain} 个模型
+          </span>
+          {uncertain > 0 && <StatusText tone="warning">{uncertain} 个待确认</StatusText>}
+        </div>
+      )}
+      {refreshedAt !== undefined && (
+        <div className="teams-admin-fields__service-times">
+          <span>
+            最近读取 <ServiceTime timestamp={refreshedAt} />
+          </span>
+          <span>
+            上次完整更新{' '}
+            {completeAt === undefined ? '暂无' : <ServiceTime timestamp={completeAt} />}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AvailableModels({
   kind,
   options,
+  service,
+  connection,
   members,
   onOpenMember,
   onRefresh,
   disabled,
   busy,
   error,
-}: Pick<ProviderFormProps, 'options' | 'members' | 'onOpenMember' | 'disabled'> & {
+  savedConfiguration,
+}: Pick<
+  ProviderFormProps,
+  'options' | 'service' | 'connection' | 'members' | 'onOpenMember' | 'disabled'
+> & {
   kind: ProviderDraft['kind'];
   onRefresh: () => void;
   busy: boolean;
   error?: string;
+  savedConfiguration?: boolean;
 }) {
-  const models = options.find((option) => option.id === 'model')?.choices;
+  const models = displayedModels(options, kind, service);
+  const groups = Map.groupBy(models, (model) => model.channel ?? '');
+  const grouped = models.some((model) => model.channel);
+  const uncertain = models.filter((model) => !model.confirmed).length;
+  const previousResult = ['checking', 'auth', 'failed', 'disabled'].includes(connection ?? '');
 
   return (
     <section className="teams-admin-fields__section">
@@ -208,6 +306,7 @@ function AvailableModels({
           icon={<RefreshCw />}
           busy={busy}
           disabled={disabled}
+          retainFocusWhileBusy
           onActivate={onRefresh}
         />
       </div>
@@ -216,32 +315,78 @@ function AvailableModels({
           请使用受信任的只读适配器。刷新模型可能在适配器中留下诊断会话。
         </p>
       )}
-      {error && (
-        <p className="teams-admin-fields__notice" role="status">
-          <StatusText tone="danger">{error}</StatusText>
-        </p>
-      )}
-      {models?.length ? (
-        <div className="teams-admin-fields__model-list">
-          {modelChoices(options, kind).map((model) => (
-            <div className="teams-admin-fields__model-row" key={model.id}>
-              <span className="teams-admin-fields__model-name" title={model.channel ?? model.id}>
-                {model.label}
-              </span>
-              <RelatedMembers
-                members={members.filter((member) => member.modelId === model.id)}
-                onOpenMember={onOpenMember}
-              />
-              {model.abbreviated && (
-                <span className="teams-admin-fields__model-id">{model.id}</span>
-              )}
-            </div>
-          ))}
+      <ModelRefreshSummary
+        service={service}
+        count={models.length}
+        uncertain={uncertain}
+        busy={busy}
+        error={error}
+        savedConfiguration={savedConfiguration}
+        previousResult={previousResult}
+      />
+      {models.length > 0 ? (
+        <div className="teams-admin-fields__model-list" data-grouped={grouped || undefined}>
+          {Array.from(groups, ([channel, group]) => {
+            const groupName = channel || '其他模型';
+            const duplicates = Map.groupBy(group, (model) => model.name);
+            return (
+              <section
+                className="teams-admin-fields__model-group"
+                aria-label={grouped ? groupName : undefined}
+                key={channel}
+              >
+                {grouped && (
+                  <div className="teams-admin-fields__model-group-heading">
+                    <h4>{groupName}</h4>
+                    <span>{group.length} 个模型</span>
+                  </div>
+                )}
+                {group.map((model) => (
+                  <div
+                    className="teams-admin-fields__model-row"
+                    key={model.id}
+                    data-unconfirmed={!model.confirmed || undefined}
+                  >
+                    <div className="teams-admin-fields__model-description">
+                      <span
+                        className="teams-admin-fields__model-name"
+                        title={model.channel ?? model.id}
+                      >
+                        {model.channel ? model.name : model.label}
+                      </span>
+                      {!model.confirmed && (
+                        <StatusText
+                          tone="warning"
+                          className="teams-admin-fields__model-unconfirmed"
+                        >
+                          待确认
+                        </StatusText>
+                      )}
+                    </div>
+                    <RelatedMembers
+                      members={members.filter((member) => member.modelId === model.id)}
+                      onOpenMember={onOpenMember}
+                    />
+                    {(model.abbreviated ||
+                      (model.channel && duplicates.get(model.name)!.length > 1)) && (
+                      <span className="teams-admin-fields__model-id">{model.id}</span>
+                    )}
+                  </div>
+                ))}
+              </section>
+            );
+          })}
         </div>
       ) : (
-        <p className="teams-admin-fields__notice">
-          <StatusText>{models ? '未返回可用模型。' : '尚未读取模型。'}</StatusText>
-        </p>
+        !busy && (
+          <p className="teams-admin-fields__notice">
+            <StatusText>
+              {service?.refreshedAt !== undefined || options.some((option) => option.id === 'model')
+                ? '未返回可用模型。'
+                : '尚未读取模型。'}
+            </StatusText>
+          </p>
+        )
       )}
     </section>
   );
@@ -271,11 +416,46 @@ function RelatedMembers({
   );
 }
 
+function ProviderPermission({
+  value,
+  onChange,
+  disabled,
+}: Pick<ProviderFormProps, 'value' | 'onChange' | 'disabled'>) {
+  if (value.kind !== 'deepseek-harness') {
+    return (
+      <div className="teams-admin-fields__static-row">
+        <span>权限上限</span>
+        <span>只读</span>
+      </div>
+    );
+  }
+
+  return (
+    <Select
+      label="权限上限"
+      value={value.settings.permissionMode ?? 'read-only'}
+      disabled={disabled}
+      options={permissionOptions}
+      description="允许成员选择的最高权限。保存后下次执行生效，切换权限时创建新会话。正在执行的任务沿用启动权限。"
+      onValueChange={(permissionMode) =>
+        onChange({
+          ...value,
+          settings: {
+            ...value.settings,
+            permissionMode: permissionMode === 'workspace-write' ? 'workspace-write' : 'read-only',
+          },
+        })
+      }
+    />
+  );
+}
+
 export function ProviderForm({
   value,
   onChange,
   members,
   connection,
+  service,
   diagnosticMessage,
   options,
   onTest,
@@ -287,6 +467,7 @@ export function ProviderForm({
   nameError,
   onOpenMember,
   diagnosticsDisabled,
+  maintaining,
 }: ProviderFormProps) {
   const [pending, setPending] = useState<'test' | 'refresh'>();
   const [error, setError] = useState<{
@@ -296,7 +477,8 @@ export function ProviderForm({
   }>();
 
   const isDsh = value.kind === 'deepseek-harness';
-  const controlsDisabled = disabled || creating || diagnosticsDisabled || pending !== undefined;
+  const unavailable = disabled || creating || diagnosticsDisabled;
+  const controlsDisabled = unavailable || maintaining || !value.enabled;
   const entryField = (
     <LauncherField
       value={value}
@@ -356,7 +538,12 @@ export function ProviderForm({
               onChange({
                 ...value,
                 kind: kind === 'deepseek-harness' ? 'deepseek-harness' : 'acp',
-                settings: { ...value.settings, entryPath: null, args: [] },
+                settings: {
+                  ...value.settings,
+                  entryPath: null,
+                  args: [],
+                  permissionMode: 'read-only',
+                },
               })
             }
           />
@@ -384,16 +571,17 @@ export function ProviderForm({
       )}
       <ConnectionCheck
         connection={connection}
+        service={diagnosticsDisabled ? undefined : service}
         diagnosticMessage={diagnosticMessage}
         launchLocked={launchLocked}
-        disabled={controlsDisabled}
+        disabled={controlsDisabled || pending === 'refresh'}
         error={errorFor('test')}
         busy={pending === 'test'}
         onTest={() => void runDiagnostic('test')}
       />
       {(creating || diagnosticsDisabled) && (
         <div className="teams-admin-fields__message">
-          <StatusText>保存配置后可以测试连接和刷新模型。</StatusText>
+          <StatusText>保存配置后可以重新检测和刷新模型。</StatusText>
         </div>
       )}
       {isDsh && (
@@ -402,22 +590,22 @@ export function ProviderForm({
             <span>会话存储</span>
             <span>与 DeepSeek Harness 共享</span>
           </div>
-          <div className="teams-admin-fields__static-row">
-            <span>权限模式</span>
-            <span>只读</span>
-          </div>
         </>
       )}
+      <ProviderPermission value={value} onChange={onChange} disabled={disabled} />
 
       <AvailableModels
         kind={value.kind}
         options={options}
+        service={service}
+        connection={connection}
         members={members}
         onOpenMember={onOpenMember}
         onRefresh={() => void runDiagnostic('refresh')}
-        disabled={controlsDisabled}
+        disabled={controlsDisabled || pending === 'test'}
         busy={pending === 'refresh'}
         error={errorFor('refresh')}
+        savedConfiguration={!creating && diagnosticsDisabled}
       />
       <details className="teams-admin-fields__advanced">
         <summary>

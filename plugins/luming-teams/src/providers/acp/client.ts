@@ -1,5 +1,6 @@
 import {
   PROTOCOL_VERSION,
+  RequestError,
   type ClientConnection,
   type NewSessionResponse,
   type StopReason,
@@ -45,6 +46,10 @@ async function withDeadline<T>(
       }
 
       throw new ProviderExecutionError('provider_disconnected', undefined, error);
+    }
+
+    if (error instanceof RequestError && error.code === -32000) {
+      throw new ProviderExecutionError('provider_auth_required', undefined, error);
     }
 
     throw new ProviderExecutionError('provider_request_failed', undefined, error);

@@ -29,8 +29,8 @@ export function createBoundTasks(
     store,
     {
       ...taskOwnership(directory),
-      async run(memberId, text, observer) {
-        await runner.prompt({ project, memberId }, text, observer);
+      async run(memberId, text, observer, access) {
+        await runner.prompt({ project, memberId }, text, observer, access);
       },
     },
     origin,

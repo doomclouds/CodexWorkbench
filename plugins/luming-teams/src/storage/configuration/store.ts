@@ -3,11 +3,10 @@ import { resolve } from 'node:path';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   memberRecordSchema,
-  defaultPromptTimeoutMs,
-  defaultProviderId,
   parseMember,
   parseProvider,
   parseProviderDraft,
+  permissionModeSchema,
   providerRecordSchema,
   type Member,
   type MemberInput,
@@ -24,9 +23,10 @@ import type {
   ProviderSessionId,
   SessionBinding,
 } from '../../contracts/identity.ts';
+import type { ProviderState } from '../../contracts/provider-state.ts';
 import type { ConfigurationStore } from '../../core/ports/configuration.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
-import { modelNameKey, readModelNames, writeModelNames } from './model-names.ts';
+import { modelNameKey, readProviderCache, writeProviderProbe } from './model-names.ts';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -63,6 +63,8 @@ function metadata(row: Row) {
 }
 
 function memberRecord(row: Row): Member {
+  const permissionMode = permissionModeSchema.parse(row.permission_mode);
+
   return memberRecordSchema.parse({
     name: row.name,
     description: row.description,
@@ -72,6 +74,7 @@ function memberRecord(row: Row): Member {
     providerId: row.provider_id,
     modelId: row.model_id,
     reasoningEffort: row.reasoning_effort,
+    ...(permissionMode === 'read-only' ? {} : { permissionMode }),
     instructions: row.instructions,
     id: row.id,
     ...metadata(row),
@@ -131,6 +134,7 @@ function bindingRecord(row: Row): SessionBinding {
     },
     providerId: text(row.provider_id) as ProviderId,
     sessionId: text(row.session_id) as ProviderSessionId,
+    permissionMode: permissionModeSchema.parse(row.permission_mode),
   };
 }
 
@@ -160,6 +164,57 @@ const providerReferenceColumns = `
       SELECT id FROM members WHERE provider_id = p.id
     ))) AS tasks
 `;
+
+const providerTaskColumns = `
+  (SELECT max(submitted_at) FROM tasks t
+    WHERE t.provider_id = p.id
+      AND json_extract(t.execution_snapshot_json, '$.providerRevision') = p.revision
+      AND t.dispatch_started_at IS NOT NULL AND t.stop_reason = 'end_turn'
+      AND t.status IN ('submitted', 'accepted', 'rejected')) AS last_task_at,
+  (SELECT max(finished_at) FROM tasks t
+    WHERE t.provider_id = p.id
+      AND json_extract(t.execution_snapshot_json, '$.providerRevision') = p.revision
+      AND t.cancel_requested_at IS NULL AND t.status IN ('failed', 'interrupted')
+      AND t.error_code IN ('provider_disconnected', 'provider_control_timeout')) AS last_failure_at,
+  (SELECT max(finished_at) FROM tasks t
+    WHERE t.provider_id = p.id AND t.error_code = 'provider_auth_required'
+      AND t.cancel_requested_at IS NULL AND t.status IN ('failed', 'interrupted')
+      AND json_extract(t.execution_snapshot_json, '$.providerRevision') = p.revision) AS last_auth_at
+`;
+
+function optionalTimestamp(value: SQLOutputValue | undefined) {
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
+}
+
+function withTaskEvidence(state: ProviderState | undefined, row: Row): ProviderState | undefined {
+  const lastTaskAt = optionalTimestamp(row.last_task_at);
+  const lastFailureAt = optionalTimestamp(row.last_failure_at);
+  const lastAuthAt = optionalTimestamp(row.last_auth_at);
+  const noEvidence = [lastTaskAt, lastFailureAt, lastAuthAt].every((at) => at === undefined);
+  if (state === undefined && noEvidence) {
+    return undefined;
+  }
+
+  const result: ProviderState = {
+    ...state,
+    models: state?.models ?? [],
+    ...(lastTaskAt === undefined
+      ? {}
+      : { lastTaskAt, lastSuccessAt: Math.max(state?.lastSuccessAt ?? 0, lastTaskAt) }),
+  };
+
+  for (const [at, status] of [
+    [lastTaskAt, 'ready'],
+    [lastFailureAt, 'failed'],
+    [lastAuthAt, 'auth'],
+  ] as const) {
+    if (at !== undefined && (result.checkedAt === undefined || at > result.checkedAt)) {
+      result.status = status;
+      result.checkedAt = at;
+    }
+  }
+  return result;
+}
 
 function memberReferenceCounts(row: Row): MemberReferences {
   return { bindings: integer(row.bindings), tasks: integer(row.tasks) };
@@ -193,7 +248,7 @@ function providerReferences(database: DatabaseSync, id: ProviderId) {
   return providerReferenceCounts(row);
 }
 
-function catalog(database: DatabaseSync, projectId?: string) {
+function catalog(database: DatabaseSync, projectId?: string, cacheDirectory?: string) {
   const members = database
     .prepare(`
       SELECT m.*, ${memberReferenceColumns},
@@ -211,33 +266,40 @@ function catalog(database: DatabaseSync, projectId?: string) {
     `)
     .all(projectId ?? null);
   const providers = database
-    .prepare(`SELECT p.*, ${providerReferenceColumns} FROM providers p ORDER BY created_at, id`)
+    .prepare(`SELECT p.*, ${providerReferenceColumns}
+      ${cacheDirectory === undefined ? '' : ', ' + providerTaskColumns}
+      FROM providers p ORDER BY created_at, id`)
     .all();
-  const memberBindings = Map.groupBy(
-    database
-      .prepare('SELECT * FROM session_bindings ORDER BY member_id, project_id')
-      .all()
-      .map(bindingRecord),
-    (binding) => binding.key.memberId,
-  );
+  const cache =
+    cacheDirectory === undefined
+      ? undefined
+      : readProviderCache(cacheDirectory, providers.map(providerRecord));
 
   return {
     members: members.map((row) => {
       const member = memberRecord(row);
-      const modelName =
+      const taskModelName =
         typeof row.model_name === 'string' && row.model_name.trim() ? row.model_name : undefined;
+      const modelName =
+        cache?.names.get(modelNameKey(member.providerId, member.modelId)) ?? taskModelName;
 
       return {
         ...member,
         ...(modelName === undefined ? {} : { modelName }),
         references: memberReferenceCounts(row),
-        bindings: memberBindings.get(member.id) ?? [],
       };
     }),
-    providers: providers.map((row) => ({
-      ...providerRecord(row),
-      references: providerReferenceCounts(row),
-    })),
+    providers: providers.map((row) => {
+      const provider = providerRecord(row);
+      const service =
+        cache === undefined ? undefined : withTaskEvidence(cache.states.get(provider.id), row);
+
+      return {
+        ...provider,
+        references: providerReferenceCounts(row),
+        ...(service === undefined ? {} : { service }),
+      };
+    }),
   };
 }
 
@@ -254,19 +316,38 @@ function requireUnusedMember(database: DatabaseSync, id: MemberId): void {
 function memberParameters(input: MemberInput) {
   const value = parseMember(input);
 
-  return { ...value, enabled: value.enabled ? 1 : 0 };
+  return {
+    ...value,
+    permissionMode: value.permissionMode ?? 'read-only',
+    enabled: value.enabled ? 1 : 0,
+  };
+}
+
+function requireMemberPermission(database: DatabaseSync, input: MemberInput): void {
+  if (input.permissionMode !== 'workspace-write') {
+    return;
+  }
+
+  const provider = getProvider(database, input.providerId);
+  if (
+    provider.kind !== 'deepseek-harness' ||
+    provider.settings.permissionMode !== 'workspace-write'
+  ) {
+    throw new Error('The provider does not allow workspace write access.');
+  }
 }
 
 function insertMember(database: DatabaseSync, id: MemberId, input: MemberInput): Member {
+  requireMemberPermission(database, input);
   const timestamp = Date.now();
   database
     .prepare(`
     INSERT INTO members (
       id, name, description, avatar, enabled, sort_order, provider_id, model_id,
-      reasoning_effort, instructions, revision, created_at, updated_at
+      reasoning_effort, permission_mode, instructions, revision, created_at, updated_at
     ) VALUES (
       :id, :name, :description, :avatar, :enabled, :sortOrder, :providerId, :modelId,
-      :reasoningEffort, :instructions, 1, :timestamp, :timestamp
+      :reasoningEffort, :permissionMode, :instructions, 1, :timestamp, :timestamp
     )
   `)
     .run({ ...memberParameters(input), id, timestamp });
@@ -283,9 +364,13 @@ function updateMember(
   const current = getMember(database, id);
   requireRevision(current.revision, revision);
   const providerId = current.providerId;
+  const permissionMode = current.permissionMode;
   const input = edit(current);
   if (providerId !== input.providerId) {
     requireUnusedMember(database, id);
+  }
+  if (providerId !== input.providerId || permissionMode !== input.permissionMode) {
+    requireMemberPermission(database, input);
   }
 
   const updated = database
@@ -293,7 +378,7 @@ function updateMember(
     UPDATE members SET
       name = :name, description = :description, avatar = :avatar, enabled = :enabled,
       sort_order = :sortOrder, provider_id = :providerId, model_id = :modelId,
-      reasoning_effort = :reasoningEffort, instructions = :instructions,
+      reasoning_effort = :reasoningEffort, permission_mode = :permissionMode, instructions = :instructions,
       revision = revision + 1, updated_at = :timestamp
     WHERE id = :id AND revision = :revision
     RETURNING *
@@ -442,37 +527,11 @@ function deleteProvider(database: DatabaseSync, id: ProviderId, revision: number
   database.prepare('DELETE FROM providers WHERE id = ? AND revision = ?').run(id, revision);
 }
 
-function updateLegacyPreset(database: DatabaseSync): void {
-  const condition = `id = ? AND kind = ? AND revision = 1
-    AND json_extract(settings_json, '$.promptTimeoutMs') = 180000`;
-  const identity = [defaultProviderId, defaultProviderId] as const;
-  if (!database.prepare(`SELECT 1 FROM providers WHERE ${condition}`).get(...identity)) {
-    return;
-  }
-
-  transaction(database, () => {
-    database
-      .prepare(`
-        UPDATE providers SET settings_json = json_set(settings_json, '$.promptTimeoutMs', ?),
-          revision = revision + 1, updated_at = ? WHERE ${condition}
-      `)
-      .run(defaultPromptTimeoutMs, Date.now(), ...identity);
-  });
-}
-
 export function createConfigurationStore(directory: string): ConfigurationStore {
   const root = resolve(directory);
-  let initialized = false;
 
   function read<T>(operation: (database: DatabaseSync) => T): T {
-    return withTeamsDatabase(root, (database) => {
-      if (!initialized) {
-        updateLegacyPreset(database);
-        initialized = true;
-      }
-
-      return operation(database);
-    });
+    return withTeamsDatabase(root, operation);
   }
 
   function readSnapshot<T>(operation: (database: DatabaseSync) => T): T {
@@ -485,27 +544,31 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
 
   return {
     catalog(scope) {
-      const data = readSnapshot((database) => catalog(database, scope?.projectId));
-      if (scope) {
-        const names = readModelNames(root, data.providers);
-        for (const member of data.members) {
-          const name = names.get(modelNameKey(member.providerId, member.modelId));
-          if (name !== undefined) {
-            member.modelName = name;
-          }
-        }
-      }
-
-      return data;
+      return readSnapshot((database) =>
+        catalog(database, scope?.projectId, scope === undefined ? undefined : root),
+      );
     },
-    rememberModelNames(provider, options) {
+    recordProbe(provider, probe) {
       const current = read((database) =>
         database.prepare('SELECT revision FROM providers WHERE id = ?').get(provider.id),
       );
 
       if (current?.revision === provider.revision) {
-        writeModelNames(root, provider, options);
+        writeProviderProbe(root, provider, probe);
       }
+    },
+    providerState(provider) {
+      return readSnapshot((database) => {
+        const row = database
+          .prepare(`SELECT ${providerTaskColumns} FROM providers p WHERE id = ? AND revision = ?`)
+          .get(provider.id, provider.revision);
+
+        if (row === undefined) {
+          return undefined;
+        }
+
+        return withTaskEvidence(readProviderCache(root, [provider]).states.get(provider.id), row);
+      });
     },
     readCatalog(select) {
       return readSnapshot((database) =>

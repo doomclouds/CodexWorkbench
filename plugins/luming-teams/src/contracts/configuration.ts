@@ -20,8 +20,10 @@ const providerIdentifier = z
   .union([z.literal(defaultProviderId), identifier])
   .transform((value) => value as ProviderId);
 export const providerKinds = ['deepseek-harness', 'acp'] as const;
+export const permissionModeSchema = z.enum(['read-only', 'workspace-write']);
 
 export type ProviderKind = (typeof providerKinds)[number];
+export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
 const credentialFlag =
   /(?:^|[\s"'])--(?:api[_-]?key|(?:api|access|auth|bearer|refresh|id)[_-]?token|token|client[_-]?secret|secret(?:[_-](?:access[_-])?key)?|password|private[_-]?key)(?:=|\s|$)/iu;
@@ -48,6 +50,7 @@ export const providerSchema = z.strictObject({
     controlTimeoutMs: timeout,
     promptTimeoutMs: timeout,
     args: z.array(launchText).optional(),
+    permissionMode: permissionModeSchema.optional(),
   }),
 });
 
@@ -61,17 +64,28 @@ function validLauncher(value: ProviderFields) {
   return kind === 'deepseek-harness' ? !settings.args?.length : settings.entryPath !== null;
 }
 
+function validPermission(value: ProviderFields) {
+  return value.kind === 'deepseek-harness' || value.settings.permissionMode !== 'workspace-write';
+}
+
 const launcherRule = {
   message: 'Invalid launcher settings for provider kind.',
   path: ['settings'],
 };
-export const providerDraftSchema = providerDraft.refine(validLauncher, launcherRule);
+const permissionRule = {
+  message: 'Workspace write access is only supported by DeepSeek Harness.',
+  path: ['settings', 'permissionMode'],
+};
+export const providerDraftSchema = providerDraft
+  .refine(validLauncher, launcherRule)
+  .refine(validPermission, permissionRule);
 export const providerRecordSchema = providerDraft
   .extend({
     id: providerIdentifier,
     ...metadata,
   })
-  .refine(validLauncher, launcherRule);
+  .refine(validLauncher, launcherRule)
+  .refine(validPermission, permissionRule);
 
 export const avatars = ['whale', 'chick', 'owl', 'fox', 'frog', 'rabbit', 'panda', 'bear'] as const;
 export const memberSchema = z.strictObject({
@@ -83,6 +97,7 @@ export const memberSchema = z.strictObject({
   providerId,
   modelId: required,
   reasoningEffort: text.nullable().default(null),
+  permissionMode: permissionModeSchema.optional(),
   instructions: required,
 });
 

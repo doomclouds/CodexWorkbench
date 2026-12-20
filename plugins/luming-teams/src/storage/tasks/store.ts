@@ -1,7 +1,8 @@
 import { resolve } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import { taskGroupSchema, type GroupItem, type TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskRecord } from '../../contracts/task.ts';
-import type { TaskStore } from '../../core/ports/tasks.ts';
+import type { CreatedTask, TaskGroupFilter, TaskStore } from '../../core/ports/tasks.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
 import { taskEvent, taskRecord, taskRecordQuery, taskSummary } from './records.ts';
 import { applyChange, insertTask } from './writes.ts';
@@ -19,6 +20,21 @@ function getTaskRow(database: DatabaseSync, projectId: string, id: string) {
   }
 
   return row;
+}
+
+function checkWritePermission(database: DatabaseSync, memberId: string) {
+  const allowed = database
+    .prepare(`
+    SELECT 1 FROM members m JOIN providers p ON m.provider_id=p.id
+    WHERE m.id=? AND m.enabled=1 AND p.enabled=1
+      AND p.kind='deepseek-harness' AND m.permission_mode='workspace-write'
+      AND json_extract(p.settings_json,'$.permissionMode')='workspace-write'
+  `)
+    .get(memberId);
+
+  if (!allowed) {
+    throw new Error('Workspace write access denied.');
+  }
 }
 
 function memberIdentity(database: DatabaseSync, id: string, requireEnabled: boolean) {
@@ -74,6 +90,9 @@ function createTask(
   }
 
   const identity = memberIdentity(database, initial.request.memberId, requireEnabled);
+  if (initial.request.scope.access === 'workspace-write') {
+    checkWritePermission(database, initial.request.memberId);
+  }
   const parentId = initial.request.previousTaskId;
   const parent = parentId === null ? undefined : findTaskRow(database, projectId, parentId);
   beforeInsert(parent && taskRecord(parent));
@@ -88,6 +107,125 @@ function createTask(
 
 const summaryColumns =
   'id, member_id, title, status, phase, revision, progress_message, created_at, updated_at';
+
+function saveGroup(
+  database: DatabaseSync,
+  projectId: string,
+  title: string,
+  records: readonly CreatedTask[],
+): void {
+  const first = records.find(({ created }) => created);
+  if (first === undefined) {
+    return;
+  }
+
+  const setGroup = database.prepare(`
+    UPDATE tasks SET group_id = ?, group_title = ?, group_order = ?
+    WHERE project_id = ? AND id = ? AND group_id IS NULL
+  `);
+
+  for (const [order, { task, created }] of records.entries()) {
+    if (created) {
+      setGroup.run(first.task.id, title, order, projectId, task.id);
+    }
+  }
+}
+
+type Row = Record<string, SQLOutputValue>;
+
+function groupItem(row: Row): GroupItem {
+  return taskGroupSchema.shape.tasks.element.parse({
+    id: row.id,
+    title: row.title,
+    memberId: row.member_id,
+    memberName: row.member_name,
+    avatar: row.member_avatar,
+    status: row.status,
+    revision: row.revision,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+    submittedAt: row.submitted_at,
+    finishedAt: row.finished_at,
+  });
+}
+
+const groupHeaderSchema = taskGroupSchema.omit({ tasks: true });
+
+function readGroups(
+  database: DatabaseSync,
+  projectId: string,
+  filter: TaskGroupFilter,
+): TaskGroup[] {
+  const page = database
+    .prepare(`
+      SELECT root.id, COALESCE(root.group_title, root.title) AS title, root.created_at
+      FROM tasks root
+      WHERE root.project_id = :projectId
+        AND (root.group_id IS NULL OR root.group_id = root.id)
+        AND (:time IS NULL OR (root.created_at, root.id) < (:time, :afterId))
+        AND (:status IS NULL OR root.id IN (
+          SELECT COALESCE(child.group_id, child.id) FROM tasks child
+          WHERE child.project_id = :projectId AND child.status = :status
+        ))
+        AND (:query IS NULL OR instr(lower(COALESCE(root.group_title, root.title)), lower(:query)) > 0 OR root.id IN (
+          SELECT COALESCE(child.group_id, child.id) FROM tasks child JOIN members m ON m.id = child.member_id
+          WHERE child.project_id = :projectId
+            AND (
+              instr(lower(child.title), lower(:query)) > 0 OR
+              instr(lower(COALESCE(json_extract(child.execution_snapshot_json, '$.memberName'), m.name)), lower(:query)) > 0
+            )
+        ))
+      ORDER BY root.created_at DESC, root.id DESC LIMIT :limit
+    `)
+    .all({
+      projectId,
+      status: filter.status ?? null,
+      query: filter.query?.trim() || null,
+      time: filter.after?.createdAt ?? null,
+      afterId: filter.after?.id ?? null,
+      limit: filter.limit,
+    });
+  const groups = new Map<string, TaskGroup>();
+  for (const row of page) {
+    const header = groupHeaderSchema.parse({
+      id: row.id,
+      title: row.title,
+      createdAt: row.created_at,
+    });
+    groups.set(header.id, { ...header, tasks: [] });
+  }
+  if (!groups.size) {
+    return [];
+  }
+
+  const items = database
+    .prepare(`
+    SELECT COALESCE(t.group_id, t.id) AS batch_id, t.id, t.member_id, t.title, t.status, t.revision,
+      t.created_at, t.started_at, t.submitted_at, t.finished_at,
+      COALESCE(json_extract(t.execution_snapshot_json, '$.memberName'), m.name) AS member_name,
+      COALESCE(json_extract(t.execution_snapshot_json, '$.memberAvatar'), m.avatar) AS member_avatar
+    FROM tasks t JOIN members m ON m.id = t.member_id
+    WHERE t.project_id = :projectId AND COALESCE(t.group_id, t.id) IN (SELECT value FROM json_each(:ids))
+    ORDER BY batch_id, t.group_order, t.created_at, t.id
+  `)
+    .all({ projectId, ids: JSON.stringify([...groups.keys()]) });
+
+  for (const row of items) {
+    const { batch_id: id } = row;
+    if (typeof id !== 'string') {
+      throw new Error('Invalid stored task group.');
+    }
+
+    const group = groups.get(id);
+    if (group === undefined) {
+      throw new Error('Unknown stored task group.');
+    }
+
+    group.tasks.push(groupItem(row));
+  }
+
+  return [...groups.values()];
+}
 
 export function createTaskStore(directory: string, projectId: string): TaskStore {
   const root = resolve(directory);
@@ -108,9 +246,9 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
         createTask(database, projectId, initial, beforeInsert, requireEnabled),
       );
     },
-    createGroup(initial, beforeInsert, requireEnabled) {
-      return write((database) =>
-        initial.map((task) =>
+    createGroup(initial, beforeInsert, requireEnabled, title) {
+      return write((database) => {
+        const records = initial.map((task) =>
           createTask(
             database,
             projectId,
@@ -118,8 +256,14 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
             (parent) => beforeInsert(task, parent),
             requireEnabled,
           ),
-        ),
-      );
+        );
+
+        if (title !== undefined) {
+          saveGroup(database, projectId, title, records);
+        }
+
+        return records;
+      });
     },
     change(id, decide) {
       return write((database) => {
@@ -131,6 +275,10 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
           return taskRecord(row);
         }
 
+        const sending = task.dispatchStartedAt === null && change.state.dispatchStartedAt !== null;
+        if (sending && task.request.scope.access === 'workspace-write') {
+          checkWritePermission(database, task.request.memberId);
+        }
         const updated = applyChange(database, target, change);
         if (change.delivery || change.review) {
           return taskRecord(getTaskRow(database, projectId, id));
@@ -178,6 +326,9 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
           })
           .map(taskSummary),
       );
+    },
+    groups(filter) {
+      return read((database) => readGroups(database, projectId, filter));
     },
     events(id, afterSequence) {
       return read((database) => {

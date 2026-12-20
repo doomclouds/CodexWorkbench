@@ -24,8 +24,8 @@ test('only select options are projected, preserving provider values and excludin
         id: 'model',
         currentValue: 'a/x',
         choices: [
-          { name: 'X', value: 'a/x' },
-          { name: 'X', value: 'b/x' },
+          { name: 'X', value: 'a/x', group: 'a' },
+          { name: 'X', value: 'b/x', group: 'b' },
         ],
       },
     ],

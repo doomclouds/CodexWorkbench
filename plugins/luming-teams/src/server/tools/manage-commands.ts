@@ -22,35 +22,27 @@ export interface Administration {
     update(id: string, revision: number, changes: Partial<ProviderInput>): ProviderConfiguration;
     remove(id: string, revision: number): void;
     references(id: string): ProviderReferences;
+    maintain(id: string, expectedRevision: number): Promise<void>;
     testConnection(
       id: string,
+      expectedRevision: number,
     ): Promise<{ protocolVersion: number; canResume: boolean; canClose: boolean }>;
-    discoverOptions(id: string, modelId?: string): Promise<readonly ProviderOption[]>;
+    discoverOptions(
+      id: string,
+      modelId: string | undefined,
+      expectedRevision: number,
+    ): Promise<readonly ProviderOption[]>;
   };
-  projectNames(ids: Set<string>, currentId?: string): ReadonlyMap<string, string>;
+  projectName(id: string): string;
 }
 
 function catalog(admin: Administration, project?: Project): Catalog {
   const { members, providers } = admin.members.catalog({ projectId: project?.id });
-  const ids = new Set<string>(
-    members.flatMap((member) => member.bindings.map(({ key }) => key.projectId)),
-  );
-
-  if (project) {
-    ids.add(project.id);
-  }
-  const names = admin.projectNames(ids, project?.id);
 
   return {
-    projectName: project ? names.get(project.id)! : null,
+    projectName: project ? admin.projectName(project.id) : null,
     providers,
-    members: members.map(({ bindings, ...member }) => ({
-      ...member,
-      projects: bindings.map(({ key }) => ({
-        name: names.get(key.projectId)!,
-        current: key.projectId === project?.id,
-      })),
-    })),
+    members,
   };
 }
 
@@ -117,13 +109,19 @@ export function executeAdmin(admin: Administration, command: ParsedCommand, proj
     case 'deleteProvider':
       provider.remove(command.providerId, command.expectedRevision);
       return null;
+    case 'maintainProvider':
+      return provider.maintain(command.providerId, command.expectedRevision).then(() => null);
     case 'testConnection':
-      return provider.testConnection(command.providerId);
+      return provider.testConnection(command.providerId, command.expectedRevision);
     case 'discoverOptions':
-      return provider.discoverOptions(command.providerId, command.modelId);
-    case 'history': {
-      const { memberId, after, limit, status } = command;
-      const rows = scopedTasks(project).list({ memberId, after, limit: limit + 1, status });
+      return provider.discoverOptions(
+        command.providerId,
+        command.modelId,
+        command.expectedRevision,
+      );
+    case 'groups': {
+      const { limit, query, status, after } = command;
+      const rows = scopedTasks(project).groups({ limit: limit + 1, query, status, after });
       return { items: rows.slice(0, limit), hasMore: rows.length > limit };
     }
     case 'detail':

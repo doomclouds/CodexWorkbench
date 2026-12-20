@@ -115,19 +115,20 @@ test('提供方重开后重新检测，旧请求迟到不能覆盖最新失败',
 
     checks += 1;
     if (checks === 1) {
+      const issued = await call(name, args, metadata);
       await first.promise;
-      return call(name, args, metadata);
+      return issued;
     }
     return { isError: true, content: [{ type: 'text', text: '最新检测失败' }] };
   };
 
   const providers = frame.getByRole('tab', { name: '提供方' });
   await providers.click();
-  await button(frame, '测试连接').click();
+  await button(frame, '重新检测').click();
   await expect.poll(() => checks).toBe(1);
   await frame.getByRole('tab', { name: '成员' }).click();
   await providers.click();
-  await button(frame, '测试连接').click();
+  await button(frame, '重新检测').click();
   const failure = frame.getByText('最新检测失败', { exact: true });
   await expect(failure).toBeVisible();
   await capture(host, info, '重新检测返回失败');
@@ -136,7 +137,7 @@ test('提供方重开后重新检测，旧请求迟到不能覆盖最新失败',
   await expect(frame.locator('html')).toHaveAttribute('data-first-check', 'received');
   await capture(host, info, '首次握手成功迟到后保留失败结果');
   await expect(failure).toBeVisible();
-  await expect(frame.getByRole('main').getByText('已连接', { exact: true })).toHaveCount(0);
+  await expect(frame.getByRole('main').getByText('最近可用', { exact: true })).toHaveCount(0);
 });
 
 function observeConnectionResult(root) {
@@ -239,8 +240,12 @@ test('模型按需读取后目录、搜索与成员详情名称一致，任务�
   await expect.poll(() => admin.configuration.members.get(first.id).modelId).toBe('model-small');
   await expect(modelCaption(frame, first.name)).toHaveText('Small');
 
-  await frame.getByText('项目甲', { exact: true }).click();
-  await frame.getByText(input.title, { exact: true }).click();
+  await frame.getByRole('tab', { name: '任务', exact: true }).click();
+  await directoryTarget(frame, input.title).click();
+  await expect(frame.getByRole('heading', { name: '成员任务', exact: true })).toBeVisible();
+  await frame.locator('.admin-batch-task-row').click();
+  await expect(frame.getByRole('article')).toBeVisible();
+  await frame.getByRole('tab', { name: '任务要求', exact: true }).click();
   await expect(
     frame.locator('.admin-detail-metadata').getByText('Large', { exact: true }),
   ).toBeVisible();
@@ -412,11 +417,11 @@ test('成员详情可定位具体提供方，诊断状态按已保存配置更�
   await button(frame, '查看提供方').click();
   await expect(field(frame, '名称')).toHaveValue(provider.name);
   expect(diagnostics(host)).toHaveLength(0);
-  await button(frame, '测试连接').click();
-  await expect(frame.getByRole('status').getByText('已连接', { exact: true })).toBeVisible();
+  await button(frame, '重新检测').click();
+  await expect(frame.getByRole('status').getByText('最近可用', { exact: true })).toBeVisible();
   await frame.getByRole('tab', { name: '成员' }).click();
   await openMember(frame, member.name);
-  await expect(pane.getByText('已连接', { exact: true })).toBeVisible();
+  await expect(pane.getByText('最近可用', { exact: true })).toBeVisible();
   await capture(host, info, '成员详情显示已连接');
   await button(frame, '查看提供方').click();
   await field(frame, '启动程序').fill(join(admin.directory, 'missing-provider.exe'));
@@ -426,9 +431,9 @@ test('成员详情可定位具体提供方，诊断状态按已保存配置更�
     .toContain('missing-provider.exe');
   await frame.getByRole('tab', { name: '成员' }).click();
   await openMember(frame, member.name);
-  await expect(pane.getByText('尚未检测', { exact: true })).toBeVisible();
+  await expect(pane.getByText('连接失败', { exact: true })).toBeVisible();
   await button(frame, '查看提供方').click();
-  await button(frame, '测试连接').click();
+  await button(frame, '重新检测').click();
   await expect(frame.getByRole('status').getByText('连接失败', { exact: true })).toBeVisible();
   await frame.getByRole('tab', { name: '成员' }).click();
   await openMember(frame, member.name);

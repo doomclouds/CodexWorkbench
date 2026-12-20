@@ -24,7 +24,7 @@ try {
   const fixture = join(root, 'agent.mjs');
   cpSync(join(import.meta.dirname, 'tests/fixtures/acp-agent.mjs'), fixture);
   const { members, provider } = createTeamConfiguration(
-    join(root, '.codexworkbench', manifest.name),
+    join(root, '.codexworkbench', manifest.name, 'data'),
   );
   const initial = provider.get(defaultProviderId);
   provider.update(initial.id, initial.revision, {

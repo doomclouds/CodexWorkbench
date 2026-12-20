@@ -117,7 +117,7 @@ test('collects members, providers, and their references from one consistent cata
   const member = writer.members.create(memberInput());
   const first = reader.members.catalog();
   assert.deepEqual(first, {
-    members: [{ ...member, references: { bindings: 0, tasks: 0 }, bindings: [] }],
+    members: [{ ...member, references: { bindings: 0, tasks: 0 } }],
     providers: [{ ...initial, references: { members: 1, bindings: 0, tasks: 0 } }],
   });
   const sessions = createSessionStore(directory);
@@ -125,11 +125,16 @@ test('collects members, providers, and their references from one consistent cata
     key: { projectId: 'project', memberId: member.id },
     providerId: initial.id,
     sessionId: 'session',
+    permissionMode: 'read-only',
   };
   const committed = interleaveWrite(t, () => {
     writer.provider.update(providerId, initial.revision, { enabled: false });
     writer.members.create(memberInput('New role'));
-    sessions.insert(binding, { kind: initial.kind, entryPath: initial.settings.entryPath });
+    sessions.insert(binding, {
+      kind: initial.kind,
+      entryPath: initial.settings.entryPath,
+      permissionMode: 'read-only',
+    });
   });
   assert.deepEqual(reader.members.catalog(), first);
   committed();
@@ -140,7 +145,7 @@ test('collects members, providers, and their references from one consistent cata
     bindings: 1,
     tasks: 0,
   });
-  assert.deepEqual(next.members.find(({ id }) => id === member.id).bindings, [binding]);
+  assert.deepEqual(reader.members.bindings(member.id), [binding]);
   assert.equal(next.providers[0].enabled, false);
   assert.deepEqual(next.providers[0].references, { members: 2, bindings: 1, tasks: 0 });
 });
@@ -151,24 +156,28 @@ test('model name caching merges discoveries and rejects late results from an old
   const second = writer.members.create(memberInput('Second', { modelId: 'second' }));
   const other = createConfigurationStore(directory);
   const configuration = createConfigurationStore(directory);
-  const options = (value, name) => [
-    { id: 'model', currentValue: value, choices: [{ value, name }] },
-  ];
-  configuration.rememberModelNames(initial, options('first', 'First name'));
-  other.rememberModelNames(initial, options('second', 'Second name'));
+  let at = 0;
+  const options = (value, name) => ({
+    at: ++at,
+    status: 'ready',
+    discovery: true,
+    options: [{ id: 'model', currentValue: value, choices: [{ value, name }] }],
+  });
+  configuration.recordProbe(initial, options('first', 'First name'));
+  other.recordProbe(initial, options('second', 'Second name'));
   assert.equal(reader.members.catalog().members[0].modelName, undefined);
   const named = reader.members.catalog({}).members;
   assert.equal(named.find(({ id }) => id === first.id).modelName, 'First name');
   assert.equal(named.find(({ id }) => id === second.id).modelName, 'Second name');
 
   const updated = writer.provider.update(providerId, initial.revision, { name: 'New version' });
-  configuration.rememberModelNames(initial, options('first', 'Late old name'));
+  configuration.recordProbe(initial, options('first', 'Late old name'));
   assert.equal(
     reader.members.catalog({}).members.find(({ id }) => id === first.id).modelName,
     undefined,
   );
-  configuration.rememberModelNames(updated, options('first', 'New name'));
-  other.rememberModelNames(initial, options('first', 'Late old name'));
+  configuration.recordProbe(updated, options('first', 'New name'));
+  other.recordProbe(initial, options('first', 'Late old name'));
   const refreshed = reader.members.catalog({}).members;
   assert.equal(refreshed.find(({ id }) => id === first.id).modelName, 'New name');
   assert.equal(refreshed.find(({ id }) => id === second.id).modelName, undefined);
@@ -203,7 +212,7 @@ test('provider service validates launch configuration and retains distinct DSH i
   );
 });
 
-test('reads the complete directory in three data queries, including queued-task references', (t) => {
+test('reads the complete directory in two data queries, including queued-task references', (t) => {
   const { directory, reader, writer, initial } = setup(t);
   const second = writer.provider.create({
     kind: 'deepseek-harness',
@@ -226,8 +235,9 @@ test('reads the complete directory in three data queries, including queued-task 
         key: { projectId: 'project', memberId: member.id },
         providerId: member.providerId,
         sessionId: 'session-' + member.id,
+        permissionMode: 'read-only',
       },
-      { kind: initial.kind, entryPath: initial.settings.entryPath },
+      { kind: initial.kind, entryPath: initial.settings.entryPath, permissionMode: 'read-only' },
     );
   }
   const queued = initialTask(
@@ -250,7 +260,6 @@ test('reads the complete directory in three data queries, including queued-task 
     members: config.listMembers().map((member) => ({
       ...member,
       references: config.memberReferences(member.id),
-      bindings: config.bindings(member.id),
     })),
     providers: config.listProviders().map((provider) => ({
       ...provider,
@@ -270,5 +279,5 @@ test('reads the complete directory in three data queries, including queued-task 
     bindings: 1,
     tasks: 1,
   });
-  assert.equal(reads.length, 3);
+  assert.equal(reads.length, 2);
 });

@@ -28,8 +28,9 @@ const storedBinding = {
   key: { projectId: 'project', memberId: 'member' },
   providerId,
   sessionId: 'session',
+  permissionMode: 'read-only',
 };
-const dshEndpoint = { kind: 'deepseek-harness', entryPath: null };
+const dshEndpoint = { kind: 'deepseek-harness', entryPath: null, permissionMode: 'read-only' };
 
 function setup(context) {
   const directory = mkdtempSync(join(tmpdir(), 'luming-teams-config-'));
@@ -142,7 +143,12 @@ test('provider references prevent deletion and guard the launcher once task hist
       providerId: acp.id,
       key: { ...storedBinding.key, memberId: member.id },
     },
-    { kind: edited.kind, entryPath: edited.settings.entryPath, args: edited.settings.args },
+    {
+      kind: edited.kind,
+      entryPath: edited.settings.entryPath,
+      args: edited.settings.args,
+      permissionMode: 'read-only',
+    },
   );
   assert.deepEqual(store.providerReferences(acp.id), { members: 1, bindings: 1, tasks: 1 });
   assert.throws(
@@ -177,7 +183,7 @@ test('initializes only the built-in provider, and retains edits across instances
   assert.deepEqual(store.listMembers(), []);
   {
     using database = new DatabaseSync(databasePath);
-    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 4);
   }
   const changed = store.updateProvider(provider.id, provider.revision, () => ({
     ...providerInput(provider),
@@ -195,46 +201,6 @@ test('initializes only the built-in provider, and retains edits across instances
   );
   assert.deepEqual(store.getProvider(providerId), changed);
 });
-
-test('version 3 migration updates only the untouched preset and permits saving 180s again', (t) => {
-  const { directory, store, databasePath } = setup(t);
-  const original = store.getProvider(providerId);
-  const input = acpInput(directory);
-  const custom = store.createProvider({
-    ...input,
-    settings: { ...input.settings, promptTimeoutMs: 180000 },
-  });
-  {
-    using database = new DatabaseSync(databasePath);
-    database
-      .prepare(
-        `UPDATE providers SET settings_json = json_set(settings_json, '$.promptTimeoutMs', 180000) WHERE id = ?`,
-      )
-      .run(providerId);
-  }
-  const migrated = createConfigurationStore(directory).getProvider(providerId);
-  assert.equal(migrated.settings.promptTimeoutMs, 900000);
-  assert.equal(migrated.settings.controlTimeoutMs, original.settings.controlTimeoutMs);
-  assert.equal(migrated.revision, original.revision + 1);
-  assert.deepEqual(store.getProvider(custom.id), custom);
-  const edited = store.updateProvider(migrated.id, migrated.revision, (provider) => ({
-    ...providerInput(provider),
-    settings: { ...provider.settings, promptTimeoutMs: 180000 },
-  }));
-  assert.deepEqual(store.getProvider(providerId), edited);
-});
-
-for (const promptTimeoutMs of [180000, 60000]) {
-  test('version 3 migration retains an edited preset with timeout ' + promptTimeoutMs, (t) => {
-    const { directory, store } = setup(t);
-    const original = store.getProvider(providerId);
-    const edited = store.updateProvider(providerId, original.revision, (provider) => ({
-      ...providerInput(provider),
-      settings: { ...provider.settings, promptTimeoutMs },
-    }));
-    assert.deepEqual(createConfigurationStore(directory).getProvider(providerId), edited);
-  });
-}
 
 test(
   'serializes concurrent initialization and only commits one revision across processes',
@@ -309,6 +275,85 @@ test('stores exact member configuration, protects unique names and preserves sta
   assert.equal(earlier.reasoningEffort, null);
   store.deleteMember(earlier.id, earlier.revision);
   assert.deepEqual(store.listMembers(), [renamed]);
+});
+
+test('enforces provider write permission while preserving previously configured members on downgrade', (t) => {
+  const { directory, store } = setup(t);
+  const initial = store.getProvider(providerId);
+  const draft = acpInput(directory);
+  const acp = store.createProvider(draft);
+  const writeInput = { ...memberInput, permissionMode: 'workspace-write' };
+
+  assert.throws(() => store.createMember(writeInput), /does not allow workspace write access/);
+  assert.throws(
+    () =>
+      store.createProvider({
+        ...draft,
+        name: 'Writable ACP',
+        settings: { ...draft.settings, permissionMode: 'workspace-write' },
+      }),
+    /only supported by DeepSeek Harness/,
+  );
+  assert.throws(
+    () =>
+      store.updateProvider(acp.id, acp.revision, (current) => ({
+        ...providerInput(current),
+        settings: { ...current.settings, permissionMode: 'workspace-write' },
+      })),
+    /only supported by DeepSeek Harness/,
+  );
+
+  const readonly = store.createMember(memberInput);
+  assert.equal(readonly.permissionMode, undefined);
+  assert.throws(
+    () => store.updateMember(readonly.id, readonly.revision, () => writeInput),
+    /does not allow workspace write access/,
+  );
+  const enabled = store.updateProvider(initial.id, initial.revision, (current) => ({
+    ...providerInput(current),
+    settings: { ...current.settings, permissionMode: 'workspace-write' },
+  }));
+  const writer = store.updateMember(readonly.id, readonly.revision, () => writeInput);
+  assert.equal(writer.permissionMode, 'workspace-write');
+  assert.equal(
+    createConfigurationStore(directory).getMember(writer.id).permissionMode,
+    'workspace-write',
+  );
+  assert.equal(
+    store.createMember({ ...writeInput, name: 'Another writer' }).permissionMode,
+    'workspace-write',
+  );
+  assert.throws(
+    () =>
+      store.updateMember(writer.id, writer.revision, () => ({ ...writeInput, providerId: acp.id })),
+    /does not allow workspace write access/,
+  );
+
+  store.updateProvider(enabled.id, enabled.revision, (current) => ({
+    ...providerInput(current),
+    settings: { ...current.settings, permissionMode: 'read-only' },
+  }));
+  assert.equal(store.getMember(writer.id).permissionMode, 'workspace-write');
+  assert.throws(
+    () => store.createMember({ ...writeInput, name: 'Denied writer' }),
+    /does not allow workspace write access/,
+  );
+  const renamed = store.updateMember(writer.id, writer.revision, () => ({
+    ...writeInput,
+    name: 'Renamed writer',
+  }));
+  assert.equal(renamed.permissionMode, 'workspace-write');
+  const demoted = store.updateMember(renamed.id, renamed.revision, () => ({
+    ...memberInput,
+    permissionMode: 'read-only',
+  }));
+  assert.equal(demoted.permissionMode, undefined);
+  const moved = store.updateMember(demoted.id, demoted.revision, () => ({
+    ...memberInput,
+    providerId: acp.id,
+  }));
+  assert.equal(moved.providerId, acp.id);
+  assert.equal(moved.permissionMode, undefined);
 });
 
 test('moves adjacent members with equal or sparse ordering and protects all affected revisions', (t) => {
@@ -392,7 +437,7 @@ test('refuses an unrelated database without writing to it', (context) => {
   assert.deepEqual(readFileSync(databasePath), original);
 });
 
-for (const version of [0, 1, 2, 99]) {
+for (const version of [0, 1, 2, 3, 99]) {
   test(
     'refuses an unsupported database version ' + version + ' without rewriting it',
     (context) => {
@@ -456,7 +501,7 @@ for (const [damage, mutate] of [
       {
         using database = new DatabaseSync(databasePath);
         mutate(database);
-        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 3);
+        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 4);
       }
       const original = readFileSync(databasePath);
       const sessions = createSessionStore(directory);

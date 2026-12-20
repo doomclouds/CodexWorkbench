@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { providerStateSchema } from './provider-state.ts';
 import { timelineEventSchema } from './card.ts';
 import {
   memberRecordSchema,
@@ -17,9 +18,9 @@ const references = z.strictObject({ bindings: count, tasks: count });
 const managedMember = memberRecordSchema.extend({
   modelName: id.optional(),
   references,
-  projects: z.array(z.strictObject({ name: id, current: z.boolean() })),
 });
 const managedProvider = providerRecordSchema.safeExtend({
+  service: providerStateSchema.optional(),
   references: references.extend({ members: count }),
 });
 export const catalogSchema = z.strictObject({
@@ -41,7 +42,9 @@ export const optionsSchema = z.array(
   z.strictObject({
     id,
     currentValue: z.string(),
-    choices: z.array(z.strictObject({ value: z.string(), name: z.string() })),
+    choices: z.array(
+      z.strictObject({ value: z.string(), name: z.string(), group: z.string().optional() }),
+    ),
   }),
 );
 
@@ -53,10 +56,6 @@ const summary = z.strictObject({
   progressMessage: z.string(),
   createdAt: count,
   updatedAt: count,
-});
-export const historySchema = z.strictObject({
-  items: z.array(summary.extend({ memberId: id, title: id })),
-  hasMore: z.boolean(),
 });
 export const historyDetailSchema = summary.extend({
   request: taskRequestSchema,
@@ -104,14 +103,24 @@ const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('createProvider'), input: providerDraftSchema }),
   providerUpdate.extend({ action: z.literal('updateProvider') }),
   providerTarget.extend({ action: z.literal('deleteProvider') }),
-  z.strictObject({ action: z.literal('testConnection'), providerId: id }),
-  z.strictObject({ action: z.literal('discoverOptions'), providerId: id, modelId: id.optional() }),
+  providerTarget.extend({ action: z.literal('maintainProvider') }),
   z.strictObject({
-    action: z.literal('history'),
-    memberId: z.uuid(),
+    action: z.literal('testConnection'),
+    providerId: id,
+    expectedRevision: revision,
+  }),
+  z.strictObject({
+    action: z.literal('discoverOptions'),
+    providerId: id,
+    expectedRevision: revision,
+    modelId: id.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('groups'),
+    limit: revision.max(50),
+    query: z.string().optional(),
     status: z.enum(statuses).optional(),
-    limit: revision.max(99),
-    after: z.strictObject({ createdAt: count, id: z.uuid() }).optional(),
+    after: z.strictObject({ createdAt: count, id }).optional(),
   }),
   z.strictObject({ action: z.literal('detail'), taskId: z.uuid() }),
 ]);

@@ -13,6 +13,7 @@ export function registerAdministration(
   admin: Administration,
 ) {
   const tokens = new Map<string, string>();
+  const active = new Set<Promise<unknown>>();
 
   function scope(meta: Metadata) {
     const threadId = requireThread(meta);
@@ -58,10 +59,18 @@ export function registerAdministration(
           throw new TeamError('管理授权无效，请从当前对话重新打开鹿鸣团队。');
         }
 
-        const value = await executeAdmin(admin, command, project);
-
-        return { content: [], structuredContent: { value } };
+        const pending = Promise.resolve(executeAdmin(admin, command, project));
+        active.add(pending);
+        try {
+          const value = await pending;
+          return { content: [], structuredContent: { value } };
+        } finally {
+          active.delete(pending);
+        }
       }, command.action),
   );
   registerModelManagement(server, admin);
+  return async () => {
+    await Promise.allSettled(active);
+  };
 }

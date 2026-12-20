@@ -232,21 +232,21 @@ test('任务历史及打开的详情自动跟进派发、交付、验收，终�
   rmSync(gate + '.prompt');
   const host = await admin.open(page);
   const { frame } = host;
-  await directoryItem(frame, member.name).click();
-  await frame.getByText('项目甲', { exact: true }).click();
+  await frame.getByRole('tab', { name: '任务', exact: true }).click();
   const filter = frame.getByRole('combobox', { name: '任务状态', exact: true });
   await filter.selectOption('running');
-  await expect(frame.getByText('暂无任务记录', { exact: true })).toBeVisible();
+  await expect(frame.locator('.admin-directory-target:visible')).toHaveCount(0);
   const { connection, metadata } = await admin.model();
   const started = await connection.invoke(
     'team_start',
     request(member.id, 'auto-history', { title: '持续同步任务' }),
     metadata,
   );
-  const row = frame.getByRole('button', { name: /持续同步任务/u });
+  const row = directoryItem(frame, '持续同步任务');
   try {
-    await expect(row).toContainText('执行中');
+    await expect(row).toBeVisible();
     await row.click();
+    await frame.locator('.admin-batch-task-row').filter({ hasText: '持续同步任务' }).click();
     const detail = frame.getByRole('article');
     await expect(detail.locator('header')).toContainText('执行中');
     await capture(host, info, '派发后自动显示任务与执行详情');
@@ -260,6 +260,7 @@ test('任务历史及打开的详情自动跟进派发、交付、验收，终�
     );
     expect(submitted.status).toBe('submitted');
     await expect(detail.locator('header')).toContainText('待验收');
+    await detail.getByRole('tab', { name: '成员交付', exact: true }).click();
     await expect(detail).not.toContainText('暂无交付');
     await capture(host, info, '交付后已打开的详情自动更新');
 
@@ -273,18 +274,22 @@ test('任务历史及打开的详情自动跟进派发、交付、验收，终�
       metadata,
     );
     await expect(detail.locator('header')).toContainText('验收通过');
+    await detail.getByRole('tab', { name: '验收记录', exact: true }).click();
     await expect(detail).toContainText('已复核');
     await capture(host, info, '验收后已打开的详情自动更新');
     const terminalReads = calls(host, 'detail');
-    const historyReads = calls(host, 'history');
-    await expect.poll(() => calls(host, 'history')).toBeGreaterThan(historyReads);
+    const historyReads = calls(host, 'groups');
+    await expect.poll(() => calls(host, 'groups')).toBeGreaterThan(historyReads);
     expect(calls(host, 'detail')).toBe(terminalReads);
 
-    await button(frame, '任务历史').click();
+    await button(frame, '持续同步任务').click();
     await expect(filter).toHaveValue('running');
-    await expect(frame.getByText('暂无任务记录', { exact: true })).toBeVisible();
+    await expect(frame.locator('.admin-directory-target:visible')).toHaveCount(0);
     await filter.selectOption('');
-    await expect(row).toContainText('验收通过');
+    await row.click();
+    await expect(
+      frame.locator('.admin-batch-task-row').filter({ hasText: '持续同步任务' }),
+    ).toContainText('验收通过');
   } finally {
     writeFileSync(gate + '.prompt', '');
   }

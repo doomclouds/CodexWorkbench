@@ -111,6 +111,32 @@ test('group request replay, mixed outcomes, redaction, incremental updates and i
   );
   await connection.invoke('team_review', reviews[1], meta);
   const panel = await connection.invoke('team_manage', {}, meta);
+  const groups = (
+    await connection.invoke(
+      'team_admin',
+      {
+        adminToken: panel._meta.adminToken,
+        command: { action: 'groups', limit: 10, status: 'cancelled' },
+      },
+      meta,
+    )
+  ).structuredContent.value;
+  assert.equal(groups.hasMore, false);
+  assert.equal(groups.items.length, 1);
+  assert.equal(groups.items[0].title, input.title);
+  assert.deepEqual(
+    groups.items[0].tasks.map(({ id, status }) => [id, status]),
+    [
+      [ids[0], 'accepted'],
+      [ids[1], 'accepted'],
+      [ids[2], 'interrupted'],
+      [ids[3], 'cancelled'],
+    ],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(groups),
+    /SECRET|fixture thought|reviewToken|sessionId|projectId/,
+  );
   const detail = (
     await connection.invoke(
       'team_admin',

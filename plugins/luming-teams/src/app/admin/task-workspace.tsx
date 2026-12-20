@@ -1,0 +1,195 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ClipboardList, Folder, Search } from 'lucide-react';
+import { statuses, type TaskStatus } from '../../contracts/task.ts';
+import type { TaskGroup } from '../../contracts/task-groups.ts';
+import { Button, Select, TextField } from '../ui/index.ts';
+import { taskStatusDisplay } from '../ui/task-display.tsx';
+import type { AdminController } from './controller.ts';
+import { TaskPanel } from './history.tsx';
+import './task-workspace.css';
+
+type State = ReturnType<AdminController['getState']>;
+interface Props {
+  state: State;
+  history: NonNullable<State['history']>;
+  controller: AdminController;
+}
+
+const filters = [
+  { id: '', label: '全部状态' },
+  ...statuses.map((id) => ({ id, label: taskStatusDisplay[id].label })),
+];
+const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+const date = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+function groupDay(group: TaskGroup, today: Date, yesterday: Date) {
+  const day = date.format(group.createdAt);
+  if (day === date.format(today)) {
+    return '今天';
+  }
+  if (day === date.format(yesterday)) {
+    return '昨天';
+  }
+
+  return day;
+}
+
+function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'controller'>) {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const tomorrow = new Date(today);
+    tomorrow.setHours(24, 0, 0, 0);
+    const timer = setTimeout(
+      () => setToday(new Date()),
+      Math.max(0, tomorrow.getTime() - Date.now()),
+    );
+
+    return () => clearTimeout(timer);
+  }, [today]);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const days = Map.groupBy(history.items, (item) => groupDay(item, today, yesterday));
+  const empty = history.query || history.filter ? '未找到匹配的任务' : '当前项目暂无任务';
+  return (
+    <div className="admin-directory-list">
+      {history.error && (
+        <div role="alert" className="admin-error">
+          <p>{history.error}</p>
+          <Button
+            variant="ghost"
+            label="重新读取"
+            onActivate={() => void controller.loadHistory(history.filter)}
+          />
+        </div>
+      )}
+      {Array.from(days, ([day, groups]) => (
+        <section key={day} className="admin-task-day">
+          <h2>{day}</h2>
+          <ul>
+            {groups.map((group) => {
+              const selected = history.selected?.id === group.id;
+              const single = group.tasks.length === 1 ? group.tasks[0] : undefined;
+              const meta = single?.memberName ?? group.tasks.length + ' 位成员';
+              return (
+                <li
+                  key={group.id}
+                  className="admin-directory-row"
+                  data-selected={selected || undefined}
+                >
+                  <button
+                    className="admin-directory-target"
+                    type="button"
+                    aria-current={selected || undefined}
+                    onClick={() => controller.selectGroup(group)}
+                  >
+                    <ClipboardList aria-hidden="true" />
+                    <span className="admin-directory-text">
+                      <strong>{group.title}</strong>
+                      <span>
+                        {time.format(group.createdAt)} · {meta}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {!history.items.length && !history.error && (
+        <p className="admin-directory-empty" role="status">
+          {history.pending ? '正在读取任务…' : empty}
+        </p>
+      )}
+      {history.hasMore && (
+        <Button
+          label="查看更多"
+          variant="ghost"
+          busy={history.pending}
+          onActivate={() => void controller.loadHistory(history.filter, true)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function TaskWorkspace({ state, history, controller }: Props) {
+  const directory = useRef<HTMLElement>(null);
+  const previous = useRef(state.showPane);
+  useLayoutEffect(() => {
+    if (previous.current && !state.showPane) {
+      directory.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus();
+    }
+    previous.current = state.showPane;
+  }, [state.showPane]);
+  const group = history.selected;
+  const choose = (id: string) => void controller.openDetail(id);
+  const project = state.catalog?.projectName;
+  return (
+    <>
+      <aside ref={directory} className="admin-directory admin-task-directory" aria-label="任务目录">
+        <header className="admin-directory-header">
+          <h1>Luming Teams</h1>
+        </header>
+        <div className="admin-task-project">
+          <Folder aria-hidden="true" />
+          <span>{project ?? '请打开本地项目'}</span>
+        </div>
+        {project && (
+          <>
+            <div className="admin-directory-search">
+              <Search aria-hidden="true" />
+              <TextField
+                label="搜索任务"
+                type="search"
+                placeholder="搜索任务或成员"
+                value={history.query}
+                onValueChange={(query) =>
+                  void controller.loadHistory(history.filter, false, false, query)
+                }
+              />
+            </div>
+            <Select
+              className="admin-status-filter"
+              label="任务状态"
+              value={history.filter ?? ''}
+              options={filters}
+              onValueChange={(id) =>
+                void controller.loadHistory((id || undefined) as TaskStatus | undefined)
+              }
+            />
+            <GroupDirectory controller={controller} history={history} />
+          </>
+        )}
+      </aside>
+      <main className="admin-pane">
+        {group ? (
+          <TaskPanel
+            key={group.id}
+            group={group}
+            detail={history.detail}
+            detailId={history.detailId}
+            error={history.detailError}
+            onSelect={choose}
+            onBack={() => controller.closeDetail()}
+            onDirectory={() => controller.showTaskDirectory()}
+            onRetry={() => {
+              if (history.detailId) {
+                choose(history.detailId);
+              }
+            }}
+          />
+        ) : (
+          <div className="admin-empty">
+            <ClipboardList aria-hidden="true" />
+            <p>{history.pending ? '正在读取任务…' : '选择任务查看交付和验收记录'}</p>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

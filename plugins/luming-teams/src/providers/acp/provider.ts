@@ -1,5 +1,8 @@
 import { sep } from 'node:path';
+import { RequestError } from '@agentclientprotocol/sdk';
 import type { ProviderConfiguration } from '../../contracts/configuration.ts';
+import type { Probe } from '../../contracts/provider-state.ts';
+import { ProviderExecutionError } from '../../contracts/provider.ts';
 import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from './client.ts';
@@ -67,11 +70,47 @@ export async function readSessionOptions(provider: SessionProvider, cwd: string,
   const session = await provider.open(cwd);
   try {
     if (modelId !== undefined) {
-      await session.setOption('model', modelId);
+      await setDiagnosticModel(session, modelId);
     }
 
     return session.options;
   } finally {
     await session.close();
   }
+}
+
+async function setDiagnosticModel(session: ProviderSession, modelId: string) {
+  try {
+    await session.setOption('model', modelId);
+  } catch (error) {
+    if (isOptionRejection(error)) {
+      throw new DiagnosticOptionRejection(error);
+    }
+
+    throw error;
+  }
+}
+
+class DiagnosticOptionRejection extends Error {
+  constructor(cause: Error) {
+    super(cause.message, { cause });
+  }
+}
+
+function isOptionRejection(error: unknown): error is Error {
+  if (error instanceof ProviderExecutionError) {
+    return error.code === 'provider_request_failed' && error.cause instanceof RequestError;
+  }
+
+  return error instanceof Error;
+}
+
+export function diagnosticStatus(error: unknown): Probe['status'] {
+  if (error instanceof DiagnosticOptionRejection) {
+    return 'ready';
+  }
+
+  return error instanceof ProviderExecutionError && error.code === 'provider_auth_required'
+    ? 'auth'
+    : 'failed';
 }

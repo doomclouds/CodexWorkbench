@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test as base } from '@playwright/test';
 import { memberInput } from '../../tests/support/member.mjs';
 import { capture, setupAdmin } from './support/admin.mjs';
@@ -189,6 +190,11 @@ test('420×345 提供方重名保存失败可见，键盘定位名称后保存�
   await locateName(host, info, '名称', '提供方-键盘定位名称');
   await field(frame, '名称').fill(correctedName);
   await expectSaved(host, errorMessage, '定位名称');
+  await expect(frame.locator('.teams-admin-fields__service')).toContainText('最近可用');
+  const afterSave = readFileSync(admin.trace, 'utf8');
+  const messages = afterSave.trim().split(/\r?\n/u).map(JSON.parse);
+  expect(messages.some((entry) => entry.method === 'session/new')).toBe(true);
+  expect(messages.some((entry) => entry.method === 'session/prompt')).toBe(false);
   await capture(host, info, '提供方-更正后成功保存');
   expect(admin.configuration.provider.get(second.id)).toMatchObject({
     name: correctedName,
@@ -206,5 +212,6 @@ test('420×345 提供方重名保存失败可见，键盘定位名称后保存�
   await field(reopened.frame, timeoutLabel).scrollIntoViewIfNeeded();
   await expect(reopened.frame.getByText(errorMessage, { exact: true })).toHaveCount(0);
   await capture(reopened, info, '提供方-重开后保留任务超时');
-  expect(admin.traceExists()).toBe(false);
+  await expect(reopened.frame.locator('.teams-admin-fields__service')).toContainText('最近可用');
+  expect(readFileSync(admin.trace, 'utf8')).toBe(afterSave);
 });

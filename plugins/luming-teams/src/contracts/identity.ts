@@ -1,3 +1,5 @@
+import type { PermissionMode } from './configuration.ts';
+
 declare const identity: unique symbol;
 
 type Id<Kind extends string> = string & { readonly [identity]: Kind };
@@ -17,6 +19,7 @@ export interface SessionBinding {
   readonly key: SessionKey;
   readonly providerId: ProviderId;
   readonly sessionId: ProviderSessionId;
+  readonly permissionMode: PermissionMode;
 }
 
 export interface TaskRef {

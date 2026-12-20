@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-teams",
-  "version": "0.1.2",
-  "description": "在 Codex 对话中管理团队成员和本机 ACP 提供方，按职位委派只读任务，跟踪进度并由主代理逐项验收。",
+  "version": "0.1.3",
+  "description": "在 Codex 对话中管理团队成员和本机 ACP 提供方，按职位与权限委派任务，跟踪进度并由主代理逐项验收。",
   "author": { "name": "doomclouds" },
   "license": "MIT",
   "homepage": "https://github.com/doomclouds/CodexWorkbench",
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "鹿鸣团队 · Luming Teams",
         "shortDescription": "在对话中选择职位、委派任务并核对交付",
-        "longDescription": "从对话的「＋」打开鹿鸣团队，添加本机 ACP 提供方和成员。输入 @team，按 Tab 选择职位并说明任务。成员在同一项目中延续长期会话，卡片展示进度，主代理逐项核对交付。需要 Node.js 24 和自行配置的可信只读适配器。委派可能产生模型费用。",
+        "longDescription": "从对话的「＋」打开鹿鸣团队，添加本机 ACP 提供方和成员。输入 @team，按 Tab 选择职位并说明任务。从任务批次查看交付和时间线，由主代理逐项验收。默认只读，DSH 可配置工作区写入。需要 Node.js 24 和可信的本机适配器。委派可能产生模型费用。",
         "developerName": "doomclouds",
         "category": "Developer Tools",
         "capabilities": ["Interactive"],

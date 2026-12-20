@@ -1,6 +1,6 @@
 interface:
   display_name: "鹿鸣团队"
-  short_description: "管理团队成员和提供方，并行委派只读任务并逐项验收"
+  short_description: "管理团队成员和提供方，按权限并行委派任务并逐项验收"
   icon_small: "./assets/icon64.png"
   icon_large: "./assets/icon.png"
   default_prompt: "请用 $luming-team 将任务委派给我选中的成员，收到结果后独立核对并告诉我结论。"

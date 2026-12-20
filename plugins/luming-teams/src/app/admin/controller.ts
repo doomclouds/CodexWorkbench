@@ -6,8 +6,10 @@ import type {
   ManagedProvider,
 } from '../../contracts/admin.ts';
 import type { MemberDraft, ProviderDraft } from '../../contracts/configuration.ts';
+import { maintenanceDue, type ProviderState } from '../../contracts/provider-state.ts';
 import type { ProviderOption } from '../../contracts/provider.ts';
-import type { TaskStatus, TaskSummary } from '../../contracts/task.ts';
+import type { TaskGroup } from '../../contracts/task-groups.ts';
+import type { TaskStatus } from '../../contracts/task.ts';
 import {
   dirty,
   editMember,
@@ -29,8 +31,9 @@ export type PanelDialog =
   | { kind: 'conflict'; compare: boolean; refreshed?: boolean };
 
 interface HistoryPage {
-  memberId: string;
-  items: readonly TaskSummary[];
+  items: readonly TaskGroup[];
+  selected?: TaskGroup;
+  query: string;
   filter?: TaskStatus;
   pending: boolean;
   error?: string;
@@ -41,11 +44,15 @@ interface HistoryPage {
 }
 
 interface Diagnostic {
-  connection: 'unknown' | 'ready' | 'failed';
+  connection: 'unknown' | 'ready' | 'failed' | 'checking' | 'auth' | 'partial' | 'disabled';
+  service?: ProviderState;
+  at?: number;
+  automatic?: boolean;
   message?: string;
 }
 
 interface OptionRead {
+  readAt?: number;
   pending?: boolean;
   options?: readonly ProviderOption[];
 }
@@ -83,9 +90,46 @@ function updateMap<T>(current: ReadonlyMap<string, T>, key: string, value: T) {
   return new Map(current).set(key, value);
 }
 
+function savedReads(service: ProviderState): ModelReads {
+  const reads = new Map<string | undefined, OptionRead>();
+  const confirmed = service.models.filter((item) => item.confirmed);
+  const choices = confirmed.map(({ id: value, name, channel }) => ({
+    value,
+    name,
+    group: channel,
+  }));
+
+  if (service.refreshedAt !== undefined || choices.length) {
+    reads.set(undefined, { options: [{ id: 'model', currentValue: '', choices }] });
+  }
+  for (const model of confirmed) {
+    if (model.efforts?.length) {
+      reads.set(model.id, {
+        options: [{ id: 'reasoning_effort', currentValue: '', choices: model.efforts }],
+      });
+    }
+  }
+  return reads;
+}
+
 function modelReads(state: PanelState, providerId: string) {
   const provider = state.catalog?.providers.find((item) => item.id === providerId);
-  return provider && state.options.get(providerKey(provider));
+  if (!provider) {
+    return undefined;
+  }
+
+  const local = state.options.get(providerKey(provider));
+  if (!provider.service) {
+    return local;
+  }
+
+  const combined = new Map(savedReads(provider.service));
+  for (const [id, read] of local ?? []) {
+    if (read.pending || (read.readAt ?? 0) >= (provider.service.refreshedAt ?? 0)) {
+      combined.set(id, read);
+    }
+  }
+  return combined;
 }
 
 export function providerOptions(state: PanelState, providerId: string, modelId?: string) {
@@ -93,6 +137,11 @@ export function providerOptions(state: PanelState, providerId: string, modelId?:
   const general = reads?.get(undefined)?.options;
   if (!modelId) {
     return general ?? [];
+  }
+
+  const catalog = reads?.get(undefined);
+  if (catalog?.options && !offersChoice(catalog, 'model', modelId)) {
+    return catalog.options.filter((item) => item.id === 'model');
   }
 
   const specific = reads?.get(modelId)?.options ?? [];
@@ -121,8 +170,28 @@ function offersChoice(read: OptionRead | undefined, optionId: string, value: str
   return option?.choices.some((choice) => choice.value === value);
 }
 
-export function providerDiagnostic(state: PanelState, provider: ManagedProvider) {
-  return state.diagnostics.get(providerKey(provider));
+export function providerDiagnostic(state: PanelState, provider: ManagedProvider): Diagnostic {
+  const { service } = provider;
+  if (provider.enabled === false) {
+    return { connection: 'disabled', service };
+  }
+
+  const local = state.diagnostics.get(providerKey(provider));
+  if (local?.connection === 'checking') {
+    return { ...local, service };
+  }
+
+  const newer = (local?.at ?? 0) > (service?.checkedAt ?? 0);
+  const status = newer ? local?.connection : service?.status;
+  const detail = local?.connection === status ? local?.message : undefined;
+  if (status === 'failed' || status === 'auth') {
+    return { connection: status, service, message: detail };
+  }
+  if (service?.models.some((item) => !item.confirmed)) {
+    return { connection: 'partial', service };
+  }
+
+  return { connection: status ?? 'unknown', message: detail, service };
 }
 
 export function selectionIssue(state: PanelState): 'pending' | 'model' | 'effort' | undefined {
@@ -175,6 +244,7 @@ export class AdminController {
   private detailSequence = 0;
   private detailPending?: number;
   private catalogError?: string;
+  private readonly maintenance = new Map<string, number>();
 
   constructor(client: AdminClient) {
     this.client = client;
@@ -234,6 +304,72 @@ export class AdminController {
       error: undefined,
       notice: undefined,
     });
+
+    if (!this.state.pending) {
+      this.maintainSelection();
+    }
+  }
+
+  private maintainSelection() {
+    const { editor, catalog } = this.state;
+    if (!editor || !catalog || dirty(editor)) {
+      return;
+    }
+
+    const provider =
+      editor.kind === 'provider'
+        ? editor.base
+        : catalog.providers.find((item) => item.id === editor.draft.providerId);
+
+    if (!provider?.enabled) {
+      return;
+    }
+
+    const due = maintenanceDue(provider.service);
+    if (!due) {
+      return;
+    }
+
+    const existingMember = editor.kind === 'member' && editor.base;
+    const staleModels = provider.service?.refreshedAt !== undefined && due === 'discover';
+    if (existingMember && !staleModels) {
+      return;
+    }
+
+    this.maintain(provider);
+  }
+
+  private maintain(provider: ManagedProvider) {
+    const key = providerKey(provider);
+    const now = Date.now();
+    if (this.state.diagnostics.get(key)?.connection === 'checking') {
+      return;
+    }
+    if (now - (this.maintenance.get(key) ?? 0) < 30000) {
+      return;
+    }
+
+    this.maintenance.set(key, now);
+    const pending: Diagnostic = { connection: 'checking', automatic: true };
+    this.update({ diagnostics: updateMap(this.state.diagnostics, key, pending) });
+    const finish = async (result?: Diagnostic) => {
+      if (this.state.diagnostics.get(key) !== pending) {
+        return;
+      }
+
+      const diagnostics = new Map(this.state.diagnostics);
+      if (result) {
+        diagnostics.set(key, result);
+      } else {
+        diagnostics.delete(key);
+      }
+      this.update({ diagnostics });
+      await this.refresh();
+    };
+    void this.client.maintainProvider(provider.id, provider.revision).then(
+      () => finish(),
+      (error: unknown) => finish({ connection: 'failed', at: now, message: message(error) }),
+    );
   }
 
   private reconcile(editor: Editor, catalog: Catalog) {
@@ -335,6 +471,12 @@ export class AdminController {
       if (Object.keys(changes).length) {
         this.update(changes);
       }
+      if (this.state.history) {
+        if (catalog.projectName) {
+          await this.refreshHistory();
+        }
+        return;
+      }
       const editor = this.state.editor;
       if (editor) {
         this.reconcile(editor, catalog);
@@ -344,8 +486,8 @@ export class AdminController {
           this.activateEditor(next, this.state.section, false);
         }
       }
-      if (this.state.history) {
-        await this.refreshHistory();
+      if (!this.state.pending) {
+        this.maintainSelection();
       }
     } catch (error) {
       if (sequence === this.catalogSequence) {
@@ -385,7 +527,6 @@ export class AdminController {
         this.update({ error: '目标配置已删除，请重新选择。' });
         return;
       }
-      this.closeHistory();
       this.update({ showPane: true, dialog: undefined });
       return;
     }
@@ -401,7 +542,7 @@ export class AdminController {
   }
 
   selectSection(section: Section) {
-    if (section === this.state.section) {
+    if (!this.state.history && section === this.state.section) {
       return;
     }
 
@@ -499,6 +640,12 @@ export class AdminController {
     const editor = this.state.editor;
     if (editor?.kind === 'member') {
       this.update({ editor: { ...editor, draft }, error: undefined, notice: undefined });
+      if (draft.providerId !== editor.draft.providerId) {
+        const next = this.state.catalog?.providers.find((item) => item.id === draft.providerId);
+        if (next?.enabled && maintenanceDue(next.service) === 'discover') {
+          this.maintain(next);
+        }
+      }
     }
   }
 
@@ -587,6 +734,7 @@ export class AdminController {
     } finally {
       await this.refresh(true);
       this.update({ pending: false });
+      this.maintainSelection();
     }
   }
 
@@ -604,7 +752,6 @@ export class AdminController {
         const member = await this.client.saveMember(editor.draft, editor.base);
         const managed: ManagedMember = {
           references: editor.base?.references ?? { bindings: 0, tasks: 0 },
-          projects: editor.base?.projects ?? [],
           ...member,
         };
         this.activateEditor({
@@ -681,44 +828,45 @@ export class AdminController {
     };
     const previousModels =
       modelId === undefined
-        ? this.state.options
-            .get(key)
-            ?.get(undefined)
-            ?.options?.filter((item) => item.id === 'model')
+        ? providerOptions(this.state, providerId).filter((item) => item.id === 'model')
         : undefined;
     const pending: OptionRead = { pending: true, options: previousModels };
     publish(pending);
     const current = () => modelReads(this.state, providerId)?.get(modelId) === pending;
     try {
-      const options = await this.client.discoverOptions(providerId, modelId);
+      const options = await this.client.discoverOptions(providerId, modelId, provider.revision);
       if (!current()) {
         return undefined;
       }
 
-      publish({ options });
+      publish({ options, readAt: Date.now() });
+      await this.refresh();
       return options;
     } catch (error) {
       if (!current()) {
         return undefined;
       }
 
-      publish({ options: previousModels });
+      publish({ options: previousModels, readAt: Date.now() });
+      await this.refresh();
       throw error;
     }
   }
 
   async testConnection(provider: ManagedProvider) {
     const key = providerKey(provider);
-    const pending: Diagnostic = { connection: 'unknown' };
+    const pending: Diagnostic = { connection: 'checking' };
+    const at = Date.now();
     this.update({ diagnostics: updateMap(this.state.diagnostics, key, pending) });
     try {
-      const result = await this.client.testConnection(provider.id);
+      const result = await this.client.testConnection(provider.id, provider.revision);
       if (this.state.diagnostics.get(key) !== pending) {
         return;
       }
 
       const diagnostic = {
         connection: 'ready' as const,
+        at,
         message: result.canResume ? '握手成功，支持恢复会话' : '握手成功，尚不支持恢复会话',
       };
       this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
@@ -727,38 +875,69 @@ export class AdminController {
         return;
       }
 
-      const diagnostic = { connection: 'failed' as const, message: message(error) };
+      const diagnostic = { connection: 'failed' as const, at, message: message(error) };
       this.update({ diagnostics: updateMap(this.state.diagnostics, key, diagnostic) });
       throw error;
+    } finally {
+      if (this.state.catalog) {
+        await this.refresh();
+      }
     }
   }
 
-  openHistory(memberId: string) {
+  openHistory() {
+    if (this.state.history) {
+      return;
+    }
+
     this.guard(() => {
-      if (dirty(this.state.editor)) {
-        this.cancelEditor();
-      }
       ++this.historySequence;
       ++this.detailSequence;
       this.update({
-        history: {
-          memberId,
-          items: [],
-          pending: false,
-          hasMore: false,
-        },
+        editor: undefined,
+        dialog: undefined,
+        conflict: undefined,
+        showPane: false,
+        error: undefined,
+        notice: undefined,
+        history: { items: [], query: '', pending: false, hasMore: false },
       });
-      this.loadHistory().catch((error) => this.update({ error: message(error) }));
+
+      if (this.state.catalog?.projectName) {
+        this.loadHistory().catch((error: unknown) => this.update({ error: message(error) }));
+      }
     });
   }
 
-  closeHistory() {
-    ++this.historySequence;
+  selectGroup(group: TaskGroup) {
+    const history = this.state.history;
+    if (!history) {
+      return;
+    }
+
     ++this.detailSequence;
-    this.update({ history: undefined });
+    this.update({
+      showPane: true,
+      history: {
+        ...history,
+        selected: group,
+        detail: undefined,
+        detailError: undefined,
+        detailId: undefined,
+      },
+    });
   }
 
-  async loadHistory(filter?: TaskStatus, append = false, keep = false) {
+  showTaskDirectory() {
+    this.update({ showPane: false });
+  }
+
+  async loadHistory(
+    filter?: TaskStatus,
+    append = false,
+    keep = false,
+    query = this.state.history?.query ?? '',
+  ) {
     const history = this.state.history;
     if (!history) {
       return;
@@ -768,20 +947,40 @@ export class AdminController {
     }
 
     const sequence = ++this.historySequence;
-    const itemsBefore = history.filter === filter ? history.items : [];
+    const changed = history.filter !== filter || history.query !== query;
+    if (changed) {
+      ++this.detailSequence;
+    }
+    const itemsBefore = changed ? [] : history.items;
     if (!keep) {
-      const requested = { ...history, filter, items: itemsBefore, pending: true, error: undefined };
+      const requested: HistoryPage = {
+        ...(changed ? { hasMore: false } : history),
+        query,
+        filter,
+        items: itemsBefore,
+        pending: true,
+        error: undefined,
+      };
       this.update({ history: requested });
     }
+    const limit = keep ? Math.max(pageSize, itemsBefore.length) : pageSize;
+    await this.readGroups(sequence, append ? [...itemsBefore] : [], limit, keep);
+  }
+
+  private async readGroups(sequence: number, items: TaskGroup[], remaining: number, keep: boolean) {
+    const history = this.state.history;
+    if (!history) {
+      return;
+    }
+
     try {
-      const items = append ? [...itemsBefore] : [];
-      let remaining = keep ? Math.max(pageSize, itemsBefore.length) : pageSize;
       let hasMore = true;
       while (remaining > 0 && hasMore) {
-        const limit = Math.min(99, remaining);
+        const limit = Math.min(50, remaining);
         const last = items.at(-1);
-        const results = await this.client.history(history.memberId, {
-          status: filter,
+        const results = await this.client.groups({
+          query: history.query.trim() || undefined,
+          status: history.filter,
           limit,
           after: last && { createdAt: last.createdAt, id: last.id },
         });
@@ -801,7 +1000,7 @@ export class AdminController {
     }
   }
 
-  private publishHistory(sequence: number, items: TaskSummary[], hasMore: boolean, keep: boolean) {
+  private publishHistory(sequence: number, items: TaskGroup[], hasMore: boolean, keep: boolean) {
     const latest = this.state.history;
     if (!latest || sequence !== this.historySequence) {
       return;
@@ -809,7 +1008,12 @@ export class AdminController {
 
     const changed = latest.hasMore !== hasMore || !equalValue(latest.items, items);
     if (!keep || latest.error || changed) {
-      this.update({ history: { ...latest, items, hasMore, pending: false, error: undefined } });
+      const selected =
+        items.find((group) => group.id === latest.selected?.id) ??
+        (latest.detailId ? latest.selected : items[0]);
+      this.update({
+        history: { ...latest, items, selected, hasMore, pending: false, error: undefined },
+      });
     }
   }
 
@@ -842,7 +1046,9 @@ export class AdminController {
       return;
     }
 
-    const summary = current.items.find((item) => item.id === current.detailId);
+    const summary = current.items
+      .flatMap((group) => group.tasks)
+      .find((item) => item.id === current.detailId);
     const detail = current.detail;
     if (
       current.detailError ||
@@ -895,13 +1101,6 @@ export class AdminController {
       this.update({
         history: { ...history, detailId: undefined, detail: undefined, detailError: undefined },
       });
-    }
-  }
-
-  reportHistoryError(error: unknown) {
-    const history = this.state.history;
-    if (history) {
-      this.update({ history: { ...history, detailError: message(error) } });
     }
   }
 }

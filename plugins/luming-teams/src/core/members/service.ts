@@ -1,5 +1,6 @@
 import { parseMember, type Member, type MemberDraft } from '../../contracts/configuration.ts';
 import type { ConfigurationStore } from '../ports/configuration.ts';
+import { canWrite } from '../../contracts/permissions.ts';
 import { memberId } from '../projects/project.ts';
 import { checkRevision } from '../revision.ts';
 
@@ -14,17 +15,27 @@ export function createMemberService(store: ConfigurationStore) {
     catalog: (scope?: { projectId?: string }) => store.catalog(scope),
     candidates() {
       return store.readCatalog((catalog) => {
-        const available = new Set(
+        const available = new Map(
           catalog
             .listProviders()
             .filter((provider) => provider.enabled)
-            .map((provider) => provider.id),
+            .map((provider) => [provider.id, provider]),
         );
 
         return catalog
           .listMembers()
           .filter((member) => member.enabled && available.has(member.providerId))
-          .map(({ id, name, avatar, description }) => ({ id, name, avatar, description }));
+          .map((member) => {
+            const { id, name, avatar, description } = member;
+            const provider = available.get(member.providerId)!;
+            return {
+              id,
+              name,
+              avatar,
+              description,
+              ...(canWrite(provider, member) && { permissionMode: 'workspace-write' as const }),
+            };
+          });
       });
     },
     create(input: MemberDraft) {
@@ -33,7 +44,7 @@ export function createMemberService(store: ConfigurationStore) {
     copy(id: string, name: string) {
       const input = editable(store.getMember(memberId(id)));
 
-      return store.createMember(parseMember({ ...input, name }));
+      return store.createMember(parseMember({ ...input, name, permissionMode: undefined }));
     },
     update(id: string, revision: number, changes: Partial<MemberDraft>) {
       return store.updateMember(memberId(id), checkRevision(revision), (current) =>

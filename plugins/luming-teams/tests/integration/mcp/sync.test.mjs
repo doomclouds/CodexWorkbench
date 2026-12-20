@@ -83,8 +83,9 @@ test('the same open admin token observes another stdio process changing a member
   assert.equal(submitted.status, 'submitted');
   const catalog = await read({ action: 'catalog' });
   assert.deepEqual(catalog.members[0].references, { bindings: 1, tasks: 1 });
-  const history = await read({ action: 'history', memberId: member.id, limit: 20 });
-  assert.equal(history.items[0].status, 'submitted');
+  const groups = await read({ action: 'groups', limit: 20 });
+  assert.equal(groups.items[0].id, id);
+  assert.equal(groups.items[0].tasks[0].status, 'submitted');
   const detail = await read({ action: 'detail', taskId: id });
   assert.ok(detail.delivery.content.includes('检查窄窗布局'));
   assert.equal(detail.review, null);
@@ -98,4 +99,5 @@ test('the same open admin token observes another stdio process changing a member
   assert.equal(reviewed.status, 'accepted');
   assert.equal(reviewed.review.summary, '已复核');
   assert.ok(reviewed.revision > detail.revision);
+  assert.equal((await read({ action: 'groups', limit: 20 })).items[0].tasks[0].status, 'accepted');
 });

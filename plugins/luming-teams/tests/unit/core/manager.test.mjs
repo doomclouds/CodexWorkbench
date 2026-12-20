@@ -5,8 +5,13 @@ import { withSession as dispatch } from '../../../src/core/sessions/manager.ts';
 const key = { projectId: 'stable-directory-id', memberId: 'A' };
 const endpoint = { kind: 'deepseek-harness', entryPath: null };
 
-function withSession(store, target, provider, operation) {
-  return dispatch(store, target, () => ({ cwd: 'P', provider, endpoint, operation }));
+function withSession(store, target, provider, operation, permissionMode = 'read-only') {
+  return dispatch(store, target, () => ({
+    cwd: 'P',
+    provider,
+    endpoint: { ...endpoint, permissionMode },
+    operation,
+  }));
 }
 
 function setup() {
@@ -16,6 +21,8 @@ function setup() {
     exclusive: (_key, run) => run(),
     find: (target) => bindings.get(target),
     insert: (binding) => bindings.set(binding.key, binding),
+    replace: (_prior, binding) => bindings.set(binding.key, binding),
+    assertCurrent: () => {},
   };
   const provider = {
     id: 'test',
@@ -68,7 +75,12 @@ test('failed storage insert closes without running the operation', async () => {
 
 test('provider changes and failed or mismatched resumes leave the original binding intact', async () => {
   const { store, provider, events } = setup();
-  const binding = { key, sessionId: 'original', providerId: provider.id };
+  const binding = {
+    key,
+    sessionId: 'original',
+    providerId: provider.id,
+    permissionMode: 'read-only',
+  };
   store.insert(binding);
   await assert.rejects(
     withSession(store, key, { ...provider, id: 'new' }, assert.fail),
@@ -84,4 +96,25 @@ test('provider changes and failed or mismatched resumes leave the original bindi
   await assert.rejects(withSession(store, key, provider, assert.fail), /different session/);
   assert.deepEqual(events, ['closed']);
   assert.equal(store.find(key), binding);
+});
+
+test('permission changes require a fresh session and cannot reuse the old ID', async () => {
+  const { store, provider, events } = setup();
+  const binding = {
+    key,
+    sessionId: 'original',
+    providerId: provider.id,
+    permissionMode: 'workspace-write',
+  };
+  store.insert(binding);
+  provider.open = async (_cwd, previous) => {
+    assert.equal(previous, undefined);
+    return { id: binding.sessionId, close: async () => events.push('closed') };
+  };
+  await assert.rejects(
+    withSession(store, key, provider, assert.fail),
+    /reused a session from a different permission/,
+  );
+  assert.equal(store.find(key), binding);
+  assert.deepEqual(events, ['closed']);
 });

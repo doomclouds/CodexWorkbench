@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { permissionModeSchema } from './configuration.ts';
 
 const text = z.string().refine((value) => value.isWellFormed() && !value.includes('\0'));
 const required = text.refine((value) => value.trim().length > 0);
@@ -9,7 +10,7 @@ const resource = z.strictObject({
 });
 const evidence = z.strictObject({ kind: required, description: required });
 const criterion = z.strictObject({ id: required, description: required });
-const scope = z.strictObject({ access: z.literal('read-only'), paths: z.array(required) });
+const scope = z.strictObject({ access: permissionModeSchema, paths: z.array(required) });
 
 export const taskRequestSchema = z.strictObject({
   requestId: required,

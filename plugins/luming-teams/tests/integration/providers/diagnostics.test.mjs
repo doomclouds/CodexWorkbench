@@ -10,6 +10,7 @@ import {
   testConnection,
 } from '../../../src/providers/deepseek-harness/provider.ts';
 import { writeDiagnosticInput } from '../../../src/storage/diagnostics.ts';
+import { createPermissionPatch } from '../../../src/storage/sessions/permission-patch.ts';
 import { memberInput } from '../../support/member.mjs';
 
 const providerId = 'deepseek-harness';
@@ -38,17 +39,36 @@ function fixture(t) {
 
 test('DSH connection check uses the configured launcher and leaves no diagnostic session files', async (t) => {
   const { cwd, settings } = fixture(t);
-  assert.deepEqual(await testConnection(settings, cwd, providerId), {
-    protocolVersion: 1,
-    canResume: true,
-    canClose: true,
-  });
+  const checkedPatch = (contents) => {
+    const mode = JSON.parse(contents).find((row) => row.id === 'sandbox-policy').config.mode;
+    assert.equal(mode, 'read-only');
+    return createPermissionPatch(contents);
+  };
+  assert.deepEqual(
+    await testConnection(
+      { ...settings, permissionMode: 'workspace-write' },
+      cwd,
+      providerId,
+      checkedPatch,
+    ),
+    { protocolVersion: 1, canResume: true, canClose: true },
+  );
   assert.deepEqual(readdirSync(cwd), []);
 });
 
 test('DSH discovery opens a patched diagnostic session, retrieves options and closes it without a prompt', async (t) => {
   const { cwd, writeInput, settings, requests } = fixture(t);
-  const options = await discoverOptions(settings, cwd, writeInput, providerId);
+  const checkedPatch = (contents) => {
+    const mode = JSON.parse(contents).find((row) => row.id === 'sandbox-policy').config.mode;
+    assert.equal(mode, 'read-only');
+    return writeInput(contents);
+  };
+  const options = await discoverOptions(
+    { ...settings, permissionMode: 'workspace-write' },
+    cwd,
+    checkedPatch,
+    providerId,
+  );
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-small');
   assert.deepEqual(requests(), ['initialize', 'session/new', 'session/close']);
 });
@@ -87,10 +107,13 @@ test('DSH diagnostic selection failure closes the session without retrying or pr
 
 test('DSH connection check observes the configured control timeout', async (t) => {
   const { cwd, settings } = fixture(t);
-  await assert.rejects(testConnection({ ...settings, controlTimeoutMs: 1 }, cwd, providerId), {
-    code: 'provider_control_timeout',
-    timeoutMs: 1,
-  });
+  await assert.rejects(
+    testConnection({ ...settings, controlTimeoutMs: 1 }, cwd, providerId, createPermissionPatch),
+    {
+      code: 'provider_control_timeout',
+      timeoutMs: 1,
+    },
+  );
 });
 
 test('an unavailable display-name cache does not prevent discovery or ordinary configuration', async (t) => {
