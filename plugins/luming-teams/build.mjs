@@ -88,6 +88,7 @@ function thirdPartyNotices() {
 
 const html = await readFile(new URL('./dist/card/card.html', import.meta.url), 'utf8');
 const admin = await readFile(new URL('./dist/admin/admin.html', import.meta.url), 'utf8');
+const icon = await readFile(new URL('./assets/icon64.png', import.meta.url), 'base64');
 
 await build({
   entryPoints: ['src/bootstrap/main.ts'],
@@ -101,6 +102,10 @@ await build({
     js: "import {createRequire} from 'node:module';const require=createRequire(import.meta.url);",
   },
   footer: { js: thirdPartyNotices() },
-  define: { CARD_HTML: JSON.stringify(html), ADMIN_HTML: JSON.stringify(admin) },
+  define: {
+    CARD_HTML: JSON.stringify(html),
+    ADMIN_HTML: JSON.stringify(admin),
+    TEAM_ICON_SRC: JSON.stringify('data:image/png;base64,' + icon),
+  },
   outfile: 'runtime/server.mjs',
 });

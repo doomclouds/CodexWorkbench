@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ElicitRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
@@ -15,13 +15,16 @@ import { memberInput } from './member.mjs';
 
 export const cardHtml = '<!doctype html><html><body>Card integration fixture</body></html>';
 export const adminHtml = '<!doctype html><html><body>Admin integration fixture</body></html>';
+export const iconSrc =
+  'data:image/png;base64,' +
+  readFileSync(new URL('../../assets/icon64.png', import.meta.url), 'base64');
 
 export function context(project, threadId = 'thread-1') {
   return { threadId, 'codex/sandbox-state': { sandboxCwd: pathToFileURL(project).href } };
 }
 
 export async function connectTeam(directory, options = {}) {
-  const server = createTeamMcp({ directory, cardHtml, adminHtml });
+  const server = createTeamMcp({ directory, cardHtml, adminHtml, iconSrc });
   const elicitations = [];
   const capabilities = options.supportsElicitation === false ? {} : { elicitation: { form: {} } };
   const client = new Client(

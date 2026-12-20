@@ -41,6 +41,9 @@ try {
   const serverInfo = client.getServerVersion();
   assert.equal(serverInfo?.name, manifest.name);
   assert.equal(serverInfo.version, manifest.version);
+  const icon = readFileSync(join(plugin, 'assets/icon64.png')).toString('base64');
+  const icons = [{ src: 'data:image/png;base64,' + icon, mimeType: 'image/png', sizes: ['64x64'] }];
+  assert.deepEqual(serverInfo.icons, icons, 'MCP server must advertise the packaged Teams icon');
   const meta = {
     threadId: 'package',
     'codex/sandbox-state': { sandboxCwd: pathToFileURL(project).href },
@@ -57,6 +60,9 @@ try {
   assert.equal(tools.length, 17);
   const manage = tools.find((tool) => tool.name === 'team_manage');
   assert.deepEqual(manage._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
+  const { resources } = await client.listResources();
+  const admin = resources.find((resource) => resource.uri === manage._meta.ui.resourceUri);
+  assert.deepEqual(admin?.icons, icons, 'Thread panel must advertise the packaged Teams icon');
   const panel = await client.readResource({ uri: manage._meta.ui.resourceUri });
   assert.equal(
     panel.contents[0].text,

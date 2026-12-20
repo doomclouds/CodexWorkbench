@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { adminInput, emptyInput } from '../../contracts/admin.ts';
 import { requireThread, TeamError, type Metadata, type Project } from '../context.ts';
-import { adminUri, registerAdminPage } from '../resources/admin.ts';
+import { adminUri } from '../resources/admin.ts';
 import { registerModelManagement } from './model-management.ts';
 import { executeAdmin, type Administration } from './manage-commands.ts';
 import { managed } from './management-result.ts';
@@ -11,7 +11,6 @@ export function registerAdministration(
   server: McpServer,
   current: (meta: Metadata) => Project,
   admin: Administration,
-  html: string,
 ) {
   const tokens = new Map<string, string>();
 
@@ -22,7 +21,6 @@ export function registerAdministration(
     return { key: JSON.stringify([threadId, project?.id]), project };
   }
 
-  registerAdminPage(server, html);
   server.registerTool(
     'team_manage',
     {

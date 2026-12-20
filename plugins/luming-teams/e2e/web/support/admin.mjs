@@ -12,7 +12,7 @@ import { expect } from '@playwright/test';
 import { createTeamMcp } from '../../../src/bootstrap/mcp.ts';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
-import { context, settled, waitFor } from '../../../tests/support/mcp.mjs';
+import { context, iconSrc, settled, waitFor } from '../../../tests/support/mcp.mjs';
 import { request, verdict } from '../../../tests/support/task.mjs';
 
 const adminUri = 'ui://luming-teams/team-admin.html';
@@ -21,7 +21,7 @@ const fixtureFile = fileURLToPath(
 );
 
 async function connect(directory, cardHtml, adminHtml) {
-  const server = createTeamMcp({ directory, cardHtml, adminHtml });
+  const server = createTeamMcp({ directory, cardHtml, adminHtml, iconSrc });
   const client = new Client(
     { name: 'luming-teams-browser-e2e', version: '1' },
     {
