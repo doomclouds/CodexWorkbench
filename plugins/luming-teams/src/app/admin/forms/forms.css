@@ -166,6 +166,17 @@
   user-select: all;
 }
 
+.teams-admin-fields__channel,
+.teams-admin-fields__model-details .teams-admin-fields__advanced-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teams-admin-fields__model-details .teams-admin-fields__model-id:focus-visible {
+  outline: var(--teams-ui-focus-ring) solid var(--teams-ui-focus);
+  outline-offset: var(--teams-ui-focus-offset);
+}
+
 .teams-admin-fields__model-list .teams-admin-fields__related {
   justify-content: end;
 }

@@ -8,6 +8,7 @@ import type {
   ProviderReferences,
 } from '../../contracts/configuration.ts';
 import type { MemberId, ProviderId, SessionBinding } from '../../contracts/identity.ts';
+import type { ProviderOption } from '../../contracts/provider.ts';
 
 export interface ConfigurationSnapshot {
   readonly member: Member;
@@ -20,7 +21,11 @@ interface MemberCatalog {
   listMembers(): Member[];
 }
 
-type CatalogMember = Member & { references: MemberReferences; bindings: SessionBinding[] };
+type CatalogMember = Member & {
+  references: MemberReferences;
+  bindings: SessionBinding[];
+  modelName?: string;
+};
 type CatalogProvider = ProviderConfiguration & { references: ProviderReferences };
 
 interface ConfigurationCatalog {
@@ -30,7 +35,8 @@ interface ConfigurationCatalog {
 
 export interface ConfigurationStore extends MemberCatalog {
   readCatalog<T>(select: (catalog: MemberCatalog) => T): T;
-  catalog(): ConfigurationCatalog;
+  catalog(scope?: { projectId?: string }): ConfigurationCatalog;
+  rememberModelNames(provider: ProviderConfiguration, options: readonly ProviderOption[]): void;
   bindings(id: MemberId): SessionBinding[];
   memberReferences(id: MemberId): MemberReferences;
   providerReferences(id: ProviderId): ProviderReferences;

@@ -91,7 +91,9 @@ function MemberRow({
   const selected = state.editor?.base?.id === member.id;
   const blocked = state.pending || Boolean(state.conflict);
   const modelTitle =
-    model.name !== member.modelId ? model.name + ' · ' + member.modelId : member.modelId;
+    !model.channel && model.name !== member.modelId
+      ? model.name + ' · ' + member.modelId
+      : model.label;
 
   return (
     <li className="admin-directory-row" data-selected={selected || undefined}>
@@ -100,7 +102,9 @@ function MemberRow({
         className="admin-directory-target"
         aria-current={selected ? 'true' : undefined}
         aria-description={
-          model.compactLabel !== member.modelId ? '模型 ID：' + member.modelId : undefined
+          !model.channel && model.compactLabel !== member.modelId
+            ? '模型 ID：' + member.modelId
+            : undefined
         }
         disabled={state.pending}
         onClick={() => controller.select('members', member.id)}
@@ -197,10 +201,12 @@ export function Directory({ state, controller }: { state: State; controller: Adm
         model: modelIdentity(
           providerOptions(state, member.providerId, member.modelId),
           member.modelId,
+          state.catalog?.providers.find((item) => item.id === member.providerId)?.kind,
+          member.modelName,
         ),
       }))
       .filter(({ member, model }) =>
-        [member.name, member.description, member.modelId, model.name].some((value) =>
+        [member.name, member.description, member.modelId, model.name, model.label].some((value) =>
           value.toLocaleLowerCase().includes(memberMatches),
         ),
       ) ?? [];

@@ -15,6 +15,7 @@ const count = z.int().nonnegative();
 const revision = z.int().positive();
 const references = z.strictObject({ bindings: count, tasks: count });
 const managedMember = memberRecordSchema.extend({
+  modelName: id.optional(),
   references,
   projects: z.array(z.strictObject({ name: id, current: z.boolean() })),
 });

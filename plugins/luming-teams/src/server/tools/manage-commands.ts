@@ -31,7 +31,7 @@ export interface Administration {
 }
 
 function catalog(admin: Administration, project?: Project): Catalog {
-  const { members, providers } = admin.members.catalog();
+  const { members, providers } = admin.members.catalog({ projectId: project?.id });
   const ids = new Set<string>(
     members.flatMap((member) => member.bindings.map(({ key }) => key.projectId)),
   );

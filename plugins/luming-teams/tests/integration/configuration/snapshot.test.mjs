@@ -145,6 +145,35 @@ test('collects members, providers, and their references from one consistent cata
   assert.deepEqual(next.providers[0].references, { members: 2, bindings: 1, tasks: 0 });
 });
 
+test('model name caching merges discoveries and rejects late results from an old provider revision', (t) => {
+  const { directory, reader, writer, initial } = setup(t);
+  const first = writer.members.create(memberInput('First', { modelId: 'first' }));
+  const second = writer.members.create(memberInput('Second', { modelId: 'second' }));
+  const other = createConfigurationStore(directory);
+  const configuration = createConfigurationStore(directory);
+  const options = (value, name) => [
+    { id: 'model', currentValue: value, choices: [{ value, name }] },
+  ];
+  configuration.rememberModelNames(initial, options('first', 'First name'));
+  other.rememberModelNames(initial, options('second', 'Second name'));
+  assert.equal(reader.members.catalog().members[0].modelName, undefined);
+  const named = reader.members.catalog({}).members;
+  assert.equal(named.find(({ id }) => id === first.id).modelName, 'First name');
+  assert.equal(named.find(({ id }) => id === second.id).modelName, 'Second name');
+
+  const updated = writer.provider.update(providerId, initial.revision, { name: 'New version' });
+  configuration.rememberModelNames(initial, options('first', 'Late old name'));
+  assert.equal(
+    reader.members.catalog({}).members.find(({ id }) => id === first.id).modelName,
+    undefined,
+  );
+  configuration.rememberModelNames(updated, options('first', 'New name'));
+  other.rememberModelNames(initial, options('first', 'Late old name'));
+  const refreshed = reader.members.catalog({}).members;
+  assert.equal(refreshed.find(({ id }) => id === first.id).modelName, 'New name');
+  assert.equal(refreshed.find(({ id }) => id === second.id).modelName, undefined);
+});
+
 test('provider service validates launch configuration and retains distinct DSH instance IDs', (t) => {
   const { reader, writer, initial } = setup(t);
   const { settings } = initial;

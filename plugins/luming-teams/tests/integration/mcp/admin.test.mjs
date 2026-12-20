@@ -159,6 +159,82 @@ test('admin grants stay on the issuing Thread, project and connection', async (t
   assert.equal(members.bindings(member.id).length, 0);
 });
 
+test('management displays remembered model names from explicit discovery across connections', async (t) => {
+  const { connection, member, members, provider, project, other, open } = await setupTeam(t);
+  const configuration = provider.get(defaultProviderId);
+  const secondProvider = provider.create({
+    kind: configuration.kind,
+    name: 'Separate provider',
+    enabled: true,
+    settings: configuration.settings,
+  });
+  const unrelated = members.create(memberInput('Other role', { providerId: secondProvider.id }));
+  const panel = await manage(connection, context(project));
+  const before = await panel.call({ action: 'catalog' });
+  assert.equal(before.members.find((item) => item.id === member.id).modelName, undefined);
+  const options = await panel.call({ action: 'discoverOptions', providerId: configuration.id });
+  assert.deepEqual(options.find((item) => item.id === 'model').choices, [
+    { value: 'model-small', name: 'Small' },
+    { value: 'model-large', name: 'Large' },
+  ]);
+  const saved = await panel.call({
+    action: 'updateMember',
+    ...updateMember(member, { modelId: 'model-large' }),
+  });
+  const reloaded = await manage(await open(), context(other));
+  const next = await reloaded.call({ action: 'catalog' });
+  const managed = next.members.find((item) => item.id === member.id);
+  assert.equal(managed.modelId, 'model-large');
+  assert.equal(managed.modelName, 'Large');
+  assert.equal(managed.revision, saved.revision);
+  assert.equal(next.members.find((item) => item.id === unrelated.id).modelName, undefined);
+  assert.equal(members.get(member.id).modelName, undefined);
+
+  const changed = provider.update(configuration.id, configuration.revision, { name: 'Changed' });
+  const after = await reloaded.call({ action: 'catalog' });
+  assert.equal(after.members.find((item) => item.id === member.id).modelName, undefined);
+  await reloaded.call({ action: 'discoverOptions', providerId: changed.id });
+  const global = await manage(connection, { threadId: 'unscoped-catalog' });
+  const globalCatalog = await global.call({ action: 'catalog' });
+  assert.equal(globalCatalog.members.find((item) => item.id === member.id).modelName, 'Large');
+  const modelCatalog = (await connection.invoke('team_catalog', {})).structuredContent;
+  assertPrivateFieldsAbsent(modelCatalog, ['modelName']);
+});
+
+test('management uses only a matching actual execution name from the authorized project', async (t) => {
+  const { connection, member, members, provider, project, other, open } = await setupTeam(t);
+  const metadata = context(project);
+  const submitted = await readTask(
+    connection,
+    member,
+    metadata,
+    'history-name',
+    'Private objective',
+  );
+  assert.equal(submitted.modelName, 'Small');
+  const unrelated = members.create(memberInput('Role without history'));
+  const panel = await manage(connection, metadata);
+  const catalog = await panel.call({ action: 'catalog' });
+  assert.equal(catalog.members.find((item) => item.id === member.id).modelName, 'Small');
+  assert.equal(catalog.members.find((item) => item.id === unrelated.id).modelName, undefined);
+  assert.ok(!JSON.stringify(catalog).includes('Private objective'));
+  const foreign = await manage(await open(), context(other));
+  const foreignCatalog = await foreign.call({ action: 'catalog' });
+  assert.equal(foreignCatalog.members.find(({ id }) => id === member.id).modelName, undefined);
+  const global = await manage(connection, { threadId: 'unscoped-history' });
+  const globalCatalog = await global.call({ action: 'catalog' });
+  assert.equal(globalCatalog.members.find(({ id }) => id === member.id).modelName, undefined);
+
+  const changed = members.update(member.id, member.revision, { modelId: 'model-large' });
+  const differentModel = await panel.call({ action: 'catalog' });
+  assert.equal(differentModel.members.find(({ id }) => id === member.id).modelName, undefined);
+  members.update(changed.id, changed.revision, { modelId: member.modelId });
+  const configuration = provider.get(defaultProviderId);
+  provider.update(configuration.id, configuration.revision, { name: 'Renamed provider' });
+  const differentRevision = await panel.call({ action: 'catalog' });
+  assert.equal(differentRevision.members.find(({ id }) => id === member.id).modelName, undefined);
+});
+
 test('direct Thread management saves shared configuration with revisions and reference protection while offline', async (t) => {
   const { connection, member, members, provider, directory, project, open } = await setupTeam(t);
   const offline = offlineProvider(directory);

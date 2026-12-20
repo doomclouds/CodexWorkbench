@@ -11,7 +11,7 @@ export function createMemberService(store: ConfigurationStore) {
   return {
     list: () => store.listMembers(),
     get: (id: string) => store.getMember(memberId(id)),
-    catalog: () => store.catalog(),
+    catalog: (scope?: { projectId?: string }) => store.catalog(scope),
     candidates() {
       return store.readCatalog((catalog) => {
         const available = new Set(

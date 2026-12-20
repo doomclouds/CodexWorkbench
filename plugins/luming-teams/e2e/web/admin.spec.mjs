@@ -144,7 +144,7 @@ test('已保存的模型只展示当前值，按需刷新后明暗主题下均�
   await expect(model).toHaveValue('model-large');
   await expect(model).toBeDisabled();
   await expect(model.locator('option:checked')).toHaveText('model-large');
-  await expect(effort.locator('option:checked')).toHaveText('max');
+  await expect(effort.locator('option:checked')).toHaveText('Max');
   await expect(frame.locator('select option:disabled:not([hidden])')).toHaveCount(0);
   await expect(button(frame, '保存更改')).toBeDisabled();
   await capture(host, info, '暗色-已保存模型和头像');

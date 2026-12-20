@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -10,6 +10,7 @@ import {
   testConnection,
 } from '../../../src/providers/deepseek-harness/provider.ts';
 import { writeDiagnosticInput } from '../../../src/storage/diagnostics.ts';
+import { memberInput } from '../../support/member.mjs';
 
 const providerId = 'deepseek-harness';
 
@@ -90,6 +91,21 @@ test('DSH connection check observes the configured control timeout', async (t) =
     code: 'provider_control_timeout',
     timeoutMs: 1,
   });
+});
+
+test('an unavailable display-name cache does not prevent discovery or ordinary configuration', async (t) => {
+  const { cwd, settings } = fixture(t);
+  const { members, provider } = createTeamConfiguration(cwd);
+  const initial = provider.get(providerId);
+  provider.update(initial.id, initial.revision, { settings });
+  mkdirSync(join(cwd, 'model-names.sqlite'));
+  const options = await provider.discoverOptions(providerId);
+  assert.equal(options.find((item) => item.id === 'model').choices[0].name, 'Small');
+  const member = members.create(memberInput());
+  const catalog = members.catalog({});
+  assert.equal(catalog.members[0].id, member.id);
+  assert.equal(catalog.members[0].modelId, 'model-small');
+  assert.equal(catalog.members[0].modelName, undefined);
 });
 
 test('missing scripts and directories are diagnosed on demand after offline saving succeeds', async (t) => {

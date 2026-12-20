@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, RefreshCw } from 'lucide-react';
 import type { MemberDraft, ProviderConfiguration } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import {
@@ -12,13 +12,20 @@ import {
   type SelectOption,
   type TextControlHandle,
 } from '../../ui/index.ts';
-import { effortChoices, inheritEffortLabel, modelChoices } from './model-labels.ts';
+import {
+  effortChoices,
+  effortLabel,
+  inheritEffortLabel,
+  modelChoices,
+  modelIdentity,
+} from './model-labels.ts';
 import { ConnectionStatus } from './provider-form.tsx';
 
 type DiscoveredOptions = readonly ProviderOption[];
 
 export interface MemberFormProps {
   value: MemberDraft;
+  savedName?: string;
   onChange: (value: MemberDraft) => void;
   providers: readonly ProviderConfiguration[];
   options: DiscoveredOptions;
@@ -43,7 +50,7 @@ function modelDescription(models: readonly SelectOption[], id: string, refreshed
     return '提供方未列出已保存的模型，请核对。';
   }
 
-  return model && model.label !== id ? '模型 ID：' + id : undefined;
+  return undefined;
 }
 
 function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
@@ -56,6 +63,8 @@ function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
 
 function ModelFields({
   value,
+  models,
+  modelName,
   onChange,
   options,
   onDiscover,
@@ -64,7 +73,7 @@ function ModelFields({
 }: Pick<
   MemberFormProps,
   'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled' | 'selectionIssue'
->) {
+> & { models: readonly SelectOption[]; modelName?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [refreshed, setRefreshed] = useState(false);
@@ -79,8 +88,6 @@ function ModelFields({
       active.current = false;
     };
   }, []);
-  const models = modelChoices(options);
-
   useLayoutEffect(() => {
     if (error && (refreshButton.current?.isFocused() || modelControl.current?.isFocused())) {
       feedback.current?.scrollIntoView({ block: 'nearest' });
@@ -158,6 +165,7 @@ function ModelFields({
           label="模型"
           options={models}
           value={value.modelId}
+          unlistedLabel={modelName}
           placeholder={modelPlaceholder(models.length > 0, refreshed)}
           description={
             selectionIssue === 'model'
@@ -201,7 +209,7 @@ function ModelFields({
             : undefined
         }
         value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
-        unlistedLabel={effort || '默认'}
+        unlistedLabel={effortLabel(effort ?? '')}
         options={[{ id: inheritId, label: inheritEffortLabel }, ...efforts]}
         disabled={disabled || pending || !value.modelId}
         onValueChange={(id) =>
@@ -216,6 +224,7 @@ function ModelFields({
 }
 
 export function MemberForm({
+  savedName,
   value,
   onChange,
   providers,
@@ -231,6 +240,7 @@ export function MemberForm({
   onOpenProvider,
 }: MemberFormProps) {
   const selectedProvider = providers.find((provider) => provider.id === value.providerId);
+  const identity = modelIdentity(options, value.modelId, selectedProvider?.kind, savedName);
   const description =
     selectedProvider?.kind === 'acp' ? '读取模型和推理选项可能留下诊断会话。' : undefined;
 
@@ -293,16 +303,46 @@ export function MemberForm({
             onChange({ ...value, providerId, modelId: '', reasoningEffort: null })
           }
         />
+        {identity.channel && (
+          <div className="teams-admin-fields__static-row">
+            <span>渠道</span>
+            <span className="teams-admin-fields__channel">{identity.channel}</span>
+          </div>
+        )}
       </div>
       <ModelFields
         key={value.providerId}
         value={value}
+        modelName={identity.name || undefined}
+        models={modelChoices(options, selectedProvider?.kind)}
         onChange={onChange}
         options={options}
         onDiscover={onDiscover}
         selectionIssue={selectionIssue}
         disabled={disabled}
       />
+      {value.modelId && (
+        <details className="teams-admin-fields__advanced teams-admin-fields__model-details">
+          <summary>
+            <span>高级详情</span>
+            <ChevronRight aria-hidden="true" />
+          </summary>
+          <div className="teams-admin-fields__advanced-body">
+            <div>
+              模型 ID：
+              <code
+                className="teams-admin-fields__model-id"
+                tabIndex={0}
+                onFocus={({ currentTarget }) =>
+                  currentTarget.ownerDocument.getSelection()?.selectAllChildren(currentTarget)
+                }
+              >
+                {value.modelId}
+              </code>
+            </div>
+          </div>
+        </details>
+      )}
     </div>
   );
 }

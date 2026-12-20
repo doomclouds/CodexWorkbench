@@ -58,6 +58,12 @@ function MemberFields({
       <MemberForm
         key={editor.key}
         value={editor.draft}
+        savedName={
+          editor.base?.providerId === editor.draft.providerId &&
+          editor.base.modelId === editor.draft.modelId
+            ? editor.base.modelName
+            : undefined
+        }
         onChange={(draft) => controller.changeMember(draft)}
         providers={state.catalog?.providers ?? []}
         options={providerOptions(state, editor.draft.providerId, editor.draft.modelId)}

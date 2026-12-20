@@ -255,7 +255,7 @@ for (const [width, height, keep] of [
       expect.soft(comparison).toContain('提供方：DeepSeek Harness\n模型：Large\n推理强度：Max');
       expect
         .soft(comparison)
-        .toContain('提供方：Codex ACP（示例）\n模型：model-large\n推理强度：沿用会话配置');
+        .toContain('提供方：Codex ACP（示例）\n模型：Large\n推理强度：沿用会话配置');
       expect.soft(comparison).not.toContain(provider.id);
       expect(comparison).toContain(
         '3 项差异（执行配置、头像、职责指令）。采用最新配置会放弃你对执行配置、职责指令的修改。',
@@ -309,6 +309,7 @@ for (const [width, height, keep] of [
       );
       expect.soft(await select(reopened.frame, '提供方').inputValue()).toBe(expected.providerId);
       await expect(select(reopened.frame, '模型')).toHaveValue(expected.modelId);
+      await expect(select(reopened.frame, '模型').locator('option:checked')).toHaveText('Large');
       await expect(select(reopened.frame, '推理强度')).toHaveValue(keep ? 'choice:max' : 'inherit');
       expect(
         reopened.operations.some(({ args }) => args.command.action === 'discoverOptions'),

@@ -43,7 +43,7 @@ export function createTeamConfiguration(directory = teamsHome()) {
       async discoverOptions(id: string, modelId?: string) {
         const configuration = diagnosticProvider(id);
 
-        return withDiagnosticDirectory((cwd) =>
+        const options = await withDiagnosticDirectory((cwd) =>
           configuration.kind === 'deepseek-harness'
             ? discoverOptions(
                 configuration.settings,
@@ -54,6 +54,8 @@ export function createTeamConfiguration(directory = teamsHome()) {
               )
             : discoverLocalOptions(configuration, cwd, modelId),
         );
+        store.rememberModelNames(configuration, options);
+        return options;
       },
     },
   };

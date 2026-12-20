@@ -223,9 +223,9 @@ function AvailableModels({
       )}
       {models?.length ? (
         <div className="teams-admin-fields__model-list">
-          {modelChoices(options).map((model) => (
+          {modelChoices(options, kind).map((model) => (
             <div className="teams-admin-fields__model-row" key={model.id}>
-              <span className="teams-admin-fields__model-name" title={model.id}>
+              <span className="teams-admin-fields__model-name" title={model.channel ?? model.id}>
                 {model.label}
               </span>
               <RelatedMembers

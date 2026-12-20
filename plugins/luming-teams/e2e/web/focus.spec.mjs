@@ -338,6 +338,19 @@ test('键盘保存后保留反馈焦点并继续编辑', async ({ page, context 
     await expect(feedback).toBeFocused();
     expect(admin.configuration.members.get(member.id).description).toBe('键盘提交后的焦点');
     await feedback.press('Shift+Tab');
+    const advanced = frame.locator('summary').filter({ hasText: '高级详情' });
+    await expect(advanced).toBeFocused();
+    await advanced.press('Enter');
+    await advanced.press('Tab');
+    const id = frame.locator('.teams-admin-fields__model-details code');
+    await expect(id).toBeFocused();
+    expect(await id.evaluate((node) => node.ownerDocument.getSelection().toString())).toBe(
+      member.modelId,
+    );
+    await id.press('Shift+Tab');
+    await advanced.press('Space');
+    await expect(id).toBeHidden();
+    await advanced.press('Shift+Tab');
     await expect(frame.getByRole('combobox', { name: '推理强度', exact: true })).toBeFocused();
     await edit.click();
     await description.fill('继续修改');

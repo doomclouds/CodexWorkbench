@@ -60,7 +60,7 @@ test('复制成员后刷新发现原模型已下架，不能继续使用旧的�
   const refresh = button(frame, '刷新模型');
   await refresh.click();
   const effort = frame.getByRole('combobox', { name: '推理强度' });
-  await expect(effort.locator('option:checked')).toHaveText('Max');
+  await expect(effort.locator('option:checked:not(:disabled)')).toHaveText('Max');
   expect(diagnostics(host).map(({ args }) => args.command.modelId)).toEqual([
     undefined,
     'model-large',
@@ -196,10 +196,10 @@ test('模型按需读取后目录、搜索与成员详情名称一致，任务�
   const host = await admin.open(page);
   const { frame } = host;
   await openMember(frame, first.name);
-  await expect(modelCaption(frame, first.name)).toHaveText('model-large');
-  await expect(modelControl(frame).locator('option:checked')).toHaveText('model-large');
+  await expect(modelCaption(frame, first.name)).toHaveText('Large');
+  await expect(modelControl(frame).locator('option:checked')).toHaveText('Large');
   expect(diagnostics(host)).toHaveLength(0);
-  await capture(host, info, '读取前保留原值');
+  await capture(host, info, '读取前显示历史任务中的名称');
 
   await button(frame, '刷新模型').click();
   await expect(modelControl(frame).locator('option:checked')).toHaveText('Large');
@@ -208,11 +208,15 @@ test('模型按需读取后目录、搜索与成员详情名称一致，任务�
   await expect(modelCaption(frame, unlisted.name)).toHaveText('unlisted-model');
   await expect(modelCaption(frame, external.name)).toHaveText('model-small');
   await expect(modelCaption(frame, first.name)).toHaveAttribute('title', /model-large/u);
-  await expect(
-    frame.getByRole('main').getByText('模型 ID：model-large', { exact: true }),
-  ).toBeVisible();
+  const advanced = frame.getByRole('main').getByText('高级详情', { exact: true });
+  const firstId = frame.getByRole('main').getByText('模型 ID：model-large', { exact: true });
+  await expect(firstId).toBeHidden();
   await expect(button(frame, '保存更改')).toBeDisabled();
   await capture(host, info, '目录与详情使用已读友好名称');
+  await advanced.click();
+  await expect(firstId).toBeVisible();
+  await advanced.click();
+  await expect(firstId).toBeHidden();
   await expect.poll(() => diagnostics(host).length).toBe(2);
   const search = frame.getByRole('searchbox', { name: '搜索成员' });
   await search.fill('Large');
@@ -223,9 +227,10 @@ test('模型按需读取后目录、搜索与成员详情名称一致，任务�
   await search.fill('');
   await openMember(frame, second.name);
   await expect(modelControl(frame).locator('option:checked')).toHaveText('Small');
-  await expect(
-    frame.getByRole('main').getByText('模型 ID：model-small', { exact: true }),
-  ).toBeVisible();
+  const secondId = frame.getByRole('main').getByText('模型 ID：model-small', { exact: true });
+  await expect(secondId).toBeHidden();
+  await advanced.click();
+  await expect(secondId).toBeVisible();
   await openMember(frame, first.name);
   expect(diagnostics(host)).toHaveLength(2);
   await modelControl(frame).selectOption({ label: 'Small' });
@@ -276,7 +281,11 @@ test('同名模型在选项、提供方和窄目录内均可辨认，长原始 I
   const labels = ['同名模型 · …alpha…', '同名模型 · …beta…'];
   await expect(models.locator('option')).toHaveText(labels);
   await expect(models.locator('option:checked')).toHaveText(labels[0]);
-  await expect(frame.getByText('模型 ID：' + ids[0], { exact: true })).toBeVisible();
+  const advanced = frame.getByRole('main').getByText('高级详情', { exact: true });
+  const firstId = frame.getByText('模型 ID：' + ids[0], { exact: true });
+  await expect(firstId).toBeHidden();
+  await advanced.click();
+  await expect(firstId).toBeVisible();
   await button(frame, '返回目录').click();
   const firstCaption = modelCaption(frame, first.name);
   const secondCaption = modelCaption(frame, second.name);
@@ -289,6 +298,8 @@ test('同名模型在选项、提供方和窄目录内均可辨认，长原始 I
   await openMember(frame, second.name);
   await expect(modelControl(frame)).toHaveValue(ids[1]);
   const originalId = frame.getByText('模型 ID：' + ids[1], { exact: true });
+  await expect(originalId).toBeHidden();
+  await advanced.click();
   await originalId.scrollIntoViewIfNeeded();
   await expect(originalId).toBeInViewport({ ratio: 1 });
   await assertFits(host);

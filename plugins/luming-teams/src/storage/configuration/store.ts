@@ -26,6 +26,7 @@ import type {
 } from '../../contracts/identity.ts';
 import type { ConfigurationStore } from '../../core/ports/configuration.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
+import { modelNameKey, readModelNames, writeModelNames } from './model-names.ts';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -192,10 +193,23 @@ function providerReferences(database: DatabaseSync, id: ProviderId) {
   return providerReferenceCounts(row);
 }
 
-function catalog(database: DatabaseSync) {
+function catalog(database: DatabaseSync, projectId?: string) {
   const members = database
-    .prepare(`SELECT m.*, ${memberReferenceColumns} FROM members m ORDER BY sort_order, name, id`)
-    .all();
+    .prepare(`
+      SELECT m.*, ${memberReferenceColumns},
+        (SELECT json_extract(t.execution_snapshot_json, '$.actualModelName')
+         FROM tasks t JOIN providers p ON p.id = t.provider_id
+         WHERE t.project_id = ? AND t.member_id = m.id AND t.provider_id = m.provider_id
+           AND t.dispatch_started_at IS NOT NULL
+           AND json_extract(t.execution_snapshot_json, '$.providerRevision') = p.revision
+           AND json_extract(t.execution_snapshot_json, '$.modelId') = m.model_id
+           AND json_extract(t.execution_snapshot_json, '$.actualModelId') = m.model_id
+           AND json_type(t.execution_snapshot_json, '$.actualModelName') = 'text'
+           AND trim(json_extract(t.execution_snapshot_json, '$.actualModelName')) <> ''
+         ORDER BY t.dispatch_started_at DESC, t.id DESC LIMIT 1) AS model_name
+      FROM members m ORDER BY sort_order, name, id
+    `)
+    .all(projectId ?? null);
   const providers = database
     .prepare(`SELECT p.*, ${providerReferenceColumns} FROM providers p ORDER BY created_at, id`)
     .all();
@@ -210,9 +224,12 @@ function catalog(database: DatabaseSync) {
   return {
     members: members.map((row) => {
       const member = memberRecord(row);
+      const modelName =
+        typeof row.model_name === 'string' && row.model_name.trim() ? row.model_name : undefined;
 
       return {
         ...member,
+        ...(modelName === undefined ? {} : { modelName }),
         references: memberReferenceCounts(row),
         bindings: memberBindings.get(member.id) ?? [],
       };
@@ -467,8 +484,28 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
   }
 
   return {
-    catalog() {
-      return readSnapshot(catalog);
+    catalog(scope) {
+      const data = readSnapshot((database) => catalog(database, scope?.projectId));
+      if (scope) {
+        const names = readModelNames(root, data.providers);
+        for (const member of data.members) {
+          const name = names.get(modelNameKey(member.providerId, member.modelId));
+          if (name !== undefined) {
+            member.modelName = name;
+          }
+        }
+      }
+
+      return data;
+    },
+    rememberModelNames(provider, options) {
+      const current = read((database) =>
+        database.prepare('SELECT revision FROM providers WHERE id = ?').get(provider.id),
+      );
+
+      if (current?.revision === provider.revision) {
+        writeModelNames(root, provider, options);
+      }
     },
     readCatalog(select) {
       return readSnapshot((database) =>

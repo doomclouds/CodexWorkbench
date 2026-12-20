@@ -121,6 +121,13 @@ function permits(layer, filename, node) {
   const specifier = node.source.value;
   const caller = sourcePath(filename);
   if (specifier === 'node:process') {
+    if (caller === './storage/configuration/model-names.ts') {
+      return (
+        node.type === 'ImportDeclaration' &&
+        node.specifiers.every((item) => item.imported?.name === 'stderr')
+      );
+    }
+
     const allowed = ['env', 'execPath', 'platform'];
 
     return (

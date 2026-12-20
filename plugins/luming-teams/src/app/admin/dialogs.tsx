@@ -9,7 +9,7 @@ import {
   type Editor,
   type MemberModelConfiguration,
 } from './editor.ts';
-import { effortChoices, inheritEffortLabel, modelIdentity } from './forms/index.ts';
+import { effortLabel, effortChoices, inheritEffortLabel, modelIdentity } from './forms/index.ts';
 import './conflict.css';
 
 type State = ReturnType<AdminController['getState']>;
@@ -128,10 +128,15 @@ function describeModel(state: State, configuration: MemberModelConfiguration) {
   const provider = state.catalog?.providers.find((item) => item.id === providerId);
   const providerName = provider?.name ?? (providerId ? '已删除或不可用的提供方' : '未选择提供方');
   const options = providerOptions(state, providerId, modelId);
-  const model = modelId ? modelIdentity(options, modelId).label : '未选择模型';
+  const saved = state.catalog?.members.find(
+    (member) => member.providerId === providerId && member.modelId === modelId && member.modelName,
+  );
+  const model = modelId
+    ? modelIdentity(options, modelId, provider?.kind, saved?.modelName).label
+    : '未选择模型';
   const effort = effortChoices(options).find((choice) => choice.id === reasoningEffort);
   const effortName =
-    reasoningEffort == null ? inheritEffortLabel : effort?.label || reasoningEffort || '默认';
+    reasoningEffort == null ? inheritEffortLabel : effort?.label || effortLabel(reasoningEffort);
 
   return `提供方：${providerName}\n模型：${model}\n推理强度：${effortName}`;
 }

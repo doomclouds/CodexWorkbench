@@ -1,5 +1,49 @@
+import type { ProviderConfiguration } from '../../../contracts/configuration.ts';
 import type { ProviderChoice, ProviderOption } from '../../../contracts/provider.ts';
 import type { SelectOption } from '../../ui/index.ts';
+
+type ProviderKind = ProviderConfiguration['kind'];
+
+const channelNames = new Map([
+  ['deepseek-account', 'DeepSeek Account'],
+  ['deepseek-official', 'DeepSeek Official'],
+]);
+
+function channelModel(id: string, kind?: ProviderKind) {
+  if (kind !== 'deepseek-harness' || !id.startsWith('[')) {
+    return;
+  }
+
+  let pair: unknown;
+  try {
+    pair = JSON.parse(id);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return;
+    }
+
+    throw error;
+  }
+  if (!Array.isArray(pair) || pair.length !== 2) {
+    return;
+  }
+
+  const [source, model] = pair as unknown[];
+  if (typeof source !== 'string' || typeof model !== 'string') {
+    return;
+  }
+  if (!source.trim() || !model.trim()) {
+    return;
+  }
+
+  return { channel: channelNames.get(source) ?? source, model };
+}
+
+export function effortLabel(effort: string) {
+  return ['off', 'low', 'medium', 'high', 'max'].includes(effort)
+    ? effort.charAt(0).toUpperCase() + effort.slice(1)
+    : effort || '默认';
+}
 
 function models(options: readonly ProviderOption[]) {
   return options.find((option) => option.id === 'model')?.choices ?? [];
@@ -10,10 +54,10 @@ function choiceName(choice: ProviderChoice) {
 }
 
 function labels(
-  choices: readonly ProviderChoice[],
+  choices: readonly (ProviderChoice & { channel?: string; model?: string })[],
   format: 'compact' | 'full',
   reserved?: string,
-): (SelectOption & { abbreviated?: boolean })[] {
+): (SelectOption & { name: string; abbreviated?: boolean; channel?: string })[] {
   const suffixes = new Map<string, string>();
   for (const [name, group] of Map.groupBy(choices, choiceName)) {
     if (name !== reserved && group.length === 1) {
@@ -21,6 +65,15 @@ function labels(
     }
 
     const ids = group.map((choice) => choice.value);
+    const channels = group.map((item) => item.channel ?? '');
+    if (channels.every(Boolean)) {
+      const byChannel = new Set(channels).size === group.length;
+      group.forEach(({ value, channel, model }) =>
+        suffixes.set(value, byChannel ? channel! : channel + ' · ' + model),
+      );
+      continue;
+    }
+
     const suffix = format === 'compact' ? compactModelIds(ids) : ids;
     ids.forEach((id, index) => suffixes.set(id, suffix[index] || '默认'));
   }
@@ -31,14 +84,25 @@ function labels(
 
     return {
       id: choice.value,
+      name,
+      channel: choice.channel,
       label: suffix ? name + ' · ' + suffix : name || '默认',
-      ...(format === 'compact' && suffix && suffix !== choice.value && { abbreviated: true }),
+      ...(format === 'compact' &&
+        !choice.channel &&
+        suffix &&
+        suffix !== choice.value && { abbreviated: true }),
     };
   });
 }
 
-export function modelChoices(options: readonly ProviderOption[]) {
-  return labels(models(options), 'compact');
+export function modelChoices(options: readonly ProviderOption[], kind?: ProviderKind) {
+  const choices = models(options).map(({ name, value }) => {
+    const route = channelModel(value, kind);
+    const displayName = name.trim() && name !== value ? name : (route?.model ?? value);
+    return { value, name: displayName, ...route };
+  });
+
+  return labels(choices, 'compact');
 }
 
 export const inheritEffortLabel = '沿用会话配置';
@@ -93,17 +157,22 @@ function compactModelIds(ids: readonly string[]) {
   return ids;
 }
 
-export function modelIdentity(options: readonly ProviderOption[], modelId: string) {
-  const choices = models(options);
-  const choice = choices.find((item) => item.value === modelId);
-  const name = choice ? choiceName(choice) : modelId;
-  const ids = choices.filter((item) => choiceName(item) === name).map((item) => item.value);
-  const duplicate = Boolean(choice && ids.some((id) => id !== modelId));
-  const label = duplicate ? name + ' · ' + modelId : name;
-
+export function modelIdentity(
+  options: readonly ProviderOption[],
+  modelId: string,
+  kind?: ProviderKind,
+  savedName?: string,
+) {
+  const route = channelModel(modelId, kind);
+  const choice = modelChoices(options, kind).find((item) => item.id === modelId);
+  const saved = savedName && savedName !== modelId ? savedName : undefined;
+  const name = choice?.name ?? saved ?? route?.model ?? modelId;
+  const compactLabel = choice?.label ?? name;
+  const suffix = route?.channel ?? (compactLabel !== name ? modelId : undefined);
   return {
     name,
-    label,
-    compactLabel: duplicate ? name + ' · ' + compactModelIds(ids)[ids.indexOf(modelId)] : name,
+    channel: route?.channel,
+    label: suffix ? name + ' · ' + suffix : name,
+    compactLabel,
   };
 }
