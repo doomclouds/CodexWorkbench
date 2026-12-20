@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { memberInput } from '../../tests/support/member.mjs';
+import { createConfigurationStore } from '../../src/storage/configuration/store.ts';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
 
 const test = base.extend({
@@ -103,6 +104,7 @@ test('DSH 成员首次显示历史模型名与渠道，原始 ID 仅展开后可
   await admin.delegate(known.id, admin.project, 'historical-dsh-model', 'accept', {
     title: '已执行模型记录',
   });
+  await expect.poll(() => trace(admin).at(-1)?.method).toBe('session/close');
   const initialTrace = readFileSync(admin.trace, 'utf8');
   expect(trace(admin).filter(({ method }) => method === 'session/prompt')).toHaveLength(1);
   const host = await admin.open(page);
@@ -110,8 +112,12 @@ test('DSH 成员首次显示历史模型名与渠道，原始 ID 仅展开后可
   const pane = frame.getByRole('main');
   await openMember(frame, known.name);
   await expect(modelCaption(frame, known.name)).toHaveText(modelName);
-  await expect(modelCaption(frame, newAccount.name)).toHaveText('deepseek-flash');
-  await expect(modelCaption(frame, newOfficial.name)).toHaveText('deepseek-flash');
+  await expect(modelCaption(frame, newAccount.name)).toHaveText(
+    'deepseek-flash · DeepSeek Account',
+  );
+  await expect(modelCaption(frame, newOfficial.name)).toHaveText(
+    'deepseek-flash · DeepSeek Official',
+  );
   await expect(modelCaption(frame, known.name)).not.toHaveAttribute('title', /deepseek-account/u);
   const model = modelControl(frame);
   await expect(model).toHaveValue(account);
@@ -119,6 +125,20 @@ test('DSH 成员首次显示历史模型名与渠道，原始 ID 仅展开后可
   await expect(model.locator('option:checked')).toHaveText(modelName);
   await expect(effortControl(frame).locator('option:checked')).toHaveText('High');
   await expectChannel(frame, 'DeepSeek Account');
+  await page.setViewportSize({ width: 1154, height: 800 });
+  await page.evaluate(() => window.teamsHost.theme('dark'));
+  const provider = pane.getByRole('combobox', { name: '提供方', exact: true });
+  await expect(provider).toBeDisabled();
+  await expect(pane.getByText('已有会话或任务记录，无法更换提供方。')).toBeVisible();
+  const field = await provider.boundingBox();
+  for (const text of ['渠道', 'DeepSeek Account']) {
+    const box = await pane.getByText(text, { exact: true }).boundingBox();
+    expect(box.x).toBeGreaterThan(field.x + field.width);
+    expect(Math.abs(box.y + box.height / 2 - (field.y + field.height / 2))).toBeLessThan(1);
+  }
+  await capture(host, info, '双栏渠道与提供方控件对齐，说明文字独占第二行');
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.evaluate(() => window.teamsHost.theme('light'));
   const advanced = pane.getByText('高级详情', { exact: true });
   const raw = pane.getByText(account, { exact: true });
   await expect(advanced).toBeVisible();
@@ -137,6 +157,15 @@ test('DSH 成员首次显示历史模型名与渠道，原始 ID 仅展开后可
   await page.keyboard.press('ControlOrMeta+v');
   await expect(search).toHaveValue(account);
   await search.fill('');
+  await search.fill('DeepSeek Official');
+  await expect(directoryTarget(frame, newAccount.name)).toHaveCount(0);
+  await expect(modelCaption(frame, newOfficial.name)).toHaveText(
+    'deepseek-flash · DeepSeek Official',
+  );
+  await search.fill('');
+  await expect(modelCaption(frame, newAccount.name)).toHaveText(
+    'deepseek-flash · DeepSeek Account',
+  );
   await capture(host, info, '展开高级详情并复制完整双元组模型 ID');
   await advanced.click();
   await expect(raw).toBeHidden();
@@ -157,6 +186,51 @@ test('DSH 成员首次显示历史模型名与渠道，原始 ID 仅展开后可
   expect(diagnostics(host)).toHaveLength(0);
   expect(diagnostics(other)).toHaveLength(0);
   expect(readFileSync(admin.trace, 'utf8')).toBe(initialTrace);
+});
+
+test('同渠道成员保留简洁模型名，部分目录下的同名异渠道成员仍可辨认', async ({
+  page,
+  admin,
+}, info) => {
+  const { members } = admin.configuration;
+  const first = members.create(memberInput('成员甲', { modelId: account }));
+  const second = members.create(memberInput('成员乙', { modelId: account }));
+  const host = await admin.open(page);
+  await expect(modelCaption(host.frame, first.name)).toHaveText('deepseek-flash');
+  await expect(modelCaption(host.frame, second.name)).toHaveText('deepseek-flash');
+  expect(diagnostics(host)).toHaveLength(0);
+
+  const third = members.create(memberInput('成员丙', { modelId: official }));
+  const store = createConfigurationStore(admin.directory);
+  const provider = store.getProvider(first.providerId);
+  const at = Date.now();
+  for (const [index, values] of [[account, official], [account]].entries()) {
+    store.recordProbe(provider, {
+      at: at + index,
+      status: 'ready',
+      discovery: true,
+      options: [
+        {
+          id: 'model',
+          currentValue: account,
+          choices: values.map((value) => ({ value, name: modelName })),
+        },
+      ],
+    });
+  }
+
+  const reopened = await admin.open(await admin.newPage());
+  await expect(modelCaption(reopened.frame, first.name)).toHaveText(accountLabel);
+  await expect(modelCaption(reopened.frame, second.name)).toHaveText(accountLabel);
+  await expect(modelCaption(reopened.frame, third.name)).toHaveText(officialLabel);
+  const search = reopened.frame.getByRole('searchbox', { name: '搜索成员' });
+  await search.fill(third.name);
+  await expect(directoryTarget(reopened.frame, first.name)).toHaveCount(0);
+  await expect(modelCaption(reopened.frame, third.name)).toHaveText(officialLabel);
+  await search.fill('');
+  await capture(reopened, info, '部分目录同名模型保留渠道区分');
+  expect(diagnostics(reopened)).toHaveLength(0);
+  expect(admin.traceExists()).toBe(false);
 });
 
 test('DSH 同名模型按渠道区分，刷新与保存后保留名称及原始 ID，窄窗重开仍可辨认', async ({

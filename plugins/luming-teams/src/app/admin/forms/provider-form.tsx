@@ -8,7 +8,7 @@ import {
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import type { ProviderState } from '../../../contracts/provider-state.ts';
 import { modelChoices } from './model-labels.ts';
-import { permissionOptions } from '../permission-labels.ts';
+import { allowsWorkspaceWrite, permissionOptions } from '../permission-labels.ts';
 import {
   ConnectionStatus,
   ServiceTime,
@@ -29,6 +29,7 @@ const credentialError = '启动设置不能包含明文凭据，请在适配器�
 
 export interface ProviderFormProps {
   value: ProviderDraft;
+  initial: ProviderDraft;
   onChange: (value: ProviderDraft) => void;
   members: readonly Member[];
   connection?: ConnectionState;
@@ -418,9 +419,11 @@ function RelatedMembers({
 
 function ProviderPermission({
   value,
+  initial,
   onChange,
+  members,
   disabled,
-}: Pick<ProviderFormProps, 'value' | 'onChange' | 'disabled'>) {
+}: Pick<ProviderFormProps, 'value' | 'initial' | 'onChange' | 'members' | 'disabled'>) {
   if (value.kind !== 'deepseek-harness') {
     return (
       <div className="teams-admin-fields__static-row">
@@ -430,28 +433,55 @@ function ProviderPermission({
     );
   }
 
+  const raising = allowsWorkspaceWrite(value) && !allowsWorkspaceWrite(initial);
+
   return (
-    <Select
-      label="权限上限"
-      value={value.settings.permissionMode ?? 'read-only'}
-      disabled={disabled}
-      options={permissionOptions}
-      description="允许成员选择的最高权限。保存后下次执行生效，切换权限时创建新会话。正在执行的任务沿用启动权限。"
-      onValueChange={(permissionMode) =>
-        onChange({
-          ...value,
-          settings: {
-            ...value.settings,
-            permissionMode: permissionMode === 'workspace-write' ? 'workspace-write' : 'read-only',
-          },
-        })
-      }
-    />
+    <>
+      <Select
+        label="权限上限"
+        value={value.settings.permissionMode ?? 'read-only'}
+        disabled={disabled}
+        options={permissionOptions}
+        description="允许成员选择的最高权限。保存后下次执行生效，切换权限时创建新会话。正在执行的任务沿用启动权限。"
+        onValueChange={(permissionMode) =>
+          onChange({
+            ...value,
+            settings: {
+              ...value.settings,
+              permissionMode:
+                permissionMode === 'workspace-write' ? 'workspace-write' : 'read-only',
+            },
+          })
+        }
+      />
+      {raising && (
+        <div className="teams-admin-fields__message" role="status">
+          <StatusText tone="warning">{permissionImpact(members, value.enabled)}</StatusText>
+        </div>
+      )}
+    </>
   );
+}
+
+function permissionImpact(members: readonly Member[], enabled: boolean) {
+  const writers = members.filter((member) => member.permissionMode === 'workspace-write');
+  const active = writers.filter((member) => member.enabled).map((member) => member.name);
+  const inactive = writers.filter((member) => !member.enabled).map((member) => member.name);
+
+  return [
+    active.length
+      ? `${enabled ? '保存后' : '保存并启用提供方后'}，${active.length} 位已启用成员将恢复工作区可写资格（${active.join('、')}）。`
+      : '没有已启用的成员会恢复写权限。',
+    inactive.length
+      ? `另有 ${inactive.length} 位已停用成员（${inactive.join('、')}），启用后才可执行。`
+      : '',
+    '其他关联成员的权限不变。每次任务仍须显式授权才能写入工作区。',
+  ].join('');
 }
 
 export function ProviderForm({
   value,
+  initial,
   onChange,
   members,
   connection,
@@ -592,7 +622,13 @@ export function ProviderForm({
           </div>
         </>
       )}
-      <ProviderPermission value={value} onChange={onChange} disabled={disabled} />
+      <ProviderPermission
+        value={value}
+        initial={initial}
+        onChange={onChange}
+        members={members}
+        disabled={disabled}
+      />
 
       <AvailableModels
         kind={value.kind}

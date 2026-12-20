@@ -73,12 +73,14 @@ test('提供方与成员分别显式选择可写权限，重开后恢复，提�
   await ceiling.selectOption({ label: '工作区可读写' });
   expect(providerMode()).toBe('read-only');
   await expect(button(frame, '保存更改')).toBeEnabled();
+  await expect(frame.getByText(/没有已启用的成员会恢复写权限/u)).toBeVisible();
   await ceiling.scrollIntoViewIfNeeded();
   await capture(host, info, '提供方明确选择工作区可读写上限');
   await button(frame, '保存更改').click();
   await expect.poll(providerMode).toBe('workspace-write');
   await expect(button(frame, '保存更改')).toBeDisabled();
   await expect(ceiling).toHaveValue('workspace-write');
+  await expect(frame.getByText(/没有已启用的成员会恢复写权限/u)).toHaveCount(0);
 
   await openMember(frame, reader.name);
   await expect(permission(frame, '默认权限')).toHaveValue('read-only');
@@ -130,6 +132,80 @@ test('提供方与成员分别显式选择可写权限，重开后恢复，提�
   await capture(reopened, info, '提供方降权后成员实际权限受限并保留原设定');
   expect(members.get(member.id)).toEqual(saved);
   expect(memberMode(reader.id)).toBe('read-only');
+});
+
+test('提供方恢复可写上限前展示受影响成员，取消与保存后清除提示', async ({ page, admin }, info) => {
+  const { provider, members } = admin.configuration;
+  const initial = provider.get('deepseek-harness');
+  const writable = provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, permissionMode: 'workspace-write' },
+  });
+  const editor = members.create(memberInput('工作区编辑员', { permissionMode: 'workspace-write' }));
+  const maintainer = members.create(
+    memberInput('文件维护员', { permissionMode: 'workspace-write' }),
+  );
+  const inactive = members.create(
+    memberInput('已停用编辑员', { enabled: false, permissionMode: 'workspace-write' }),
+  );
+  const reader = members.create(memberInput('只读复核员', { permissionMode: 'read-only' }));
+  const limited = provider.update(writable.id, writable.revision, {
+    settings: { ...writable.settings, permissionMode: 'read-only' },
+  });
+  const candidates = () => new Map(members.candidates().map((member) => [member.id, member]));
+  expect(candidates().get(editor.id).permissionMode).toBeUndefined();
+  expect(candidates().get(maintainer.id).permissionMode).toBeUndefined();
+  expect(candidates().has(inactive.id)).toBe(false);
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  const host = await admin.open(page, { theme: 'dark' });
+  const { frame } = host;
+  await openMember(frame, editor.name);
+  await expectReadOnly(frame);
+  await openProvider(frame);
+  const ceiling = permission(frame, '权限上限');
+  const notice = frame.getByText(/将恢复工作区可写资格/u);
+  await expect(ceiling).toHaveValue('read-only');
+  await expect(notice).toHaveCount(0);
+  await ceiling.selectOption('workspace-write');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('2 位已启用成员将恢复工作区可写资格');
+  await expect(notice).toContainText(editor.name);
+  await expect(notice).toContainText(maintainer.name);
+  await expect(notice).toContainText(`1 位已停用成员（${inactive.name}），启用后才可执行`);
+  await expect(notice).not.toContainText(reader.name);
+  await expect(notice).toContainText('其他关联成员的权限不变。每次任务仍须显式授权');
+  expect(provider.get(initial.id)).toEqual(limited);
+  await notice.scrollIntoViewIfNeeded();
+  await assertFits(host);
+  await capture(host, info, '暗色窄窗-恢复权限前展示受影响成员及停用成员');
+
+  await ceiling.selectOption('read-only');
+  await expect(notice).toHaveCount(0);
+  await ceiling.selectOption('workspace-write');
+  await expect(notice).toBeVisible();
+  await button(frame, '取消').click();
+  await expect(ceiling).toHaveValue('read-only');
+  await expect(notice).toHaveCount(0);
+  expect(provider.get(initial.id)).toEqual(limited);
+
+  await ceiling.selectOption('workspace-write');
+  await expect(notice).toBeVisible();
+  await button(frame, '保存更改').click();
+  await expect.poll(() => provider.get(initial.id).settings.permissionMode).toBe('workspace-write');
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await expect(notice).toHaveCount(0);
+  for (const member of [editor, maintainer, inactive, reader]) {
+    expect(members.get(member.id)).toEqual(member);
+  }
+  expect(candidates().get(editor.id).permissionMode).toBe('workspace-write');
+  expect(candidates().get(maintainer.id).permissionMode).toBe('workspace-write');
+  expect(candidates().has(inactive.id)).toBe(false);
+  expect(candidates().get(reader.id).permissionMode).toBeUndefined();
+  await openMember(frame, editor.name);
+  await expect(permission(frame, '默认权限')).toHaveValue('workspace-write');
+  await button(frame, '返回目录').click();
+  await openMember(frame, reader.name);
+  await expect(permission(frame, '默认权限')).toHaveValue('read-only');
 });
 
 test('本机 ACP 提供方及成员无可写权限选项', async ({ page, admin }, info) => {

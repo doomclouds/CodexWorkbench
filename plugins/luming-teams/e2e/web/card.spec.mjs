@@ -202,7 +202,7 @@ async function openCard(page, width, task = initialTask) {
             params: {
               content: [],
               structuredContent: task,
-              _meta: { cardToken: 'fixture-token' },
+              _meta: task.tasks ? { groupToken: 'fixture-token' } : { cardToken: 'fixture-token' },
             },
           });
         }
@@ -222,9 +222,13 @@ async function openCard(page, width, task = initialTask) {
     { html: cardHtml, width, task },
   );
   const frame = page.frameLocator('iframe');
-  await expect(frame.locator('.status')).toHaveText(
-    stateExamples.find((example) => example.status === task.status).label,
-  );
+  if (task.tasks) {
+    await expect(frame.locator('.group-member')).toHaveCount(task.tasks.length);
+  } else {
+    await expect(frame.locator('.status')).toHaveText(
+      stateExamples.find((example) => example.status === task.status).label,
+    );
+  }
 
   return frame;
 }
@@ -254,6 +258,134 @@ async function captureCard(frame, info, name) {
   await frame.locator('.card').screenshot({ path });
   await info.attach(name, { path, contentType: 'image/png' });
 }
+
+test('多人卡片在执行期间汇总中断并完整展示一次失败原因', async ({ page }, info) => {
+  const now = Date.now();
+  const tasks = Array.from({ length: 4 }, (_, index) => ({
+    ...initialTask,
+    taskId: 'group-task-' + index,
+    memberId: 'group-member-' + index,
+    memberName: '审查员 ' + (index + 1),
+    createdAt: now - 250000,
+    startedAt: now - 230000,
+    updatedAt: now - 160000,
+    ...(index >= 2
+      ? { status: 'accepted', phase: 'finished', submittedAt: now - 10000, finishedAt: now }
+      : {}),
+    events: [{ sequence: 1, kind: 'analysis', at: now - 160000, message: '核对现场记录' }],
+  }));
+  const frame = await openCard(page, 270, { title: '四位成员协作验证', tasks });
+  const groupCount = frame.locator('.group-count');
+  const row = frame.locator('.group-member').nth(1);
+  const summary = row.locator('summary');
+  const timeline = row.getByRole('list', { name: '执行时间线' });
+  await expect(groupCount).toHaveText('4 位成员 · 2 人执行中');
+  await page.evaluate(() => window.teamsCardTest.theme('dark'));
+  await summary.press('Enter');
+  await expect(row.locator('.task-recent')).toContainText('核对现场记录');
+  await expect(timeline).toContainText('核对现场记录');
+
+  await expect.poll(() => page.evaluate(() => window.teamsCardTest.calls().length)).toBe(1);
+  const at = Date.now();
+  const reason = '已达到任务总时限（0.8 秒），未能确认执行结果，请先检查现场';
+  await respond(page, {
+    updates: [
+      {
+        ...tasks[1],
+        revision: 6,
+        status: 'interrupted',
+        phase: 'finished',
+        updatedAt: at,
+        finishedAt: at,
+        progressMessage: reason,
+        errorMessage: reason,
+        events: [...tasks[1].events, { sequence: 2, kind: 'interrupted', at, message: reason }],
+      },
+    ],
+  });
+  await expect(row.locator('.group-status')).toHaveText('已中断');
+  await expect(groupCount).toHaveText('4 位成员 · 1 人执行中 · 1 人中断');
+  await expect(summary).toBeFocused();
+  await expect(row.locator('.review-note')).toHaveText(reason);
+  await expect(row.getByText(reason, { exact: true })).toHaveCount(1);
+  await expect(row.getByText('请先核对工作现场，再决定是否重新执行。')).toBeVisible();
+  await expect(timeline).toContainText('核对现场记录');
+  const terminal = timeline.locator('li[data-kind="interrupted"]');
+  await expect(terminal.locator('p')).toHaveText('已中断');
+  await expect(terminal.locator('time')).toHaveAttribute('datetime', new Date(at).toISOString());
+  await captureCard(frame, info, '窄窗-执行中和中断');
+
+  await page.evaluate(() => {
+    document.querySelector('iframe').width = '680';
+    window.teamsCardTest.theme('light');
+  });
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(timeline).toBeVisible();
+  await expect(summary).toBeFocused();
+  await captureCard(frame, info, '宽窗-执行中和中断');
+
+  await expect.poll(() => page.evaluate(() => window.teamsCardTest.calls().length)).toBe(2);
+  await respond(page, {
+    updates: [
+      {
+        ...tasks[0],
+        revision: 6,
+        status: 'accepted',
+        phase: 'finished',
+        updatedAt: at,
+        submittedAt: at,
+        finishedAt: at,
+      },
+    ],
+  });
+  await expect(groupCount).toHaveText('4 位成员 · 3 人通过 · 1 人中断');
+});
+
+test('多人卡片保留不同的失败事件、相同文案的普通活动及无时间线的失败时间', async ({ page }) => {
+  const at = initialTask.updatedAt;
+  const reason = '无法确认工作现场';
+  const failure = {
+    ...initialTask,
+    status: 'interrupted',
+    phase: 'finished',
+    finishedAt: at,
+    errorMessage: reason,
+    progressMessage: reason,
+  };
+  const frame = await openCard(page, 270, {
+    title: '检查不同类型的失败记录',
+    tasks: [
+      {
+        ...failure,
+        events: [{ sequence: 1, kind: 'interrupted', at, message: '任务连接中断' }],
+      },
+      {
+        ...failure,
+        taskId: 'ordinary-task',
+        memberId: 'ordinary-member',
+        events: [{ sequence: 1, kind: 'analysis', at, message: reason }],
+      },
+      {
+        ...failure,
+        taskId: 'without-event',
+        memberId: 'without-event-member',
+        status: 'failed',
+      },
+    ],
+  });
+  const rows = frame.locator('.group-member');
+  for (const row of await rows.all()) {
+    await row.locator('summary').press('Enter');
+    await expect(row.locator('.review-note')).toHaveText(reason);
+  }
+  await expect(rows.nth(0).locator('.task-recent')).toContainText('任务连接中断');
+  await expect(rows.nth(0).locator('.teams-task-timeline p')).toHaveText('任务连接中断');
+  await expect(rows.nth(1).locator('.task-recent')).toContainText(reason);
+  await expect(rows.nth(1).locator('.teams-task-timeline p')).toHaveText(reason);
+  await expect(rows.nth(2).getByText(reason, { exact: true })).toHaveCount(1);
+  await expect(rows.nth(2).locator('.task-recent-message')).toHaveText('执行失败');
+  await expect(rows.nth(2).locator('.task-recent-time')).toBeVisible();
+});
 
 test('执行阶段变化由独立的状态区域播报并保留详情焦点', async ({ page }) => {
   const frame = await openCard(page, 520);

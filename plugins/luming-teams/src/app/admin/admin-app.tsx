@@ -106,6 +106,7 @@ function ProviderFields({
     <ProviderForm
       key={editor.key}
       value={editor.draft}
+      initial={editor.initial}
       onChange={(draft) => controller.changeProvider(draft)}
       members={state.catalog?.members.filter((member) => member.providerId === provider?.id) ?? []}
       options={provider ? providerOptions(state, provider.id) : []}

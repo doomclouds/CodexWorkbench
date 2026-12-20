@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { memberInput } from '../../tests/support/member.mjs';
@@ -27,6 +27,28 @@ async function openDirectory(host) {
   await expect(host.frame.getByRole('searchbox', { name: '搜索任务' })).toBeVisible();
 }
 
+async function settlePair(connection, metadata, started, review) {
+  const ids = started.structuredContent.tasks.map(({ taskId }) => taskId);
+  expect(new Set(ids).size).toBe(2);
+  for (const [index, taskId] of ids.entries()) {
+    const delivery = await waitFor(connection, taskId, metadata, settled);
+    expect(delivery.status).toBe('submitted');
+    if (!review) {
+      continue;
+    }
+
+    await connection.invoke(
+      'team_review',
+      {
+        taskId,
+        reviewToken: delivery.reviewToken,
+        ...verdict(delivery.revision, index === 0 ? 'accept' : 'reject'),
+      },
+      metadata,
+    );
+  }
+}
+
 test('任务入口按批次管理两成员实际委派，切换详情、搜索、重开及当前项目隔离', async ({
   context,
   page,
@@ -52,21 +74,7 @@ test('任务入口按批次管理两成员实际委派，切换详情、搜索�
       },
       metadata,
     );
-    const ids = started.structuredContent.tasks.map(({ taskId }) => taskId);
-    expect(new Set(ids).size).toBe(2);
-    for (const [index, taskId] of ids.entries()) {
-      const delivery = await waitFor(connection, taskId, metadata, settled);
-      expect(delivery.status).toBe('submitted');
-      await connection.invoke(
-        'team_review',
-        {
-          taskId,
-          reviewToken: delivery.reviewToken,
-          ...verdict(delivery.revision, index === 0 ? 'accept' : 'reject'),
-        },
-        metadata,
-      );
-    }
+    await settlePair(connection, metadata, started, true);
     await admin.delegate(first.id, admin.project, 'navigation-standalone', 'accept', {
       title: standalone,
     });
@@ -165,6 +173,101 @@ test('任务入口按批次管理两成员实际委派，切换详情、搜索�
     await expect(directory(other.frame, standalone)).toHaveCount(0);
     await expect(other.frame.locator('.admin-directory-target:visible')).toHaveCount(1);
     await capture(other, info, '另一个宿主项目完全隔离任务目录');
+  } finally {
+    await admin.close(info);
+  }
+});
+
+test('短窗任务目录同时展示项目、筛选和同名批次的不同状态', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const first = admin.configuration.members.create(memberInput('布局复核员'));
+    const second = admin.configuration.members.create(memberInput('焦点复核员'));
+    const { connection, metadata } = await admin.model();
+    const title = '界面交付联合核查';
+    for (const round of ['reviewed', 'pending']) {
+      const started = await connection.invoke(
+        'team_start_group',
+        {
+          title,
+          tasks: [
+            request(first.id, round + '-layout', { title: '首屏边界' }),
+            request(second.id, round + '-focus', { title: '键盘焦点' }),
+          ],
+        },
+        metadata,
+      );
+      await settlePair(connection, metadata, started, round === 'reviewed');
+    }
+    await page.setViewportSize({ width: 420, height: 345 });
+    const host = await admin.open(page, { theme: 'dark' });
+    const { frame } = host;
+    await openDirectory(host);
+    const rows = directory(frame, title);
+    await expect(rows).toHaveCount(2);
+    const search = frame.getByRole('searchbox');
+    const filter = frame.getByRole('combobox', { name: '任务状态' });
+    for (const width of [420, 320]) {
+      await page.setViewportSize({ width, height: 345 });
+      await expect(frame.getByText('项目甲', { exact: true })).toBeInViewport();
+      await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      await expect(rows.last()).toBeInViewport({ ratio: 1 });
+      expect((await search.boundingBox()).y).toBe((await filter.boundingBox()).y);
+      await assertFits(host);
+      await capture(host, info, width + 'px 短窗同名批次和状态');
+    }
+    await expect(rows.first()).toContainText('2 人待验收');
+    await expect(rows.last()).toContainText('1 人验收未通过');
+    await search.fill('焦点复核员');
+    await filter.selectOption('rejected');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('1 人验收未通过');
+    await rows.click();
+    await expect(taskRow(frame, '键盘焦点')).toContainText('验收未通过');
+    await button(frame, '返回任务目录').click();
+    await expect(search).toHaveValue('焦点复核员');
+    await expect(filter).toHaveValue('rejected');
+  } finally {
+    await admin.close(info);
+  }
+});
+
+test('长项目名不会被任务搜索框遮挡，末尾仍可读', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const name =
+      'CodexWorkbench-Luming-Teams-Workspace-Automation-Integration-Testing-Regression-Windows-Release-Candidate';
+    const root = join(admin.directory, name);
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'view.ts'), 'export const width = 320;\n');
+    const member = admin.configuration.members.create(memberInput('布局复核员'));
+    await admin.delegate(member.id, root, 'long-project', 'accept', { title: '验证目录布局' });
+    const host = await admin.open(page, { root });
+    await openDirectory(host);
+    const project = host.frame.getByText(name, { exact: true });
+    const task = directory(host.frame, '验证目录布局');
+    await expect(task).toBeVisible();
+    const search = host.frame.getByRole('searchbox');
+    for (const width of [691, 690, 420, 320]) {
+      await page.setViewportSize({ width, height: 345 });
+      await expect(project).toBeVisible();
+      const bounds = await project.evaluate((el) => {
+        const parent = el.parentElement;
+        const rect = parent.getBoundingClientRect();
+        const text = el.getBoundingClientRect();
+        return (
+          getComputedStyle(parent).overflowY === 'auto' ||
+          (text.top >= rect.top && text.bottom <= rect.bottom)
+        );
+      });
+      expect(bounds).toBe(true);
+      await project.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      const box = await project.boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual((await search.boundingBox()).y);
+      await expect(task).toBeInViewport();
+      await assertFits(host);
+      await capture(host, info, width + 'px 长项目名与搜索框');
+    }
   } finally {
     await admin.close(info);
   }

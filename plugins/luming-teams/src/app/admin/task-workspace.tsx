@@ -5,7 +5,7 @@ import type { TaskGroup } from '../../contracts/task-groups.ts';
 import { Button, Select, TextField } from '../ui/index.ts';
 import { taskStatusDisplay } from '../ui/task-display.tsx';
 import type { AdminController } from './controller.ts';
-import { TaskPanel } from './history.tsx';
+import { groupStatuses, TaskPanel } from './history.tsx';
 import './task-workspace.css';
 
 type State = ReturnType<AdminController['getState']>;
@@ -20,6 +20,7 @@ const filters = [
   ...statuses.map((id) => ({ id, label: taskStatusDisplay[id].label })),
 ];
 const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+const preciseTime = new Intl.DateTimeFormat('zh-CN', { timeStyle: 'medium' });
 const date = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
   month: 'numeric',
@@ -38,6 +39,19 @@ function groupDay(group: TaskGroup, today: Date, yesterday: Date) {
   return day;
 }
 
+function groupCaption(group: TaskGroup) {
+  const single = group.tasks.length === 1 ? group.tasks[0] : undefined;
+  if (single) {
+    return single.memberName + ' · ' + taskStatusDisplay[single.status].label;
+  }
+
+  const statuses = groupStatuses(group.tasks).map(
+    ({ status, people }) => people + ' 人' + taskStatusDisplay[status].label,
+  );
+
+  return [group.tasks.length + ' 位成员', ...statuses].join(' · ');
+}
+
 function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'controller'>) {
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
@@ -52,7 +66,13 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
   }, [today]);
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const days = Map.groupBy(history.items, (item) => groupDay(item, today, yesterday));
+  const rows = history.items.map((group) => {
+    const caption = groupCaption(group);
+    const key = JSON.stringify([group.title, Math.floor(group.createdAt / 60000), caption]);
+    return { group, caption, key };
+  });
+  const similar = Map.groupBy(rows, (row) => row.key);
+  const days = Map.groupBy(rows, ({ group }) => groupDay(group, today, yesterday));
   const empty = history.query || history.filter ? '未找到匹配的任务' : '当前项目暂无任务';
   return (
     <div className="admin-directory-list">
@@ -70,10 +90,9 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
         <section key={day} className="admin-task-day">
           <h2>{day}</h2>
           <ul>
-            {groups.map((group) => {
+            {groups.map(({ group, caption, key }) => {
               const selected = history.selected?.id === group.id;
-              const single = group.tasks.length === 1 ? group.tasks[0] : undefined;
-              const meta = single?.memberName ?? group.tasks.length + ' 位成员';
+              const clock = (similar.get(key)?.length ?? 0) > 1 ? preciseTime : time;
               return (
                 <li
                   key={group.id}
@@ -90,7 +109,7 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
                     <span className="admin-directory-text">
                       <strong>{group.title}</strong>
                       <span>
-                        {time.format(group.createdAt)} · {meta}
+                        {clock.format(group.createdAt)} · {caption}
                       </span>
                     </span>
                   </button>
@@ -119,10 +138,13 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
 
 export function TaskWorkspace({ state, history, controller }: Props) {
   const directory = useRef<HTMLElement>(null);
+  const pane = useRef<HTMLElement>(null);
   const previous = useRef(state.showPane);
   useLayoutEffect(() => {
     if (previous.current && !state.showPane) {
       directory.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus();
+    } else if (!previous.current && state.showPane) {
+      pane.current?.querySelector<HTMLButtonElement>('.admin-back-directory')?.focus();
     }
     previous.current = state.showPane;
   }, [state.showPane]);
@@ -166,7 +188,7 @@ export function TaskWorkspace({ state, history, controller }: Props) {
           </>
         )}
       </aside>
-      <main className="admin-pane">
+      <main ref={pane} className="admin-pane">
         {group ? (
           <TaskPanel
             key={group.id}

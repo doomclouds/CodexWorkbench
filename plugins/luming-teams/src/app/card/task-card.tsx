@@ -153,20 +153,33 @@ function TaskModel({ task }: { task: CardView }) {
   );
 }
 
-function latestActivity(task: CardView) {
-  const latest = task.events?.reduce<TimelineEvent | undefined>(
+function latestEvent(task: CardView) {
+  return task.events?.reduce<TimelineEvent | undefined>(
     (previous, event) => (!previous || event.sequence > previous.sequence ? event : previous),
     undefined,
   );
+}
 
+function latestActivity(task: CardView) {
+  const latest = latestEvent(task);
   if (latest && latest.at >= task.updatedAt) {
-    return { at: latest.at, message: latest.message };
+    return latest;
   }
 
   return {
+    kind: task.status,
     at: task.updatedAt,
     message: task.progressMessage || taskStatusDisplay[task.status].label,
   };
+}
+
+function repeatsFailure(task: CardView, activity: Pick<TimelineEvent, 'kind' | 'message'>) {
+  return (
+    (task.status === 'failed' || task.status === 'interrupted') &&
+    activity.kind === task.status &&
+    Boolean(task.errorMessage) &&
+    activity.message === task.errorMessage
+  );
 }
 
 function relativeLabel(seconds: number) {
@@ -195,8 +208,21 @@ function TaskSilence({ task, now }: { task: CardView; now: number }) {
   );
 }
 
-function TaskRecent({ task, now }: { task: CardView; now: number }) {
+function TaskRecent({
+  task,
+  now,
+  failureEvent,
+}: {
+  task: CardView;
+  now: number;
+  failureEvent?: TimelineEvent;
+}) {
   const recent = latestActivity(task);
+  const repeated = repeatsFailure(task, recent);
+  if (repeated && recent.at === failureEvent?.at) {
+    return null;
+  }
+
   const when =
     task.status === 'running'
       ? relativeLabel(Math.max(0, Math.floor((now - recent.at) / 1000)))
@@ -206,7 +232,7 @@ function TaskRecent({ task, now }: { task: CardView; now: number }) {
     <div className="task-recent">
       <span className="task-recent-message">
         <FileText aria-hidden="true" />
-        <span>{recent.message}</span>
+        <span>{repeated ? taskStatusDisplay[task.status].label : recent.message}</span>
       </span>
       <span className="task-recent-time" title={dateLabel(recent.at)}>
         {when}
@@ -218,9 +244,11 @@ function TaskRecent({ task, now }: { task: CardView; now: number }) {
 function TaskDetailsContent({
   task,
   showReviewCount = false,
+  events = task.events,
 }: {
   task: CardView;
   showReviewCount?: boolean;
+  events?: readonly TimelineEvent[];
 }) {
   return (
     <>
@@ -246,10 +274,10 @@ function TaskDetailsContent({
       {task.status === 'interrupted' && (
         <p className="muted">请先核对工作现场，再决定是否重新执行。</p>
       )}
-      {task.events && task.events.length > 0 && (
+      {events && events.length > 0 && (
         <div className="task-activity">
           <h3>执行时间线</h3>
-          <TaskTimeline events={task.events} compact />
+          <TaskTimeline events={events} compact />
         </div>
       )}
     </>
@@ -348,6 +376,14 @@ function SingleTaskCard({
 function GroupMember({ task, now }: { task: CardView; now: number }) {
   const name = task.memberName || '团队成员';
   const { label, tone, icon: Icon } = taskStatusDisplay[task.status];
+  const latest = latestEvent(task);
+  const failureEvent = latest && repeatsFailure(task, latest) ? latest : undefined;
+  const events = failureEvent
+    ? task.events?.map((event) =>
+        event.sequence === failureEvent.sequence ? { ...event, message: label } : event,
+      )
+    : task.events;
+
   return (
     <details className="group-member" data-task-id={task.taskId}>
       <summary>
@@ -371,8 +407,8 @@ function GroupMember({ task, now }: { task: CardView; now: number }) {
       </summary>
       <div className="group-member-detail">
         <TaskModel task={task} />
-        <TaskRecent task={task} now={now} />
-        <TaskDetailsContent task={task} showReviewCount />
+        <TaskRecent task={task} now={now} failureEvent={failureEvent} />
+        <TaskDetailsContent task={task} events={events} showReviewCount />
       </div>
     </details>
   );
@@ -388,9 +424,9 @@ function GroupTaskCard({
   const running = group.tasks.filter((task) => task.status === 'running').length;
   const { cardRef, now } = useCardClock(running > 0);
   const outcomeLabels = {
-    queued: '排队中',
-    submitted: '待验收',
-    accepted: '通过',
+    ...(running
+      ? { running: '执行中' }
+      : { queued: '排队中', submitted: '待验收', accepted: '通过' }),
     rejected: '未通过',
     failed: '失败',
     cancelled: '取消',
@@ -400,7 +436,7 @@ function GroupTaskCard({
     const count = group.tasks.filter((task) => task.status === status).length;
     return count ? [count + ' 人' + label] : [];
   });
-  const summary = running ? running + ' 人执行中' : outcomes.join(' · ');
+  const summary = outcomes.join(' · ');
   return (
     <section ref={cardRef} className="card group-card" aria-label="鹿鸣团队协作任务组">
       <header className="group-summary">

@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Clock } from 'luci
 import type { HistoryDetail } from '../../contracts/admin.ts';
 import type { GroupItem, TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskStatus } from '../../contracts/task.ts';
-import { Avatar, Button, StatusText, Tabs } from '../ui/index.ts';
+import { Avatar, Button, StatusText, Tabs, type FocusHandle } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 import { TaskTimeline } from '../ui/task-timeline.tsx';
 import { Markdown } from '../ui/markdown.tsx';
@@ -73,14 +73,20 @@ function TaskPill({ status }: { status: TaskStatus }) {
   );
 }
 
-function GroupStatus({ tasks }: { tasks: readonly GroupItem[] }) {
+export function groupStatuses(tasks: readonly GroupItem[]) {
   const outstanding = tasks.filter((task) => task.status !== 'accepted');
   const statuses = Map.groupBy(outstanding.length ? outstanding : tasks, (task) => task.status);
+  return Array.from(statuses, ([status, items]) => ({
+    status,
+    people: new Set(items.map((item) => item.memberId)).size,
+  }));
+}
+
+function GroupStatus({ tasks }: { tasks: readonly GroupItem[] }) {
   return (
     <div className="admin-batch-status" role="status">
-      {Array.from(statuses, ([status, items]) => {
+      {groupStatuses(tasks).map(({ status, people }) => {
         const { label, icon: Icon } = taskStatusDisplay[status];
-        const people = new Set(items.map((item) => item.memberId)).size;
         return (
           <span key={status} className="admin-batch-status-item" data-status={status}>
             <Icon aria-hidden="true" />
@@ -163,6 +169,14 @@ function TaskNavigation({
   const index = group.tasks.findIndex((task) => task.id === detailId);
   const previous = group.tasks[index - 1];
   const next = group.tasks[index + 1];
+  const previousButton = useRef<FocusHandle>(null);
+  const nextButton = useRef<FocusHandle>(null);
+  const pendingFocus = useRef<FocusHandle | null>(null);
+  useLayoutEffect(() => {
+    pendingFocus.current?.focus();
+    pendingFocus.current = null;
+  }, [detailId]);
+
   return (
     <div className="admin-task-navigation">
       <Button
@@ -181,7 +195,15 @@ function TaskNavigation({
             iconOnly
             variant="ghost"
             disabled={!previous}
-            onActivate={() => previous && onSelect(previous.id)}
+            ref={previousButton}
+            onActivate={() => {
+              if (previous) {
+                if (index === 1 && previousButton.current?.isFocused()) {
+                  pendingFocus.current = nextButton.current;
+                }
+                onSelect(previous.id);
+              }
+            }}
           />
           <span aria-live="polite">
             {index + 1} / {group.tasks.length}
@@ -192,7 +214,15 @@ function TaskNavigation({
             iconOnly
             variant="ghost"
             disabled={!next}
-            onActivate={() => next && onSelect(next.id)}
+            ref={nextButton}
+            onActivate={() => {
+              if (next) {
+                if (index === group.tasks.length - 2 && nextButton.current?.isFocused()) {
+                  pendingFocus.current = previousButton.current;
+                }
+                onSelect(next.id);
+              }
+            }}
           />
         </div>
       )}
@@ -212,7 +242,7 @@ export function TaskPanel({
 }: TaskPanelProps) {
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const detailPane = useRef<HTMLDivElement>(null);
-  const last = useRef<{ groupId: string; detailId?: string }>(undefined);
+  const returningRow = useRef<string>(undefined);
   const [now, setNow] = useState(Date.now);
   const running = group.tasks.some((task) => task.status === 'running');
   useEffect(() => {
@@ -225,15 +255,14 @@ export function TaskPanel({
     return () => clearInterval(timer);
   }, [running]);
   useLayoutEffect(() => {
-    const previous = last.current;
-    if (!detailId && previous?.detailId && previous.groupId === group.id) {
-      rows.current.get(previous.detailId)?.focus();
+    if (!detailId && returningRow.current) {
+      rows.current.get(returningRow.current)?.focus();
     }
-    if (detailId && detailId !== previous?.detailId && detailPane.current) {
+    if (detailId && detailPane.current) {
       detailPane.current.scrollTop = 0;
     }
-    last.current = { groupId: group.id, detailId };
-  }, [group.id, detailId]);
+    returningRow.current = undefined;
+  }, [detailId]);
 
   const task = group.tasks.find((item) => item.id === detailId);
   const loaded = detail && task && detail.id === detailId;
@@ -263,7 +292,15 @@ export function TaskPanel({
       </div>
       {detailId && (
         <div className="admin-pane-scroll admin-task-panel" ref={detailPane}>
-          <TaskNavigation group={group} detailId={detailId} onBack={onBack} onSelect={onSelect} />
+          <TaskNavigation
+            group={group}
+            detailId={detailId}
+            onBack={() => {
+              returningRow.current = detailId;
+              onBack();
+            }}
+            onSelect={onSelect}
+          />
           {error && (
             <div className="admin-error" role="alert">
               <p>{error}</p>

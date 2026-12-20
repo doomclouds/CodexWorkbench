@@ -41,6 +41,7 @@
 .teams-admin-fields__pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: start;
   gap: var(--teams-ui-space-6);
 }
 
@@ -90,6 +91,13 @@
 .teams-admin-fields__static-row {
   align-items: center;
   min-height: var(--teams-ui-control-height);
+}
+
+@container (width > 660px) {
+  .teams-admin-fields__pair > .teams-admin-fields__static-row {
+    align-items: start;
+    padding-top: var(--teams-ui-space-2);
+  }
 }
 
 .teams-admin-fields__row-action,

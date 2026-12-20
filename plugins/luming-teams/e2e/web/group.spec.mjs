@@ -4,6 +4,22 @@ import { request, verdict } from '../../tests/support/task.mjs';
 import { settled, waitFor } from '../../tests/support/mcp.mjs';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
 
+async function expectFocusClearance(summary) {
+  await expect(summary).toBeFocused();
+  const geometry = await summary.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const model = element.nextElementSibling.querySelector('.model');
+    const outerRing = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    return {
+      focusVisible: element.matches(':focus-visible'),
+      clearance:
+        model.getBoundingClientRect().top - element.getBoundingClientRect().bottom - outerRing,
+    };
+  });
+  expect(geometry.focusVisible).toBe(true);
+  expect(geometry.clearance).toBeGreaterThan(0);
+}
+
 test('同轮四位成员共用卡片，逐人展开、跟踪执行时间线和独立验收', async ({ context }, info) => {
   const admin = await setupAdmin(context);
   try {
@@ -75,12 +91,13 @@ test('同轮四位成员共用卡片，逐人展开、跟踪执行时间线和�
     const elapsed = rows.nth(1).locator('.task-elapsed');
     const time = await elapsed.innerText();
     await expect(elapsed).not.toHaveText(time);
-    await expect(summary).toBeFocused();
+    await expectFocusClearance(summary);
     await capture(host, info, '多人执行与时间线-暗色');
     await assertFits(host);
     await page.setViewportSize({ width: 320, height: 990 });
     await page.evaluate(() => window.teamsHost.theme('light'));
     await expect(timeline).toBeVisible();
+    await expectFocusClearance(summary);
     await assertFits(host);
     await capture(host, info, '窄窗展开-亮色');
     const pending = await waitFor(connection, ids[2], metadata, settled);

@@ -448,6 +448,7 @@ body {
   display: grid;
   gap: var(--teams-ui-space-2);
   margin-inline-start: calc(var(--teams-ui-profile) + var(--teams-ui-space-3));
+  padding-top: var(--teams-ui-space-2);
   padding-bottom: var(--teams-ui-space-3);
   font-size: var(--teams-ui-text-md);
 }

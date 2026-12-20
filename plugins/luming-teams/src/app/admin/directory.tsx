@@ -182,6 +182,37 @@ function ProviderRow({
   );
 }
 
+function directoryMembers(state: State) {
+  const memberModels =
+    state.catalog?.members.map((member) => {
+      const kind = state.catalog?.providers.find((item) => item.id === member.providerId)?.kind;
+      return {
+        member,
+        kind,
+        model: modelIdentity(
+          providerOptions(state, member.providerId, member.modelId),
+          member.modelId,
+          kind,
+          member.modelName,
+        ),
+      };
+    }) ?? [];
+  const plainChannelModels = memberModels.filter(
+    ({ kind, model }) =>
+      kind === 'deepseek-harness' && model.channel && model.compactLabel === model.name,
+  );
+
+  for (const group of Map.groupBy(plainChannelModels, ({ model }) => model.name).values()) {
+    if (new Set(group.map(({ model }) => model.channel)).size > 1) {
+      for (const { model } of group) {
+        model.compactLabel = model.label;
+      }
+    }
+  }
+
+  return memberModels;
+}
+
 export function Directory({ state, controller }: { state: State; controller: AdminController }) {
   const directory = useRef<HTMLElement>(null);
   const search = useRef<TextControlHandle>(null);
@@ -208,22 +239,11 @@ export function Directory({ state, controller }: { state: State; controller: Adm
   const memberTab = state.section === 'members';
   const memberMatches = memberQuery.trim().toLocaleLowerCase();
   const providerMatches = providerQuery.trim().toLocaleLowerCase();
-  const members =
-    state.catalog?.members
-      .map((member) => ({
-        member,
-        model: modelIdentity(
-          providerOptions(state, member.providerId, member.modelId),
-          member.modelId,
-          state.catalog?.providers.find((item) => item.id === member.providerId)?.kind,
-          member.modelName,
-        ),
-      }))
-      .filter(({ member, model }) =>
-        [member.name, member.description, member.modelId, model.name, model.label].some((value) =>
-          value.toLocaleLowerCase().includes(memberMatches),
-        ),
-      ) ?? [];
+  const members = directoryMembers(state).filter(({ member, model }) =>
+    [member.name, member.description, member.modelId, model.name, model.label].some((value) =>
+      value.toLocaleLowerCase().includes(memberMatches),
+    ),
+  );
   const providers =
     state.catalog?.providers.filter((provider) =>
       provider.name.toLocaleLowerCase().includes(providerMatches),

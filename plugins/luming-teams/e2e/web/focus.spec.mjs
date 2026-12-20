@@ -3,6 +3,8 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { memberInput } from '../../tests/support/member.mjs';
+import { settled, waitFor } from '../../tests/support/mcp.mjs';
+import { request, verdict } from '../../tests/support/task.mjs';
 import { capture, setupAdmin } from './support/admin.mjs';
 
 function gatedDiscovery(admin) {
@@ -315,6 +317,146 @@ test('任务管理导航随窗口宽度切换方向及键盘操作', async ({ pa
     await expect(members).toBeFocused();
     await members.press('ArrowDown');
     await expect(providers).toBeFocused();
+  } finally {
+    await admin.close(info);
+  }
+});
+
+test('任务目录与成员任务翻页键盘接续焦点，宽窗预览及刷新保留焦点', async ({
+  page,
+  context,
+}, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const groupTitle = '键盘联合审查';
+    const standalone = '独立任务';
+    const titles = ['检查任务导航', '检查翻页状态', '检查焦点返回'];
+    const members = titles.map((title) => admin.configuration.members.create(memberInput(title)));
+    await admin.delegate(members[0].id, admin.project, 'focus-single', 'accept', {
+      title: standalone,
+    });
+    const { connection, metadata } = await admin.model();
+    const started = await connection.invoke(
+      'team_start_group',
+      {
+        title: groupTitle,
+        tasks: members.map((member, index) =>
+          request(member.id, 'focus-group-' + index, { title: titles[index] }),
+        ),
+      },
+      metadata,
+    );
+    const submitted = [];
+    for (const { taskId } of started.structuredContent.tasks) {
+      const result = await waitFor(connection, taskId, metadata, settled);
+      expect(result.status).toBe('submitted');
+      submitted.push(result);
+    }
+
+    await page.setViewportSize({ width: 390, height: 760 });
+    const host = await admin.open(page, { theme: 'dark' });
+    const { frame } = host;
+    await frame.getByRole('tab', { name: '任务', exact: true }).click();
+    const search = frame.getByRole('searchbox', { name: '搜索任务' });
+    const filter = frame.getByRole('combobox', { name: '任务状态' });
+    const directory = frame.getByRole('complementary', { name: '任务目录' });
+    const group = directory.locator('.admin-directory-target').filter({ hasText: groupTitle });
+    const single = directory.locator('.admin-directory-target').filter({ hasText: standalone });
+    const rows = frame.locator('.admin-batch-task-row');
+    const back = frame.getByRole('button', { name: '返回任务目录', exact: true });
+    const taskReturn = frame.getByRole('button', { name: groupTitle, exact: true });
+    const previous = frame.getByRole('button', { name: '上一项任务' });
+    const next = frame.getByRole('button', { name: '下一项任务' });
+    const detail = frame.getByRole('article');
+
+    await expect(group).toBeVisible();
+    await search.focus();
+    await page.keyboard.press('Tab');
+    await expect(filter).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(group).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(directory).toBeHidden();
+    await expect(back).toBeVisible();
+    await expect.soft(back).toBeFocused({ timeout: 500 });
+    await capture(host, info, '窄窗打开批次后的返回目录焦点');
+    await back.press('Tab');
+    await expect(rows.nth(0)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[0], exact: true })).toBeVisible();
+    await expect(taskReturn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[1], exact: true })).toBeVisible();
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[2], exact: true })).toBeVisible();
+    await expect(next).toBeDisabled();
+    await expect.soft(previous).toBeFocused({ timeout: 500 });
+    await capture(host, info, '末项任务聚焦可用的上一项');
+    await previous.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[1], exact: true })).toBeVisible();
+    await expect(previous).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[0], exact: true })).toBeVisible();
+    await expect(previous).toBeDisabled();
+    await expect.soft(next).toBeFocused({ timeout: 500 });
+    await capture(host, info, '首项任务聚焦可用的下一项');
+
+    await next.press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[1], exact: true })).toBeVisible();
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(previous).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(taskReturn).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(rows.nth(1)).toBeFocused();
+    await back.press('Enter');
+    await expect(group).toBeFocused();
+    await capture(host, info, '返回任务目录后聚焦原批次');
+
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await single.press('Enter');
+    await expect(frame.getByRole('heading', { name: standalone, exact: true })).toBeVisible();
+    await expect(single).toBeFocused();
+    await group.press('Enter');
+    await expect(frame.getByRole('heading', { name: groupTitle, exact: true })).toBeVisible();
+    await expect(group).toBeFocused();
+    await rows.nth(0).press('Enter');
+    await expect(detail.getByRole('heading', { name: titles[0], exact: true })).toBeVisible();
+    await group.press('Enter');
+    await expect(detail).toBeHidden();
+    await expect.soft(group).toBeFocused({ timeout: 500 });
+
+    await search.fill(standalone);
+    await expect(frame.getByRole('heading', { name: standalone, exact: true })).toBeVisible();
+    await expect(search).toBeFocused();
+    await search.fill('');
+    await expect(group).toBeVisible();
+    await filter.focus();
+    await filter.selectOption('submitted');
+    await expect(single).toBeHidden();
+    await expect(frame.getByRole('heading', { name: groupTitle, exact: true })).toBeVisible();
+    await expect(filter).toBeFocused();
+    await filter.selectOption('');
+    await expect(single).toBeVisible();
+    await search.fill(groupTitle);
+    const first = submitted[0];
+    await connection.invoke(
+      'team_review',
+      {
+        taskId: first.taskId,
+        reviewToken: first.reviewToken,
+        ...verdict(first.revision),
+      },
+      metadata,
+    );
+    await expect(rows.nth(0)).toContainText('验收通过');
+    await expect(search).toBeFocused();
+    await capture(host, info, '宽窗自动刷新后保留任务搜索焦点');
   } finally {
     await admin.close(info);
   }
