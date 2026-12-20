@@ -19,6 +19,10 @@
   color-scheme: dark;
 }
 
+:root[data-card-auto-sizing] {
+  scrollbar-width: none;
+}
+
 :root[data-surface-theme='dark'] {
   color-scheme: dark !important;
 }

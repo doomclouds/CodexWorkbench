@@ -443,10 +443,21 @@ test('same-service wait and progress recover a task after its result could not b
         });
       },
     },
-    {},
+    { threadId: 'thread-A' },
   );
 
-  for (const [index, read] of [(id) => tasks.wait(id, 0), (id) => tasks.progress(id)].entries()) {
+  const readers = [
+    (id) => tasks.wait(id, 0),
+    (id) => tasks.progress(id),
+    (id) => tasks.progressBatch([id], [1], 6)[0].progress,
+    (id) => {
+      assert.throws(() => tasks.restoreCard([id], [1], 6, 'wrong-member'));
+      assert.equal(store.get(id).status, 'running');
+      return tasks.restoreCard([id], [1], 6, member.id)[0].progress;
+    },
+  ];
+
+  for (const [index, read] of readers.entries()) {
     const input = request(member.id, 'recording-fault-' + index);
     const { id } = tasks.start(input);
     await tasks.drain();

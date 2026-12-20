@@ -43,7 +43,7 @@ export function connectTaskCard(onState: (state: CardState) => void) {
   function schedule() {
     clearTimeout(timer);
     const tasks = state.group?.tasks ?? (state.task ? [state.task] : []);
-    if (!token || disposed || tasks.every(isFinal)) {
+    if (disposed || tasks.every(isFinal)) {
       return;
     }
     if (document.hidden || pending) {
@@ -51,11 +51,10 @@ export function connectTaskCard(onState: (state: CardState) => void) {
     }
 
     const active = tasks.some((task) => task.status === 'queued' || task.status === 'running');
-    const delay = active ? 1000 : 3000;
-    const interval = state.connection === 'unavailable' ? 5000 : delay;
+    const intervals = { waiting: 0, connected: active ? 1000 : 3000, unavailable: 5000 };
     timer = setTimeout(() => {
       refresh().catch(markUnavailable).finally(schedule);
-    }, interval);
+    }, intervals[state.connection]);
   }
 
   function markUnavailable() {
@@ -83,7 +82,7 @@ export function connectTaskCard(onState: (state: CardState) => void) {
 
   async function refresh() {
     const { task, group } = state;
-    if (!token || disposed) {
+    if (disposed) {
       return;
     }
     if (document.hidden || pending) {
@@ -95,12 +94,18 @@ export function connectTaskCard(onState: (state: CardState) => void) {
           name: 'team_group_progress',
           arguments: {
             groupToken: token,
+            taskIds: group.tasks.map((item) => item.taskId),
             afterRevisions: group.tasks.map((item) => item.revision),
           },
         }
       : task && {
           name: 'team_progress',
-          arguments: { taskId: task.taskId, cardToken: token, afterRevision: task.revision },
+          arguments: {
+            taskId: task.taskId,
+            memberId: task.memberId,
+            cardToken: token,
+            afterRevision: task.revision,
+          },
         };
 
     if (!request) {
@@ -168,7 +173,7 @@ export function connectTaskCard(onState: (state: CardState) => void) {
     publish({
       group: group.data,
       task: single.data,
-      connection: token || tasks.every(isFinal) ? 'connected' : 'unavailable',
+      connection: tasks.every(isFinal) ? 'connected' : 'waiting',
     });
     schedule();
   });

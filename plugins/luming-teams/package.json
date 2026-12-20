@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-teams",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "鹿鸣团队的 ACP 提供方、成员会话、任务与验收",
@@ -23,7 +23,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "test:mcp": "node --test \"tests/integration/mcp/**/*.test.mjs\" \"tests/unit/server/**/*.test.mjs\"",
     "test:desktop": "node e2e/desktop/app-server.mjs",
-    "test:card": "playwright test --config e2e/web/playwright.config.mjs card.spec.mjs",
+    "test:card": "playwright test --config e2e/web/playwright.config.mjs card.spec.mjs group.spec.mjs card-sizing.spec.mjs",
     "test:e2e": "playwright test --config e2e/web/playwright.config.mjs",
     "build:runtime": "vite build --config vite.card.config.mts && vite build --mode admin --config vite.card.config.mts && node build.mjs",
     "build": "pnpm check && pnpm build:runtime && node smoke.mjs"

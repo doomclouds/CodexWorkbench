@@ -225,6 +225,12 @@ async function openCard(page, width, task = initialTask) {
   if (task.tasks) {
     await expect(frame.locator('.group-member')).toHaveCount(task.tasks.length);
   } else {
+    if (task.status === 'queued') {
+      await expect(frame.locator('.status')).toHaveText('正在同步');
+      await expectProgressRequest(page, 1, task.revision);
+      await respond(page, task);
+    }
+
     await expect(frame.locator('.status')).toHaveText(
       stateExamples.find((example) => example.status === task.status).label,
     );

@@ -170,7 +170,7 @@ export async function setupAdmin(browserContext) {
   }
 
   async function openCard({ connection, metadata }, started) {
-    const group = Boolean(started._meta.groupToken);
+    const group = Array.isArray(started.structuredContent.tasks);
     const page = await browserContext.newPage();
     pages.push(page);
     await page.setViewportSize({ width: 460, height: 350 });

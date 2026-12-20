@@ -4,6 +4,65 @@ import { request, verdict } from '../../tests/support/task.mjs';
 import { settled, waitFor } from '../../tests/support/mcp.mjs';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
 
+test('重开历史四人卡片恢复验收结果，跨对话失联不显示排队快照', async ({ context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const first = await admin.model();
+    const tasks = ['代码调查员', '质量审查员', '测试分析师', '方案质疑者'].map((name, i) => {
+      const member = admin.configuration.members.create(memberInput(name));
+      return request(member.id, 'reopen-' + i, {
+        title: ['任务目录', '写入权限', '模型目录', '聚合卡片'][i],
+      });
+    });
+    const started = await first.connection.invoke(
+      'team_start_group',
+      { title: '四人回归审查', tasks },
+      first.metadata,
+    );
+
+    for (const { taskId, status } of started.structuredContent.tasks) {
+      expect(status).toBe('queued');
+      const done = await waitFor(first.connection, taskId, first.metadata, settled);
+      await first.connection.invoke(
+        'team_review',
+        {
+          taskId,
+          reviewToken: done.reviewToken,
+          ...verdict(done.revision),
+        },
+        first.metadata,
+      );
+    }
+    const replay = { ...started };
+    delete replay._meta;
+    const foreign = await admin.openCard(await admin.model(admin.project, 'other-thread'), replay);
+    await foreign.page.setViewportSize({ width: 736, height: 720 });
+    await expect(foreign.frame.locator('.group-count')).toContainText('状态暂不可用');
+    await expect(foreign.frame.locator('.group-card')).not.toContainText(/排队中|已通过/u);
+    await capture(foreign, info, '无法核实原对话时不显示旧进度');
+    await foreign.page.close();
+    for (const snapshot of [started, replay]) {
+      const host = await admin.openCard(await admin.model(), snapshot);
+      await host.page.setViewportSize({ width: 736, height: 720 });
+      await host.page.evaluate(() => window.teamsHost.theme('dark'));
+      await expect(host.frame.locator('.group-count')).toHaveText('4 位成员 · 4 人通过');
+      await expect(host.frame.locator('.group-status')).toHaveText(Array(4).fill('已通过'));
+      await host.frame.locator('summary').first().click();
+      await expect(host.frame.getByText('执行时间线').first()).toBeVisible();
+      await capture(
+        host,
+        info,
+        snapshot === started ? '重连后恢复四项通过和时间线' : '无原连接凭据时恢复四项通过',
+      );
+      await host.page.waitForTimeout(3250);
+      expect(host.operations.map((op) => op.name)).toEqual(['team_group_progress']);
+      await host.page.close();
+    }
+  } finally {
+    await admin.close(info);
+  }
+});
+
 async function expectFocusClearance(summary) {
   await expect(summary).toBeFocused();
   const geometry = await summary.evaluate((element) => {

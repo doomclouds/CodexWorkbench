@@ -8,7 +8,8 @@ export const groupInput = z.strictObject({
   tasks: z.array(taskRequestSchema).min(2),
 });
 export const groupProgressInput = z.strictObject({
-  groupToken: z.uuid(),
+  groupToken: z.uuid().optional(),
+  taskIds: z.array(z.uuid()).min(2).optional(),
   afterRevisions: z.array(z.int().nonnegative()),
 });
 export const taskInput = z.strictObject({ taskId: z.uuid() });
@@ -21,6 +22,7 @@ export const listInput = z.strictObject({
   offset: z.int().min(0).default(0),
 });
 export const progressInput = taskInput.extend({
-  cardToken: z.uuid(),
+  cardToken: z.uuid().optional(),
+  memberId: z.uuid().optional(),
   afterRevision: z.int().min(0).optional(),
 });

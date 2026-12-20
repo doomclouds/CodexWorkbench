@@ -91,6 +91,7 @@ export interface TaskStore {
   change(id: string, decide: (task: TaskRecord) => TaskChange | null): TaskRecord;
   get(id: string): TaskRecord;
   progress(id: string): TaskSummary;
+  matchesCard(threadId: string, ids: readonly string[], memberId?: string): boolean;
   progressBatch(
     ids: readonly string[],
     afterRevisions: readonly (number | undefined)[],

@@ -1,7 +1,7 @@
 import { ChevronDown, Circle, CircleDot, Clock, FileText } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { CardView, TimelineEvent } from '../../contracts/card.ts';
-import type { CardState } from '../../bridge/mcp/card.ts';
+import { isFinal, type CardState } from '../../bridge/mcp/card.ts';
 import { Avatar, StatusText } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
 import { Markdown } from '../ui/markdown.tsx';
@@ -333,6 +333,10 @@ function ConnectionNotice({ connection }: { connection: CardState['connection'] 
   ) : null;
 }
 
+function pendingLabel(connection: CardState['connection']) {
+  return connection === 'waiting' ? '正在同步' : '状态暂不可用';
+}
+
 function SingleTaskCard({
   task,
   connection,
@@ -342,13 +346,20 @@ function SingleTaskCard({
 }) {
   const { cardRef, now } = useCardClock(task.status === 'running');
   const name = task.memberName || '团队成员';
+  const unconfirmed = connection !== 'connected' && task.status === 'queued';
+  const hint = connection === 'waiting' ? '正在核对任务状态' : '请在「任务」中查看最新进度';
   return (
     <section ref={cardRef} className="card" aria-label="鹿鸣团队协作任务">
       <header className="card-header">
         <h2>{task.title}</h2>
         <div className="card-state">
-          <div className="status" data-status={task.status} role="status" aria-live="polite">
-            <TaskStatusText status={task.status} />
+          <div
+            className="status"
+            data-status={unconfirmed ? connection : task.status}
+            role="status"
+            aria-live="polite"
+          >
+            {unconfirmed ? pendingLabel(connection) : <TaskStatusText status={task.status} />}
           </div>
           <TaskElapsed task={task} now={now} />
         </div>
@@ -360,12 +371,12 @@ function SingleTaskCard({
           <TaskModel task={task} />
         </div>
       </div>
-      <Milestones task={task} />
-      <ConnectionNotice connection={connection} />
+      {!unconfirmed && <Milestones task={task} />}
+      {!unconfirmed && <ConnectionNotice connection={connection} />}
       <TaskSilence task={task} now={now} />
       <div className="card-feedback">
         <div className="progress" role="status" aria-live="polite">
-          <Progress task={task} />
+          {unconfirmed ? hint : <Progress task={task} />}
         </div>
         <TaskDetails task={task} />
       </div>
@@ -373,7 +384,18 @@ function SingleTaskCard({
   );
 }
 
-function GroupMember({ task, now }: { task: CardView; now: number }) {
+function GroupMember({
+  task,
+  now,
+  connection,
+}: {
+  task: CardView;
+  now: number;
+  connection: CardState['connection'];
+}) {
+  const unconfirmed =
+    !isFinal(task) &&
+    (connection === 'unavailable' || (connection === 'waiting' && task.status === 'queued'));
   const name = task.memberName || '团队成员';
   const { label, tone, icon: Icon } = taskStatusDisplay[task.status];
   const latest = latestEvent(task);
@@ -391,23 +413,35 @@ function GroupMember({ task, now }: { task: CardView; now: number }) {
         <span className="group-identity">
           <span className="group-name">{name}</span>
           <span className="group-task-title">{task.title}</span>
-          <TaskSilence task={task} now={now} />
+          {!unconfirmed && <TaskSilence task={task} now={now} />}
         </span>
-        <span className="group-status" data-status={task.status} role="status">
-          <StatusText tone={tone}>
-            <Icon
-              aria-hidden="true"
-              className={task.status === 'running' ? 'teams-ui-spinner' : undefined}
-            />
-            {task.status === 'accepted' ? '已通过' : label}
-          </StatusText>
+        <span
+          className="group-status"
+          data-status={unconfirmed ? connection : task.status}
+          role="status"
+        >
+          {unconfirmed ? (
+            pendingLabel(connection)
+          ) : (
+            <StatusText tone={tone}>
+              <Icon
+                aria-hidden="true"
+                className={task.status === 'running' ? 'teams-ui-spinner' : undefined}
+              />
+              {task.status === 'accepted' ? '已通过' : label}
+            </StatusText>
+          )}
         </span>
-        <TaskElapsed task={task} now={now} showUnavailable />
+        {unconfirmed ? (
+          <span className="task-elapsed">—</span>
+        ) : (
+          <TaskElapsed task={task} now={now} showUnavailable />
+        )}
         <ChevronDown className="group-chevron" aria-hidden="true" />
       </summary>
       <div className="group-member-detail">
         <TaskModel task={task} />
-        <TaskRecent task={task} now={now} failureEvent={failureEvent} />
+        {!unconfirmed && <TaskRecent task={task} now={now} failureEvent={failureEvent} />}
         <TaskDetailsContent task={task} events={events} showReviewCount />
       </div>
     </details>
@@ -422,7 +456,7 @@ function GroupTaskCard({
   connection: CardState['connection'];
 }) {
   const running = group.tasks.filter((task) => task.status === 'running').length;
-  const { cardRef, now } = useCardClock(running > 0);
+  const { cardRef, now } = useCardClock(running > 0 && connection !== 'unavailable');
   const outcomeLabels = {
     ...(running
       ? { running: '执行中' }
@@ -436,7 +470,12 @@ function GroupTaskCard({
     const count = group.tasks.filter((task) => task.status === status).length;
     return count ? [count + ' 人' + label] : [];
   });
-  const summary = outcomes.join(' · ');
+  const summary =
+    connection === 'unavailable' ||
+    (connection === 'waiting' && group.tasks.some((task) => task.status === 'queued'))
+      ? pendingLabel(connection)
+      : outcomes.join(' · ');
+
   return (
     <section ref={cardRef} className="card group-card" aria-label="鹿鸣团队协作任务组">
       <header className="group-summary">
@@ -445,10 +484,14 @@ function GroupTaskCard({
           {group.tasks.length} 位成员 · {summary}
         </span>
       </header>
-      <ConnectionNotice connection={connection} />
+      {connection === 'unavailable' && (
+        <p className="connection-error" role="status">
+          请在「任务」中查看最新进度
+        </p>
+      )}
       <div className="group-members">
         {group.tasks.map((task) => (
-          <GroupMember key={task.taskId} task={task} now={now} />
+          <GroupMember key={task.taskId} task={task} now={now} connection={connection} />
         ))}
       </div>
     </section>

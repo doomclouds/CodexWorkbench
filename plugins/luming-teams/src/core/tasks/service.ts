@@ -212,6 +212,17 @@ export function createTaskService(
     return store.groups(filter);
   }
 
+  function progressBatch(
+    ids: string[],
+    afterRevisions: (number | undefined)[],
+    eventLimit: number,
+  ) {
+    const size = bounded(eventLimit, 100);
+    recoverWriteFaults(ids);
+
+    return store.progressBatch(ids, afterRevisions, size);
+  }
+
   return {
     start: (input: TaskInput) => start([input], false)[0]!.task,
     startGroup(inputs: TaskInput[], title: string) {
@@ -237,10 +248,18 @@ export function createTaskService(
       recoverWriteFaults([id]);
       return store.progress(id);
     },
-    progressBatch(ids: string[], afterRevisions: (number | undefined)[], eventLimit: number) {
-      const size = bounded(eventLimit, 100);
-      recoverWriteFaults(ids);
-      return store.progressBatch(ids, afterRevisions, size);
+    progressBatch,
+    restoreCard(
+      ids: string[],
+      afterRevisions: (number | undefined)[],
+      eventLimit: number,
+      memberId?: string,
+    ) {
+      if (!origin.threadId || !store.matchesCard(origin.threadId, ids, memberId)) {
+        throw new Error('Task card does not match this thread.');
+      }
+
+      return progressBatch(ids, afterRevisions, eventLimit);
     },
     activity(id: string, eventLimit: number) {
       const size = bounded(eventLimit, 100);

@@ -461,6 +461,14 @@ async function verify(call, members) {
   assert.equal(progress.structuredContent.status, 'accepted');
   console.log('App Server returned submitted, reviewed, accepted via local fixture.');
   const group = await verifyGroup(first, members, started._meta.cardToken);
+  const restored = await first.tool('team_group_progress', {
+    taskIds: group.taskIds,
+    afterRevisions: [1, 1],
+  });
+  assert.deepEqual(
+    restored.structuredContent.updates.map(({ taskId, status }) => [taskId, status]),
+    group.taskIds.map((id) => [id, 'accepted']),
+  );
   const second = await inspectThread(call, cwd, members);
   assert.deepEqual(
     new Set(second.items.map(({ taskId }) => taskId)),
@@ -475,6 +483,7 @@ async function verify(call, members) {
   for (const thread of [second, third]) {
     const unauthorized = await thread.tool('team_group_progress', {
       groupToken: group.groupToken,
+      taskIds: group.taskIds,
       afterRevisions: [0, 0],
     });
     assert.equal(unauthorized.isError, true);

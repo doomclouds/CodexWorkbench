@@ -177,18 +177,23 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
       annotations: readOnly,
       _meta: { ui: { visibility: ['app'] } },
     },
-    ({ groupToken, afterRevisions }, extra) =>
+    ({ groupToken, taskIds, afterRevisions }, extra) =>
       call(extra._meta, ({ tasks }, grants) => {
-        const ids = grants.groups.get(groupToken);
+        const current = groupToken === undefined ? undefined : grants.groups.get(groupToken);
+        const ids = current ?? taskIds;
         if (!ids || ids.length !== afterRevisions.length) {
           throw new TeamError('此团队卡片的连接已过期，请在原项目查询任务。');
         }
+        if (taskIds && (ids.length !== taskIds.length || ids.some((id, i) => id !== taskIds[i]))) {
+          throw new TeamError('无法核对这批任务，请在原项目查询。');
+        }
 
-        const updates = tasks
-          .progressBatch(ids, afterRevisions, 6)
-          .flatMap(({ activity }) =>
-            activity ? [card(activity.task, undefined, undefined, activity.events)] : [],
-          );
+        const progress = current
+          ? tasks.progressBatch(ids, afterRevisions, 6)
+          : tasks.restoreCard(ids, afterRevisions, 6);
+        const updates = progress.flatMap(({ activity }) =>
+          activity ? [card(activity.task, undefined, undefined, activity.events)] : [],
+        );
 
         return result({ updates });
       }),
@@ -306,13 +311,21 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
       annotations: readOnly,
       _meta: { ui: { visibility: ['app'] } },
     },
-    ({ taskId, cardToken, afterRevision }, extra) =>
+    ({ taskId, memberId, cardToken, afterRevision }, extra) =>
       call(extra._meta, ({ tasks }, grants) => {
-        if (grants.cards.get(taskId) !== cardToken) {
+        const current = cardToken !== undefined && grants.cards.get(taskId) === cardToken;
+        if (!current && !memberId) {
           throw new TeamError('此卡片的连接已过期，请在原项目查询任务。');
         }
 
-        const { progress, activity } = tasks.progressBatch([taskId], [afterRevision], 6)[0]!;
+        const batch = current
+          ? tasks.progressBatch([taskId], [afterRevision], 6)
+          : tasks.restoreCard([taskId], [afterRevision], 6, memberId);
+        const { progress, activity } = batch[0]!;
+        if (memberId && progress.memberId !== memberId) {
+          throw new TeamError('无法核对该成员的任务，请在原项目查询。');
+        }
+
         if (!activity) {
           const { id, ...fields } = progress;
 

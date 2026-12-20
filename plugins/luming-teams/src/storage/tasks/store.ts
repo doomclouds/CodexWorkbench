@@ -1,5 +1,6 @@
-import { resolve } from 'node:path';
-import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { taskGroupSchema, type GroupItem, type TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskRecord } from '../../contracts/task.ts';
 import type {
@@ -272,6 +273,23 @@ function readTaskActivities(
 
 export function createTaskStore(directory: string, projectId: string): TaskStore {
   const root = resolve(directory);
+  const cardsPath = join(root, 'task-cards.sqlite');
+
+  function cardKey(threadId: string, ids: readonly string[], memberId?: string) {
+    return JSON.stringify([projectId, threadId, ids, memberId]);
+  }
+
+  function saveReplayedCard(database: DatabaseSync, threadId: string, records: CreatedTask[]) {
+    const ids = records.map(({ task }) => task.id);
+    const memberId = records.length === 1 ? records[0]!.task.request.memberId : undefined;
+    database.prepare('ATTACH DATABASE ? AS cards').run(cardsPath);
+    database.exec(
+      'CREATE TABLE IF NOT EXISTS cards.receipts (identity TEXT PRIMARY KEY NOT NULL) STRICT',
+    );
+    database
+      .prepare('INSERT INTO cards.receipts (identity) VALUES (?) ON CONFLICT DO NOTHING')
+      .run(cardKey(threadId, ids, memberId));
+  }
 
   function read<T>(operation: (database: DatabaseSync) => T): T {
     return withTeamsDatabase(root, (database) =>
@@ -303,6 +321,10 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
 
         if (title !== undefined) {
           saveGroup(database, projectId, title, records);
+        }
+        const threadId = initial[0]?.origin.threadId;
+        if (requireEnabled && threadId && records.some(({ created }) => !created)) {
+          saveReplayedCard(database, threadId, records);
         }
 
         return records;
@@ -345,6 +367,37 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
 
         return taskSummary(row);
       });
+    },
+    matchesCard(threadId, ids, memberId) {
+      if (!ids.length || (ids.length === 1) !== Boolean(memberId)) {
+        return false;
+      }
+
+      const original = read((database) => {
+        const rows = database
+          .prepare(`SELECT id, member_id FROM tasks
+          WHERE project_id = ? AND origin_thread_id = ? AND COALESCE(group_id, id) = ?
+            AND (group_id IS NULL) = ?
+          ORDER BY group_order`)
+          .all(projectId, threadId, ids[0]!, Number(ids.length === 1));
+
+        if (memberId && rows[0]?.member_id !== memberId) {
+          return false;
+        }
+
+        return rows.length === ids.length && rows.every((row, i) => row.id === ids[i]);
+      });
+
+      if (original || !existsSync(cardsPath)) {
+        return original;
+      }
+
+      using cards = new DatabaseSync(cardsPath, { readOnly: true, timeout: 5000 });
+      return Boolean(
+        cards
+          .prepare('SELECT 1 FROM receipts WHERE identity = ?')
+          .get(cardKey(threadId, ids, memberId)),
+      );
     },
     progressBatch(ids, afterRevisions, eventLimit) {
       return read((database) => {
