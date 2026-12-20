@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { parseRequest } from '../../../src/contracts/task.ts';
-import { initialTask } from '../../../src/core/tasks/lifecycle.ts';
+import { initialTask, phaseChange } from '../../../src/core/tasks/lifecycle.ts';
 import { createTaskService } from '../../../src/core/tasks/service.ts';
 import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
 import { createTaskStore } from '../../../src/storage/tasks/store.ts';
@@ -184,6 +184,20 @@ test('paginates whole groups in a stable order, retains original child order, an
     two[0].tasks.map(({ id }) => id),
     [first.id, second.id],
   );
+  assert.deepEqual(store.groups({ limit: 1, groupId: first.id }), two);
+  assert.deepEqual(store.groups({ limit: 1, groupId: standalone.id }), one);
+  assert.deepEqual(store.groups({ limit: 1, groupId: second.id }), []);
+  assert.deepEqual(store.groups({ limit: 1, groupId: foreign.id }), []);
+  assert.deepEqual(store.groups({ limit: 1, groupId: first.id, query: 'Second child' }), two);
+  assert.deepEqual(store.groups({ limit: 1, groupId: first.id, status: 'failed' }), []);
+  assert.deepEqual(
+    store.groups({
+      limit: 1,
+      groupId: first.id,
+      after: { id: first.id, createdAt: first.createdAt },
+    }),
+    [],
+  );
   assert.deepEqual(
     store
       .groups({ limit: 1, after: { id: two[0].id, createdAt: two[0].createdAt } })
@@ -213,6 +227,131 @@ test('paginates whole groups in a stable order, retains original child order, an
   assert.equal(fallback[0].tasks[0].startedAt, null);
   assert.equal(fallback[0].tasks[0].submittedAt, null);
   assert.equal(fallback[0].tasks[0].finishedAt, null);
+});
+
+test('reads group progress in one snapshot and loads details and bounded activity only for changed tasks', (t) => {
+  const {
+    directory,
+    members: [alpha, beta, gamma],
+    store,
+  } = setup(t);
+  const a = queued(projectId, alpha, 'task-C', 'First', 100);
+  const b = queued(projectId, beta, 'task-A', 'Second', 100);
+  const c = queued(projectId, gamma, 'task-B', 'Third', 100);
+  store.createGroup([a, b, c], () => {}, true, 'Batch');
+  for (const task of [a, c]) {
+    for (let index = 0; index < 5; index += 1) {
+      store.change(task.id, (current) => phaseChange(current, 'waiting_member', String(index)));
+    }
+    store.change(task.id, (current) => ({
+      ...phaseChange(current, 'waiting_member', 'Active'),
+      kind: 'heartbeat',
+    }));
+  }
+  const foreign = queued('outside', alpha, 'foreign', 'Foreign', 100);
+  createTaskStore(directory, foreign.projectId).create(foreign, () => {});
+
+  const readQueries = t.mock.method(DatabaseSync.prototype, 'prepare');
+  const transactions = t.mock.method(DatabaseSync.prototype, 'exec');
+  function reads(run) {
+    readQueries.mock.resetCalls();
+    transactions.mock.resetCalls();
+    const result = run();
+    const dataQueries = readQueries.mock.calls.filter(({ arguments: [sql] }) =>
+      /\bFROM\s+(?:tasks|task_events)\b/iu.test(sql),
+    );
+    const starts = transactions.mock.calls.filter(({ arguments: [sql] }) => sql === 'BEGIN');
+    assert.equal(starts.length, 1);
+    assert.ok(dataQueries.every((query) => query.this === starts[0].this));
+    return { result, count: dataQueries.length };
+  }
+
+  const ids = [c.id, b.id, a.id];
+  const changed = reads(() => store.progressBatch(ids, [0, 1, 0], 3));
+  assert.equal(changed.count, 3);
+  assert.deepEqual(
+    changed.result.map(({ progress }) => progress.id),
+    ids,
+  );
+  assert.deepEqual(
+    changed.result.map(({ activity }) => activity?.task.id),
+    [c.id, undefined, a.id],
+  );
+
+  for (const { progress, activity } of changed.result) {
+    if (activity) {
+      assert.equal(activity.task.revision, progress.revision);
+      assert.deepEqual(
+        activity.events.map((event) => event.sequence),
+        [4, 5, 6],
+      );
+    }
+  }
+  const unchanged = reads(() =>
+    store.progressBatch(
+      ids,
+      changed.result.map(({ progress }) => progress.revision),
+      3,
+    ),
+  );
+  assert.equal(unchanged.count, 1);
+  assert.ok(unchanged.result.every(({ activity }) => activity === undefined));
+  const detail = reads(() => store.activity(a.id, 3));
+  assert.equal(detail.count, 2);
+  assert.equal(detail.result.task.revision, 7);
+  assert.deepEqual(
+    detail.result.events.map(({ sequence }) => sequence),
+    [4, 5, 6],
+  );
+  assert.deepEqual(
+    store.recentEvents(a.id, 3, 4).map(({ sequence }) => sequence),
+    [2, 3, 4],
+  );
+  assert.throws(() => store.progressBatch([a.id, foreign.id], [0, 0], 3), /Unknown task/);
+  assert.throws(() => store.activity(foreign.id, 3), /Unknown task/);
+
+  const groups = reads(() => store.groups({ limit: 1 }));
+  assert.equal(groups.count, 1);
+  assert.deepEqual(
+    groups.result[0].tasks.map(({ id }) => id),
+    [a.id, b.id, c.id],
+  );
+});
+
+test('keeps the batch snapshot when another connection advances a task before details are read', (t) => {
+  const {
+    directory,
+    members: [alpha, beta],
+    store,
+  } = setup(t);
+  const a = queued(projectId, alpha, 'first', 'First', 100);
+  const b = queued(projectId, beta, 'second', 'Second', 100);
+  store.createGroup([a, b], () => {}, true, 'Batch');
+  using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
+  database.exec('PRAGMA journal_mode = WAL');
+
+  let advanced = false;
+  const prepare = DatabaseSync.prototype.prepare;
+  const observation = t.mock.method(DatabaseSync.prototype, 'prepare', function (sql) {
+    if (!advanced && sql.includes('LEFT JOIN task_deliveries')) {
+      advanced = true;
+      for (let index = 0; index < 8; index += 1) {
+        store.change(a.id, (task) => phaseChange(task, 'waiting_member', String(index)));
+      }
+    }
+
+    return prepare.call(this, sql);
+  });
+  const [{ progress, activity }] = store.progressBatch([a.id, b.id], [0, 0], 6);
+  observation.mock.restore();
+  assert.ok(advanced);
+  assert.equal(progress.revision, a.revision);
+  assert.equal(activity.task.revision, a.revision);
+  assert.deepEqual(
+    activity.events.map(({ sequence }) => sequence),
+    [a.revision],
+  );
+  assert.equal(store.progress(a.id).revision, a.revision + 8);
 });
 
 test('rolls back all new group rows when a later task fails permission or request validation', async (t) => {

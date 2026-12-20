@@ -38,7 +38,7 @@ export const diagnosticsSchema = z.strictObject({
   canResume: z.boolean(),
   canClose: z.boolean(),
 });
-export const optionsSchema = z.array(
+const optionsSchema = z.array(
   z.strictObject({
     id,
     currentValue: z.string(),
@@ -47,6 +47,8 @@ export const optionsSchema = z.array(
     ),
   }),
 );
+
+export const discoverySchema = z.strictObject({ observedAt: count, options: optionsSchema });
 
 const summary = z.strictObject({
   id,
@@ -118,6 +120,7 @@ const command = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('groups'),
     limit: revision.max(50),
+    groupId: id.optional(),
     query: z.string().optional(),
     status: z.enum(statuses).optional(),
     after: z.strictObject({ createdAt: count, id }).optional(),

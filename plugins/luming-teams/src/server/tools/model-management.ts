@@ -16,6 +16,7 @@ import {
   type ProviderInput,
 } from '../../contracts/configuration.ts';
 import { TeamError } from '../context.ts';
+import { providerAllowsWorkspaceWrite, raisesWorkspaceWrite } from '../../contracts/permissions.ts';
 import { executeAdmin, type Administration } from './manage-commands.ts';
 import { managed, revisionConflictMessage } from './management-result.ts';
 
@@ -103,12 +104,10 @@ function confirmProviderChange(
   const current = provider.get(providerId);
   verifyRevision(current, command);
   const settings = changes.settings ?? current.settings;
+  const next = { ...current, ...changes, settings };
   const nextLauncher = launcher(settings);
-  const writable = settings.permissionMode === 'workspace-write';
-  const elevated =
-    writable &&
-    (current.settings.permissionMode !== 'workspace-write' ||
-      (!current.enabled && changes.enabled === true));
+  const writable = providerAllowsWorkspaceWrite(next);
+  const elevated = raisesWorkspaceWrite(current, next);
 
   if (!elevated && nextLauncher === launcher(current.settings)) {
     return;
@@ -150,7 +149,7 @@ function confirmMemberChange(
 function confirmationMessage({ members, provider }: Administration, command: ModelCommand) {
   switch (command.action) {
     case 'createProvider':
-      return `添加提供方「${command.input.name}」？诊断和派发可在本机运行以下程序及参数。${permissionsNotice(command.input.settings.permissionMode === 'workspace-write')}\n${launcher(command.input.settings)}`;
+      return `添加提供方「${command.input.name}」？诊断和派发可在本机运行以下程序及参数。${permissionsNotice(providerAllowsWorkspaceWrite(command.input))}\n${launcher(command.input.settings)}`;
     case 'updateProvider':
       return confirmProviderChange(provider, command);
     case 'deleteProvider': {

@@ -241,3 +241,219 @@ test('本机 ACP 提供方及成员无可写权限选项', async ({ page, admin 
     'read-only',
   );
 });
+
+test('重新启用可写提供方前展示恢复写资格的成员，取消或保存后清除提示', async ({
+  page,
+  admin,
+}, info) => {
+  const { provider, members } = admin.configuration;
+  const initial = provider.get('deepseek-harness');
+  const writable = provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, permissionMode: 'workspace-write' },
+  });
+  const editor = members.create(memberInput('启用的编辑员', { permissionMode: 'workspace-write' }));
+  const inactive = members.create(
+    memberInput('停用的编辑员', { enabled: false, permissionMode: 'workspace-write' }),
+  );
+  const reader = members.create(memberInput('只读复核员'));
+  const disabled = provider.update(writable.id, writable.revision, { enabled: false });
+  expect(members.candidates()).toEqual([]);
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  const host = await admin.open(page, { theme: 'dark' });
+  const { frame } = host;
+  await openMember(frame, editor.name);
+  await openProvider(frame);
+  const enabled = frame.getByRole('checkbox', { name: '已启用' });
+  const ceiling = permission(frame, '权限上限');
+  const notice = frame.getByText(/将恢复工作区可写资格/u);
+  await expect(enabled).not.toBeChecked();
+  await expect(ceiling).toHaveValue('workspace-write');
+  await expect(notice).toHaveCount(0);
+
+  await enabled.check();
+  await expect(notice).toContainText(
+    `保存后，1 位已启用成员将恢复工作区可写资格（${editor.name}）`,
+  );
+  await expect(notice).toContainText(`1 位已停用成员（${inactive.name}），启用后才可执行`);
+  await expect(notice).not.toContainText(reader.name);
+  await expect(notice).toContainText('每次任务仍须显式授权');
+  expect(provider.get(initial.id)).toEqual(disabled);
+  await notice.scrollIntoViewIfNeeded();
+  await assertFits(host);
+  await capture(host, info, '暗色窄窗-启用可写提供方前提示恢复写资格');
+
+  await ceiling.selectOption('read-only');
+  await expect(notice).toHaveCount(0);
+  await ceiling.selectOption('workspace-write');
+  await expect(notice).toBeVisible();
+  await enabled.uncheck();
+  await expect(notice).toHaveCount(0);
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await enabled.check();
+  await button(frame, '取消').click();
+  await expect(enabled).not.toBeChecked();
+  await expect(notice).toHaveCount(0);
+  expect(provider.get(initial.id)).toEqual(disabled);
+
+  await enabled.check();
+  await expect(notice).toBeVisible();
+  await button(frame, '保存更改').click();
+  await expect.poll(() => provider.get(initial.id).enabled).toBe(true);
+  await expect(button(frame, '保存更改')).toBeDisabled();
+  await expect(notice).toHaveCount(0);
+  for (const member of [editor, inactive, reader]) {
+    expect(members.get(member.id)).toEqual(member);
+  }
+  const candidates = new Map(members.candidates().map((member) => [member.id, member]));
+  expect(candidates.get(editor.id).permissionMode).toBe('workspace-write');
+  expect(candidates.get(reader.id).permissionMode).toBeUndefined();
+  expect(candidates.has(inactive.id)).toBe(false);
+});
+
+for (const explicit of [false, true]) {
+  test(`权限切回${explicit ? '显式' : '缺省'}只读后不产生待保存修改或新的配置版本`, async ({
+    page,
+    admin,
+  }) => {
+    const { provider, members } = admin.configuration;
+    const initial = provider.get('deepseek-harness');
+    const settings = { ...initial.settings };
+    delete settings.permissionMode;
+    if (explicit) {
+      settings.permissionMode = 'read-only';
+    }
+    const readOnlyProvider = provider.update(initial.id, initial.revision, { settings });
+    const member = members.create(
+      memberInput('只读复核员', explicit ? { permissionMode: 'read-only' } : {}),
+    );
+    const host = await admin.open(page);
+    const { frame } = host;
+    const save = button(frame, '保存更改');
+    await openMember(frame, member.name);
+    await openProvider(frame);
+    const ceiling = permission(frame, '权限上限');
+    await ceiling.selectOption('workspace-write');
+    await expect(save).toBeEnabled();
+    await ceiling.selectOption('read-only');
+    await expect(save).toBeDisabled();
+    await expect(button(frame, '取消')).toBeDisabled();
+    expect(provider.get(initial.id)).toEqual(readOnlyProvider);
+
+    await ceiling.selectOption('workspace-write');
+    await save.click();
+    await expect.poll(() => provider.get(initial.id).revision).toBe(readOnlyProvider.revision + 1);
+    await expect(save).toBeDisabled();
+    await openMember(frame, member.name);
+    const mode = permission(frame, '默认权限');
+    await mode.selectOption('workspace-write');
+    await expect(save).toBeEnabled();
+    await mode.selectOption('read-only');
+    await expect(save).toBeDisabled();
+    await expect(button(frame, '取消')).toBeDisabled();
+    expect(members.get(member.id)).toEqual(member);
+    await openProvider(frame);
+    await expect(frame.getByRole('dialog')).toHaveCount(0);
+    expect(host.operations.filter(({ args }) => args.command.action === 'updateMember')).toEqual(
+      [],
+    );
+    expect(
+      host.operations.filter(({ args }) => args.command.action === 'updateProvider'),
+    ).toHaveLength(1);
+  });
+}
+
+test('只读切回后并发提升权限，保留本地独立更改时采用远端权限', async ({ page, admin }) => {
+  const { provider, members } = admin.configuration;
+  const initial = provider.get('deepseek-harness');
+  const member = members.create(memberInput('并发编辑员'));
+  const host = await admin.open(page);
+  const { frame } = host;
+  await openMember(frame, member.name);
+  await openProvider(frame);
+  const ceiling = permission(frame, '权限上限');
+  await ceiling.selectOption('workspace-write');
+  await ceiling.selectOption('read-only');
+  await frame.getByRole('textbox', { name: '名称' }).fill('提供方本地名称');
+  const remoteProvider = provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, permissionMode: 'workspace-write' },
+  });
+  const dialog = frame.getByRole('dialog');
+  await expect(dialog).toBeVisible({ timeout: 15000 });
+  await button(dialog, '核对更改').click();
+  await button(dialog, '保留我的修改').click();
+  await expect(ceiling).toHaveValue('workspace-write');
+  await button(frame, '保存更改').click();
+  await expect.poll(() => provider.get(initial.id).revision).toBe(remoteProvider.revision + 1);
+  await expect(button(frame, '保存更改')).toBeDisabled();
+
+  await openMember(frame, member.name);
+  const mode = permission(frame, '默认权限');
+  await mode.selectOption('workspace-write');
+  await mode.selectOption('read-only');
+  await frame.getByRole('textbox', { name: '职责指令' }).fill('本地职责指令');
+  const remoteMember = members.update(member.id, member.revision, {
+    permissionMode: 'workspace-write',
+  });
+  await expect(dialog).toBeVisible({ timeout: 15000 });
+  await button(dialog, '核对更改').click();
+  await button(dialog, '保留我的修改').click();
+  await expect(mode).toHaveValue('workspace-write');
+  await button(frame, '保存更改').click();
+  await expect
+    .poll(() => members.get(member.id))
+    .toMatchObject({
+      revision: remoteMember.revision + 1,
+      permissionMode: 'workspace-write',
+      instructions: '本地职责指令',
+    });
+});
+
+test('成员切换提供方时重置原写权限，切回原只读配置后不保存新版本', async ({ page, admin }) => {
+  const { provider, members } = admin.configuration;
+  const initial = provider.get('deepseek-harness');
+  provider.update(initial.id, initial.revision, {
+    settings: { ...initial.settings, permissionMode: 'workspace-write' },
+  });
+  const target = provider.create({
+    kind: 'acp',
+    name: '本机适配器',
+    enabled: true,
+    settings: {
+      entryPath: process.execPath,
+      args: [admin.fixtureFile, 'normal', admin.trace],
+      controlTimeoutMs: 5000,
+      promptTimeoutMs: 5000,
+    },
+  });
+  const reader = members.create(memberInput('切换提供方的只读成员'));
+  const writer = members.create(
+    memberInput('切换提供方的可写成员', { permissionMode: 'workspace-write' }),
+  );
+  const { frame } = await admin.open(page);
+  const selectedProvider = permission(frame, '提供方');
+  const model = permission(frame, '模型');
+  const save = button(frame, '保存更改');
+  await openMember(frame, reader.name);
+  await selectedProvider.selectOption(target.id);
+  await expectReadOnly(frame);
+  await selectedProvider.selectOption(initial.id);
+  await button(frame, '刷新模型').click();
+  await model.selectOption(reader.modelId);
+  await expect(permission(frame, '默认权限')).toHaveValue('read-only');
+  await expect(permission(frame, '推理强度')).toBeEnabled();
+  await expect(save).toBeDisabled();
+  await expect(button(frame, '取消')).toBeDisabled();
+  expect(members.get(reader.id)).toEqual(reader);
+
+  await openMember(frame, writer.name);
+  await selectedProvider.selectOption(target.id);
+  await expectReadOnly(frame);
+  await expect(frame.getByText(/已保留成员原默认权限为工作区可读写/u)).toHaveCount(0);
+  await button(frame, '刷新模型').click();
+  await model.selectOption(writer.modelId);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => members.get(writer.id).providerId).toBe(target.id);
+  expect(members.get(writer.id).permissionMode).toBeUndefined();
+});

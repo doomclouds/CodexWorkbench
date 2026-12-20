@@ -52,7 +52,24 @@ function groupCaption(group: TaskGroup) {
   return [group.tasks.length + ' 位成员', ...statuses].join(' · ');
 }
 
-function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'controller'>) {
+function TaskReadErrors({ errors, retry }: { errors: readonly string[]; retry: () => void }) {
+  if (!errors.length) {
+    return null;
+  }
+
+  return (
+    <div role="alert" className="admin-error admin-task-read-error">
+      <span>任务同步失败，当前显示的内容可能已过期。{errors.join('；')}</span>
+      <Button variant="ghost" label="重新读取" onActivate={retry} />
+    </div>
+  );
+}
+
+function GroupDirectory({
+  history,
+  controller,
+  errors,
+}: Pick<Props, 'history' | 'controller'> & { errors: readonly string[] }) {
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     const tomorrow = new Date(today);
@@ -76,16 +93,7 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
   const empty = history.query || history.filter ? '未找到匹配的任务' : '当前项目暂无任务';
   return (
     <div className="admin-directory-list">
-      {history.error && (
-        <div role="alert" className="admin-error">
-          <p>{history.error}</p>
-          <Button
-            variant="ghost"
-            label="重新读取"
-            onActivate={() => void controller.loadHistory(history.filter)}
-          />
-        </div>
-      )}
+      <TaskReadErrors errors={errors} retry={() => void controller.refresh()} />
       {Array.from(days, ([day, groups]) => (
         <section key={day} className="admin-task-day">
           <h2>{day}</h2>
@@ -119,7 +127,7 @@ function GroupDirectory({ history, controller }: Pick<Props, 'history' | 'contro
           </ul>
         </section>
       ))}
-      {!history.items.length && !history.error && (
+      {!history.items.length && !history.error && !errors.length && (
         <p className="admin-directory-empty" role="status">
           {history.pending ? '正在读取任务…' : empty}
         </p>
@@ -141,8 +149,13 @@ export function TaskWorkspace({ state, history, controller }: Props) {
   const pane = useRef<HTMLElement>(null);
   const previous = useRef(state.showPane);
   useLayoutEffect(() => {
-    if (previous.current && !state.showPane) {
-      directory.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus();
+    const aside = directory.current;
+    const focusInDirectory = aside?.contains(aside.ownerDocument.activeElement);
+    if (previous.current && !state.showPane && !focusInDirectory) {
+      const target =
+        aside?.querySelector<HTMLButtonElement>('[aria-current=true]') ??
+        aside?.querySelector<HTMLInputElement>('input[type=search]');
+      target?.focus();
     } else if (!previous.current && state.showPane) {
       pane.current?.querySelector<HTMLButtonElement>('.admin-back-directory')?.focus();
     }
@@ -151,6 +164,10 @@ export function TaskWorkspace({ state, history, controller }: Props) {
   const group = history.selected;
   const choose = (id: string) => void controller.openDetail(id);
   const project = state.catalog?.projectName;
+  const errors = [state.error, history.error, history.groupError].filter((error): error is string =>
+    Boolean(error),
+  );
+  const showErrorsInPane = state.showPane || !state.catalog;
   return (
     <>
       <aside ref={directory} className="admin-directory admin-task-directory" aria-label="任务目录">
@@ -184,11 +201,21 @@ export function TaskWorkspace({ state, history, controller }: Props) {
                 void controller.loadHistory((id || undefined) as TaskStatus | undefined)
               }
             />
-            <GroupDirectory controller={controller} history={history} />
+            <GroupDirectory
+              controller={controller}
+              history={history}
+              errors={showErrorsInPane ? [] : errors}
+            />
           </>
+        )}
+        {!project && !showErrorsInPane && (
+          <TaskReadErrors errors={errors} retry={() => void controller.refresh()} />
         )}
       </aside>
       <main ref={pane} className="admin-pane">
+        {showErrorsInPane && (
+          <TaskReadErrors errors={errors} retry={() => void controller.refresh()} />
+        )}
         {group ? (
           <TaskPanel
             key={group.id}

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createConfigurationStore } from '../../src/storage/configuration/store.ts';
 import { memberInput } from '../../tests/support/member.mjs';
 import { assertFits, capture, setupAdmin } from './support/admin.mjs';
 
@@ -8,6 +9,74 @@ function button(frame, name) {
 
 function select(frame, name) {
   return frame.getByRole('combobox', { name, exact: true });
+}
+
+for (const listed of [true, false]) {
+  test(`${listed ? '完整目录' : '历史目录'}中同渠道同名模型的冲突核对显示不同 ID`, async ({
+    context,
+    page,
+  }, info) => {
+    const admin = await setupAdmin(context);
+    try {
+      const account = JSON.stringify(['deepseek-account', 'deepseek-flash']);
+      const preview = JSON.stringify(['deepseek-account', 'deepseek-flash-preview']);
+      const modelName = 'DeepSeek-V4.1-Flash';
+      const { members } = admin.configuration;
+      const member = members.create(memberInput('核对模型成员', { modelId: account }));
+      const store = createConfigurationStore(admin.directory);
+      const provider = store.getProvider(member.providerId);
+      const at = Date.now();
+      store.recordProbe(provider, {
+        at,
+        status: 'ready',
+        discovery: true,
+        options: [
+          {
+            id: 'model',
+            currentValue: account,
+            choices: [account, preview].map((value) => ({ value, name: modelName })),
+          },
+        ],
+      });
+
+      if (!listed) {
+        store.recordProbe(provider, {
+          at: at + 1,
+          status: 'ready',
+          discovery: true,
+          options: [{ id: 'model', currentValue: '', choices: [] }],
+        });
+      }
+      const host = await openMember(admin, page, member.name, 'reviewer-model', 'light');
+      const { frame } = host;
+      await frame.getByRole('textbox', { name: '职责指令' }).fill('本地职责修改');
+      const remote = members.update(member.id, member.revision, { modelId: preview });
+      await refreshCatalog(frame);
+      const dialog = frame.getByRole('dialog');
+      await button(dialog, '核对更改').click();
+      const descriptions = dialog
+        .locator('section')
+        .filter({ has: frame.getByRole('heading', { name: '执行配置', exact: true }) })
+        .locator('dd');
+      await expect(descriptions).toHaveCount(2);
+      await expect(descriptions.first()).toContainText(
+        '模型：' + modelName + ' · DeepSeek Account · deepseek-flash',
+      );
+      await expect(descriptions.last()).toContainText(
+        '模型：' + modelName + ' · DeepSeek Account · deepseek-flash-preview',
+      );
+      expect(await descriptions.first().innerText()).not.toBe(
+        await descriptions.last().innerText(),
+      );
+      expect(admin.traceExists()).toBe(false);
+      await capture(host, info, '同渠道模型冲突核对');
+      await button(dialog, '采用最新配置').click();
+      await expect(select(frame, '模型')).toHaveValue(preview);
+      expect(members.get(member.id)).toEqual(remote);
+    } finally {
+      await admin.close(info);
+    }
+  });
 }
 
 async function openMember(admin, page, name, threadId, theme) {

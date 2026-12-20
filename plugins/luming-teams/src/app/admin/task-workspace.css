@@ -40,6 +40,13 @@
 .admin-task-day + .admin-task-day {
   margin-top: var(--teams-ui-space-2);
 }
+.admin-error.admin-task-read-error {
+  flex: none;
+  padding: var(--teams-ui-space-2) var(--teams-ui-space-3);
+}
+.admin-task-read-error > button {
+  flex: none;
+}
 @media (max-height: 420px) {
   .admin-directory.admin-task-directory {
     gap: var(--teams-ui-space-2);

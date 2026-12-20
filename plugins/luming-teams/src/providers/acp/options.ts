@@ -1,10 +1,12 @@
-import type { SessionConfigOption } from '@agentclientprotocol/sdk';
+import type { SessionConfigOption, SessionConfigSelectOptions } from '@agentclientprotocol/sdk';
 import type { ProviderChoice, ProviderOption } from '../../contracts/provider.ts';
 
 interface AcpOption {
   readonly protocolId: string;
   readonly view: ProviderOption;
 }
+
+export class AcpOptionRejection extends Error {}
 
 function selectionId(option: SessionConfigOption) {
   if (option.category === 'model') {
@@ -20,7 +22,36 @@ function selectionId(option: SessionConfigOption) {
   return option.id;
 }
 
+function readChoices(options: SessionConfigSelectOptions, id: string): ProviderChoice[] {
+  if (!Array.isArray(options)) {
+    throw new Error('Invalid ACP configuration choices for ' + id);
+  }
+
+  const choices: ProviderChoice[] = [];
+  for (const item of options) {
+    const entries = 'group' in item ? item.options : [item];
+    if (!Array.isArray(entries)) {
+      throw new Error('Invalid ACP configuration choices for ' + id);
+    }
+
+    for (const { value, name } of entries) {
+      if (typeof value !== 'string' || typeof name !== 'string') {
+        throw new Error('Invalid ACP configuration choice for ' + id);
+      }
+
+      const group = 'group' in item ? item.name?.trim() || item.group : undefined;
+      choices.push({ value, name, ...(group && id === 'model' && { group }) });
+    }
+  }
+
+  return choices;
+}
+
 export function readOptions(options?: SessionConfigOption[] | null): AcpOption[] {
+  if (options != null && !Array.isArray(options)) {
+    throw new Error('Invalid ACP configuration options.');
+  }
+
   const result: AcpOption[] = [];
   const seen = new Set<string>();
   for (const option of options ?? []) {
@@ -43,18 +74,13 @@ export function readOptions(options?: SessionConfigOption[] | null): AcpOption[]
     if (result.some((entry) => entry.view.id === id)) {
       throw new Error('Ambiguous ACP configuration option: ' + id);
     }
-
-    const choices: ProviderChoice[] = [];
-    for (const item of option.options) {
-      for (const { value, name } of 'group' in item ? item.options : [item]) {
-        const group = 'group' in item ? item.name?.trim() || item.group : undefined;
-        choices.push({ value, name, ...(group && id === 'model' && { group }) });
-      }
+    if (typeof option.currentValue !== 'string') {
+      throw new Error('Invalid ACP configuration value for ' + id);
     }
 
     result.push({
       protocolId: option.id,
-      view: { id, currentValue: option.currentValue, choices },
+      view: { id, currentValue: option.currentValue, choices: readChoices(option.options, id) },
     });
   }
 

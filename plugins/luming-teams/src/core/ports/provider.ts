@@ -9,8 +9,6 @@ export interface PromptActivity {
 
 export interface PromptControls {
   readonly signal: AbortSignal;
-  onWorking?(): void;
-  onTool?(): void;
   onActivity?(activity: PromptActivity): void;
   onPartial?(text: string): void;
 }

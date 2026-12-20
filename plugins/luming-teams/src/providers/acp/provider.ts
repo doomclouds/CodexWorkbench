@@ -6,6 +6,7 @@ import { ProviderExecutionError } from '../../contracts/provider.ts';
 import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from './client.ts';
+import { AcpOptionRejection } from './options.ts';
 
 export interface ModelSelection {
   readonly model?: string;
@@ -83,30 +84,19 @@ async function setDiagnosticModel(session: ProviderSession, modelId: string) {
   try {
     await session.setOption('model', modelId);
   } catch (error) {
-    if (isOptionRejection(error)) {
-      throw new DiagnosticOptionRejection(error);
+    const requestFailed =
+      error instanceof ProviderExecutionError && error.code === 'provider_request_failed';
+
+    if (requestFailed && error.cause instanceof RequestError && error.cause.code === -32602) {
+      throw new AcpOptionRejection(error.message, { cause: error });
     }
 
     throw error;
   }
 }
 
-class DiagnosticOptionRejection extends Error {
-  constructor(cause: Error) {
-    super(cause.message, { cause });
-  }
-}
-
-function isOptionRejection(error: unknown): error is Error {
-  if (error instanceof ProviderExecutionError) {
-    return error.code === 'provider_request_failed' && error.cause instanceof RequestError;
-  }
-
-  return error instanceof Error;
-}
-
 export function diagnosticStatus(error: unknown): Probe['status'] {
-  if (error instanceof DiagnosticOptionRejection) {
+  if (error instanceof AcpOptionRejection) {
     return 'ready';
   }
 

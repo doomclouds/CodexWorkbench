@@ -1,6 +1,5 @@
 import type { ProviderConfiguration } from '../contracts/configuration.ts';
-import { maintenanceDue, type Probe } from '../contracts/provider-state.ts';
-import type { ProviderOption } from '../contracts/provider.ts';
+import { maintenanceDue, type DiscoverySnapshot, type Probe } from '../contracts/provider-state.ts';
 import { createMemberService } from '../core/members/service.ts';
 import { createProviderService } from '../core/providers/service.ts';
 import {
@@ -23,7 +22,7 @@ import { createPermissionPatch } from '../storage/sessions/permission-patch.ts';
 type Connection = Awaited<ReturnType<typeof testConnection>>;
 
 const tests = new Map<string, Promise<Connection>>();
-const discoveries = new Map<string, Promise<ProviderOption[]>>();
+const discoveries = new Map<string, Promise<DiscoverySnapshot>>();
 
 function trackProbe<T>(pending: Map<string, Promise<T>>, key: string, run: () => Promise<T>) {
   const result = run().finally(() => {
@@ -89,7 +88,6 @@ export function createTeamConfiguration(directory = teamsHome()) {
     run: (cwd: string) => Promise<T>,
     details: (result: T) => Pick<Probe, 'options' | 'modelId'> = () => ({}),
   ) {
-    const at = Date.now();
     let result: T;
     try {
       const { entryPath } = configuration.settings;
@@ -100,24 +98,33 @@ export function createTeamConfiguration(directory = teamsHome()) {
       result = await withDiagnosticDirectory(run);
     } catch (error) {
       const status = diagnosticStatus(error);
-      store.recordProbe(configuration, { at, status, discovery });
+      store.recordProbe(configuration, { at: Date.now(), status, discovery });
       throw error;
     }
 
-    store.recordProbe(configuration, { at, status: 'ready', discovery, ...details(result) });
-    return result;
+    const observedAt = Date.now();
+    store.recordProbe(configuration, {
+      at: observedAt,
+      status: 'ready',
+      discovery,
+      ...details(result),
+    });
+
+    return { observedAt, result };
   }
 
-  function runTest(configuration: ProviderConfiguration) {
-    return probe(configuration, false, (cwd) =>
+  async function runTest(configuration: ProviderConfiguration) {
+    const { result } = await probe(configuration, false, (cwd) =>
       configuration.kind === 'deepseek-harness'
         ? testConnection(configuration.settings, cwd, configuration.id, createPermissionPatch)
         : testLocalConnection(configuration, cwd),
     );
+
+    return result;
   }
 
-  function runDiscovery(configuration: ProviderConfiguration, modelId?: string) {
-    return probe(
+  async function runDiscovery(configuration: ProviderConfiguration, modelId?: string) {
+    const { observedAt, result } = await probe(
       configuration,
       modelId === undefined,
       (cwd) =>
@@ -132,6 +139,17 @@ export function createTeamConfiguration(directory = teamsHome()) {
           : discoverLocalOptions(configuration, cwd, modelId),
       (options) => ({ options, modelId }),
     );
+
+    return { observedAt, options: result };
+  }
+
+  async function discoverSnapshot(id: string, modelId?: string, expectedRevision?: number) {
+    const configuration = diagnosticProvider(id, expectedRevision);
+    const path = probeLockPath(directory, configuration);
+
+    return forceProbe(discoveries, discoveryKey(path, modelId), path, () =>
+      runDiscovery(configuration, modelId),
+    );
   }
 
   return {
@@ -144,13 +162,9 @@ export function createTeamConfiguration(directory = teamsHome()) {
 
         return forceProbe(tests, path, path, () => runTest(configuration));
       },
+      discoverSnapshot,
       async discoverOptions(id: string, modelId?: string, expectedRevision?: number) {
-        const configuration = diagnosticProvider(id, expectedRevision);
-        const path = probeLockPath(directory, configuration);
-
-        return forceProbe(discoveries, discoveryKey(path, modelId), path, () =>
-          runDiscovery(configuration, modelId),
-        );
+        return (await discoverSnapshot(id, modelId, expectedRevision)).options;
       },
       async maintain(id: string, expectedRevision: number): Promise<void> {
         const initial = maintenanceProvider(id, expectedRevision);

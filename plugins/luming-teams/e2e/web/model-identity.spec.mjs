@@ -233,6 +233,57 @@ test('同渠道成员保留简洁模型名，部分目录下的同名异渠道�
   expect(admin.traceExists()).toBe(false);
 });
 
+test('同渠道同名不同 ID 的成员在完整目录和历史目录中保持区分，筛选不改变标签', async ({
+  page,
+  admin,
+}, info) => {
+  const preview = JSON.stringify(['deepseek-account', 'deepseek-flash-preview']);
+  const { members } = admin.configuration;
+  const first = members.create(memberInput('正式模型成员', { modelId: account }));
+  const second = members.create(memberInput('预览模型成员', { modelId: preview }));
+  const third = members.create(memberInput('同正式模型成员', { modelId: account }));
+  const store = createConfigurationStore(admin.directory);
+  const provider = store.getProvider(first.providerId);
+  const at = Date.now();
+  const record = (values, offset) =>
+    store.recordProbe(provider, {
+      at: at + offset,
+      status: 'ready',
+      discovery: true,
+      options: [
+        {
+          id: 'model',
+          currentValue: values[0] ?? '',
+          choices: values.map((value) => ({ value, name: modelName })),
+        },
+      ],
+    });
+  record([account, preview], 0);
+  const host = await admin.open(page);
+  const expected = [accountLabel + ' · deepseek-flash', accountLabel + ' · deepseek-flash-preview'];
+  await expect(modelCaption(host.frame, first.name)).toHaveText(expected[0]);
+  await expect(modelCaption(host.frame, second.name)).toHaveText(expected[1]);
+  await openMember(host.frame, second.name);
+  await expect(modelControl(host.frame).locator('option:checked')).toHaveText(expected[1]);
+  await capture(host, info, '完整目录的同渠道模型');
+
+  record([], 1);
+  const reopened = await admin.open(await admin.newPage());
+  await expect(modelCaption(reopened.frame, first.name)).toHaveText(expected[0]);
+  await expect(modelCaption(reopened.frame, second.name)).toHaveText(expected[1]);
+  await expect(modelCaption(reopened.frame, third.name)).toHaveText(expected[0]);
+  const search = reopened.frame.getByRole('searchbox', { name: '搜索成员' });
+  await search.fill('deepseek-flash-preview');
+  await expect(directoryTarget(reopened.frame, first.name)).toHaveCount(0);
+  await expect(directoryTarget(reopened.frame, third.name)).toHaveCount(0);
+  await expect(modelCaption(reopened.frame, second.name)).toHaveText(expected[1]);
+  await search.fill('');
+  await capture(reopened, info, '历史目录保持同渠道模型区分');
+  expect(diagnostics(host)).toHaveLength(0);
+  expect(diagnostics(reopened)).toHaveLength(0);
+  expect(admin.traceExists()).toBe(false);
+});
+
 test('DSH 同名模型按渠道区分，刷新与保存后保留名称及原始 ID，窄窗重开仍可辨认', async ({
   page,
   admin,

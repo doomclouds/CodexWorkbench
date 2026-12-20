@@ -74,7 +74,7 @@ test('复制成员后刷新发现原模型已下架，不能继续使用旧的�
   connection.call = async (name, args, metadata) => {
     const response = await call(name, args, metadata);
     if (args.command.action === 'discoverOptions') {
-      const model = response.structuredContent.value.find((item) => item.id === 'model');
+      const model = response.structuredContent.value.options.find((item) => item.id === 'model');
       model.choices = model.choices.filter((choice) => choice.value !== 'model-large');
     }
 
@@ -100,6 +100,59 @@ test('复制成员后刷新发现原模型已下架，不能继续使用旧的�
       reasoningEffort: 'high',
     });
   await capture(host, info, '副本改选可用模型并保存');
+});
+
+test('另一面板已经更新目录时，迟到的旧响应不能恢复已下架的模型', async ({ page, admin }, info) => {
+  const { members, provider } = admin.configuration;
+  const member = members.create(memberInput('跨面板复核员'));
+  const entryPath = join(admin.directory, 'catalog-version.mjs');
+  const source = readFileSync(admin.fixtureFile, 'utf8');
+  writeFileSync(entryPath, source);
+  const before = provider.get(member.providerId);
+  provider.update(before.id, before.revision, { settings: { ...before.settings, entryPath } });
+  const host = await admin.open(page);
+  const { frame, connection } = host;
+  await openMember(frame, member.name);
+  const captured = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const call = connection.call;
+  connection.call = async (...args) => {
+    const result = await call(...args);
+    if (args[1].command.action === 'discoverOptions') {
+      captured.resolve();
+      await release.promise;
+    }
+
+    return result;
+  };
+  const refresh = button(frame, '刷新模型');
+  const models = modelControl(frame);
+  await refresh.click();
+  await captured.promise;
+  try {
+    writeFileSync(
+      entryPath,
+      source.replaceAll('model-large', 'model-next').replace("name: 'Large'", "name: '新版模型'"),
+    );
+    const other = await admin.open(await admin.newPage(), { threadId: 'newer-catalog' });
+    await openMember(other.frame, member.name);
+    await button(other.frame, '刷新模型').click();
+    await expect(modelControl(other.frame).locator('option[value="model-next"]')).toHaveText(
+      '新版模型',
+    );
+    await frame
+      .locator('html')
+      .evaluate((el) => el.ownerDocument.defaultView.dispatchEvent(new Event('focus')));
+    await expect(models.locator('option[value="model-next"]')).toHaveText('新版模型');
+  } finally {
+    release.resolve();
+  }
+  await expect(refresh).not.toHaveAttribute('aria-busy', 'true');
+  await expect(models.locator('option[value="model-large"]')).toHaveCount(0);
+  await models.selectOption('model-next');
+  await expect(models).toHaveValue('model-next');
+  await capture(host, info, '旧响应迟到后仍可选择新版模型');
+  expect(members.get(member.id)).toEqual(member);
 });
 
 test('提供方重开后重新检测，旧请求迟到不能覆盖最新失败', async ({ page, admin }, info) => {

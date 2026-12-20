@@ -17,8 +17,8 @@ import {
   effortChoices,
   effortLabel,
   inheritEffortLabel,
-  modelChoices,
-  modelIdentity,
+  modelChoiceIndex,
+  modelIdentityFromChoice,
 } from './model-labels.ts';
 import { ConnectionStatus, ServiceTimes, type ConnectionState } from './service-status.tsx';
 import { allowsWorkspaceWrite, permissionOptions } from '../permission-labels.ts';
@@ -290,7 +290,13 @@ export function MemberForm({
   onOpenProvider,
 }: MemberFormProps) {
   const selectedProvider = providers.find((provider) => provider.id === value.providerId);
-  const identity = modelIdentity(options, value.modelId, selectedProvider?.kind, savedName);
+  const models = modelChoiceIndex(options, selectedProvider?.kind);
+  const identity = modelIdentityFromChoice(
+    models.byId.get(value.modelId),
+    value.modelId,
+    selectedProvider?.kind,
+    savedName,
+  );
   const unconfirmed = service?.models.some(
     (model) => model.id === value.modelId && !model.confirmed,
   );
@@ -374,7 +380,7 @@ export function MemberForm({
         key={value.providerId}
         value={value}
         modelName={identity.name || undefined}
-        models={modelChoices(options, selectedProvider?.kind)}
+        models={models.choices}
         onChange={onChange}
         options={options}
         onDiscover={onDiscover}

@@ -13,7 +13,11 @@ import {
 } from '../ui/index.ts';
 import { type AdminController, providerDiagnostic, providerOptions } from './controller.ts';
 import { dirty } from './editor.ts';
-import { modelIdentity } from './forms/index.ts';
+import {
+  distinguishModelIdentities,
+  modelChoiceIndex,
+  modelIdentityFromChoice,
+} from './forms/index.ts';
 import { ConnectionStatus, ServiceTime, type ConnectionState } from './forms/service-status.tsx';
 
 type State = ReturnType<AdminController['getState']>;
@@ -97,7 +101,7 @@ function MemberRow({
   controller,
 }: {
   member: ManagedMember;
-  model: ReturnType<typeof modelIdentity>;
+  model: ReturnType<typeof modelIdentityFromChoice>;
   state: State;
   controller: AdminController;
 }) {
@@ -183,32 +187,38 @@ function ProviderRow({
 }
 
 function directoryMembers(state: State) {
+  const providers = new Map(
+    state.catalog?.providers.map((provider) => {
+      const { byId } = modelChoiceIndex(providerOptions(state, provider.id), provider.kind);
+      return [provider.id, { kind: provider.kind, models: byId }];
+    }),
+  );
   const memberModels =
     state.catalog?.members.map((member) => {
-      const kind = state.catalog?.providers.find((item) => item.id === member.providerId)?.kind;
+      const provider = providers.get(member.providerId);
       return {
         member,
-        kind,
-        model: modelIdentity(
-          providerOptions(state, member.providerId, member.modelId),
+        kind: provider?.kind,
+        model: modelIdentityFromChoice(
+          provider?.models.get(member.modelId),
           member.modelId,
-          kind,
+          provider?.kind,
           member.modelName,
         ),
       };
     }) ?? [];
-  const plainChannelModels = memberModels.filter(
-    ({ kind, model }) =>
-      kind === 'deepseek-harness' && model.channel && model.compactLabel === model.name,
-  );
+  const channelModels = memberModels
+    .filter(({ kind, model }) => kind === 'deepseek-harness' && model.channel)
+    .map(({ model }) => model);
 
-  for (const group of Map.groupBy(plainChannelModels, ({ model }) => model.name).values()) {
-    if (new Set(group.map(({ model }) => model.channel)).size > 1) {
-      for (const { model } of group) {
+  for (const group of Map.groupBy(channelModels, ({ name }) => name).values()) {
+    if (new Set(group.map(({ channel }) => channel)).size > 1) {
+      for (const model of group) {
         model.compactLabel = model.label;
       }
     }
   }
+  distinguishModelIdentities(channelModels);
 
   return memberModels;
 }

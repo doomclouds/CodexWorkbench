@@ -31,7 +31,7 @@ function effortEditor() {
   const discovery = [];
   const controller = new AdminController({
     catalog: async () => ({ ...catalog([original]), providers }),
-    discoverOptions: async () => discovery.shift(),
+    discoverOptions: async () => ({ options: await discovery.shift(), observedAt: Date.now() }),
     saveMember: async (draft) => {
       saved.push(draft);
       return { ...original, ...draft, revision: 2 };
@@ -671,7 +671,8 @@ test('background history and detail refresh preserves settled rows, selection an
   let historyRead = Promise.resolve({ items: [row], hasMore: false });
   const controller = new AdminController({
     catalog: async () => catalog([currentMember]),
-    groups: async () => historyRead,
+    groups: async ({ groupId }) =>
+      groupId ? { items: groupId === row.id ? [row] : [], hasMore: false } : historyRead,
     detail: async () => {
       details++;
       return { ...row, finishedAt: row.status === 'accepted' ? 2 : null };
@@ -710,6 +711,140 @@ test('background history and detail refresh preserves settled rows, selection an
   await controller.refresh();
   assert.equal(details, 2);
   assert.equal(controller.getState().history.detail.status, 'accepted');
+});
+
+test('an active task keeps its batch current after leaving the status filter and can return to the directory', async () => {
+  let row = task(2, 'running');
+  const other = task(1, 'running');
+  const requests = [];
+  const controller = new AdminController({
+    catalog: async () => catalog([]),
+    groups: async (filter) => {
+      requests.push(filter);
+      const items = [row, other].filter((group) =>
+        filter.groupId
+          ? group.id === filter.groupId
+          : !filter.status || group.status === filter.status,
+      );
+
+      return { items, hasMore: false };
+    },
+    detail: async () => ({ ...row, finishedAt: row.status === 'accepted' ? 2 : null }),
+  });
+  await controller.refresh();
+  controller.openHistory();
+  await nextTurn();
+  await controller.loadHistory('running');
+  assert.equal(controller.getState().showPane, false);
+  await controller.openDetail(row.id);
+  assert.equal(controller.getState().showPane, true);
+
+  row = {
+    ...row,
+    revision: 2,
+    status: 'accepted',
+    tasks: [{ id: row.id, revision: 2, status: 'accepted' }],
+  };
+  await controller.refresh();
+  assert.deepEqual(requests.at(-1), { groupId: row.id, limit: 1 });
+  assert.deepEqual(controller.getState().history.items, [other]);
+  assert.equal(controller.getState().history.detail.status, 'accepted');
+  controller.closeDetail();
+  assert.deepEqual(controller.getState().history.selected, row);
+  assert.equal(controller.getState().showPane, true);
+  controller.showTaskDirectory();
+  assert.equal(controller.getState().showPane, false);
+  assert.equal(controller.getState().history.selected.id, other.id);
+  assert.equal(controller.getState().history.filter, 'running');
+});
+
+test('an active batch survives an empty directory even when no member detail is open', async () => {
+  let row = task(1);
+  const controller = new AdminController({
+    catalog: async () => catalog([]),
+    groups: async ({ status, groupId }) => ({
+      items: groupId || !status || status === row.status ? [row] : [],
+      hasMore: false,
+    }),
+  });
+  await controller.refresh();
+  controller.openHistory();
+  await nextTurn();
+  await controller.loadHistory('running');
+  controller.selectGroup(controller.getState().history.items[0]);
+  row = { ...row, status: 'accepted', tasks: [{ id: row.id, status: 'accepted', revision: 2 }] };
+  await controller.refresh();
+  assert.deepEqual(controller.getState().history.items, []);
+  assert.deepEqual(controller.getState().history.selected, row);
+  assert.equal(controller.getState().showPane, true);
+  controller.showTaskDirectory();
+  assert.equal(controller.getState().showPane, false);
+  assert.equal(controller.getState().history.selected, undefined);
+});
+
+test('a failed active batch read can be retried and cannot replace a later selection', async () => {
+  const first = task(2);
+  const second = task(1);
+  const updated = {
+    ...first,
+    status: 'accepted',
+    tasks: [{ id: first.id, status: 'accepted', revision: 2 }],
+  };
+  let rows = [first, second];
+  let readExact = async () => ({ items: [updated], hasMore: false });
+  const controller = new AdminController({
+    catalog: async () => catalog([]),
+    groups: async ({ groupId }) => (groupId ? readExact() : { items: rows, hasMore: false }),
+  });
+  await controller.refresh();
+  controller.openHistory();
+  await nextTurn();
+  controller.selectGroup(first);
+  rows = [second];
+  readExact = async () => {
+    throw new Error('批次读取失败');
+  };
+  await controller.refresh();
+  assert.equal(controller.getState().history.groupError, '批次读取失败');
+  assert.deepEqual(controller.getState().history.selected, first);
+
+  readExact = async () => ({ items: [updated], hasMore: false });
+  await controller.refresh();
+  assert.equal(controller.getState().history.groupError, undefined);
+  assert.deepEqual(controller.getState().history.selected, updated);
+
+  const delayed = Promise.withResolvers();
+  readExact = () => delayed.promise;
+  const refreshing = controller.refresh();
+  await nextTurn();
+  controller.selectGroup(second);
+  delayed.resolve({ items: [updated], hasMore: false });
+  await refreshing;
+  assert.deepEqual(controller.getState().history.selected, second);
+});
+
+test('catalog failures survive entering the task directory and clear after a successful retry', async () => {
+  let unavailable = false;
+  const controller = new AdminController({
+    catalog: async () => {
+      if (unavailable) {
+        throw new Error('目录暂时无法连接');
+      }
+
+      return catalog([]);
+    },
+    groups: async () => ({ items: [task(1)], hasMore: false }),
+  });
+  await controller.refresh();
+  unavailable = true;
+  await controller.refresh();
+  controller.openHistory();
+  await nextTurn();
+  assert.equal(controller.getState().error, '目录暂时无法连接');
+  assert.equal(controller.getState().history.items.length, 1);
+  unavailable = false;
+  await controller.refresh();
+  assert.equal(controller.getState().error, undefined);
 });
 
 test('a slow background history read cannot overwrite a new filter or replace explicit detail reads', async () => {

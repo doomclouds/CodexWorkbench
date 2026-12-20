@@ -174,7 +174,7 @@ test('management displays remembered model names from explicit discovery across 
   const panel = await manage(connection, context(project));
   const before = await panel.call({ action: 'catalog' });
   assert.equal(before.members.find((item) => item.id === member.id).modelName, undefined);
-  const options = await panel.call({
+  const { options, observedAt } = await panel.call({
     action: 'discoverOptions',
     providerId: configuration.id,
     expectedRevision: configuration.revision,
@@ -192,6 +192,7 @@ test('management displays remembered model names from explicit discovery across 
   const managed = next.members.find((item) => item.id === member.id);
   const service = next.providers.find((item) => item.id === configuration.id).service;
   assert.equal(service.status, 'ready');
+  assert.equal(observedAt, service.refreshedAt);
   assert.deepEqual(
     service.models.map(({ id, name }) => ({ id, name })),
     [
@@ -868,7 +869,7 @@ test('explicit panel diagnostics query the selected provider without delegating 
   ).revision;
   const health = await panel.call({ action: 'testConnection', providerId, expectedRevision });
   assert.deepEqual(health, { protocolVersion: 1, canResume: true, canClose: true });
-  const options = await panel.call({
+  const { options } = await panel.call({
     action: 'discoverOptions',
     providerId,
     expectedRevision,

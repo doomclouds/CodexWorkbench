@@ -8,6 +8,7 @@ const cachedModel = z.strictObject({
   name: z.string(),
   channel: z.string().optional(),
   confirmed: z.boolean(),
+  effortsAt: time,
   efforts: z.array(z.strictObject({ value: z.string(), name: z.string() })).optional(),
 });
 
@@ -24,6 +25,11 @@ export const providerStateSchema = z.strictObject({
 
 export type ProviderState = z.infer<typeof providerStateSchema>;
 export type CachedModel = z.infer<typeof cachedModel>;
+export interface DiscoverySnapshot {
+  observedAt: number;
+  options: readonly ProviderOption[];
+}
+
 export interface Probe {
   at: number;
   status: z.infer<typeof status>;

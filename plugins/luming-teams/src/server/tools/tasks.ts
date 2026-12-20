@@ -71,7 +71,7 @@ function readDelivery(task: TaskRecord, grants: Grants) {
 }
 
 function withActivity(tasks: Project['tasks'], task: TaskRecord, name?: string, avatar?: string) {
-  const events = tasks.recentEvents(task.id, 6).filter((event) => event.sequence <= task.revision);
+  const events = tasks.recentEvents(task.id, 6, task.revision);
   return card(task, name, avatar, events);
 }
 
@@ -184,13 +184,11 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
           throw new TeamError('此团队卡片的连接已过期，请在原项目查询任务。');
         }
 
-        const updates = ids.flatMap((id, index) => {
-          if (tasks.progress(id).revision === afterRevisions[index]) {
-            return [];
-          }
-
-          return [withActivity(tasks, tasks.get(id))];
-        });
+        const updates = tasks
+          .progressBatch(ids, afterRevisions, 6)
+          .flatMap(({ activity }) =>
+            activity ? [card(activity.task, undefined, undefined, activity.events)] : [],
+          );
 
         return result({ updates });
       }),
@@ -314,14 +312,14 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
           throw new TeamError('此卡片的连接已过期，请在原项目查询任务。');
         }
 
-        const progress = tasks.progress(taskId);
-        if (progress.revision === afterRevision) {
+        const { progress, activity } = tasks.progressBatch([taskId], [afterRevision], 6)[0]!;
+        if (!activity) {
           const { id, ...fields } = progress;
 
           return result({ taskId: id, ...fields });
         }
 
-        return result(withActivity(tasks, tasks.get(taskId)));
+        return result(card(activity.task, undefined, undefined, activity.events));
       }),
   );
 }

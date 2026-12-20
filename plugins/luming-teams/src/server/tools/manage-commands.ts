@@ -6,7 +6,7 @@ import type {
   ProviderInput,
   ProviderReferences,
 } from '../../contracts/configuration.ts';
-import type { ProviderOption } from '../../contracts/provider.ts';
+import type { DiscoverySnapshot } from '../../contracts/provider-state.ts';
 import { timeline } from './presentation.ts';
 import type { createMemberService } from '../../core/members/service.ts';
 import { TeamError, type Project } from '../context.ts';
@@ -27,11 +27,11 @@ export interface Administration {
       id: string,
       expectedRevision: number,
     ): Promise<{ protocolVersion: number; canResume: boolean; canClose: boolean }>;
-    discoverOptions(
+    discoverSnapshot(
       id: string,
       modelId: string | undefined,
       expectedRevision: number,
-    ): Promise<readonly ProviderOption[]>;
+    ): Promise<DiscoverySnapshot>;
   };
   projectName(id: string): string;
 }
@@ -55,14 +55,12 @@ function scopedTasks(project?: Project) {
 }
 
 function historyDetail(tasks: Project['tasks'], taskId: string): HistoryDetail {
-  const task = tasks.get(taskId);
+  const { task, events } = tasks.activity(taskId, 100);
   const { projectId, origin, sessionId, providerId, snapshot, ...record } = task;
 
   return {
     ...record,
-    events: timeline(
-      tasks.recentEvents(taskId, 100).filter((event) => event.sequence <= task.revision),
-    ),
+    events: timeline(events),
     memberName: snapshot?.memberName,
     modelId: snapshot?.actualModelId ?? snapshot?.modelId,
     modelName: snapshot?.actualModelName ?? undefined,
@@ -114,14 +112,14 @@ export function executeAdmin(admin: Administration, command: ParsedCommand, proj
     case 'testConnection':
       return provider.testConnection(command.providerId, command.expectedRevision);
     case 'discoverOptions':
-      return provider.discoverOptions(
+      return provider.discoverSnapshot(
         command.providerId,
         command.modelId,
         command.expectedRevision,
       );
     case 'groups': {
-      const { limit, query, status, after } = command;
-      const rows = scopedTasks(project).groups({ limit: limit + 1, query, status, after });
+      const { limit, query, status, after, groupId } = command;
+      const rows = scopedTasks(project).groups({ limit: limit + 1, query, status, after, groupId });
       return { items: rows.slice(0, limit), hasMore: rows.length > limit };
     }
     case 'detail':

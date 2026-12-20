@@ -533,3 +533,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-height: 420px) {
+  .admin-batch-heading {
+    padding-bottom: var(--teams-ui-space-2);
+  }
+
+  .admin-batch-members {
+    margin-top: var(--teams-ui-space-2);
+  }
+
+  .admin-batch-members h3 {
+    margin-bottom: var(--teams-ui-space-1);
+    font-size: var(--teams-ui-text-lg);
+  }
+
+  @container (min-width: 380px) and (max-width: 440px) {
+    .admin-batch-status {
+      flex-basis: auto;
+      max-width: 45%;
+    }
+  }
+}

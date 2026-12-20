@@ -4,7 +4,7 @@ import {
   catalogSchema,
   diagnosticsSchema,
   historyDetailSchema,
-  optionsSchema,
+  discoverySchema,
   type AdminCommand,
 } from '../../contracts/admin.ts';
 import {
@@ -132,11 +132,12 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
       modelId: string | undefined,
       expectedRevision: number,
     ) {
-      return optionsSchema.parse(
+      return discoverySchema.parse(
         await call({ action: 'discoverOptions', providerId, modelId, expectedRevision }),
       );
     },
     async groups(filter: {
+      groupId?: string;
       query?: string;
       status?: TaskStatus;
       after?: TaskCursor;

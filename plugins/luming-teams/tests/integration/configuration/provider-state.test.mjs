@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { parseRequest } from '../../../src/contracts/task.ts';
@@ -154,6 +155,10 @@ test('caches each model’s effort choices independently and ignores stale probe
     state.models.map(({ id, efforts, confirmed }) => [id, efforts, confirmed]),
     [[ids[0], low, true], [ids[1], high, true], ...ids.slice(2).map((id) => [id, undefined, true])],
   );
+  assert.deepEqual(
+    state.models.map(({ effortsAt }) => effortsAt),
+    [100, 250, undefined, undefined, undefined],
+  );
 });
 
 test('keeps historical models from a late discovery without changing newer confirmations', (t) => {
@@ -177,6 +182,155 @@ test('keeps historical models from a late discovery without changing newer confi
     state.models.map(({ id, confirmed }) => [id, confirmed]),
     ids.map((id, index) => [id, index < 3]),
   );
+});
+
+test('finds the same complete directory time in either observation order', (t) => {
+  const observations = [
+    { at: 100, choices: ['a', 'b'] },
+    { at: 200, choices: ['b', 'c'] },
+  ];
+
+  for (const order of [observations, observations.toReversed()]) {
+    const { directory, store, provider } = setup(t);
+    for (const { at, choices } of order) {
+      createConfigurationStore(directory).recordProbe(provider, {
+        at,
+        status: 'ready',
+        discovery: true,
+        options: options(choices),
+      });
+    }
+    const state = store.providerState(provider);
+    assert.equal(state.refreshedAt, 200);
+    assert.equal(state.completeAt, 100);
+    assert.deepEqual(
+      state.models
+        .map(({ id, confirmed }) => [id, confirmed])
+        .sort(([left], [right]) => left.localeCompare(right)),
+      [
+        ['a', false],
+        ['b', true],
+        ['c', true],
+      ],
+    );
+  }
+});
+
+test('retains valid complete observations when later evidence moves a model first-seen time', (t) => {
+  const observations = [
+    { at: 100, choices: ['a', 'b'] },
+    { at: 125, choices: ['a', 'b'] },
+    { at: 140, choices: ['b', 'c'] },
+    { at: 150, choices: ['a', 'b'] },
+    { at: 160, choices: ['b'] },
+    { at: 170, choices: [] },
+  ];
+
+  for (const order of [
+    observations,
+    observations.toReversed(),
+    [0, 1, 3, 4, 5, 2].map((index) => observations[index]),
+  ]) {
+    const { directory, store, provider } = setup(t);
+    for (const { at, choices } of order) {
+      createConfigurationStore(directory).recordProbe(provider, {
+        at,
+        status: 'ready',
+        discovery: true,
+        options: options(choices),
+      });
+    }
+    const state = store.providerState(provider);
+    assert.equal(state.completeAt, 125);
+    assert.equal(state.refreshedAt, 170);
+    assert.ok(state.models.every(({ confirmed }) => !confirmed));
+
+    store.recordProbe(provider, {
+      at: 180,
+      status: 'ready',
+      discovery: true,
+      options: options(['a', 'b', 'c', 'd']),
+    });
+    store.recordProbe(provider, {
+      at: 175,
+      status: 'ready',
+      discovery: true,
+      options: options(['c', 'd']),
+    });
+    assert.equal(store.providerState(provider).completeAt, 180);
+  }
+});
+
+test('accounts for a model first observed by a targeted effort probe', (t) => {
+  const efforts = [{ value: 'high', name: 'High' }];
+  const observations = [
+    { at: 100, status: 'ready', discovery: true, options: options(['a']) },
+    {
+      at: 150,
+      status: 'ready',
+      discovery: false,
+      modelId: 'b',
+      options: options(['b'], 'b', efforts),
+    },
+    { at: 200, status: 'ready', discovery: true, options: options(['a']) },
+  ];
+
+  for (const order of [observations, observations.toReversed()]) {
+    const { store, provider } = setup(t);
+    for (const probe of order) {
+      store.recordProbe(provider, probe);
+    }
+    const state = store.providerState(provider);
+    assert.equal(state.completeAt, 100);
+    assert.equal(state.models.find(({ id }) => id === 'b').effortsAt, 150);
+  }
+});
+
+test('preserves existing cache times and effort evidence when adding observation history', (t) => {
+  const { directory, store, provider } = setup(t);
+  const database = new DatabaseSync(join(directory, 'model-names.sqlite'));
+  const efforts = [{ value: 'high', name: 'High' }];
+  database.exec(`
+    CREATE TABLE provider_state (
+      provider_id TEXT NOT NULL,
+      provider_revision INTEGER NOT NULL,
+      state_json TEXT NOT NULL CHECK (json_valid(state_json)),
+      effort_times_json TEXT NOT NULL CHECK (json_valid(effort_times_json)),
+      PRIMARY KEY (provider_id, provider_revision)
+    ) STRICT;
+  `);
+  database.prepare('INSERT INTO provider_state VALUES (?, ?, ?, ?)').run(
+    provider.id,
+    provider.revision,
+    JSON.stringify({
+      refreshedAt: 200,
+      completeAt: 100,
+      models: [
+        { id: 'a', name: 'Model a', confirmed: true, efforts },
+        { id: 'b', name: 'Model b', confirmed: false },
+      ],
+    }),
+    JSON.stringify([['a', 100]]),
+  );
+  database.close();
+  assert.equal(store.providerState(provider).models[0].effortsAt, 100);
+  store.recordProbe(provider, {
+    at: 300,
+    status: 'ready',
+    discovery: true,
+    options: options(['a']),
+  });
+  const partial = store.providerState(provider);
+  assert.equal(partial.refreshedAt, 300);
+  assert.equal(partial.completeAt, 100);
+  assert.equal(partial.models[0].effortsAt, 100);
+  store.recordProbe(provider, {
+    at: 400,
+    status: 'ready',
+    discovery: true,
+    options: options(['a', 'b']),
+  });
+  assert.equal(store.providerState(provider).completeAt, 400);
 });
 
 test('isolates saved models by provider revision', (t) => {
@@ -210,17 +364,17 @@ test(
     store.recordProbe(store.getProvider('deepseek-harness'), JSON.parse(probe));
   `;
     const run = promisify(execFile);
+    const runProbe = (directory, probe) =>
+      run(
+        process.execPath,
+        ['--input-type=module', '-e', script, directory, JSON.stringify(probe)],
+        { timeout: 10000 },
+      );
     await Promise.all(
       [
         { at: 100, status: 'ready', discovery: true, options: options(ids) },
         { at: 200, status: 'ready', discovery: true, options: options(ids.slice(0, 3)) },
-      ].map((probe) =>
-        run(
-          process.execPath,
-          ['--input-type=module', '-e', script, directory, JSON.stringify(probe)],
-          { timeout: 10000 },
-        ),
-      ),
+      ].map((probe) => runProbe(directory, probe)),
     );
     const state = store.providerState(provider);
     assert.equal(state.checkedAt, 200);
@@ -230,6 +384,25 @@ test(
       state.models.map(({ id, confirmed }) => [id, confirmed]),
       ids.map((id, index) => [id, index < 3]),
     );
+
+    const overlap = setup(t);
+    await runProbe(overlap.directory, {
+      at: 200,
+      status: 'ready',
+      discovery: true,
+      options: options(['b', 'c']),
+    });
+    await runProbe(overlap.directory, {
+      at: 100,
+      status: 'ready',
+      discovery: true,
+      options: options(['a', 'b']),
+    });
+    const reordered = overlap.store.providerState(overlap.provider);
+    assert.equal(reordered.checkedAt, 200);
+    assert.equal(reordered.refreshedAt, 200);
+    assert.equal(reordered.completeAt, 100);
+    assert.equal(reordered.models.find(({ id }) => id === 'a').confirmed, false);
   },
 );
 

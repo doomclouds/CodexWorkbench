@@ -124,22 +124,52 @@ test('a saved missing entry records failure and does not repeat automatic discov
   assert.deepEqual(requests(), []);
 });
 
-test('a model selection rejected by the provider preserves healthy service and catalog', async (t) => {
-  const { provider, configuration, store, requests } = fixture(t, 'option-error');
-  const { id, revision } = configuration;
-  await provider.discoverOptions(id, undefined, revision);
-  const before = store.providerState(configuration);
-  await assert.rejects(
-    provider.discoverOptions(id, 'unknown', revision),
-    /Unavailable ACP configuration value/,
+for (const { mode, value, error, status } of [
+  {
+    mode: 'normal',
+    value: 'unknown',
+    error: /Unavailable ACP configuration value/,
+    status: 'ready',
+  },
+  { mode: 'option-rejected', error: /ACP request failed/, status: 'ready' },
+  { mode: 'option-mismatch', error: /ACP did not apply/, status: 'ready' },
+  { mode: 'option-error', error: /ACP request failed/, status: 'failed' },
+  { mode: 'option-auth', error: /ACP authentication required/, status: 'auth' },
+  { mode: 'option-duplicate', error: /Duplicate ACP configuration option ID/, status: 'failed' },
+  { mode: 'option-ambiguous', error: /Ambiguous ACP configuration option/, status: 'failed' },
+  { mode: 'option-missing-response', error: /Invalid ACP configuration options/, status: 'failed' },
+  { mode: 'option-missing-selector', error: /Missing ACP configuration option/, status: 'failed' },
+  { mode: 'option-invalid-current', error: /Invalid ACP configuration value/, status: 'failed' },
+  { mode: 'option-invalid-choice', error: /Invalid ACP configuration choice/, status: 'failed' },
+  { mode: 'option-invalid-choices', error: /Invalid ACP configuration choices/, status: 'failed' },
+]) {
+  test(
+    'records the correct provider status after unsuccessful model selection (' + mode + ')',
+    async (t) => {
+      const { provider, configuration, store, requests } = fixture(t, mode);
+      const { id, revision } = configuration;
+      await provider.discoverOptions(id, undefined, revision);
+      const before = store.providerState(configuration);
+      await assert.rejects(provider.discoverOptions(id, value ?? 'model-large', revision), error);
+      const after = store.providerState(configuration);
+      assert.equal(after.status, status);
+      assert.equal(after.refreshedAt, before.refreshedAt);
+      assert.deepEqual(after.models, before.models);
+      assert.equal(requests().includes('session/set_config_option'), value !== 'unknown');
+      assert.equal(requests().includes('session/prompt'), false);
+    },
   );
-  await assert.rejects(provider.discoverOptions(id, 'model-large', revision), /ACP request failed/);
-  const after = store.providerState(configuration);
-  assert.equal(after.status, 'ready');
-  assert.equal(after.refreshedAt, before.refreshedAt);
-  assert.deepEqual(after.models, before.models);
-  assert.ok(requests().includes('session/set_config_option'));
-  assert.equal(requests().includes('session/prompt'), false);
+}
+
+test('malformed options in session discovery do not establish availability', async (t) => {
+  const { provider, configuration, store, requests } = fixture(t, 'invalid-options');
+  const { id, revision } = configuration;
+  await assert.rejects(
+    provider.discoverOptions(id, 'model-large', revision),
+    /Invalid ACP configuration options/,
+  );
+  assert.equal(store.providerState(configuration).status, 'failed');
+  assert.deepEqual(requests(), ['initialize', 'session/new']);
 });
 
 for (const { code, status } of [

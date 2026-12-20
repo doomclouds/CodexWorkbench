@@ -256,6 +256,10 @@ function open(id, params, resume) {
   }
 
   active = true;
+  if (mode === 'invalid-options') {
+    result(id, { sessionId, configOptions: '' });
+    return;
+  }
   if (mode === 'new-delay') {
     setTimeout(() => result(id, { sessionId, configOptions: options() }), 250);
   } else {
@@ -272,8 +276,52 @@ function checkSession(params) {
 
 function setOption(id, params) {
   checkSession(params);
+  if (mode === 'option-rejected') {
+    send({ id, error: { code: -32602, message: 'fixture invalid option' } });
+    return;
+  }
+  if (mode === 'option-auth') {
+    send({ id, error: { code: -32000, message: 'fixture authentication required' } });
+    return;
+  }
   if (mode === 'option-error') {
     failure(id, 'fixture invalid option');
+    return;
+  }
+  if (mode === 'option-duplicate') {
+    const configOptions = options();
+    result(id, { configOptions: [...configOptions, configOptions[0]] });
+    return;
+  }
+  if (mode === 'option-ambiguous') {
+    const configOptions = options();
+    result(id, { configOptions: [...configOptions, { ...configOptions[0], id: 'other-model' }] });
+    return;
+  }
+  if (mode === 'option-missing-response') {
+    result(id, {});
+    return;
+  }
+  if (mode === 'option-missing-selector') {
+    result(id, { configOptions: options().slice(1) });
+    return;
+  }
+  if (mode === 'option-invalid-current') {
+    const configOptions = options();
+    configOptions[0].currentValue = 42;
+    result(id, { configOptions });
+    return;
+  }
+  if (mode === 'option-invalid-choice') {
+    const configOptions = options();
+    configOptions[0].options[0].value = 42;
+    result(id, { configOptions });
+    return;
+  }
+  if (mode === 'option-invalid-choices') {
+    const configOptions = options();
+    configOptions[0].options = '';
+    result(id, { configOptions });
     return;
   }
   if (params.configId === 'model') {

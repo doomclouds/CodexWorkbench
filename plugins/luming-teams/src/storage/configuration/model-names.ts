@@ -25,9 +25,27 @@ function initializeProviderState(database: DatabaseSync) {
       provider_revision INTEGER NOT NULL,
       state_json TEXT NOT NULL CHECK (json_valid(state_json)),
       effort_times_json TEXT NOT NULL CHECK (json_valid(effort_times_json)),
+      first_seen_json TEXT CHECK (json_valid(first_seen_json)),
       PRIMARY KEY (provider_id, provider_revision)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS complete_directory_observation (
+      provider_id TEXT NOT NULL,
+      provider_revision INTEGER NOT NULL,
+      observed_at INTEGER NOT NULL,
+      PRIMARY KEY (provider_id, provider_revision, observed_at)
+    ) STRICT;
   `);
+
+  if (
+    !database
+      .prepare('PRAGMA table_info(provider_state)')
+      .all()
+      .some(({ name }) => name === 'first_seen_json')
+  ) {
+    database.exec(
+      'ALTER TABLE provider_state ADD COLUMN first_seen_json TEXT CHECK (json_valid(first_seen_json))',
+    );
+  }
 }
 
 function reportCacheFailure(operation: 'read' | 'save', error: unknown) {
@@ -50,7 +68,9 @@ function readProviderStates(
       typeof row.state_json === 'string'
     ) {
       try {
-        states.set(row.provider_id, providerStateSchema.parse(JSON.parse(row.state_json)));
+        const state = providerStateSchema.parse(JSON.parse(row.state_json));
+        restoreEffortTimes(state, row.effort_times_json);
+        states.set(row.provider_id, state);
       } catch (error) {
         reportCacheFailure('read', error);
       }
@@ -108,10 +128,10 @@ function newer(at: number, previous: number | undefined) {
   return previous === undefined || at > previous;
 }
 
-function effortTimes(value: unknown) {
+function cachedTimes(value: unknown) {
   const times = new Map<string, number>();
   if (!Array.isArray(value)) {
-    throw new Error('Invalid cached effort timestamps.');
+    throw new Error('Invalid cached model timestamps.');
   }
 
   for (const entry of value) {
@@ -119,13 +139,25 @@ function effortTimes(value: unknown) {
       Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number';
 
     if (!valid || !Number.isSafeInteger(entry[1])) {
-      throw new Error('Invalid cached effort timestamp.');
+      throw new Error('Invalid cached model timestamp.');
     }
 
     times.set(entry[0], entry[1]);
   }
 
   return times;
+}
+
+function restoreEffortTimes(state: ProviderState, value: unknown) {
+  const times =
+    typeof value === 'string' ? cachedTimes(JSON.parse(value)) : new Map<string, number>();
+
+  for (const model of state.models) {
+    const at = times.get(model.id);
+    if (model.efforts && at !== undefined) {
+      model.effortsAt = at;
+    }
+  }
 }
 
 function mergeDirectory(
@@ -139,41 +171,110 @@ function mergeDirectory(
       model.confirmed = false;
     }
     for (const [id, choice] of choices) {
-      const efforts = models.get(id)?.efforts;
-      models.set(id, { ...choice, efforts });
+      const previous = models.get(id);
+      models.set(id, { ...choice, efforts: previous?.efforts, effortsAt: previous?.effortsAt });
     }
     state.refreshedAt = at;
-    if (choices.size > 0 && choices.size === models.size) {
-      state.completeAt = at;
-    }
     return;
   }
 
-  let added = false;
   for (const [id, choice] of choices) {
     if (!models.has(id)) {
       models.set(id, { ...choice, confirmed: false });
-      added = true;
     }
   }
-  const complete = choices.size > 0 && choices.size === models.size;
+}
 
-  if (complete && (added || newer(at, state.completeAt))) {
-    state.completeAt = at;
+function recordComplete(
+  database: DatabaseSync,
+  { id, revision }: ProviderConfiguration,
+  at: number,
+) {
+  database
+    .prepare('INSERT OR IGNORE INTO complete_directory_observation VALUES (?, ?, ?)')
+    .run(id, revision, at);
+}
+
+function restoreFirstSeen(
+  database: DatabaseSync,
+  provider: ProviderConfiguration,
+  state: ProviderState,
+  value: unknown,
+) {
+  if (typeof value === 'string') {
+    return cachedTimes(JSON.parse(value));
   }
+
+  if (state.completeAt !== undefined) {
+    recordComplete(database, provider, state.completeAt);
+  }
+  return new Map(state.models.map(({ id }) => [id, 0]));
+}
+
+function observeModels(
+  database: DatabaseSync,
+  { id, revision }: ProviderConfiguration,
+  firstSeen: Map<string, number>,
+  observed: ReadonlySet<string>,
+  at: number,
+) {
+  let invalidUntil = at;
+  for (const modelId of observed) {
+    const previous = firstSeen.get(modelId);
+    if (previous !== undefined && at >= previous) {
+      continue;
+    }
+
+    invalidUntil = Math.max(invalidUntil, previous ?? Infinity);
+    firstSeen.set(modelId, at);
+  }
+  if (invalidUntil > at) {
+    const openEnded = invalidUntil === Infinity;
+    database
+      .prepare(`DELETE FROM complete_directory_observation
+        WHERE provider_id = ? AND provider_revision = ? AND observed_at >= ?
+        ${openEnded ? '' : 'AND observed_at < ?'}`)
+      .run(id, revision, at, ...(openEnded ? [] : [invalidUntil]));
+  }
+}
+
+function updateCompleteTime(
+  database: DatabaseSync,
+  provider: ProviderConfiguration,
+  firstSeen: Map<string, number>,
+  observed: ReadonlySet<string>,
+  choices: ReadonlyMap<string, CachedModel> | undefined,
+  at: number,
+) {
+  observeModels(database, provider, firstSeen, observed, at);
+  if (
+    choices?.size &&
+    ![...firstSeen].some(([modelId, firstAt]) => firstAt <= at && !choices.has(modelId))
+  ) {
+    recordComplete(database, provider, at);
+  }
+  const complete = database
+    .prepare(
+      'SELECT max(observed_at) AS at FROM complete_directory_observation WHERE provider_id = ? AND provider_revision = ?',
+    )
+    .get(provider.id, provider.revision);
+
+  return typeof complete?.at === 'number' ? complete.at : undefined;
 }
 
 function mergeEfforts(
   probe: Probe,
-  times: Map<string, number>,
   models: Map<string, CachedModel>,
   choices: ReadonlyMap<string, CachedModel>,
 ) {
   const modelId =
     probe.modelId ?? probe.options?.find((option) => option.id === 'model')?.currentValue;
   const efforts = probe.options?.find((option) => option.id === 'reasoning_effort')?.choices;
-  if (!modelId || !efforts?.length || !newer(probe.at, times.get(modelId))) {
+  if (!modelId || !efforts?.length) {
     return;
+  }
+  if (!newer(probe.at, models.get(modelId)?.effortsAt)) {
+    return modelId;
   }
 
   if (!models.has(modelId)) {
@@ -183,15 +284,17 @@ function mergeEfforts(
   const model = models.get(modelId);
   if (model !== undefined) {
     model.efforts = efforts.map(({ value, name }) => ({ value, name }));
-    times.set(modelId, probe.at);
+    model.effortsAt = probe.at;
   }
+  return modelId;
 }
 
 export function writeProviderProbe(
   directory: string,
-  { id, revision }: ProviderConfiguration,
+  provider: ProviderConfiguration,
   probe: Probe,
 ) {
+  const { id, revision } = provider;
   try {
     using database = new DatabaseSync(join(directory, filename), { timeout: 5000 });
     transaction(database, () => {
@@ -203,10 +306,8 @@ export function writeProviderProbe(
         typeof row?.state_json === 'string'
           ? providerStateSchema.parse(JSON.parse(row.state_json))
           : { models: [] };
-      const times =
-        typeof row?.effort_times_json === 'string'
-          ? effortTimes(JSON.parse(row.effort_times_json))
-          : new Map<string, number>();
+      restoreEffortTimes(state, row?.effort_times_json);
+      const firstSeen = restoreFirstSeen(database, provider, state, row?.first_seen_json);
       const models = new Map(state.models.map((model) => [model.id, model]));
       if (newer(probe.at, state.checkedAt)) {
         state.status = probe.status;
@@ -220,27 +321,53 @@ export function writeProviderProbe(
           state.lastSuccessAt = probe.at;
         }
         const choices = modelChoices(probe.options);
-        if (probe.discovery && probe.modelId === undefined) {
+        const discovery = probe.discovery && probe.modelId === undefined;
+        if (discovery) {
           mergeDirectory(state, models, choices, probe.at);
         }
-        mergeEfforts(probe, times, models, choices);
+        const effortModel = mergeEfforts(probe, models, choices);
+        const observed = new Set(discovery ? choices.keys() : []);
+        if (effortModel !== undefined) {
+          observed.add(effortModel);
+        }
+        state.completeAt = updateCompleteTime(
+          database,
+          provider,
+          firstSeen,
+          observed,
+          discovery ? choices : undefined,
+          probe.at,
+        );
       }
-      state.models = [...models.values()];
+      const effortTimes = new Map<string, number>();
+      state.models = Array.from(models.values(), ({ effortsAt, ...model }) => {
+        if (effortsAt !== undefined) {
+          effortTimes.set(model.id, effortsAt);
+        }
+        return model;
+      });
       database
         .prepare(`
-        INSERT INTO provider_state (provider_id, provider_revision, state_json, effort_times_json)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO provider_state (provider_id, provider_revision, state_json, effort_times_json, first_seen_json)
+        VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (provider_id, provider_revision) DO UPDATE SET
-          state_json = excluded.state_json, effort_times_json = excluded.effort_times_json
+          state_json = excluded.state_json, effort_times_json = excluded.effort_times_json,
+          first_seen_json = excluded.first_seen_json
       `)
         .run(
           id,
           revision,
           JSON.stringify(providerStateSchema.parse(state)),
-          JSON.stringify([...times]),
+          JSON.stringify([...effortTimes]),
+          JSON.stringify([...firstSeen]),
         );
       database
         .prepare('DELETE FROM provider_state WHERE provider_id = ? AND provider_revision < ?')
+        .run(id, revision);
+      database
+        .prepare(
+          'DELETE FROM complete_directory_observation WHERE provider_id = ? AND provider_revision < ?',
+        )
         .run(id, revision);
     });
   } catch (error) {

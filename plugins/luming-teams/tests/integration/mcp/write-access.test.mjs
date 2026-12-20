@@ -12,6 +12,14 @@ test('the provider ceiling, member default and explicit task scope must all auth
   const { connection, member, members, provider, project, open } = await setupTeam(t);
   const meta = context(project);
   const before = provider.get(member.providerId);
+  async function readPermission() {
+    const resource = await connection.client.readResource({
+      uri: 'luming-teams://members/' + member.id,
+    });
+
+    return JSON.parse(resource.contents[0].text).permissionMode;
+  }
+  assert.equal(await readPermission(), undefined);
   const change = {
     providerId: before.id,
     expectedRevision: before.revision,
@@ -21,6 +29,7 @@ test('the provider ceiling, member default and explicit task scope must all auth
   assert.equal(provider.get(before.id).settings.permissionMode, undefined);
   const editor = await open({ confirm });
   await editor.invoke('team_provider_update', change, meta);
+  assert.equal(await readPermission(), undefined);
   assert.match(editor.elicitations[0].message, /写文件/u);
   const input = request(member.id, 'edit', { scope });
   await failTool(connection, 'team_start', input, meta);
@@ -34,8 +43,7 @@ test('the provider ceiling, member default and explicit task scope must all auth
   assert.equal(members.get(member.id).permissionMode, undefined);
   await editor.invoke('team_member_update', update, meta);
   assert.equal(editor.elicitations.length, 2);
-  const ref = await connection.client.readResource({ uri: 'luming-teams://members/' + member.id });
-  assert.equal(JSON.parse(ref.contents[0].text).permissionMode, write);
+  assert.equal(await readPermission(), write);
   const first = await connection.invoke('team_start', input, meta);
   const done = await waitFor(connection, first.structuredContent.taskId, meta, settled);
   assert.equal(done.status, 'submitted');
@@ -50,6 +58,7 @@ test('the provider ceiling, member default and explicit task scope must all auth
   assert.notEqual(replacement.sessionId, previous.sessionId);
   const enabled = provider.get(member.providerId);
   provider.update(enabled.id, enabled.revision, { settings: before.settings });
+  assert.equal(await readPermission(), undefined);
   await failTool(connection, 'team_start', { ...input, requestId: 'no-new-writes' }, meta);
   const replay = await connection.invoke('team_start', input, meta);
   assert.equal(replay.structuredContent.taskId, done.taskId);

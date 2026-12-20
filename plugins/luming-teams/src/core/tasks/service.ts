@@ -237,15 +237,25 @@ export function createTaskService(
       recoverWriteFaults([id]);
       return store.progress(id);
     },
+    progressBatch(ids: string[], afterRevisions: (number | undefined)[], eventLimit: number) {
+      const size = bounded(eventLimit, 100);
+      recoverWriteFaults(ids);
+      return store.progressBatch(ids, afterRevisions, size);
+    },
+    activity(id: string, eventLimit: number) {
+      const size = bounded(eventLimit, 100);
+      recoverWriteFaults([id]);
+      return store.activity(id, size);
+    },
     events(id: string, afterSequence = 0) {
       const sequence = bounded(afterSequence, Number.MAX_SAFE_INTEGER);
       recoverWriteFaults([id]);
       return store.events(id, sequence);
     },
-    recentEvents(id: string, limit: number) {
+    recentEvents(id: string, limit: number, revision?: number) {
       const size = bounded(limit, 100);
       recoverWriteFaults([id]);
-      return store.recentEvents(id, size);
+      return store.recentEvents(id, size, revision);
     },
     review: (id: string, input: ReviewInput) =>
       store.change(id, (task) => reviewTask(task, input, origin)),

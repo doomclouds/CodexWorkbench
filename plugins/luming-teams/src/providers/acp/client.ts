@@ -15,7 +15,7 @@ import type {
   SessionProvider,
 } from '../../core/ports/provider.ts';
 import { createActivityTracker } from './activity.ts';
-import { readOptions } from './options.ts';
+import { AcpOptionRejection, readOptions } from './options.ts';
 import { connect, type AgentCommand } from './transport.ts';
 
 function deadline(timeoutMs: number) {
@@ -148,17 +148,9 @@ async function open(
     | {
         chunks: string[];
         controls?: PromptControls;
-        working: boolean;
         activity: ReturnType<typeof createActivityTracker>;
       }
     | undefined;
-
-  function markWorking() {
-    if (pending && !pending.working) {
-      pending.working = true;
-      pending.controls?.onWorking?.();
-    }
-  }
 
   observer?.connecting();
   const { connection, dispose } = connect(command, cwd, (event) => {
@@ -175,11 +167,6 @@ async function open(
       }
     } else if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
       pending?.chunks.push(update.content.text);
-      markWorking();
-    } else if (update.sessionUpdate === 'agent_thought_chunk') {
-      markWorking();
-    } else if (update.sessionUpdate === 'tool_call') {
-      markWorking();
     }
 
     if (!pending) {
@@ -188,9 +175,6 @@ async function open(
 
     try {
       for (const activity of pending.activity.observe(update)) {
-        if (activity.kind === 'tool_started') {
-          pending.controls?.onTool?.();
-        }
         pending.controls?.onActivity?.(activity);
       }
     } catch (error) {
@@ -212,7 +196,7 @@ async function open(
   async function setOption(id: string, value: string) {
     const option = session.options.find((entry) => entry.view.id === id);
     if (!option?.view.choices.some((choice) => choice.value === value)) {
-      throw new Error('Unavailable ACP configuration value for ' + id);
+      throw new AcpOptionRejection('Unavailable ACP configuration value for ' + id);
     }
     if (option.view.currentValue === value) {
       return;
@@ -225,9 +209,18 @@ async function open(
         options,
       ),
     );
+
+    if (!Array.isArray(response?.configOptions)) {
+      throw new Error('Invalid ACP configuration options in selection response.');
+    }
+
     session.options = readOptions(response.configOptions);
-    if (session.options.find((entry) => entry.view.id === id)?.view.currentValue !== value) {
-      throw new Error('ACP did not apply the requested value for ' + id);
+    const selected = session.options.find((entry) => entry.view.id === id);
+    if (!selected) {
+      throw new Error('Missing ACP configuration option in selection response: ' + id);
+    }
+    if (selected.view.currentValue !== value) {
+      throw new AcpOptionRejection('ACP did not apply the requested value for ' + id);
     }
   }
 
@@ -240,7 +233,7 @@ async function open(
     }
 
     const chunks: string[] = [];
-    pending = { chunks, controls, working: false, activity: createActivityTracker() };
+    pending = { chunks, controls, activity: createActivityTracker() };
 
     function cancel() {
       agent.notify('session/cancel', { sessionId }).catch((error: unknown) => {

@@ -35,7 +35,7 @@ test('abort before dispatch preserves cancellation without sending a model promp
     assert.deepEqual(
       await session.prompt('must not be dispatched', {
         signal: controller.signal,
-        onTool: assert.fail,
+        onActivity: assert.fail,
       }),
       { text: '', stopReason: 'cancelled' },
     );
@@ -58,7 +58,11 @@ for (const [marker, reason] of [
     try {
       const reply = await session.prompt(text, {
         signal: controller.signal,
-        onTool: () => controller.abort(),
+        onActivity: (activity) => {
+          if (activity.kind === 'tool_started') {
+            controller.abort();
+          }
+        },
       });
       assert.equal(reply.stopReason, reason);
       if (reason === 'end_turn') {
@@ -90,7 +94,11 @@ test('unacknowledged cancellation rejects on timeout without retrying', async (t
     await assert.rejects(
       session.prompt('[[cancel-timeout]]', {
         signal: controller.signal,
-        onTool: () => controller.abort(),
+        onActivity: (activity) => {
+          if (activity.kind === 'tool_started') {
+            controller.abort();
+          }
+        },
         onPartial: (text) => partial.push(text),
       }),
     );
@@ -102,17 +110,23 @@ test('unacknowledged cancellation rejects on timeout without retrying', async (t
   assert.deepEqual(partial, ['partial fixture reply']);
 });
 
-test('only current-session tool starts produce a payload-free signal', async (t) => {
+test('only current-session tool starts produce a safe activity', async (t) => {
   const { session, requests } = await fixture(t);
   const controller = new AbortController();
   const toolUpdates = [];
   try {
     const reply = await session.prompt('[[tool]]', {
       signal: controller.signal,
-      onTool: (...args) => toolUpdates.push(args),
+      onActivity: (activity) => {
+        if (activity.kind === 'tool_started') {
+          toolUpdates.push(activity);
+        }
+      },
     });
     assert.deepEqual(reply, { text: 'fixture: [[tool]]', stopReason: 'end_turn' });
-    assert.deepEqual(toolUpdates, [[]]);
+    assert.deepEqual(toolUpdates, [
+      { kind: 'tool_started', message: '开始读取文件', toolsActive: true },
+    ]);
     controller.abort();
     const next = await session.prompt('normal prompt');
     assert.equal(next.stopReason, 'end_turn');

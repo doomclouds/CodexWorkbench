@@ -55,6 +55,11 @@ test('group request replay, mixed outcomes, redaction, incremental updates and i
     tasks.map((task) => task.memberId),
     people.map((person) => person.id),
   );
+
+  for (const task of tasks) {
+    assert.ok(task.events.length > 0);
+    assert.ok(task.events.every((event) => event.sequence <= task.revision));
+  }
   const replay = await (await open()).invoke('team_start_group', input, meta);
   assert.deepEqual(
     replay.structuredContent.tasks.map((task) => task.taskId),
@@ -137,6 +142,19 @@ test('group request replay, mixed outcomes, redaction, incremental updates and i
     JSON.stringify(groups),
     /SECRET|fixture thought|reviewToken|sessionId|projectId/,
   );
+  const exact = async (groupId) =>
+    (
+      await connection.invoke(
+        'team_admin',
+        {
+          adminToken: panel._meta.adminToken,
+          command: { action: 'groups', limit: 1, groupId },
+        },
+        meta,
+      )
+    ).structuredContent.value;
+  assert.deepEqual(await exact(ids[0]), groups);
+  assert.deepEqual(await exact(ids[1]), { items: [], hasMore: false });
   const detail = (
     await connection.invoke(
       'team_admin',
@@ -146,5 +164,6 @@ test('group request replay, mixed outcomes, redaction, incremental updates and i
   ).structuredContent.value;
   assert.ok(detail.events.some((event) => event.kind === 'tool_started'));
   assert.ok(detail.events.some((event) => event.kind === 'tool_failed'));
+  assert.ok(detail.events.every((event) => event.sequence <= detail.revision));
   assert.doesNotMatch(JSON.stringify(detail.events), /SECRET|fixture thought|rawInput|toolCallId/);
 });

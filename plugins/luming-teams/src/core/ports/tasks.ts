@@ -45,6 +45,7 @@ export interface TaskFilter {
 }
 
 export interface TaskGroupFilter {
+  groupId?: string;
   status?: TaskStatus;
   after?: TaskCursor;
   query?: string;
@@ -65,6 +66,16 @@ export interface CreatedTask {
   memberAvatar: string;
 }
 
+export interface TaskActivity {
+  task: TaskRecord;
+  events: TaskEvent[];
+}
+
+export interface TaskProgress {
+  progress: TaskSummary;
+  activity?: TaskActivity;
+}
+
 export interface TaskStore {
   createGroup(
     initial: TaskRecord[],
@@ -80,9 +91,15 @@ export interface TaskStore {
   change(id: string, decide: (task: TaskRecord) => TaskChange | null): TaskRecord;
   get(id: string): TaskRecord;
   progress(id: string): TaskSummary;
+  progressBatch(
+    ids: readonly string[],
+    afterRevisions: readonly (number | undefined)[],
+    eventLimit: number,
+  ): TaskProgress[];
+  activity(id: string, eventLimit: number): TaskActivity;
   list(filter: TaskFilter): TaskSummary[];
   groups(filter: TaskGroupFilter): TaskGroup[];
   events(id: string, afterSequence: number): TaskEvent[];
-  recentEvents(id: string, limit: number): TaskEvent[];
+  recentEvents(id: string, limit: number, revision?: number): TaskEvent[];
   active(): string[];
 }

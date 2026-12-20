@@ -1,5 +1,5 @@
 import type { PermissionMode, ProviderConfiguration } from '../../contracts/configuration.ts';
-import { canWrite } from '../../contracts/permissions.ts';
+import { providerAllowsWorkspaceWrite } from '../../contracts/permissions.ts';
 
 const permissionNames = {
   'read-only': '只读',
@@ -16,5 +16,5 @@ export function permissionLabel(mode?: PermissionMode) {
 }
 
 export function allowsWorkspaceWrite(provider?: Pick<ProviderConfiguration, 'kind' | 'settings'>) {
-  return Boolean(provider && canWrite(provider, { permissionMode: 'workspace-write' }));
+  return Boolean(provider && providerAllowsWorkspaceWrite(provider));
 }

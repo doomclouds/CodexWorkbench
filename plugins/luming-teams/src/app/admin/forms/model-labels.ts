@@ -110,6 +110,18 @@ export function modelChoices(options: readonly ProviderOption[], kind?: Provider
   return labels(choices, 'compact');
 }
 
+export function modelChoiceIndex(options: readonly ProviderOption[], kind?: ProviderKind) {
+  const choices = modelChoices(options, kind);
+  const byId = new Map<string, (typeof choices)[number]>();
+  for (const choice of choices) {
+    if (!byId.has(choice.id)) {
+      byId.set(choice.id, choice);
+    }
+  }
+
+  return { choices, byId };
+}
+
 export const inheritEffortLabel = '沿用会话配置';
 
 export function effortChoices(options: readonly ProviderOption[]) {
@@ -162,23 +174,45 @@ function compactModelIds(ids: readonly string[]) {
   return ids;
 }
 
-export function modelIdentity(
-  options: readonly ProviderOption[],
+export function modelIdentityFromChoice(
+  choice: ReturnType<typeof modelChoices>[number] | undefined,
   modelId: string,
   kind?: ProviderKind,
   savedName?: string,
 ) {
   const route = channelModel(modelId, kind);
-  const choice = modelChoices(options, kind).find((item) => item.id === modelId);
   const saved = savedName && savedName !== modelId ? savedName : undefined;
   const name = choice?.name ?? saved ?? route?.model ?? modelId;
   const compactLabel = choice?.label ?? name;
   const channel = route?.channel ?? choice?.channel;
-  const suffix = channel ?? (compactLabel !== name ? modelId : undefined);
+  let label = compactLabel !== name ? name + ' · ' + modelId : name;
+  if (channel) {
+    label = compactLabel !== name ? compactLabel : name + ' · ' + channel;
+  }
+
   return {
+    id: modelId,
+    model: route?.model ?? modelId,
     name,
     channel,
-    label: suffix ? name + ' · ' + suffix : name,
+    label,
     compactLabel,
   };
+}
+
+export function distinguishModelIdentities(
+  identities: readonly ReturnType<typeof modelIdentityFromChoice>[],
+) {
+  for (const group of Map.groupBy(identities, ({ label }) => label).values()) {
+    const ids = new Set(group.map(({ id }) => id));
+    if (ids.size <= 1) {
+      continue;
+    }
+
+    const distinctModels = new Set(group.map(({ model }) => model)).size === ids.size;
+    for (const identity of group) {
+      identity.label += ' · ' + (distinctModels ? identity.model : identity.id);
+      identity.compactLabel = identity.label;
+    }
+  }
 }

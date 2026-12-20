@@ -353,3 +353,126 @@ test('从四人审查批次定位待验收成员，阅读交付后返回原行',
     await admin.close(info);
   }
 });
+
+test('默认批次的详情跨窗口断点保留，筛选失配后仍可跟踪批次并返回目录', async ({
+  page,
+  context,
+}, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const member = admin.configuration.members.create(memberInput('任务跟踪员'));
+    const { connection, metadata } = await admin.model();
+    async function submit(id, title) {
+      const started = await connection.invoke(
+        'team_start',
+        request(member.id, id, { title }),
+        metadata,
+      );
+
+      return waitFor(connection, started.structuredContent.taskId, metadata, settled);
+    }
+    async function accept(task) {
+      await connection.invoke(
+        'team_review',
+        { taskId: task.taskId, reviewToken: task.reviewToken, ...verdict(task.revision) },
+        metadata,
+      );
+    }
+
+    const inspected = await submit('navigation-active-detail', '默认批次详情');
+    await page.setViewportSize({ width: 1100, height: 760 });
+    const host = await admin.open(page);
+    const { frame } = host;
+    await openDirectory(host);
+    const filter = frame.getByRole('combobox', { name: '任务状态' });
+    const search = frame.getByRole('searchbox', { name: '搜索任务' });
+    await filter.selectOption('submitted');
+    const row = taskRow(frame, '默认批次详情');
+    await row.press('Enter');
+    const detail = frame.getByRole('article');
+    await expect(detail).toBeVisible();
+    const tab = detail.getByRole('tab', { name: '任务要求' });
+    await tab.click();
+    for (const width of [690, 691, 420]) {
+      await page.setViewportSize({ width, height: 345 });
+      await expect(detail).toBeVisible();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(tab).toBeFocused();
+      await assertFits(host);
+    }
+    await accept(inspected);
+    await expect(detail.locator('header')).toContainText('验收通过');
+    await button(frame, '默认批次详情').click();
+    await expect(row).toContainText('验收通过');
+    await expect(row).toBeFocused();
+    await capture(host, info, '筛选失配后返回最新批次任务');
+    await button(frame, '返回任务目录').click();
+    await expect(frame.getByText('未找到匹配的任务')).toBeVisible();
+    await expect(filter).toHaveValue('submitted');
+    await expect(search).toBeFocused();
+
+    const overview = await submit('navigation-active-batch', '停留批次总览');
+    await directory(frame, '停留批次总览').click();
+    await expect(taskRow(frame, '停留批次总览')).toContainText('待验收');
+    await accept(overview);
+    await expect(taskRow(frame, '停留批次总览')).toContainText('验收通过');
+    await expect(button(frame, '返回任务目录')).toBeVisible();
+    await capture(host, info, '短窗批次总览失配后保留返回入口');
+    await button(frame, '返回任务目录').click();
+    await expect(frame.getByText('未找到匹配的任务')).toBeVisible();
+    await expect(search).toBeFocused();
+  } finally {
+    await admin.close(info);
+  }
+});
+
+test('任务目录和窄窗批次均展示目录刷新失败并允许重试', async ({ page, context }, info) => {
+  const admin = await setupAdmin(context);
+  try {
+    const member = admin.configuration.members.create(memberInput('目录核对员'));
+    await admin.delegate(member.id, admin.project, 'navigation-catalog', 'accept', {
+      title: '目录读取回归',
+    });
+    await page.setViewportSize({ width: 420, height: 345 });
+    const host = await admin.open(page);
+    const { frame, connection } = host;
+    await openDirectory(host);
+    await expect(directory(frame, '目录读取回归')).toBeVisible();
+    const call = connection.call;
+    let unavailable = false;
+    connection.call = async (...args) => {
+      if (unavailable && args[1].command.action === 'catalog') {
+        return { isError: true, content: [{ type: 'text', text: '目录暂时无法连接。' }] };
+      }
+
+      return call(...args);
+    };
+    async function failAndRetry(location) {
+      unavailable = true;
+      await frame.locator('html').evaluate((element) => {
+        element.ownerDocument.defaultView.dispatchEvent(new Event('focus'));
+      });
+      const error = frame.getByRole('alert');
+      await expect(error).toContainText('目录暂时无法连接');
+      await expect(error).toContainText('内容可能已过期');
+      if (location === '批次总览') {
+        await expect(button(frame, '返回任务目录')).toBeInViewport();
+        await expect(taskRow(frame, '目录读取回归').getByText('目录核对员')).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      await capture(host, info, location + '的目录刷新失败');
+      unavailable = false;
+      await error.getByRole('button', { name: '重新读取' }).click();
+      await expect(error).toHaveCount(0);
+    }
+    await failAndRetry('任务目录');
+    await directory(frame, '目录读取回归').click();
+    await failAndRetry('批次总览');
+    await expect(taskRow(frame, '目录读取回归')).toContainText('验收通过');
+    await button(frame, '返回任务目录').click();
+    await expect(directory(frame, '目录读取回归')).toBeFocused();
+  } finally {
+    await admin.close(info);
+  }
+});

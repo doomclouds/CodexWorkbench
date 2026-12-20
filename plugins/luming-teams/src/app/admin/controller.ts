@@ -37,6 +37,7 @@ interface HistoryPage {
   filter?: TaskStatus;
   pending: boolean;
   error?: string;
+  groupError?: string;
   hasMore: boolean;
   detailId?: string;
   detail?: HistoryDetail;
@@ -52,7 +53,7 @@ interface Diagnostic {
 }
 
 interface OptionRead {
-  readAt?: number;
+  observedAt?: number;
   pending?: boolean;
   options?: readonly ProviderOption[];
 }
@@ -90,7 +91,7 @@ function updateMap<T>(current: ReadonlyMap<string, T>, key: string, value: T) {
   return new Map(current).set(key, value);
 }
 
-function savedReads(service: ProviderState): ModelReads {
+function savedReads(service: ProviderState) {
   const reads = new Map<string | undefined, OptionRead>();
   const confirmed = service.models.filter((item) => item.confirmed);
   const choices = confirmed.map(({ id: value, name, channel }) => ({
@@ -100,11 +101,15 @@ function savedReads(service: ProviderState): ModelReads {
   }));
 
   if (service.refreshedAt !== undefined || choices.length) {
-    reads.set(undefined, { options: [{ id: 'model', currentValue: '', choices }] });
+    reads.set(undefined, {
+      observedAt: service.refreshedAt,
+      options: [{ id: 'model', currentValue: '', choices }],
+    });
   }
   for (const model of confirmed) {
     if (model.efforts?.length) {
       reads.set(model.id, {
+        observedAt: model.effortsAt,
         options: [{ id: 'reasoning_effort', currentValue: '', choices: model.efforts }],
       });
     }
@@ -123,9 +128,10 @@ function modelReads(state: PanelState, providerId: string) {
     return local;
   }
 
-  const combined = new Map(savedReads(provider.service));
+  const combined = savedReads(provider.service);
   for (const [id, read] of local ?? []) {
-    if (read.pending || (read.readAt ?? 0) >= (provider.service.refreshedAt ?? 0)) {
+    const version = Math.max(provider.service.refreshedAt ?? 0, combined.get(id)?.observedAt ?? 0);
+    if ((read.observedAt ?? 0) >= version) {
       combined.set(id, read);
     }
   }
@@ -826,28 +832,37 @@ export class AdminController {
           : new Map(this.state.options.get(key)).set(modelId, read);
       this.update({ options: updateMap(this.state.options, key, reads) });
     };
-    const previousModels =
-      modelId === undefined
-        ? providerOptions(this.state, providerId).filter((item) => item.id === 'model')
-        : undefined;
-    const pending: OptionRead = { pending: true, options: previousModels };
+    const previous = modelReads(this.state, providerId)?.get(modelId);
+    const retained: OptionRead = {
+      observedAt: Math.max(previous?.observedAt ?? 0, provider.service?.refreshedAt ?? 0),
+      options:
+        modelId === undefined
+          ? previous?.options?.filter((item) => item.id === 'model')
+          : undefined,
+    };
+    const pending: OptionRead = { ...retained, pending: true };
     publish(pending);
-    const current = () => modelReads(this.state, providerId)?.get(modelId) === pending;
+    const current = () =>
+      this.state.options.get(key)?.get(modelId) === pending &&
+      this.state.catalog?.providers.some((item) => providerKey(item) === key);
+
     try {
-      const options = await this.client.discoverOptions(providerId, modelId, provider.revision);
+      const snapshot = await this.client.discoverOptions(providerId, modelId, provider.revision);
       if (!current()) {
         return undefined;
       }
 
-      publish({ options, readAt: Date.now() });
+      publish(snapshot);
       await this.refresh();
-      return options;
+      return modelReads(this.state, providerId)?.get(modelId) === snapshot
+        ? snapshot.options
+        : undefined;
     } catch (error) {
       if (!current()) {
         return undefined;
       }
 
-      publish({ options: previousModels, readAt: Date.now() });
+      publish(retained);
       await this.refresh();
       throw error;
     }
@@ -898,7 +913,7 @@ export class AdminController {
         dialog: undefined,
         conflict: undefined,
         showPane: false,
-        error: undefined,
+        error: this.catalogError,
         notice: undefined,
         history: { items: [], query: '', pending: false, hasMore: false },
       });
@@ -921,6 +936,7 @@ export class AdminController {
       history: {
         ...history,
         selected: group,
+        groupError: undefined,
         detail: undefined,
         detailError: undefined,
         detailId: undefined,
@@ -929,7 +945,14 @@ export class AdminController {
   }
 
   showTaskDirectory() {
-    this.update({ showPane: false });
+    const history = this.state.history;
+    if (history) {
+      const selected = history.items.find((group) => group.id === history.selected?.id);
+      this.update({
+        showPane: false,
+        history: { ...history, selected: selected ?? history.items[0], groupError: undefined },
+      });
+    }
   }
 
   async loadHistory(
@@ -961,7 +984,7 @@ export class AdminController {
         pending: true,
         error: undefined,
       };
-      this.update({ history: requested });
+      this.update({ history: requested, ...(changed && { showPane: false }) });
     }
     const limit = keep ? Math.max(pageSize, itemsBefore.length) : pageSize;
     await this.readGroups(sequence, append ? [...itemsBefore] : [], limit, keep);
@@ -1008,11 +1031,18 @@ export class AdminController {
 
     const changed = latest.hasMore !== hasMore || !equalValue(latest.items, items);
     if (!keep || latest.error || changed) {
-      const selected =
-        items.find((group) => group.id === latest.selected?.id) ??
-        (latest.detailId ? latest.selected : items[0]);
+      const matched = items.find((group) => group.id === latest.selected?.id);
+      const selected = matched ?? (this.state.showPane ? latest.selected : items[0]);
       this.update({
-        history: { ...latest, items, selected, hasMore, pending: false, error: undefined },
+        history: {
+          ...latest,
+          items,
+          selected,
+          hasMore,
+          pending: false,
+          error: undefined,
+          groupError: matched ? undefined : latest.groupError,
+        },
       });
     }
   }
@@ -1038,6 +1068,9 @@ export class AdminController {
     const detailSequence = this.detailSequence;
     const historySequence = this.historySequence + 1;
     await this.loadHistory(history.filter, false, true);
+    if (historySequence === this.historySequence) {
+      await this.refreshActiveGroup(historySequence);
+    }
     const current = this.state.history;
     const superseded =
       historySequence !== this.historySequence || detailSequence !== this.detailSequence;
@@ -1046,9 +1079,7 @@ export class AdminController {
       return;
     }
 
-    const summary = current.items
-      .flatMap((group) => group.tasks)
-      .find((item) => item.id === current.detailId);
+    const summary = current.selected?.tasks.find((item) => item.id === current.detailId);
     const detail = current.detail;
     if (
       current.detailError ||
@@ -1056,6 +1087,50 @@ export class AdminController {
       (summary ? summary.revision > detail.revision : detail.finishedAt === null)
     ) {
       await this.openDetail(current.detailId, true);
+    }
+  }
+
+  private async refreshActiveGroup(sequence: number) {
+    const history = this.state.history;
+    const selected = history?.selected;
+    if (!this.state.showPane || !selected) {
+      return;
+    }
+
+    const updated = history.items.some((group) => group.id === selected.id);
+
+    if (!history.error && updated) {
+      return;
+    }
+
+    const current = () => {
+      const latest = this.state.history;
+      if (
+        sequence === this.historySequence &&
+        this.state.showPane &&
+        latest?.selected?.id === selected.id
+      ) {
+        return latest;
+      }
+    };
+
+    try {
+      const result = await this.client.groups({ groupId: selected.id, limit: 1 });
+      const group = result.items.find((item) => item.id === selected.id);
+      if (!group) {
+        throw new Error('未找到当前批次，请返回任务目录。');
+      }
+
+      const latest = current();
+      if (latest && (latest.groupError || !equalValue(latest.selected, group))) {
+        this.update({ history: { ...latest, selected: group, groupError: undefined } });
+      }
+    } catch (error) {
+      const latest = current();
+      const failure = message(error);
+      if (latest && latest.groupError !== failure) {
+        this.update({ history: { ...latest, groupError: failure } });
+      }
     }
   }
 
@@ -1069,6 +1144,7 @@ export class AdminController {
     this.detailPending = sequence;
     if (!keep) {
       this.update({
+        showPane: true,
         history: { ...history, detailId: id, detail: undefined, detailError: undefined },
       });
     }

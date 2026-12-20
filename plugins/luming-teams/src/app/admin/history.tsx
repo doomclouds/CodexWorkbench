@@ -100,10 +100,9 @@ function GroupStatus({ tasks }: { tasks: readonly GroupItem[] }) {
 
 interface BatchOverviewProps extends Pick<TaskPanelProps, 'group' | 'onSelect' | 'onDirectory'> {
   now: number;
-  onRowRef: (id: string, element: HTMLButtonElement | null) => void;
 }
 
-function BatchOverview({ group, now, onRowRef, onSelect, onDirectory }: BatchOverviewProps) {
+function BatchOverview({ group, now, onSelect, onDirectory }: BatchOverviewProps) {
   const count = new Set(group.tasks.map((task) => task.memberId)).size;
   return (
     <>
@@ -135,7 +134,7 @@ function BatchOverview({ group, now, onRowRef, onSelect, onDirectory }: BatchOve
           {group.tasks.map((task) => (
             <li key={task.id}>
               <button
-                ref={(element) => onRowRef(task.id, element)}
+                data-task-id={task.id}
                 type="button"
                 className="admin-batch-task-row"
                 onClick={() => onSelect(task.id)}
@@ -240,7 +239,7 @@ export function TaskPanel({
   onDirectory,
   onRetry,
 }: TaskPanelProps) {
-  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const batchPane = useRef<HTMLDivElement>(null);
   const detailPane = useRef<HTMLDivElement>(null);
   const returningRow = useRef<string>(undefined);
   const [now, setNow] = useState(Date.now);
@@ -256,7 +255,9 @@ export function TaskPanel({
   }, [running]);
   useLayoutEffect(() => {
     if (!detailId && returningRow.current) {
-      rows.current.get(returningRow.current)?.focus();
+      batchPane.current
+        ?.querySelector<HTMLButtonElement>(`[data-task-id="${CSS.escape(returningRow.current)}"]`)
+        ?.focus();
     }
     if (detailId && detailPane.current) {
       detailPane.current.scrollTop = 0;
@@ -267,28 +268,15 @@ export function TaskPanel({
   const task = group.tasks.find((item) => item.id === detailId);
   const loaded = detail && task && detail.id === detailId;
 
-  function handleRowRef(id: string, element: HTMLButtonElement | null) {
-    if (element) {
-      rows.current.set(id, element);
-    } else {
-      rows.current.delete(id);
-    }
-  }
-
   return (
     <>
       <div
         className="admin-pane-scroll admin-batch-panel"
         hidden={Boolean(detailId)}
         key={group.id}
+        ref={batchPane}
       >
-        <BatchOverview
-          group={group}
-          now={now}
-          onRowRef={handleRowRef}
-          onSelect={onSelect}
-          onDirectory={onDirectory}
-        />
+        <BatchOverview group={group} now={now} onSelect={onSelect} onDirectory={onDirectory} />
       </div>
       {detailId && (
         <div className="admin-pane-scroll admin-task-panel" ref={detailPane}>

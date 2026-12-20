@@ -8,7 +8,8 @@ import {
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import type { ProviderState } from '../../../contracts/provider-state.ts';
 import { modelChoices } from './model-labels.ts';
-import { allowsWorkspaceWrite, permissionOptions } from '../permission-labels.ts';
+import { raisesWorkspaceWrite } from '../../../contracts/permissions.ts';
+import { permissionOptions } from '../permission-labels.ts';
 import {
   ConnectionStatus,
   ServiceTime,
@@ -185,22 +186,17 @@ function displayedModels(
   kind: ProviderDraft['kind'],
   service?: ProviderState,
 ) {
-  const supplied = modelChoices(options, kind);
-  if (!service?.models.length) {
-    return supplied.map((model) => ({ ...model, confirmed: true }));
-  }
-
-  const stored = new Map(service.models.map((model) => [model.id, model]));
-  const current = new Map(supplied.map((model) => [model.id, model]));
-  const choices = service.models.map((model) => ({
-    value: model.id,
-    name: model.name || current.get(model.id)?.name || model.id,
-    group: current.get(model.id)?.channel ?? model.channel,
-  }));
+  const current = options.find((option) => option.id === 'model')?.choices ?? [];
+  const confirmed = new Set(current.map((choice) => choice.value));
+  const historical = service?.models.filter((model) => !confirmed.has(model.id)) ?? [];
+  const choices = [
+    ...current,
+    ...historical.map(({ id, name, channel }) => ({ value: id, name, group: channel })),
+  ];
 
   return modelChoices([{ id: 'model', currentValue: '', choices }], kind).map((model) => ({
     ...model,
-    confirmed: stored.get(model.id)!.confirmed,
+    confirmed: confirmed.has(model.id),
   }));
 }
 
@@ -433,7 +429,7 @@ function ProviderPermission({
     );
   }
 
-  const raising = allowsWorkspaceWrite(value) && !allowsWorkspaceWrite(initial);
+  const raising = raisesWorkspaceWrite(initial, value);
 
   return (
     <>

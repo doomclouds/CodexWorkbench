@@ -2,7 +2,12 @@ import { resolve } from 'node:path';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { taskGroupSchema, type GroupItem, type TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskRecord } from '../../contracts/task.ts';
-import type { CreatedTask, TaskGroupFilter, TaskStore } from '../../core/ports/tasks.ts';
+import type {
+  CreatedTask,
+  TaskActivity,
+  TaskGroupFilter,
+  TaskStore,
+} from '../../core/ports/tasks.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
 import { taskEvent, taskRecord, taskRecordQuery, taskSummary } from './records.ts';
 import { applyChange, insertTask } from './writes.ts';
@@ -156,29 +161,42 @@ function readGroups(
   projectId: string,
   filter: TaskGroupFilter,
 ): TaskGroup[] {
-  const page = database
+  const rows = database
     .prepare(`
-      SELECT root.id, COALESCE(root.group_title, root.title) AS title, root.created_at
-      FROM tasks root
-      WHERE root.project_id = :projectId
-        AND (root.group_id IS NULL OR root.group_id = root.id)
-        AND (:time IS NULL OR (root.created_at, root.id) < (:time, :afterId))
-        AND (:status IS NULL OR root.id IN (
-          SELECT COALESCE(child.group_id, child.id) FROM tasks child
-          WHERE child.project_id = :projectId AND child.status = :status
-        ))
-        AND (:query IS NULL OR instr(lower(COALESCE(root.group_title, root.title)), lower(:query)) > 0 OR root.id IN (
-          SELECT COALESCE(child.group_id, child.id) FROM tasks child JOIN members m ON m.id = child.member_id
-          WHERE child.project_id = :projectId
-            AND (
-              instr(lower(child.title), lower(:query)) > 0 OR
-              instr(lower(COALESCE(json_extract(child.execution_snapshot_json, '$.memberName'), m.name)), lower(:query)) > 0
-            )
-        ))
-      ORDER BY root.created_at DESC, root.id DESC LIMIT :limit
+      WITH page AS (
+        SELECT root.id, COALESCE(root.group_title, root.title) AS title, root.created_at
+        FROM tasks root
+        WHERE root.project_id = :projectId
+          AND (root.group_id IS NULL OR root.group_id = root.id)
+          ${filter.groupId === undefined ? '' : 'AND root.id = :groupId'}
+          AND (:time IS NULL OR (root.created_at, root.id) < (:time, :afterId))
+          AND (:status IS NULL OR root.id IN (
+            SELECT COALESCE(child.group_id, child.id) FROM tasks child
+            WHERE child.project_id = :projectId AND child.status = :status
+          ))
+          AND (:query IS NULL OR instr(lower(COALESCE(root.group_title, root.title)), lower(:query)) > 0 OR root.id IN (
+            SELECT COALESCE(child.group_id, child.id) FROM tasks child JOIN members m ON m.id = child.member_id
+            WHERE child.project_id = :projectId
+              AND (
+                instr(lower(child.title), lower(:query)) > 0 OR
+                instr(lower(COALESCE(json_extract(child.execution_snapshot_json, '$.memberName'), m.name)), lower(:query)) > 0
+              )
+          ))
+        ORDER BY root.created_at DESC, root.id DESC LIMIT :limit
+      )
+      SELECT page.id AS batch_id, page.title AS batch_title, page.created_at AS batch_created_at,
+        t.id, t.member_id, t.title, t.status, t.revision,
+        t.created_at, t.started_at, t.submitted_at, t.finished_at,
+        COALESCE(json_extract(t.execution_snapshot_json, '$.memberName'), m.name) AS member_name,
+        COALESCE(json_extract(t.execution_snapshot_json, '$.memberAvatar'), m.avatar) AS member_avatar
+      FROM page
+      JOIN tasks t ON t.project_id = :projectId AND COALESCE(t.group_id, t.id) = page.id
+      JOIN members m ON m.id = t.member_id
+      ORDER BY page.created_at DESC, page.id DESC, t.group_order, t.created_at, t.id
     `)
     .all({
       projectId,
+      ...(filter.groupId === undefined ? {} : { groupId: filter.groupId }),
       status: filter.status ?? null,
       query: filter.query?.trim() || null,
       time: filter.after?.createdAt ?? null,
@@ -186,45 +204,70 @@ function readGroups(
       limit: filter.limit,
     });
   const groups = new Map<string, TaskGroup>();
-  for (const row of page) {
-    const header = groupHeaderSchema.parse({
-      id: row.id,
-      title: row.title,
-      createdAt: row.created_at,
-    });
-    groups.set(header.id, { ...header, tasks: [] });
-  }
-  if (!groups.size) {
-    return [];
-  }
-
-  const items = database
-    .prepare(`
-    SELECT COALESCE(t.group_id, t.id) AS batch_id, t.id, t.member_id, t.title, t.status, t.revision,
-      t.created_at, t.started_at, t.submitted_at, t.finished_at,
-      COALESCE(json_extract(t.execution_snapshot_json, '$.memberName'), m.name) AS member_name,
-      COALESCE(json_extract(t.execution_snapshot_json, '$.memberAvatar'), m.avatar) AS member_avatar
-    FROM tasks t JOIN members m ON m.id = t.member_id
-    WHERE t.project_id = :projectId AND COALESCE(t.group_id, t.id) IN (SELECT value FROM json_each(:ids))
-    ORDER BY batch_id, t.group_order, t.created_at, t.id
-  `)
-    .all({ projectId, ids: JSON.stringify([...groups.keys()]) });
-
-  for (const row of items) {
+  for (const row of rows) {
     const { batch_id: id } = row;
     if (typeof id !== 'string') {
       throw new Error('Invalid stored task group.');
     }
 
-    const group = groups.get(id);
+    let group = groups.get(id);
     if (group === undefined) {
-      throw new Error('Unknown stored task group.');
+      const header = groupHeaderSchema.parse({
+        id,
+        title: row.batch_title,
+        createdAt: row.batch_created_at,
+      });
+      group = { ...header, tasks: [] };
+      groups.set(id, group);
     }
 
     group.tasks.push(groupItem(row));
   }
 
   return [...groups.values()];
+}
+
+function readTaskActivities(
+  database: DatabaseSync,
+  projectId: string,
+  ids: readonly string[],
+  eventLimit: number,
+) {
+  const activities = new Map<string, TaskActivity>();
+  if (!ids.length) {
+    return activities;
+  }
+
+  const encodedIds = JSON.stringify(ids);
+  const records = database
+    .prepare(`${taskRecordQuery}
+      WHERE t.project_id = ? AND t.id IN (SELECT value FROM json_each(?))`)
+    .all(projectId, encodedIds)
+    .map(taskRecord);
+
+  for (const task of records) {
+    activities.set(task.id, { task, events: [] });
+  }
+
+  const events = database
+    .prepare(`
+      SELECT e.* FROM tasks t JOIN task_events e ON e.task_id = t.id
+        AND e.sequence IN (
+          SELECT sequence FROM task_events
+          WHERE task_id = t.id AND sequence <= t.revision AND kind <> 'heartbeat'
+          ORDER BY sequence DESC LIMIT :limit
+        )
+      WHERE t.project_id = :projectId AND t.id IN (SELECT value FROM json_each(:ids))
+      ORDER BY e.task_id, e.sequence
+    `)
+    .all({ projectId, ids: encodedIds, limit: eventLimit })
+    .map(taskEvent);
+
+  for (const event of events) {
+    activities.get(event.taskId)!.events.push(event);
+  }
+
+  return activities;
 }
 
 export function createTaskStore(directory: string, projectId: string): TaskStore {
@@ -303,6 +346,49 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
         return taskSummary(row);
       });
     },
+    progressBatch(ids, afterRevisions, eventLimit) {
+      return read((database) => {
+        const rows = database
+          .prepare(`SELECT ${summaryColumns} FROM tasks
+            WHERE project_id = ? AND id IN (SELECT value FROM json_each(?))`)
+          .all(projectId, JSON.stringify(ids))
+          .map(taskSummary);
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        const summaries = ids.map((id) => {
+          const progress = byId.get(id);
+          if (!progress) {
+            throw new Error('Unknown task: ' + id);
+          }
+
+          return progress;
+        });
+        const changed = summaries.filter(
+          (progress, index) => progress.revision !== afterRevisions[index],
+        );
+        const activities = readTaskActivities(
+          database,
+          projectId,
+          changed.map(({ id }) => id),
+          eventLimit,
+        );
+
+        return summaries.map((progress, index) => ({
+          progress,
+          activity:
+            progress.revision === afterRevisions[index] ? undefined : activities.get(progress.id),
+        }));
+      });
+    },
+    activity(id, eventLimit) {
+      return read((database) => {
+        const activity = readTaskActivities(database, projectId, [id], eventLimit).get(id);
+        if (!activity) {
+          throw new Error('Unknown task: ' + id);
+        }
+
+        return activity;
+      });
+    },
     list(filter) {
       const { memberId = null, status = null, limit, offset, after } = filter;
 
@@ -348,22 +434,22 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
           .map(taskEvent);
       });
     },
-    recentEvents(id, limit) {
+    recentEvents(id, limit, revision) {
       return read((database) => {
-        if (
-          !database
-            .prepare('SELECT 1 FROM tasks WHERE project_id = ? AND id = ?')
-            .get(projectId, id)
-        ) {
+        const task = database
+          .prepare('SELECT revision FROM tasks WHERE project_id = ? AND id = ?')
+          .get(projectId, id);
+
+        if (!task) {
           throw new Error('Unknown task: ' + id);
         }
 
         return database
           .prepare(`
-            SELECT * FROM task_events WHERE task_id = ? AND kind <> 'heartbeat'
+            SELECT * FROM task_events WHERE task_id = ? AND sequence <= ? AND kind <> 'heartbeat'
             ORDER BY sequence DESC LIMIT ?
           `)
-          .all(id, limit)
+          .all(id, revision ?? task.revision!, limit)
           .map(taskEvent)
           .reverse();
       });

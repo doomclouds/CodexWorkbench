@@ -7,9 +7,17 @@ import {
   differences,
   type ChangeRow,
   type Editor,
+  type MemberEditor,
   type MemberModelConfiguration,
 } from './editor.ts';
-import { effortLabel, effortChoices, inheritEffortLabel, modelIdentity } from './forms/index.ts';
+import {
+  distinguishModelIdentities,
+  effortLabel,
+  effortChoices,
+  inheritEffortLabel,
+  modelChoiceIndex,
+  modelIdentityFromChoice,
+} from './forms/index.ts';
 import './conflict.css';
 
 type State = ReturnType<AdminController['getState']>;
@@ -123,22 +131,63 @@ function DeletionDialog({
   );
 }
 
-function describeModel(state: State, configuration: MemberModelConfiguration) {
-  const { providerId, modelId, reasoningEffort } = configuration;
+function describeModel(
+  state: State,
+  editor: MemberEditor,
+  models: ReturnType<typeof modelChoiceIndex>['byId'],
+) {
+  const { providerId, modelId, reasoningEffort } = editor.draft;
   const provider = state.catalog?.providers.find((item) => item.id === providerId);
   const providerName = provider?.name ?? (providerId ? '已删除或不可用的提供方' : '未选择提供方');
   const options = providerOptions(state, providerId, modelId);
   const saved = state.catalog?.members.find(
     (member) => member.providerId === providerId && member.modelId === modelId && member.modelName,
   );
-  const model = modelId
-    ? modelIdentity(options, modelId, provider?.kind, saved?.modelName).label
-    : '未选择模型';
+  const history =
+    editor.base?.providerId === providerId && editor.base.modelId === modelId
+      ? editor.base.modelName
+      : undefined;
+  const savedName =
+    saved?.modelName ??
+    provider?.service?.models.find((item) => item.id === modelId)?.name ??
+    history;
+  const model = modelIdentityFromChoice(models.get(modelId), modelId, provider?.kind, savedName);
   const effort = effortChoices(options).find((choice) => choice.id === reasoningEffort);
   const effortName =
     reasoningEffort == null ? inheritEffortLabel : effort?.label || effortLabel(reasoningEffort);
 
-  return `提供方：${providerName}\n模型：${model}\n推理强度：${effortName}`;
+  return { providerName, model, effortName };
+}
+
+function describeModels(state: State, editor: Editor, latest: Editor) {
+  if (editor.kind !== 'member' || latest.kind !== 'member') {
+    return () => '';
+  }
+
+  const { providerId, modelId, reasoningEffort } = editor.draft;
+  const providerIds = new Set([providerId, latest.draft.providerId]);
+  const indexes = new Map(
+    [...providerIds].map((id) => {
+      const provider = state.catalog?.providers.find((item) => item.id === id);
+      return [id, modelChoiceIndex(providerOptions(state, id), provider?.kind).byId];
+    }),
+  );
+  const local = describeModel(state, editor, indexes.get(providerId)!);
+  const remote = describeModel(state, latest, indexes.get(latest.draft.providerId)!);
+  if (providerId === latest.draft.providerId) {
+    distinguishModelIdentities([local.model, remote.model]);
+  }
+
+  return (configuration: MemberModelConfiguration) => {
+    const description =
+      configuration.providerId === providerId &&
+      configuration.modelId === modelId &&
+      configuration.reasoningEffort === reasoningEffort
+        ? local
+        : remote;
+    const { providerName, model, effortName } = description;
+    return `提供方：${providerName}\n模型：${model.id ? model.label : '未选择模型'}\n推理强度：${effortName}`;
+  };
 }
 
 function conflictValue(row: ChangeRow, editor: Editor, value: string) {
@@ -209,9 +258,7 @@ function ConflictDialog({ state, controller }: { state: State; controller: Admin
     );
   }
 
-  const rows = comparing
-    ? differences(editor, latest, (configuration) => describeModel(state, configuration))
-    : [];
+  const rows = comparing ? differences(editor, latest, describeModels(state, editor, latest)) : [];
   const reminder = dialog?.refreshed ? '配置再次更新，请重新核对。' : '';
   const description = comparing
     ? reminder + conflictSummary(rows)

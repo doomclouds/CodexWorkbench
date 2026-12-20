@@ -51,7 +51,9 @@ export function equalValue(left: unknown, right: unknown) {
 }
 
 export function dirty(editor?: Editor) {
-  return Boolean(editor && !equalValue(editor.initial, editor.draft));
+  return Boolean(
+    editor && !equalValue(comparableFields(editor.initial), comparableFields(editor.draft)),
+  );
 }
 
 export function validEditor(editor: Editor) {
@@ -156,7 +158,12 @@ function rebaseFields<T extends object>(initial: T, local: T, latest: T): T {
   const draft = { ...latest };
 
   for (const key of Object.keys(local) as Array<keyof T>) {
-    if (!equalValue(local[key], initial[key])) {
+    const changed =
+      key === 'permissionMode'
+        ? (local[key] ?? 'read-only') !== (initial[key] ?? 'read-only')
+        : !equalValue(local[key], initial[key]);
+
+    if (changed) {
       draft[key] = local[key];
     }
   }
@@ -227,15 +234,15 @@ function launcherSettings(settings: ProviderDraft['settings']) {
   return launch;
 }
 
-function comparableFields(editor: Editor): Record<string, unknown> {
-  if (editor.kind === 'member') {
-    return { ...editor.draft, permissionMode: editor.draft.permissionMode ?? 'read-only' };
+function comparableFields(draft: MemberDraft | ProviderDraft): Record<string, unknown> {
+  if (!('settings' in draft)) {
+    return { ...draft, permissionMode: draft.permissionMode ?? 'read-only' };
   }
 
   return {
-    ...editor.draft,
-    settings: launcherSettings(editor.draft.settings),
-    permissionLimit: editor.draft.settings.permissionMode ?? 'read-only',
+    ...draft,
+    settings: launcherSettings(draft.settings),
+    permissionLimit: draft.settings.permissionMode ?? 'read-only',
   };
 }
 
@@ -293,9 +300,9 @@ export function differences(
     }
   }
 
-  const latestFields = comparableFields(latest);
-  const retainedFields = comparableFields(kept);
-  for (const [key, value] of Object.entries(comparableFields(editor))) {
+  const latestFields = comparableFields(latest.draft);
+  const retainedFields = comparableFields(kept.draft);
+  for (const [key, value] of Object.entries(comparableFields(editor.draft))) {
     if (localModel && key in localModel) {
       continue;
     }
