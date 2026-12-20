@@ -237,6 +237,7 @@ export function useWorkspaceAnnotation({
   return {
     active: annotationActive,
     unresolved: unresolvedFeedback,
+    unavailable: feedbackEnabled && !canComment ? '当前仅可查看备注' : '当前白板服务暂未提供此操作',
     reset: () => setAnnotationActive(false),
     range: annotationRange,
     onClick: handleCanvasAnnotation,

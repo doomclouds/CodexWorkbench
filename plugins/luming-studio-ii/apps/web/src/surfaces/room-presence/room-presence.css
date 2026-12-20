@@ -248,9 +248,7 @@
 
 .room-presence-cursor > span {
   position: absolute;
-  top: 18px;
-  left: 13px;
-  max-inline-size: 240px;
+  box-sizing: border-box;
   padding: 3px 6px;
   overflow: hidden;
   border-radius: 4px;
@@ -259,6 +257,44 @@
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.room-focused-editors {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--studio-ui-space-1) var(--studio-ui-space-3);
+  padding: 0;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
+}
+
+.room-focused-editors > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--studio-ui-space-1);
+  overflow-wrap: anywhere;
+}
+
+.room-focused-editors > span > span {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.room-presence-banner[data-agent-follow] {
+  position: relative;
+  inset: auto;
+  transform: none;
+  align-self: center;
+  flex: none;
+  margin: var(--whiteboard-overlay-top, 0px) auto var(--studio-ui-space-1);
+}
+
+.whiteboard-editor__notices:not([hidden]):has(> :not(dialog), > dialog[open])
+  + .room-presence-banner[data-agent-follow] {
+  margin-block-start: var(--studio-ui-edge);
 }
 
 @media (max-width: 690px) {

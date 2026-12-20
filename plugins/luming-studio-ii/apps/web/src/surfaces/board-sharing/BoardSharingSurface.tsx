@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AnchoredPopover, Button, Dialog, Tabs, type ButtonHandle } from '../../ui/base/index.js';
 import { GeneralAccess, SharingInvitations } from './sharing-invitations.js';
@@ -27,9 +27,28 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
   const [tab, setTab] = useState('share');
   const [confirmation, setConfirmation] = useState<SharingConfirmation>();
   const closeButton = useRef<ButtonHandle>(null);
+  const membersPanel = useRef<HTMLElement>(null);
+  const [returningMember, setReturningMember] = useState<string>();
   const open = Boolean(anchor);
   const sharing = useBoardSharing(props, open);
   const showExport = sharing.snapshot?.role === 'owner' && exportContent;
+
+  useLayoutEffect(() => {
+    if (confirmation || !returningMember) {
+      return;
+    }
+
+    const rows = membersPanel.current?.querySelectorAll<HTMLElement>('[data-sharing-member]');
+    const row = Array.from(rows ?? []).find(
+      (element) => element.dataset.sharingMember === returningMember,
+    );
+    const target = row?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    if (target) {
+      target.focus();
+    } else {
+      closeButton.current?.focus();
+    }
+  }, [confirmation, returningMember]);
   function renderShareBody() {
     const {
       snapshot,
@@ -48,7 +67,10 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
     const actions = {
       locked: loading || busy || Boolean(pending),
       onUpdate: requestUpdate,
-      onConfirm: setConfirmation,
+      onConfirm: (value: SharingConfirmation) => {
+        setReturningMember(undefined);
+        setConfirmation(value);
+      },
       onCopy: copyInvitation,
       copiedUrl,
     };
@@ -116,7 +138,7 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
   }
 
   function restoreTrigger(trigger: HTMLButtonElement) {
-    if (trigger.isConnected) {
+    if (trigger.isConnected && !trigger.disabled) {
       trigger.focus();
     } else {
       closeButton.current?.focus();
@@ -131,6 +153,12 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
         : await sharing.update(current.operation);
 
       if (success) {
+        if (
+          current.operation.kind === 'removeMember' ||
+          current.operation.kind === 'forgetMember'
+        ) {
+          setReturningMember(current.operation.actorId);
+        }
         close();
       }
     }
@@ -214,7 +242,7 @@ export function BoardSharingSurface(props: BoardSharingSurfaceProps) {
       initialFocus={() => closeButton.current?.focus()}
       onRequestClose={(reason) => close(reason !== 'outside-press')}
     >
-      <section className="board-sharing">
+      <section className="board-sharing" ref={membersPanel}>
         <header className="board-sharing__header">
           <h2>{title || '分享白板'}</h2>
           <Button

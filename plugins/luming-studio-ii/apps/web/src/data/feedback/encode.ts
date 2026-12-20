@@ -81,10 +81,18 @@ function encodeOperation(operation: FeedbackOperation): SentOperation {
         value: { threadId: operation.threadId, expectedThreadVersion: operation.expectedVersion },
       };
     case 'claimAttachment':
-    case 'resetAttachmentClaim':
       return {
         case: operation.kind,
         value: { threadId: operation.threadId, requestId: operation.requestId },
+      };
+    case 'resetAttachmentClaim':
+      return {
+        case: operation.kind,
+        value: {
+          threadId: operation.threadId,
+          requestId: operation.requestId,
+          claimId: operation.claimId,
+        },
       };
     case 'confirmAttachment':
       return {

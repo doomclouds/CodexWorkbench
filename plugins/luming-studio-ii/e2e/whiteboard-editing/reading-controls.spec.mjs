@@ -342,7 +342,7 @@ test("[EDIT-VIEW-05] 只读访客可观看和圈画，不能改白板或共享�
     await expect(guest.getByRole("heading", { name: board.title, exact: true })).toBeVisible();
     await guest.getByRole("textbox", { name: /你的名字/u }).fill("观看验收访客");
     await button(guest, "打开白板").click();
-    await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+    await expect(guest.getByText("仅查看", { exact: true })).toBeVisible();
     await expect(timer(guest)).toBeVisible();
     await expect(timer(guest).getByLabel("剩余时间", { exact: true })).toBeVisible();
     for (const name of ["暂停", "开始", "重置", "增加一分钟", "减少一分钟"]) {

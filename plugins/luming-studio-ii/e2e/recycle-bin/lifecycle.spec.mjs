@@ -46,6 +46,8 @@ async function expectBoardUnavailable(page, studio, board) {
   const message = "无法打开白板";
   await visitBoardUrl(page, board, async (direct) => {
     await expect(direct.getByText(message, { exact: true })).toBeVisible();
+    await direct.getByRole("button", { name: studio.workbenchBackLabel, exact: true }).click();
+    await expect(direct.getByRole("button", { name: "新建作品", exact: true })).toBeVisible();
   });
 }
 

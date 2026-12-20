@@ -71,8 +71,10 @@ test("[EDIT-DOC-RECOVERY-01] 浏览器后退前未发送的文档编辑可比较
 
   await test.step("比较本机草稿并确认写入", async () => {
     await button(page, "本机草稿").click();
-    await button(page, "文档草稿 · " + documentId).click();
-    await expect(page.getByText(authored, { exact: false })).toBeVisible();
+    await button(page, "文档草稿 · " + authored).click();
+    await expect(
+      page.getByRole("dialog", { name: "本机草稿" }).getByText(new RegExp("^" + authored, "u")),
+    ).toContainText(authored);
     await screenshot(page, testInfo, "document-draft-after-browser-forward");
     await button(page, "应用已比较的草稿").click();
     await expect(page.getByText("草稿已保存到当前白板。", { exact: true })).toBeVisible();

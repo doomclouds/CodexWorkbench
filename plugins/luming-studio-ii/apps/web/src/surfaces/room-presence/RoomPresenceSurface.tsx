@@ -12,6 +12,7 @@ import type {
   BoardRoomState,
   BoardRoomViewport,
 } from '../../data/rooms/index.js';
+import type { CanvasProps } from '../../ui/domain/canvas/index.js';
 import {
   canFollowParticipant,
   fitFollowViewport,
@@ -25,7 +26,7 @@ import { AgentWorkspaceOverlay } from './AgentWorkspaceOverlay.js';
 import { projectWorkspaceGeometry } from './agent-workspace-follow.js';
 import { useAgentWorkspaceView, workspaceIsActive } from './agent-workspace-view.js';
 import { PeerCursorOverlay } from './PeerCursorOverlay.js';
-import { PeerEditingOverlay } from './PeerEditingOverlay.js';
+import { FocusedDocumentEditors, PeerEditingOverlay } from './PeerEditingOverlay.js';
 import { useRoomChromeSnapshot } from './room-snapshot.js';
 import { useAgentWorkspaceCamera } from './use-agent-workspace-camera.js';
 import { usePeerGestures } from './use-peer-gestures.js';
@@ -35,6 +36,8 @@ export interface RoomPresenceSlot {
   readonly participants: ReactNode;
   readonly notice: ReactNode;
   readonly overlay: ReactNode;
+  readonly renderPointerOverlay?: CanvasProps['renderPointerOverlay'];
+  readonly focusedDocumentEditors?: ReactNode;
   readonly connection?: 'connecting' | 'reconnecting';
   readonly accessLost: boolean;
   readonly feedbackUpdateKey?: string;
@@ -55,11 +58,13 @@ export interface RoomPresenceSurfaceProps {
   readonly cursor?: BoardRoomPoint;
   readonly editingObjectIds?: readonly string[];
   readonly objectGeometry?: ReadonlyMap<string, BoardRoomGestureGeometry>;
+  readonly focusedDocumentId?: string;
   readonly paused: boolean;
   readonly detachSequence: number;
   readonly onViewportRequest: (viewport: RoomPresenceCamera) => void;
   readonly onCanvasFocus?: () => void;
   readonly onContentChanged?: (change: BoardRoomContentChange) => void;
+  readonly onTitleChanged?: (title: string) => void;
   readonly onAccessLost?: () => void;
   readonly render: (slot: RoomPresenceSlot) => ReactNode;
 }
@@ -115,7 +120,7 @@ function RoomPresenceNotice({
   }
 
   return (
-    <div className="room-presence-banner">
+    <div className="room-presence-banner" data-agent-follow={agent || undefined}>
       <Users size={14} aria-hidden="true" />
       <span role="status">{text}</span>
       <button type="button" className="room-presence-link" onClick={onStop}>
@@ -221,16 +226,23 @@ function usePublishPresence(
   };
 }
 
-function useRoomSession({ session, onContentChanged, onAccessLost }: RoomPresenceSurfaceProps) {
+function useRoomSession({
+  session,
+  onContentChanged,
+  onTitleChanged,
+  onAccessLost,
+}: RoomPresenceSurfaceProps) {
   const snapshot = useRoomChromeSnapshot(session);
   const forwardContentChange = useEffectEvent((change: BoardRoomContentChange) =>
     onContentChanged?.(change),
   );
   const forwardAccessLost = useEffectEvent(() => onAccessLost?.());
+  const forwardTitleChange = useEffectEvent((title: string) => onTitleChanged?.(title));
   useEffect(
     () =>
       session.open({
         onContentChanged: (change) => forwardContentChange(change),
+        onTitleChanged: (title) => forwardTitleChange(title),
         onAccessLost: () => forwardAccessLost(),
       }),
     [session],
@@ -418,7 +430,7 @@ function useRoomFollow(
 }
 
 export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
-  const { paused, viewport, render, session, objectGeometry } = props;
+  const { paused, viewport, render, session, objectGeometry, focusedDocumentId } = props;
   const snapshot = useRoomSession(props);
   const { status } = snapshot;
   const currentWorkspaces = useAgentWorkspaceView(session);
@@ -433,6 +445,10 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
     status === 'online' && snapshot.canReleaseAgentActivity
       ? session.releaseAgentWorkspace?.bind(session)
       : undefined;
+  const focusedDocumentEditors = focusedDocumentId && (
+    <FocusedDocumentEditors session={session} objectId={focusedDocumentId} />
+  );
+  const overlayViewport = status === 'online' && !paused ? viewport : undefined;
 
   return render({
     accessLost: status === 'accessLost',
@@ -440,6 +456,7 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
     feedbackUpdateKey: snapshot.feedbackUpdateKey,
     viewerActorId: snapshot.actorId,
     suggestionsUpdateKey: snapshot.suggestionsUpdateKey,
+    focusedDocumentEditors,
     onStopFollowing: follow.target ? follow.stop : undefined,
     onCursorChange: follow.publish.onCursorChange,
     onGesturePreviewChange: follow.publish.onGesturePreviewChange,
@@ -475,17 +492,30 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
         onStop={follow.stop}
       />
     ),
-    overlay: status === 'online' && !paused && viewport && (
+    overlay: overlayViewport && (
       <>
         <AgentWorkspaceOverlay
           workspaces={workspaces}
-          viewport={viewport}
+          viewport={overlayViewport}
           onRelease={releaseWorkspace}
           onCanvasFocus={props.onCanvasFocus}
         />
-        <PeerEditingOverlay session={session} viewport={viewport} objectGeometry={objectGeometry} />
-        <PeerCursorOverlay session={session} viewport={viewport} />
+        <PeerEditingOverlay
+          session={session}
+          viewport={overlayViewport}
+          objectGeometry={objectGeometry}
+        />
       </>
     ),
+    renderPointerOverlay: overlayViewport
+      ? (objectAt) => (
+          <PeerCursorOverlay
+            session={session}
+            viewport={overlayViewport}
+            followedActorId={follow.peer?.actorId}
+            objectAt={objectAt}
+          />
+        )
+      : undefined,
   });
 }

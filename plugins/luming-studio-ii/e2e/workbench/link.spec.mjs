@@ -16,7 +16,7 @@ async function openViewingGuest(probe, board, nickname) {
   await guest.getByRole("textbox", { name: /你的名字/u }).fill(nickname);
   await guest.getByRole("button", { name: "打开白板", exact: true }).click();
   await expect(guest.getByRole("button", { name: "分享", exact: true })).toBeVisible();
-  await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+  await expect(guest.getByText("仅查看", { exact: true })).toBeVisible();
 
   return guest;
 }

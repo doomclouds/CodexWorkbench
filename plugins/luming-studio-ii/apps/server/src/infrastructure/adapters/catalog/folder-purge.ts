@@ -30,7 +30,12 @@ export type ReadTrashedFolderDocuments = (
   actor: string,
   pageIds: readonly string[],
   trashedAtMillis: number,
-) => readonly { readonly id: string; readonly folderId: string; readonly entryVersion: bigint }[];
+) => readonly {
+  readonly id: string;
+  readonly folderId: string;
+  readonly entryVersion: bigint;
+  readonly title: string;
+}[];
 
 export function differentFolderCommand(): never {
   throw new CatalogLibraryError(409, '操作标识已被另一项请求使用。');
@@ -81,10 +86,11 @@ export function replayPurgedFolderDelete(
 
 function eligibleBoards(db: SqliteConnection, actor: string, batchId: string, trashedAt: number) {
   const select = db.prepare(`
-    SELECT w.work_id, p.folder_id, e.entry_version
+    SELECT w.work_id, p.folder_id, e.entry_version, b.title
     FROM catalog_folder_batch_works w
     LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
     JOIN board_lifecycle l ON l.board_id=w.work_id
+    JOIN boards b ON b.board_id=l.board_id
     JOIN board_members a ON a.board_id=l.board_id AND a.actor_id=w.actor_id
     JOIN catalog_board_placements p ON p.board_id=l.board_id AND p.actor_id=w.actor_id
     JOIN catalog_entries e ON e.board_id=l.board_id
@@ -106,6 +112,7 @@ function eligibleBoards(db: SqliteConnection, actor: string, batchId: string, tr
       id: storedString(row.work_id),
       kind: 'board' as const,
       folderId: storedString(row.folder_id),
+      title: storedString(row.title),
       entryVersion,
     };
   });
@@ -197,7 +204,56 @@ export function folderPurgeImpact(
   return {
     preview: { batchId, counts, version },
     works,
+    rootFolderId: storedString(batch.folder_id),
     deleteSignature: storedString(batch.signature),
+  };
+}
+
+export function previewFolderPurge(
+  db: SqliteConnection,
+  actor: string,
+  batchId: string,
+  fingerprint: (value: string) => string,
+  readers: TrashReaders,
+) {
+  const { preview, works, rootFolderId } = folderPurgeImpact(
+    db,
+    actor,
+    batchId,
+    fingerprint,
+    readers,
+  );
+  const folders = new Map(
+    db
+      .prepare(`SELECT f.folder_id, f.parent_folder_id, f.name
+      FROM catalog_folder_batch_folders b
+      JOIN catalog_folders f USING (actor_id, folder_id)
+      WHERE b.actor_id=? AND b.batch_id=? AND b.hidden=1`)
+      .all(actor, batchId)
+      .map((row) => [storedString(row.folder_id), row]),
+  );
+  const paths = new Map<string, readonly string[]>([[rootFolderId, []]]);
+
+  function path(folderId: string): readonly string[] {
+    const cached = paths.get(folderId);
+    if (cached) {
+      return cached;
+    }
+
+    const folder = folders.get(folderId);
+    if (!folder) {
+      throw new CatalogLibraryError(409, '删除范围中的文件夹已变化，请重新确认。');
+    }
+
+    const parent = storedString(folder.parent_folder_id);
+    const names = [...path(parent), storedString(folder.name)];
+    paths.set(folderId, names);
+    return names;
+  }
+
+  return {
+    ...preview,
+    works: works.map(({ title, kind, folderId }) => ({ title, kind, folderPath: path(folderId) })),
   };
 }
 

@@ -59,7 +59,7 @@ export interface LocalDraftAccess {
   readonly storageError: string;
   readonly active: () => boolean;
   readonly list: () => readonly LocalBoardDraft[];
-  readonly remove: (draft: LocalBoardDraftEntry) => boolean;
+  readonly remove: (draft: LocalBoardDraft) => boolean;
 }
 
 export interface BoardDraftAccess extends LocalDraftAccess {
@@ -176,14 +176,11 @@ export function useLocalBoardDrafts(
 ) {
   const key = config ? JSON.stringify([config.actorId, boardId]) : undefined;
   const storage = config?.storage;
-  const [unavailable, setUnavailable] = useState<string>();
-  const [presence, setPresence] = useState(() =>
-    initialDraftPresence(editable ? key : undefined, storage),
-  );
-  const enabled = Boolean(storage && key && editable && unavailable !== key);
+  const [presence, setPresence] = useState(() => initialDraftPresence(key, storage));
+  const enabled = Boolean(storage && key);
   const live = useRef<ScopedDraft | undefined>(undefined);
   const memory = useRef(new Map<string, MemoryDraft>());
-  const staged = useRef(new Map<string, CapturedDraft>());
+  const staged = useRef(new Map<string, CapturedDraft & { discard: () => void }>());
 
   useLayoutEffect(() => {
     live.current = enabled && key && storage ? { scope: key, storage } : undefined;
@@ -206,7 +203,7 @@ export function useLocalBoardDrafts(
     options: { readonly previous?: LocalBoardDraftEntry; readonly commandId?: string } = {},
   ): CapturedDraft | undefined {
     const source = live.current;
-    if (!source) {
+    if (!source || !editable) {
       return undefined;
     }
 
@@ -293,17 +290,26 @@ export function useLocalBoardDrafts(
     return draft && active(draft.scope, draft.storage) ? draft : undefined;
   }
 
-  function stage(objectId: string, intent: CanvasObjectIntent | undefined) {
+  function stage(
+    objectId: string,
+    intent: CanvasObjectIntent | undefined,
+    keep: boolean | undefined,
+    discard: () => void,
+  ) {
     const current = findStaged(objectId);
     if (!intent) {
       staged.current.delete(objectId);
-      confirm(current);
+      if (keep || !editable) {
+        retain(current);
+      } else {
+        confirm(current);
+      }
       return;
     }
 
     const draft = remember(intent, { previous: current });
     if (draft) {
-      staged.current.set(objectId, draft);
+      staged.current.set(objectId, { ...draft, discard });
     }
   }
 
@@ -315,14 +321,6 @@ export function useLocalBoardDrafts(
     }
 
     return draft;
-  }
-
-  function revoke(): void {
-    const source = live.current;
-    if (source) {
-      live.current = undefined;
-      setUnavailable(source.scope);
-    }
   }
 
   function read(scope: string, vault: LocalBoardDraftStorage): readonly LocalBoardDraft[] {
@@ -343,7 +341,7 @@ export function useLocalBoardDrafts(
         .map(({ id, data }) => [id, data]),
     );
     const entries = localEntries(persisted, scope, memory.current).filter(
-      ({ id, data }) => stagedData.get(id) !== data,
+      ({ id, data }) => !editable || stagedData.get(id) !== data,
     );
     const hasEntries = entries.length > 0;
     setPresence((current) =>
@@ -367,7 +365,19 @@ export function useLocalBoardDrafts(
       hasEntries: presence.scope === scope && Boolean(presence.hasEntries),
       active: () => active(scope, vault),
       list: () => read(scope, vault),
-      remove: (draft) => active(scope, vault) && remove({ scope, storage: vault, ...draft }),
+      remove(draft) {
+        if (!active(scope, vault) || !remove({ scope, storage: vault, ...draft })) {
+          return false;
+        }
+
+        const { objectId } = draft.intent;
+        const current = findStaged(objectId);
+        if (current?.id === draft.id && current.data === draft.data) {
+          staged.current.delete(objectId);
+          current.discard();
+        }
+        return true;
+      },
       storageError: presence.scope === scope ? (presence.message ?? '') : '',
     };
   }
@@ -378,7 +388,6 @@ export function useLocalBoardDrafts(
     remember,
     confirm,
     retain,
-    revoke,
     access: enabled && key && storage ? draftAccess(key, storage) : undefined,
   };
 }
@@ -392,13 +401,13 @@ export async function readBoardDraftCurrent(
   signal: AbortSignal,
 ): Promise<BoardDraftCurrent> {
   const scene = await service.getScene(boardId, signal);
-  if (scene.boardId !== boardId || !scene.canEdit || signal.aborted) {
-    return { canEdit: false };
+  if (scene.boardId !== boardId || signal.aborted) {
+    throw new Error('白板访问状态未能确认。');
   }
 
   const object = scene.objects.find(({ id }) => id === objectId);
   if (!object) {
-    return { canEdit: true };
+    return { canEdit: scene.canEdit };
   }
 
   const result = await service.getPayloads(boardId, [objectId], signal);
@@ -410,7 +419,7 @@ export async function readBoardDraftCurrent(
   const payload = loaded?.kind === 'loaded' ? loaded.payload : undefined;
 
   return {
-    canEdit: true,
+    canEdit: scene.canEdit,
     kind: object.kind,
     version: payload?.version,
     value: payload?.body.kind === 'ink' ? payload.body.points : payload?.body.value,

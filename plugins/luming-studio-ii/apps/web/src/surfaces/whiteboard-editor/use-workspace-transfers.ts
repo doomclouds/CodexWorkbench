@@ -34,11 +34,16 @@ interface ClipboardOptions {
   readonly onSelectionAction: (action: GeometrySelectionAction, ids: readonly string[]) => void;
   readonly onObjects: (source: BoardClipboardSelection) => void;
   readonly onText: (text: string) => void;
+  readonly onSvg: (source: string) => void;
   readonly canvasArea: HTMLDivElement | null;
   readonly canDrop: boolean;
 }
 
 const textLimit = 20_000;
+
+function isSvgSource(text: string) {
+  return /^\s*(?:<\?xml\s[^?]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>|\/)/i.test(text);
+}
 
 const nativeDropTypes = new Set(['image', 'video']);
 
@@ -100,12 +105,28 @@ export function useWorkspaceTransfers(options: ClipboardOptions) {
     return encodeBoardSelection({ sourceBoardId, sourceRevision, objectIds });
   }
 
+  function insertText(text: string) {
+    if (!canEdit) {
+      return '当前无法粘贴到白板。';
+    }
+    if (text.length > textLimit) {
+      return '文字超过 20,000 字符，未粘贴。请缩短后重试。';
+    }
+
+    if (text.trim()) {
+      options.onText(text);
+    }
+    return undefined;
+  }
+
   function paste(text: string, encoded?: string) {
     const source = readBoardClipboard(text, encoded);
     if (source) {
       options.onObjects(source);
-    } else if (text.trim()) {
-      options.onText(text.slice(0, textLimit));
+    } else if (isSvgSource(text)) {
+      options.onSvg(text);
+    } else {
+      setIssue(insertText(text));
     }
   }
 
@@ -189,6 +210,7 @@ export function useWorkspaceTransfers(options: ClipboardOptions) {
     issue,
     dismiss: () => setIssue(undefined),
     handleUploadReady,
+    insertText,
     menu: {
       copy: active ? command('copy') : undefined,
       cut: canCut ? command('cut') : undefined,

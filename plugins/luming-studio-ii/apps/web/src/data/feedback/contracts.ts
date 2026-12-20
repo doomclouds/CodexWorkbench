@@ -134,9 +134,15 @@ export type FeedbackOperation =
       readonly expectedVersion: bigint;
     }
   | {
-      readonly kind: 'claimAttachment' | 'resetAttachmentClaim';
+      readonly kind: 'claimAttachment';
       readonly threadId: string;
       readonly requestId: string;
+    }
+  | {
+      readonly kind: 'resetAttachmentClaim';
+      readonly threadId: string;
+      readonly requestId: string;
+      readonly claimId?: string;
     }
   | {
       readonly kind: 'confirmAttachment';

@@ -15,13 +15,23 @@ type Blocks = DocumentSnapshot['blocks'];
 function draftBody(
   blocks: Blocks,
   previousHeadings?: readonly Extract<Blocks[number], { kind: 'heading' }>[],
+  previousOrder?: readonly string[],
 ) {
   const headings = blocks.filter((block) => block.kind === 'heading');
   const unchanged =
     headings.length === previousHeadings?.length &&
     headings.every((heading, index) => heading === previousHeadings[index]);
 
-  return { blocks, headings: unchanged ? previousHeadings : headings };
+  const order = blocks.map(({ id }) => id);
+  const orderUnchanged =
+    order.length === previousOrder?.length &&
+    order.every((id, index) => id === previousOrder[index]);
+
+  return {
+    blocks,
+    headings: unchanged ? previousHeadings : headings,
+    order: orderUnchanged ? previousOrder : order,
+  };
 }
 
 function errorMessage(error: unknown) {
@@ -30,9 +40,9 @@ function errorMessage(error: unknown) {
 
 export function useDocumentDraft({ initial, service, createId, readOnly }: DraftOptions) {
   const [saved, setSaved] = useState(initial);
-  const [{ blocks, headings }, setBody] = useState(() => draftBody(initial.blocks));
+  const [{ blocks, headings, order }, setBody] = useState(() => draftBody(initial.blocks));
   const setBlocks = useCallback((update: (current: Blocks) => Blocks) => {
-    setBody((current) => draftBody(update(current.blocks), current.headings));
+    setBody((current) => draftBody(update(current.blocks), current.headings, current.order));
   }, []);
   const [title, setTitle] = useState(initial.title);
   const [pendingTitle, setPendingTitle] = useState(initial.title);
@@ -133,6 +143,7 @@ export function useDocumentDraft({ initial, service, createId, readOnly }: Draft
     saved,
     blocks,
     headings,
+    order,
     setBlocks,
     dirty,
     busy,

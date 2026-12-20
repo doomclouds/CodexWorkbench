@@ -135,7 +135,7 @@ test('rechecks concealed labels on a mixed overview when the payload or zoom cha
   try {
     draw(0.35, 1, 12);
     expect(fixture.host.querySelectorAll('[data-canvas-object]').length).toBeGreaterThan(256);
-    expect(fixture.host.textContent).not.toContain('更新标签');
+    expect(fixture.host.textContent).toContain('更新标签');
     draw(0.35, 2, 32);
     expect(fixture.host.textContent).toContain('更新标签');
     draw(0.2, 2, 32);

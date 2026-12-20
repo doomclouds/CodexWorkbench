@@ -103,6 +103,10 @@ function library(
   catalog: {
     retired: boolean;
     cursor: string;
+    childName?: string;
+    pagedChildren?: boolean;
+    childUnavailable?: boolean;
+    folderReads: (string | undefined)[];
     notify?: (cursor: string) => void;
   },
 ): BoardCatalogService {
@@ -145,14 +149,41 @@ function library(
     createBoard: unexpected,
     getReceipt: unexpected,
     folders: {
-      async listFolder({ folderId }) {
+      async listFolder({ folderId, offset = 0, pageSize }) {
+        catalog.folderReads.push(folderId);
+        const currentChild = { ...child, name: catalog.childName ?? child.name };
         switch (folderId) {
           case origin.folderId:
             return { path: [origin], items: [{ kind: 'folder', folder }, html, untagged] };
-          case folder.folderId:
-            return { path: [origin, folder], items: [{ kind: 'folder', folder: child }, sketch] };
+          case folder.folderId: {
+            if (catalog.pagedChildren) {
+              const siblings = Array.from({ length: 50 }, (_, index) => ({
+                kind: 'folder' as const,
+                folder: { ...child, folderId: 'sibling-' + index, name: '目录 ' + index },
+              }));
+              const childItem = { kind: 'folder' as const, folder: currentChild };
+              const children = catalog.childName
+                ? [...siblings, childItem]
+                : [childItem, ...siblings];
+              const items = [...children, sketch].slice(offset, offset + pageSize);
+              return {
+                path: [origin, folder],
+                items,
+                nextOffset:
+                  offset + items.length < children.length + 1 ? offset + items.length : undefined,
+              };
+            }
+            return {
+              path: [origin, folder],
+              items: [{ kind: 'folder', folder: currentChild }, sketch],
+            };
+          }
           case child.folderId:
-            return { path: [origin, folder, child], items: [followUp] };
+            if (catalog.childUnavailable) {
+              throw Object.assign(new Error('目录不可读取'), { status: 403 });
+            }
+
+            return { path: [origin, folder, currentChild], items: [followUp] };
           case peer.folderId:
             return { path: [peer], items: [other] };
           case undefined:
@@ -211,7 +242,7 @@ function workCard(host: HTMLElement, label: string) {
   return card;
 }
 
-async function search(host: HTMLElement, query: string) {
+async function search(host: HTMLElement, query: string, confirmed = false) {
   await click(host, '搜索作品');
   const input = host.querySelector<HTMLInputElement>('input[aria-label="搜索作品名称"]');
   if (!input) {
@@ -221,13 +252,21 @@ async function search(host: HTMLElement, query: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query);
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (confirmed) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      return;
+    }
     await new Promise((resolve) => {
       setTimeout(resolve, 210);
     });
   });
 }
 
-async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]) {
+async function verifyFolderScopes(
+  host: HTMLElement,
+  reads: CatalogListRequest[],
+  catalog: Parameters<typeof library>[1],
+) {
   expect(button(host, '全部作品').getAttribute('aria-current')).toBe('page');
   expect(host.querySelectorAll('article')).toHaveLength(5);
   const beforeProject = reads.length;
@@ -240,10 +279,49 @@ async function verifyFolderScopes(host: HTMLElement, reads: CatalogListRequest[]
   expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
   expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+  expect(catalog.folderReads).not.toContain(child.folderId);
 
+  catalog.pagedChildren = true;
   await search(host, '结算草图');
   expect(reads.at(-1)).toMatchObject({ query: '结算草图', projectId: origin.projectId });
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+  await click(host, '展开文件夹：走查记录');
+  expect(buttons(host, '打开文件夹：第二轮')).toHaveLength(1);
+  await search(host, '复查记录', true);
+  const childReads = () => catalog.folderReads.filter((id) => id === child.folderId).length;
+  expect(childReads()).toBe(1);
+  expect(button(host, '打开白板：复查记录').getAttribute('aria-description')).toBe(
+    '走查记录 / 第二轮',
+  );
+  await act(async () => {
+    catalog.childName = '终审';
+    catalog.cursor = 'path:1';
+    catalog.notify?.(catalog.cursor);
+  });
+  expect(buttons(host, '打开文件夹：终审')).toHaveLength(0);
+  expect(childReads()).toBe(2);
+  expect(button(host, '打开白板：复查记录').getAttribute('aria-description')).toBe(
+    '走查记录 / 终审',
+  );
+  await act(async () => {
+    catalog.childUnavailable = true;
+    catalog.cursor = 'path:2';
+    catalog.notify?.(catalog.cursor);
+  });
+  expect(button(host, '打开白板：复查记录').getAttribute('aria-description')).toBe(
+    '目录暂不可读取',
+  );
+  await act(async () => {
+    catalog.childName = undefined;
+    catalog.pagedChildren = false;
+    catalog.childUnavailable = false;
+    catalog.cursor = 'path:3';
+    catalog.notify?.(catalog.cursor);
+  });
+  expect(button(host, '打开白板：复查记录').getAttribute('aria-description')).toBe(
+    '走查记录 / 第二轮',
+  );
+  await click(host, '折叠文件夹：走查记录');
   await click(host, '清除关键词');
   expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
 
@@ -313,7 +391,11 @@ it('combines tags, titles and formats while keeping the selected directory and p
   const { host } = fixture;
   const reads: CatalogListRequest[] = [];
   const listeners = new Set<() => void>();
-  const catalog: Parameters<typeof library>[1] = { cursor: 'test:0', retired: false };
+  const catalog: Parameters<typeof library>[1] = {
+    cursor: 'test:0',
+    retired: false,
+    folderReads: [],
+  };
   const pinnedPreferences: boolean[] = [];
   let currentProjectId: string | undefined;
 
@@ -357,7 +439,7 @@ it('combines tags, titles and formats while keeping the selected directory and p
         />,
       ),
     );
-    await verifyFolderScopes(host, reads);
+    await verifyFolderScopes(host, reads, catalog);
     await click(host, '按标签筛选：设计原型');
     await click(host, '筛选范围');
     await click(host, '整个项目');
@@ -422,6 +504,7 @@ it('combines tags, titles and formats while keeping the selected directory and p
     expect(reads.at(-1)?.query).toBe('');
     expect(reads.at(-1)?.workKind).toBeUndefined();
     await search(host, '结算');
+    expect(host.textContent).toContain('范围：已固定');
     await click(host, '筛选作品');
     await click(host, '仅白板');
     const beforeUnassigned = reads.length;
@@ -431,7 +514,7 @@ it('combines tags, titles and formats while keeping the selected directory and p
     expect(reads.at(-1)).toMatchObject({ query: '结算', workKind: 'board', unassignedOnly: true });
     expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
     expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
-    await click(host, '全部项目');
+    await click(host, '搜索全部作品');
     expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(1);
 
     await click(host, '移除作品形式');

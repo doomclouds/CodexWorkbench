@@ -44,6 +44,62 @@ function attachment(attempt) {
   return JSON.parse(json);
 }
 
+test("[WB-HTML-WORK-16] 同一网页元素换成另一笔订单后必须重选，旧备注不会改绑", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "订单复核";
+  await studio.seedHtmlPage({
+    title: name,
+    source: `<style>body{margin:48px;font:20px system-ui}button{font:inherit;padding:16px}</style>
+      <h1>待处理订单</h1>
+      <button id="order" data-studio-id="order-A">订单 A</button>
+      <button id="next">下一笔</button>
+      <script>
+        const item = document.getElementById("order");
+        document.getElementById("next").onclick = () => {
+          item.dataset.studioId = "order-B";
+          item.textContent = "订单 B";
+        };
+      </script>`,
+  });
+  const host = await openWorkbenchMcpHost(page, studio);
+  const { frame } = host;
+  await button(frame, "打开 HTML 页面：" + name).click();
+  const html = htmlPageFrame(frame);
+  const select = button(frame, "备注");
+  const composer = frame.getByRole("dialog", { name: "附加页面内容", exact: true });
+  const input = composer.getByRole("textbox", { name: "修改要求" });
+  const submit = button(composer, "附加到草稿");
+  const first = button(html, "订单 A");
+  await expect(first).toBeVisible();
+  const bounds = await first.boundingBox();
+  const pick = () => page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await select.click();
+  await pick();
+  await expect(composer).toContainText("订单 A");
+  await input.fill("标出应付金额");
+  await input.press("Escape");
+  await button(html, "下一笔").click();
+  await expect(button(html, "订单 B")).toBeVisible();
+  await select.click();
+  await expect(input).toHaveValue("标出应付金额");
+  await expect(composer).not.toContainText("正在重新定位");
+  await screenshot(page, info, "html-order-reused");
+  await expect(button(composer, "重新选择")).toBeVisible();
+  await expect(submit).toBeDisabled();
+  expect((await host.inspect()).attempts).toHaveLength(0);
+  await button(composer, "重新选择").click();
+  await pick();
+  await expect(composer).toContainText("订单 B");
+  await expect(input).toHaveValue("标出应付金额");
+  await submit.click();
+  await expect(composer).toBeHidden();
+  const { attempts } = await host.inspect();
+  expect(attempts).toHaveLength(1);
+  expect(attachment(attempts[0]).targets[0].nodeId).toBe("order-B");
+});
+
 test("[WB-HTML-WORK-15] 备注定位无标识的首行、中间行和末行，忽略文本与注释节点", async ({
   page,
   studio,

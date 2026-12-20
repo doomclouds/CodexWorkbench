@@ -52,11 +52,18 @@ export function createHtmlPageRoutes(application: HtmlPageApplication): readonly
     route(methods.listHtmlPageNotes, (actor, { pageId, offset, cursor }) =>
       application.listNotes(actor, pageId, offset, cursor),
     ),
-    asyncUnaryRoute(methods.getHtmlPageThumbnail, async (actor, { pageId, revision }) => {
-      const png = await run(() => application.thumbnail(actor, pageId, revision));
-      run(() => application.get(actor, pageId, revision));
-      return { png };
-    }),
+    asyncUnaryRoute(
+      methods.getHtmlPageThumbnail,
+      async (actor, { pageId, revision }, disconnected) => {
+        const png = await run(() => application.thumbnail(actor, pageId, revision, disconnected));
+        if (png === undefined || disconnected()) {
+          return;
+        }
+
+        run(() => application.get(actor, pageId, revision));
+        return { png };
+      },
+    ),
     route(methods.createHtmlPage, (actor, request) => {
       const snapshot = application.create(actor, request);
       return { page: toSnapshot(snapshot) };

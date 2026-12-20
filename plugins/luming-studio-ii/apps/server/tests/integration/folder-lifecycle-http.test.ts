@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   BoardCatalogService,
   BoardLifecycleAction,
+  CatalogWorkKind,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import {
   HtmlPageLifecycleAction,
@@ -715,7 +716,12 @@ test('recursive purge keeps independent works and allows them and an independent
   await createPage('purged-html', 'nested');
   const { batch } = await deleteFolder('parent', true);
   const expectedCounts = { folders: 1, boards: 1, htmlPages: 1 };
-  expect((await previewFolderPurge(batch.batchId)).counts).toMatchObject(expectedCounts);
+  const preview = await previewFolderPurge(batch.batchId);
+  expect(preview.counts).toMatchObject(expectedCounts);
+  expect(preview.works).toMatchObject([
+    { title: 'purged-board', kind: CatalogWorkKind.WHITEBOARD, folderPath: [] },
+    { title: 'purged-html', kind: CatalogWorkKind.HTML_PAGE, folderPath: ['nested'] },
+  ]);
   expect((await purgeFolder(batch.batchId)).receipt?.counts).toMatchObject(expectedCounts);
   expect(await trashIds(projectId)).toEqual([originalBoard.boardId, originalHtml.pageId].sort());
 
@@ -779,6 +785,10 @@ test('moved and restored members invalidate confirmation and a failed receipt ro
   ).toBe(409);
   const current = await previewFolderPurge(batch.batchId);
   expect(current.counts).toMatchObject({ folders: 1, boards: 1, htmlPages: 1 });
+  expect(current.works).toMatchObject([
+    { title: 'purged-board', kind: CatalogWorkKind.WHITEBOARD, folderPath: [] },
+    { title: 'purged-html', kind: CatalogWorkKind.HTML_PAGE, folderPath: ['nested'] },
+  ]);
   const command = { ...stale, expectedVersion: current.version };
   setFolderPurgeReceiptFailure(server.databasePath, true);
   expect(

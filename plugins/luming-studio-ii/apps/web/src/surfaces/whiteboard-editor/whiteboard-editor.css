@@ -42,10 +42,38 @@
 
 .whiteboard-editor__notices {
   --studio-ui-operation-notice-surface: var(--studio-ui-chrome);
-  inline-size: fit-content;
-  max-inline-size: 100%;
-  margin-inline: auto;
+  position: relative;
+  flex: none;
+  inline-size: 100%;
+  max-block-size: 40%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 36;
+  display: none;
+}
+
+.whiteboard-editor__notices > * {
   pointer-events: auto;
+}
+
+.whiteboard-editor__notices:not([hidden]):has(> :not(dialog), > dialog[open]) {
+  display: grid;
+  gap: 4px;
+  padding: 4px var(--studio-ui-edge);
+  background: var(--studio-ui-chrome);
+  margin-block-start: var(--whiteboard-overlay-top);
+}
+
+.whiteboard-editor:has(.whiteboard-chrome--document)
+  .whiteboard-editor__notices:not([hidden]):has(> :not(dialog), > dialog[open]) {
+  margin-block-start: 0;
+  padding-inline-end: var(--whiteboard-document-feedback-space);
+}
+
+.whiteboard-editor__notices .studio-ui-operation-notice[data-presentation] {
+  flex-wrap: wrap;
 }
 
 .whiteboard-editor__state {
@@ -144,7 +172,19 @@
 
 @media (pointer: coarse) {
   .whiteboard-editor {
-    --board-tool: 44px;
+    --board-tool: var(--studio-ui-touch-target);
+  }
+}
+
+@media (width <= 480px) and (pointer: coarse) {
+  .whiteboard-editor__toolbar > button:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    background-color: var(--studio-ui-surface);
+  }
+
+  .whiteboard-editor__toolbar > button:last-child[aria-expanded='true'] {
+    background-color: var(--studio-ui-selected);
   }
 }
 

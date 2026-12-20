@@ -75,7 +75,7 @@ function PurgeDialog({
 }: PurgeDialogProps) {
   const returnToTrigger = useRef(true);
   const quantity = scope.targets.length;
-  const single = quantity === 1 ? scope.targets[0] : undefined;
+  const scopeMatchingDetails = worksWithMatchingDetails(scope.targets);
   const emptyLabel = worksOnly ? '清空单独回收的作品' : '清空回收站';
   const confirmLabel = scope.all ? emptyLabel : '永久删除';
 
@@ -100,13 +100,18 @@ function PurgeDialog({
           {worksOnly && '随文件夹一起回收的作品不在此范围内。'}
         </p>
       )}
-      {single && (
-        <p className="studio-recycle-purge-target">
-          <strong>{single.title}</strong>
-          <br />
-          {describeRecycleWork(single, matchingDetails.has(single.key))}
-        </p>
-      )}
+      <ul className="studio-recycle-purge-list" aria-label="待永久删除的作品">
+        {scope.targets.map((target) => (
+          <li className="studio-recycle-purge-target" key={target.key}>
+            <strong>{target.title}</strong>
+            <br />
+            {describeRecycleWork(
+              target,
+              matchingDetails.has(target.key) || scopeMatchingDetails.has(target.key),
+            )}
+          </li>
+        ))}
+      </ul>
       <div className="studio-recycle-purge-actions">
         <Button label="取消" disabled={purging} onActivate={onCancel} />
         <Button
@@ -233,6 +238,10 @@ function LiveRecycleBin(props: LiveRecycleBinProps) {
   }, [canRestorePurgeFocus]);
 
   function handleChangeQuery(query: string) {
+    if (query === directory.query) {
+      return;
+    }
+
     actions.resetQueryState();
     directory.changeQuery(query);
     onQueryChange?.(query);
@@ -253,7 +262,7 @@ function LiveRecycleBin(props: LiveRecycleBinProps) {
 
   function handlePrepareEmpty(trigger: HTMLButtonElement) {
     confirmationTrigger.current = trigger;
-    actions.prepareEmpty();
+    actions.prepareEmpty(worksOnly);
   }
 
   function restorePurgeFocus(returnToTrigger: boolean, fallback = emptyButton) {
@@ -291,10 +300,14 @@ function LiveRecycleBin(props: LiveRecycleBinProps) {
         return null;
       }
 
+      const searchHint = folderLifecycle
+        ? '搜索范围包括单独回收的作品名称和已回收的文件夹名称。随文件夹一起回收的作品请按文件夹名称查找。'
+        : '试试其他名称。';
+
       return (
         <div className="studio-recycle-empty">
           <h3>{directory.query ? '没有找到匹配的作品' : '回收站为空'}</h3>
-          <p>{directory.query ? '试试其他名称。' : '移入回收站的作品可以在这里恢复。'}</p>
+          <p>{directory.query ? searchHint : '移入回收站的作品可以在这里恢复。'}</p>
         </div>
       );
     }

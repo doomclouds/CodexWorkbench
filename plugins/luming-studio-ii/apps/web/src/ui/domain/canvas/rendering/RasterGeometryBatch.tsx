@@ -35,7 +35,6 @@ export const RasterGeometryBatch = memo(
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const bounds = useMemo(() => rasterBounds(entries), [entries]);
     const qualityZoom = Math.max(minimumQualityZoom, zoom);
-    const strokeZoom = entries[0]?.object.kind === 'connector' ? zoom : 1;
     const paint = useCallback(() => {
       const canvas = canvasRef.current;
       const view = canvas?.ownerDocument.defaultView;
@@ -66,7 +65,7 @@ export const RasterGeometryBatch = memo(
         return;
       }
 
-      const { borderTopColor, color, borderRightColor, borderBottomColor } =
+      const { borderTopColor, color, borderRightColor, borderBottomColor, borderLeftColor } =
         view.getComputedStyle(canvas);
 
       if (canvas.width !== width || canvas.height !== height) {
@@ -80,13 +79,14 @@ export const RasterGeometryBatch = memo(
       const scaleX = width / bounds.width;
       const scaleY = height / bounds.height;
       ctx.setTransform(scaleX, 0, 0, scaleY, -bounds.left * scaleX, -bounds.top * scaleY);
-      paintRasterGeometry(ctx, entries, strokeZoom, {
+      paintRasterGeometry(ctx, entries, zoom, {
         fill: borderTopColor,
         stroke: color,
+        outline: borderLeftColor,
         connector: borderRightColor,
         surface: borderBottomColor,
       });
-    }, [bounds, entries, onUnavailable, qualityZoom, strokeZoom]);
+    }, [bounds, entries, onUnavailable, qualityZoom, zoom]);
 
     useLayoutEffect(() => {
       paint();

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
-import { AnchoredPopover, StatusText, WorkNoteComposer } from '../../ui/base/index.js';
+import { AnchoredPopover, Button, StatusText, WorkNoteComposer } from '../../ui/base/index.js';
 import {
   useHtmlTargetSelection,
+  unavailableSelection,
   type LocateTargets,
   type Selection,
 } from './HtmlTargetSelection.js';
@@ -21,12 +22,17 @@ export interface HtmlPageContextDraft {
 
 interface Props {
   readonly collapsed: boolean;
+  readonly anchor: HTMLButtonElement;
+  readonly layout: string;
+  readonly opening: number;
   readonly locate: LocateTargets;
+  readonly switchingVersion: boolean;
+  readonly onBeginAttach: () => boolean;
   readonly onAttach?: ((draft: HtmlPageContextDraft) => Promise<void>) | undefined;
   readonly onCancel: () => void;
   readonly onAttached: () => void;
   readonly onDismiss: () => void;
-  readonly onStatusChange: (status: 'empty' | 'draft' | 'pending') => void;
+  readonly onStatusChange: (status: 'empty' | 'draft') => void;
 }
 
 const maxLength = 4000;
@@ -75,20 +81,25 @@ function notice(available: boolean, busy: boolean, error: string) {
 
 export function HtmlContextRequest({
   collapsed,
+  anchor,
+  layout,
+  opening,
   locate,
+  switchingVersion,
+  onBeginAttach,
   onAttach,
   onCancel,
   onAttached,
   onDismiss,
   onStatusChange,
 }: Props) {
-  const { selection, overlay } = useHtmlTargetSelection(locate, onCancel);
+  const { selection, overlay, reselect, relocating, needsSelection, validateSelection } =
+    useHtmlTargetSelection(locate, layout, opening, !collapsed, onDismiss);
   const [pointAnchor, setPointAnchor] = useState<HTMLSpanElement | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const pending = useRef(false);
   const active = useRef(false);
   const request = text.trim();
 
@@ -100,16 +111,23 @@ export function HtmlContextRequest({
   }, []);
 
   async function handleAttach() {
-    if (pending.current || !selection || !onAttach) {
+    const validSelection = selection && !needsSelection;
+    if (!validSelection || !onAttach || !onBeginAttach()) {
       return;
     }
 
-    pending.current = true;
-    onStatusChange('pending');
     setBusy(true);
     setError('');
     try {
-      await onAttach(toDraft(selection, request));
+      const confirmed = await validateSelection();
+      if (!active.current) {
+        return;
+      }
+      if (!confirmed) {
+        throw new Error('原选区已无法确定，请重新选择。');
+      }
+
+      await onAttach(toDraft(confirmed, request));
       if (active.current) {
         onAttached();
       }
@@ -119,7 +137,6 @@ export function HtmlContextRequest({
         setError(cause instanceof Error ? cause.message : '未能附加到 Codex，请重试。');
       }
     } finally {
-      pending.current = false;
       if (active.current) {
         setBusy(false);
       }
@@ -154,7 +171,7 @@ export function HtmlContextRequest({
         <AnchoredPopover
           open
           label="附加页面内容"
-          anchor={pointAnchor}
+          anchor={needsSelection && !relocating ? anchor : pointAnchor}
           portalRoot={pointAnchor.closest<HTMLElement>('.studio-html-page')}
           placement="bottom"
           align="start"
@@ -176,7 +193,34 @@ export function HtmlContextRequest({
                 closeLabel: '关闭上下文',
                 onClose: onDismiss,
               }}
-              notice={notice(Boolean(onAttach), busy, error)}
+              notice={
+                <>
+                  {notice(Boolean(onAttach), busy, error)}
+                  {switchingVersion && (
+                    <StatusText message="正在切换版本，请稍候。" announcement="polite" />
+                  )}
+                  {relocating && <StatusText message="正在核对原选区…" announcement="polite" />}
+                  {needsSelection && !relocating && (
+                    <StatusText
+                      message={selection.unavailable ?? unavailableSelection}
+                      announcement="polite"
+                    />
+                  )}
+                </>
+              }
+              extra={
+                needsSelection &&
+                !relocating && (
+                  <Button
+                    label="重新选择"
+                    disabled={busy}
+                    onActivate={() => {
+                      setError('');
+                      reselect();
+                    }}
+                  />
+                )
+              }
               submitIcon={<ArrowUp size={20} aria-hidden="true" />}
               maximumLength={maxLength}
               label="修改要求"
@@ -187,7 +231,7 @@ export function HtmlContextRequest({
               onCancel={onCancel}
               onSubmit={() => void handleAttach()}
               disabled={busy}
-              submitDisabled={!onAttach}
+              submitDisabled={!onAttach || needsSelection || switchingVersion}
             />
           </div>
         </AnchoredPopover>

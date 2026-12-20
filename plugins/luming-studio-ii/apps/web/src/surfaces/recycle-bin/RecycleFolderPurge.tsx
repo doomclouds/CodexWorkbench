@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Loader2 } from 'lucide-react';
+import { catalogWorkLabels } from '../../data/catalog/index.js';
 import { Button, Dialog, type DialogCloseReason } from '../../ui/base/index.js';
 import type { useRecycleFolderActions } from './useRecycleFolderActions.js';
 
@@ -53,6 +54,18 @@ export function RecycleFolderPurge({
     >
       {sourceDetails && <p className="studio-recycle-purge-target">{sourceDetails}</p>}
       {confirmation.kind === 'loading' && <p role="status">正在读取删除范围…</p>}
+      {confirmation.kind === 'ready' && confirmation.preview.works.length > 0 && (
+        <ul className="studio-recycle-purge-list" aria-label="随文件夹永久删除的作品">
+          {confirmation.preview.works.map(({ title, kind, folderPath }, index) => (
+            <li className="studio-recycle-purge-target" key={index}>
+              <strong>{title}</strong>
+              <br />
+              {catalogWorkLabels[kind]} ·{' '}
+              {folderPath.length ? folderPath.join(' / ') : '当前文件夹'}
+            </li>
+          ))}
+        </ul>
+      )}
       {counts && (
         <p className="studio-recycle-purge-target">
           {batch.recursive ? '删除后无法恢复这些内容。' : '删除后无法恢复该文件夹。'}

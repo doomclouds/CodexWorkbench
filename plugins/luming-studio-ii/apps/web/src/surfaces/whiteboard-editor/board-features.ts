@@ -41,6 +41,8 @@ export interface BoardPresenceSlot {
   readonly participants: ReactNode;
   readonly notice: ReactNode;
   readonly overlay: ReactNode;
+  readonly renderPointerOverlay?: CanvasProps['renderPointerOverlay'];
+  readonly focusedDocumentEditors?: ReactNode;
   readonly accessLost: boolean;
   readonly feedbackUpdateKey?: string;
   readonly viewerActorId?: string;
@@ -58,11 +60,13 @@ interface BoardPresenceFrame {
   readonly viewport?: CanvasViewport & CanvasViewportSize;
   readonly editingObjectIds?: readonly string[];
   readonly objectGeometry?: ReadonlyMap<string, CanvasGeometry>;
+  readonly focusedDocumentId?: string;
   readonly paused: boolean;
   readonly detachSequence: number;
   readonly onViewportRequest: (viewport: CanvasViewport) => void;
   readonly onCanvasFocus: () => void;
   readonly onContentChanged: (change: WhiteboardContentChange) => void;
+  readonly onTitleChanged?: (title: string) => void;
   readonly onAccessLost: () => void;
   readonly render: (slot: BoardPresenceSlot) => ReactNode;
 }
@@ -197,6 +201,7 @@ export type BoardSuggestionPreviewChanges = Pick<
 export interface BoardSuggestionFrame {
   readonly anchor: HTMLButtonElement | null;
   readonly boardId: string;
+  readonly boardRevision: bigint;
   readonly updateKey?: string;
   readonly previewHost?: HTMLElement | null;
   readonly inline?: BoardSuggestionListFrame & { readonly previewHost: HTMLElement | null };

@@ -202,6 +202,18 @@
   background: transparent;
 }
 
+.workbook-editor__engine .fortune-byvalue-btn {
+  color: var(--studio-ui-link);
+}
+
+.workbook-editor__engine .filter-caret.right {
+  border-left-color: var(--studio-ui-text);
+}
+
+.workbook-editor__engine .filter-caret.down {
+  border-top-color: var(--studio-ui-text);
+}
+
 .workbook-editor__engine
   :is(#luckysheet-filter-byvalue-select .count, .condition-format-item span) {
   color: var(--studio-ui-muted);
@@ -412,6 +424,7 @@
     .fortune-dialog,
     .fortune-context-menu,
     .fortune-link-modify-modal,
+    .luckysheet-filter-bycolor-submenu,
     #fortune-custom-color,
     #range-dialog
   )
@@ -428,6 +441,7 @@
     .fortune-dialog,
     .fortune-context-menu,
     .fortune-link-modify-modal,
+    .luckysheet-filter-bycolor-submenu,
     #fortune-custom-color,
     #range-dialog
   )
@@ -442,6 +456,7 @@
     .fortune-dialog,
     .fortune-context-menu,
     .fortune-link-modify-modal,
+    .luckysheet-filter-bycolor-submenu,
     #fortune-custom-color,
     #range-dialog
   )
@@ -456,6 +471,7 @@
     .fortune-dialog,
     .fortune-context-menu,
     .fortune-link-modify-modal,
+    .luckysheet-filter-bycolor-submenu,
     #fortune-custom-color,
     #range-dialog
   )

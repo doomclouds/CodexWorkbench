@@ -178,6 +178,7 @@ export type CanvasObjectReceipt =
       readonly message: string;
       readonly current?: CanvasObjectPayload;
       readonly conflict?: true;
+      readonly commandId?: string;
     };
 
 export interface CanvasObjectFile {
@@ -228,6 +229,21 @@ export interface CanvasContentTracking {
   readonly report: (locations: ReadonlyMap<string, CanvasContentLocation>) => void;
 }
 
+export interface CanvasSaveConfirmation {
+  readonly commandId: string;
+  readonly expectedVersion: number;
+  readonly payload?: CanvasObjectPayload;
+}
+
+export interface CanvasSaveIssue {
+  readonly objectId: string;
+  readonly kind: 'text' | 'table';
+  readonly message: string;
+  readonly retry?: () => void;
+  readonly discard: () => void;
+  readonly acknowledge?: (confirmation: CanvasSaveConfirmation) => void;
+}
+
 export interface CanvasObjectViewProps extends CanvasObjectGeometryContext {
   readonly id?: string;
   readonly payload?: CanvasObjectPayload;
@@ -250,6 +266,8 @@ export interface CanvasObjectViewProps extends CanvasObjectGeometryContext {
   readonly onAnnotateContent?: (request: CanvasContentAnnotationRequest) => void;
   readonly onOpenPresentation?: () => void;
   readonly onClosePresentation?: () => void;
+  readonly onDraftChange?: (operation: CanvasObjectOperation | undefined, keep?: boolean) => void;
+  readonly onSaveIssue?: (issue: CanvasSaveIssue) => () => void;
   readonly request: (operation: CanvasObjectOperation) => Promise<CanvasObjectReceipt>;
   readonly onRetentionChange?: (retain: boolean) => void;
   readonly onEditingChange?: (editing: boolean) => void;
@@ -371,6 +389,8 @@ export interface CanvasHandle {
   fitToObjects(ids: readonly string[]): void;
 }
 
+export type CanvasObjectAt = (point: CanvasPoint, zoom: number) => CanvasObject | undefined;
+
 export interface CanvasPresentation {
   readonly objectIds: readonly string[];
   readonly returnViewport?: CanvasViewport;
@@ -421,6 +441,13 @@ export interface CanvasProps {
   readonly onOpenPresentation?: (ids: readonly string[]) => void;
   readonly onClosePresentation?: () => void;
   readonly canWriteObject?: (kind: CanvasObjectKind) => boolean;
+  readonly onObjectDraftChange?: (
+    id: string,
+    intent: CanvasObjectIntent | undefined,
+    keep: boolean | undefined,
+    resetEditor: () => void,
+  ) => void;
+  readonly onObjectSaveIssue?: CanvasObjectViewProps['onSaveIssue'];
   readonly onObjectIntent?: (
     intent: CanvasObjectIntent,
   ) => CanvasObjectReceipt | Promise<CanvasObjectReceipt>;
@@ -431,6 +458,7 @@ export interface CanvasProps {
   readonly onViewportSizeChange?: (size: CanvasViewportSize) => void;
   readonly onViewportNavigation?: (navigation: CanvasViewportNavigation) => void;
   readonly onWorldPointerChange?: (point: CanvasPoint | undefined) => void;
+  readonly renderPointerOverlay?: (objectAt: CanvasObjectAt) => ReactNode;
   readonly onGesturePreviewChange?: (preview: CanvasGesturePreview | undefined) => void;
   readonly remoteGesturePreviews?: readonly CanvasGesturePreview[];
   readonly onVisibleObjectsChange?: (ids: readonly string[]) => void;

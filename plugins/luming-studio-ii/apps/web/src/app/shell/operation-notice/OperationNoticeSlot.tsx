@@ -1,11 +1,17 @@
 import { useEffect } from 'react';
 
-import { OperationNotice } from '../../../ui/base/index.js';
+import {
+  OperationNotice,
+  type OperationNoticeLevel,
+  type OperationNoticeAction,
+} from '../../../ui/base/index.js';
 import './operation-notice.css';
 
 export interface ShellOperationNotice {
-  readonly kind: 'error' | 'success';
+  readonly kind: OperationNoticeLevel;
   readonly message: string;
+  readonly actions?: readonly OperationNoticeAction[];
+  readonly dismissible?: boolean;
 }
 
 interface OperationNoticeSlotProps {
@@ -26,17 +32,18 @@ export function OperationNoticeSlot({ notice, onDismiss }: OperationNoticeSlotPr
     return () => clearTimeout(timer);
   }, [notice, onDismiss]);
 
-  const failed = notice.kind === 'error';
+  const placement = notice.kind === 'success' ? 'toast' : 'banner';
 
   return (
-    <div className="studio-shell-operation-notice" data-placement={failed ? 'banner' : 'toast'}>
+    <div className="studio-shell-operation-notice" data-placement={placement}>
       <OperationNotice
         id="studio-operation-notice"
         level={notice.kind}
         message={notice.message}
-        presentation={failed ? 'banner' : 'toast'}
-        dismissible
-        dismissLabel={failed ? '关闭错误' : '关闭通知'}
+        presentation={placement}
+        actions={notice.actions}
+        dismissible={notice.dismissible ?? true}
+        dismissLabel={notice.kind === 'error' ? '关闭错误' : '关闭通知'}
         onDismiss={onDismiss}
       />
     </div>

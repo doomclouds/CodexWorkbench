@@ -304,6 +304,36 @@ test('returns focus to the history entry when the preview source is no longer mo
   expect(document.activeElement).toBe(anchor);
 });
 
+test('previews the selected version in a compact window and returns to its expanded record', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+
+  try {
+    const service = historyMock();
+    await mount(service);
+    await openPreview();
+    expect(fixture.host.textContent).toContain('画布快照 1');
+    expect(fixture.host.querySelector('[aria-label="版本历史面板"]')).toBeNull();
+    await selectButton('版本列表');
+    expect(button('展开版本 1').getAttribute('aria-expanded')).toBe('true');
+    expect(button('正在预览')).toBeDefined();
+    expect(document.activeElement).toBe(button('展开版本 1'));
+    await selectButton('展开版本 0');
+    await selectButton('预览版本');
+    expect(fixture.host.textContent).toContain('画布快照 0');
+    expect(fixture.host.querySelector('[aria-label="版本历史面板"]')).toBeNull();
+    await selectButton('退出预览');
+    expect(button('展开版本 0').getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(button('展开版本 0'));
+    expect(service.restoreVersion).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test('retries the same older page, leaves the loaded records visible and advances focus', async () => {
   const service = historyMock();
   const older = deferred<Awaited<ReturnType<BoardHistoryService['listVersions']>>>();
@@ -650,7 +680,8 @@ test('freezes the selected restore range and expected current revision at confir
   expect(fixture.host.textContent).toContain('将所选 1 个对象恢复到版本 1。');
   expect(service.restoreVersion).not.toHaveBeenCalled();
 
-  surface.render({ revision: 6n });
+  await act(async () => surface.render({ revision: 6n }));
+  expect(fixture.host.textContent).toContain('当前白板已有新改动');
   await selectButton('确认恢复');
   expect(service.restoreVersion).toHaveBeenCalledExactlyOnceWith(
     {

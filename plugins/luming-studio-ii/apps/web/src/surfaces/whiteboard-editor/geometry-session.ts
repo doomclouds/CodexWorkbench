@@ -203,7 +203,14 @@ export function useGeometryEdits({
         if (receipt.reason === 'forbidden') {
           setInkQueue([]);
         }
-        setState({ kind: 'rejected', detail: rejectionDetails[receipt.reason] });
+        const operation = edit.command.operation;
+        const detail =
+          receipt.reason === 'invalidEdit' &&
+          operation.kind === 'create' &&
+          operation.object.kind === 'svg'
+            ? 'SVG 源码无效或包含不支持的内容，请检查完整 SVG 与安全限制。'
+            : rejectionDetails[receipt.reason];
+        setState({ kind: 'rejected', detail });
         break;
     }
   }

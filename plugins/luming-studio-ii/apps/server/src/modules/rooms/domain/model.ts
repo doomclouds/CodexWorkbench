@@ -5,6 +5,7 @@ export interface RoomAccess {
   readonly displayName: string;
   readonly canEdit: boolean;
   readonly boardRevision: bigint;
+  readonly boardTitle?: string;
 }
 
 export interface RoomPoint {
@@ -118,6 +119,7 @@ export interface RoomSnapshot {
   readonly actorId: string;
   readonly canEdit: boolean;
   readonly boardRevision: bigint;
+  readonly boardTitle?: string;
   readonly participants: readonly Participant[];
   readonly timer: RoomTimer;
   readonly agentWorkspaces: readonly AgentWorkspace[];
@@ -131,6 +133,7 @@ export interface RoomSnapshot {
 export interface RoomContentChange {
   readonly boardId: string;
   readonly boardRevision: bigint;
+  readonly boardTitle?: string;
   readonly changedObjectIds?: readonly string[];
   readonly removedObjectIds?: readonly string[];
   readonly changedObjects?: readonly Uint8Array[];

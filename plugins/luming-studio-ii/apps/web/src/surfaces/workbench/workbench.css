@@ -137,8 +137,6 @@
 .studio-workbench-directory-work span,
 .studio-workbench-child-folders button span,
 .studio-workbench-filter-conditions button span,
-.studio-workbench-card-details h3,
-.studio-workbench-card-details p,
 .studio-workbench-workbook-sheet,
 .studio-workbench-workbook-row > span {
   overflow: hidden;
@@ -973,6 +971,7 @@
   font-size: var(--studio-ui-text-lg);
   line-height: 22px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .studio-workbench-card-details p {
@@ -981,6 +980,7 @@
   color: var(--studio-ui-muted);
   font-size: var(--studio-ui-text-xs);
   line-height: 16px;
+  overflow-wrap: anywhere;
 }
 
 .studio-workbench-card-actions {
@@ -1344,8 +1344,13 @@
   }
 
   .studio-workbench-create[data-featured] .studio-workbench-create-cards {
-    grid-template-columns: repeat(2, minmax(0, 160px));
+    grid-template-columns: repeat(4, minmax(0, 160px));
     justify-content: center;
+  }
+
+  .studio-workbench-create[data-featured] .studio-workbench-create-label {
+    font-size: var(--studio-ui-text-xs);
+    text-align: center;
   }
 
   .studio-workbench-create-card {
@@ -1463,6 +1468,49 @@
   }
 }
 
+@media (max-width: 690px), (max-height: 620px) {
+  .studio-workbench-create[data-compact] {
+    padding: var(--studio-ui-space-2);
+  }
+
+  .studio-workbench-create[data-compact] h2 {
+    margin-bottom: var(--studio-ui-space-1);
+    font-size: var(--studio-ui-text-sm);
+  }
+
+  .studio-workbench-create[data-compact] .studio-workbench-create-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--studio-ui-space-1);
+  }
+
+  .studio-workbench-create[data-compact] .studio-workbench-create-card {
+    flex-direction: row;
+    justify-content: start;
+    min-width: 0;
+    padding: var(--studio-ui-space-1);
+  }
+
+  .studio-workbench-create[data-compact] .studio-workbench-create-art {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    aspect-ratio: auto;
+    border: 0;
+    box-shadow: none;
+    background: var(--work-type-soft);
+  }
+
+  .studio-workbench-create[data-compact] .studio-workbench-create-art svg:first-child {
+    display: block;
+  }
+
+  .studio-workbench-create[data-compact]
+    .studio-workbench-create-art
+    svg:last-child:not(:first-child) {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .studio-workbench-create-card,
   .studio-workbench-nav-link,
@@ -1470,7 +1518,24 @@
   .studio-workbench-directory-open,
   .studio-workbench-directory-work,
   .studio-workbench .studio-workbench-icon-button {
-    min-height: 44px;
+    min-height: var(--studio-ui-touch-target);
+  }
+
+  .studio-workbench .studio-workbench-icon-button {
+    min-width: var(--studio-ui-touch-target);
+  }
+
+  .studio-workbench-search-group {
+    min-height: var(--studio-ui-touch-target);
+  }
+
+  .studio-workbench .studio-workbench-controls {
+    flex-wrap: wrap;
+  }
+
+  .studio-workbench-cards-list
+    .studio-workbench-card-actions:not(:has(.studio-workbench-pin-mark)) {
+    flex-basis: var(--studio-ui-touch-target);
   }
 }
 
@@ -1645,8 +1710,8 @@
 
 .studio-workbench-menu [role='menuitemcheckbox'] span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .studio-workbench-filter-group-title {

@@ -35,6 +35,14 @@ function transport(call: Options['call']) {
   return { client, lifetime, invalidated };
 }
 
+test('reports service errors without assigning every failure to a whiteboard', async () => {
+  const { client } = transport(async () => binaryResponse({ status: 503 }));
+  await expect(client.postProtobuf(boardPath, new Uint8Array())).rejects.toMatchObject({
+    message: '作品服务请求失败（HTTP 503）。',
+    status: 503,
+  });
+});
+
 test('sends a declared service and method without forwarding a URL or headers', async () => {
   const frames: Frame[] = [];
   const { client } = transport(async (frame) => {

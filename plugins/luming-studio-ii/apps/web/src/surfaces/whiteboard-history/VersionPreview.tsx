@@ -28,6 +28,8 @@ interface VersionPreviewProps {
   readonly restore: VersionRestore;
   readonly actionHost: HTMLElement | null;
   readonly onPanelAnchor: (element: HTMLElement | null) => void;
+  readonly listOpen: boolean;
+  readonly onOpenList?: () => void;
   readonly onExit: () => void;
   readonly onRequestRestore: RequestHistoryRestore;
 }
@@ -139,16 +141,26 @@ export function VersionPreview({
   restore,
   actionHost,
   onPanelAnchor,
+  listOpen,
+  onOpenList,
   onExit,
   onRequestRestore,
 }: VersionPreviewProps) {
-  const { boardId, service, canEdit, download, renderPreview, anchor } = history;
+  const { boardId, service, canEdit, download, renderPreview } = history;
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [restoreAnchor, setRestoreAnchor] = useState<HTMLButtonElement | null>(null);
   const exitButton = useRef<ButtonHandle>(null);
+  const listButton = useRef<ButtonHandle>(null);
+  const priorListOpen = useRef(listOpen);
   const restoreButton = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => exitButton.current?.focus(), []);
+  useLayoutEffect(() => {
+    if (priorListOpen.current && !listOpen) {
+      listButton.current?.focus();
+    }
+    priorListOpen.current = listOpen;
+  }, [listOpen]);
 
   const exporting = useVersionExport({
     boardId,
@@ -202,6 +214,9 @@ export function VersionPreview({
           </p>
           <div className="whiteboard-history-preview__controls">
             <Button ref={exitButton} label="退出预览" variant="ghost" onActivate={onExit} />
+            {!listOpen && onOpenList && (
+              <Button ref={listButton} label="版本列表" variant="ghost" onActivate={onOpenList} />
+            )}
             <VersionExportControl
               selection={selection}
               busy={busy}
@@ -249,7 +264,7 @@ export function VersionPreview({
               )}
             </div>
           )}
-          {!restore.confirmation && !anchor && (
+          {!restore.confirmation && !listOpen && (
             <RestoreRecovery restore={restore} canEdit={canEdit} />
           )}
           <span

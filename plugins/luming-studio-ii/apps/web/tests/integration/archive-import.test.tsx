@@ -1,10 +1,11 @@
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { StudioApp, type StudioAppProps } from '../../src/app/index.js';
-import type {
-  ArchiveImportCommand,
-  ArchiveImportReceipt,
-  ArchiveImportService,
+import {
+  ArchiveImportRejectedError,
+  type ArchiveImportCommand,
+  type ArchiveImportReceipt,
+  type ArchiveImportService,
 } from '../../src/data/archive-import/index.js';
 import type { CatalogBoardSummary } from '../../src/data/catalog/index.js';
 import { createControlFixture } from '../support/render-control.js';
@@ -13,6 +14,12 @@ interface PendingImport {
   readonly command: ArchiveImportCommand;
   readonly signal?: AbortSignal;
   readonly resolve: (receipt: ArchiveImportReceipt) => void;
+  readonly reject: (failure: Error) => void;
+}
+
+interface PendingCheck {
+  readonly commandId: string;
+  readonly resolve: (receipt: ArchiveImportReceipt | undefined) => void;
   readonly reject: (failure: Error) => void;
 }
 
@@ -78,6 +85,7 @@ function archiveAppMock(provideArchive = true) {
   const fixture = createControlFixture();
   const boards = [boardSummary(destination)];
   const pending: PendingImport[] = [];
+  const checks: PendingCheck[] = [];
   const opened: (string | undefined)[] = [];
   let route: string | undefined;
   let id = 0;
@@ -85,6 +93,11 @@ function archiveAppMock(provideArchive = true) {
     importArchive(command, signal) {
       return new Promise((resolve, reject) => {
         pending.push({ command, signal, resolve, reject });
+      });
+    },
+    getReceipt(commandId) {
+      return new Promise((resolve, reject) => {
+        checks.push({ commandId, resolve, reject });
       });
     },
   };
@@ -140,7 +153,7 @@ function archiveAppMock(provideArchive = true) {
     });
   }
 
-  return { ...fixture, pending, opened, mount, confirm };
+  return { ...fixture, pending, checks, opened, mount, confirm };
 }
 
 describe('legacy archive import through Studio AppMock', () => {
@@ -223,11 +236,9 @@ describe('legacy archive import through Studio AppMock', () => {
       expect(app.opened).toEqual([]);
 
       await act(async () => {
-        app.pending[0]?.reject(new Error('Failed to fetch'));
+        app.pending[0]?.reject(new ArchiveImportRejectedError('无法读取此作品备份。'));
       });
-      expect(app.host.querySelector('[role=alert]')?.textContent).toContain(
-        '无法连接作品服务，请重试或重新打开页面。',
-      );
+      expect(app.host.querySelector('[role=alert]')?.textContent).toContain('无法读取此作品备份。');
       expect(button(app.host, '新建作品').disabled).toBe(false);
 
       await choose(input, file);
@@ -241,9 +252,9 @@ describe('legacy archive import through Studio AppMock', () => {
 
       await app.confirm(retry);
       expect(app.opened).toEqual([imported.boardId]);
-      expect(app.host.textContent).toContain('作品已导入，原作品保持完整。');
+      expect(app.host.textContent).toContain('作品已导入到「未归入项目」，原作品保持完整。');
       await click(app.host, '关闭通知');
-      expect(app.host.textContent).not.toContain('作品已导入，原作品保持完整。');
+      expect(app.host.textContent).not.toContain('作品已导入到「未归入项目」，原作品保持完整。');
     } finally {
       app.dispose();
     }
@@ -271,7 +282,10 @@ describe('legacy archive import through Studio AppMock', () => {
         await app.confirm(upload);
         const expected = returned ? [destination.boardId, undefined] : [destination.boardId];
         expect(app.opened).toEqual(expected);
-        expect(app.host.textContent).toContain('作品已导入，可从 Luming Studio II 打开。');
+        expect(app.host.textContent).toContain(
+          '作品已导入到「未归入项目」，可从 Luming Studio II 打开。',
+        );
+
         if (!returned) {
           await click(app.host, '返回 Luming Studio II');
         }
@@ -282,6 +296,55 @@ describe('legacy archive import through Studio AppMock', () => {
       }
     },
   );
+
+  it('retains the original command for a receipt check and an idempotent retry', async () => {
+    const app = archiveAppMock();
+    try {
+      await app.mount();
+      const file = filePickerFixture();
+      await choose(picker(app.host), file);
+      await act(async () => app.pending[0]?.reject(new Error('Failed to fetch')));
+      expect(button(app.host, '新建作品').disabled).toBe(true);
+      expect(app.host.querySelector('[role=alert]')?.textContent).toContain('导入结果未确认');
+      await click(app.host, '核对结果');
+      expect(app.checks[0]?.commandId).toBe('archive-command-1');
+      await act(async () => app.checks[0]?.resolve(undefined));
+      expect(app.host.querySelector('[role=alert]')?.textContent).toContain('暂未确认导入结果');
+      await click(app.host, '重试导入');
+      expect(app.pending[1]?.command).toEqual({ file, commandId: 'archive-command-1' });
+      await act(async () => app.pending[1]?.reject(new Error('Failed to fetch')));
+      await click(app.host, '核对结果');
+      expect(app.checks[1]?.commandId).toBe('archive-command-1');
+      await act(async () => app.checks[1]?.resolve(imported));
+      expect(app.opened).toEqual([imported.boardId]);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  it('leaves the user focused on a later workbench interaction when the import confirms', async () => {
+    const app = archiveAppMock();
+    try {
+      await app.mount();
+      await choose(picker(app.host), filePickerFixture());
+      await click(app.host, '搜索作品');
+      const search = app.host.querySelector<HTMLInputElement>('input[placeholder="搜索作品"]');
+      expect(search).toBe(document.activeElement);
+      const upload = app.pending[0];
+      if (!upload) {
+        throw new Error('导入未开始');
+      }
+
+      await app.confirm(upload);
+      expect(app.opened).toEqual([]);
+      expect(search).toBe(document.activeElement);
+      expect(app.host.textContent).toContain('作品已导入到「未归入项目」');
+      await click(app.host, '打开作品');
+      expect(app.opened).toEqual([imported.boardId]);
+    } finally {
+      app.dispose();
+    }
+  });
 
   it('lets the app lifetime abort an active import and ignores its late result', async () => {
     const app = archiveAppMock();

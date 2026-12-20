@@ -3,6 +3,7 @@ import type { FolderDeleteResult } from '../../data/catalog/index.js';
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import {
   type BoardCatalogService,
   type CatalogBoardSummary,
   type CatalogDirectory,
+  type CatalogDirectorySnapshot,
   type CatalogFolder,
   catalogWorkId,
   catalogWorkKey,
@@ -56,7 +58,12 @@ import {
   type WorkbenchScope,
   type WorkbenchSearchExpansion,
 } from './WorkbenchToolbar.js';
-import { createFolderLibrary, useLibraryPage, type FolderLibrary } from './folder-library.js';
+import {
+  createFolderLibrary,
+  useLibraryPage,
+  useLibraryPaths,
+  type FolderLibrary,
+} from './folder-library.js';
 import type { WorkbenchPreferences } from './preferences.js';
 import { useBoardFolderMove, useWorkFolderDrag } from './useBoardFolderMove.js';
 import { useBoardManagement } from './useBoardManagement.js';
@@ -277,6 +284,77 @@ function renderActionError(
   );
 }
 
+function useResultLocations(
+  snapshot: CatalogDirectorySnapshot,
+  library: FolderLibrary | undefined,
+  visible: boolean,
+  projectsAvailable: boolean,
+  projectId: string | undefined,
+  unassignedOnly: boolean | undefined,
+  range: ReturnType<typeof useWorkbenchFilters>['range'],
+) {
+  const showProjectLabels = projectsAvailable && !projectId && !unassignedOnly;
+  const showFolder = Boolean(projectId && range !== 'folder');
+  const duplicateLocations = useMemo(() => {
+    const locations = new Map<string, Set<string | undefined>>();
+    for (const work of snapshot.works) {
+      const entry = catalogWorkSummary(work);
+      const key = JSON.stringify([entry.projectId, entry.title]);
+      const folders = locations.get(key) ?? new Set<string | undefined>();
+      folders.add(entry.folderId);
+      locations.set(key, folders);
+    }
+    return new Set([...locations].filter(([, folders]) => folders.size > 1).map(([key]) => key));
+  }, [snapshot.works]);
+  const resultPaths = useMemo(() => {
+    if (!visible) {
+      return [];
+    }
+
+    const ids = new Set<string>();
+    for (const work of snapshot.works) {
+      const { folderId, projectId: owner, title } = catalogWorkSummary(work);
+      const hasSubfolder = folderId && folderId !== owner;
+      const ambiguousLocation =
+        showProjectLabels && duplicateLocations.has(JSON.stringify([owner, title]));
+
+      if (hasSubfolder && (showFolder || ambiguousLocation)) {
+        ids.add(folderId);
+      }
+    }
+    return [...ids];
+  }, [visible, snapshot.works, showFolder, showProjectLabels, duplicateLocations]);
+  useLibraryPaths(library, resultPaths);
+  return { showProjectLabels, showFolder, duplicateLocations };
+}
+
+function workspaceVisibility(
+  scope: WorkbenchScope,
+  library: FolderLibrary | undefined,
+  snapshot: CatalogDirectorySnapshot,
+  unassignedOnly: boolean | undefined,
+  filters: ReturnType<typeof useWorkbenchFilters>,
+) {
+  const inLibraryScope = scope === 'all' && !unassignedOnly;
+  const filterActive = Boolean(snapshot.query.trim() || filters.active);
+  const browseFolders = Boolean(library && (inLibraryScope || (unassignedOnly && !filterActive)));
+  const showCatalogResults = filters.matches(snapshot) && (!browseFolders || filterActive);
+  return { inLibraryScope, filterActive, browseFolders, showCatalogResults };
+}
+
+function creationDisplay(
+  scope: WorkbenchScope,
+  snapshot: CatalogDirectorySnapshot,
+  filterActive: boolean,
+) {
+  const emptyResults = snapshot.kind === 'ready' && !snapshot.error && snapshot.works.length === 0;
+  const emptyLibrary = scope === 'catalog' && emptyResults && !filterActive;
+  return {
+    featured: scope === 'recent' || emptyLibrary,
+    compact: scope === 'recent' && snapshot.works.length > 0,
+  };
+}
+
 export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   const {
     catalog,
@@ -300,6 +378,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   const duplicateTrigger = useRef<HTMLButtonElement | undefined>(undefined);
   const [creationTarget, setCreationTarget] = useState<NamedCreation>();
   const [rename, setRename] = useState<WorkTarget>();
+  const renameFocus = useRef<HTMLButtonElement>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<{
     folder: CatalogFolder;
     trigger: HTMLButtonElement;
@@ -352,6 +431,29 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     creation.blocked || archiveImport?.busy === true || controls.blocked || pageActions.busy;
   const createBlocked = catalogBusy || moves.busy;
   const createHereBlocked = !canCreateInFolder(selectedFolderId);
+  const { inLibraryScope, filterActive, browseFolders, showCatalogResults } = workspaceVisibility(
+    browser.scope,
+    library,
+    snapshot,
+    unassignedOnly,
+    filters,
+  );
+  const { showProjectLabels, showFolder, duplicateLocations } = useResultLocations(
+    snapshot,
+    library,
+    showCatalogResults,
+    Boolean(catalog.projects),
+    projectId,
+    unassignedOnly,
+    filters.range,
+  );
+  useLayoutEffect(() => {
+    if (!rename && !createBlocked && renameFocus.current) {
+      const trigger = renameFocus.current;
+      renameFocus.current = undefined;
+      restoreActionFocus(trigger);
+    }
+  }, [rename, createBlocked]);
   const creators = {
     board: handleCreateInFolder,
     htmlPage: createHtmlPage && onOpenHtmlPage ? handleCreateHtmlPage : undefined,
@@ -446,7 +548,11 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   }
 
   function handleManaged() {
-    filterButton.current?.focus();
+    if (rename) {
+      renameFocus.current = rename.trigger;
+    } else {
+      filterButton.current?.focus();
+    }
     refreshResults();
     setRename(undefined);
   }
@@ -648,8 +754,6 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     );
   }
 
-  const inLibraryScope = browser.scope === 'all' && !unassignedOnly;
-
   function folderTree(active: boolean): FolderTreeProps | undefined {
     return (
       library && {
@@ -749,14 +853,12 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     }
 
     const complete = snapshot.kind === 'ready' && !snapshot.nextCursor && !snapshot.error;
+    const projectWideScope = catalog.projects && (!filters.range || filters.range === 'project');
+    const projectScopeName = projectWideScope ? filters.scopeName : undefined;
     return (
       <WorkbenchFilterConditions
         count={complete && filters.matches(snapshot) ? snapshot.works.length : undefined}
-        scopeName={
-          catalog.projects && (!filters.range || filters.range === 'project')
-            ? filters.scopeName
-            : undefined
-        }
+        scopeName={browser.scope === 'pinned' ? '已固定' : projectScopeName}
         projectWide={
           filters.range === 'subtree' ||
           Boolean(projectId && (!filters.range || filters.range === 'project'))
@@ -796,12 +898,11 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
   }
 
   function renderWorkspace() {
-    const filterActive = Boolean(snapshot.query.trim() || filters.active);
     const tree = folderTree(inLibraryScope);
     const folder = tree?.active ? tree : undefined;
     const inSpace = Boolean(folder && projectId);
     const showAll = () => handleScopeChange('catalog');
-    const browse = folder || (unassignedOnly && !filterActive ? tree : undefined);
+    const browse = browseFolders ? tree : undefined;
 
     return (
       <WorkbenchToolbar
@@ -824,6 +925,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
           ) : null
         }
         inFolder={Boolean(folder && selectedFolderId && preferences.layout === 'grid')}
+        creationDisplay={creationDisplay(browser.scope, snapshot, filterActive)}
         query={snapshot.query}
         searchExpansion={props.searchExpansion}
         scope={browser.scope}
@@ -881,28 +983,30 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
     );
   }
 
-  function resultFolder(folderId: string | undefined) {
-    if (!folderId || folderId === projectId) {
+  function resultFolder(folderId: string | undefined, owner: string | undefined) {
+    if (!folderId || folderId === owner) {
       return folderId ? '项目根目录' : '—';
     }
 
-    const folders = library?.knownPath(folderId);
+    const contents = library?.getPage(folderId);
+    if (contents?.error) {
+      return '目录暂不可读取';
+    }
+
     return (
-      folders
-        ?.filter((entry) => entry.folderId !== projectId)
+      contents?.page?.path
+        ?.filter((entry) => entry.folderId !== owner)
         .map((entry) => entry.name)
-        .join(' / ') || '子目录'
+        .join(' / ') || '正在读取目录'
     );
   }
 
   function renderCatalogResults() {
-    if (!filters.matches(snapshot)) {
+    if (!showCatalogResults) {
       return null;
     }
 
     const { kind, works, error, nextCursor, loadingMore } = snapshot;
-    const showProjectLabels = catalog.projects && !projectId && !unassignedOnly;
-    const showFolder = projectId && filters.range !== 'folder';
     const waiting = kind === 'loading' && works.length === 0;
     const empty = kind === 'ready' && works.length === 0 && !error;
     const retry = nextCursor ? directory.loadMore : directory.reload;
@@ -911,15 +1015,21 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
       : undefined;
 
     function projectLabel(work: CatalogWork) {
+      const { folderId, projectName, projectId: workProjectId, title } = catalogWorkSummary(work);
       if (showFolder) {
-        return resultFolder(catalogWorkSummary(work).folderId);
+        return resultFolder(folderId, workProjectId);
       }
       if (!names) {
         return;
       }
 
-      const { projectName, projectId: workProjectId } = catalogWorkSummary(work);
-      return projectName ? projectDisplayName(projectName, workProjectId, names) : '未归入项目';
+      const label = projectName
+        ? projectDisplayName(projectName, workProjectId, names)
+        : '未归入项目';
+
+      return duplicateLocations.has(JSON.stringify([workProjectId, title]))
+        ? label + ' / ' + resultFolder(folderId, workProjectId)
+        : label;
     }
 
     return (
@@ -948,7 +1058,7 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
             {preferences.layout === 'list' && (
               <WorkListHeader
                 showProject={Boolean(showProjectLabels || showFolder)}
-                projectHeading={projectId ? '所在目录' : '所属项目'}
+                projectHeading={projectId ? '所在目录' : '所属位置'}
               />
             )}
             {works.map((work) => renderWork(work, library ? {} : undefined, projectLabel(work)))}
@@ -1084,12 +1194,13 @@ export function WorkbenchSurface(props: WorkbenchSurfaceProps) {
           status={renderActionError(pageActions)}
           dismissStatus={pageActions.dismiss}
           onClose={closeRename}
-          onSave={(title) => pageActions.manage(work, { kind: 'title', title }, closeRename)}
-          restoreFocus={() => {
-            if (target.trigger.isConnected) {
-              target.trigger.focus();
-            }
-          }}
+          onSave={(title) =>
+            pageActions.manage(work, { kind: 'title', title }, () => {
+              renameFocus.current = target.trigger;
+              closeRename();
+            })
+          }
+          restoreFocus={() => restoreActionFocus(target.trigger)}
         />
       );
     }

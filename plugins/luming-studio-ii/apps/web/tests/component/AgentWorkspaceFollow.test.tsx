@@ -150,7 +150,7 @@ test('opens the participant menu with only an Agent present and fits the working
   expect(button(trigger).querySelector('.room-agent-avatar')).not.toBeNull();
 
   click(trigger);
-  expect(fixture.host.textContent).toContain('修改中 · 整理架构图');
+  expect(fixture.host.textContent).toContain('修改阶段 · 整理架构图');
   expect(fixture.host.querySelector('[data-agent-task-release]')).toBeNull();
 
   click(followLabel);
@@ -437,13 +437,13 @@ test('updates stalled and terminal states without following or offering release 
 
   const writing = { ...workspace, phase: 'writing' as const, areas: [{ ...left, active: true }] };
   room.update([writing]);
-  expect(overlay()?.textContent).toContain('修改中');
+  expect(overlay()?.textContent).toContain('修改阶段');
   expect(outline()?.hasAttribute('data-active-area')).toBe(true);
   expect(mark()?.getAttribute('data-agent-motion')).toBe('running');
 
   room.advance(120_000);
   expect(overlay()?.getAttribute('data-agent-state')).toBe('stale');
-  expect(overlay()?.textContent).toContain('暂未收到新进度 · 修改中');
+  expect(overlay()?.textContent).toContain('暂未收到新进度 · 修改阶段');
   expect(outline()?.hasAttribute('data-active-area')).toBe(false);
   expect(mark()?.getAttribute('data-agent-motion')).toBe('paused');
   expect(button(trigger).querySelector('.room-agent-avatar')).not.toBeNull();

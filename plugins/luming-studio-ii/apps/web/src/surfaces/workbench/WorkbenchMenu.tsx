@@ -112,6 +112,16 @@ function menuButtons(menu: HTMLDivElement) {
   return [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 }
 
+function revealMenuItem(menu: HTMLDivElement, target: HTMLElement) {
+  const bounds = menu.getBoundingClientRect();
+  const item = target.getBoundingClientRect();
+  if (item.bottom > bounds.bottom) {
+    menu.scrollTop += item.bottom - bounds.bottom + menuInset;
+  } else if (item.top < bounds.top) {
+    menu.scrollTop += item.top - bounds.top - menuInset;
+  }
+}
+
 function focusMenu(menu: HTMLDivElement, policy: WorkbenchMenuProps['initialFocus']) {
   const buttons = menuButtons(menu);
   const selected = menu.querySelector<HTMLButtonElement>(
@@ -119,7 +129,9 @@ function focusMenu(menu: HTMLDivElement, policy: WorkbenchMenuProps['initialFocu
   );
   const target = policy === 'last' ? buttons.at(-1) : buttons[0];
 
-  ((policy === 'selected' ? selected : undefined) ?? target ?? menu).focus();
+  const item = (policy === 'selected' ? selected : undefined) ?? target ?? menu;
+  item.focus({ preventScroll: true });
+  revealMenuItem(menu, item);
 }
 
 function positionMenu(
@@ -134,18 +146,28 @@ function positionMenu(
   const right = Math.min(view.innerWidth, bounds.width ? bounds.right : view.innerWidth);
   const top = Math.max(0, bounds.height ? bounds.top : 0);
   const bottom = Math.min(view.innerHeight, bounds.height ? bounds.bottom : view.innerHeight);
+  const outsideVertical = anchor.bottom < top || anchor.top > bottom;
+  const outsideHorizontal = anchor.right < left || anchor.left > right;
+  if (outsideVertical || outsideHorizontal) {
+    return false;
+  }
+
   const maxWidth = Math.max(0, right - left - 2 * menuInset);
 
   menu.style.maxWidth = maxWidth + 'px';
   menu.style.maxHeight = '';
   const width = Math.min(menu.offsetWidth, maxWidth);
   const height = menu.scrollHeight || menu.offsetHeight;
-  const below = Math.max(0, bottom - menuInset - anchor.bottom - menuGap);
-  const above = Math.max(0, anchor.top - menuGap - top - menuInset);
+  const below = Math.max(0, bottom - menuInset - Math.max(anchor.bottom, top) - menuGap);
+  const above = Math.max(0, Math.min(anchor.top, bottom) - menuGap - top - menuInset);
+  if (Math.max(above, below) < 40) {
+    return false;
+  }
+
   const fitsBelow = height <= below || below >= above;
   const placement = fitsBelow
     ? anchor.bottom + menuGap
-    : anchor.top - menuGap - Math.min(height, above);
+    : Math.min(anchor.top, bottom) - menuGap - Math.min(height, above);
 
   const start = align === 'start' ? anchor.left : anchor.right - width;
   const menuLeft = Math.max(left + menuInset, Math.min(start, right - menuInset - width));
@@ -155,6 +177,7 @@ function positionMenu(
   menu.style.top = placement + 'px';
   menu.style.maxHeight = (fitsBelow ? below : above) + 'px';
   menu.style.visibility = 'visible';
+  return true;
 }
 
 function isOutsideList(anchor: HTMLButtonElement, rect: DOMRect) {
@@ -211,12 +234,18 @@ export function WorkbenchMenu({
       }
 
       const rect = anchor.getBoundingClientRect();
-      if (isOutsideList(anchor, rect)) {
+      if (isOutsideList(anchor, rect) || !positionMenu(menu, rect, host, view, align)) {
         requestClose();
+        if (menu.contains(doc.activeElement)) {
+          anchor.focus({ preventScroll: true });
+        }
         return;
       }
 
-      positionMenu(menu, rect, host, view, align);
+      const active = doc.activeElement;
+      if (active instanceof HTMLElement && menu.contains(active)) {
+        revealMenuItem(menu, active);
+      }
     };
 
     const dismissOutside = (event: Event) => {
@@ -244,7 +273,11 @@ export function WorkbenchMenu({
       }
     };
 
-    positionMenu(menu, anchor.getBoundingClientRect(), host, view, align);
+    if (!positionMenu(menu, anchor.getBoundingClientRect(), host, view, align)) {
+      requestClose();
+      anchor.focus({ preventScroll: true });
+      return;
+    }
     if (initialFocus === 'trigger') {
       anchor.addEventListener('keydown', handleTriggerKeys);
     } else {
@@ -273,10 +306,23 @@ export function WorkbenchMenu({
       return;
     }
     if (event.key === 'Tab') {
-      if (initialFocus === 'trigger') {
-        anchor.focus();
-      }
+      anchor.focus();
       onClose();
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement) {
+      const item = event.target.getBoundingClientRect();
+      const menu = event.currentTarget;
+      const bounds = menu.getBoundingClientRect();
+      const view = anchor.ownerDocument.defaultView;
+      if (
+        item.height > 0 &&
+        (item.top < Math.max(0, bounds.top) ||
+          item.bottom > Math.min(view?.innerHeight ?? bounds.bottom, bounds.bottom))
+      ) {
+        event.preventDefault();
+        revealMenuItem(menu, event.target);
+      }
       return;
     }
     if (!menuKeys.has(event.key)) {
@@ -290,7 +336,11 @@ export function WorkbenchMenu({
 
     const active = items.findIndex((item) => item === anchor.ownerDocument.activeElement);
     event.preventDefault();
-    items[nextMenuItem(event.key, active, items.length)]?.focus();
+    const item = items[nextMenuItem(event.key, active, items.length)];
+    item?.focus({ preventScroll: true });
+    if (item) {
+      revealMenuItem(event.currentTarget, item);
+    }
   }
 
   return createPortal(

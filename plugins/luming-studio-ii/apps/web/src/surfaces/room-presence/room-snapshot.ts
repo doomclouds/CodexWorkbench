@@ -28,7 +28,7 @@ function sameMember(current: BoardRoomParticipant, next: BoardRoomParticipant) {
 }
 
 function sameChromeMember(current: BoardRoomParticipant, next: BoardRoomParticipant) {
-  const sameProfile = sameMember(current, next) && current.role === next.role;
+  const sameProfile = sameEditorMember(current, next) && current.role === next.role;
   return (
     sameProfile &&
     current.following === next.following &&

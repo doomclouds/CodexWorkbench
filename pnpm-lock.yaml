@@ -8,9 +8,9 @@ overrides:
   '@fortune-sheet/core@1.0.4>uuid': 11.1.1
 
 patchedDependencies:
-  '@fortune-sheet/core@1.0.4': c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21
+  '@fortune-sheet/core@1.0.4': dc2af3da82645edad044255338b35d514ad870fd4522181a2175c8b0b13ba5be
   '@fortune-sheet/formula-parser@0.2.13': b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3
-  '@fortune-sheet/react@1.0.4': 7f212ab95a3574bb137cf1fecddbe8b944adffa6e50a28216591da30e7301d34
+  '@fortune-sheet/react@1.0.4': 1affe63ff6f6056235db65e438f59c1cf95bf5b3cbca83d4f7e8787ebdeb3bad
   prosemirror-history@1.5.1: 7e4533684e0be5c83bf2195dd2a69564dd6c8547717d69d068dbbd1929320ffb
 
 importers:
@@ -170,10 +170,10 @@ importers:
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@fortune-sheet/core':
         specifier: 1.0.4
-        version: 1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)
+        version: 1.0.4(patch_hash=dc2af3da82645edad044255338b35d514ad870fd4522181a2175c8b0b13ba5be)
       '@fortune-sheet/react':
         specifier: 1.0.4
-        version: 1.0.4(patch_hash=7f212ab95a3574bb137cf1fecddbe8b944adffa6e50a28216591da30e7301d34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.0.4(patch_hash=1affe63ff6f6056235db65e438f59c1cf95bf5b3cbca83d4f7e8787ebdeb3bad)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
         specifier: 1.7.5
         version: 1.7.5(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -4021,7 +4021,7 @@ snapshots:
       bessel: 1.0.2
       jstat: 1.9.6
 
-  '@fortune-sheet/core@1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)':
+  '@fortune-sheet/core@1.0.4(patch_hash=dc2af3da82645edad044255338b35d514ad870fd4522181a2175c8b0b13ba5be)':
     dependencies:
       '@fortune-sheet/formula-parser': 0.2.13(patch_hash=b3e4602e016944b705bdb4fd2e4785f933299b408dc272bba7b09c537d49d2f3)
       dayjs: 1.11.23
@@ -4035,9 +4035,9 @@ snapshots:
       '@formulajs/formulajs': 2.9.3
       tiny-emitter: 2.1.0
 
-  '@fortune-sheet/react@1.0.4(patch_hash=7f212ab95a3574bb137cf1fecddbe8b944adffa6e50a28216591da30e7301d34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@fortune-sheet/react@1.0.4(patch_hash=1affe63ff6f6056235db65e438f59c1cf95bf5b3cbca83d4f7e8787ebdeb3bad)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@fortune-sheet/core': 1.0.4(patch_hash=c1a104d73f2b4e13f54769670626f624e9da648a8b39b0a1ed6ce0147b8bff21)
+      '@fortune-sheet/core': 1.0.4(patch_hash=dc2af3da82645edad044255338b35d514ad870fd4522181a2175c8b0b13ba5be)
       '@types/regenerator-runtime': 0.13.8
       immer: 9.0.21
       lodash: 4.18.1

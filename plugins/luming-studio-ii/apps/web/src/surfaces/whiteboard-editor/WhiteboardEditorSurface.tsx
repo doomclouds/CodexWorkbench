@@ -13,12 +13,12 @@ import {
 import { studioObjectExtensions, SvgPreviewDisplay } from '../../ui/domain/objects/index.js';
 import {
   DocumentCanvasAssets,
-  DocumentCanvasDraftPublisher,
+  DocumentCanvasPeerNotice,
   DocumentCanvasReadingPaper,
   documentExtension,
 } from '../../ui/domain/objects/document/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
-import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
+import { textExtension } from '../../ui/domain/objects/text/index.js';
 import { BoardSelectionViewing, WorkspaceHeader } from './BoardChrome.js';
 import { useSourceLabel } from './use-source-label.js';
 import { BoardDraftRecovery } from './BoardDraftRecovery.js';
@@ -53,7 +53,7 @@ import {
   readInitialWorkspaceView,
   useWorkspaceViewport,
 } from './WorkspaceViewport.js';
-import { useTextSaveIssues, WorkspaceNotices } from './WorkspaceNotices.js';
+import { useContentSaveIssues, WorkspaceNotices } from './WorkspaceNotices.js';
 import { useBoardTitle, type RenameBoard } from './use-board-title.js';
 import { useBoardContentTracking } from './use-board-content-tracking.js';
 import { WorkspaceCanvas, WorkspacePanels, WorkspaceToolbar } from './WorkspaceChrome.js';
@@ -185,7 +185,8 @@ function BoardWorkspace({
       return next;
     });
   }, []);
-  const { textSaveIssues, publishTextSaveIssue } = useTextSaveIssues();
+  const { contentSaveIssues, publishContentSaveIssue, acknowledgeTextSave } =
+    useContentSaveIssues();
   const [tool, setTool] = useState<CanvasTool>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [singleKeys, setSingleKeys] = useState(true);
@@ -281,6 +282,7 @@ function BoardWorkspace({
 
   const { previewing } = panels;
   const expandedObjectId = scope?.expandedObjectId;
+  const focusedDocumentId = documentReading ? expandedObjectId : undefined;
   const editingObjectIds = useMemo(() => {
     if (!mayEdit || previewing || editingObjects.size === 0) {
       return undefined;
@@ -311,6 +313,7 @@ function BoardWorkspace({
     editingSelection,
     editService,
     localDrafts: features.localDrafts,
+    onTextDraftConfirmed: acknowledgeTextSave,
     tool,
     online,
     mayEdit,
@@ -432,6 +435,7 @@ function BoardWorkspace({
     onSelectionAction: geometry.handleSelectionAction,
     onObjects: geometry.handlePaste,
     onText: insertClipboardText,
+    onSvg: (source) => creation.handlePastedSource(source),
     canvasArea,
   });
 
@@ -550,6 +554,11 @@ function BoardWorkspace({
           <GeometrySelectionActions
             selection={selectedObjects}
             locks={selectionLocks}
+            viewport={viewportFeed.read}
+            viewportSize={viewportSize}
+            onHiddenDelete={() =>
+              setSourceIssue('所选对象均在屏幕外，请在缩放菜单中选择「适应选区」定位后再删除。')
+            }
             canEdit={canEdit}
             onAction={geometry.handleSelectionAction}
             moreOpen={menuAnchor !== null}
@@ -618,6 +627,8 @@ function BoardWorkspace({
             onEditIntent: handleCanvasEdit,
             canWriteObject: content.canWriteObject,
             onObjectIntent: handleObjectIntent,
+            onObjectDraftChange: content.stageContentDraft,
+            onObjectSaveIssue: publishContentSaveIssue,
             downloadFile: features.downloadObjectFile,
             annotationActive,
             onAnnotateContent: annotation.onAnnotateContent,
@@ -629,8 +640,9 @@ function BoardWorkspace({
             onViewportPreview: publishPreview,
             onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
             onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
+            renderPointerOverlay: room?.renderPointerOverlay,
             onGesturePreviewChange: room?.onGesturePreviewChange,
-            onObjectEditingChange: room ? handleObjectEditing : undefined,
+            onObjectEditingChange: handleObjectEditing,
             remoteGesturePreviews: room?.remoteGesturePreviews,
             onVisibleObjectsChange: svgPreviews.observeViewport
               ? undefined
@@ -659,6 +671,15 @@ function BoardWorkspace({
       restoreFocus: () => exportAnchor?.focus({ preventScroll: true }),
     });
   }
+
+  const hasSaveIssue = [
+    contentSaveIssues.size,
+    boardTitle.failure,
+    state.sceneError,
+    state.payloadError,
+    projected.unsafePayloadVersion,
+    content.hasReceiptIssue,
+  ].some(Boolean);
 
   function renderWorkspace(room?: BoardPresenceSlot) {
     if (room?.accessLost) {
@@ -690,6 +711,9 @@ function BoardWorkspace({
           editing={editing}
           features={features}
           writeAccess={writeAccess}
+          hasSaveIssue={hasSaveIssue}
+          titlePending={boardTitle.saving}
+          titleDirty={boardTitle.dirty}
           trashed={board.trashed}
           room={room}
           onBack={onBack}
@@ -701,20 +725,14 @@ function BoardWorkspace({
             retryPayloads={session.retryPayloads}
             unsafePayloadVersion={projected.unsafePayloadVersion}
             renameFailure={boardTitle.failure}
-            textSaveIssues={textSaveIssues}
+            contentSaveIssues={contentSaveIssues}
+            focusedDocumentId={focusedDocumentId}
             sourceIssue={sourceIssue}
             dismissSourceIssue={() => setSourceIssue(undefined)}
             clipboardIssue={clipboard.issue}
             dismissClipboardIssue={clipboard.dismiss}
             editing={editing}
           />
-        </WorkspaceHeader>
-        {room?.notice}
-        <div
-          className="whiteboard-editor__canvas"
-          data-document-reading={documentReading || undefined}
-          ref={camera.setCanvasArea}
-        >
           <BoardDraftRecovery
             draftAccess={content.draftAccess}
             readCurrent={(objectId, signal) =>
@@ -723,6 +741,13 @@ function BoardWorkspace({
             copyText={features.clipboard?.writeText}
             downloadFile={features.downloadObjectFile}
           />
+        </WorkspaceHeader>
+        {room?.notice}
+        <div
+          className="whiteboard-editor__canvas"
+          data-document-reading={documentReading || undefined}
+          ref={camera.setCanvasArea}
+        >
           <div
             className="whiteboard-editor__live-canvas"
             data-history-preview={panels.historyPreview || undefined}
@@ -743,13 +768,11 @@ function BoardWorkspace({
               viewport={viewport}
               {...camera.viewing}
             >
-              <TextSaveNoticePublisher.Provider value={publishTextSaveIssue}>
-                <DocumentCanvasDraftPublisher.Provider value={content.stageDocumentDraft}>
-                  <DocumentCanvasReadingPaper.Provider value={setReadingPaper}>
-                    {renderCanvas(room)}
-                  </DocumentCanvasReadingPaper.Provider>
-                </DocumentCanvasDraftPublisher.Provider>
-              </TextSaveNoticePublisher.Provider>
+              <DocumentCanvasReadingPaper.Provider value={setReadingPaper}>
+                <DocumentCanvasPeerNotice.Provider value={room?.focusedDocumentEditors}>
+                  {renderCanvas(room)}
+                </DocumentCanvasPeerNotice.Provider>
+              </DocumentCanvasReadingPaper.Provider>
             </Viewing>
             {annotationRange.marquee && (
               <div
@@ -847,6 +870,7 @@ function BoardWorkspace({
             suggestions={{
               updateKey: room?.suggestionsUpdateKey,
               boardId: board.boardId,
+              boardRevision: board.revision,
               previewHost: canvasArea,
               anchor: panels.suggestionAnchor,
               onClose: panels.closeSuggestions,
@@ -883,6 +907,7 @@ function BoardWorkspace({
         )}
         <BoardSvgCreation
           creation={creation}
+          onPasteText={clipboard.insertText}
           geometry={geometry}
           viewport={viewport}
           canInsert={canInsert}
@@ -900,6 +925,7 @@ function BoardWorkspace({
         onParticipantsOpenChange: panels.changeParticipantsOpen,
         viewport: viewportSize && { ...viewport, ...viewportSize },
         editingObjectIds,
+        focusedDocumentId,
         objectGeometry,
         paused: viewOnly,
         detachSequence: camera.detachSequence,
@@ -909,6 +935,7 @@ function BoardWorkspace({
             ?.querySelector<HTMLElement>('[data-canvas-root]')
             ?.focus({ preventScroll: true }),
         onContentChanged: session.acceptRoomContent,
+        onTitleChanged: session.acceptRemoteTitle,
         onAccessLost: handleRoomAccessLost,
         render: renderWorkspace,
       })
@@ -973,7 +1000,12 @@ export function WhiteboardEditorSurface({ boardId, ...board }: WhiteboardEditorS
             kind="error"
             title="无法打开白板"
             detail={state.message}
-            action={<Button label="重新加载" onActivate={session.reload} />}
+            action={
+              <>
+                <Button label="重新加载" onActivate={session.reload} />
+                {board.onBack && <Button label="返回 Luming Studio II" onActivate={board.onBack} />}
+              </>
+            }
           />
         </div>
       )}

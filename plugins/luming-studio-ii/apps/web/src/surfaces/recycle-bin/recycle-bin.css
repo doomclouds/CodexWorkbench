@@ -565,6 +565,23 @@
   overflow-wrap: anywhere;
 }
 
+.studio-recycle-purge-list {
+  margin: var(--studio-ui-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: min(240px, 36dvh);
+  overflow: auto;
+}
+
+.studio-recycle-purge-list strong {
+  color: var(--studio-ui-text);
+}
+
+.studio-recycle-purge-list li + li {
+  padding-block-start: var(--studio-ui-space-2);
+  border-block-start: 1px solid var(--studio-ui-border);
+}
+
 .studio-recycle-purge-actions {
   display: flex;
   flex-wrap: wrap;

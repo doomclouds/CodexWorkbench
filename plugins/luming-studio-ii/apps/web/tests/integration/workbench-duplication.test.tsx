@@ -124,6 +124,7 @@ function copyFixture(
       getReceipt: async () => undefined,
     },
     archiveImport: {
+      getReceipt: async () => undefined,
       async importArchive({ commandId }) {
         imports += 1;
         return { commandId, boardId: 'imported', title: '导入白板' };

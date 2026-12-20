@@ -249,7 +249,7 @@ function displaysCaption(details, frame, id, expected) {
 function settledDetails(details, frame, percent, sectionFont) {
   const sectionDetails = item(details, section.id);
   const videoDetails = item(details, video.id)?.video;
-  const expectedShape = percent <= 25 ? null : shape.label;
+  const expectedShape = percent === 5 ? null : shape.label;
   const expectedPeer = percent === 5 ? null : peer.label;
   const sectionCaption = sectionDetails?.section;
   const sectionFits = sectionCaption && sectionCaption.box.width <= sectionDetails.object.width + 1;
@@ -334,6 +334,54 @@ test("[EDIT-ZOOM-01] 5% 到 200% 的标签可读性和富内容呈现随视口�
     }
   }
   await observe(testInfo, "zoom-visibility-matrix", measurements);
+  expect(await studio.readBoard(board)).toEqual(saved);
+});
+
+test("[EDIT-ZOOM-06] 小比例下的流程图保留可读标签和极小节点提示，放大后恢复原字号", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const objects = ["登记缺货", "通知采购", "到货后提醒客户"].map((label, index) => ({
+    ...shape,
+    id: `flow-${index}`,
+    label,
+    x: index * 330,
+    width: 288,
+    height: 144,
+    fontSize: 30,
+    fill: "#EFEFEF",
+    stroke: "transparent",
+  }));
+  const board = await studio.seedBasicBoard({ title: "流程图概览", objects });
+  const saved = await studio.readBoard(board);
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await openBoard(page, board);
+  const measurements = [];
+  for (const percent of [25, 10, 5, 50, 100]) {
+    await setPercent(page, studio, percent);
+    const frame = await readCanvas(page, studio);
+    const details = await readZoomDetails(page);
+    checkProjectedSize(details, frame, saved);
+    for (const object of objects) {
+      const rendered = item(details, object.id);
+      expect(viewportContains(frame.bounds, rendered.object)).toBe(true);
+      if (percent === 5) {
+        expect(rendered.label).toBeNull();
+        expect(rendered.hoverTitle).toBe(object.label);
+        continue;
+      }
+      expect(rendered.label?.text).toBe(object.label);
+      if (percent === 10) {
+        expect(rendered.label.screenFont).toBeGreaterThanOrEqual(8);
+      } else {
+        expect(rendered.label.screenFont).toBeCloseTo(Math.max(10, 30 * frame.zoom), 1);
+      }
+    }
+    measurements.push({ percent, details });
+    await screenshot(page, testInfo, `flow-${percent}`);
+  }
+  await observe(testInfo, "flow-labels", measurements);
   expect(await studio.readBoard(board)).toEqual(saved);
 });
 

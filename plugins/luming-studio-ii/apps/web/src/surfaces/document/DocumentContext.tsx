@@ -150,6 +150,7 @@ export function useDocumentContext(
   blocks: readonly DocumentBlock[],
   dirty: boolean,
   onAttach: ((draft: DocumentContextDraft) => Promise<void>) | undefined,
+  beforeSelectionChange: (selecting: boolean) => void,
 ) {
   const [toolbar, setToolbar] = useState<HTMLButtonElement>();
   const [draft, setDraft] = useState<
@@ -171,6 +172,9 @@ export function useDocumentContext(
   }
 
   function handleClose(discard = false) {
+    if (selecting) {
+      beforeSelectionChange(true);
+    }
     const selection = target?.anchor.ownerDocument.getSelection();
     const paper = target?.anchor.closest('.document-paper');
     if (selection?.anchorNode && paper?.contains(selection.anchorNode)) {
@@ -256,6 +260,7 @@ export function useDocumentContext(
       if (resumable && draft.anchor.isConnected) {
         draft.anchor.scrollIntoView({ block: 'nearest' });
       } else {
+        beforeSelectionChange(false);
         clearDraft();
       }
       setToolbar(anchor);

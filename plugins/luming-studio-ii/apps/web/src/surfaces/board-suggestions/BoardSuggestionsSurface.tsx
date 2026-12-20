@@ -1,8 +1,22 @@
 import { Lightbulb, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
-import type { BoardSuggestion } from '../../data/suggestions/index.js';
-import { AnchoredPopover, Button, StatusText, type ButtonHandle } from '../../ui/base/index.js';
+import type { BoardSuggestion, SuggestionPreviewFrame } from '../../data/suggestions/index.js';
+import {
+  AnchoredPopover,
+  Button,
+  Dialog,
+  StatusText,
+  type ButtonHandle,
+} from '../../ui/base/index.js';
 import type { BoardSuggestionsSurfaceProps } from './contracts.js';
 import { SuggestionCard } from './SuggestionCard.js';
 import { useSuggestionDecision } from './use-suggestion-decision.js';
@@ -11,6 +25,23 @@ import { useSuggestionPreview } from './use-suggestion-preview.js';
 import './board-suggestions.css';
 
 type Decision = ReturnType<typeof useSuggestionDecision>;
+
+function useCompactPreview(element: HTMLElement | null) {
+  const view = element?.ownerDocument.defaultView;
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      view?.addEventListener('resize', notify);
+      return () => view?.removeEventListener('resize', notify);
+    },
+    [view],
+  );
+  const snapshot = () => Boolean(view && (view.innerWidth <= 740 || view.innerHeight <= 480));
+  return useSyncExternalStore(subscribe, snapshot, () => false);
+}
+
+function conflictKey(id: string, version: bigint) {
+  return id + ':' + version.toString();
+}
 
 function ReviewRecovery({ decision }: { readonly decision: Decision }) {
   const { busy, recovery, handleCheck, handleRetry, notice } = decision;
@@ -29,20 +60,183 @@ function ReviewRecovery({ decision }: { readonly decision: Decision }) {
   );
 }
 
-function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
-  const { anchor, boardId, service, onRequestClose, restoreFocus, renderPreview, inline } = props;
-  const closeButton = useRef<ButtonHandle>(null);
+interface PreviewChoice {
+  readonly suggestion: BoardSuggestion;
+  readonly optionId: string;
+}
+
+interface CompactPreviewProps {
+  readonly choice: PreviewChoice;
+  readonly boardRevision: bigint;
+  readonly list: ReturnType<typeof useSuggestionList>;
+  readonly preview: ReturnType<typeof useSuggestionPreview>;
+  readonly renderPreview: NonNullable<BoardSuggestionsSurfaceProps['renderPreview']>;
+  readonly busy: boolean;
+  readonly closePreview: () => void;
+  readonly onConfirm: () => void;
+}
+
+function PreviewText({ frame }: { readonly frame: SuggestionPreviewFrame }) {
+  const text = frame.changes.payloads.flatMap((result) => {
+    if (result.kind !== 'loaded' || result.payload.body.kind !== 'text') {
+      return [];
+    }
+
+    const content = result.payload.body.value.text;
+    return typeof content === 'string' ? [{ id: result.payload.id, content }] : [];
+  });
+
+  return text.length > 0 ? (
+    <div className="board-suggestion-dialog__text">
+      <span>方案文字</span>
+      {text.map(({ id, content }) => (
+        <p key={id}>{content || '（空白）'}</p>
+      ))}
+    </div>
+  ) : null;
+}
+
+function CompactPreviewDialog({
+  choice,
+  boardRevision,
+  list,
+  preview,
+  renderPreview,
+  busy,
+  closePreview,
+  onConfirm,
+}: CompactPreviewProps) {
+  const waiting = busy || preview.loading;
+  const selectedOption = choice.suggestion.options.find(
+    ({ optionId }) => optionId === choice.optionId,
+  );
+  const selectedFrame =
+    preview.frame?.proposalId === choice.suggestion.proposalId &&
+    preview.frame?.optionId === choice.optionId
+      ? preview.frame
+      : undefined;
+  const proposalCurrent = list.snapshot?.proposals.some(
+    (proposal) =>
+      proposal.proposalId === choice.suggestion.proposalId &&
+      proposal.proposalVersion === choice.suggestion.proposalVersion,
+  );
+
+  const revisionCurrent = selectedFrame?.changes.revision === boardRevision;
+  const choiceCurrent = proposalCurrent && revisionCurrent;
+  return (
+    selectedOption && (
+      <div className="board-suggestion-dialog">
+        <Dialog
+          open
+          title={selectedOption.label}
+          description="此预览仅自己可见。确认后将更新共享白板。"
+          closeLabel="关闭方案预览"
+          onRequestClose={closePreview}
+        >
+          {selectedFrame && !revisionCurrent && (
+            <StatusText message="白板已更新。请返回方案并重新预览。" tone="warning" />
+          )}
+          {selectedFrame && revisionCurrent && (
+            <>
+              <PreviewText frame={selectedFrame} />
+              <div className="board-suggestion-dialog__canvas" aria-label="只读方案预览">
+                {renderPreview(selectedFrame)}
+              </div>
+            </>
+          )}
+          {preview.loading && <StatusText message="正在读取方案预览…" announcement="polite" busy />}
+          {preview.failure && (
+            <StatusText message={preview.failure} tone="error" announcement="polite" />
+          )}
+          <div className="board-suggestion-card__actions">
+            <Button label="返回方案" onActivate={closePreview} />
+            <Button
+              label={
+                choice.suggestion.activeOptionIds.includes(choice.optionId)
+                  ? '确认撤回'
+                  : '确认应用到白板'
+              }
+              variant="primary"
+              disabled={!selectedFrame || !choiceCurrent || waiting}
+              onActivate={onConfirm}
+            />
+          </div>
+        </Dialog>
+      </div>
+    )
+  );
+}
+
+interface SuggestionConflictScope {
+  readonly revision: bigint;
+  readonly conflicts: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+function useSuggestionConflicts(boardRevision: bigint) {
+  const [scope, setScope] = useState<SuggestionConflictScope>();
+  function recordConflict(
+    proposalId: string,
+    version: bigint,
+    optionId: string,
+    revision: bigint | undefined,
+  ) {
+    const key = conflictKey(proposalId, version);
+    const conflictRevision = revision ?? boardRevision;
+    setScope((previous) => {
+      if (previous && previous.revision > conflictRevision) {
+        return previous;
+      }
+
+      const next = new Map(
+        previous?.revision === conflictRevision ? previous.conflicts : undefined,
+      );
+      next.set(key, new Set([...(next.get(key) ?? []), optionId]));
+      return { revision: conflictRevision, conflicts: next };
+    });
+  }
+  const conflicts = scope && scope.revision >= boardRevision ? scope.conflicts : undefined;
+  return { conflicts, recordConflict };
+}
+
+function readSuggestionAvailability({
+  inline,
+  anchor,
+  renderPreview,
+}: BoardSuggestionsSurfaceProps) {
   const open = inline ? inline.outlet !== null : anchor !== null;
   const showCards = inline?.showCards ?? true;
-  const active = open && showCards;
+  const hasPreviewHost = !inline || inline.previewHost !== null;
+  return {
+    open,
+    active: open && showCards,
+    previewEnabled: renderPreview !== undefined && hasPreviewHost,
+  };
+}
+
+function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
+  const { anchor, boardId, service, onRequestClose, renderPreview, inline } = props;
+  const { open, active, previewEnabled } = readSuggestionAvailability(props);
+  const compact = useCompactPreview(inline?.outlet ?? anchor);
+  const [choice, setChoice] = useState<PreviewChoice>();
+  if (!active && choice) {
+    setChoice(undefined);
+  }
+  const { conflicts, recordConflict } = useSuggestionConflicts(props.boardRevision);
+
   const list = useSuggestionList(boardId, active, service, props.updateKey);
   const refresh = () => list.requestRead();
-  const preview = useSuggestionPreview({ boardId, service, active, refresh });
-  const decision = useSuggestionDecision({ ...props, refresh });
+  const preview = useSuggestionPreview({
+    boardId,
+    service,
+    active,
+    refresh,
+    onConflict: recordConflict,
+  });
+  const decision = useSuggestionDecision({ ...props, refresh, onConflict: recordConflict });
   const busy = Boolean(decision.recovery) || list.loading || list.failure !== undefined;
-  const hasPreviewHost = !inline || inline.previewHost !== null;
-  const previewEnabled = renderPreview !== undefined && hasPreviewHost;
-  const previewVisible = active && preview.frame !== undefined && previewEnabled;
+  const dialogVisible = active && choice !== undefined && previewEnabled;
+  const previewVisible =
+    active && preview.frame !== undefined && previewEnabled && !compact && !dialogVisible;
   const hasCards = list.snapshot?.proposals.some((item) => !item.rejected) === true;
   const reportPreview = useEffectEvent((active: boolean) => props.onPreviewChange?.(active));
   const reportCards = useEffectEvent((visible: boolean) => inline?.onCardsVisibleChange(visible));
@@ -58,14 +252,28 @@ function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
     reportCards(active && hasCards);
   }, [active, hasCards]);
 
-  function handleClose() {
+  function closePreview() {
+    setChoice(undefined);
     preview.dismiss();
+  }
+
+  function handleClose() {
+    closePreview();
     onRequestClose();
   }
 
   function decide(suggestion: BoardSuggestion, optionId?: string) {
-    preview.dismiss();
+    closePreview();
     decision.handleDecide(suggestion, optionId);
+  }
+
+  function handleSelect(suggestion: BoardSuggestion, optionId?: string) {
+    if (compact && optionId && previewEnabled) {
+      setChoice({ suggestion, optionId });
+      preview.requestPreview(suggestion, optionId);
+    } else {
+      decide(suggestion, optionId);
+    }
   }
 
   function renderCard(suggestion: BoardSuggestion) {
@@ -74,23 +282,65 @@ function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
         key={suggestion.proposalId}
         suggestion={suggestion}
         busy={busy}
+        compact={compact}
+        conflicts={
+          conflicts?.get(conflictKey(suggestion.proposalId, suggestion.proposalVersion)) ??
+          new Set()
+        }
         onPreview={
           previewEnabled ? (optionId) => preview.requestPreview(suggestion, optionId) : undefined
         }
-        onEndPreview={preview.dismiss}
-        onChoose={(optionId) => decide(suggestion, optionId)}
+        onEndPreview={compact || dialogVisible ? () => undefined : preview.dismiss}
+        onChoose={(optionId) => handleSelect(suggestion, optionId)}
       />
     );
   }
 
-  const overlay = previewVisible && preview.frame && renderPreview && (
-    <section className="board-suggestion-preview" aria-label="只读方案预览">
-      <header className="board-suggestion-preview__header">
-        <span>只读方案预览</span>
-      </header>
-      <div className="board-suggestion-preview__canvas">{renderPreview(preview.frame)}</div>
-    </section>
-  );
+  const overlay = renderPreviewOverlay(previewVisible, preview.frame, renderPreview);
+
+  const compactDialog = renderCompactDialog(dialogVisible, choice, renderPreview);
+
+  function renderCompactDialog(
+    visible: boolean,
+    choice: PreviewChoice | undefined,
+    renderPreview: BoardSuggestionsSurfaceProps['renderPreview'],
+  ) {
+    return (
+      visible &&
+      choice &&
+      renderPreview && (
+        <CompactPreviewDialog
+          choice={choice}
+          boardRevision={props.boardRevision}
+          list={list}
+          preview={preview}
+          renderPreview={renderPreview}
+          busy={busy}
+          closePreview={closePreview}
+          onConfirm={() => decide(choice.suggestion, choice.optionId)}
+        />
+      )
+    );
+  }
+
+  function renderPreviewOverlay(
+    visible: boolean,
+    frame: ReturnType<typeof useSuggestionPreview>['frame'],
+    renderPreview: BoardSuggestionsSurfaceProps['renderPreview'],
+  ) {
+    return (
+      visible &&
+      frame &&
+      renderPreview && (
+        <section className="board-suggestion-preview" aria-label="只读方案预览">
+          <header className="board-suggestion-preview__header">
+            <span>只读方案预览</span>
+          </header>
+          <div className="board-suggestion-preview__canvas">{renderPreview(frame)}</div>
+        </section>
+      )
+    );
+  }
 
   function renderReadStatus() {
     const { loading, failure, snapshot, requestRead } = list;
@@ -142,6 +392,38 @@ function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
     </>
   );
 
+  return (
+    <SuggestionPresentation
+      {...props}
+      open={open}
+      overlay={overlay}
+      compactDialog={compactDialog}
+      handleClose={handleClose}
+    >
+      {children}
+    </SuggestionPresentation>
+  );
+}
+
+interface PresentationProps extends BoardSuggestionsSurfaceProps {
+  readonly open: boolean;
+  readonly children: ReactNode;
+  readonly overlay: ReactNode;
+  readonly compactDialog: ReactNode;
+  readonly handleClose: () => void;
+}
+
+function SuggestionPresentation({
+  inline,
+  anchor,
+  open,
+  children,
+  overlay,
+  compactDialog,
+  restoreFocus,
+  handleClose,
+}: PresentationProps) {
+  const closeButton = useRef<ButtonHandle>(null);
   if (inline) {
     return (
       <>
@@ -153,6 +435,7 @@ function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
             inline.outlet,
           )}
         {inline.previewHost && overlay && createPortal(overlay, inline.previewHost)}
+        {compactDialog}
       </>
     );
   }
@@ -187,6 +470,7 @@ function SuggestionReviewSurface(props: BoardSuggestionsSurfaceProps) {
         </section>
       </AnchoredPopover>
       {overlay}
+      {compactDialog}
     </>
   );
 }

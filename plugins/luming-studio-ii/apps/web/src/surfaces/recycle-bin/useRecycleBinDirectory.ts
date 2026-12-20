@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { catalogWorkKey, type CatalogWorkItem } from '../../data/catalog/index.js';
 import {
+  describeRecycleError,
   readRecycleWorks,
   recycleFormats,
   toRecycleTarget,
@@ -73,7 +74,7 @@ export function useRecycleBinDirectory(services: RecycleServices, initialQuery =
           setSnapshot((previous) => ({
             ...previous,
             status: 'failed',
-            error: cause instanceof Error ? cause.message : '无法读取回收站。',
+            error: describeRecycleError(cause),
           }));
         });
     }

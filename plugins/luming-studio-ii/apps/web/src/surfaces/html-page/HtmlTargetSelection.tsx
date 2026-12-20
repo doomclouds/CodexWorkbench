@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { WorkNoteHint } from '../../ui/base/index.js';
 import type {
   LocatedHtmlTarget,
@@ -9,11 +9,112 @@ import type {
 type LocatedSelection = Awaited<ReturnType<typeof locateHtmlTargets>>;
 
 const pickHint = '点击或拖动选择网页内容，按 Esc 退出。';
+export const unavailableSelection = '原选区已无法确定，请重新选择。修改要求已保留。';
 
-export type LocateTargets = (area: Area) => Promise<LocatedSelection>;
+export type LocateTargets = (
+  area: Area | 'selected-element',
+  remember?: boolean,
+) => Promise<LocatedSelection>;
 export interface Selection extends LocatedSelection {
   area: Area;
   release: Pick<Area, 'x' | 'y'>;
+  kind: 'element' | 'area';
+  layout: string;
+  opening: number;
+  unavailable?: string | undefined;
+}
+
+const trackInterval = 400;
+
+function sameLocation(previous: Selection, located: LocatedSelection) {
+  const sameViewport =
+    previous.viewportWidth === located.viewportWidth &&
+    previous.viewportHeight === located.viewportHeight;
+  const sameScroll =
+    previous.scroll.x === located.scroll.x && previous.scroll.y === located.scroll.y;
+
+  return (
+    sameViewport &&
+    sameScroll &&
+    JSON.stringify(previous.targets) === JSON.stringify(located.targets)
+  );
+}
+
+function sameElementIdentity(original: LocatedHtmlTarget, target: LocatedHtmlTarget) {
+  if (original.tag !== target.tag || original.nodeId !== target.nodeId) {
+    return false;
+  }
+
+  const stableSelector = (selector: string) =>
+    selector.length > 0 && !selector.includes(':nth-child(');
+
+  if (stableSelector(original.selector) || stableSelector(target.selector)) {
+    return original.selector === target.selector;
+  }
+
+  return original.excerpt === target.excerpt;
+}
+
+function reconcileSelection(
+  selection: Selection | null,
+  located: LocatedSelection | undefined,
+  layout: string,
+  opening: number,
+  problem?: string,
+): Selection | null {
+  if (!selection) {
+    return selection;
+  }
+
+  const sameView = selection.layout === layout && selection.opening === opening;
+  function unavailableResult(current: Selection) {
+    const unavailable = problem ? problem + ' 修改要求已保留，请重新选择。' : unavailableSelection;
+    return sameView && current.unavailable === unavailable
+      ? current
+      : { ...current, layout, opening, unavailable };
+  }
+  if (selection.kind === 'area') {
+    if (!located || selection.layout !== layout || !sameLocation(selection, located)) {
+      return unavailableResult(selection);
+    }
+
+    return { ...selection, opening, unavailable: undefined };
+  }
+
+  const original = selection.targets[0];
+  const target = located?.targets[0];
+  if (!located || !original || !target) {
+    return unavailableResult(selection);
+  }
+  if (!sameElementIdentity(original, target)) {
+    return unavailableResult(selection);
+  }
+  if (sameView && !selection.unavailable && sameLocation(selection, located)) {
+    return selection;
+  }
+
+  const rect = target.rect;
+  const { x, y, width, height } = rect;
+  const sameRect = JSON.stringify(selection.area) === JSON.stringify(rect);
+  return {
+    ...located,
+    kind: 'element',
+    layout,
+    opening,
+    area: rect,
+    release: sameRect ? selection.release : { x: x + width / 2, y: y + height / 2 },
+  };
+}
+
+function selectionTrackingTarget(selection: Selection | null, layout: string, opening: number) {
+  if (selection?.kind === 'element') {
+    return 'selected-element' as const;
+  }
+  if (selection?.layout === layout && selection.opening !== opening) {
+    return selection.area;
+  }
+
+  return undefined;
 }
 
 function point(e: PointerEvent<HTMLDivElement>): Area {
@@ -49,12 +150,19 @@ function Highlight({ area }: { area: Area }) {
   );
 }
 
-function focusOverlay(node: HTMLDivElement | null) {
-  node?.focus({ preventScroll: true });
-}
-
-export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => void) {
+export function useHtmlTargetSelection(
+  locate: LocateTargets,
+  layout: string,
+  opening: number,
+  open: boolean,
+  onClose: () => void,
+) {
   const [selection, setSelection] = useState<Selection | null>(null);
+  const element = useRef<HTMLDivElement | null>(null);
+  const focusOverlay = useCallback((node: HTMLDivElement | null) => {
+    element.current = node;
+    node?.focus({ preventScroll: true });
+  }, []);
   const start = useRef<Area | null>(null);
   const request = useRef(0);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -68,6 +176,67 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
     },
     [],
   );
+
+  const trackingTarget = selectionTrackingTarget(selection, layout, opening);
+  const changedView = Boolean(
+    selection && (selection.layout !== layout || selection.opening !== opening),
+  );
+  const relocating = changedView && trackingTarget !== undefined;
+  const needsSelection = Boolean(selection?.unavailable || changedView);
+
+  useEffect(() => {
+    if (!open || trackingTarget === undefined) {
+      return;
+    }
+
+    const target = trackingTarget;
+    let canceled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function observe(located: LocatedSelection | undefined, problem?: string) {
+      if (!canceled) {
+        setSelection((current) => reconcileSelection(current, located, layout, opening, problem));
+      }
+    }
+
+    function track() {
+      void locate(target)
+        .then(observe)
+        .catch((error: unknown) =>
+          observe(undefined, error instanceof Error ? error.message : '页面重新定位失败。'),
+        )
+        .finally(() => {
+          if (!canceled && target === 'selected-element') {
+            timer = setTimeout(track, trackInterval);
+          }
+        });
+    }
+    track();
+
+    return () => {
+      canceled = true;
+      clearTimeout(timer);
+    };
+  }, [layout, locate, open, opening, trackingTarget]);
+
+  async function validateSelection() {
+    if (!selection || needsSelection) {
+      return undefined;
+    }
+
+    const located = await locate(
+      selection.kind === 'element' ? 'selected-element' : selection.area,
+    );
+    const current = reconcileSelection(selection, located, layout, opening);
+    setSelection(current);
+    return current?.unavailable ? undefined : current;
+  }
+
+  function reselect() {
+    clearHover();
+    setSelection(null);
+    setMessage(pickHint);
+    element.current?.focus({ preventScroll: true });
+  }
 
   function clearHover() {
     clearTimeout(timeout.current);
@@ -110,7 +279,8 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
     const id = request.current;
     setMessage('正在定位…');
     setDrag(area);
-    locate(area)
+    const point = !area.width && !area.height;
+    locate(area, point)
       .then((located) => {
         if (request.current !== id) {
           return;
@@ -121,6 +291,9 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
           area: chosen,
           ...located,
           release,
+          layout,
+          opening,
+          kind: point && located.targets.length ? 'element' : 'area',
         });
         setMessage(pickHint);
         setDrag(undefined);
@@ -181,6 +354,8 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
         }
 
         if (event.key === 'Escape' && !selection) {
+          event.preventDefault();
+          event.stopPropagation();
           onClose();
         }
         if (event.key === 'Enter' && !selection) {
@@ -198,7 +373,7 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
         }
       }}
     >
-      {selection && <Highlight area={selection.area} />}
+      {selection && !needsSelection && <Highlight area={selection.area} />}
       {drag && <Highlight area={drag} />}
       {hover && (
         <>
@@ -220,5 +395,5 @@ export function useHtmlTargetSelection(locate: LocateTargets, onClose: () => voi
     </div>
   );
 
-  return { selection, overlay };
+  return { selection, overlay, reselect, relocating, needsSelection, validateSelection };
 }

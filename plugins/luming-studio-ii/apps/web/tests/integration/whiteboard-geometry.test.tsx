@@ -160,6 +160,33 @@ async function unexpected(): Promise<never> {
   throw new Error('Unexpected whiteboard operation.');
 }
 
+function supportModalDialog() {
+  const prototype = HTMLDialogElement.prototype;
+  const hasModalSupport = typeof prototype.showModal === 'function';
+  if (!hasModalSupport) {
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+  }
+  return () => {
+    if (!hasModalSupport) {
+      Reflect.deleteProperty(prototype, 'showModal');
+      Reflect.deleteProperty(prototype, 'close');
+    }
+  };
+}
+
 interface GeometryFixtureOptions {
   readonly failFirst?: boolean;
   readonly pendingMove?: Promise<void>;
@@ -418,6 +445,73 @@ test('offers Paste on a fresh board when a clipboard reader is available', async
     expect(app.commands).toHaveLength(0);
   } finally {
     app.dispose();
+  }
+});
+
+test('rejects an oversized plain text paste and keeps the supported boundary complete', async () => {
+  const app = geometryFixture();
+  const text = '核'.repeat(20_000);
+  const paste = (value: string) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (type: string) => (type === 'text/plain' ? value : '') },
+    });
+    app.canvas().dispatchEvent(event);
+  };
+
+  try {
+    await app.open();
+    await app.update(() => paste(text + '对'));
+    expect(app.commands).toHaveLength(0);
+    expect(app.host.textContent).toContain('文字超过 20,000 字符');
+    await app.update(() => paste(text));
+    expect(app.commands[0]?.operation).toMatchObject({
+      kind: 'create',
+      object: { kind: 'text' },
+      initialPayload: { kind: 'text', value: { text } },
+    });
+  } finally {
+    app.dispose();
+  }
+});
+
+test.each([
+  ['粘贴为普通文字', 'text'],
+  ['创建 SVG 图解', 'svg'],
+])('asks the user how to paste SVG source before creating %s', async (choice, kind) => {
+  const restoreDialog = supportModalDialog();
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40"/></svg>';
+  const app = geometryFixture({ readClipboard: async () => source });
+  try {
+    await app.open();
+    await app.update(() => {
+      app.canvas().dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 80,
+        }),
+      );
+    });
+    await app.click('粘贴 Ctrl/⌘ V');
+    expect(app.commands).toHaveLength(0);
+    expect(app.host.querySelector<HTMLTextAreaElement>('dialog[open] textarea')?.value).toBe(
+      source,
+    );
+    await app.click(choice);
+    expect(app.commands[0]?.operation).toMatchObject({
+      kind: 'create',
+      object: { kind },
+      initialPayload: {
+        kind,
+        value: kind === 'text' ? { text: source } : { source },
+      },
+    });
+  } finally {
+    app.dispose();
+    restoreDialog();
   }
 });
 
@@ -941,24 +1035,7 @@ test('places the original table from the shape menu, edits a cell and reopens th
 });
 
 test('orders SVG selection commands and opens its source editor', async () => {
-  const prototype = HTMLDialogElement.prototype;
-  const hasModalSupport = typeof prototype.showModal === 'function';
-  if (!hasModalSupport) {
-    Object.defineProperties(prototype, {
-      showModal: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = true;
-        },
-      },
-      close: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = false;
-        },
-      },
-    });
-  }
+  const restoreDialog = supportModalDialog();
 
   const source = '<svg xmlns="http://www.w3.org/2000/svg"><title>当前报表</title></svg>';
   const svg = {
@@ -1024,9 +1101,6 @@ test('orders SVG selection commands and opens its source editor', async () => {
     );
   } finally {
     app.dispose();
-    if (!hasModalSupport) {
-      Reflect.deleteProperty(prototype, 'showModal');
-      Reflect.deleteProperty(prototype, 'close');
-    }
+    restoreDialog();
   }
 });

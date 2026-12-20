@@ -38,6 +38,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const draftRef = useRef(draft);
+  const failedDraft = useRef<TableDraft | null>(null);
   const propsRef = useRef(props);
   const receiptRef = useRef<TableObjectValue | null>(null);
   const inFlight = useRef(false);
@@ -48,7 +49,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
   const confirmed = useMemo(() => readTable(displayedValue), [displayedValue]);
   const dirty = changed(draft);
   const model = useMemo(() => {
-    if (!draft || !dirty) {
+    if (!canEdit || !draft || !dirty) {
       return confirmed;
     }
 
@@ -56,7 +57,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
       draft.base.version < displayedValue.version || draft.base.width !== displayedValue.width;
 
     return projectionMoved ? projectTableDraft(draft, confirmed) : draft.model;
-  }, [confirmed, dirty, displayedValue.version, displayedValue.width, draft]);
+  }, [canEdit, confirmed, dirty, displayedValue.version, displayedValue.width, draft]);
   const editingCell = canEdit && active !== null;
   const editing = editingCell || dirty || saving || resizing;
 
@@ -100,10 +101,10 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     return changed(current) || currentProjection ? current : tableDraft(observed);
   }
 
-  function stage(next: TableDraft | null) {
+  function stage(next: TableDraft | null, keep?: boolean) {
     draftRef.current = next;
     setDraft(next);
-    propsRef.current.onDraftChange?.(next && changed(next) ? describeTableDraft(next) : null);
+    propsRef.current.onDraftChange?.(next && changed(next) ? describeTableDraft(next) : null, keep);
   }
 
   function patch(next: TableModel) {
@@ -166,6 +167,7 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     }
 
     inFlight.current = true;
+    failedDraft.current = next;
     setSaving(true);
     setError('');
     let accepted = false;
@@ -180,6 +182,9 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
 
       if (validReceipt) {
         accepted = accept(next, result, target);
+        if (accepted) {
+          failedDraft.current = null;
+        }
       } else {
         setError('表格未能保存，草稿已保留。');
       }
@@ -198,14 +203,16 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     }
   }
 
-  function commit(cell: CellAddress | null, next?: TableModel) {
+  function commit(cell: CellAddress | null, next?: TableModel, retry = false) {
     const current = source();
     const staged = next ? { ...current, model: next } : current;
     if (next) {
       stage(staged);
     }
 
-    submit(staged, cell).catch(reportSaveFailure);
+    if (!error || retry) {
+      submit((retry && failedDraft.current) || staged, cell).catch(reportSaveFailure);
+    }
   }
 
   function discard() {
@@ -214,7 +221,8 @@ export function useTableSession(props: TableObjectProps, resizing: boolean) {
     }
 
     setError('');
-    stage(null);
+    failedDraft.current = null;
+    stage(null, Boolean(error && propsRef.current.onSaveIssue));
     setActive(null);
   }
 

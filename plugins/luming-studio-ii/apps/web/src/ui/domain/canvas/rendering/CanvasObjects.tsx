@@ -12,6 +12,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 
 import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
 import type { SectionCaptionLayout } from '../adapters/caption-metrics.js';
+import { hasDefaultShapeOutline } from '../adapters/shape-outline-style.js';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type {
   CanvasContentTracking,
@@ -104,6 +105,7 @@ const RasterHitTarget = memo(
       <div
         className={'studio-ui-canvas-raster-hit studio-ui-canvas-object--' + object.kind}
         data-canvas-object={object.id}
+        title={object.label || undefined}
         data-canvas-locked={locked || undefined}
         style={{
           left: geometry.x,
@@ -363,7 +365,9 @@ const CanvasObjectView = memo((props: CanvasRenderedObjectProps & { concealed?: 
       hidden={hidden}
       inert={hidden}
       aria-hidden={draft || undefined}
-      title={hoverTitle(object, id, focusedReading)}
+      title={
+        !showBody && object.kind === 'shape' ? object.label : hoverTitle(object, id, focusedReading)
+      }
       style={objectStyle(object, geometry, focusedReading)}
     >
       <CanvasObjectContent
@@ -632,7 +636,10 @@ const ObjectLayer = memo((props: CanvasObjectsProps) => {
       const batch = rasterBatches.get(index);
       if (batch && entry) {
         const rasterZoom =
-          entry.object.kind === 'shape' ? Math.max(minimumRasterZoomQuality, zoom) : zoom;
+          entry.object.kind === 'shape' &&
+          !batch.some(({ object }) => hasDefaultShapeOutline(object))
+            ? Math.max(minimumRasterZoomQuality, zoom)
+            : zoom;
         projected.push(
           <RasterGeometryBatch
             key={'raster-' + entry.object.id}

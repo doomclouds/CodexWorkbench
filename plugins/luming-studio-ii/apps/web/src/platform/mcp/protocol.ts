@@ -27,7 +27,7 @@ export class StudioMcpError extends Error {
 
 export class StudioMcpRequestError extends Error {
   constructor(readonly status: number) {
-    super('白板服务请求失败（HTTP ' + status + '）。');
+    super('作品服务请求失败（HTTP ' + status + '）。');
   }
 }
 

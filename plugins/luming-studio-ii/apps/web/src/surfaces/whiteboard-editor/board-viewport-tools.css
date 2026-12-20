@@ -63,6 +63,12 @@
   }
 }
 
+@media (width <= 480px) and (height <= 420px) {
+  .whiteboard-viewport-tools__zoom > button:not(.whiteboard-viewport-tools__zoom-value) {
+    display: none;
+  }
+}
+
 .whiteboard-viewport-tools__zoom > .studio-ui-anchored-popover {
   box-sizing: border-box;
   inline-size: min(242px, calc(100vw - 16px));

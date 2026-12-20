@@ -105,8 +105,8 @@ function WorkspaceFrame({
         style={{ left: labelLeft, top: labelTop, maxWidth: labelWidth }}
       >
         <AgentWorkingMark motion={animated ? 'running' : 'paused'} />
-        <span role="status">
-          {workspaceStatus(workspace)} · {workspaceName(workspace)}
+        <span role="status" title={workspaceStatus(workspace) + ' · ' + workspaceName(workspace)}>
+          Agent 工作区 · {workspaceStatus(workspace)} · {workspaceName(workspace)}
         </span>
         <span className="room-agent-working-dots" aria-hidden="true">
           <i>.</i>

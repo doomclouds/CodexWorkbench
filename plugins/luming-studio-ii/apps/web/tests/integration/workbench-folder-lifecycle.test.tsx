@@ -40,6 +40,11 @@ const batch: DeletedCatalogFolder = {
   originalPath: [folder],
 };
 const emptyContents = { folders: 0, boards: 0, htmlPages: 0, workbooks: 0 };
+const purgeWorks = [
+  { kind: 'board', title: '评审白板', folderPath: [] },
+  { kind: 'board', title: '归档白板', folderPath: ['归档'] },
+  { kind: 'htmlPage', title: '发布页面', folderPath: [] },
+] as const;
 const noop = () => undefined;
 const preferences = {
   layout: 'list' as const,
@@ -568,6 +573,10 @@ it('restores a folder batch from the recycle bin without purging unrelated works
     await renderRecycleBin(fixture, folderLifecycle);
     expect(fixture.host.textContent).not.toContain('回收站为空');
     expect(getButton(fixture.host, '清空单独回收的作品')).toBeDefined();
+    await click(fixture.host, '清空单独回收的作品');
+    expect(fixture.host.textContent).toContain('没有可单独清空的作品。');
+    expect(fixture.host.textContent).not.toContain('回收站已经为空。');
+    expect(getButton(fixture.host, /^恢复文件夹：走查记录/)).toBeDefined();
     await click(fixture.host, /^恢复文件夹：走查记录/);
     expect(fixture.host.textContent).toContain('请确认父文件夹已恢复');
     expect(readCount).toBe(2);
@@ -618,7 +627,12 @@ it('distinguishes same-name batches across cursor pages and keeps the other fold
     await renderRecycleBin(fixture, {
       preview: unexpected,
       delete: unexpected,
-      previewPurge: async ({ batchId }) => ({ batchId, counts, version: 'current' }),
+      previewPurge: async ({ batchId }) => ({
+        batchId,
+        counts,
+        version: 'current',
+        works: purgeWorks,
+      }),
       async list(input) {
         requests.push(input);
         if (submitted.length) {
@@ -689,13 +703,17 @@ it('blocks permanent deletion until a fresh preview is read and confirmed', asyn
       async previewPurge({ batchId }) {
         previewCalls++;
         if (previewCalls === 1) {
-          throw new Error('连接中断');
+          throw new TypeError('Failed to fetch');
         }
 
         return {
           batchId,
           counts: { ...counts, boards: previewCalls === 2 ? 2 : 1 },
           version: 'version-' + previewCalls,
+          works:
+            previewCalls === 2
+              ? purgeWorks
+              : purgeWorks.filter(({ title }) => title !== '归档白板'),
         };
       },
       async purge(input) {
@@ -711,7 +729,9 @@ it('blocks permanent deletion until a fresh preview is read and confirmed', asyn
 
     const { host } = fixture;
     await click(host, '永久删除文件夹：走查记录');
-    expect(host.querySelector('dialog')?.textContent).toContain('读取删除范围失败。连接中断');
+    expect(host.querySelector('dialog')?.textContent).toContain(
+      '读取删除范围失败。无法连接作品服务，请检查连接后重试。',
+    );
     expect(getButton(host, '永久删除').disabled).toBe(true);
     expect(submitted).toEqual([]);
 
@@ -719,6 +739,9 @@ it('blocks permanent deletion until a fresh preview is read and confirmed', asyn
     expect(host.querySelector('dialog')?.textContent).toContain(
       '1 个子文件夹、2 幅白板和 1 个 HTML 页面',
     );
+    expect(
+      host.querySelector('dialog [aria-label="随文件夹永久删除的作品"]')?.textContent,
+    ).toContain('归档白板');
     await click(host, '永久删除');
     expect(host.querySelector('dialog')?.textContent).toContain(
       '删除范围已变化，请重新读取并确认。',
@@ -730,6 +753,9 @@ it('blocks permanent deletion until a fresh preview is read and confirmed', asyn
     expect(host.querySelector('dialog')?.textContent).toContain(
       '1 个子文件夹、1 幅白板和 1 个 HTML 页面',
     );
+    expect(
+      host.querySelector('dialog [aria-label="随文件夹永久删除的作品"]')?.textContent,
+    ).not.toContain('归档白板');
     await click(host, '永久删除');
     expect(submitted).toEqual([
       { batchId: batch.batchId, commandId: 'restore-1', expectedVersion: 'version-2' },
@@ -755,7 +781,12 @@ it('explains dissolved-folder deletion and retries a lost reply with the same co
       delete: unexpected,
       restore: unexpected,
       list: async () => ({ batches: submitted.length > 1 ? [] : [dissolved] }),
-      previewPurge: async ({ batchId }) => ({ batchId, counts: emptyContents, version: 'record' }),
+      previewPurge: async ({ batchId }) => ({
+        batchId,
+        counts: emptyContents,
+        version: 'record',
+        works: [],
+      }),
       async purge(input) {
         submitted.push(input);
         if (submitted.length === 1) {
@@ -808,7 +839,7 @@ it('stops offering another preview after the deletion batch was restored', async
           throw requestError(409);
         }
 
-        return { batchId, counts, version: 'before-restore' };
+        return { batchId, counts, version: 'before-restore', works: purgeWorks };
       },
       async purge(input) {
         submitted.push(input);

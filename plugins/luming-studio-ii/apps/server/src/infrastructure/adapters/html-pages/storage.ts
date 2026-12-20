@@ -75,7 +75,7 @@ export function readTrashedFolderHtmlPages(
   pageIds: readonly string[],
   trashedAtMillis: number,
 ) {
-  const query = connection.prepare(`SELECT page_id, folder_id, entry_version FROM html_pages
+  const query = connection.prepare(`SELECT page_id, folder_id, entry_version, title FROM html_pages
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND page_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`);
   query.setReadBigInts(true);
@@ -83,6 +83,7 @@ export function readTrashedFolderHtmlPages(
   return query.all(actorId, trashedAtMillis, JSON.stringify(pageIds)).map((row) => ({
     id: requiredText(row.page_id),
     folderId: requiredText(row.folder_id),
+    title: requiredText(row.title),
     entryVersion: unsignedInteger(row.entry_version),
   }));
 }

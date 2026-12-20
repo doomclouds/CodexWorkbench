@@ -1,5 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import {
+  BoardCatalogService,
+  CatalogWorkKind,
+} from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import * as z from 'zod';
 import { action, actionNames, artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError } from '../errors.js';
@@ -72,11 +75,25 @@ async function purgePreview(client: ModelRequest, batchId: string) {
     throw new BridgeError('UNAVAILABLE', '缺少该文件夹的永久删除范围。');
   }
 
+  const kinds = {
+    [CatalogWorkKind.WHITEBOARD]: 'whiteboard',
+    [CatalogWorkKind.HTML_PAGE]: 'html-page',
+    [CatalogWorkKind.WORKBOOK]: 'workbook',
+    [CatalogWorkKind.DOCUMENT]: 'document',
+  } as const;
+
   return {
     preview: {
       batchId: preview.batchId,
       counts: describeCounts(preview.counts),
       version: preview.version,
+      works: preview.works.map(({ title, kind, folderPath }) => {
+        if (kind === CatalogWorkKind.UNSPECIFIED || !(kind in kinds)) {
+          throw new BridgeError('UNAVAILABLE', '无法确认删除范围中的作品类型。');
+        }
+
+        return { title, kind: kinds[kind], folderPath };
+      }),
     },
   };
 }

@@ -12,15 +12,28 @@ const insertionMargin = 80;
 export function useBoardSvgCreation() {
   const [draft, setDraft] = useState<string>();
   const [submitted, setSubmitted] = useState(false);
+  const [pasted, setPasted] = useState(false);
+  const [pasteError, setPasteError] = useState<string>();
 
   function handleOpen() {
     setDraft('');
     setSubmitted(false);
+    setPasted(false);
+    setPasteError(undefined);
+  }
+
+  function handlePastedSource(source: string) {
+    setDraft(source);
+    setSubmitted(false);
+    setPasted(true);
+    setPasteError(undefined);
   }
 
   function handleClose() {
     setDraft(undefined);
     setSubmitted(false);
+    setPasted(false);
+    setPasteError(undefined);
   }
 
   function complete(receipt: AppliedEdit, ids: readonly string[]) {
@@ -57,7 +70,19 @@ export function useBoardSvgCreation() {
     });
   }
 
-  return { draft, submitted, handleOpen, handleClose, setDraft, save, complete };
+  return {
+    draft,
+    submitted,
+    pasted,
+    pasteError,
+    setPasteError,
+    handleOpen,
+    handlePastedSource,
+    handleClose,
+    setDraft,
+    save,
+    complete,
+  };
 }
 
 interface BoardSvgCreationProps {
@@ -66,6 +91,7 @@ interface BoardSvgCreationProps {
   readonly viewport: CanvasViewport;
   readonly canInsert: boolean;
   readonly onRestoreFocus: () => void;
+  readonly onPasteText: (text: string) => string | undefined;
 }
 
 export function BoardSvgCreation({
@@ -74,6 +100,7 @@ export function BoardSvgCreation({
   viewport,
   canInsert,
   onRestoreFocus,
+  onPasteText,
 }: BoardSvgCreationProps) {
   const { draft, submitted } = creation;
   if (draft === undefined) {
@@ -89,10 +116,25 @@ export function BoardSvgCreation({
       source={draft}
       saving={submitted && busy}
       retryOriginal={submitted && state.kind === 'unknown'}
-      error={error}
-      onChange={creation.setDraft}
+      error={creation.pasteError ?? error}
+      fromClipboard={creation.pasted}
+      onPasteText={() => {
+        const failure = onPasteText(draft);
+        if (failure) {
+          creation.setPasteError(failure);
+        } else {
+          creation.handleClose();
+        }
+      }}
+      onChange={(source) => {
+        creation.setPasteError(undefined);
+        creation.setDraft(source);
+      }}
       onClose={creation.handleClose}
-      onSave={() => creation.save(geometry, viewport, canInsert)}
+      onSave={() => {
+        creation.setPasteError(undefined);
+        creation.save(geometry, viewport, canInsert);
+      }}
       onRestoreFocus={onRestoreFocus}
     />
   );

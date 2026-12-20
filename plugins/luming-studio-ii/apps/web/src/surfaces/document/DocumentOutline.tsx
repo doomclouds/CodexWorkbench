@@ -1,8 +1,6 @@
 import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
-import type { DocumentBlock } from '../../data/documents/index.js';
-
-type Heading = Extract<DocumentBlock, { readonly kind: 'heading' }>;
+import type { OutlineHeading as Heading } from './document-outline-headings.js';
 
 interface OutlineItem {
   readonly heading: Heading;
@@ -12,6 +10,7 @@ interface OutlineItem {
 interface OutlineProps {
   readonly headings: readonly Heading[];
   readonly active: string | undefined;
+  readonly selecting: boolean;
   readonly onSelect: (id: string) => void;
 }
 
@@ -37,10 +36,11 @@ interface BranchProps {
   readonly collapsed: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
   readonly onSelect: OutlineProps['onSelect'];
+  readonly selecting: boolean;
 }
 
 function renderBranch(items: readonly OutlineItem[], props: BranchProps): ReactNode {
-  const { activePath, collapsed, onToggle, onSelect } = props;
+  const { activePath, collapsed, onToggle, onSelect, selecting } = props;
   return (
     <ul className="document-outline__tree">
       {items.map((item) => (
@@ -51,6 +51,7 @@ function renderBranch(items: readonly OutlineItem[], props: BranchProps): ReactN
           collapsed={collapsed}
           onToggle={onToggle}
           onSelect={onSelect}
+          selecting={selecting}
         />
       ))}
     </ul>
@@ -64,11 +65,14 @@ const OutlineEntry = memo(
     collapsed,
     onToggle,
     onSelect,
+    selecting,
   }: BranchProps & { readonly item: OutlineItem }) => {
     const { heading, children } = item;
     const expanded = !collapsed.has(heading.id);
     const name = heading.text || '未命名标题';
     const Icon = expanded ? ChevronDown : ChevronRight;
+    const unavailable =
+      selecting && heading.index !== undefined && heading.sourceOffset === undefined;
 
     return (
       <li>
@@ -89,7 +93,8 @@ const OutlineEntry = memo(
           <button
             className="document-outline__title"
             type="button"
-            title={name}
+            title={unavailable ? name + '（当前备注模式暂时无法定位）' : name}
+            disabled={unavailable}
             aria-current={activePath?.length === 1 ? 'location' : undefined}
             onClick={() => onSelect(heading.id)}
           >
@@ -104,13 +109,14 @@ const OutlineEntry = memo(
             collapsed,
             onToggle,
             onSelect,
+            selecting,
           })}
       </li>
     );
   },
 );
 
-export const DocumentOutline = memo(({ headings, active, onSelect }: OutlineProps) => {
+export const DocumentOutline = memo(({ headings, active, onSelect, selecting }: OutlineProps) => {
   const [open, setOpen] = useState(true);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const Icon = open ? PanelLeftClose : PanelLeftOpen;
@@ -150,6 +156,7 @@ export const DocumentOutline = memo(({ headings, active, onSelect }: OutlineProp
             collapsed,
             onToggle: toggle,
             onSelect,
+            selecting,
           })
         ) : (
           <p className="document-outline__empty">添加标题后，目录会在这里显示。</p>

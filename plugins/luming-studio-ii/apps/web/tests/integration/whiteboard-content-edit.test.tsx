@@ -614,6 +614,92 @@ async function editContentText(app: ReturnType<typeof mountContent>, text: strin
   });
 }
 
+async function stageUnsentText(app: ReturnType<typeof mountContent>) {
+  await app.open(boardId);
+  await app.drag(selectPoint, selectPoint);
+  await app.update(() => {
+    app.canvas().dispatchEvent(
+      new MouseEvent('dblclick', {
+        bubbles: true,
+        clientX: selectPoint.x,
+        clientY: selectPoint.y,
+      }),
+    );
+  });
+  const status = () => required(app.host, '.whiteboard-chrome__status').getAttribute('aria-label');
+  expect(status()).toBe('已保存');
+  const editor = required(app.host, '[role="textbox"][contenteditable="true"]');
+  await app.update(() => {
+    editor.replaceChildren(document.createTextNode('还未提交的文字'));
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(status()).toBe('有未保存修改');
+}
+
+test('reports typing separately from focusing and preserves an unsent text draft across reopening', async () => {
+  const actorId = 'typing-status-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const mock = createContentMock({
+    id: 'editable-text',
+    version: initialVersion,
+    body: { kind: 'text', value: { text: '原有文字' } },
+  });
+  const app = mountContent(mock, { localDrafts: { actorId, storage } });
+  try {
+    await stageUnsentText(app);
+    expect(mock.commands).toEqual([]);
+    await app.open(boardId, 'reopened-before-autosave');
+    expect(mock.commands).toEqual([]);
+    await app.click('本机草稿');
+    await app.click('文字草稿 · 还未提交的文字');
+    expect(app.host.textContent).toContain('原有文字');
+    expect(app.host.textContent).toContain('还未提交的文字');
+  } finally {
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
+test('discarding an active draft while read-only prevents resubmission when editing resumes', async () => {
+  const actorId = 'discard-on-downgrade';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const mock = createContentMock({
+    id: 'editable-text',
+    version: initialVersion,
+    body: { kind: 'text', value: { text: '原有文字' } },
+  });
+  const app = mountContent(mock, { localDrafts: { actorId, storage } });
+  try {
+    await stageUnsentText(app);
+    await app.open(boardId, undefined, false);
+    expect(app.host.textContent).toContain('原有文字');
+    await app.click('本机草稿');
+    await app.click('文字草稿 · 还未提交的文字');
+    await app.click('放弃上次草稿');
+    expect(storage.list(scope)).toHaveLength(0);
+    await app.click('关闭本机草稿提示');
+    await app.open(boardId, undefined, true);
+    expect(app.host.textContent).not.toContain('还未提交的文字');
+    expect(required(app.host, '.whiteboard-chrome__status').getAttribute('aria-label')).toBe(
+      '已保存',
+    );
+    expect(mock.commands).toEqual([]);
+    await editContentText(app, '恢复权限后输入的新内容');
+    expect(mock.commands.map(({ edit }) => edit)).toEqual([
+      { kind: 'text', value: { text: '恢复权限后输入的新内容' } },
+    ]);
+  } finally {
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
 test('shows a single page-top text save error and reconciles the retry with the draft', async () => {
   const mock = createContentMock(
     {
@@ -632,6 +718,9 @@ test('shows a single page-top text save error and reconciles the retry with the 
     const editor = '[role="textbox"][contenteditable="true"]';
     expect(required(app.canvas(), editor).textContent).toBe('保留的文字草稿');
     expect(required(notices, '[role="alert"]').textContent).toContain('正文保存结果未知');
+    expect(required(app.host, '.whiteboard-chrome__status').getAttribute('aria-label')).toBe(
+      '保存未完成',
+    );
     expect(app.host.textContent?.match(/正文保存结果未知/g)).toHaveLength(1);
     expect(app.canvas().querySelector('[role="alert"]')).toBeNull();
 
@@ -772,17 +861,20 @@ test('keeps independent local drafts after remount and only applies a manually c
     await app.click('本机草稿');
     expect(app.host.textContent).not.toContain('outside-object');
     expect(app.host.textContent).not.toContain('outside-owner');
-    await app.click('文字草稿 · old-object');
+    await app.click('文字草稿 · 保留的另一份草稿');
     expect(button(app.host, '应用已比较的草稿').disabled).toBe(true);
     await app.click('复制草稿');
     await app.click('下载草稿副本');
     expect(copies[0]).toContain('保留的另一份草稿');
-    expect(downloads).toEqual(copies);
+    expect(JSON.parse(downloads[0]!).value.text).toBe(copies[0]);
     await app.click('放弃上次草稿');
 
-    await app.click('文字草稿 · saved-text');
+    await app.click('文字草稿 · 未确认正文');
     expect(app.host.textContent).toContain('已保存正文');
     expect(app.host.textContent).toContain('未确认正文');
+    await app.click('复制共享内容');
+    await app.click('复制草稿');
+    expect(copies.slice(-2)).toEqual(['已保存正文', '未确认正文']);
     await app.click('应用已比较的草稿');
     expect(mock.commands).toHaveLength(2);
     expect(mock.commands[1]?.commandId).toBe(commandId);
@@ -826,7 +918,7 @@ test('recovers a document change that leaves the view before its first autosave'
     expect(mock.commands).toEqual([]);
 
     await app.click('本机草稿');
-    await app.click('文档草稿 · ' + initialDocument.id);
+    await app.click('文档草稿 · ' + title);
     expect(app.host.textContent).toContain(title);
     await app.click('应用已比较的草稿');
     expect(mock.commands).toMatchObject([
@@ -901,7 +993,7 @@ test('restores an MCP document draft with its stable image reference in a new pa
   try {
     await second.open(boardId);
     await second.click('本机草稿');
-    await second.click('文档草稿 · ' + initialDocument.id);
+    await second.click('文档草稿 · ' + title);
     await second.click('应用已比较的草稿');
     expect(mock.commands[0]?.edit).toMatchObject({
       value: { title, document: { blocks: [{ id: 'photo', props: { url: archiveImage } }] } },
@@ -944,7 +1036,7 @@ test.each([1, 2])(
       if (lostLookups === 2) {
         expect(storage.list(scope)).toHaveLength(2);
         await app.click('本机草稿');
-        await app.click('文字草稿 · ' + objectId);
+        await app.click('文字草稿 · 后台已保存正文');
         expect(app.host.textContent).toContain('已确认原保存');
       }
 
@@ -1016,7 +1108,7 @@ test('moves a newer document draft to the confirmed base and keeps it across rem
     });
     expect(mock.commands).toHaveLength(1);
     await app.click('本机草稿');
-    await app.click('文档草稿 · ' + initialDocument.id);
+    await app.click('文档草稿 · ' + newer);
     expect(app.host.textContent).toContain(newer);
     await app.click('应用已比较的草稿');
     expect(mock.commands[1]).toMatchObject({
@@ -1083,7 +1175,7 @@ test('leaves a replacement of the same local draft slot after an older acknowled
   }
 });
 
-test('does not expose saved drafts when a freshly opened board is read-only', async () => {
+test('allows comparing local drafts in a read-only board without writing to it', async () => {
   const objectId = 'read-only-text';
   const actorId = 'read-only-draft-owner';
   const scope = JSON.stringify([actorId, boardId]);
@@ -1102,8 +1194,10 @@ test('does not expose saved drafts when a freshly opened board is read-only', as
   try {
     await app.open(boardId);
     expect(app.host.textContent).toContain('当前正文');
-    expect(app.host.textContent).not.toContain('本机草稿');
-    expect(app.host.textContent).not.toContain('仅本机可恢复');
+    await app.click('本机草稿');
+    await app.click('文字草稿 · 仅本机可恢复');
+    expect(app.host.textContent).toContain('仅本机可恢复');
+    expect(button(app.host, '应用已比较的草稿').disabled).toBe(true);
     expect(mock.commands).toEqual([]);
     expect(mock.lookups).toEqual([]);
   } finally {
@@ -1113,7 +1207,7 @@ test('does not expose saved drafts when a freshly opened board is read-only', as
   }
 });
 
-test('rechecks the current write grant before copying or restoring an already compared draft', async () => {
+test('rechecks viewing permission before copying, and prevents restoration after edit access is downgraded', async () => {
   const objectId = 'downgraded-object';
   const actorId = 'downgraded-owner';
   const scope = JSON.stringify([actorId, boardId]);
@@ -1125,9 +1219,14 @@ test('rechecks the current write grant before copying or restoring an already co
     body: { kind: 'text', value: { text: '当前授权正文' } },
   });
   let editable = true;
+  let canView = true;
   const service: WhiteboardService = {
     ...mock.service,
     async getScene(id, signal) {
+      if (!canView) {
+        throw new Error('白板访问已撤销');
+      }
+
       const scene = await mock.service.getScene(id, signal);
 
       return { ...scene, canEdit: editable };
@@ -1150,14 +1249,18 @@ test('rechecks the current write grant before copying or restoring an already co
   try {
     await app.open(boardId);
     await app.click('本机草稿');
-    await app.click('文字草稿 · downgraded-object');
+    await app.click('文字草稿 · 只在获得权限时可见');
     expect(app.host.textContent).toContain('只在获得权限时可见');
 
     editable = false;
     await app.click('复制草稿');
-    expect(copied).toEqual([]);
+    expect(copied).toEqual(['只在获得权限时可见']);
     expect(mock.commands).toEqual([]);
-    expect(app.host.textContent).not.toContain('只在获得权限时可见');
+    expect(button(app.host, '应用已比较的草稿').disabled).toBe(true);
+    canView = false;
+    await app.click('复制草稿');
+    expect(copied).toEqual(['只在获得权限时可见']);
+    expect(app.host.textContent).toContain('白板访问已撤销');
   } finally {
     app.dispose();
     storage.remove(scope, 'board-draft');

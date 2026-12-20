@@ -9,6 +9,19 @@ import type { FeedbackWriter } from '../ports/index.js';
 
 const claimRecoveryDelay = 120_000n;
 
+function canResetClaim(current: FeedbackAttachment, claimId: string | undefined, now: bigint) {
+  if (current.state !== 'claimed') {
+    return false;
+  }
+  if (claimId !== undefined) {
+    return current.claimId === claimId;
+  }
+
+  return (
+    current.claimedAtMillis === undefined || now - current.claimedAtMillis >= claimRecoveryDelay
+  );
+}
+
 export function applyAttachment(
   writer: FeedbackWriter,
   actor: FeedbackActor,
@@ -72,12 +85,7 @@ export function applyAttachment(
     return store({ ...current, state: 'claimed', claimId: commandId, claimedAtMillis: now });
   }
   if (operation.kind === 'resetAttachmentClaim') {
-    const abandoned =
-      current.state === 'claimed' &&
-      (current.claimedAtMillis === undefined ||
-        now - current.claimedAtMillis >= claimRecoveryDelay);
-
-    return abandoned
+    return canResetClaim(current, operation.claimId, now)
       ? store({ requestId: writer.allocateId(), state: 'pending', threadVersion: thread.version })
       : { kind: 'rejected', reason: 'attachmentClaimed' };
   }

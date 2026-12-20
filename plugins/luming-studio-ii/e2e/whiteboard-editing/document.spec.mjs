@@ -592,7 +592,7 @@ test("[EDIT-DOC-07] 只读访客可以阅读、展开和查找文档", async ({
     const guest = await probe.openGuest(board);
     await guest.getByRole("textbox", { name: /你的名字/u }).fill("文档只读查看者");
     await button(guest, "打开白板").click();
-    await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+    await expect(guest.getByText("仅查看", { exact: true })).toBeVisible();
 
     const doc = reader(guest, studio, title);
     await expect(doc).toContainText("只读外链仍可阅读的正文。");
@@ -833,6 +833,7 @@ test("[EDIT-DOC-10] 展开文档在备注模式保留未提交的正文", async 
   await expect(composer(page)).toBeVisible();
   await expect(composer(page)).toHaveAttribute("contenteditable", "false");
   await expect(retry).toBeDisabled();
+  await expect(button(page, "重试原保存")).toHaveCount(0);
   expect((await studio.readBoard(board)).revision).toBe(current);
   await screenshot(page, testInfo, "note-mode-keeps-document-draft");
 

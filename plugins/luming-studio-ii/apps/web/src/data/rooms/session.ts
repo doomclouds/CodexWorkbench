@@ -159,6 +159,10 @@ export function createBoardRoomSession({
   }
 
   function applyContent(connection: RoomConnection, change: BoardRoomContentChange) {
+    if (change.boardTitle !== undefined && change.boardTitle !== state.boardTitle) {
+      setState({ ...state, boardTitle: change.boardTitle });
+      connection.observer.onTitleChanged?.(change.boardTitle);
+    }
     if (state.boardRevision !== undefined && change.revision <= state.boardRevision) {
       return;
     }
@@ -184,6 +188,10 @@ export function createBoardRoomSession({
     }
 
     const recheckScene = state.status === 'reconnecting' || state.boardRevision !== event.revision;
+    const freshTitleObservation =
+      event.boardTitle !== state.boardTitle ||
+      event.instanceId !== stream.instanceId ||
+      event.sequence !== stream.sequence;
     stream.instanceId = event.instanceId;
     stream.sequence = event.sequence;
     connection.retryDelay = initialRetryMs;
@@ -193,6 +201,7 @@ export function createBoardRoomSession({
       status: 'online',
       actorId: event.actorId,
       boardRevision: event.revision,
+      boardTitle: event.boardTitle,
       canEdit: event.canEdit,
       participants: event.participants,
       timer,
@@ -204,6 +213,9 @@ export function createBoardRoomSession({
       suggestionsUpdateKey: discussionUpdateKey(event.instanceId, event.suggestionsVersion),
     });
 
+    if ((freshTitleObservation || recheckScene) && event.boardTitle !== undefined) {
+      connection.observer.onTitleChanged?.(event.boardTitle);
+    }
     if (recheckScene) {
       connection.observer.onContentChanged?.({
         revision: event.revision,

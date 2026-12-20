@@ -6,6 +6,8 @@ import { Button } from '../../ui/base/index.js';
 interface SuggestionCardProps {
   readonly suggestion: BoardSuggestion;
   readonly busy: boolean;
+  readonly compact: boolean;
+  readonly conflicts: ReadonlySet<string>;
   readonly onPreview?: (optionId: string) => void;
   readonly onEndPreview: () => void;
   readonly onChoose: (optionId?: string) => void;
@@ -14,19 +16,25 @@ interface SuggestionCardProps {
 interface SuggestionOptionProps extends Omit<SuggestionCardProps, 'suggestion'> {
   readonly option: BoardSuggestionOption;
   readonly active: boolean;
+  readonly conflict: boolean;
 }
 
 function SuggestionOption({
   option,
   active,
   busy,
+  conflict,
+  compact,
   onPreview,
   onEndPreview,
   onChoose,
 }: SuggestionOptionProps) {
   const descriptionId = useId();
   const Icon = active ? Check : Lightbulb;
-  const preview = !active && !busy && onPreview ? () => onPreview(option.optionId) : undefined;
+  const previewable = !compact && !active;
+  const available = !busy && !conflict;
+  const preview =
+    previewable && available && onPreview ? () => onPreview(option.optionId) : undefined;
 
   return (
     <button
@@ -35,7 +43,7 @@ function SuggestionOption({
       aria-label={option.label}
       aria-pressed={active}
       aria-describedby={option.description ? descriptionId : undefined}
-      disabled={busy}
+      disabled={busy || conflict}
       onMouseEnter={preview}
       onMouseLeave={onEndPreview}
       onFocus={preview}
@@ -46,14 +54,19 @@ function SuggestionOption({
       <span className="board-suggestion-option__content">
         <strong>{option.label}</strong>
         {option.description && <small id={descriptionId}>{option.description}</small>}
+        {conflict && <small>{active ? '后续已有编辑，未撤回' : '此方案已过时，未应用'}</small>}
       </span>
-      {active && <RotateCcw size={14} aria-label="再次点击可安全撤回" />}
+      {active && !conflict && <RotateCcw size={14} aria-label="尝试撤回" />}
     </button>
   );
 }
 
 export function SuggestionCard({ suggestion, ...interactions }: SuggestionCardProps) {
-  const { busy, onChoose, onPreview } = interactions;
+  const { busy, compact, conflicts, onChoose, onPreview } = interactions;
+  const directHint = onPreview
+    ? ' 悬停预览，点击应用，再次点击尝试撤回。'
+    : ' 点击应用，再次点击尝试撤回。';
+
   if (suggestion.rejected) {
     return null;
   }
@@ -81,14 +94,14 @@ export function SuggestionCard({ suggestion, ...interactions }: SuggestionCardPr
             key={option.optionId}
             option={option}
             active={suggestion.activeOptionIds.includes(option.optionId)}
+            conflict={conflicts.has(option.optionId)}
             {...interactions}
           />
         ))}
       </div>
       <small className="board-suggestion-card__hint">
-        {onPreview
-          ? '仅自己可见 · 悬停预览，点击应用，再次点击安全撤回'
-          : '仅自己可见 · 点击应用，再次点击安全撤回'}
+        建议仅自己可见，应用后共享白板会更新。
+        {compact && onPreview ? ' 点击方案查看改动并确认。' : directHint}
       </small>
     </article>
   );

@@ -13,6 +13,7 @@ import {
   RoomPresenceSurface,
   type RoomPresenceSurfaceProps,
 } from '../../src/surfaces/room-presence/index.js';
+import type { CanvasObjectAt } from '../../src/ui/domain/canvas/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
 const local = { x: -100, y: 0, zoom: 2, width: 800, height: 600 };
@@ -136,7 +137,10 @@ function mount(room: ReturnType<typeof mockRoom>) {
   const onContentChanged = vi.fn<NonNullable<RoomPresenceSurfaceProps['onContentChanged']>>();
   const onAccessLost = vi.fn<NonNullable<RoomPresenceSurfaceProps['onAccessLost']>>();
 
-  function render(overrides: Partial<RoomPresenceSurfaceProps> = {}) {
+  function render(
+    overrides: Partial<RoomPresenceSurfaceProps> = {},
+    objectAt: CanvasObjectAt = () => undefined,
+  ) {
     fixture.render(
       <RoomPresenceSurface
         session={room.session}
@@ -152,6 +156,8 @@ function mount(room: ReturnType<typeof mockRoom>) {
             {slot.participants}
             {slot.notice}
             {slot.overlay}
+            {slot.renderPointerOverlay?.(objectAt)}
+            {slot.focusedDocumentEditors}
           </>
         )}
         {...overrides}
@@ -271,7 +277,9 @@ test('publishes its own viewport, renders remote cursors and fits a larger remot
 test('updates the remote pointer without rendering the whiteboard slot again', () => {
   const room = mockRoom();
   const surface = mount(room);
-  const renderWorkspace = vi.fn<RoomPresenceSurfaceProps['render']>(({ overlay }) => overlay);
+  const renderWorkspace = vi.fn<RoomPresenceSurfaceProps['render']>(({ renderPointerOverlay }) =>
+    renderPointerOverlay?.(() => undefined),
+  );
   surface.render({ render: renderWorkspace });
   const marker = () => fixture.host.querySelector<HTMLElement>('.room-presence-cursor');
   expect(marker()?.style.left).toBe('60px');
@@ -299,7 +307,9 @@ test('updates the remote pointer without rendering the whiteboard slot again', (
 test('renders only changes to the represented participant while cursor activity alternates', () => {
   const room = mockRoom();
   const surface = mount(room);
-  const renderWorkspace = vi.fn<RoomPresenceSurfaceProps['render']>(({ overlay }) => overlay);
+  const renderWorkspace = vi.fn<RoomPresenceSurfaceProps['render']>(({ renderPointerOverlay }) =>
+    renderPointerOverlay?.(() => undefined),
+  );
   surface.render({ render: renderWorkspace });
   renderWorkspace.mockClear();
 
@@ -566,6 +576,50 @@ test('keeps one edit outline per remote person and object inside the active view
   expect(targets()).toHaveLength(0);
   room.update({ status: 'online', participants: [self, peer] });
   expect(targets()).toHaveLength(0);
+});
+
+test('keeps the focused document editor identity visible while the canvas is paused', () => {
+  const room = mockRoom();
+  const surface = mount(room);
+  const remote = { ...peer, editingObjectIds: ['focused-doc'] };
+  room.update({ participants: [self, remote, { ...remote, viewId: 'other-view' }] });
+  surface.render({ focusedDocumentId: 'focused-doc', paused: true });
+  expect(fixture.host.querySelector('.room-focused-editors')?.textContent).toBe(
+    '作者 正在编辑此文档',
+  );
+  surface.render({ focusedDocumentId: 'another-doc', paused: true });
+  expect(fixture.host.querySelector('.room-focused-editors')).toBeNull();
+  surface.render({ focusedDocumentId: 'focused-doc', paused: true });
+  room.update({ participants: [self, peer] });
+  expect(fixture.host.querySelector('.room-focused-editors')).toBeNull();
+});
+
+test('fits a followed cursor name on the screen and names the pointed shape at reading threshold', () => {
+  const room = mockRoom();
+  const surface = mount(room);
+  const viewport = { x: 0, y: 0, zoom: 0.5, width: 390, height: 300 };
+  const objectAt: CanvasObjectAt = ({ x, y }) =>
+    x === 700 && y === 560
+      ? {
+          id: 'shape',
+          kind: 'shape',
+          label: '核对合同',
+          version: 0,
+          geometry: { x: 650, y: 500, width: 100, height: 100, rotation: 30 },
+        }
+      : undefined;
+  room.update({ participants: [self, { ...peer, cursor: { x: 700, y: 560 } }] });
+  surface.render({ viewport }, objectAt);
+  startFollowing();
+  const label = fixture.host.querySelector<HTMLElement>('.room-presence-cursor > span');
+  expect(label?.textContent).toBe('作者 · 核对合同');
+  expect(label?.style.right).toBe('4px');
+  expect(label?.style.bottom).toBe('4px');
+  surface.render({ viewport: { ...viewport, zoom: 0.499 } }, objectAt);
+  expect(label?.textContent).toBe('作者 · 核对合同');
+  room.update({ participants: [self, { ...peer, cursor: { x: 20, y: 20 } }] });
+  expect(label?.textContent).toBe('作者');
+  expect(label?.style.left).toBe('13px');
 });
 
 test('stops follow loops and forwards content changes and access-loss signals through the session', () => {

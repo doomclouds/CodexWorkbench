@@ -39,6 +39,7 @@ interface WhiteboardSession {
   readonly open: () => () => void;
   readonly reload: () => void;
   readonly acceptRename: (previousTitle: string, title: string) => void;
+  readonly acceptRemoteTitle: (title: string) => void;
   readonly observeVisible: (ids: readonly string[]) => void;
   readonly isPayloadReadPending: (id: string, version: bigint) => boolean;
   readonly retryPayloads: () => void;
@@ -88,6 +89,7 @@ export function createWhiteboardSession(
   let readingPayloads: AbortSignal | undefined;
   let sceneRequest = 0;
   let readingScene: number | undefined;
+  let titleObservedDuringSceneRead: string | undefined;
   let sceneReloadQueued = false;
   let confirmedRevision = 0n;
   const bufferedRoomChanges = new Map<bigint, WhiteboardContentChange>();
@@ -260,7 +262,12 @@ export function createWhiteboardSession(
       throw new Error('服务返回了其他白板。');
     }
 
-    const scene = replayRoomChanges(baseline);
+    const scene = replayRoomChanges(
+      titleObservedDuringSceneRead === undefined
+        ? baseline
+        : { ...baseline, title: titleObservedDuringSceneRead },
+    );
+
     if (!rememberRevision(scene.revision)) {
       const alreadyRecovered =
         snapshot.kind === 'ready' && snapshot.scene.revision >= confirmedRevision;
@@ -287,6 +294,7 @@ export function createWhiteboardSession(
 
     const request = ++sceneRequest;
     readingScene = request;
+    titleObservedDuringSceneRead = undefined;
     sceneReloadQueued = false;
     loadScene(request, signal)
       .catch((error: unknown) => failScene(error, request, signal))
@@ -323,6 +331,19 @@ export function createWhiteboardSession(
       publish({ ...snapshot, scene: { ...snapshot.scene, title } });
     }
     reload();
+  }
+
+  function acceptRemoteTitle(title: string) {
+    if (controller?.signal.aborted !== false) {
+      return;
+    }
+
+    if (readingScene !== undefined) {
+      titleObservedDuringSceneRead = title;
+    }
+    if (snapshot.kind === 'ready' && snapshot.scene.title !== title) {
+      publish({ ...snapshot, scene: { ...snapshot.scene, title } });
+    }
   }
 
   function open() {
@@ -490,6 +511,7 @@ export function createWhiteboardSession(
     open,
     reload,
     acceptRename,
+    acceptRemoteTitle,
     acceptEdit,
     acceptRoomContent,
     acceptConflict,

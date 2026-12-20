@@ -3,7 +3,13 @@ import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
 import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 import { useMemo } from 'react';
 
-export function HtmlPagePreview({ source }: { readonly source: string }) {
+export function HtmlPagePreview({
+  source,
+  selecting,
+}: {
+  readonly source: string;
+  readonly selecting: boolean;
+}) {
   const preview = useMemo(() => buildPreview(source), [source]);
 
   return (
@@ -11,6 +17,8 @@ export function HtmlPagePreview({ source }: { readonly source: string }) {
       className="studio-html-page__preview"
       title="HTML 页面预览"
       sandbox="allow-scripts"
+      inert={selecting}
+      tabIndex={selecting ? -1 : undefined}
       referrerPolicy="no-referrer"
       srcDoc={preview}
     />
@@ -103,12 +111,16 @@ interface LocateReply {
   readonly scroll?: { readonly x: number; readonly y: number };
 }
 
-export async function locateHtmlTargets(frame: HTMLIFrameElement, area: PreviewArea) {
-  if (!validArea(area)) {
+export async function locateHtmlTargets(
+  frame: HTMLIFrameElement,
+  area: PreviewArea | 'selected-element',
+  remember = false,
+) {
+  if (area !== 'selected-element' && !validArea(area)) {
     throw new Error('预览选区无效。');
   }
 
-  const reply = await queryFrame(frame, { area });
+  const reply = await queryFrame(frame, { area, remember });
   const { targets, viewportWidth, viewportHeight, scroll } = (reply ?? {}) as LocateReply;
   const validScroll = scroll && Number.isFinite(scroll.x) && Number.isFinite(scroll.y);
   if (!validScroll || !viewportDimension(viewportWidth) || !viewportDimension(viewportHeight)) {

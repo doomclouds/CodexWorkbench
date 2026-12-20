@@ -13,7 +13,7 @@ export interface AgentWorkspaceView extends Workspace {
 
 const phaseLabels = {
   preparing: '准备中',
-  writing: '修改中',
+  writing: '修改阶段',
   verifying: '检查中',
 };
 const terminalLabels = {

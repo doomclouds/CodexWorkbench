@@ -4,6 +4,7 @@ import type {
   DeletedCatalogFolder,
   FolderPurgePreview,
 } from '../../data/catalog/index.js';
+import { describeRecycleError } from './recycle-bin-commands.js';
 
 type FolderPurgeConfirmation = { readonly batch: DeletedCatalogFolder } & (
   | { readonly kind: 'loading' }
@@ -17,10 +18,6 @@ function errorStatus(error: unknown) {
   return error instanceof Error && 'status' in error ? error.status : undefined;
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function restoreFailureDetail(cause: unknown, status: unknown) {
   if (status === 403) {
     return '当前权限无法恢复此文件夹。';
@@ -32,7 +29,7 @@ function restoreFailureDetail(cause: unknown, status: unknown) {
     return '找不到这次删除记录。请在回收站核对当前记录。';
   }
 
-  return errorMessage(cause);
+  return describeRecycleError(cause);
 }
 
 export function useRecycleFolderActions({
@@ -77,7 +74,7 @@ export function useRecycleFolderActions({
     execute(service, controller.signal)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
-          setError(errorMessage(cause));
+          setError(describeRecycleError(cause));
         }
       })
       .finally(() => {
@@ -139,7 +136,10 @@ export function useRecycleFolderActions({
           setConfirmation({
             kind: 'failed',
             batch,
-            error: status === 409 ? '该文件夹已恢复。' : '读取删除范围失败。' + errorMessage(cause),
+            error:
+              status === 409
+                ? '该文件夹已恢复。'
+                : '读取删除范围失败。' + describeRecycleError(cause),
             retryable: status !== 403 && status !== 404 && status !== 409,
           });
         }
@@ -198,7 +198,7 @@ export function useRecycleFolderActions({
             kind: 'ready',
             batch,
             preview,
-            error: '永久删除结果待确认，请重试。' + errorMessage(cause),
+            error: '永久删除结果待确认，请重试。' + describeRecycleError(cause),
           });
         }
       }

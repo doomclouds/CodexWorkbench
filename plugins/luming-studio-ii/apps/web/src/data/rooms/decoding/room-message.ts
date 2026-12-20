@@ -166,6 +166,7 @@ export function readRoomEvent(event: WireRoomEvent | undefined, boardId: string)
         actorId: identity(value.actorId, '当前身份'),
         canEdit: value.canEdit,
         revision: required(value.boardRevision, '白板版次'),
+        boardTitle: value.boardTitle,
         participants: value.participants.map(readParticipant),
         timer: readTimer(value.timer),
         agentWorkspaces: readAgentWorkspaces(value.agentWorkspaces),
@@ -198,6 +199,7 @@ export function readRoomEvent(event: WireRoomEvent | undefined, boardId: string)
         kind,
         change: {
           revision: required(value.boardRevision, '白板版次'),
+          boardTitle: value.boardTitle,
           changedObjectIds: value.changedObjectIds,
           removedObjectIds: value.removedObjectIds,
           changedObjects: readObjects(value.changedObjects),

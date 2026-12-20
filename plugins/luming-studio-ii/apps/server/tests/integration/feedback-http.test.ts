@@ -228,9 +228,66 @@ test('queues a collaborator request, only lets one owner claim it, and confirms 
     FeedbackRejectionReason.ATTACHMENT_CLAIMED,
   );
 
+  const reset: Operation = {
+    case: 'resetAttachmentClaim',
+    value: { threadId, requestId: attachment.requestId, claimId: 'owner-claim' },
+  };
+  assertRejected(
+    await apply('guest-reset', reset, teammateId, boardId),
+    FeedbackRejectionReason.FORBIDDEN,
+  );
+  assertRejected(
+    await apply(
+      'another-owner-reset',
+      {
+        case: 'resetAttachmentClaim',
+        value: { threadId, requestId: attachment.requestId, claimId: 'another-owner-view' },
+      },
+      editorId,
+      boardId,
+    ),
+    FeedbackRejectionReason.ATTACHMENT_CLAIMED,
+  );
+  assertRejected(
+    await apply(
+      'another-owner-reset-without-proof',
+      {
+        case: 'resetAttachmentClaim',
+        value: { threadId, requestId: attachment.requestId },
+      },
+      editorId,
+      boardId,
+    ),
+    FeedbackRejectionReason.ATTACHMENT_CLAIMED,
+  );
+  applied(await apply('owner-release', reset, editorId, boardId));
+  applied(await apply('owner-release', reset, editorId, boardId));
+  applied(await apply('owner-claim', claim, editorId, boardId));
+  const released = await callProtobuf(server.address, editorId, getThread, { boardId, threadId });
+  const newRequest = released.thread?.attachment;
+  assert.ok(newRequest);
+  expect(newRequest.requestId).not.toBe(attachment.requestId);
+  expect(newRequest).toMatchObject({ state: FeedbackAttachmentState.PENDING, threadVersion });
+  assertRejected(
+    await apply(
+      'late-original-confirm',
+      {
+        case: 'confirmAttachment',
+        value: { threadId, requestId: attachment.requestId, claimId: 'owner-claim' },
+      },
+      editorId,
+      boardId,
+    ),
+    FeedbackRejectionReason.NOT_FOUND,
+  );
+  const newClaim: Operation = {
+    case: 'claimAttachment',
+    value: { threadId, requestId: newRequest.requestId },
+  };
+  applied(await apply('new-owner-claim', newClaim, editorId, boardId));
   const confirm: Operation = {
     case: 'confirmAttachment',
-    value: { threadId, requestId: attachment.requestId, claimId: 'owner-claim' },
+    value: { threadId, requestId: newRequest.requestId, claimId: 'new-owner-claim' },
   };
   assertRejected(
     await apply('guest-confirm', confirm, teammateId, boardId),
@@ -239,7 +296,7 @@ test('queues a collaborator request, only lets one owner claim it, and confirms 
   applied(await apply('owner-confirm', confirm, editorId, boardId));
   const attached = await callProtobuf(server.address, editorId, getThread, { boardId, threadId });
   expect(attached.thread?.attachment).toMatchObject({
-    requestId: attachment.requestId,
+    requestId: newRequest.requestId,
     state: FeedbackAttachmentState.ATTACHED,
     threadVersion,
   });

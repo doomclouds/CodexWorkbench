@@ -290,7 +290,7 @@ function TextControls({
               <button
                 type="button"
                 key={value}
-                aria-label={'文字' + value}
+                aria-label={'文字' + label}
                 title={label}
                 aria-pressed={alignment === value}
                 disabled={disabled}

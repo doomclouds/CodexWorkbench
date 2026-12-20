@@ -206,6 +206,10 @@ for (const [name, filePath, text, rule = boundary] of rejected) {
 const accepted = [
   [
     source + 'text/canvas-extension.tsx',
+    "import type { CanvasSaveConfirmation } from '../../canvas/index.js';",
+  ],
+  [
+    source + 'text/canvas-extension.tsx',
     "import { normalizeSectionTitle } from '" + sectionTitle + "';",
   ],
   [source + 'index.ts', "import { svgExtension } from './svg/index.js';"],

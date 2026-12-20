@@ -378,7 +378,7 @@ test("[EDIT-TODO-05] 本机只读访客可展开全部任务，无写入控件",
     const guest = await probe.openGuest(board);
     await guest.getByRole("textbox", { name: /你的名字/u }).fill("任务清单查看者");
     await button(guest, "打开白板").click();
-    await expect(taskText(guest, "只读")).toBeVisible();
+    await expect(taskText(guest, "仅查看")).toBeVisible();
     const before = await studio.readBoard(board);
 
     const scope = await expand(guest, taskTitle);

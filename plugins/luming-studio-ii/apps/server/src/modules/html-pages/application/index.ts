@@ -16,8 +16,10 @@ import type {
   HtmlPageRepository,
   HtmlPageWriteResult,
 } from '../ports/index.js';
+import { createHtmlThumbnailRenderer, type CancelIfUnused } from './thumbnail-renderer.js';
 
 export type { HtmlPageEntry, HtmlPageSnapshot } from '../domain/index.js';
+export { createHtmlThumbnailRenderer } from './thumbnail-renderer.js';
 
 interface HtmlPageActor {
   readonly id: string;
@@ -30,10 +32,9 @@ interface HtmlPageServices {
   readonly newPageId: () => string;
   readonly fingerprint: (payload: string) => string;
   readonly renderThumbnail: (
-    pageId: string,
-    revision: bigint,
     source: string,
-  ) => Promise<Uint8Array>;
+    cancelIfUnused: CancelIfUnused,
+  ) => Promise<Uint8Array | undefined>;
 }
 
 interface CreatePageRequest extends ProjectPlacement {
@@ -171,6 +172,7 @@ export function createHtmlPageApplication(
   repository: HtmlPageRepository,
   services: HtmlPageServices,
 ) {
+  const renderThumbnail = createHtmlThumbnailRenderer(services.renderThumbnail);
   function writeContext(actorId: string, commandId: string, input: readonly unknown[]) {
     return {
       actorId,
@@ -197,13 +199,18 @@ export function createHtmlPageApplication(
 
   return {
     get,
-    thumbnail(actor: HtmlPageActor, pageId: string, requested?: bigint) {
+    thumbnail(
+      actor: HtmlPageActor,
+      pageId: string,
+      requested: bigint | undefined,
+      disconnected: () => boolean,
+    ) {
       const page = get(actor, pageId, requested);
       if (page.starter) {
         return Promise.resolve(new Uint8Array());
       }
 
-      return services.renderThumbnail(pageId, page.revision, page.source);
+      return renderThumbnail(pageId, page.revision, page.source, disconnected);
     },
     createNote(actor: HtmlPageActor, request: CreateNote) {
       const actorId = ownerId(actor);

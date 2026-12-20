@@ -202,6 +202,7 @@ message FeedbackRequestAttachment {
 message FeedbackAttachmentClaim {
   string thread_id = 1;
   string request_id = 2;
+  optional string claim_id = 3;
 }
 
 message FeedbackAttachmentConfirm {

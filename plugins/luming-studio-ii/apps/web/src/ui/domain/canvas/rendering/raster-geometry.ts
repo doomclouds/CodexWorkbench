@@ -7,8 +7,19 @@ import {
 } from '../connectors/path.js';
 import type { CanvasConnection, CanvasGeometry, CanvasShape } from '../contracts.js';
 import type { ProjectedCanvasObject } from '../scene/index.js';
+import {
+  defaultShapeOutlineWidth,
+  defaultShapeStrokeWidth,
+  hasDefaultShapeOutline,
+} from '../adapters/shape-outline-style.js';
 
-export type RasterPalette = { fill: string; stroke: string; connector: string; surface: string };
+export type RasterPalette = {
+  fill: string;
+  stroke: string;
+  outline: string;
+  connector: string;
+  surface: string;
+};
 
 const rasterShapes = ['rounded', 'rect', 'ellipse', 'diamond'] as const;
 
@@ -16,7 +27,6 @@ type RasterShape = (typeof rasterShapes)[number];
 
 const supportedShapes = new Set<CanvasShape>(rasterShapes);
 const literalColor = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|transparent)$/iu;
-const defaultShapeStroke = 1.4;
 const roundedCorner = 7;
 const connectorOverviewZoom = 0.5;
 const minimumConnectorPixels = 0.7;
@@ -64,7 +74,7 @@ export function canRasterizeGeometry(entry: ProjectedCanvasObject): boolean {
   }
 
   if (object.kind === 'shape') {
-    const strokeWidth = object.strokeWidth ?? defaultShapeStroke;
+    const strokeWidth = object.strokeWidth ?? defaultShapeStrokeWidth;
     const validStroke = Number.isFinite(strokeWidth) && strokeWidth >= 0;
 
     return isRasterShape(object.shape ?? 'rounded') && supportsColor(object.fill) && validStroke;
@@ -246,8 +256,11 @@ export function paintRasterGeometry(
       }
 
       const path = shapePath(entry, shape);
-      const width = object.strokeWidth ?? defaultShapeStroke;
-      const ink = object.stroke ?? palette.stroke;
+      const defaultOutline = hasDefaultShapeOutline(object);
+      const width = defaultOutline
+        ? defaultShapeOutlineWidth(zoom)
+        : (object.strokeWidth ?? defaultShapeStrokeWidth);
+      const ink = defaultOutline ? palette.outline : (object.stroke ?? palette.stroke);
       if (!object.hollow && object.fill !== 'transparent') {
         fill(path, object.fill ?? palette.fill);
       }

@@ -10,12 +10,14 @@ const peer = { actorId: 'editor', viewId: 'tab-1' };
 
 function fixture() {
   let now = 100_000;
+  let title = '原白板';
   const reader: RoomReader = {
     access: (_boardId, actorId) => ({
       role: actorId === 'owner' ? 'owner' : 'editor',
       displayName: 'Editor',
       canEdit: true,
       boardRevision: 0n,
+      boardTitle: title,
     }),
     timer: () => undefined,
     receipt: () => undefined,
@@ -39,11 +41,35 @@ function fixture() {
     application,
     events,
     subscription,
+    rename: (next: string) => {
+      title = next;
+    },
     advance: (milliseconds: number) => {
       now += milliseconds;
     },
   };
 }
+
+test('publishes confirmed catalog renames within the room without changing the geometry revision', () => {
+  const { application, events, subscription, rename } = fixture();
+  expect(subscription.initial.payload).toMatchObject({
+    kind: 'snapshot',
+    snapshot: { boardTitle: '原白板' },
+  });
+  rename('调度流程 · 已复核');
+  application.publishBoardTitle(boardId, 'owner');
+  application.publishBoardTitle('another-board', 'owner');
+  expect(events).toHaveLength(1);
+  expect(events[0]?.payload).toMatchObject({
+    kind: 'contentChanged',
+    change: { boardTitle: '调度流程 · 已复核', boardRevision: 0n },
+  });
+  expect(application.snapshot(boardId, peer.actorId).payload).toMatchObject({
+    kind: 'snapshot',
+    snapshot: { boardTitle: '调度流程 · 已复核', boardRevision: 0n },
+  });
+  application.close();
+});
 
 test('expires presence, rejects late duplicates and accepts a fresh same-view heartbeat', () => {
   const { application, advance, events, subscription } = fixture();

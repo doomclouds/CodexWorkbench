@@ -1,4 +1,5 @@
 import type { CanvasObjectDraft } from '../contracts.js';
+import { defaultShapeStrokeWidth, hasDefaultShapeOutline } from './shape-outline-style.js';
 
 type ShapeObject = Extract<CanvasObjectDraft, { kind: 'shape' }>;
 
@@ -12,7 +13,6 @@ interface CanvasShapeOutlineProps extends Pick<
 
 const roundedCorner = 7;
 const queueInset = 14;
-const defaultStrokeWidth = 1.4;
 const dashPattern = '6 5';
 
 function personPath(width: number, height: number) {
@@ -123,21 +123,23 @@ export function CanvasShapeOutline({
   shape,
   fill,
   stroke,
-  strokeWidth = defaultStrokeWidth,
+  strokeWidth = defaultShapeStrokeWidth,
   dashed,
   hollow,
 }: CanvasShapeOutlineProps) {
+  const defaultOutline = hasDefaultShapeOutline({ fill, stroke, strokeWidth, dashed, hollow });
   return (
     <svg
       className="studio-ui-canvas-shape-outline"
+      data-canvas-default-shape-outline={defaultOutline ? '' : undefined}
       aria-hidden="true"
       focusable="false"
       viewBox={`-2 -2 ${width + 4} ${height + 4}`}
       preserveAspectRatio="none"
       style={{
         fill: hollow ? 'none' : shapeColor(fill),
-        stroke: shapeColor(stroke),
-        strokeWidth,
+        stroke: defaultOutline ? undefined : shapeColor(stroke),
+        strokeWidth: defaultOutline ? undefined : strokeWidth,
         strokeDasharray: dashed ? dashPattern : undefined,
       }}
     >

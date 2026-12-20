@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useContext, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Button } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
@@ -8,7 +8,7 @@ import {
   DocumentReaderTools,
   type DocumentOutlineProps,
 } from './DocumentToolbar.js';
-import { DocumentViewportHeading } from './document-presentation.js';
+import { DocumentCanvasPeerNotice, DocumentViewportHeading } from './document-presentation.js';
 import { blockText, untitledDocument } from './model.js';
 import type { useDocumentViewport } from './useDocumentViewport.js';
 
@@ -57,6 +57,7 @@ function DocumentFocusedReading({
   children,
 }: DocumentReadingLayoutProps) {
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const peerNotice = useContext(DocumentCanvasPeerNotice);
   const outlineButton = useRef<HTMLButtonElement>(null);
   const { headings, attachOutline, reveal } = viewport;
   const hasHeadings = headings.length > 0;
@@ -110,6 +111,7 @@ function DocumentFocusedReading({
           <DocumentReaderTools viewport={viewport} showOutline={false} />
         </div>
         {renderActions(outline)}
+        <div className="studio-document-focused-peer-notice">{peerNotice}</div>
       </header>
       {showOutline && (
         <div className="studio-document-focused-mobile-outline">

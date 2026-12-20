@@ -1,9 +1,6 @@
 .studio-board-draft__entry {
-  position: absolute;
-  inset-block-start: var(--whiteboard-overlay-top);
-  inset-inline-start: 64px;
-  z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
@@ -11,12 +8,6 @@
 .whiteboard-editor__canvas[data-document-reading] {
   display: flex;
   flex-direction: column;
-}
-
-.whiteboard-editor__canvas[data-document-reading] > .studio-board-draft__entry {
-  position: static;
-  flex: none;
-  padding: 0.25rem 0.625rem;
 }
 
 .whiteboard-editor__canvas[data-document-reading] > .whiteboard-editor__live-canvas {

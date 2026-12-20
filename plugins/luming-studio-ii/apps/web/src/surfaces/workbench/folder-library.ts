@@ -29,7 +29,7 @@ interface Branch {
 }
 
 const failedConnection =
-  /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/i;
+  /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.|无法连接作品服务，请检查连接后重试。)$/i;
 const pageSize = 50;
 const loadingPage: FolderLibraryPage = { loading: true, loadingMore: false };
 export const workbenchLibraryName = '作品库';
@@ -338,6 +338,30 @@ export function createFolderLibrary(
 export type FolderLibrary = ReturnType<typeof createFolderLibrary>;
 
 const noSubscription = () => {};
+
+export function useLibraryPaths(library: FolderLibrary | undefined, folderIds: readonly string[]) {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const subscriptions = folderIds.map((folderId) => library?.subscribe(folderId, listener));
+      return () => subscriptions.forEach((stop) => stop?.());
+    },
+    [library, folderIds],
+  );
+  useSyncExternalStore(subscribe, () =>
+    JSON.stringify(
+      folderIds.map((folderId) => {
+        const contents = library?.getPage(folderId);
+        return [contents?.page?.path, contents?.error];
+      }),
+    ),
+  );
+  useEffect(() => {
+    if (library) {
+      const close = folderIds.map((folderId) => library.open(folderId));
+      return () => close.forEach((stop) => stop());
+    }
+  }, [library, folderIds]);
+}
 
 export function useLibraryPage(
   library: FolderLibrary | undefined,

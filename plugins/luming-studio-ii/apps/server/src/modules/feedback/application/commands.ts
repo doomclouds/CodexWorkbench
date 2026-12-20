@@ -139,8 +139,13 @@ function commandSignature(operation: FeedbackOperation): string {
         operation.expectedThreadVersion.toString(),
       ]);
     case 'claimAttachment':
-    case 'resetAttachmentClaim':
       return JSON.stringify([operation.kind, operation.threadId, operation.requestId]);
+    case 'resetAttachmentClaim':
+      return JSON.stringify(
+        operation.claimId === undefined
+          ? [operation.kind, operation.threadId, operation.requestId]
+          : [operation.kind, operation.threadId, operation.requestId, operation.claimId],
+      );
     case 'confirmAttachment':
       return JSON.stringify([
         operation.kind,

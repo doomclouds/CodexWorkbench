@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
 import { StatusText } from '../../../base/index.js';
 import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';
@@ -159,9 +159,12 @@ function TableCanvasView({
   content,
   onRetentionChange,
   onEditingChange,
+  onDraftChange: stage,
+  onSaveIssue: publishNotice,
   request,
 }: CanvasObjectViewProps) {
   const source = payload?.value;
+  const conflict = useRef(false);
   const projected = useMemo(() => {
     if (isTableValue(source) && source.id === id) {
       return source;
@@ -197,6 +200,7 @@ function TableCanvasView({
   }
 
   async function handleSave(draft: TableObjectDraft) {
+    conflict.current = false;
     const receipt = await request({
       name: 'table.save',
       expectedVersion: draft.base.version,
@@ -206,7 +210,9 @@ function TableCanvasView({
     if (receipt.ok && isTableValue(receipt.payload.value)) {
       return receipt.payload.value;
     }
+
     if (!receipt.ok) {
+      conflict.current = receipt.conflict === true;
       throw new Error(receipt.message + ' 草稿已保留。');
     }
 
@@ -232,6 +238,30 @@ function TableCanvasView({
       editRequest={editRequest}
       formatRequest={formatRequest}
       onSave={handleSave}
+      onDraftChange={
+        stage &&
+        ((draft, keep) =>
+          stage(
+            draft
+              ? {
+                  name: 'table.save',
+                  expectedVersion: draft.base.version,
+                  value: tableSaveValue(draft),
+                }
+              : undefined,
+            keep,
+          ))
+      }
+      onSaveIssue={
+        publishNotice &&
+        ((issue) =>
+          publishNotice({
+            objectId: id,
+            kind: 'table',
+            ...issue,
+            retry: conflict.current ? undefined : issue.retry,
+          }))
+      }
       onActivityChange={handleActivityChange}
     />
   );

@@ -27,6 +27,7 @@ import {
 } from './history-records.js';
 
 interface VersionHistoryPanelProps {
+  readonly open: boolean;
   readonly anchor: HTMLElement;
   readonly previewAnchor: HTMLElement | null;
   readonly boardId: string;
@@ -136,6 +137,7 @@ async function retainedChanges(
 }
 
 export function VersionHistoryPanel({
+  open,
   anchor,
   previewAnchor,
   boardId,
@@ -302,8 +304,12 @@ export function VersionHistoryPanel({
 
   function handleClose() {
     pendingSelection.current?.abort();
-    pendingList.current?.abort();
-    pendingChanges.current?.abort();
+    pendingSelection.current = undefined;
+    setLoadingRevision(undefined);
+    if (previewRevision === undefined) {
+      pendingList.current?.abort();
+      pendingChanges.current?.abort();
+    }
     onClose();
   }
 
@@ -589,14 +595,31 @@ export function VersionHistoryPanel({
 
   return (
     <AnchoredPopover
-      open
+      open={open}
       arrow={!previewAnchor}
       anchor={previewAnchor ?? anchor}
       label="版本历史面板"
       placement="bottom"
       align={previewAnchor ? 'end' : undefined}
-      initialFocus={() => closeButton.current?.focus({ preventScroll: true })}
-      restoreFocus={() => anchor.focus({ preventScroll: true })}
+      initialFocus={() => {
+        const selected =
+          previewRevision === undefined
+            ? undefined
+            : panel.current?.querySelector<HTMLButtonElement>(
+                `[aria-label="展开版本 ${previewRevision}"]`,
+              );
+
+        if (selected) {
+          selected.focus();
+        } else {
+          closeButton.current?.focus({ preventScroll: true });
+        }
+      }}
+      restoreFocus={() => {
+        if (previewRevision === undefined) {
+          anchor.focus({ preventScroll: true });
+        }
+      }}
       onRequestClose={(reason) => {
         if (reason === 'escape' && previewRevision !== undefined) {
           handleReturnToCurrent();

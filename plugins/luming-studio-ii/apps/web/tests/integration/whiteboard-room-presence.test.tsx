@@ -17,7 +17,26 @@ import type {
   WhiteboardPayloadResult,
   WhiteboardService,
 } from '../../src/data/whiteboard/index.js';
+import { createBoardDraftStorage, createCommandId } from '../../src/platform/browser/index.js';
+import { createAppMock } from '../support/whiteboard-app-mock.js';
 import { createControlFixture } from '../support/render-control.js';
+
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      configurable: true,
+    },
+    close: {
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+      configurable: true,
+    },
+  });
+}
 
 type ViewReporter = NonNullable<ComponentProps<typeof WhiteboardApp>['onViewContext']>;
 type ReportedView = Parameters<ViewReporter>[0];
@@ -81,6 +100,10 @@ function createRoomFixture() {
     updates,
     change(change: BoardRoomContentChange) {
       observer?.onContentChanged?.(change);
+    },
+    cursor(cursor: BoardRoomPresence['cursor']) {
+      state = { ...state, participants: state.participants.map((peer) => ({ ...peer, cursor })) };
+      listeners.forEach((listener) => listener());
     },
     gesture(gesture: BoardRoomGesturePreview | undefined) {
       const participants = state.participants.map((peer) => ({
@@ -508,6 +531,38 @@ test('follows a larger peer viewport, publishes world pointer coordinates and de
   }
 });
 
+test('names the actual topmost shape at the followed cursor, including peer drag previews', async () => {
+  const top = { ...shape, id: 'top', label: '' };
+  const app = roomApp({
+    async getScene(boardId) {
+      return { boardId, title: '共享白板', revision: 0n, objects: [shape, top], canEdit: true };
+    },
+  });
+  const cursorLabel = () => app.host.querySelector('.room-presence-cursor > span')?.textContent;
+  try {
+    await app.open();
+    await act(async () => app.room.cursor({ x: 80, y: 80 }));
+    await click('此刻在这里');
+    await click('跟随 作者');
+    await nextFrame();
+    expect(app.views.at(-1)?.viewport.zoom).toBe(0.25);
+    expect(cursorLabel()).toBe('作者');
+
+    await act(async () =>
+      app.room.gesture({
+        kind: 'move',
+        changes: [{ id: top.id, expectedVersion: 0, geometry: { ...top.geometry, x: 350 } }],
+      }),
+    );
+    expect(cursorLabel()).toBe('作者 · 待确认');
+
+    await act(async () => app.room.gesture(undefined));
+    expect(cursorLabel()).toBe('作者');
+  } finally {
+    app.dispose();
+  }
+});
+
 test('applies room object metadata without rereading the scene and clears view context on access loss', async () => {
   const app = roomApp();
   try {
@@ -644,5 +699,112 @@ test('shows an unsaved pointer drag in a second whiteboard view and clears it on
   } finally {
     recipient.dispose();
     sender.dispose();
+  }
+});
+
+test('exposes an unsent text draft after the peer deletes its object without requiring a reload', async () => {
+  const boardId = 'removed-draft-board';
+  const actorId = 'removed-draft-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const room = createRoomFixture();
+  const object = { ...shape, payloadVersion: 0n };
+  let removed = false;
+  const commands: EditObjectContentCommand[] = [];
+  const unused = async (): Promise<never> => {
+    throw new Error('Unexpected mutation');
+  };
+  const service: WhiteboardService = {
+    async getScene() {
+      return {
+        boardId,
+        title: '远程删除并保留草稿',
+        revision: removed ? 1n : 0n,
+        objects: removed ? [] : [object],
+        canEdit: true,
+      };
+    },
+    async getPayloads() {
+      return removed
+        ? []
+        : [
+            {
+              kind: 'loaded',
+              payload: {
+                id: object.id,
+                version: 0n,
+                body: { kind: 'text', value: { text: object.label } },
+              },
+            },
+          ];
+    },
+    moveObjects: unused,
+    getReceipt: async () => undefined,
+  };
+  const editService: WhiteboardEditService = {
+    async editContent(command) {
+      commands.push(command);
+      throw new Error('Unexpected save');
+    },
+    editGeometry: unused,
+    attachImage: unused,
+    getReceipt: async () => undefined,
+  };
+  const app = createAppMock(service, {
+    editService,
+    room: room.session,
+    localDrafts: { actorId, storage },
+  });
+
+  try {
+    await app.open(boardId);
+    const point = { x: 60, y: 60 };
+    await app.drag(point, point);
+    await app.update(() =>
+      app
+        .canvas()
+        .dispatchEvent(
+          new MouseEvent('dblclick', { bubbles: true, clientX: point.x, clientY: point.y }),
+        ),
+    );
+    const editor = app.host.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
+    if (!editor) {
+      throw new Error('Missing text editor');
+    }
+
+    await app.update(() => {
+      editor.textContent = '对象删除前的文字';
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(commands).toEqual([]);
+    expect(storage.list(scope)).toHaveLength(1);
+    await app.update(() => {
+      removed = true;
+      room.change({
+        revision: 1n,
+        changedObjectIds: [],
+        removedObjectIds: [object.id],
+        refreshScene: false,
+      });
+    });
+    expect(app.host.querySelector('[role="textbox"][contenteditable="true"]')).toBeNull();
+    expect(commands).toEqual([]);
+    expect(app.host.querySelector('.whiteboard-chrome__status')?.getAttribute('aria-label')).toBe(
+      '本机草稿待处理',
+    );
+    await app.click('本机草稿');
+    expect(app.host.textContent).toContain('对象删除前的文字');
+    await app.click('文字草稿 · 对象删除前的文字');
+    expect(app.host.textContent).toContain('原对象已不在当前白板');
+    expect(
+      [...app.host.querySelectorAll('button')].find(
+        (button) => button.textContent === '应用已比较的草稿',
+      )?.disabled,
+    ).toBe(true);
+  } finally {
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
   }
 });

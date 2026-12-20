@@ -265,7 +265,7 @@ test("[EDIT-EXTRA-05] 一次文字保存未送达后重载，从本机草稿恢�
 
   const apply = button(page, "应用已比较的草稿");
   await button(page, "本机草稿").click();
-  await button(page, "文字草稿 · " + textId).click();
+  await button(page, "文字草稿 · " + draft).click();
 
   await expect(apply).toBeEnabled();
   await screenshot(page, testInfo, "text-draft-recovery-entry");

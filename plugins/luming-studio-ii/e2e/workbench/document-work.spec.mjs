@@ -148,6 +148,56 @@ test("[WB-DOCUMENT-11] 两段正文分别撤销和重做，重开后仍保留各
   await screenshot(page, info, "independent-undo-reopened");
 });
 
+test("[WB-DOCUMENT-15] 删除正文块后撤销和重做只作用于该块，保存重开保留另一段", async ({
+  page,
+  studio,
+}, info) => {
+  const name = "交付排期";
+  await page.goto(studio.url);
+  await createWork(page, name, "blank");
+  const paper = page.getByRole("article", { name: "文档正文", exact: true });
+  const edit = paper.getByRole("textbox");
+  await button(page, "开始写正文").click();
+  await expect(edit).toBeFocused();
+  await page.keyboard.insertText("Monday");
+  await button(page, "插入").click();
+  await page.getByRole("menuitem", { name: "正文", exact: true }).click();
+  await expect(edit.nth(1)).toBeFocused();
+  await page.keyboard.insertText("Thursday");
+  await edit.first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" 5pm");
+  await expect(paper.getByText("Monday 5pm", { exact: true })).toBeVisible();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+
+  await paper.getByRole("button", { name: /^删除 Monday 5pm/u }).click();
+  await expect(edit).toHaveCount(1);
+  await expect(edit).toContainText("Thursday");
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await screenshot(page, info, "document-deletion");
+
+  await edit.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(edit).toHaveCount(2);
+  await expect(edit.first()).toContainText("Monday 5pm");
+  await expect(edit.last()).toContainText("Thursday");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(edit.first()).toContainText("Monday 5pm");
+  await expect(edit.last()).toContainText("Thursday");
+  await button(page, "重做删除").click();
+  await expect(edit).toHaveCount(1);
+  await expect(edit).toContainText("Thursday");
+  await button(page, "撤销删除").click();
+  await expect(edit).toHaveCount(2);
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await button(page, "返回工作台").click();
+  await page.reload();
+  await button(page, "打开文档：" + name).click();
+  await expect(edit.first()).toContainText("Monday 5pm");
+  await expect(edit.last()).toContainText("Thursday");
+  await screenshot(page, info, "document-delete-undo-reopened");
+});
+
 test("[WB-DOCUMENT-14] 长正文跨段修改，撤销和重做后重开仍保留各段内容", async ({
   page,
   studio,
@@ -281,6 +331,29 @@ test("[WB-DOCUMENT-12] 明暗主题下列表链接的占位文字、网址和光
     await field.press("Escape");
     await expect(field).toBeHidden();
   }
+  const revised = "V08 输出数据 已复核";
+  const savedLink = "https://example.com/review/08";
+  await page.getByText("V08 输出数据", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" 已复核");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+y");
+  await expect(page.getByText(revised, { exact: true })).toBeVisible();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.press("ControlOrMeta+k");
+  const field = page.getByRole("textbox", { name: "编辑链接地址", exact: true });
+  await expect(field).toBeFocused();
+  await field.fill(savedLink);
+  await field.press("Enter");
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await button(page, "返回工作台").click();
+  await page.reload();
+  await button(page, "打开文档：" + name).click();
+  await expect(page.getByRole("link", { name: revised, exact: true })).toHaveAttribute(
+    "href",
+    savedLink,
+  );
 });
 
 async function insertFirstHeading(page, info) {

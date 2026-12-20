@@ -546,8 +546,24 @@ it('retains failed drafts and their original CAS base when remote content arrive
   );
   expect(editor().textContent).toBe('Local draft');
   expect(activity.mock.lastCall?.[0]).toMatchObject({ editing: true, dirty: true });
+  type('Newer local input');
+  await key('Escape');
+  expect(onSave).toHaveBeenCalledTimes(1);
   await mouse(toolbarButton('重试保存表格'), 'click');
-  expect(onSave).toHaveBeenNthCalledWith(2, expect.objectContaining({ base: initial }));
+  expect(onSave).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({
+      base: initial,
+      value: expect.objectContaining({
+        data: expect.objectContaining({
+          rows: [
+            ['Local draft', 'B'],
+            ['C', 'D'],
+          ],
+        }),
+      }),
+    }),
+  );
 
   await mouse(toolbarButton('放弃表格草稿'), 'click');
   expect(cell(0, 0).textContent).toBe('Remote edit');

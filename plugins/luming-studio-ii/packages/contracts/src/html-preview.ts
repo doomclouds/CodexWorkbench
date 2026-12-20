@@ -69,6 +69,7 @@ const locator = `<script>
 (() => {
   const privateText = "input,textarea,select,option,[contenteditable],script,style";
   const semantic = "button,a,input,textarea,select,label,[role=button]";
+  let selectedElement;
 
   function controlSelector(element) {
     if (!element.matches("input,textarea,select,button")) return "";
@@ -137,7 +138,7 @@ const locator = `<script>
     return text.trim().replace(/\\s+/g, " ").slice(0, 256);
   }
 
-  function locate(area) {
+  function locate(area, remember) {
     const hits = new Set();
     const W = innerWidth, H = innerHeight;
     const left = area.x * W, top = area.y * H;
@@ -159,6 +160,10 @@ const locator = `<script>
       }
     }
     if (!hits.size) sample((left + right) / 2, (top + bottom) / 2);
+    if (remember) {
+      const element = hits.values().next().value;
+      selectedElement = element ? new WeakRef(element) : undefined;
+    }
     return describe(hits);
   }
 
@@ -187,7 +192,12 @@ const locator = `<script>
     event.stopImmediatePropagation();
     const port = event.ports[0];
     try {
-      port.postMessage({ targets: locate(event.data.area), viewportWidth: innerWidth, viewportHeight: innerHeight, scroll: {x: scrollX, y: scrollY} });
+      const element = selectedElement?.deref();
+      const visible = element?.isConnected && element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+      const targets = event.data.area === "selected-element"
+        ? describe(visible ? [element] : [])
+        : locate(event.data.area, event.data.remember);
+      port.postMessage({ targets, viewportWidth: innerWidth, viewportHeight: innerHeight, scroll: {x: scrollX, y: scrollY} });
     } finally {
       port.close();
     }

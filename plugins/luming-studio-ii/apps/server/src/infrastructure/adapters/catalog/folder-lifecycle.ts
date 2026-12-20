@@ -23,7 +23,7 @@ import { contentSources, folderAfterPurge, type FolderChange } from '../library-
 import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
 import {
   differentFolderCommand,
-  folderPurgeImpact,
+  previewFolderPurge,
   requireUnusedFolderCommand,
   purgeFolderBatch,
   removeBatchMembers,
@@ -200,7 +200,7 @@ export function createFolderLifecycleRepository(
     previewFolderDelete: (actor, folderId) =>
       database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
     previewFolderPurge: (actor, batchId) =>
-      database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
+      database.read((db) => previewFolderPurge(db, actor, batchId, fingerprint, readers)),
     purgeFolder(actor, command) {
       validateCommand(command.commandId);
       return commitChange(database, onChanged, (db) =>

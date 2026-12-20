@@ -27,13 +27,18 @@ import type {
   CanvasViewportRequest,
 } from './contracts.js';
 import { CanvasOverlays } from './overlays/index.js';
+import {
+  CanvasDraftPublisher,
+  CanvasSaveNoticePublisher,
+} from './rendering/CanvasRegisteredBody.js';
 import { CanvasObjects } from './rendering/index.js';
 import { createCanvasObjectStore, useObjectLayer } from './rendering/object-store.js';
 import { canPlanRasterBatches } from './rendering/raster-batches.js';
 import { isObjectLocked, projectObject, sceneObjectBounds } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
-import { expandSelectionIds, sameIds } from './selection/index.js';
+import { expandSelectionIds, hitTestScene, sameIds } from './selection/index.js';
 import {
+  boardToScreen,
   fitViewport,
   getViewportBounds,
   MAX_ZOOM,
@@ -46,6 +51,38 @@ import './Canvas.css';
 
 const fitPadding = 72;
 const presentationPadding = 48;
+
+function GestureNotice({ notice }: { notice?: string }) {
+  return (
+    notice && (
+      <div className="studio-canvas__gesture-notice" role="status">
+        {notice}
+      </div>
+    )
+  );
+}
+
+function PointerOverlay({
+  render,
+  index,
+  changes,
+}: {
+  readonly render: CanvasProps['renderPointerOverlay'];
+  readonly index: SceneIndex;
+  readonly changes: ReturnType<typeof useCanvasModel>['peerChanges'];
+}) {
+  return render?.((point, zoom) => {
+    const id = hitTestScene(index, point, zoom, changes);
+    return id === undefined ? undefined : index.get(id);
+  });
+}
+
+function selectionPointInViewport(
+  point: ReturnType<typeof useCanvasInput>['selectionPoint'],
+  viewport: Parameters<typeof boardToScreen>[1],
+) {
+  return point && boardToScreen(point, viewport);
+}
 
 function selectionState(
   props: CanvasProps,
@@ -142,6 +179,7 @@ function CanvasSession(props: CanvasProps) {
   const {
     index,
     pending,
+    peerChanges,
     selected,
     painted,
     bodyZooms,
@@ -197,7 +235,7 @@ function CanvasSession(props: CanvasProps) {
 
     const bounds = [];
     for (const id of ids) {
-      const item = projectObject(index, pending, id);
+      const item = projectObject(index, peerChanges, id);
       if (item) {
         bounds.push(sceneObjectBounds(index, item));
       }
@@ -235,6 +273,7 @@ function CanvasSession(props: CanvasProps) {
     size,
     index,
     pending,
+    peerChanges,
     registry,
     frame: controller,
     fitScene: resolveSceneFit,
@@ -242,7 +281,7 @@ function CanvasSession(props: CanvasProps) {
   });
   const actions = useCanvasRenderActions(props);
   const localDraft = input.draftForFrame(frame);
-  const drafts = useCanvasDrafts(props.pendingEdits, localDraft, { index, pending });
+  const drafts = useCanvasDrafts(props.pendingEdits, localDraft, { index, pending }, peerChanges);
   const selection = selectionState(props, input, index, registry);
   const { activeSelectedZoomId } = selection;
   const controls = selectionControls(
@@ -543,6 +582,7 @@ function CanvasSession(props: CanvasProps) {
       <CanvasOverlays
         viewport={frame.viewport}
         viewportSize={size}
+        protectedPoint={selectionPointInViewport(input.selectionPoint, frame.viewport)}
         selectionActions={selection.actions}
         selected={selection.selecting ? selected : []}
         marquee={frame.marquee}
@@ -554,10 +594,18 @@ function CanvasSession(props: CanvasProps) {
         onPortPointerDown={input.handlePortPointerDown}
         onConnectorPointerDown={input.handleConnectorPointerDown}
       />
+      <GestureNotice notice={input.notice} />
+      <PointerOverlay render={props.renderPointerOverlay} index={index} changes={peerChanges} />
     </div>
   );
 }
 
 export function Canvas(props: CanvasProps) {
-  return <CanvasSession key={JSON.stringify([props.viewId, props.scene.boardId])} {...props} />;
+  return (
+    <CanvasDraftPublisher.Provider value={props.onObjectDraftChange}>
+      <CanvasSaveNoticePublisher.Provider value={props.onObjectSaveIssue}>
+        <CanvasSession key={JSON.stringify([props.viewId, props.scene.boardId])} {...props} />
+      </CanvasSaveNoticePublisher.Provider>
+    </CanvasDraftPublisher.Provider>
+  );
 }

@@ -26,6 +26,7 @@ describe('Canvas selection chrome', () => {
   let handleBounds: DOMRect;
   let dockBounds: DOMRect;
   let canvasBounds: DOMRect;
+  let editorBounds: DOMRect;
   let toolbarWidth: number;
 
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('Canvas selection chrome', () => {
     handleBounds = new DOMRect();
     dockBounds = new DOMRect();
     canvasBounds = new DOMRect(0, 0, 640, 480);
+    editorBounds = new DOMRect();
     toolbarWidth = 100;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function bounds(
       this: HTMLElement,
@@ -53,6 +55,9 @@ describe('Canvas selection chrome', () => {
       }
       if (this.hasAttribute('data-canvas-external-title')) {
         return titleBounds;
+      }
+      if (this.getAttribute('contenteditable') === 'true') {
+        return editorBounds;
       }
 
       return this.hasAttribute('data-canvas-handle') ? handleBounds : new DOMRect();
@@ -302,6 +307,84 @@ describe('Canvas selection chrome', () => {
     const top = Number.parseFloat(toolbar?.style.top ?? '');
     expect(top).toBeGreaterThanOrEqual(controlBounds.bottom);
     expect(top + 42).toBeLessThanOrEqual(handleBounds.top);
+  });
+
+  it('keeps the toolbar clear of an editor when room is available', () => {
+    editorBounds = new DOMRect(60, 60, 110, 55);
+    renderCanvas({
+      contentById: new Map([
+        [
+          'card',
+          <div key="editor" contentEditable suppressContentEditableWarning>
+            正文
+          </div>,
+        ],
+      ]),
+      selectionActions: <button>设置文字格式</button>,
+    });
+    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
+    const left = Number.parseFloat(toolbar?.style.left ?? '');
+    const top = Number.parseFloat(toolbar?.style.top ?? '');
+
+    expect(toolbar?.style.visibility).toBe('visible');
+    expect(
+      left + toolbarWidth <= editorBounds.left ||
+        left >= editorBounds.right ||
+        top + 42 <= editorBounds.top ||
+        top >= editorBounds.bottom,
+    ).toBe(true);
+  });
+
+  it('keeps formatting accessible and moves away from the caret line in a full-screen editor', () => {
+    canvasBounds = new DOMRect(0, 0, 420, 345);
+    editorBounds = canvasBounds;
+    toolbarWidth = 380;
+    controlBounds = new DOMRect(12, 90, 44, 210);
+    dockBounds = new DOMRect(280, 295, 130, 40);
+    const lineBounds = new DOMRect(30, 12, 0, 40);
+    const createRange = document.createRange.bind(document);
+    vi.spyOn(document, 'createRange').mockImplementation(() =>
+      Object.assign(createRange(), { getBoundingClientRect: () => lineBounds }),
+    );
+    renderCanvas({
+      scene: {
+        ...scene,
+        objects: [
+          {
+            ...scene.objects[0]!,
+            geometry: { x: -90, y: -90, width: 600, height: 600, rotation: 0 },
+          },
+        ],
+      },
+      initialViewport: { x: 0, y: 0, zoom: 1 },
+      contentById: new Map([
+        [
+          'card',
+          <div key="editor" contentEditable suppressContentEditableWarning>
+            正在编辑文字
+          </div>,
+        ],
+      ]),
+      selectionActions: <button>设置文字格式</button>,
+    });
+    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
+    const editor = fixture.host.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (!toolbar || !editor?.firstChild) {
+      throw new Error('Expected an editor and formatting toolbar.');
+    }
+
+    expect(toolbar.style.visibility).toBe('visible');
+    expect(toolbar.style.top).toBe('12px');
+
+    act(() => {
+      editor.focus();
+      document.getSelection()?.collapse(editor.firstChild, 0);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+
+    expect(toolbar.style.visibility).toBe('visible');
+    expect(Number.parseFloat(toolbar.style.top)).toBeGreaterThanOrEqual(lineBounds.bottom);
+    expect(Number.parseFloat(toolbar.style.top) + 42).toBeLessThanOrEqual(canvasBounds.bottom);
   });
 
   it('keeps neighboring section titles and the selected object handles clear', () => {

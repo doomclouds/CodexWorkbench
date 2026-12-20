@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Folder } from 'lucide-react';
 import type { CatalogFolderLifecycle, DeletedCatalogFolder } from '../../data/catalog/index.js';
 import { Button } from '../../ui/base/index.js';
+import { describeRecycleError } from './recycle-bin-commands.js';
 import {
   RecycleRowActions,
   RecycleRowTime,
@@ -72,7 +73,7 @@ export function useRecycleFolders(query: string, service?: CatalogFolderLifecycl
             list: {
               kind: 'error',
               batches: previous?.service === service ? previous.list.batches : [],
-              message: error instanceof Error ? error.message : String(error),
+              message: describeRecycleError(error),
             },
           }));
         }

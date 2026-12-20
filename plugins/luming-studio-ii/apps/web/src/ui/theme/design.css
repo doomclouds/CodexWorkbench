@@ -42,6 +42,7 @@
   --studio-ui-shadow: light-dark(#2224281f, #00000055);
   --studio-ui-ambient-shadow: light-dark(#2224280a, #00000033);
   --studio-ui-board-canvas: light-dark(#f2f2f2, #1f1f1d);
+  --studio-ui-shape-outline: light-dark(#95958f, #00000000);
   --studio-ui-canvas-grid: light-dark(#20212421, #ffffff29);
   --studio-ui-canvas-rule: light-dark(#c2c4cb, #666970);
   --studio-ui-folder-clay: light-dark(#c88644, #e4a468);
@@ -98,6 +99,7 @@
   --studio-ui-icon-size: 18px;
   --studio-ui-toolbar-height: 48px;
   --studio-ui-tool-size: 40px;
+  --studio-ui-touch-target: 44px;
   --studio-ui-tool-gap: 4px;
   --studio-ui-edge: 8px;
   --studio-ui-sidebar: 260px;

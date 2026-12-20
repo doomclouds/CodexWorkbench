@@ -102,7 +102,16 @@ export function describePurgeRejection(reason: string) {
 }
 
 export function describeRecycleError(cause: unknown) {
-  return cause instanceof Error ? cause.message : '回收站操作未完成。';
+  const message = cause instanceof Error ? cause.message : '回收站操作未完成。';
+  if (
+    /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/i.test(
+      message,
+    )
+  ) {
+    return '无法连接作品服务，请检查连接后重试。';
+  }
+
+  return message;
 }
 
 export async function recoverRecycleReceipt(

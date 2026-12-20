@@ -538,7 +538,10 @@ it('opens parallel works and lets the workbench organize existing pages without 
     expect(button(fixture.host, '新建白板')).toBeDefined();
     expect(fixture.host.querySelector('input[accept*=".html"]')).toBeNull();
     await click(fixture.host, '新建作品');
-    expect(menuItems(fixture.host)).toEqual(['白板', '新建子文件夹', '导入作品']);
+    expect(menuItems(fixture.host)).toEqual(['白板', '新建子文件夹', '导入作品（未归入项目）']);
+    const importAction = button(fixture.host, '导入作品');
+    expect(importAction.getAttribute('aria-description')).toBe('导入到未归入项目');
+    expect(importAction.disabled).toBe(true);
     await click(fixture.host, '新建作品');
 
     await click(fixture.host, '管理文件夹：项目');

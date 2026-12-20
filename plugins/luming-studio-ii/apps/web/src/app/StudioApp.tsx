@@ -178,7 +178,7 @@ function GuestWhiteboard({
       const connected = online && !wasOnline;
       wasOnline = online;
       if (online || state.status === 'accessLost') {
-        const actor = state.canEdit ? state.actorId : undefined;
+        const actor = online ? state.actorId : undefined;
         if (knownActor !== actor) {
           knownActor = actor;
           setDraftIdentity(actor ? { room: session, actorId: 'guest:' + actor } : undefined);
@@ -196,9 +196,7 @@ function GuestWhiteboard({
 
   const draftActor = draftIdentity?.room === room ? draftIdentity?.actorId : undefined;
   const localDrafts =
-    access.canEdit && props.localDrafts && draftActor
-      ? { ...props.localDrafts, actorId: draftActor }
-      : undefined;
+    props.localDrafts && draftActor ? { ...props.localDrafts, actorId: draftActor } : undefined;
   const readyToEdit = !props.localDrafts || !room || draftActor !== undefined;
 
   return (
@@ -310,6 +308,14 @@ export function StudioApp(props: StudioAppProps) {
   };
   const importFlow = useArchiveImport({ ...openCreatedBoard, service: archiveImport });
   const [creationNotice, setCreationNotice] = useState<ComponentProps<typeof AppShell>['notice']>();
+  const shellNotice = useMemo(() => {
+    const feedback = importFlow.feedback;
+    if (location.kind !== 'workbench' && feedback?.kind === 'success' && feedback.actions) {
+      return { ...feedback, actions: undefined };
+    }
+
+    return feedback ?? creationNotice;
+  }, [creationNotice, importFlow.feedback, location.kind]);
   const dismissCreationNotice = useCallback(() => setCreationNotice(undefined), []);
   const creation = useBoardCreation({
     ...openCreatedBoard,
@@ -691,8 +697,9 @@ export function StudioApp(props: StudioAppProps) {
   return (
     <AppShell
       resolvedTheme={resolvedTheme}
-      notice={importFlow.feedback ?? creationNotice}
+      notice={shellNotice}
       onDismissNotice={importFlow.feedback ? importFlow.dismissFeedback : dismissCreationNotice}
+      onPageInteraction={location.kind === 'workbench' ? importFlow.noteInteraction : undefined}
       guest={guestShell}
     >
       {!guestEntry && renderPage()}

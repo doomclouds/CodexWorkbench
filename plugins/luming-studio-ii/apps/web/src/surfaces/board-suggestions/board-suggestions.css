@@ -160,3 +160,45 @@
   position: relative;
   min-block-size: 0;
 }
+
+.board-suggestion-dialog {
+  pointer-events: auto;
+}
+
+.board-suggestion-dialog__text {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--studio-ui-space-1);
+}
+
+.board-suggestion-dialog__text > span {
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-sm);
+}
+
+.board-suggestion-dialog__text > p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.board-suggestion-dialog__canvas {
+  position: relative;
+  min-inline-size: 0;
+  block-size: clamp(112px, 35dvh, 400px);
+  overflow: hidden;
+  background-color: var(--studio-ui-board-canvas);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-control-radius);
+}
+
+@media (max-height: 480px) {
+  .board-suggestion-dialog {
+    --studio-ui-dialog-gap: 8px;
+    --studio-ui-dialog-padding: 12px;
+  }
+
+  .board-suggestion-dialog__canvas {
+    block-size: clamp(80px, 31dvh, 128px);
+  }
+}

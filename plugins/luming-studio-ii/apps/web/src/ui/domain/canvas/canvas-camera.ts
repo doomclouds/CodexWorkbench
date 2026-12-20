@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { defaultShapeOutlineWidth } from './adapters/shape-outline-style.js';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
 
@@ -7,6 +8,7 @@ const largeZoomSettleMs = 200;
 const maximumZoomSettleMs = 320;
 const largeCameraLayerSize = 256;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
+const shapeStrokeProperty = '--studio-ui-canvas-default-shape-outline-width';
 
 function gridSpacing(zoom: number) {
   const spacing = 20 * zoom;
@@ -361,6 +363,10 @@ export function useCanvasCamera(
         }
 
         sectionOutlines.update(layer, transform ? zoom : 1);
+        const shapeStrokeWidth = `${defaultShapeOutlineWidth(transform ? zoom : 1)}px`;
+        if (layer.style.getPropertyValue(shapeStrokeProperty) !== shapeStrokeWidth) {
+          layer.style.setProperty(shapeStrokeProperty, shapeStrokeWidth);
+        }
       }
 
       const background = grid.current;

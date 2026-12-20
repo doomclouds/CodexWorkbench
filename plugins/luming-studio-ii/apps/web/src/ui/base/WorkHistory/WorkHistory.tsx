@@ -24,6 +24,7 @@ export interface WorkHistoryProps {
   readonly icon: ReactNode;
   readonly saveLabel: string;
   readonly previewUnavailable?: string | undefined;
+  readonly notice?: string | undefined;
   readonly revision: bigint;
   readonly latest: bigint;
   readonly historical: boolean;
@@ -63,8 +64,14 @@ function groupRevisions(revisions: readonly Entry[]) {
   return groups;
 }
 
-function hasNewerRevision(page: Revisions | undefined, revision: bigint, historical: boolean) {
-  return !historical && page?.latestRevision !== undefined && page.latestRevision > revision;
+function highestRevision(page: Revisions | undefined, initialLatest: bigint) {
+  return page?.latestRevision !== undefined && page.latestRevision > initialLatest
+    ? page.latestRevision
+    : initialLatest;
+}
+
+function hasNewerRevision(latest: bigint, revision: bigint, historical: boolean) {
+  return !historical && latest > revision;
 }
 
 export function WorkHistory({
@@ -74,6 +81,7 @@ export function WorkHistory({
   icon,
   saveLabel,
   previewUnavailable,
+  notice,
   revision,
   latest: initialLatest,
   historical,
@@ -91,6 +99,10 @@ export function WorkHistory({
     setBusy(true);
     setError('');
     setQuery(beforeRevision === undefined ? {} : { beforeRevision });
+  }
+  function handleViewLatest() {
+    close.current?.focus({ preventScroll: true });
+    onLatest();
   }
 
   useEffect(() => {
@@ -116,8 +128,8 @@ export function WorkHistory({
     return () => request.abort();
   }, [list, query]);
 
-  const latest = page?.latestRevision ?? initialLatest;
-  const newer = hasNewerRevision(page, revision, historical);
+  const latest = highestRevision(page, initialLatest);
+  const newer = hasNewerRevision(latest, revision, historical);
   const activeLabel = historical ? '正在预览' : '正在查看';
   const groups = groupRevisions(page?.revisions ?? []);
   return (
@@ -140,7 +152,7 @@ export function WorkHistory({
       }}
       onRequestClose={(reason) => {
         if (historical && reason === 'escape') {
-          onLatest();
+          handleViewLatest();
         } else {
           onClose();
         }
@@ -171,15 +183,16 @@ export function WorkHistory({
             刷新
           </button>
         </div>
-        {historical && <Button label="返回当前版本" onActivate={onLatest} />}
+        {historical && <Button label="返回当前版本" onActivate={handleViewLatest} />}
         {newer && (
           <Button
             label="查看最新版本"
             disabled={Boolean(previewUnavailable)}
-            onActivate={onLatest}
+            onActivate={handleViewLatest}
           />
         )}
         {previewUnavailable && <p>{previewUnavailable}</p>}
+        {notice && <p>{notice}</p>}
         {error && <p role="alert">{error}</p>}
         {!page && busy && <p role="status">正在加载历史记录…</p>}
         {page && !page.revisions.length && <p>还没有历史记录</p>}
@@ -225,7 +238,13 @@ export function WorkHistory({
                       <button
                         type="button"
                         disabled={r === revision || Boolean(previewUnavailable)}
-                        onClick={() => onSelect(r)}
+                        onClick={(event) => {
+                          event.currentTarget
+                            .closest('article')
+                            ?.querySelector<HTMLButtonElement>('.work-history-row')
+                            ?.focus({ preventScroll: true });
+                          onSelect(r);
+                        }}
                       >
                         {r === revision ? activeLabel : '预览版本'}
                       </button>

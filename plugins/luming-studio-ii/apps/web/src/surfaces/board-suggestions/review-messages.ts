@@ -16,7 +16,10 @@ const rejectionMessages: Readonly<Record<Rejection, string>> = {
   unknown: '服务拒绝了此操作。',
 };
 
-export const reviewConflict = '白板或建议已更新。请重新读取并核对方案。';
+export const reviewConflict =
+  '白板或建议已更新，本次未应用。若原文已变更，请清除旧建议并重新生成。';
+export const withdrawalConflict =
+  '后续已有编辑或建议已更新，本次未撤回。请核对当前白板；可清除建议并保留已应用内容。';
 
 export function rejectionMessage(reason: Rejection): string {
   return rejectionMessages[reason];

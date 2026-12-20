@@ -91,12 +91,13 @@ function projectedChanges(
   index: SceneIndex,
   pending: ReadonlyMap<string, CanvasObjectChange>,
   preview: CanvasFrame['preview'],
+  peerChanges: ReadonlyMap<string, CanvasObjectChange>,
 ) {
   if (!preview || !isCurrentEdit(index, pending, preview.changes)) {
-    return pending;
+    return peerChanges;
   }
 
-  const changes = new Map(pending);
+  const changes = new Map(peerChanges);
   for (const change of preview.changes) {
     changes.set(change.id, change);
   }
@@ -348,10 +349,14 @@ export function useCanvasModel(
     () => buildPendingEdits(index, pendingEdits ?? []),
     [index, pendingEdits],
   );
+  const peerChanges = useMemo(
+    () => applyGesturePreviews(index, pending, remoteGesturePreviews),
+    [index, pending, remoteGesturePreviews],
+  );
   const preview = canEdit ? (frame.preview ?? frame.localMove) : undefined;
   const changes = useMemo(
-    () => projectedChanges(index, pending, preview),
-    [index, pending, preview],
+    () => projectedChanges(index, pending, preview, peerChanges),
+    [index, pending, preview, peerChanges],
   );
   const viewport = frame.viewport;
   const bounds = useWindowBounds(
@@ -378,14 +383,6 @@ export function useCanvasModel(
     () => queryScene(index, bounds, windowChanges),
     [index, bounds, windowChanges],
   );
-  const displayChanges = useMemo(
-    () => applyGesturePreviews(index, windowChanges, remoteGesturePreviews),
-    [index, windowChanges, remoteGesturePreviews],
-  );
-  const displayCandidates = useMemo(
-    () => (displayChanges === windowChanges ? windowed : queryScene(index, bounds, displayChanges)),
-    [index, bounds, windowChanges, displayChanges, windowed],
-  );
   const presentationIds = useMemo(
     () => presentedIds(presentation, index, pending),
     [presentation, index, pending],
@@ -395,24 +392,16 @@ export function useCanvasModel(
       return undefined;
     }
 
-    return queryScene(
-      index,
-      getViewportBounds(viewport, size, viewOverscan),
-      displayChanges,
-    ).filter(({ object }) => presentationIds?.has(object.id) !== false);
-  }, [presentation, presentationIds, index, viewport, size, displayChanges]);
+    return queryScene(index, getViewportBounds(viewport, size, viewOverscan), windowChanges).filter(
+      ({ object }) => presentationIds?.has(object.id) !== false,
+    );
+  }, [presentation, presentationIds, index, viewport, size, windowChanges]);
   const mounted = useMemo(
-    () => mergeWindows(index, displayCandidates, foreground),
-    [index, displayCandidates, foreground],
+    () => mergeWindows(index, windowed, foreground),
+    [index, windowed, foreground],
   );
   const displayWindow = useStableWindow(mounted);
-  const visitedBodies = useVisitedBodies(
-    displayCandidates,
-    index,
-    registry,
-    payloadById,
-    detailZoom,
-  );
+  const visitedBodies = useVisitedBodies(windowed, index, registry, payloadById, detailZoom);
   const visibleIds = useMemo(() => {
     if (!foreground && windowChanges.size === 0 && index.fullyWithin(visibleBounds)) {
       return index.objectIds;
@@ -452,13 +441,13 @@ export function useCanvasModel(
       ids.add(id);
     }
 
-    const additions = projectObjects(index, displayChanges, [...ids]);
+    const additions = projectObjects(index, windowChanges, [...ids]);
     if (additions.length === 0) {
       return displayWindow;
     }
 
     return inLayerOrder(index, [...displayWindow, ...additions]);
-  }, [displayWindow, retainedId, retainedIds, visitedBodies, index, displayChanges]);
+  }, [displayWindow, retainedId, retainedIds, visitedBodies, index, windowChanges]);
 
   const translate =
     !presentation && !pendingEdits?.length
@@ -468,6 +457,7 @@ export function useCanvasModel(
   return {
     index,
     pending,
+    peerChanges,
     selected,
     painted,
     bodyZooms: visitedBodies,

@@ -148,6 +148,7 @@ export type FeedbackAttachmentOperation =
       readonly kind: 'resetAttachmentClaim';
       readonly threadId: string;
       readonly requestId: string;
+      readonly claimId?: string;
     }
   | {
       readonly kind: 'confirmAttachment';

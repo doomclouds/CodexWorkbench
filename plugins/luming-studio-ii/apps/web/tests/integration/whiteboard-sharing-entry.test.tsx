@@ -437,6 +437,77 @@ test('cancels invite reset with its focus restored, then applies member changes 
   }
 });
 
+test('returns focus to the restored-member action after removing a member', async () => {
+  let sharing: BoardSharingState = {
+    ...owner,
+    enabled: true,
+    version: 3n,
+    links: [viewerLink],
+    members: [
+      { actorId: 'member-a', role: 'viewer', name: '访客甲', active: true, removed: false },
+    ],
+  };
+  const service = fixtureService({
+    getBoardSharing: async () => sharing,
+    updateBoardSharing: async ({ boardId, commandId }) => {
+      sharing = {
+        ...sharing,
+        version: 4n,
+        members: sharing.members.map((member) => ({ ...member, active: false, removed: true })),
+      };
+
+      return { kind: 'applied', boardId, commandId, version: 4n };
+    },
+  });
+  const app = appFixture(service);
+  try {
+    await app.open();
+    const member = provideAnchor(button(app.host, '访客甲的访问权限'));
+    await click(member);
+    await click(button(app.host, '移除访问权限'));
+    await click(button(app.host, '确认移除'));
+    expect(document.activeElement).toBe(button(app.host, '恢复访问：访客甲'));
+  } finally {
+    app.dispose();
+  }
+});
+
+test('keeps an invitation retryable when fetching it fails', async () => {
+  const fixture = createControlFixture();
+  let attempts = 0;
+  const service = fixtureService({
+    inspectBoardInvitation: async () => {
+      if (++attempts === 1) {
+        throw new TypeError('Failed to fetch');
+      }
+
+      return {
+        kind: 'available',
+        invitation: { boardId: sampleBoardId, title: '方案白板', role: 'commenter' },
+      };
+    },
+  });
+
+  try {
+    await act(async () => {
+      fixture.render(
+        <GuestJoinSurface
+          boardId={sampleBoardId}
+          invitationToken="current"
+          service={service}
+          onJoined={() => undefined}
+        />,
+      );
+    });
+    expect(fixture.host.textContent).toContain('请检查网络连接与白板服务后重试');
+    expect(fixture.host.textContent).not.toContain('Failed to fetch');
+    await click(button(fixture.host, '重试'));
+    expect(fixture.host.querySelector('input[name="name"]')).not.toBeNull();
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test('shows relative visits and keeps online, inactive, and removed status authoritative', async () => {
   const now = Date.now();
   const minuteAgo = new Date(now - 70_000);

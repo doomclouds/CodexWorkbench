@@ -85,7 +85,7 @@ export function readTrashedFolderDocuments(
   ids: readonly string[],
   atMillis: number,
 ) {
-  const query = db.prepare(`SELECT document_id, folder_id, entry_version FROM documents
+  const query = db.prepare(`SELECT document_id, folder_id, entry_version, title FROM documents
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND document_id IN (SELECT value FROM json_each(?)) ORDER BY document_id`);
   query.setReadBigInts(true);
@@ -93,6 +93,7 @@ export function readTrashedFolderDocuments(
   return query.all(actorId, atMillis, JSON.stringify(ids)).map((row) => ({
     id: String(row.document_id),
     folderId: String(row.folder_id),
+    title: String(row.title),
     entryVersion: row.entry_version as bigint,
   }));
 }

@@ -6,10 +6,20 @@ import {
   type DocumentSource,
 } from '../../data/documents/index.js';
 import { ActionMenu, Button, Dialog } from '../../ui/base/index.js';
+import { restoreBlockDeletion, type BlockDeletion } from './document-block-deletion.js';
 
 type ImageRead = Pick<Extract<DocumentBlock, { readonly kind: 'image' }>, 'base64' | 'mimeType'>;
 export type ReadDocumentImage = (file: File) => Promise<ImageRead>;
 type InsertDetails = 'figure' | 'image' | 'reference';
+
+export function restoreDeletedBlock(blocks: readonly DocumentBlock[], deletion: BlockDeletion) {
+  const restored = restoreBlockDeletion(blocks, deletion);
+  if (restored) {
+    parseDocumentContent({ blocks: restored });
+  }
+
+  return restored;
+}
 
 interface DialogProps {
   readonly kind: InsertDetails;

@@ -63,6 +63,7 @@ interface WorkbenchToolbarProps {
   readonly searchPlaceholder?: string;
   readonly onNewFolder?: (trigger: HTMLButtonElement) => void;
   readonly inFolder: boolean;
+  readonly creationDisplay: { readonly featured: boolean; readonly compact: boolean };
   readonly children: ReactNode;
   readonly query: string;
   readonly searchExpansion?: WorkbenchSearchExpansion;
@@ -125,6 +126,7 @@ export function WorkbenchToolbar({
   searchPlaceholder = '搜索作品',
   onNewFolder,
   inFolder,
+  creationDisplay,
   children,
   query,
   searchExpansion,
@@ -475,7 +477,7 @@ export function WorkbenchToolbar({
         type="button"
         className="studio-workbench-global-search"
         onClick={handleGlobalSearch}
-        aria-label="全部项目"
+        aria-label="搜索全部作品"
         title="在所有作品中搜索"
       >
         搜索全部作品
@@ -507,7 +509,7 @@ export function WorkbenchToolbar({
       disabled={createBlocked}
       folderId={folderId}
       inFolder={inFolder}
-      featured={home}
+      {...creationDisplay}
     />
   );
 
@@ -640,11 +642,13 @@ export function WorkbenchToolbar({
             type="button"
             role="menuitem"
             title={onImport ? undefined : unsupported}
+            aria-label="导入作品"
+            aria-description="导入到未归入项目"
             disabled={!onImport || createBlocked}
             onClick={handleImport}
           >
             <Import size={16} />
-            <span>导入作品</span>
+            <span>导入作品（未归入项目）</span>
           </button>
         </WorkbenchMenu>
       )}

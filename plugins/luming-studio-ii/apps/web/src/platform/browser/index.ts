@@ -265,19 +265,27 @@ async function postBinary(
   keepalive?: boolean,
 ): Promise<Response> {
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
-    throw new Error('白板服务请求必须使用同源路径。');
+    throw new Error('作品服务请求必须使用同源路径。');
   }
 
-  return fetch(path, {
-    method: 'POST',
-    headers: { ...headers, accept: protobufContentType },
-    body,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
-    signal,
-    keepalive,
-  });
+  try {
+    return await fetch(path, {
+      method: 'POST',
+      headers: { ...headers, accept: protobufContentType },
+      body,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      signal,
+      keepalive,
+    });
+  } catch (cause) {
+    if (cause instanceof TypeError && !signal?.aborted) {
+      throw new TypeError('无法连接作品服务，请检查连接后重试。', { cause });
+    }
+
+    throw cause;
+  }
 }
 
 async function readProtobufResponse(response: Response): Promise<Uint8Array> {
@@ -287,7 +295,7 @@ async function readProtobufResponse(response: Response): Promise<Uint8Array> {
 
   const mediaType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
   if (mediaType !== protobufContentType) {
-    throw new Error('白板服务返回了无法读取的响应格式。');
+    throw new Error('作品服务返回了无法读取的响应格式。');
   }
 
   return new Uint8Array(await response.arrayBuffer());
@@ -295,7 +303,7 @@ async function readProtobufResponse(response: Response): Promise<Uint8Array> {
 
 export class StudioHttpError extends Error {
   constructor(readonly status: number) {
-    super(`白板服务请求失败（HTTP ${status}）。`);
+    super(`作品服务请求失败（HTTP ${status}）。`);
   }
 }
 

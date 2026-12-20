@@ -1379,3 +1379,280 @@ test('reopens the same annotated object when another target is clicked with an u
     expect.any(AbortSignal),
   );
 });
+
+test('reselects only the same moved object after a rejected anchor and preserves unsent text and attachment intent', async () => {
+  const service = testService();
+  service.apply.mockResolvedValueOnce({ kind: 'rejected', reason: 'targetChanged' });
+  const moved = { ...card, geometryVersion: 8n, geometry: { ...card.geometry, x: 250 } };
+  const other = { ...card, id: 'other' };
+  await render(service, { annotationRequest: { objectId: card.id, sequence: 1 } });
+  await typeMessage('请核对移动后的目标');
+  await act(async () => element<HTMLInputElement>('input[type="checkbox"]').click());
+  await render(service, {
+    objects: [moved, other],
+    annotationRequest: { objectId: card.id, sequence: 1 },
+  });
+  await click('保存备注');
+  expect(fixture.host.textContent).toContain('目标位置已变化');
+  await render(service, {
+    objects: [moved, other],
+    annotationRequest: { objectId: other.id, sequence: 2 },
+  });
+  expect(fixture.host.textContent).toContain('已有未发送的备注草稿');
+  expect(element<HTMLTextAreaElement>('textarea').value).toBe('请核对移动后的目标');
+  expect(service.apply).toHaveBeenCalledTimes(1);
+
+  await render(service, {
+    objects: [moved, other],
+    annotationRequest: { objectId: moved.id, sequence: 3 },
+  });
+  expect(fixture.host.textContent).not.toContain('已有未发送的备注草稿');
+  expect(fixture.host.textContent).not.toContain('目标位置已变化');
+  expect(element<HTMLTextAreaElement>('textarea').value).toBe('请核对移动后的目标');
+  expect(element<HTMLInputElement>('input[type="checkbox"]').checked).toBe(true);
+  await click('保存备注');
+  expect(service.apply.mock.calls[1]?.[0].operation).toMatchObject({
+    kind: 'create',
+    text: '请核对移动后的目标',
+    anchor: { kind: 'object', objectId: card.id, geometryVersion: 8n },
+  });
+});
+
+test('reselects the same empty whiteboard range after a board revision change', async () => {
+  const service = testService();
+  service.apply.mockResolvedValueOnce({ kind: 'rejected', reason: 'targetChanged' });
+  const target = {
+    kind: 'selection',
+    point: { x: 80, y: 80 },
+    bounds: { x: 20, y: 20, width: 60, height: 60 },
+    objects: [],
+    expectedBoardRevision: 4n,
+  } as const;
+  await render(service, { selectionAnnotationRequest: { sequence: 1, target } });
+  await typeMessage('请核对这段空白区域');
+  await act(async () => element<HTMLInputElement>('input[type="checkbox"]').click());
+  await click('保存备注');
+  expect(button('保存备注').disabled).toBe(true);
+
+  const other = { ...target, bounds: { ...target.bounds, x: 120 }, expectedBoardRevision: 5n };
+  await render(service, { selectionAnnotationRequest: { sequence: 2, target: other } });
+  expect(fixture.host.textContent).toContain('已有未发送的备注草稿');
+  expect(button('保存备注').disabled).toBe(true);
+
+  const same = {
+    ...target,
+    point: { x: 20.25, y: 20 },
+    bounds: { ...target.bounds, x: 20.25, width: 59.75 },
+    expectedBoardRevision: 5n,
+  };
+  await render(service, { selectionAnnotationRequest: { sequence: 3, target: same } });
+  expect(fixture.host.textContent).not.toContain('目标位置已变化');
+  expect(fixture.host.textContent).not.toContain('已有未发送的备注草稿');
+  expect(element<HTMLTextAreaElement>('textarea').value).toBe('请核对这段空白区域');
+  expect(element<HTMLInputElement>('input[type="checkbox"]').checked).toBe(true);
+  expect(button('保存备注').disabled).toBe(false);
+  await click('保存备注');
+  expect(service.apply.mock.calls[1]?.[0].operation).toEqual({
+    kind: 'create',
+    text: '请核对这段空白区域',
+    anchor: same,
+  });
+});
+
+test('abandons a failed delivery by releasing only the panel’s original claim', async () => {
+  const thread = {
+    ...sample,
+    version: 2n,
+    attachment: { requestId: 'queued-request', state: 'pending', threadVersion: 2n },
+  } as const;
+  const service = testService(thread);
+  let nextId = 0;
+  const onAttachThread = vi
+    .fn<NonNullable<WhiteboardFeedbackSurfaceProps['onAttachThread']>>()
+    .mockRejectedValue(new Error('宿主拒绝'));
+  service.apply.mockImplementation(async ({ operation }) => {
+    if (operation.kind === 'claimAttachment') {
+      service.getThread.mockResolvedValue({
+        thread: { ...thread, attachment: { ...thread.attachment, state: 'claimed' } },
+        items: [],
+        canWrite: true,
+      });
+    }
+    return { kind: 'applied', threadId: thread.id, threadVersion: thread.version, deleted: false };
+  });
+  await render(service, { onAttachThread, createCommandId: () => 'command-' + ++nextId });
+  await clickPin();
+  await click('备注操作');
+  await click('附加到 Codex 对话');
+  expect(onAttachThread).toHaveBeenCalledTimes(1);
+  await click('放弃附加');
+  const claim = service.apply.mock.calls
+    .map(([command]) => command)
+    .find(({ operation }) => operation.kind === 'claimAttachment');
+  expect(service.apply.mock.lastCall?.[0].operation).toEqual({
+    kind: 'resetAttachmentClaim',
+    threadId: thread.id,
+    requestId: thread.attachment.requestId,
+    claimId: claim?.commandId,
+  });
+  expect(fixture.host.textContent).toContain('已放弃本次附加');
+  expect(onAttachThread).toHaveBeenCalledTimes(1);
+});
+
+test('abandoning a rejected competing claim leaves the successful panel claim alone', async () => {
+  const thread = {
+    ...sample,
+    attachment: { requestId: 'race-request', state: 'pending', threadVersion: sample.version },
+  } as const;
+  const service = testService(thread);
+  const rejected = { kind: 'rejected', reason: 'attachmentClaimed' } as const;
+  service.apply.mockImplementation(async ({ operation }) => {
+    if (operation.kind === 'claimAttachment') {
+      service.getThread.mockResolvedValue({
+        thread: { ...thread, attachment: { ...thread.attachment, state: 'claimed' } },
+        items: [],
+        canWrite: true,
+      });
+
+      return rejected;
+    }
+    return { kind: 'applied', threadId: thread.id, threadVersion: thread.version, deleted: false };
+  });
+  let nextId = 0;
+  const onAttachThread = vi.fn<NonNullable<WhiteboardFeedbackSurfaceProps['onAttachThread']>>();
+  await render(service, { onAttachThread, createCommandId: () => 'competing-' + ++nextId });
+  await clickPin();
+  await click('备注操作');
+  await click('附加到 Codex 对话');
+  expect(onAttachThread).not.toHaveBeenCalled();
+  await click('放弃附加');
+  const commands = service.apply.mock.calls.map(([command]) => command);
+  expect(commands.map(({ operation }) => operation.kind)).toEqual([
+    'requestAttachment',
+    'claimAttachment',
+    'claimAttachment',
+  ]);
+  expect(commands[1]).toEqual(commands[2]);
+  expect(fixture.host.textContent).toContain('已放弃本次附加尝试，其他面板的处理状态保留。');
+});
+
+test('abandons a failed attachment after another panel deletes its thread', async () => {
+  const thread = {
+    ...sample,
+    attachment: { requestId: 'deleted-request', state: 'pending', threadVersion: sample.version },
+  } as const;
+  const other = {
+    ...sample,
+    id: 'other-thread',
+    attachment: { requestId: 'other-request', state: 'pending', threadVersion: sample.version },
+  } as const;
+  const service = testService(thread);
+  let nextId = 0;
+  const onAttachThread = vi
+    .fn<NonNullable<WhiteboardFeedbackSurfaceProps['onAttachThread']>>()
+    .mockRejectedValueOnce(new Error('宿主拒绝'));
+  await render(service, { onAttachThread, createCommandId: () => 'deleted-' + ++nextId });
+  await clickPin();
+  await chooseAction('备注操作', '附加到 Codex 对话');
+  expect(onAttachThread).toHaveBeenCalledTimes(1);
+
+  service.getThread.mockImplementation(async (query) => {
+    if (query.threadId === thread.id) {
+      throw new Error('备注不存在');
+    }
+
+    return { thread: other, items: [], canWrite: true };
+  });
+  service.listThreads.mockResolvedValue({ items: [other], canWrite: true });
+  service.apply.mockImplementation(async ({ operation }) => {
+    if ('threadId' in operation && operation.threadId === thread.id) {
+      return { kind: 'rejected', reason: 'notFound' };
+    }
+
+    return { kind: 'applied', threadId: other.id, threadVersion: other.version, deleted: false };
+  });
+  await click('打开备注');
+  await click('放弃附加');
+  expect(fixture.host.textContent).toContain('已放弃本次附加');
+  expect(fixture.host.textContent).not.toContain('重试放弃附加');
+  await clickPin(other.id);
+  await chooseAction('备注操作', '附加到 Codex 对话');
+  expect(onAttachThread).toHaveBeenCalledTimes(2);
+  expect(onAttachThread.mock.lastCall?.[0].threadId).toBe(other.id);
+});
+
+test('keeps the existing host delivery when the thread disappears before confirmation', async () => {
+  const thread = {
+    ...sample,
+    attachment: { requestId: 'deleted-request', state: 'pending', threadVersion: sample.version },
+  } as const;
+  const service = testService(thread);
+  let nextId = 0;
+  let deleted = false;
+  const onAttachThread = vi.fn<NonNullable<WhiteboardFeedbackSurfaceProps['onAttachThread']>>();
+  service.apply.mockImplementation(async ({ operation }) => {
+    if (operation.kind === 'confirmAttachment') {
+      if (!deleted) {
+        throw new Error('附加状态的回执丢失');
+      }
+
+      return { kind: 'rejected', reason: 'notFound' };
+    }
+    return { kind: 'applied', threadId: thread.id, threadVersion: thread.version, deleted: false };
+  });
+  await render(service, { onAttachThread, createCommandId: () => 'delivered-' + ++nextId });
+  await clickPin();
+  await chooseAction('备注操作', '附加到 Codex 对话');
+  expect(onAttachThread).toHaveBeenCalledTimes(1);
+  deleted = true;
+  await click('放弃附加');
+  expect(fixture.host.textContent).toContain('原备注或待附加请求已变化，无需再次附加');
+  expect(fixture.host.textContent).not.toContain('重试放弃附加');
+  expect(onAttachThread).toHaveBeenCalledTimes(1);
+  const confirms = service.apply.mock.calls
+    .map(([command]) => command)
+    .filter(({ operation }) => operation.kind === 'confirmAttachment');
+  expect(confirms).toHaveLength(2);
+  expect(confirms[0]).toEqual(confirms[1]);
+});
+
+test('settles an uncertain original claim before releasing it and retries the same release on network failure', async () => {
+  const thread = {
+    ...sample,
+    attachment: { requestId: 'uncertain-request', state: 'pending', threadVersion: sample.version },
+  } as const;
+  const service = testService(thread);
+  let claimPending = true;
+  let releasePending = true;
+  let nextId = 0;
+  const onAttachThread = vi.fn<NonNullable<WhiteboardFeedbackSurfaceProps['onAttachThread']>>();
+  service.apply.mockImplementation(async ({ operation }) => {
+    if (operation.kind === 'claimAttachment' && claimPending) {
+      claimPending = false;
+      throw new Error('附加操作的回执丢失');
+    }
+    if (operation.kind === 'resetAttachmentClaim' && releasePending) {
+      releasePending = false;
+      throw new Error('放弃操作的回执丢失');
+    }
+    return { kind: 'applied', threadId: thread.id, threadVersion: thread.version, deleted: false };
+  });
+  await render(service, { onAttachThread, createCommandId: () => 'uncertain-' + ++nextId });
+  await clickPin();
+  await chooseAction('备注操作', '附加到 Codex 对话');
+  await click('放弃附加');
+  expect(fixture.host.textContent).toContain('放弃操作的回执丢失');
+  await click('重试放弃附加');
+  expect(fixture.host.textContent).toContain('已放弃本次附加');
+  expect(onAttachThread).not.toHaveBeenCalled();
+  const commands = service.apply.mock.calls.map(([command]) => command);
+  expect(commands.map(({ operation }) => operation.kind)).toEqual([
+    'requestAttachment',
+    'claimAttachment',
+    'claimAttachment',
+    'resetAttachmentClaim',
+    'resetAttachmentClaim',
+  ]);
+  expect(commands[1]).toEqual(commands[2]);
+  expect(commands[3]).toEqual(commands[4]);
+});

@@ -1,4 +1,4 @@
-import type { CatalogFolder } from '../domain/index.js';
+import type { CatalogFolder, CatalogWorkKind } from '../domain/index.js';
 
 export interface FolderContentCounts {
   readonly folders: number;
@@ -54,6 +54,11 @@ export interface FolderPurgeReceipt {
 
 export interface FolderPurgePreview extends FolderPurgeReceipt {
   readonly version: string;
+  readonly works: readonly {
+    readonly title: string;
+    readonly kind: CatalogWorkKind;
+    readonly folderPath: readonly string[];
+  }[];
 }
 
 export interface DeletedFoldersLookup {

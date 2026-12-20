@@ -115,7 +115,7 @@ export function useRecycleBinActions({
     setConfirmation({ all: false, targets });
   }
 
-  function prepareEmpty() {
+  function prepareEmpty(worksOnly: boolean) {
     run('preparing', async (signal) => {
       const targets = await collectPurgeScope(services, signal);
       signal.throwIfAborted();
@@ -123,7 +123,10 @@ export function useRecycleBinActions({
       if (targets.length) {
         setConfirmation({ all: true, targets });
       } else {
-        setNotice({ kind: 'success', message: '回收站已经为空。' });
+        setNotice({
+          kind: 'success',
+          message: worksOnly ? '没有可单独清空的作品。' : '回收站已经为空。',
+        });
       }
     });
   }

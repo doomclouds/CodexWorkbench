@@ -261,6 +261,13 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       newBoardId: randomUUID,
       now: Date.now,
       fingerprint: digest,
+      onBoardRenamed: (boardId, actorId) => {
+        try {
+          rooms.publishBoardTitle(boardId, actorId);
+        } catch (error) {
+          options.onError(error);
+        }
+      },
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, restoredFolder('htmlPage'), catalogChanges.publish),

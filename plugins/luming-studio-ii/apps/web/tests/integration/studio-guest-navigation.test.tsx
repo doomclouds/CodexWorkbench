@@ -470,6 +470,7 @@ test('joins an explicit invitation, strips the token and resumes only the guest 
     expect(app.host.querySelector('[aria-label="返回 Luming Studio II"]')).toBeNull();
     expect(app.host.querySelector('[aria-label="白板名称"]')).toHaveProperty('readOnly', true);
     expect(app.host.querySelector('[aria-label="备注"]')).toHaveProperty('disabled', false);
+    expect(app.host.querySelector('[role="status"][aria-description="可评论"]')).not.toBeNull();
 
     await app.open('restored');
     expect(app.sharing.calls.at(-1)).toBe(getBoardSharing.name);
@@ -482,6 +483,7 @@ test('joins an explicit invitation, strips the token and resumes only the guest 
     await app.refresh();
     expect(app.host.querySelector('[data-canvas-root]')).toBe(canvas);
     expect(app.host.querySelector('[aria-label="备注"]')).toHaveProperty('disabled', true);
+    expect(app.host.querySelector('[role="status"][aria-label="仅查看"]')).not.toBeNull();
     expect(app.guestBoard.sceneReads).toEqual([sampleBoardId, sampleBoardId]);
 
     app.sharing.allowEditing();
@@ -584,6 +586,26 @@ test('reopens a valid invitation in a known browser without repeating name entry
   }
 });
 
+test('cancels a valid invitation without presenting an access denial', async () => {
+  const url = boardUrl + '#invite=' + invitationToken;
+  const app = createGuestAppMock(url);
+  try {
+    await app.open('first-invite');
+    await act(async () => guestButton(app.host, '取消').click());
+    expect(app.host.textContent).toContain('当前没有打开的白板。');
+    expect(app.host.textContent).not.toContain('无权访问');
+    expect(app.sharing.calls).toEqual([inspectBoardInvitation.name]);
+    expect(window.location.hash).toBe('');
+    expect(app.readCatalogCalls()).toBe(0);
+
+    window.history.replaceState(null, '', url);
+    await app.open('reopened-invite');
+    expect(app.host.querySelector('input[name="name"]')).not.toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
+
 test('keeps a cold member link on a guest listener inside the unauthorized gate', async () => {
   const app = createGuestAppMock(boardUrl);
   const html = document.documentElement;
@@ -665,7 +687,7 @@ test('rechecks a terminated guest room and mounts a new view when access is stil
   }
 });
 
-test('opens only the confirmed guest draft scope and hides it after an access downgrade', async () => {
+test('opens only the confirmed guest draft scope and preserves recovery after an edit access downgrade', async () => {
   const storage = createBoardDraftStorage(createCommandId);
   const ownerScope = JSON.stringify(['owner', sampleBoardId]);
   const guestScope = JSON.stringify(['guest:confirmed-visitor', sampleBoardId]);
@@ -710,7 +732,7 @@ test('opens only the confirmed guest draft scope and hides it after an access do
 
     app.sharing.limitToViewing();
     await app.refresh();
-    expect(draftButtons()).toHaveLength(0);
+    expect(draftButtons()).toHaveLength(1);
     expect(storage.list(guestScope)).toHaveLength(1);
   } finally {
     app.dispose();

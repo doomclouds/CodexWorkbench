@@ -7,7 +7,12 @@ import type {
   SuggestionService,
 } from '../../data/suggestions/index.js';
 import type { BoardSuggestionsSurfaceProps, SuggestionNotice } from './contracts.js';
-import { rejectionMessage, requestFailure, reviewConflict } from './review-messages.js';
+import {
+  rejectionMessage,
+  requestFailure,
+  reviewConflict,
+  withdrawalConflict,
+} from './review-messages.js';
 
 type Decision =
   | {
@@ -24,6 +29,12 @@ interface DecisionOptions extends Pick<
   'boardId' | 'service' | 'createCommandId' | 'onApplied'
 > {
   readonly refresh: () => void;
+  readonly onConflict: (
+    proposalId: string,
+    version: bigint,
+    optionId: string,
+    revision: bigint | undefined,
+  ) => void;
 }
 
 async function checkAcceptance(
@@ -91,6 +102,7 @@ export function useSuggestionDecision({
   createCommandId,
   onApplied,
   refresh,
+  onConflict,
 }: DecisionOptions) {
   const active = useRef<AbortController>(undefined);
   const [recovery, setRecovery] = useState<Decision>();
@@ -126,9 +138,14 @@ export function useSuggestionDecision({
         });
         onApplied(receipt);
       } else {
+        if (receipt.kind === 'conflict') {
+          const { proposalId, expectedProposalVersion, optionId } = decision.command;
+          onConflict(proposalId, expectedProposalVersion, optionId, receipt.revision);
+        }
+        const conflictMessage = decision.wasActive ? withdrawalConflict : reviewConflict;
         setNotice({
           tone: 'error',
-          message: receipt.kind === 'conflict' ? reviewConflict : rejectionMessage(receipt.reason),
+          message: receipt.kind === 'conflict' ? conflictMessage : rejectionMessage(receipt.reason),
         });
       }
     }

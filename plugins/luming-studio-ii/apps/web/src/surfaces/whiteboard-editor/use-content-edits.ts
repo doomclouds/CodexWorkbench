@@ -6,10 +6,10 @@ import type {
 } from '../../data/whiteboard/index.js';
 import type {
   CanvasObjectIntent,
+  CanvasSaveConfirmation,
   CanvasObjectKind,
   CanvasObjectReceipt,
 } from '../../ui/domain/canvas/index.js';
-import type { DocumentCommit } from '../../ui/domain/objects/document/index.js';
 import { projectEditablePayload } from './canvas-projection.js';
 import { isWritableContentKind, readContentEdit } from './content-edit-command.js';
 import { contentVersion, record } from './content-edit-value.js';
@@ -27,11 +27,13 @@ type ConflictReceipt = Extract<BoardEditReceipt, { kind: 'conflict' }>;
 
 interface ContentEditOptions {
   readonly boardId: string;
+  readonly objectsById: ReadonlyMap<string, unknown>;
   readonly service?: ContentEditPort;
   readonly canEdit?: boolean;
   readonly createCommandId: () => string;
   readonly onApplied: (receipt: AppliedReceipt) => void;
   readonly onRecovered: (receipt: AppliedReceipt) => void;
+  readonly onTextDraftConfirmed: (objectId: string, confirmation: CanvasSaveConfirmation) => void;
   readonly onConflict?: (receipt: ConflictReceipt) => void;
   readonly localDrafts?: LocalBoardDraftConfig;
 }
@@ -47,7 +49,8 @@ interface PendingContentEdit {
 }
 
 interface UnknownContentReceipt {
-  readonly pending: PendingContentEdit;
+  readonly objectId: string;
+  readonly commandId: string;
   readonly message: string;
 }
 
@@ -202,7 +205,11 @@ function contentReceipt(
   command: EditObjectContentCommand,
 ): CanvasObjectReceipt {
   if (receipt.kind === 'rejected') {
-    return rejection(rejectionMessages.get(receipt.reason) ?? '服务端拒绝了这次正文保存。');
+    return rejection(
+      receipt.reason === 'invalidEdit' && command.edit.kind === 'svgSource'
+        ? 'SVG 源码无效或包含不支持的内容，请检查完整 SVG 与安全限制。'
+        : (rejectionMessages.get(receipt.reason) ?? '服务端拒绝了这次正文保存。'),
+    );
   }
 
   if (receipt.kind === 'applied' && receipt.removedIds.includes(command.objectId)) {
@@ -228,17 +235,30 @@ function contentReceipt(
 
 export function useContentEdits({
   boardId,
+  objectsById,
   service,
   canEdit = true,
   createCommandId,
   onApplied,
   onRecovered,
+  onTextDraftConfirmed,
   onConflict,
   localDrafts,
 }: ContentEditOptions) {
   const pending = useRef(new Map<string, PendingContentEdit>());
-  const [unknownReceipts, setUnknownReceipts] = useState<readonly UnknownContentReceipt[]>([]);
+  const [unknownState, setUnknownState] = useState<{
+    readonly boardId: string;
+    readonly service?: ContentEditPort;
+    readonly receipts: readonly UnknownContentReceipt[];
+  }>({ boardId, service, receipts: [] });
+  const sameUnknownScope = unknownState.boardId === boardId && unknownState.service === service;
+  if (!sameUnknownScope) {
+    setUnknownState({ boardId, service, receipts: [] });
+  }
+  const activeUnknownReceipts = sameUnknownScope ? unknownState.receipts : [];
   const [receiptError, setReceiptError] = useState<string>();
+  const [dirtyIds, setDirtyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [savingCount, setSavingCount] = useState(0);
   const vault = useLocalBoardDrafts(localDrafts, boardId, canEdit);
   const stageDraft = useRef(vault.stage);
   const checkedScope = useRef<
@@ -262,16 +282,28 @@ export function useContentEdits({
   }, [boardId, service]);
 
   function clearNotice(request: PendingContentEdit) {
-    setUnknownReceipts((receipts) => receipts.filter((entry) => entry.pending !== request));
+    setUnknownState((state) => ({
+      ...state,
+      receipts: state.receipts.filter((entry) => entry.objectId !== request.command.objectId),
+    }));
   }
 
   function publishUnknown(request: PendingContentEdit, message: string) {
-    setUnknownReceipts((receipts) => [
-      ...receipts.filter((entry) => entry.pending !== request),
-      { pending: request, message },
-    ]);
+    setUnknownState((state) => {
+      if (state.boardId !== request.command.boardId || state.service !== request.service) {
+        return state;
+      }
 
-    return rejection(message);
+      return {
+        ...state,
+        receipts: [
+          ...state.receipts.filter((entry) => entry.objectId !== request.command.objectId),
+          { objectId: request.command.objectId, commandId: request.command.commandId, message },
+        ],
+      };
+    });
+
+    return { ok: false, message, commandId: request.command.commandId } as const;
   }
 
   function complete(request: PendingContentEdit, attempt: ContentAttempt): CanvasObjectReceipt {
@@ -293,8 +325,6 @@ export function useContentEdits({
     } else if (receipt.kind === 'conflict') {
       vault.retain(request.draft);
       onConflict?.(receipt);
-    } else if (receipt.reason === 'forbidden') {
-      vault.revoke();
     } else {
       vault.retain(request.draft);
     }
@@ -315,6 +345,7 @@ export function useContentEdits({
 
     const controller = new AbortController();
     request.controller = controller;
+    setSavingCount((count) => count + 1);
 
     try {
       let attempt = await submitContent(request, retry, controller.signal);
@@ -340,6 +371,7 @@ export function useContentEdits({
       return complete(request, { kind: 'unknown', message: errorMessage(error) });
     } finally {
       request.controller = undefined;
+      setSavingCount((count) => count - 1);
     }
   }
 
@@ -399,23 +431,58 @@ export function useContentEdits({
     return run(request, restored?.commandId !== undefined);
   }
 
-  const stageDocumentDraft = useCallback((objectId: string, draft: DocumentCommit | undefined) => {
-    stageDraft.current(
-      objectId,
-      draft && {
-        objectId,
-        kind: 'document',
-        name: 'document.commit',
-        expectedVersion: draft.expectedVersion,
-        value: draft,
-      },
-    );
+  const markDirty = useCallback((objectId: string, dirty: boolean) => {
+    setDirtyIds((current) => {
+      if (current.has(objectId) === dirty) {
+        return current;
+      }
+
+      const next = new Set(current);
+      if (dirty) {
+        next.add(objectId);
+      } else {
+        next.delete(objectId);
+      }
+      return next;
+    });
   }, []);
+
+  const stageContentDraft = useCallback(
+    (
+      objectId: string,
+      intent: CanvasObjectIntent | undefined,
+      keep?: boolean,
+      resetEditor?: () => void,
+    ) => {
+      markDirty(objectId, Boolean(intent));
+      stageDraft.current(objectId, intent, keep, () => {
+        markDirty(objectId, false);
+        resetEditor?.();
+      });
+    },
+    [markDirty],
+  );
+
+  const releaseRemovedDrafts = useEffectEvent(() => {
+    for (const objectId of dirtyIds) {
+      if (!objectsById.has(objectId)) {
+        stageContentDraft(objectId, undefined, true);
+      }
+    }
+  });
+  useEffect(() => {
+    const removed = [...dirtyIds].some((objectId) => !objectsById.has(objectId));
+    if (removed) {
+      queueMicrotask(() => releaseRemovedDrafts());
+    }
+  }, [dirtyIds, objectsById]);
 
   async function confirmDraftReceipt(draft: LocalBoardDraft, signal: AbortSignal) {
     const { commandId } = draft;
     const access = vault.access;
-    const recoverable = commandId !== undefined && !pending.current.has(draft.intent.objectId);
+    const recoverable =
+      canEdit && commandId !== undefined && !pending.current.has(draft.intent.objectId);
+
     if (!access?.active() || !service || !recoverable) {
       return false;
     }
@@ -433,11 +500,27 @@ export function useContentEdits({
     access.list();
     setReceiptError(undefined);
     onRecovered(receipt);
+    const edit = readContentEdit(draft.intent);
+    if (edit?.kind === 'text') {
+      const { objectId, expectedVersion } = draft.intent;
+      const command = {
+        boardId,
+        commandId,
+        objectId,
+        expectedPayloadVersion: BigInt(expectedVersion),
+        edit,
+      };
+      onTextDraftConfirmed(objectId, {
+        commandId,
+        expectedVersion,
+        payload: payloadForReceipt(receipt, command),
+      });
+    }
     return true;
   }
 
   function restoreDraft(draft: LocalBoardDraft): Promise<CanvasObjectReceipt> {
-    if (!vault.access?.active() || pending.current.has(draft.intent.objectId)) {
+    if (!canEdit || !vault.access?.active() || pending.current.has(draft.intent.objectId)) {
       return Promise.resolve(rejection('请先处理该对象的当前保存，再恢复本机草稿。'));
     }
 
@@ -466,9 +549,15 @@ export function useContentEdits({
     }
   });
   const scope = vault.access?.scope;
+  const listDrafts = useEffectEvent(() => vault.access?.list());
+  useEffect(() => {
+    if (scope && !canEdit) {
+      queueMicrotask(() => listDrafts());
+    }
+  }, [scope, canEdit]);
 
   useEffect(() => {
-    if (scope === undefined) {
+    if (scope === undefined || !canEdit) {
       return;
     }
 
@@ -487,24 +576,20 @@ export function useContentEdits({
     });
 
     return () => controller.abort();
-  }, [scope, service]);
+  }, [scope, service, canEdit]);
 
   function getNotice(isCovered: (objectId: string) => boolean) {
-    const waiting = unknownReceipts.find(
-      ({ pending: request }) =>
-        request.service === service &&
-        request.command.boardId === boardId &&
-        !isCovered(request.command.objectId),
-    );
+    const waiting = activeUnknownReceipts.find(({ objectId }) => !isCovered(objectId));
 
     if (!waiting || !canEdit) {
       return undefined;
     }
 
     const retry = () => {
-      run(waiting.pending, true).catch((error: unknown) =>
-        publishUnknown(waiting.pending, errorMessage(error)),
-      );
+      const request = pending.current.get(waiting.objectId);
+      if (request?.command.commandId === waiting.commandId) {
+        run(request, true).catch((error: unknown) => publishUnknown(request, errorMessage(error)));
+      }
     };
 
     return { message: waiting.message, retry };
@@ -514,5 +599,15 @@ export function useContentEdits({
     ? { ...vault.access, receiptError, restore: restoreDraft, confirmReceipt: confirmDraftReceipt }
     : undefined;
 
-  return { canWriteObject, handleObjectIntent, getNotice, draftAccess, stageDocumentDraft };
+  return {
+    canWriteObject,
+    handleObjectIntent,
+    getNotice,
+    draftAccess,
+    hasReceiptIssue: Boolean(receiptError),
+    stageContentDraft,
+    dirty: [...dirtyIds].some((objectId) => objectsById.has(objectId)),
+    saving: savingCount > 0,
+    unknown: activeUnknownReceipts.length > 0,
+  };
 }

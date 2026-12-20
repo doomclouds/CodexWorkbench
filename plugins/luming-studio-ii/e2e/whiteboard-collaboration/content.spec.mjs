@@ -556,7 +556,7 @@ test("[COLLAB-CONTENT-07] 同一对象旧正文提交被拒，保留访客草稿
         await expect(visibleText(viewport(guest, studio, board), conflict)).toHaveCount(0);
         await expect(button(notices, "重试保存文字")).toHaveCount(0);
         await screenshot(guest, testInfo, "guest-stale-draft-retained");
-        await button(notices, "放弃文字修改").click();
+        await button(notices, "退出文字修改").click();
         await expect(draft).toBeHidden();
         await expect(visibleText(notices, conflict)).toHaveCount(0);
         await expect(visibleText(guest, winningText)).toBeVisible();

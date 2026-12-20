@@ -11278,9 +11278,9 @@ var require_supported_formulas = __commonJS({
       if (obj === null || _typeof7(obj) !== "object" && typeof obj !== "function") {
         return { "default": obj };
       }
-      var cache2 = _getRequireWildcardCache(nodeInterop);
-      if (cache2 && cache2.has(obj)) {
-        return cache2.get(obj);
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
       }
       var newObj = {};
       var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
@@ -11295,8 +11295,8 @@ var require_supported_formulas = __commonJS({
         }
       }
       newObj["default"] = obj;
-      if (cache2) {
-        cache2.set(obj, newObj);
+      if (cache) {
+        cache.set(obj, newObj);
       }
       return newObj;
     }
@@ -11344,9 +11344,9 @@ var require_formula_function = __commonJS({
       if (obj === null || _typeof7(obj) !== "object" && typeof obj !== "function") {
         return { "default": obj };
       }
-      var cache2 = _getRequireWildcardCache(nodeInterop);
-      if (cache2 && cache2.has(obj)) {
-        return cache2.get(obj);
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
       }
       var newObj = {};
       var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
@@ -11361,8 +11361,8 @@ var require_formula_function = __commonJS({
         }
       }
       newObj["default"] = obj;
-      if (cache2) {
-        cache2.set(obj, newObj);
+      if (cache) {
+        cache.set(obj, newObj);
       }
       return newObj;
     }
@@ -13225,9 +13225,9 @@ var require_parser = __commonJS({
       if (obj === null || _typeof7(obj) !== "object" && typeof obj !== "function") {
         return { "default": obj };
       }
-      var cache2 = _getRequireWildcardCache(nodeInterop);
-      if (cache2 && cache2.has(obj)) {
-        return cache2.get(obj);
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
       }
       var newObj = {};
       var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
@@ -13242,8 +13242,8 @@ var require_parser = __commonJS({
         }
       }
       newObj["default"] = obj;
-      if (cache2) {
-        cache2.set(obj, newObj);
+      if (cache) {
+        cache.set(obj, newObj);
       }
       return newObj;
     }
@@ -13766,9 +13766,9 @@ var require_lib = __commonJS({
       if (obj === null || _typeof7(obj) !== "object" && typeof obj !== "function") {
         return { "default": obj };
       }
-      var cache2 = _getRequireWildcardCache(nodeInterop);
-      if (cache2 && cache2.has(obj)) {
-        return cache2.get(obj);
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
       }
       var newObj = {};
       var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
@@ -13783,8 +13783,8 @@ var require_lib = __commonJS({
         }
       }
       newObj["default"] = obj;
-      if (cache2) {
-        cache2.set(obj, newObj);
+      if (cache) {
+        cache.set(obj, newObj);
       }
       return newObj;
     }
@@ -14256,16 +14256,16 @@ function blockText(value) {
   }).join("");
 }
 function documentLines(content2, count) {
-  const pending2 = Array.isArray(content2.blocks) ? content2.blocks.slice(0, 48).reverse() : [];
+  const pending = Array.isArray(content2.blocks) ? content2.blocks.slice(0, 48).reverse() : [];
   const lines2 = [];
-  for (let visited = 0; visited < 48 && pending2.length && lines2.length < count; visited += 1) {
-    const block2 = record(pending2.pop());
+  for (let visited = 0; visited < 48 && pending.length && lines2.length < count; visited += 1) {
+    const block2 = record(pending.pop());
     const text3 = blockText(block2?.content) || textValue(record(block2?.props)?.caption);
     if (text3.trim()) {
       lines2.push(text3);
     }
     if (Array.isArray(block2?.children)) {
-      pending2.push(...block2.children.slice(0, 48).reverse());
+      pending.push(...block2.children.slice(0, 48).reverse());
     }
   }
   return lines2;
@@ -14484,25 +14484,25 @@ function catalogTimestamp(now) {
 
 // src/modules/catalog/application/catalog-thumbnail.ts
 var previewCacheEntries = 24;
-function keep(cache2, key, thumbnail) {
-  cache2.delete(key);
-  cache2.set(key, thumbnail);
-  if (cache2.size > previewCacheEntries) {
-    const oldest = cache2.keys().next().value;
+function keep(cache, key, thumbnail) {
+  cache.delete(key);
+  cache.set(key, thumbnail);
+  if (cache.size > previewCacheEntries) {
+    const oldest = cache.keys().next().value;
     if (oldest !== void 0) {
-      cache2.delete(oldest);
+      cache.delete(oldest);
     }
   }
 }
 function createCatalogThumbnailReader(repository) {
-  const cache2 = /* @__PURE__ */ new Map();
+  const cache = /* @__PURE__ */ new Map();
   return (actorId2, request) => {
     const { boardId, trashed } = request;
     const key = JSON.stringify([boardId, trashed]);
-    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache2.get(key));
+    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache.get(key));
     if (result.kind !== "scene") {
       if (result.kind === "thumbnail") {
-        keep(cache2, key, result.thumbnail);
+        keep(cache, key, result.thumbnail);
       }
       return result;
     }
@@ -14510,7 +14510,7 @@ function createCatalogThumbnailReader(repository) {
     if (!thumbnail) {
       return { kind: "unavailable" };
     }
-    keep(cache2, key, thumbnail);
+    keep(cache, key, thumbnail);
     return { kind: "thumbnail", thumbnail };
   };
 }
@@ -15246,7 +15246,13 @@ function createCatalogApplication(repository, services) {
       command,
       (commandId, title2) => newBoard(services, commandId, title2)
     ),
-    manageBoard: (actor, command) => manageBoard(repository, actor.id, command, services.now),
+    manageBoard: (actor, command) => {
+      const receipt2 = manageBoard(repository, actor.id, command, services.now);
+      if (command.operation.kind === "rename" && receipt2.kind === "changed") {
+        services.onBoardRenamed?.(receipt2.board.boardId, actor.id);
+      }
+      return receipt2;
+    },
     purgeBoards: (actor, command) => purgeBoards(repository, actor.id, command),
     getReceipt: forActor(repository.getReceipt.bind(repository)),
     readPreferences: forActor(repository.readPreferences.bind(repository)),
@@ -15510,6 +15516,15 @@ function viewThread(actor, access2, thread, legacyNames) {
 
 // src/modules/feedback/application/attachments.ts
 var claimRecoveryDelay = 120000n;
+function canResetClaim(current, claimId, now) {
+  if (current.state !== "claimed") {
+    return false;
+  }
+  if (claimId !== void 0) {
+    return current.claimId === claimId;
+  }
+  return current.claimedAtMillis === void 0 || now - current.claimedAtMillis >= claimRecoveryDelay;
+}
 function applyAttachment(writer2, actor, owner2, boardId, thread, operation, commandId, now) {
   const current = thread.attachment;
   const applied2 = {
@@ -15557,8 +15572,7 @@ function applyAttachment(writer2, actor, owner2, boardId, thread, operation, com
     return store({ ...current, state: "claimed", claimId: commandId, claimedAtMillis: now });
   }
   if (operation.kind === "resetAttachmentClaim") {
-    const abandoned = current.state === "claimed" && (current.claimedAtMillis === void 0 || now - current.claimedAtMillis >= claimRecoveryDelay);
-    return abandoned ? store({ requestId: writer2.allocateId(), state: "pending", threadVersion: thread.version }) : { kind: "rejected", reason: "attachmentClaimed" };
+    return canResetClaim(current, operation.claimId, now) ? store({ requestId: writer2.allocateId(), state: "pending", threadVersion: thread.version }) : { kind: "rejected", reason: "attachmentClaimed" };
   }
   if (current.state !== "claimed" || current.claimId !== operation.claimId) {
     return { kind: "rejected", reason: "attachmentClaimed" };
@@ -15646,8 +15660,11 @@ function commandSignature(operation) {
         operation.expectedThreadVersion.toString()
       ]);
     case "claimAttachment":
-    case "resetAttachmentClaim":
       return JSON.stringify([operation.kind, operation.threadId, operation.requestId]);
+    case "resetAttachmentClaim":
+      return JSON.stringify(
+        operation.claimId === void 0 ? [operation.kind, operation.threadId, operation.requestId] : [operation.kind, operation.threadId, operation.requestId, operation.claimId]
+      );
     case "confirmAttachment":
       return JSON.stringify([
         operation.kind,
@@ -17180,6 +17197,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
           actorId: actorId2,
           canEdit: stored.access.canEdit,
           boardRevision: stored.access.boardRevision,
+          boardTitle: stored.access.boardTitle,
           participants: room.currentParticipants(now),
           timer: timerView(stored.timer, now),
           agentWorkspaces: room.agentWorkspaces,
@@ -17284,6 +17302,22 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     },
     notifyAccessChanged(boardId) {
       rooms.get(boardId)?.recheck();
+    },
+    publishBoardTitle(boardId, actorId2) {
+      const room = rooms.get(boardId);
+      if (!room) {
+        return;
+      }
+      const boardTitle = access2(boardId, actorId2)?.boardTitle;
+      if (boardTitle !== void 0) {
+        room.publish(
+          {
+            kind: "contentChanged",
+            change: { boardId, boardRevision: room.baselineRevision, boardTitle }
+          },
+          clock.nowMillis()
+        );
+      }
     },
     revokeView(boardId, key) {
       rooms.get(boardId)?.revoke(key, clock.nowMillis());
@@ -18663,7 +18697,7 @@ function svgLayer(object4, index, snapshot, payload) {
   );
   return region && markup ? { ...markup, region } : markup;
 }
-function renderLayers(snapshot, render2, cropped = false) {
+function renderLayers(snapshot, render, cropped = false) {
   const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
   const layers = [];
   const regions = [];
@@ -18671,7 +18705,7 @@ function renderLayers(snapshot, render2, cropped = false) {
   let length = 0;
   let frame;
   for (const [index, object4] of snapshot.objects.entries()) {
-    const markup = render2(object4, index, snapshot, payloads.get(object4.objectId));
+    const markup = render(object4, index, snapshot, payloads.get(object4.objectId));
     if (!markup) {
       return { kind: "rejected", reason: "unsupported" };
     }
@@ -20178,16 +20212,16 @@ var blockTypes = /* @__PURE__ */ new Set([
 ]);
 function knownImages(current) {
   const sources = /* @__PURE__ */ new Set();
-  const pending2 = Array.isArray(current.blocks) ? [...current.blocks] : [];
-  while (pending2.length) {
-    const block2 = contentRecord(pending2.pop());
+  const pending = Array.isArray(current.blocks) ? [...current.blocks] : [];
+  while (pending.length) {
+    const block2 = contentRecord(pending.pop());
     const source2 = contentRecord(block2?.props)?.url;
     if (block2?.type === "image" && typeof source2 === "string") {
       sources.add(source2);
     }
     if (Array.isArray(block2?.children)) {
       for (const child4 of block2.children) {
-        pending2.push(child4);
+        pending.push(child4);
       }
     }
   }
@@ -20234,13 +20268,13 @@ function validBlock(block2, assets, known) {
   return type !== "image" || validImage(props.url, assets, known);
 }
 function checkBlocks(blocks, assets, known) {
-  const pending2 = blocks.map((block2) => ({ block: block2, depth: 0 }));
+  const pending = blocks.map((block2) => ({ block: block2, depth: 0 }));
   const ids = /* @__PURE__ */ new Set();
-  while (pending2.length) {
-    if (pending2.length + ids.size > maximumBlocks) {
+  while (pending.length) {
+    if (pending.length + ids.size > maximumBlocks) {
       return "tooLarge";
     }
-    const entry = pending2.pop();
+    const entry = pending.pop();
     if (!entry || entry.depth >= maximumDepth) {
       return "tooLarge";
     }
@@ -20256,7 +20290,7 @@ function checkBlocks(blocks, assets, known) {
     ids.add(id);
     if (Array.isArray(block2.children)) {
       for (const child4 of block2.children) {
-        pending2.push({ block: child4, depth: entry.depth + 1 });
+        pending.push({ block: child4, depth: entry.depth + 1 });
       }
     }
   }
@@ -21328,15 +21362,15 @@ function readObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
 function documentAssets(sources, blocks) {
-  const pending2 = Array.isArray(blocks) ? [...blocks] : [];
-  for (const entry of pending2) {
+  const pending = Array.isArray(blocks) ? [...blocks] : [];
+  for (const entry of pending) {
     const block2 = readObject(entry);
     if (block2?.type === "image") {
       addAssetSource(sources, readObject(block2.props)?.url);
     }
     if (Array.isArray(block2?.children)) {
       for (const child4 of block2.children) {
-        pending2.push(child4);
+        pending.push(child4);
       }
     }
   }
@@ -21443,14 +21477,14 @@ function renderSnapshot(repository, actor, command, snapshot) {
   }
   return file;
 }
-async function renderExportPng(source2, render2, assertAccess) {
+async function renderExportPng(source2, render, assertAccess) {
   if (source2.kind !== "file") {
     return source2;
   }
-  if (!render2) {
+  if (!render) {
     return { kind: "rejected", reason: "unsupported" };
   }
-  const content2 = await render2(new TextDecoder().decode(source2.content));
+  const content2 = await render(new TextDecoder().decode(source2.content));
   if (!content2 || !content2.byteLength || content2.byteLength > maxExportFileBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
@@ -21509,12 +21543,12 @@ function createMoveScope(writer2, boardId, targets2) {
     return groups.length ? byRelationId(remember(writer2.listGroupObjects(boardId, groups)), "groupId") : void 0;
   }
   function requiredObjects(initial) {
-    const pending2 = byObjectId(initial);
+    const pending = byObjectId(initial);
     let remaining;
     function include(candidates2, next) {
       for (const candidate of candidates2) {
-        if (!pending2.has(candidate.objectId) && !isLocked(candidate)) {
-          pending2.set(candidate.objectId, candidate);
+        if (!pending.has(candidate.objectId) && !isLocked(candidate)) {
+          pending.set(candidate.objectId, candidate);
           remaining?.delete(candidate.objectId);
           next.push(candidate);
         }
@@ -21522,7 +21556,7 @@ function createMoveScope(writer2, boardId, targets2) {
     }
     function includeSection(section, next) {
       scene ??= remember(writer2.listObjects(boardId));
-      remaining ??= byObjectId(scene.filter((member) => !pending2.has(member.objectId)));
+      remaining ??= byObjectId(scene.filter((member) => !pending.has(member.objectId)));
       for (const member of remaining.values()) {
         if (sectionContains(section.geometry, member.geometry)) {
           include([member], next);
@@ -21550,7 +21584,7 @@ function createMoveScope(writer2, boardId, targets2) {
       }
       batch = next;
     }
-    return [...pending2.values()].filter(canTranslate);
+    return [...pending.values()].filter(canTranslate);
   }
   function isLocked(object4) {
     return ancestorsLocked(object4, getObject2, unlocked);
@@ -21665,7 +21699,7 @@ function isSvgPreviewEdge(edge) {
 function currentSvg(object4, target2) {
   return object4?.kind === "svg" && object4.payloadVersion === target2.payloadVersion;
 }
-function createSvgPreviewReader(repository, cache2) {
+function createSvgPreviewReader(repository, cache) {
   function allowedObjects(actor, boardId, targets2) {
     return repository.read((reader2) => {
       requireAccess3(reader2, actor, boardId);
@@ -21684,9 +21718,9 @@ function createSvgPreviewReader(repository, cache2) {
         processedCount += 1;
         continue;
       }
-      const png = await cache2.read(boardId, target2);
+      const png = await cache.read(boardId, target2);
       if (!png) {
-        cache2.enqueue(boardId, objectId, payloadVersion);
+        cache.enqueue(boardId, objectId, payloadVersion);
         processedCount += 1;
         continue;
       }
@@ -22329,12 +22363,12 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
     const result = [];
     for (const id of ids) {
       const saved = byId2.get(id);
-      const pending2 = payloads.get(id);
-      const next = pending2 === void 0 ? saved : pending2;
+      const pending = payloads.get(id);
+      const next = pending === void 0 ? saved : pending;
       if (!next) {
         continue;
       }
-      const alias = pending2 === void 0 ? aliases?.get(id)?.payload : void 0;
+      const alias = pending === void 0 ? aliases?.get(id)?.payload : void 0;
       const payloadVersion = pinClocks && saved ? saved.payloadVersion : clockOf(next.payloadVersion, alias);
       result.push(payloadVersion === next.payloadVersion ? next : { ...next, payloadVersion });
     }
@@ -22348,11 +22382,11 @@ function createSuggestionOverlay(base, boardId, pinClocks, clocks) {
     }
     const unchanged = ids.filter((id) => !payloads.has(id));
     const bytes = ids.reduce((sum, id) => {
-      const pending2 = payloads.get(id);
-      if (!pending2) {
+      const pending = payloads.get(id);
+      if (!pending) {
         return sum;
       }
-      return sum + new TextEncoder().encode(JSON.stringify(pending2.data)).byteLength;
+      return sum + new TextEncoder().encode(JSON.stringify(pending.data)).byteLength;
     }, 0);
     return (measurePayloads?.(current, unchanged) ?? 0n) + BigInt(bytes);
   }
@@ -22762,19 +22796,19 @@ function reject(reason) {
   return { kind: "rejected", reason };
 }
 function createGeometryScope(writer2, board) {
-  const cache2 = /* @__PURE__ */ new Map();
+  const cache = /* @__PURE__ */ new Map();
   function objects(objectIds2) {
     const found = writer2.getObjects(board.boardId, objectIds2);
     for (const item of found) {
-      cache2.set(item.objectId, item);
+      cache.set(item.objectId, item);
     }
     return found;
   }
   function object4(objectId) {
-    if (!cache2.has(objectId)) {
-      cache2.set(objectId, objects([objectId])[0]);
+    if (!cache.has(objectId)) {
+      cache.set(objectId, objects([objectId])[0]);
     }
-    return cache2.get(objectId);
+    return cache.get(objectId);
   }
   return {
     board,
@@ -23129,9 +23163,9 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function hasBlock(blocks, blockId) {
-  const pending2 = Array.isArray(blocks) ? [...blocks] : [];
-  while (pending2.length) {
-    const block2 = pending2.pop();
+  const pending = Array.isArray(blocks) ? [...blocks] : [];
+  while (pending.length) {
+    const block2 = pending.pop();
     if (!isRecord(block2)) {
       continue;
     }
@@ -23140,7 +23174,7 @@ function hasBlock(blocks, blockId) {
     }
     if (Array.isArray(block2.children)) {
       for (const child4 of block2.children) {
-        pending2.push(child4);
+        pending.push(child4);
       }
     }
   }
@@ -23862,15 +23896,12 @@ function prepareSuggestionDecision(request, proposal, now) {
   return prepareFromSource(request, proposal, new Set(source2.objectIds), option);
 }
 function prepareFromSource(request, proposal, sourceIds, option) {
-  const { reader: reader2, board, choice, digest: digest2, applying, authorizeChanges } = request;
+  const { reader: reader2, board, choice, digest: digest2, authorizeChanges } = request;
   if (proposal.acceptedOptionId && !proposal.reviewState) {
     return unavailableVersion;
   }
   const state = proposal.reviewState ?? noReview;
   const selected = state.applications.find(({ optionId }) => optionId === choice.optionId);
-  if (selected && !applying) {
-    return { decision: { kind: "changes" } };
-  }
   const reversed = selected ? [selected] : state.applications.filter(
     ({ footprint: footprint2 }) => !option.footprint || scopesOverlap(footprint2, option.footprint)
   );
@@ -24131,7 +24162,6 @@ function acceptPending(writer2, actor, request, decodeEdit, timeMillis, digest2,
           choice: request,
           decodeEdit,
           digest: digest2,
-          applying: true,
           authorizeChanges: authorize
         },
         proposal,
@@ -24291,7 +24321,7 @@ function createBoardSuggestionApplication(repository, {
         return {
           boardRevision: board.revision,
           decision: prepareSuggestionDecision(
-            { reader: reader2, board, choice, decodeEdit, digest: digest2, applying: false },
+            { reader: reader2, board, choice, decodeEdit, digest: digest2 },
             proposal,
             now()
           ).decision
@@ -27077,12 +27107,18 @@ function createProjectCatalogRoutes(application, changes) {
 function folderBatch(batch) {
   return { ...batch, originalPath: [...batch.originalPath] };
 }
+var purgeWorkKinds = {
+  board: CatalogWorkKind.WHITEBOARD,
+  htmlPage: CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK,
+  document: CatalogWorkKind.DOCUMENT
+};
 function createFolderLifecycleRoutes(application) {
   const {
     previewFolderDelete,
     deleteFolder,
     restoreFolder,
-    previewFolderPurge,
+    previewFolderPurge: previewFolderPurge2,
     purgeFolder,
     listDeletedFolders
   } = BoardCatalogService.method;
@@ -27104,9 +27140,19 @@ function createFolderLifecycleRoutes(application) {
       requireLocalCatalogActor(actor);
       return { folder: application.restoreFolder(actor, request) };
     }),
-    unaryRoute(previewFolderPurge, (actor, request) => {
+    unaryRoute(previewFolderPurge2, (actor, request) => {
       requireLocalCatalogActor(actor);
-      return { preview: application.previewFolderPurge(actor, request) };
+      const preview = application.previewFolderPurge(actor, request);
+      return {
+        preview: {
+          ...preview,
+          works: preview.works.map(({ title: title2, kind, folderPath }) => ({
+            title: title2,
+            kind: purgeWorkKinds[kind],
+            folderPath: [...folderPath]
+          }))
+        }
+      };
     }),
     unaryRoute(purgeFolder, (actor, request) => {
       requireLocalCatalogActor(actor);
@@ -27641,11 +27687,17 @@ function readOperation3(operation) {
         expectedThreadVersion: requireVersion2(operation.value.expectedThreadVersion)
       };
     case "claimAttachment":
-    case "resetAttachmentClaim":
       return {
         kind: operation.case,
         threadId: requireId2(operation.value.threadId),
         requestId: requireId2(operation.value.requestId)
+      };
+    case "resetAttachmentClaim":
+      return {
+        kind: operation.case,
+        threadId: requireId2(operation.value.threadId),
+        requestId: requireId2(operation.value.requestId),
+        claimId: operation.value.claimId === void 0 ? void 0 : requireId2(operation.value.claimId)
       };
     case "confirmAttachment":
       return {
@@ -28258,6 +28310,7 @@ function payloadWire(payload) {
         actorId: actorId2,
         canEdit: canEdit2,
         boardRevision,
+        boardTitle,
         participants,
         timer,
         agentWorkspaces,
@@ -28273,6 +28326,7 @@ function payloadWire(payload) {
           actorId: actorId2,
           canEdit: canEdit2,
           boardRevision,
+          boardTitle,
           participants: participants.map(participantWire),
           timer: timerWire(timer),
           agentWorkspaces: agentWorkspaces.map(agentWorkspaceWire),
@@ -28312,6 +28366,7 @@ function payloadWire(payload) {
         case: "contentChanged",
         value: {
           boardRevision,
+          boardTitle: payload.change.boardTitle,
           changedObjectIds: [...changedObjectIds2 ?? []],
           removedObjectIds: [...removedObjectIds ?? []],
           changedObjects: changedObjects?.map((object4) => fromBinary(ObjectMetadataSchema, object4)),
@@ -29864,7 +29919,7 @@ function scalar(result) {
   return "#VALUE!";
 }
 function collectCalculations(sheets) {
-  const pending2 = [];
+  const pending = [];
   const positions = /* @__PURE__ */ new Map();
   for (const sheet of sheets) {
     const cells = /* @__PURE__ */ new Map();
@@ -29874,12 +29929,12 @@ function collectCalculations(sheets) {
         if (cell3 && typeof cell3 === "object") {
           const calculation = { sheet, column: c, cell: cell3, dependents: [], waiting: 0 };
           cells.set((r + 1) * maxWorkbookColumns + c, calculation);
-          pending2.push(calculation);
+          pending.push(calculation);
         }
       });
     });
   }
-  return { positions, pending: pending2 };
+  return { positions, pending };
 }
 function rangeBounds(start, end2, filled, limit) {
   if (start === -1 && end2 === -1) {
@@ -29969,13 +30024,13 @@ function readRange(sheet, first, last, read, prefix) {
   return values;
 }
 function recalculateWorkbook(sheets) {
-  const { positions, pending: pending2 } = collectCalculations(sheets);
-  if (!pending2.length) {
+  const { positions, pending } = collectCalculations(sheets);
+  if (!pending.length) {
     return sheets;
   }
   const names = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const parser2 = new import_formula_parser.Parser();
-  let current = pending2[0];
+  let current = pending[0];
   const columnSums = [];
   let previousSum;
   let prefix;
@@ -30035,7 +30090,7 @@ function recalculateWorkbook(sheets) {
     }
     return parser2.parse(item.cell.formula.slice(1), { sheetId: item.sheet.sheetId });
   }
-  for (const item of pending2) {
+  for (const item of pending) {
     current = item;
     required2.clear();
     const parsed2 = evaluate(item);
@@ -30051,7 +30106,7 @@ function recalculateWorkbook(sheets) {
     for (const dependent of item.dependents) {
       dependent.waiting -= 1;
       if (!dependent.waiting) {
-        pending2.push(dependent);
+        pending.push(dependent);
       }
     }
   }
@@ -31178,6 +31233,68 @@ function htmlPageRevisionPageSize(value) {
   return value === 0 ? defaultRevisionPageSize : Math.min(value, maximumRevisionPageSize);
 }
 
+// src/modules/html-pages/application/thumbnail-renderer.ts
+function createHtmlThumbnailRenderer(renderSource) {
+  const cache = /* @__PURE__ */ new Map();
+  const pending = /* @__PURE__ */ new Map();
+  const slots = [Promise.resolve(), Promise.resolve()];
+  let nextSlot = 0;
+  return function renderHtmlThumbnail2(pageId, revision2, source2, disconnected) {
+    const key = pageId + ":" + revision2;
+    const cached = cache.get(key);
+    if (cached) {
+      cache.delete(key);
+      cache.set(key, cached);
+      return Promise.resolve(cached);
+    }
+    const running = pending.get(key);
+    if (running) {
+      running.viewers.add(disconnected);
+      return running.task;
+    }
+    if (pending.size >= 24) {
+      return Promise.reject(new Error("HTML \u7F29\u7565\u56FE\u4EFB\u52A1\u7E41\u5FD9\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"));
+    }
+    const viewers = /* @__PURE__ */ new Set([disconnected]);
+    let emptyCheck = false;
+    const slot = nextSlot;
+    nextSlot = (nextSlot + 1) % slots.length;
+    function forget() {
+      if (pending.get(key)?.task === task) {
+        pending.delete(key);
+      }
+    }
+    function cancelIfUnused(allowReturn = false) {
+      if ([...viewers].some((gone) => !gone())) {
+        emptyCheck = false;
+        return false;
+      }
+      if (allowReturn && !emptyCheck) {
+        emptyCheck = true;
+        return false;
+      }
+      forget();
+      return true;
+    }
+    const task = slots[slot].then(async () => {
+      if (cancelIfUnused()) {
+        return;
+      }
+      const bytes = await renderSource(source2, cancelIfUnused);
+      if (bytes) {
+        cache.set(key, bytes);
+        if (cache.size > 32) {
+          cache.delete(cache.keys().next().value);
+        }
+      }
+      return bytes;
+    }).finally(forget);
+    pending.set(key, { task, viewers });
+    slots[slot] = Promise.allSettled([task]).then(() => void 0);
+    return task;
+  };
+}
+
 // src/modules/html-pages/application/index.ts
 var HtmlPageError = class extends Error {
   constructor(reason) {
@@ -31262,6 +31379,7 @@ function savedSnapshot(result) {
   return { entry, ...body };
 }
 function createHtmlPageApplication(repository, services) {
+  const renderThumbnail = createHtmlThumbnailRenderer(services.renderThumbnail);
   function writeContext(actorId2, commandId, input) {
     return {
       actorId: actorId2,
@@ -31284,12 +31402,12 @@ function createHtmlPageApplication(repository, services) {
   }
   return {
     get,
-    thumbnail(actor, pageId, requested) {
+    thumbnail(actor, pageId, requested, disconnected) {
       const page = get(actor, pageId, requested);
       if (page.starter) {
         return Promise.resolve(new Uint8Array());
       }
-      return services.renderThumbnail(pageId, page.revision, page.source);
+      return renderThumbnail(pageId, page.revision, page.source, disconnected);
     },
     createNote(actor, request) {
       const actorId2 = ownerId(actor);
@@ -31498,11 +31616,17 @@ function createHtmlPageRoutes(application) {
       methods3.listHtmlPageNotes,
       (actor, { pageId, offset: offset2, cursor }) => application.listNotes(actor, pageId, offset2, cursor)
     ),
-    asyncUnaryRoute(methods3.getHtmlPageThumbnail, async (actor, { pageId, revision: revision2 }) => {
-      const png = await run(() => application.thumbnail(actor, pageId, revision2));
-      run(() => application.get(actor, pageId, revision2));
-      return { png };
-    }),
+    asyncUnaryRoute(
+      methods3.getHtmlPageThumbnail,
+      async (actor, { pageId, revision: revision2 }, disconnected) => {
+        const png = await run(() => application.thumbnail(actor, pageId, revision2, disconnected));
+        if (png === void 0 || disconnected()) {
+          return;
+        }
+        run(() => application.get(actor, pageId, revision2));
+        return { png };
+      }
+    ),
     route3(methods3.createHtmlPage, (actor, request) => {
       const snapshot = application.create(actor, request);
       return { page: toSnapshot(snapshot) };
@@ -32785,19 +32909,19 @@ function setTrailerStatus(target2, error) {
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/content-type-matcher.js
 var contentTypeMatcherCacheSize = 1024;
 function contentTypeMatcher(...supported2) {
-  const cache2 = /* @__PURE__ */ new Map();
+  const cache = /* @__PURE__ */ new Map();
   const source2 = supported2.reduce((previousValue, currentValue) => previousValue.concat("supported" in currentValue ? currentValue.supported : currentValue), []);
   function match(contentType) {
     if (contentType === null || contentType.length == 0) {
       return false;
     }
-    const cached = cache2.get(contentType);
+    const cached = cache.get(contentType);
     if (cached !== void 0) {
       return cached;
     }
     const ok = source2.some((re) => re.test(contentType));
-    if (cache2.size < contentTypeMatcherCacheSize) {
-      cache2.set(contentType, ok);
+    if (cache.size < contentTypeMatcherCacheSize) {
+      cache.set(contentType, ok);
     }
     return ok;
   }
@@ -35993,9 +36117,9 @@ function currentSceneFields({ objects, style: style2 }) {
   return { objects, customColors };
 }
 function cachedPayload(reader2, total) {
-  const cache2 = /* @__PURE__ */ new Map();
+  const cache = /* @__PURE__ */ new Map();
   return (reference2, budget) => {
-    let entry = cache2.get(reference2);
+    let entry = cache.get(reference2);
     if (!entry) {
       const measured = { maximum: total.maximum - total.bytes, bytes: 0, nodes: 0 };
       const value = reader2.payload(reference2, measured);
@@ -36005,7 +36129,7 @@ function cachedPayload(reader2, total) {
         throw archiveTooLarge();
       }
       entry = { value, bytes: measured.bytes, nodes: measured.nodes };
-      cache2.set(reference2, entry);
+      cache.set(reference2, entry);
     }
     budget.bytes += entry.bytes;
     budget.nodes += entry.nodes;
@@ -37576,19 +37700,19 @@ function projection(object4, layerIndex) {
   };
 }
 function legacySceneReader(resolveSource, origin) {
-  const cache2 = /* @__PURE__ */ new WeakMap();
+  const cache = /* @__PURE__ */ new WeakMap();
   return (raw) => {
     const { ids, objectsById } = indexArchiveObjects(raw);
     return objectsById.map(({ id, element }, layerIndex) => {
       const cacheable = element.type !== "arrow";
-      let cached = cacheable ? cache2.get(element) : void 0;
+      let cached = cacheable ? cache.get(element) : void 0;
       if (!cached) {
         cached = projection(
           prepareArchiveObject(id, element, ids, resolveSource, origin),
           layerIndex
         );
         if (cacheable) {
-          cache2.set(element, cached);
+          cache.set(element, cached);
         }
       }
       return cached.layerIndex === layerIndex ? cached : { ...cached, layerIndex };
@@ -37670,12 +37794,12 @@ function nativeObject(data, layerIndex, resolveSource, origin) {
   };
 }
 function nativeSceneReader(resolveSource, origin, validate) {
-  const cache2 = /* @__PURE__ */ new WeakMap();
+  const cache = /* @__PURE__ */ new WeakMap();
   return (raw) => {
     const ids = /* @__PURE__ */ new Set();
     return raw.map((value, index) => {
       const data = record6(value, "object");
-      let object4 = cache2.get(data);
+      let object4 = cache.get(data);
       if (!object4) {
         object4 = nativeObject(data, index, resolveSource, origin);
         try {
@@ -37683,7 +37807,7 @@ function nativeSceneReader(resolveSource, origin, validate) {
         } catch (error) {
           throw new ArchiveObjectError("Invalid archived Studio II object.", { cause: error });
         }
-        cache2.set(data, object4);
+        cache.set(data, object4);
       }
       if (ids.has(object4.objectId)) {
         throw new ArchiveObjectError("Duplicate archived object identifier.");
@@ -39631,10 +39755,11 @@ function replayPurgedFolderDelete(db, actor, commandId, signatureHash) {
 }
 function eligibleBoards(db, actor, batchId, trashedAt) {
   const select = db.prepare(`
-    SELECT w.work_id, p.folder_id, e.entry_version
+    SELECT w.work_id, p.folder_id, e.entry_version, b.title
     FROM catalog_folder_batch_works w
     LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
     JOIN board_lifecycle l ON l.board_id=w.work_id
+    JOIN boards b ON b.board_id=l.board_id
     JOIN board_members a ON a.board_id=l.board_id AND a.actor_id=w.actor_id
     JOIN catalog_board_placements p ON p.board_id=l.board_id AND p.actor_id=w.actor_id
     JOIN catalog_entries e ON e.board_id=l.board_id
@@ -39655,6 +39780,7 @@ function eligibleBoards(db, actor, batchId, trashedAt) {
       id: storedString(row.work_id),
       kind: "board",
       folderId: storedString(row.folder_id),
+      title: storedString(row.title),
       entryVersion
     };
   });
@@ -39714,7 +39840,42 @@ function folderPurgeImpact(db, actor, batchId, fingerprint, readers) {
   return {
     preview: { batchId, counts, version: version4 },
     works,
+    rootFolderId: storedString(batch.folder_id),
     deleteSignature: storedString(batch.signature)
+  };
+}
+function previewFolderPurge(db, actor, batchId, fingerprint, readers) {
+  const { preview, works, rootFolderId } = folderPurgeImpact(
+    db,
+    actor,
+    batchId,
+    fingerprint,
+    readers
+  );
+  const folders = new Map(
+    db.prepare(`SELECT f.folder_id, f.parent_folder_id, f.name
+      FROM catalog_folder_batch_folders b
+      JOIN catalog_folders f USING (actor_id, folder_id)
+      WHERE b.actor_id=? AND b.batch_id=? AND b.hidden=1`).all(actor, batchId).map((row) => [storedString(row.folder_id), row])
+  );
+  const paths2 = /* @__PURE__ */ new Map([[rootFolderId, []]]);
+  function path2(folderId) {
+    const cached = paths2.get(folderId);
+    if (cached) {
+      return cached;
+    }
+    const folder = folders.get(folderId);
+    if (!folder) {
+      throw new CatalogLibraryError(409, "\u5220\u9664\u8303\u56F4\u4E2D\u7684\u6587\u4EF6\u5939\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u3002");
+    }
+    const parent = storedString(folder.parent_folder_id);
+    const names = [...path2(parent), storedString(folder.name)];
+    paths2.set(folderId, names);
+    return names;
+  }
+  return {
+    ...preview,
+    works: works.map(({ title: title2, kind, folderId }) => ({ title: title2, kind, folderPath: path2(folderId) }))
   };
 }
 function receipt(row) {
@@ -39929,7 +40090,7 @@ function createFolderLifecycleRepository(database, fingerprint, board, changeDoc
   }
   return {
     previewFolderDelete: (actor, folderId) => database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
-    previewFolderPurge: (actor, batchId) => database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
+    previewFolderPurge: (actor, batchId) => database.read((db) => previewFolderPurge(db, actor, batchId, fingerprint, readers)),
     purgeFolder(actor, command) {
       validateCommand(command.commandId);
       return commitChange(
@@ -41799,13 +41960,14 @@ function listWorkbookRevisions(db, actorId2, workbookId2, before, pageSize2) {
   };
 }
 function readTrashedFolderWorkbooks(db, actorId2, workbookIds, atMillis) {
-  const query = db.prepare(`SELECT workbook_id, folder_id, entry_version FROM workbooks
+  const query = db.prepare(`SELECT workbook_id, folder_id, entry_version, title FROM workbooks
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND workbook_id IN (SELECT value FROM json_each(?)) ORDER BY workbook_id`);
   query.setReadBigInts(true);
   return query.all(actorId2, atMillis, JSON.stringify(workbookIds)).map((row) => ({
     id: storedText(row.workbook_id),
     folderId: storedText(row.folder_id),
+    title: storedText(row.title),
     entryVersion: storedVersion(row.entry_version)
   }));
 }
@@ -47019,11 +47181,11 @@ function points(values, format) {
   return `<c:ptCount val="${values.length}"/>${items.join("")}`;
 }
 function stringReference(reference2, labels) {
-  const cache2 = points(labels, spreadsheetString);
+  const cache = points(labels, spreadsheetString);
   if (!reference2) {
-    return `<c:strLit>${cache2}</c:strLit>`;
+    return `<c:strLit>${cache}</c:strLit>`;
   }
-  return `<c:strRef><c:f>${reference2}</c:f><c:strCache>${cache2}</c:strCache></c:strRef>`;
+  return `<c:strRef><c:f>${reference2}</c:f><c:strCache>${cache}</c:strCache></c:strRef>`;
 }
 function numberReference(reference2, values) {
   return `<c:numRef><c:f>${reference2}</c:f><c:numCache><c:formatCode>General</c:formatCode>` + points(
@@ -47488,19 +47650,19 @@ function createXlsxExporter(url, onError) {
   let idle;
   let tail;
   let retiring;
-  let pending2;
+  let pending;
   function launch(script) {
     const instance = new Worker2(script);
     worker = instance;
     instance.on("message", (result) => {
       if (worker === instance) {
-        pending2?.(result);
+        pending?.(result);
       }
     });
     instance.once("error", (error) => {
-      if (worker === instance && pending2) {
+      if (worker === instance && pending) {
         worker = void 0;
-        pending2(error);
+        pending(error);
       } else {
         onError(error);
       }
@@ -47508,17 +47670,17 @@ function createXlsxExporter(url, onError) {
     instance.once("exit", (code) => {
       if (worker === instance) {
         worker = void 0;
-        pending2?.(new Error("Workbook export worker exited with code " + code));
+        pending?.(new Error("Workbook export worker exited with code " + code));
       }
     });
     return instance;
   }
-  function render2(script, snapshot) {
+  function render(script, snapshot) {
     const instance = worker ?? launch(script);
     return new Promise((resolve, reject3) => {
       instance.postMessage(snapshot);
-      pending2 = (result) => {
-        pending2 = void 0;
+      pending = (result) => {
+        pending = void 0;
         if (result instanceof Error) {
           reject3(result);
         } else {
@@ -47532,7 +47694,7 @@ function createXlsxExporter(url, onError) {
       return exportWorkbookXlsx(snapshot);
     }
     clearTimeout(idle);
-    const task = render2(url, snapshot);
+    const task = render(url, snapshot);
     tail = task;
     try {
       return await task;
@@ -50156,13 +50318,14 @@ function listRevisions(db, documentId, before, pageSize2) {
   }));
 }
 function readTrashedFolderDocuments(db, actorId2, ids, atMillis) {
-  const query = db.prepare(`SELECT document_id, folder_id, entry_version FROM documents
+  const query = db.prepare(`SELECT document_id, folder_id, entry_version, title FROM documents
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND document_id IN (SELECT value FROM json_each(?)) ORDER BY document_id`);
   query.setReadBigInts(true);
   return query.all(actorId2, atMillis, JSON.stringify(ids)).map((row) => ({
     id: String(row.document_id),
     folderId: String(row.folder_id),
+    title: String(row.title),
     entryVersion: row.entry_version
   }));
 }
@@ -63824,12 +63987,12 @@ var paragraphsIn = (element) => {
   return ((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child4) => [...child4.name === "w:p" ? [child4] : [], ...paragraphsIn(child4)]);
 };
 var trimInParagraph = (paragraph2, delimiters, isKey) => {
-  const render2 = () => renderParagraphNode({
+  const render = () => renderParagraphNode({
     element: paragraph2,
     index: 0,
     parent: void 0
   });
-  for (let rendered = render2(), found = findSpacedPlaceholder(rendered.text, 0, delimiters, isKey); found !== void 0; rendered = render2(), found = findSpacedPlaceholder(rendered.text, found.index + found.trimmed.length, delimiters, isKey)) replaceTokenInParagraphElement({
+  for (let rendered = render(), found = findSpacedPlaceholder(rendered.text, 0, delimiters, isKey); found !== void 0; rendered = render(), found = findSpacedPlaceholder(rendered.text, found.index + found.trimmed.length, delimiters, isKey)) replaceTokenInParagraphElement({
     paragraphElement: paragraph2,
     renderedParagraph: rendered,
     originalText: found.placeholder,
@@ -65537,6 +65700,7 @@ function buildThumbnailDocument(source2, width2, height2) {
 var width = 1280;
 var height = 800;
 var scale = 0.5;
+var cancellationCheckMs = 100;
 function candidates() {
   if (process.platform === "darwin") {
     return ["/Applications", join4(homedir(), "Applications")].flatMap(
@@ -65572,7 +65736,7 @@ async function browserPath() {
   }
   throw new Error("HTML \u7F29\u7565\u56FE\u9700\u8981\u672C\u673A\u5B89\u88C5 Chrome \u6216 Edge\u3002");
 }
-async function capture2(browser, directory, document, output) {
+async function capture2(browser, directory, document, output, cancelIfUnused) {
   const child4 = spawn(
     browser,
     [
@@ -65600,25 +65764,46 @@ async function capture2(browser, directory, document, output) {
     ],
     { stdio: "ignore", windowsHide: true, timeout: 1e4, killSignal: "SIGKILL" }
   );
-  await new Promise((resolve, reject3) => {
-    child4.once("error", reject3);
+  return new Promise((resolve, reject3) => {
+    let canceled = false;
+    const cancellationCheck = setInterval(() => {
+      if (cancelIfUnused(true)) {
+        canceled = true;
+        clearInterval(cancellationCheck);
+        child4.kill("SIGKILL");
+      }
+    }, cancellationCheckMs);
+    child4.once("error", (error) => {
+      clearInterval(cancellationCheck);
+      if (!canceled) {
+        reject3(error);
+      }
+    });
     child4.once("close", (code) => {
-      if (code === 0) {
-        resolve();
+      clearInterval(cancellationCheck);
+      if (canceled) {
+        resolve(false);
+      } else if (code === 0) {
+        resolve(true);
       } else {
         reject3(new Error("HTML \u7F29\u7565\u56FE\u6E32\u67D3\u5931\u8D25\u6216\u8D85\u65F6\u3002"));
       }
     });
   });
 }
-async function render(source2) {
+async function renderHtmlThumbnail(source2, cancelIfUnused) {
   const browser = await browserPath();
+  if (cancelIfUnused()) {
+    return;
+  }
   const directory = await mkdtemp2(join4(tmpdir2(), "studio-html-"));
   const document = join4(directory, "index.html");
   const output = join4(directory, "preview.png");
   try {
     await writeFile2(document, buildThumbnailDocument(source2, width, height));
-    await capture2(browser, directory, document, output);
+    if (cancelIfUnused() || !await capture2(browser, directory, document, output, cancelIfUnused)) {
+      return;
+    }
     if ((await stat(output)).size > 1024 * 1024) {
       throw new Error("HTML \u7F29\u7565\u56FE\u8D85\u8FC7\u5927\u5C0F\u9650\u5236\u3002");
     }
@@ -65631,39 +65816,6 @@ async function render(source2) {
   } finally {
     await rm2(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
-}
-var cache = /* @__PURE__ */ new Map();
-var pending = /* @__PURE__ */ new Map();
-var slots = [Promise.resolve(), Promise.resolve()];
-var nextSlot = 0;
-function renderHtmlThumbnail(pageId, revision2, source2) {
-  const key = pageId + ":" + revision2;
-  const cached = cache.get(key);
-  if (cached) {
-    cache.delete(key);
-    cache.set(key, cached);
-    return Promise.resolve(cached);
-  }
-  const running = pending.get(key);
-  if (running) {
-    return running;
-  }
-  if (pending.size >= 24) {
-    return Promise.reject(new Error("HTML \u7F29\u7565\u56FE\u4EFB\u52A1\u7E41\u5FD9\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"));
-  }
-  const slot = nextSlot;
-  nextSlot = (nextSlot + 1) % slots.length;
-  const task = slots[slot].then(async () => {
-    const bytes = await render(source2);
-    cache.set(key, bytes);
-    if (cache.size > 32) {
-      cache.delete(cache.keys().next().value);
-    }
-    return bytes;
-  }).finally(() => pending.delete(key));
-  pending.set(key, task);
-  slots[slot] = Promise.allSettled([task]).then(() => void 0);
-  return task;
 }
 
 // src/infrastructure/adapters/html-pages/storage.ts
@@ -65711,13 +65863,14 @@ function findStoredPage(connection, actorId2, pageId) {
   } : void 0;
 }
 function readTrashedFolderHtmlPages(connection, actorId2, pageIds, trashedAtMillis) {
-  const query = connection.prepare(`SELECT page_id, folder_id, entry_version FROM html_pages
+  const query = connection.prepare(`SELECT page_id, folder_id, entry_version, title FROM html_pages
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND page_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`);
   query.setReadBigInts(true);
   return query.all(actorId2, trashedAtMillis, JSON.stringify(pageIds)).map((row) => ({
     id: requiredText(row.page_id),
     folderId: requiredText(row.folder_id),
+    title: requiredText(row.title),
     entryVersion: unsignedInteger2(row.entry_version)
   }));
 }
@@ -68629,16 +68782,17 @@ function readAccess(connection, membership, boardId, actorId2) {
   if (!authorized) {
     return void 0;
   }
-  const query = connection.prepare("SELECT revision FROM boards WHERE board_id = ?");
+  const query = connection.prepare("SELECT revision, title FROM boards WHERE board_id = ?");
   query.setReadBigInts(true);
   const row = query.get(boardId);
-  if (!row || typeof row.revision !== "bigint") {
+  if (!row || typeof row.revision !== "bigint" || typeof row.title !== "string") {
     return void 0;
   }
   const { canEdit: canEdit2, isOwner, role, name } = authorized;
   const fallbackRole = canEdit2 ? "editor" : "viewer";
   return {
     boardRevision: row.revision,
+    boardTitle: row.title,
     canEdit: canEdit2,
     role: role ?? (isOwner ? "owner" : fallbackRole),
     displayName: name?.trim() || (isOwner ? "\u6240\u6709\u8005" : "\u534F\u4F5C\u8005")
@@ -69220,7 +69374,14 @@ function createWhiteboardServer(options2) {
     const catalogApplication = createCatalogApplication(catalog, {
       newBoardId: randomUUID,
       now: Date.now,
-      fingerprint: digest
+      fingerprint: digest,
+      onBoardRenamed: (boardId, actorId2) => {
+        try {
+          rooms.publishBoardTitle(boardId, actorId2);
+        } catch (error) {
+          options2.onError(error);
+        }
+      }
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, restoredFolder("htmlPage"), catalogChanges.publish),

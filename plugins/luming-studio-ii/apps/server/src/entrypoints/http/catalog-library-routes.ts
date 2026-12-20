@@ -102,6 +102,13 @@ function folderBatch(batch: DeletedCatalogFolder) {
   return { ...batch, originalPath: [...batch.originalPath] };
 }
 
+const purgeWorkKinds = {
+  board: CatalogWorkKind.WHITEBOARD,
+  htmlPage: CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK,
+  document: CatalogWorkKind.DOCUMENT,
+};
+
 export function createFolderLifecycleRoutes(
   application: CatalogApplication,
 ): readonly RouteEntry[] {
@@ -135,7 +142,17 @@ export function createFolderLifecycleRoutes(
     }),
     unaryRoute(previewFolderPurge, (actor, request) => {
       requireLocalCatalogActor(actor);
-      return { preview: application.previewFolderPurge(actor, request) };
+      const preview = application.previewFolderPurge(actor, request);
+      return {
+        preview: {
+          ...preview,
+          works: preview.works.map(({ title, kind, folderPath }) => ({
+            title,
+            kind: purgeWorkKinds[kind],
+            folderPath: [...folderPath],
+          })),
+        },
+      };
     }),
     unaryRoute(purgeFolder, (actor, request) => {
       requireLocalCatalogActor(actor);

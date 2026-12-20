@@ -656,6 +656,133 @@ describe('Canvas', () => {
     expect(dimensions()).toBe('440px');
   });
 
+  it('uses the visible peer geometry for selection, port placement and marquee until the preview clears', async () => {
+    const gesture: CanvasGesturePreview = {
+      kind: 'move',
+      changes: [
+        {
+          id: 'front',
+          expectedVersion: 5,
+          geometry: { x: 560, y: 200, width: 160, height: 140, rotation: 0 },
+        },
+      ],
+    };
+    const previewed = renderCanvas({ remoteGesturePreviews: [gesture] });
+    drag(previewed.root, { x: 220, y: 170 }, { x: 220, y: 170 });
+    expect(previewed.onSelectionChange).not.toHaveBeenCalled();
+    drag(previewed.root, { x: 640, y: 250 }, { x: 650, y: 270 });
+    expect(previewed.onSelectionChange).toHaveBeenLastCalledWith(['front']);
+    expect(previewed.onEditIntent).not.toHaveBeenCalled();
+    drag(previewed.root, { x: 550, y: 190 }, { x: 716, y: 350 });
+    expect(previewed.onSelectionChange).toHaveBeenLastCalledWith(['front']);
+
+    const selected = renderCanvas({ selection: ['front'], remoteGesturePreviews: [gesture] });
+    drag(selected.root, { x: 640, y: 250 }, { x: 650, y: 270 });
+    expect(selected.root.querySelector('[role="status"]')?.textContent).toContain('其他参与者');
+    const outline = selected.root.querySelector<HTMLElement>('.studio-ui-canvas-selection-outline');
+    expect(outline?.style.left).toBe('560px');
+    const port = selected.root.querySelector<HTMLButtonElement>('[data-canvas-port="left"]');
+    expect(port).toBeTruthy();
+    act(() => {
+      pointer(port!, 'pointerdown', { x: 548, y: 270 });
+      pointer(selected.root, 'pointermove', { x: 520, y: 160 });
+    });
+    await flushFrame();
+    const draftPath = () =>
+      selected.root
+        .querySelector('[data-canvas-draft] [data-canvas-geometry-hit]')
+        ?.getAttribute('d');
+    expect(draftPath()).toMatch(/^M 560 270 /);
+    const movedAgain: CanvasGesturePreview = {
+      ...gesture,
+      changes: [{ ...gesture.changes[0]!, geometry: { ...gesture.changes[0]!.geometry, x: 580 } }],
+    };
+    renderCanvas({
+      selection: ['front'],
+      remoteGesturePreviews: [movedAgain],
+      onEditIntent: selected.onEditIntent,
+    });
+    await flushFrame();
+    expect(draftPath()).toMatch(/^M 580 270 /);
+    act(() => {
+      pointer(selected.root, 'pointerup', { x: 520, y: 160 });
+    });
+    expect(selected.onEditIntent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'create',
+        object: expect.objectContaining({
+          connection: expect.objectContaining({
+            start: expect.objectContaining({ attachment: { objectId: 'front', port: 'left' } }),
+          }),
+        }),
+      }),
+    );
+
+    const restored = renderCanvas({ selection: ['front'] });
+    expect(
+      restored.root.querySelector<HTMLElement>('.studio-ui-canvas-selection-outline')?.style.left,
+    ).toBe('80px');
+    drag(restored.root, { x: 220, y: 170 }, { x: 240, y: 190 });
+    expect(restored.onEditIntent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'move' }));
+  });
+
+  it('explains a competing geometry commit during a local drag and accepts a fresh gesture', async () => {
+    const edit = vi.fn<(intent: CanvasEditIntent) => void>();
+    const initial = renderCanvas({ selection: ['front'], onEditIntent: edit });
+    act(() => {
+      pointer(initial.root, 'pointerdown', { x: 110, y: 90 });
+      pointer(initial.root, 'pointermove', { x: 145, y: 120 });
+    });
+    await flushFrame();
+    const committed = {
+      ...scene,
+      revision: scene.revision + 1,
+      objects: scene.objects.map((object) =>
+        object.id === 'front'
+          ? { ...object, version: 6, geometry: { ...object.geometry, x: 410 } }
+          : object,
+      ),
+    };
+    renderCanvas({ scene: committed, selection: ['front'], onEditIntent: edit });
+    expect(initial.root.querySelector('[role="status"]')?.textContent).toContain('本次手势已取消');
+    act(() => {
+      pointer(initial.root, 'pointermove', { x: 180, y: 160 });
+      pointer(initial.root, 'pointerup', { x: 180, y: 160 });
+    });
+    expect(edit).not.toHaveBeenCalled();
+    drag(initial.root, { x: 560, y: 140 }, { x: 590, y: 180 });
+    expect(edit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'move',
+        changes: [expect.objectContaining({ id: 'front', expectedVersion: 6 })],
+      }),
+    );
+    expect(initial.root.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('publishes the world pointer using the updated view for panning and wheel navigation', async () => {
+    const cursor = vi.fn<(point: CanvasPoint | undefined) => void>();
+    const { root, onViewportChange } = renderCanvas({ tool: 'pan', onWorldPointerChange: cursor });
+    act(() => {
+      pointer(root, 'pointerdown', { x: 250, y: 200 });
+      pointer(root, 'pointermove', { x: 100, y: 200 });
+    });
+    await flushFrame();
+    expect(cursor).toHaveBeenLastCalledWith({ x: 250, y: 200 });
+    expect(onViewportChange).toHaveBeenLastCalledWith({ x: -150, y: 0, zoom: 1 });
+    act(() => {
+      pointer(root, 'pointerup', { x: 90, y: 180 });
+    });
+    expect(cursor).toHaveBeenLastCalledWith({ x: 250, y: 200 });
+    expect(onViewportChange).toHaveBeenLastCalledWith({ x: -160, y: -20, zoom: 1 });
+    act(() => {
+      wheel(root, { deltaX: 180, deltaY: -120, clientX: 90, clientY: 180 });
+    });
+    await flushFrame();
+    expect(cursor).toHaveBeenLastCalledWith({ x: 430, y: 80 });
+    expect(onViewportChange).toHaveBeenLastCalledWith({ x: -340, y: 100, zoom: 1 });
+  });
+
   it('selects the topmost object at an overlapping point without submitting an edit', () => {
     const canvas = renderCanvas();
     const overlap = { x: 120, y: 110 };

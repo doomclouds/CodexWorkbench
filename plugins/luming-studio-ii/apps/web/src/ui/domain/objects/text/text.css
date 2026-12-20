@@ -107,6 +107,19 @@
   min-width: 0;
 }
 
+.studio-ui-canvas-text-body[data-canvas-label-state='overview'] .studio-ui-rich-text {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.2;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--studio-ui-shape-lines);
+}
+
+.studio-ui-canvas-text-body[data-canvas-label-state='overview'] .studio-ui-rich-text-line {
+  min-height: 1.2em;
+}
+
 .studio-ui-canvas-text-failure {
   display: flex;
   flex-wrap: wrap;

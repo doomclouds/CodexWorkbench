@@ -228,7 +228,9 @@ test("[TOPBAR-SHARE-01] 顶部分享生成三种本机邀请，来宾各自执�
         await guest.mouse.click(point.x, point.y);
         await expect.poll(async () => (await studio.readBoard(board)).objects[0].text).toBe(edited);
       } else {
-        await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+        await expect(
+          guest.getByText(role === "commenter" ? "可评论" : "仅查看", { exact: true }),
+        ).toBeVisible();
         await expect(editor).toHaveCount(0);
       }
 
@@ -292,7 +294,7 @@ test("[TOPBAR-SHARE-02] 所有者更改成员角色、移除访问并恢复同�
     if (guestReads) {
       await chooseMemberRole(page, studio, name, "可编辑");
       await expect(button(guest, "备注")).toBeEnabled();
-      await expect(guest.getByText("只读", { exact: true })).toBeHidden();
+      await expect(guest.getByText("仅查看", { exact: true })).toBeHidden();
       expect(guestReads.snapshot()).toEqual({ sharing: 4, scene: 1 });
     }
 
@@ -301,6 +303,7 @@ test("[TOPBAR-SHARE-02] 所有者更改成员角色、移除访问并恢复同�
     await button(page, "确认移除").click();
     const restore = button(page, "恢复访问：" + name);
     await expect(restore).toBeVisible();
+    await expect(restore).toBeFocused();
     if (!guestReads) {
       await guest.reload();
     }
@@ -313,7 +316,7 @@ test("[TOPBAR-SHARE-02] 所有者更改成员角色、移除访问并恢复同�
     await guest.reload();
     await expect(guest.getByText(object.label, { exact: true })).toBeVisible();
     await expect(button(guest, "备注")).toBeEnabled();
-    await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+    await expect(guest.getByText("可评论", { exact: true })).toBeVisible();
     await screenshot(guest, testInfo, "topbar-restored-commenter");
     await observe(testInfo, "topbar-member-restoration", {
       downgraded: true,

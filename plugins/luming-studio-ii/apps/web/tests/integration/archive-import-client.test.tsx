@@ -104,7 +104,7 @@ it('preserves the transport failure when the result is unconfirmed', async () =>
   );
 
   await expect(service.importArchive(command)).rejects.toMatchObject({
-    message: '暂未确认导入结果，请先检查工作台。',
+    message: '暂未找到本次导入的回执。',
     cause: failure,
   });
 });
@@ -123,7 +123,7 @@ it('asks the user to check the workbench when the upload and its receipt lookup 
   );
 
   await expect(service.importArchive(command)).rejects.toMatchObject({
-    message: '无法确认导入结果，请先检查工作台。',
+    message: '暂无法查询导入回执。',
     errors: [upload, lookup],
     cause: lookup,
   });

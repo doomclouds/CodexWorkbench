@@ -2,6 +2,7 @@ import { Bold, Check, Clock3, FileText, Italic, Redo2, Share, Undo2 } from 'luci
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -31,7 +32,17 @@ import {
   useDocumentContext,
   type DocumentContextDraft,
 } from './DocumentContext.js';
-import { DocumentInsert, type ReadDocumentImage } from './DocumentInsert.js';
+import { DocumentInsert, restoreDeletedBlock, type ReadDocumentImage } from './DocumentInsert.js';
+import {
+  captureBlockDeletion,
+  deleteDocumentBlock,
+  type BlockDeletion,
+} from './document-block-deletion.js';
+import {
+  outlineHeadings,
+  type MarkdownHeading,
+  type OutlineHeading,
+} from './document-outline-headings.js';
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
 import { DocumentOutline } from './DocumentOutline.js';
 import { useDocumentDraft } from './use-document-draft.js';
@@ -110,21 +121,40 @@ function documentBlock(paper: HTMLElement | null, id: string) {
   );
 }
 
-function removeBlockReferences(block: DocumentBlock, removed: string): DocumentBlock {
-  if (block.kind !== 'task') {
-    return block;
+function outlineElement(paper: HTMLElement | null, heading: OutlineHeading) {
+  const block = documentBlock(paper, heading.blockId);
+  return heading.index === undefined
+    ? block
+    : (block?.querySelectorAll<HTMLElement>('.document-rich-text [data-content-type="heading"]')[
+        heading.index
+      ] ?? block);
+}
+
+function outlineHeadingTop(paper: HTMLElement | null, heading: OutlineHeading, selecting: boolean) {
+  const block = documentBlock(paper, heading.blockId);
+  if (heading.index === undefined) {
+    return block?.querySelector('.document-block__heading')?.getBoundingClientRect().top;
+  }
+  if (!selecting) {
+    return outlineElement(paper, heading)?.getBoundingClientRect().top;
   }
 
-  const { relatedBlockIds, dependsOn } = block;
-  if (!relatedBlockIds?.includes(removed) && !dependsOn?.includes(removed)) {
-    return block;
+  const source = block?.querySelector('.document-block__source');
+  const node = source?.firstChild;
+  const offset = heading.sourceOffset;
+  if (!node || offset === undefined || node.nodeType !== Node.TEXT_NODE) {
+    return;
   }
 
-  return {
-    ...block,
-    ...(relatedBlockIds && { relatedBlockIds: relatedBlockIds.filter((id) => id !== removed) }),
-    ...(dependsOn && { dependsOn: dependsOn.filter((id) => id !== removed) }),
-  };
+  const length = node.textContent?.length ?? 0;
+  if (offset >= length) {
+    return;
+  }
+
+  const range = node.ownerDocument!.createRange();
+  range.setStart(node, offset);
+  range.setEnd(node, offset + 1);
+  return range.getBoundingClientRect().top;
 }
 
 function selectedBlocks(
@@ -157,6 +187,16 @@ const formatCommands = [
   { command: 'bold', label: '粗体', Icon: Bold },
   { command: 'italic', label: '斜体', Icon: Italic },
 ] as const;
+
+function historyShortcut(event: KeyboardEvent) {
+  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey;
+  const key = event.key.toLowerCase();
+  if (!shortcut || (key !== 'z' && key !== 'y')) {
+    return;
+  }
+
+  return key === 'y' || event.shiftKey ? 'redo' : 'undo';
+}
 
 const documentIcon = <FileText className="document-work-icon" size={18} aria-hidden="true" />;
 
@@ -196,16 +236,82 @@ export function DocumentSession({
     createId: createCommandId,
     readOnly: historical,
   });
-  const { saved, blocks, headings, setBlocks, dirty, busy, error } = draft;
-  const context = useDocumentContext(saved, blocks, dirty, onAttachContext);
+  const { saved, blocks, headings: structural, order, setBlocks, dirty, busy, error } = draft;
+  const latestBlocks = useRef(blocks);
+  const [markdownHeadings, setMarkdownHeadings] = useState<
+    ReadonlyMap<string, readonly MarkdownHeading[]>
+  >(() => new Map());
+  const headings = useMemo(
+    () => outlineHeadings(order, structural, markdownHeadings),
+    [order, structural, markdownHeadings],
+  );
   const [activeHeading, setActiveHeading] = useState<string>();
   const editingBlock = useRef<string | undefined>(undefined);
   const [pendingBlock, setPendingBlock] = useState<string>();
   const [leaving, setLeaving] = useState(false);
   const [formatting, setFormatting] = useState<DocumentFormatCommands>();
   const paper = useRef<HTMLElement>(null);
-  const currentHeading = activeHeading ?? headings[0]?.id;
+  const surface = useRef<HTMLElement>(null);
+  const [deletions, setDeletions] = useState<readonly BlockDeletion[]>([]);
+  const [redone, setRedone] = useState<readonly BlockDeletion[]>([]);
+  const [structureTarget, setStructureTarget] = useState(false);
+  const [undoProblem, setUndoProblem] = useState('');
+  const currentHeading = headings.find(({ id }) => id === activeHeading)?.id ?? headings[0]?.id;
+  const selectionAnchor = useRef<{ id: string; top: number } | undefined>(undefined);
+  const anchoredScroll = useRef<number | undefined>(undefined);
+  function beforeSelectionChange(selecting: boolean) {
+    selectionAnchor.current = undefined;
+    const heading = headings.find(({ id }) => id === currentHeading);
+    if (heading?.index !== undefined) {
+      const top = outlineHeadingTop(paper.current, heading, selecting);
+      if (top !== undefined) {
+        selectionAnchor.current = { id: heading.id, top };
+      }
+    }
+  }
+  const context = useDocumentContext(saved, blocks, dirty, onAttachContext, beforeSelectionChange);
   const editable = !historical && !context.selecting;
+
+  useLayoutEffect(() => {
+    const anchor = selectionAnchor.current;
+    selectionAnchor.current = undefined;
+    if (!anchor) {
+      return;
+    }
+
+    const heading = headings.find(({ id }) => id === anchor.id);
+    const sheet = paper.current?.parentElement;
+    if (heading && sheet) {
+      const top = outlineHeadingTop(paper.current, heading, context.selecting);
+      if (top !== undefined) {
+        sheet.scrollBy({ top: top - anchor.top });
+        anchoredScroll.current = sheet.scrollTop;
+      }
+    }
+  }, [context.selecting, headings]);
+
+  useLayoutEffect(() => {
+    latestBlocks.current = blocks;
+  }, [blocks]);
+
+  const handleMarkdownHeadings = useCallback((id: string, next: readonly MarkdownHeading[]) => {
+    setMarkdownHeadings((previous) => {
+      const current = previous.get(id) ?? [];
+      if (
+        next.length === current.length &&
+        next.every(
+          (heading, index) =>
+            heading.text === current[index]?.text &&
+            heading.level === current[index]?.level &&
+            heading.sourceOffset === current[index]?.sourceOffset,
+        )
+      ) {
+        return previous;
+      }
+
+      return new Map(previous).set(id, next);
+    });
+  }, []);
 
   useEffect(() => {
     if (leaving && !dirty) {
@@ -214,25 +320,70 @@ export function DocumentSession({
   }, [leaving, dirty, onBack]);
 
   useLayoutEffect(() => {
-    if (pendingBlock) {
-      const element = documentBlock(paper.current, pendingBlock);
-      element?.scrollIntoView({ block: 'nearest' });
-      element?.querySelector<HTMLElement>('input,textarea,[contenteditable="true"]')?.focus();
+    const root = paper.current;
+    if (!pendingBlock || !root) {
+      return;
     }
+
+    const document = root.ownerDocument;
+    const observer = new MutationObserver(focusPending);
+    function cancel() {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', moved);
+    }
+    function moved(event: FocusEvent) {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest('.document-insert') &&
+        !documentBlock(root, pendingBlock!)?.contains(event.target)
+      ) {
+        cancel();
+      }
+    }
+    function focusPending() {
+      const element = documentBlock(root, pendingBlock!);
+      const input = element?.querySelector<HTMLElement>('input,textarea,[contenteditable="true"]');
+      if (input) {
+        cancel();
+        element?.scrollIntoView({ block: 'nearest' });
+        input.focus();
+      }
+    }
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['contenteditable'],
+    });
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('focusin', moved);
+    focusPending();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', moved);
+    };
   }, [pendingBlock]);
 
-  const handleBlockFocus = useCallback((block: DocumentBlock, sectionId: string | undefined) => {
-    editingBlock.current = block.id;
-    if (block.kind !== 'text' && block.kind !== 'task') {
-      setFormatting(undefined);
-    }
-    if (sectionId) {
-      setActiveHeading(sectionId);
-    }
-  }, []);
+  const handleBlockFocus = useCallback(
+    (block: DocumentBlock, sectionId: string | undefined, richText: boolean) => {
+      editingBlock.current = block.id;
+      if (!richText) {
+        setFormatting(undefined);
+      }
+      if (sectionId) {
+        setActiveHeading(sectionId);
+      }
+    },
+    [],
+  );
 
   const handleBlockChange = useCallback(
     (replacement: DocumentBlock) => {
+      setStructureTarget(false);
+      setRedone([]);
+      setUndoProblem('');
       setBlocks((previous) =>
         previous.map((item) => (item.id === replacement.id ? replacement : item)),
       );
@@ -241,6 +392,9 @@ export function DocumentSession({
   );
 
   function handleBlockInsert(block: DocumentBlock) {
+    setStructureTarget(false);
+    setRedone([]);
+    setUndoProblem('');
     const after = editingBlock.current;
     setBlocks((previous) => {
       const insertion = previous.findIndex((item) => item.id === after) + 1;
@@ -256,42 +410,179 @@ export function DocumentSession({
     }
   }
 
-  const handleBlockDelete = useCallback(
+  const applyBlockDeletion = useCallback(
     (id: string) => {
-      setBlocks((previous) =>
-        previous.filter((item) => item.id !== id).map((item) => removeBlockReferences(item, id)),
-      );
+      const deletion = captureBlockDeletion(latestBlocks.current, id);
+      if (!deletion) {
+        return false;
+      }
+
+      setDeletions((previous) => [...previous, deletion]);
+      setStructureTarget(true);
+      setUndoProblem('');
+      setBlocks((previous) => deleteDocumentBlock(previous, id));
 
       if (editingBlock.current === id) {
         editingBlock.current = undefined;
-        setFormatting(undefined);
       }
-      setActiveHeading((current) => (current === id ? undefined : current));
+      setFormatting(undefined);
+      surface.current?.focus({ preventScroll: true });
+      setActiveHeading((current) =>
+        current === id || current?.startsWith(id + '#heading-') ? undefined : current,
+      );
+
+      return true;
     },
     [setBlocks],
   );
 
-  const handleOutlineSelect = useCallback((id: string) => {
-    setActiveHeading(id);
-    setFormatting(undefined);
-    documentBlock(paper.current, id)?.scrollIntoView({ block: 'start' });
+  const handleBlockDelete = useCallback(
+    (id: string) => {
+      if (applyBlockDeletion(id)) {
+        setRedone([]);
+      }
+    },
+    [applyBlockDeletion],
+  );
+
+  const handleOutlineSelect = useCallback(
+    (id: string) => {
+      const heading = headings.find((item) => item.id === id);
+      if (!heading) {
+        return;
+      }
+
+      editingBlock.current = heading.blockId;
+      setActiveHeading(id);
+      setFormatting(undefined);
+      const sheet = paper.current?.parentElement;
+      if (context.selecting && heading.index !== undefined && sheet) {
+        const top = outlineHeadingTop(paper.current, heading, true);
+        if (top !== undefined) {
+          sheet.scrollBy({ top: top - sheet.getBoundingClientRect().top });
+        }
+      } else {
+        outlineElement(paper.current, heading)?.scrollIntoView({ block: 'start' });
+      }
+      anchoredScroll.current = sheet?.scrollTop;
+    },
+    [headings, context.selecting],
+  );
+
+  function undoDeletion() {
+    const deletion = deletions.at(-1);
+    if (!deletion) {
+      return;
+    }
+
+    let restored: readonly DocumentBlock[] | undefined;
+    try {
+      restored = restoreDeletedBlock(blocks, deletion);
+    } catch (error) {
+      setUndoProblem(
+        '无法安全撤销此删除。' +
+          (error instanceof Error ? error.message : '请在版本历史中查看原内容。'),
+      );
+
+      return;
+    }
+    if (!restored) {
+      setUndoProblem('关联任务已修改，无法安全撤销此删除。请在版本历史中查看原内容。');
+      return;
+    }
+    setUndoProblem('');
+    setBlocks(() => restored);
+    setDeletions((previous) => previous.slice(0, -1));
+    setRedone((previous) => [...previous, deletion]);
+  }
+
+  function redoDeletion() {
+    const deletion = redone.at(-1);
+    if (deletion && applyBlockDeletion(deletion.block.id)) {
+      setRedone((previous) => previous.slice(0, -1));
+    }
+  }
+
+  const keys = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing) {
+      return;
+    }
+
+    const element = event.target instanceof Element ? event.target : undefined;
+    if (
+      event.key === 'Escape' &&
+      context.picking &&
+      !element?.closest('[role="dialog"], [role="menu"], [role="listbox"]')
+    ) {
+      event.preventDefault();
+      context.finishSelection();
+      return;
+    }
+    const command = historyShortcut(event);
+    const input = element?.closest(
+      'input, textarea, [role="dialog"], [role="menu"], [role="listbox"]',
+    );
+
+    if (!editable || !command || input) {
+      return;
+    }
+
+    const richText = element?.closest('[contenteditable="true"]');
+    if (richText && !structureTarget) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (formatting && !structureTarget) {
+      formatting[command]();
+    } else if (command === 'redo') {
+      redoDeletion();
+    } else {
+      undoDeletion();
+    }
+  });
+
+  useEffect(() => {
+    const document = surface.current?.ownerDocument;
+    const handleKey = (event: KeyboardEvent) => keys(event);
+    document?.addEventListener('keydown', handleKey, true);
+    return () => document?.removeEventListener('keydown', handleKey, true);
   }, []);
 
   function handlePaperScroll({ currentTarget }: UIEvent<HTMLDivElement>) {
-    const threshold = currentTarget.getBoundingClientRect().top + 48;
-    const nodes = currentTarget.getElementsByClassName('document-block__heading');
+    if (currentTarget.scrollLeft !== 0) {
+      currentTarget.scrollLeft = 0;
+    }
+    if (anchoredScroll.current === currentTarget.scrollTop) {
+      return;
+    }
+
+    anchoredScroll.current = undefined;
+    const bounds = currentTarget.getBoundingClientRect();
+    const remaining =
+      currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight;
+    const atEnd = currentTarget.clientHeight > 0 && remaining < 1;
+    const threshold = atEnd ? bounds.bottom : bounds.top + 48;
+    const nodes = context.selecting
+      ? headings.filter(
+          (heading) => heading.index === undefined || heading.sourceOffset !== undefined,
+        )
+      : headings;
     let start = 0;
     let end = nodes.length;
     while (start < end) {
       const middle = Math.floor((start + end) / 2);
-      if (nodes[middle]!.getBoundingClientRect().top <= threshold) {
+      if (
+        (outlineHeadingTop(paper.current, nodes[middle]!, context.selecting) ?? Infinity) <=
+        threshold
+      ) {
         start = middle + 1;
       } else {
         end = middle;
       }
     }
-    const visible = nodes[start - 1];
-    const id = visible?.closest<HTMLElement>('[data-document-block-id]')?.dataset.documentBlockId;
+    const id = nodes[start - 1]?.id;
     if (id) {
       setActiveHeading(id);
     }
@@ -385,6 +676,7 @@ export function DocumentSession({
           chosen={chosen.has(block.id)}
           onFocus={handleBlockFocus}
           onFormatting={setFormatting}
+          onHeadings={handleMarkdownHeadings}
           onChange={handleBlockChange}
           onDelete={handleBlockDelete}
           onPick={onPick}
@@ -406,6 +698,7 @@ export function DocumentSession({
     handleBlockChange,
     handleBlockDelete,
     handleBlockFocus,
+    handleMarkdownHeadings,
     onPick,
     readSource,
   ]);
@@ -414,34 +707,47 @@ export function DocumentSession({
     const commands = editable ? formatting : undefined;
     return (
       <div className="document-format-tools">
-        {formatCommands.map(({ command, label, Icon }) => (
-          <button
-            key={command}
-            type="button"
-            title={label}
-            aria-label={label}
-            disabled={!commands}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => commands?.[command]()}
-          >
-            <Icon size={17} aria-hidden="true" />
-          </button>
-        ))}
+        {formatCommands.map(({ command, label, Icon }) => {
+          const history = command === 'undo' || command === 'redo';
+          const useStructure = history && structureTarget;
+          const action = useStructure ? undefined : commands?.[command];
+          const structure = editable && !action;
+          const undoStructure = structure && command === 'undo' && deletions.length > 0;
+          const redoStructure = structure && command === 'redo' && redone.length > 0;
+          let text: string = label;
+          if (undoStructure) {
+            text = '撤销删除';
+          } else if (redoStructure) {
+            text = '重做删除';
+          }
+          return (
+            <button
+              key={command}
+              type="button"
+              title={text}
+              aria-label={text}
+              disabled={!action && !undoStructure && !redoStructure}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (undoStructure) {
+                  undoDeletion();
+                } else if (redoStructure) {
+                  redoDeletion();
+                } else {
+                  action?.();
+                }
+              }}
+            >
+              <Icon size={17} aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
     );
   }
 
   return (
-    <main
-      className="document-surface"
-      data-document-theme={theme}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing && context.picking) {
-          event.preventDefault();
-          context.finishSelection();
-        }
-      }}
-    >
+    <main ref={surface} tabIndex={-1} className="document-surface" data-document-theme={theme}>
       <WorkHeader
         leading={documentIcon}
         title={saved.title}
@@ -494,10 +800,16 @@ export function DocumentSession({
           <Button label="重试保存" onActivate={() => void draft.retry()} />
         </div>
       )}
+      {undoProblem && (
+        <div className="document-error" role="alert">
+          {undoProblem}
+        </div>
+      )}
       <div className="document-workspace">
         <DocumentOutline
           headings={headings}
           active={currentHeading}
+          selecting={context.selecting}
           onSelect={handleOutlineSelect}
         />
         <div className="document-sheet" onScroll={handlePaperScroll}>

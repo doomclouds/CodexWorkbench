@@ -132,6 +132,7 @@ message BoardRoomSnapshot {
   optional uint64 feedback_version = 8;
   optional uint64 suggestions_version = 9;
   RoomOnlineAgents online_agents = 10;
+  optional string board_title = 11;
 }
 
 message BoardRoomParticipants {
@@ -145,6 +146,7 @@ message BoardRoomContentChanged {
   repeated string removed_object_ids = 3;
   bool refresh_scene = 4;
   repeated ObjectMetadata changed_objects = 5;
+  optional string board_title = 6;
 }
 
 message BoardRoomAccessLost {}

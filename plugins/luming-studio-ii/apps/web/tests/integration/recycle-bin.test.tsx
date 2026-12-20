@@ -438,6 +438,10 @@ describe('recycle bin through the Studio app', () => {
       await selectAll(app.host);
       expect(app.host.textContent).toContain('2 项已选');
       await click(app.host, '永久删除所选作品');
+      const contents = dialog(app.host).querySelector('[aria-label="待永久删除的作品"]');
+      expect(contents?.children).toHaveLength(2);
+      expect(contents?.textContent).toContain('可删除');
+      expect(contents?.textContent).toContain('需要重试');
       await click(dialog(app.host), '永久删除');
       expect(app.host.textContent).toContain('1 项作品未删除，已保留选择。');
       expect(app.host.textContent).toContain('1 项已选');
@@ -551,6 +555,9 @@ describe('recycle bin through the Studio app', () => {
       expect(dialog(app.host).textContent).toContain(
         '清空范围包括所有页面，不受当前搜索条件限制。',
       );
+      expect(
+        dialog(app.host).querySelector('[aria-label="待永久删除的作品"]')?.children,
+      ).toHaveLength(105);
       expect(app.purgeRequests).toEqual([]);
 
       app.trash.set('later', trashBoard('later', '确认后移入'));
@@ -564,6 +571,52 @@ describe('recycle bin through the Studio app', () => {
       expect(app.host.textContent).toContain('作品已不在回收站。');
       expect(app.host.textContent).toContain('1 项作品未删除。');
       expect(app.host.querySelector('[aria-label="永久删除所选作品"]:not(:disabled)')).toBeNull();
+    } finally {
+      app.dispose();
+    }
+  });
+
+  it('keeps the existing search and selection while the IME composition is canceled', async () => {
+    const app = recycleApp([trashBoard('original', '蓝图原件'), trashBoard('other', '预算')]);
+    try {
+      await app.mount();
+      await click(app.host, '搜索回收站');
+      await enterSearch(app.host, '蓝图');
+      await selectAll(app.host);
+      const input = app.host.querySelector<HTMLInputElement>('input[aria-label="搜索回收站名称"]');
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      if (!input || !descriptor?.set) {
+        throw new Error('缺少回收站搜索框');
+      }
+
+      const readCount = app.listRequests.length;
+      await act(async () => {
+        input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        descriptor.set?.call(input, '蓝图yuan');
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 210);
+        });
+      });
+      expect(input.value).toBe('蓝图yuan');
+      expect(app.host.textContent).toContain('蓝图原件');
+      expect(app.host.textContent).toContain('1 项已选');
+      expect(app.listRequests).toHaveLength(readCount);
+      await act(async () => {
+        const escape = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          isComposing: true,
+        });
+        expect(input.dispatchEvent(escape)).toBe(true);
+        descriptor.set?.call(input, '蓝图');
+        input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      });
+      expect(input.value).toBe('蓝图');
+      expect(app.host.textContent).toContain('蓝图原件');
+      expect(app.host.textContent).toContain('1 项已选');
+      expect(app.listRequests).toHaveLength(readCount);
     } finally {
       app.dispose();
     }

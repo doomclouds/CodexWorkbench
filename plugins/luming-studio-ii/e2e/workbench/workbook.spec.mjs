@@ -38,6 +38,10 @@ import {
   test,
   wheelWorkbookGrid,
   workbookBorderControls,
+  openWorkbookSizeMenu,
+  workbookColorFilterControls,
+  workbookCustomFormatControls,
+  workbookFindControls,
   workbookValidationDialog,
   widenSelectedCellColumn,
 } from "../support/studio.mjs";
@@ -127,6 +131,66 @@ async function expectReplaceField(field) {
   await expect(field).toHaveCSS("background-image", "none");
   await expect(field).toHaveCSS("box-shadow", "none");
 }
+
+test("[WB-WORKBOOK-36] 查找选项接收键盘操作时保留单格与多格金额", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const book = await studio.seedWorkbook({ title: ledgerTitle, sheets: ledgerSheets() });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const before = await read();
+  await openWorkbook(page, studio, ledgerTitle);
+  for (const address of ["D2", "C3:C7"]) {
+    await selectCells(page, address);
+    await button(page, "查找和替换").click();
+    const search = page.getByText("查找内容：", { exact: true }).getByRole("textbox");
+    await search.fill("8000");
+    await search.press("Tab");
+    const option = page.getByRole("checkbox").first();
+    await expect(option).toBeFocused();
+    await page.keyboard.press("Delete");
+    await expect(option).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(option).toBeChecked();
+    await page.keyboard.press("Enter");
+    await screenshot(page, testInfo, address === "D2" ? "find-single" : "find-multiple");
+    await page.getByText("关闭", { exact: true }).click();
+    await expect(search).toBeHidden();
+    await button(page, "返回工作台").click();
+    await expect(workbookCard(page, ledgerTitle)).toBeVisible();
+    expect(await read()).toEqual(before);
+    await openWorkbook(page, studio, ledgerTitle);
+  }
+});
+
+test("[WB-WORKBOOK-37] 打开工作簿后直接设置数据验证只影响 A1", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const book = await studio.seedWorkbook({ title: ledgerTitle, sheets: ledgerSheets() });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const before = await read();
+  await openWorkbook(page, studio, ledgerTitle);
+  const dialog = workbookValidationDialog(page);
+  const fields = dialog.getByRole("textbox");
+  await button(page, "数据验证").click();
+  await expect(fields.first()).toHaveValue("A1");
+  await fields.nth(1).fill("摘要,项目");
+  await screenshot(page, testInfo, "validation-initial-a1");
+  await dialog.getByText(/确\s*定/u, { exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await read()).revision).not.toBe(before.revision);
+  await page.reload();
+  await button(page, "数据验证").click();
+  await expect(fields.first()).toHaveValue("A1");
+  await expect(fields.nth(1)).toHaveValue("摘要,项目");
+  await dialog.getByText(/取\s*消/u, { exact: true }).click();
+  await selectCells(page, "B1");
+  await button(page, "数据验证").click();
+  await expect(fields.first()).toHaveValue("B1");
+  await expect(fields.nth(1)).toHaveValue("");
+  expect((await read()).rows).toEqual(before.rows);
+});
 
 test("[WB-WORKBOOK-35] 明暗主题查找替换框边线完整，Tab 切换并替换后可保存重开", async ({
   page,
@@ -2020,4 +2084,351 @@ test("[WB-WORKBOOK-20] 工作台卡片随保存版更新并显示空工作表", 
   await expect(card.getByText("设备货款已核对", { exact: true })).toBeVisible();
   await expect(card.getByText("设备预付款", { exact: true })).toHaveCount(0);
   await screenshot(page, info, "workbook-preview-dark");
+});
+
+test("[WB-WORKBOOK-38] 全部替换后旧查找结果消失，仅修改匹配的单元格", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "匹配和替换";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: [
+      ledgerSheet("首表", ["编号"], [["abc"], ["ABC"], ["abc-2"], ["abc"], ["xABCx"]]),
+      ledgerSheet("对照", ["编号"], [["abc"]]),
+    ],
+  });
+  const read = async (sheet) => {
+    const range = await studio.readWorkbookRange(book.workbookId, book.sheets[sheet].sheetId);
+    return range.rows.map(({ values }) => values[0]);
+  };
+  await openWorkbook(page, studio, title);
+  await selectCells(page, "A2");
+  await button(page, "查找和替换").click();
+  const { panel, results } = workbookFindControls(page);
+  await panel.getByText("替换", { exact: true }).first().click();
+  await panel.getByRole("textbox").first().fill("abc");
+  await panel.getByRole("textbox").nth(1).fill("DONE");
+  await panel.getByRole("checkbox").nth(1).check();
+  await panel.getByRole("checkbox").nth(2).check();
+  await panel.getByText("查找全部", { exact: true }).click();
+  await expect(results).toHaveCount(2);
+  await expect(results.nth(0)).toContainText("A2");
+  await expect(results.nth(1)).toContainText("A5");
+  await screenshot(page, testInfo, "find-all-results");
+  await panel.getByText("全部替换", { exact: true }).click();
+  await page.getByText(/确\s*定/u, { exact: true }).click();
+  await expect(results).toHaveCount(0);
+  await screenshot(page, testInfo, "replace-results-cleared");
+  await panel.getByText("关闭", { exact: true }).click();
+  await expect.poll(() => read(0)).toEqual(["DONE", "ABC", "abc-2", "DONE", "xABCx"]);
+  await expect.poll(() => read(1)).toEqual(["abc"]);
+  await page.reload();
+  await selectCells(page, "A2");
+  await expect(formulaBar(page)).toHaveText("DONE");
+  await screenshot(page, testInfo, "replace-reopened");
+});
+
+test("[WB-WORKBOOK-39] 按填充色和字体色筛选并保存，点击色块时菜单保持打开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "分类颜色";
+  const nativeSheets = ledgerSheetPresentation();
+  for (const cell of nativeSheets[0].celldata) {
+    if (cell.c !== 1 || cell.r < 1 || cell.r > 7) {
+      continue;
+    }
+
+    const income = [1, 4, 7].includes(cell.r);
+    cell.v.bg = income ? "#ffdd99" : "#abdbff";
+    cell.v.fc = income ? "#900900" : "#205bbe";
+  }
+  const book = await studio.seedWorkbook({ title, sheets: ledgerSheets(), nativeSheets });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const colors = workbookColorFilterControls(page, 1);
+  const { filter, menu, submenu } = colors;
+  const previous = await read();
+
+  await openWorkbook(page, studio, title);
+  for (const [index, name] of ["fill", "font"].entries()) {
+    await selectCells(page, "A1:E8");
+    await button(page, "排序和筛选: 下拉菜单").click();
+    await page.getByText("筛选", { exact: true }).click();
+    await filter.click();
+    await colors.openColorMenu();
+    await expect(submenu).toBeVisible();
+    const { checkbox, swatch } = colors.colorGroup(index);
+    await expect(checkbox).toBeChecked();
+    if (name === "fill") {
+      await checkbox.click();
+    } else {
+      await swatch.click();
+    }
+    await expect(submenu).toBeVisible();
+    await expect(checkbox).not.toBeChecked();
+    await screenshot(page, testInfo, name + "-color-menu");
+    const revision = (await read()).revision;
+    await submenu.getByText(/确\s*认/u, { exact: true }).click();
+    await expect(menu).toBeHidden();
+    await expect.poll(async () => (await read()).revision).not.toBe(revision);
+    expect((await read()).rows).toEqual(previous.rows);
+    await page.reload();
+    await filter.click();
+    const expense = colors.valueItem("支出");
+    await expect(expense.getByRole("checkbox")).not.toBeChecked();
+    await screenshot(page, testInfo, name + "-color-filter-reopened");
+    if (index === 0) {
+      await colors.clear.click();
+      await expect(menu).toBeHidden();
+      await expect(filter).toBeHidden();
+    }
+  }
+});
+
+test("[WB-WORKBOOK-40] 右键输入行高列宽后回车提交，点击外部仍可取消", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "单元格尺寸";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const previous = await read();
+  await openWorkbook(page, studio, title);
+  for (const [name, value] of [
+    ["height", "60"],
+    ["width", "203"],
+  ]) {
+    const field = page.getByRole("spinbutton");
+    const openSizeMenu = () => openWorkbookSizeMenu(page, name);
+    await openSizeMenu();
+    await field.fill(value);
+    const revision = (await read()).revision;
+    await field.press("Enter");
+    await expect(field).toBeHidden();
+    await expect.poll(async () => (await read()).revision).not.toBe(revision);
+    await page.reload();
+    await openSizeMenu();
+    await expect(field).toHaveValue(value);
+    await screenshot(page, testInfo, name + "-saved-on-enter");
+    await field.fill("100");
+    await page.mouse.click(1000, 600);
+    await expect(field).toBeHidden();
+    await openSizeMenu();
+    await expect(field).toHaveValue(value);
+    await field.fill("1e2");
+
+    const exponentRevision = (await read()).revision;
+    if (name === "height") {
+      await field.press("Enter");
+    } else {
+      await page.getByText(/列宽/u).click({ position: { x: 5, y: 8 } });
+    }
+
+    await expect(field).toBeHidden();
+    await expect.poll(async () => (await read()).revision).not.toBe(exponentRevision);
+    await page.reload();
+    await openSizeMenu();
+    await expect(field).toHaveValue("100");
+    await screenshot(page, testInfo, name + "-saved-exponent-input");
+    await page.keyboard.press("Escape");
+  }
+  expect((await read()).rows).toEqual(previous.rows);
+});
+
+test("[WB-WORKBOOK-41] 斜体快捷键与万元精度正确，自定义格式可从箭头打开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "格式和快捷键";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  const sheetId = book.sheets[0].sheetId;
+  const readStyle = () => studio.readWorkbookCellStyle(book.workbookId, sheetId, 1, 3);
+  await openWorkbook(page, studio, title);
+  await selectCells(page, "D2");
+  await page.keyboard.press("ControlOrMeta+i");
+  await expect.poll(async () => (await readStyle()).it).toBe(1);
+  await page.reload();
+  await selectCells(page, "D2");
+  await expect.poll(async () => (await readStyle()).it).toBe(1);
+  await page.keyboard.press("ControlOrMeta+i");
+  await expect.poll(async () => (await readStyle()).it).toBe(0);
+  await enterCell(page, "D2", "22500.55");
+  await selectCells(page, "D2");
+  const openFormat = async () => {
+    const dropdown = button(page, "格式: 下拉菜单");
+    if (!(await dropdown.isVisible())) {
+      await button(page, "更多").click();
+    }
+    await dropdown.click();
+  };
+
+  for (const [format, fa] of [
+    ["万元", "w"],
+    ["万元2位小数", "w0.00"],
+  ]) {
+    await openFormat();
+    await page.getByText(format, { exact: true }).last().click();
+    await expect.poll(async () => (await readStyle()).ct.fa).toBe(fa);
+    await page.reload();
+    await selectCells(page, "D2");
+    await expect(page.getByRole("alert").filter({ hasText: /D\. 2 2万2500\.55$/u })).toBeAttached();
+    await expect(formulaBar(page)).toHaveText("22500.55");
+    await screenshot(page, testInfo, fa === "w" ? "wan-exact" : "wan-two-decimal");
+  }
+
+  for (const [name, mode] of [
+    ["更多货币格式", "pointer"],
+    ["更多数字格式", "keyboard"],
+  ]) {
+    await openFormat();
+    const { entry, arrow, submenu, dialog } = workbookCustomFormatControls(page);
+    if (mode === "pointer") {
+      await arrow.click();
+    } else {
+      await entry.focus();
+      await entry.press("Enter");
+    }
+    await expect(submenu).toBeVisible();
+    await screenshot(page, testInfo, mode + "-custom-format-menu");
+    const option = submenu.getByText(name, { exact: true });
+    if (mode === "pointer") {
+      await option.click();
+    } else {
+      await option.focus();
+      await option.press("Enter");
+    }
+    await expect(dialog).toBeVisible();
+    await screenshot(page, testInfo, mode + "-custom-format-dialog");
+    await dialog.getByText(/取\s*消/u, { exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+});
+
+test("[WB-WORKBOOK-42] 数据验证确认和删除拒绝非法范围并保留输入", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "数据验证范围";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const before = await read();
+  await openWorkbook(page, studio, title);
+  await selectCells(page, "B2");
+  await button(page, "数据验证").click();
+  const dialog = workbookValidationDialog(page);
+  const range = dialog.getByRole("textbox").first();
+  const options = dialog.getByRole("textbox").nth(1);
+  const confirm = dialog.getByText(/确\s*定/u, { exact: true });
+  const remove = dialog.getByText("删除验证", { exact: true });
+  const cancel = dialog.getByText(/取\s*消/u, { exact: true });
+  const error = dialog.getByRole("alert");
+
+  await expect(options).toHaveValue("收入,支出");
+  for (const [invalid, action] of [
+    ["A1:DY1", confirm],
+    ["B1:B10002", remove],
+    ["A1:NaN", confirm],
+    ["A1:B2:C3", remove],
+    ["A0", confirm],
+  ]) {
+    await range.fill(invalid);
+    await action.click();
+    await expect(error).toContainText("单元格范围格式错误");
+    await expect(range).toHaveValue(invalid);
+    expect(await read()).toEqual(before);
+  }
+  await screenshot(page, testInfo, "invalid-range-retained");
+  await cancel.click();
+  await page.reload();
+  await selectCells(page, "B2");
+  await button(page, "数据验证").click();
+  await expect(options).toHaveValue("收入,支出");
+  expect(await read()).toEqual(before);
+  await range.fill("DX10001");
+  await expect(error).toHaveCount(0);
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await read()).revision).not.toBe(before.revision);
+  const applied = await read();
+  await page.reload();
+  await button(page, "数据验证").click();
+  await range.fill("DX10001");
+  await remove.click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await read()).revision).not.toBe(applied.revision);
+  expect((await read()).rows).toEqual(before.rows);
+});
+
+test("[WB-WORKBOOK-43] 空复选框和下拉验证警告后保留已保存金额与规则", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "无效验证不能改账";
+  const book = await studio.seedWorkbook({
+    title,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  const read = () => studio.readWorkbookRange(book.workbookId, book.sheets[0].sheetId);
+  const before = await read();
+  const dialog = workbookValidationDialog(page);
+  const condition = dialog.getByRole("combobox").first();
+  const confirm = dialog.getByText(/确\s*定/u, { exact: true });
+  await openWorkbook(page, studio, title);
+  for (const [kind, label, warning] of [
+    ["dropdown", "下拉列表", "下拉列表选项不可为空"],
+    ["checkbox", "复选框", "复选框内容不可为空"],
+  ]) {
+    await selectCells(page, "D2");
+    await button(page, "数据验证").click();
+    await condition.selectOption({ label });
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(warning, { exact: true })).toBeVisible();
+    await screenshot(page, testInfo, kind + "-invalid-warning");
+    await page.getByText(/确\s*定/u, { exact: true }).click();
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    expect(await read()).toEqual(before);
+    await page.reload();
+    await selectCells(page, "D2");
+    await expect(formulaBar(page)).toHaveText("8000");
+    expect(await read()).toEqual(before);
+  }
+
+  await selectCells(page, "B2");
+  await button(page, "数据验证").click();
+  await expect(dialog.getByRole("textbox").nth(1)).toHaveValue("收入,支出");
+  await dialog.getByText(/取\s*消/u, { exact: true }).click();
+
+  await selectCells(page, "I4");
+  await button(page, "数据验证").click();
+  await condition.selectOption({ label: "复选框" });
+  const firstOption = dialog.getByRole("textbox").nth(1);
+  const lastOption = dialog.getByRole("textbox").nth(2);
+  await firstOption.fill("已签");
+  await lastOption.fill("未签");
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await read()).revision).not.toBe(before.revision);
+  await page.reload();
+  await selectCells(page, "I4");
+  await button(page, "数据验证").click();
+  await expect(firstOption).toHaveValue("已签");
+  await expect(lastOption).toHaveValue("未签");
+  await screenshot(page, testInfo, "valid-checkbox-reopened");
+  await dialog.getByText(/取\s*消/u, { exact: true }).click();
+  expect((await read()).rows[0].values[3]).toBe(8000);
 });

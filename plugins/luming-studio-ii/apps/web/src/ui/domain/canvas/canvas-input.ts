@@ -37,14 +37,18 @@ import type {
   CanvasTool,
   CanvasViewport,
 } from './contracts.js';
-import { previewTransform, type ResizeHandle, type TransformGesture } from './gestures/index.js';
+import {
+  previewTransform,
+  type ResizeHandle,
+  type TransformGesture,
+  type TransformModifiers,
+} from './gestures/index.js';
 import { maxInkSamples } from './ink/geometry.js';
 import { changeGeometry, editableTarget, projectObject, queryScene } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
 import {
-  canvasHitBounds,
   expandMoveIds,
-  hitTest,
+  hitTestScene,
   marqueeSelection,
   sameIds,
   selectObject,
@@ -69,6 +73,7 @@ interface QueuedNudges extends CanvasNudgeScope {
 interface CapturedPointerSession extends PointerSession {
   readonly captureTarget: Element;
   validatedMove?: Pick<CanvasInputOptions, 'index' | 'pending' | 'registry'>;
+  sample?: { screen: CanvasPoint; modifiers: TransformModifiers };
 }
 
 interface CanvasInputOptions {
@@ -76,6 +81,7 @@ interface CanvasInputOptions {
   size: CanvasViewportSize;
   index: SceneIndex;
   pending: EditChanges;
+  peerChanges: EditChanges;
   registry: CanvasObjectRegistry;
   frame: CanvasFrameController;
   props: CanvasProps;
@@ -145,14 +151,18 @@ export function useCanvasInput({
   size,
   index,
   pending,
+  peerChanges,
   registry,
   frame,
   props,
   fitScene,
 }: CanvasInputOptions) {
   const active = useRef<CapturedPointerSession | null>(null);
+  const connectorHover = useRef<CanvasPoint | undefined>(undefined);
   const nudges = useRef<QueuedNudges | undefined>(undefined);
   const [pointerAction, setPointerAction] = useState<PointerAction['kind']>();
+  const [notice, setNotice] = useState<'stale-transform' | 'peer-moving'>();
+  const [selectionPoint, setSelectionPoint] = useState<{ id: string; point: CanvasPoint }>();
   const spaceHeld = useRef(false);
   const [spaceActive, setSpaceActive] = useState(false);
   const nextInteraction = useRef(0);
@@ -169,7 +179,7 @@ export function useCanvasInput({
   } = props;
   const canDraw = props.canDraw ?? canEdit;
   const { read, update, draw } = frame;
-  const projection = { index, pending, registry, size };
+  const projection = { index, pending: peerChanges, registry, size };
   const key = typeof tool === 'string' ? tool : 'place:' + tool.requestId;
   const [activation, setActivation] = useState({ key, completed: false });
   const settled = useRef<typeof activation | undefined>(undefined);
@@ -222,6 +232,8 @@ export function useCanvasInput({
   }
 
   function begin(press: PointerStart, action: PointerAction) {
+    setNotice(undefined);
+    connectorHover.current = undefined;
     const captureTarget = captureOwner(press, action);
     const {
       event: { pointerId },
@@ -256,6 +268,7 @@ export function useCanvasInput({
     if (session) {
       end(session);
     }
+    connectorHover.current = undefined;
 
     update({ viewport: read().viewport }, timing);
   }
@@ -336,10 +349,43 @@ export function useCanvasInput({
     return registry.get(kind)?.capabilities[transform] === true;
   }
 
+  function hasPeerChange(id: string) {
+    return peerChanges.has(id) && !pending.has(id);
+  }
+
+  function peerAffects(id: string) {
+    if (peerChanges === pending) {
+      return false;
+    }
+    if (hasPeerChange(id)) {
+      return true;
+    }
+
+    const object = index.get(id);
+    return (
+      object?.kind === 'connector' &&
+      [object.connection.start, object.connection.end].some(
+        ({ attachment }) => attachment && hasPeerChange(attachment.objectId),
+      )
+    );
+  }
+
+  function cancelInvalidSession(session: CapturedPointerSession, timing: 'now' | 'frame') {
+    if (
+      session.action.kind === 'transform' &&
+      session.action.transform.targets.some(
+        ({ id, expectedVersion }) => index.get(id)?.version !== expectedVersion,
+      )
+    ) {
+      setNotice('stale-transform');
+    }
+    cancel(timing);
+  }
+
   const cancelStaleSession = useEffectEvent(() => {
     const session = active.current;
     if (session && !currentSession(session)) {
-      cancel('frame');
+      cancelInvalidSession(session, 'frame');
     } else if (!session && read().ports && currentTool() !== 'connector') {
       cancel('frame');
     }
@@ -347,6 +393,21 @@ export function useCanvasInput({
   useLayoutEffect(() => {
     cancelStaleSession();
   }, [canDraw, canEdit, index, pending, registry, key, props.pendingResizeObjectId]);
+
+  const refreshConnection = useEffectEvent(() => {
+    const session = active.current;
+    if (session) {
+      const { action, sample } = session;
+      if (sample && (action.kind === 'create-connection' || action.kind === 'edit-connection')) {
+        draw(() => gestureFrame(session, sample.screen, sample.modifiers, projection));
+      }
+    } else if (connectorHover.current && currentTool() === 'connector') {
+      showHoverPorts(connectorHover.current);
+    }
+  });
+  useLayoutEffect(() => {
+    refreshConnection();
+  }, [peerChanges]);
 
   function transformTargets(
     kind: TransformGesture['kind'],
@@ -397,6 +458,11 @@ export function useCanvasInput({
       return;
     }
 
+    if (targets.some(({ id }) => peerAffects(id))) {
+      setNotice('peer-moving');
+      return;
+    }
+
     const start = screenToBoard(press.screen, read().viewport);
     begin(press, {
       kind: 'transform',
@@ -413,15 +479,14 @@ export function useCanvasInput({
 
     const { viewport } = read();
     const point = screenToBoard(screen, viewport);
-    const hits = queryScene(index, canvasHitBounds(point, viewport.zoom), pending);
-
-    return hitTest(hits, point, viewport.zoom);
+    return hitTestScene(index, point, viewport.zoom, peerChanges);
   }
 
   function beginSelection(press: PointerStart, id: string | undefined) {
     const { event } = press;
     const toggle = event.shiftKey || event.ctrlKey || event.metaKey;
     if (!id) {
+      setSelectionPoint(undefined);
       const seed = toggle ? selection : [];
       if (!toggle && selection.length > 0) {
         onSelectionChange(seed);
@@ -430,6 +495,8 @@ export function useCanvasInput({
       begin(press, { kind: 'marquee', selection: seed });
       return;
     }
+
+    setSelectionPoint({ id, point: screenToBoard(press.screen, read().viewport) });
 
     const held = selection.includes(id) && !toggle;
     const selected = held ? selection : selectObject(selection, id, toggle, index);
@@ -487,6 +554,7 @@ export function useCanvasInput({
     const id = selecting ? objectAt(event, press.screen) : undefined;
     const native = selecting ? nativeTarget : undefined;
     const surface = canvasDragSurface(target, container);
+    setNotice(undefined);
     if (native && native === id && nativePointer(native, surface)) {
       if (!selection.includes(native)) {
         onSelectionChange(selectObject(selection, native, false, index));
@@ -648,8 +716,13 @@ export function useCanvasInput({
     }
 
     const target = editableTarget(index, pending, id);
-    const route = projectObject(index, pending, id)?.connectorRoute;
+    const route = projectObject(index, peerChanges, id)?.connectorRoute;
     if (target?.kind !== 'connector' || !route) {
+      return;
+    }
+
+    if (hasPeerChange(id)) {
+      setNotice('peer-moving');
       return;
     }
 
@@ -666,7 +739,7 @@ export function useCanvasInput({
     end(session);
     update(next.panning ? next : { viewport: next.viewport }, 'now');
     if (session.action.kind === 'marquee' && next.marquee) {
-      const objects = queryScene(index, next.marquee, pending);
+      const objects = queryScene(index, next.marquee, peerChanges);
       onSelectionChange(marqueeSelection(objects, next.marquee, session.action.selection));
     }
 
@@ -697,6 +770,22 @@ export function useCanvasInput({
     }
   }
 
+  function projectionForGesture(action: PointerAction) {
+    const peerTransform = peerChanges !== pending && action.kind === 'transform';
+    if (!peerTransform || !action.transform.targets.some(({ id }) => hasPeerChange(id))) {
+      return projection;
+    }
+
+    const changes = new Map(peerChanges);
+    for (const { id } of action.transform.targets) {
+      if (hasPeerChange(id)) {
+        changes.delete(id);
+      }
+    }
+
+    return { ...projection, pending: changes };
+  }
+
   function sampleGesture(
     event: ReactPointerEvent<HTMLDivElement>,
     final: boolean,
@@ -708,24 +797,39 @@ export function useCanvasInput({
     }
 
     if (!currentSession(session, final)) {
-      cancel();
+      cancelInvalidSession(session, 'now');
       return;
     }
 
     const screen = relativePoint(event, session.origin);
     const modifiers = { altKey: event.altKey, shiftKey: event.shiftKey };
     const { action, viewport } = session;
-    const moved = screen.x !== session.start.x || screen.y !== session.start.y;
-    if (action.kind === 'pan' && moved && !action.reported) {
-      action.reported = true;
-      props.onViewportNavigation?.('pan');
+    if (action.kind === 'create-connection' || action.kind === 'edit-connection') {
+      session.sample = { screen, modifiers };
     }
+    const moved = screen.x !== session.start.x || screen.y !== session.start.y;
     if (action.kind === 'ink') {
       const point = screenToBoard(screen, viewport);
       recordInk(action, point, viewport.zoom, event.shiftKey, final);
     }
 
-    const resolve = () => gestureFrame(session, screen, modifiers, projection, final);
+    const resolve = () =>
+      gestureFrame(session, screen, modifiers, projectionForGesture(action), final);
+
+    if (action.kind === 'pan') {
+      if (moved && !action.reported) {
+        action.reported = true;
+        props.onViewportNavigation?.('pan');
+      }
+      const next = resolve();
+      if (final) {
+        complete(session, next);
+      } else {
+        update(next);
+      }
+      props.onWorldPointerChange?.(screenToBoard(screen, next.viewport));
+      return;
+    }
 
     if (final && gesturePointer) {
       publishReleasePoint(gesturePointer, moved);
@@ -746,7 +850,8 @@ export function useCanvasInput({
     }
 
     const gesturePointer = transformPointer(event);
-    if (!gesturePointer && props.onWorldPointerChange && isPrimaryPointer(event)) {
+    const publishPointer = !gesturePointer && active.current?.action.kind !== 'pan';
+    if (publishPointer && props.onWorldPointerChange && isPrimaryPointer(event)) {
       const screen = relativePoint(event, containerOrigin(event.currentTarget));
       props.onWorldPointerChange(screenToBoard(screen, read().viewport));
     }
@@ -801,6 +906,11 @@ export function useCanvasInput({
 
   function hoverPorts(event: ReactPointerEvent<HTMLDivElement>) {
     const screen = relativePoint(event, containerOrigin(event.currentTarget));
+    connectorHover.current = screen;
+    showHoverPorts(screen);
+  }
+
+  function showHoverPorts(screen: CanvasPoint) {
     const { viewport } = read();
     draw(() => {
       const point = screenToBoard(screen, viewport);
@@ -812,6 +922,7 @@ export function useCanvasInput({
 
   function handlePointerLeave() {
     props.onWorldPointerChange?.(undefined);
+    connectorHover.current = undefined;
     const tool = currentTool();
     if (!active.current && (tool === 'connector' || typeof tool === 'object')) {
       cancel();
@@ -834,6 +945,8 @@ export function useCanvasInput({
   }
 
   function escapeCanvas(event: ReactKeyboardEvent<HTMLDivElement>) {
+    setNotice(undefined);
+    setSelectionPoint(undefined);
     props.onViewportNavigation?.('escape');
     const toolNow = currentTool();
     if (active.current?.action.kind === 'place') {
@@ -929,6 +1042,10 @@ export function useCanvasInput({
 
   function submitNudge(delta: CanvasPoint, expectedTargets?: readonly string[]) {
     const targets = transformTargets('move', selection);
+    if (targets.some(({ id }) => peerAffects(id))) {
+      setNotice('peer-moving');
+      return false;
+    }
     if (
       expectedTargets &&
       !sameIds(
@@ -1107,8 +1224,8 @@ export function useCanvasInput({
     }
 
     const { viewport, placementHover } = read();
+    const point = relativePoint(event, containerOrigin(element));
     if (zoom) {
-      const point = relativePoint(event, containerOrigin(element));
       const factor = wheelZoomFactor(event.deltaY, event.deltaMode);
       if (factor !== 1) {
         props.onViewportNavigation?.('zoom');
@@ -1117,17 +1234,20 @@ export function useCanvasInput({
       const nextViewport = zoomViewport(viewport, point, factor);
       if (nextViewport !== viewport) {
         update({ viewport: nextViewport, continuousZoom: true, placementHover });
+        props.onWorldPointerChange?.(screenToBoard(point, nextViewport));
       }
     } else {
       const delta = wheelDelta(event, size);
       if (delta.x !== 0 || delta.y !== 0) {
         props.onViewportNavigation?.('pan');
       }
+      const nextViewport = panViewport(viewport, { x: -delta.x, y: -delta.y });
       update({
-        viewport: panViewport(viewport, { x: -delta.x, y: -delta.y }),
+        viewport: nextViewport,
         placementHover,
         panning: true,
       });
+      props.onWorldPointerChange?.(screenToBoard(point, nextViewport));
     }
   });
 
@@ -1173,8 +1293,20 @@ export function useCanvasInput({
     };
   }, [root]);
 
+  function gestureNotice() {
+    if (notice === 'stale-transform') {
+      return '位置已由其他操作更新，本次手势已取消。松开后可重新操作。';
+    }
+    if (notice === 'peer-moving' && expandMoveIds(index, selection, pending).some(peerAffects)) {
+      return '其他参与者正在调整选区。请等对方完成后再移动或变形。';
+    }
+  }
+
   return {
     toolKind,
+    notice: gestureNotice(),
+    selectionPoint:
+      selectionPoint && selection.includes(selectionPoint.id) ? selectionPoint.point : undefined,
     draftForFrame,
     pointerActive: pointerAction !== undefined,
     temporaryPan: spaceActive || pointerAction === 'pan',

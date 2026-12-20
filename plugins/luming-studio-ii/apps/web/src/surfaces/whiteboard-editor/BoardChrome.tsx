@@ -30,7 +30,10 @@ const boardStatuses = {
   readonly: { label: '只读', icon: Lock, pending: false },
   connecting: { label: '正在连接白板', icon: LoaderCircle, pending: true },
   reconnecting: { label: '正在重新连接白板', icon: LoaderCircle, pending: true },
+  dirty: { label: '有未保存修改', icon: AlertCircle, pending: false },
   'save-issue': { label: '保存未完成', icon: AlertCircle, pending: false },
+  'draft-local': { label: '本机草稿待处理', icon: AlertCircle, pending: false },
+  'draft-storage': { label: '草稿存储不可用', icon: AlertCircle, pending: false },
 } as const;
 
 type BoardHeaderStatus = keyof typeof boardStatuses;
@@ -40,6 +43,9 @@ interface WorkspaceHeaderProps {
   readonly watching: boolean;
   readonly documentReading: boolean;
   readonly writeAccess: boolean;
+  readonly hasSaveIssue: boolean;
+  readonly titlePending: boolean;
+  readonly titleDirty: boolean;
   readonly trashed?: boolean;
   readonly room?: BoardPresenceSlot;
   readonly onBack?: () => void;
@@ -51,44 +57,66 @@ interface WorkspaceHeaderProps {
   readonly children: ReactNode;
 }
 
-function boardStatus({ room, writeAccess, editing }: WorkspaceHeaderProps): BoardHeaderStatus {
-  const { moving, move, geometry } = editing;
+function boardStatus({
+  room,
+  writeAccess,
+  editing,
+  hasSaveIssue,
+  titlePending,
+  titleDirty,
+}: WorkspaceHeaderProps): BoardHeaderStatus {
+  const { move, geometry, undo, content } = editing;
+  const states = [move.state.kind, geometry.state.kind, undo.state.kind];
+  const failed = states.some(
+    (kind) => kind === 'unknown' || kind === 'conflict' || kind === 'rejected',
+  );
+
+  if (hasSaveIssue || content.unknown || failed) {
+    return 'save-issue';
+  }
+  if (content.saving || titlePending || states.includes('saving')) {
+    return 'saving';
+  }
+  if (states.includes('checking')) {
+    return 'checking';
+  }
   if (room?.connection) {
     return room.connection;
+  }
+  if (content.dirty || titleDirty) {
+    return 'dirty';
+  }
+  if (content.draftAccess?.storageError) {
+    return 'draft-storage';
+  }
+  if (content.draftAccess?.hasEntries) {
+    return 'draft-local';
   }
   if (!writeAccess) {
     return 'readonly';
   }
 
-  const { kind } = geometry.hasPendingEdit && !moving ? geometry.state : move.state;
-  switch (kind) {
-    case 'saving':
-    case 'checking':
-      return kind;
-    case 'saved':
-    case 'idle':
-      return 'saved';
-    case 'conflict':
-    case 'rejected':
-    case 'unknown':
-      return 'save-issue';
-  }
+  return 'saved';
 }
 
 const unavailable = '当前白板服务暂未提供此操作';
 const lanSharingLabel = '局域网共享已开启';
 
-function BoardStatus({ status }: { status: BoardHeaderStatus }) {
-  const { label, icon: Icon, pending } = boardStatuses[status];
+function BoardStatus({ status, permission }: { status: BoardHeaderStatus; permission?: string }) {
+  const { label: statusLabel, icon: Icon, pending } = boardStatuses[status];
+  const label = status === 'readonly' && permission ? permission : statusLabel;
+  const description = permission && status !== 'readonly' ? permission : undefined;
 
   return (
     <span
       className="whiteboard-chrome__status"
       data-status={status}
+      data-member-permission={permission || undefined}
       role="status"
       aria-busy={pending || undefined}
       aria-label={label}
-      title={label}
+      aria-description={description}
+      title={description ? label + ' · ' + description : label}
     >
       <Icon size={15} aria-hidden="true" />
       <span className="whiteboard-chrome__status-label">{label}</span>
@@ -108,7 +136,7 @@ function FeedbackTools({ panels, annotation }: WorkspaceHeaderProps) {
       onAnnotate={annotation.onToggleAnnotation}
       onList={panels.actions.onToggleFeedback}
       unresolved={annotation.unresolved}
-      unavailable={unavailable}
+      unavailable={annotation.unavailable}
       shortcut="9"
     />
   );
@@ -124,6 +152,14 @@ function HeaderTimer({ features, writeAccess, panels }: WorkspaceHeaderProps) {
       {features.renderSharedTimer?.() ?? <BoardTimer canEdit={writeAccess} />}
     </div>
   );
+}
+
+function boardPermission({ writeAccess, features }: WorkspaceHeaderProps) {
+  if (writeAccess || features.commentAccess === undefined) {
+    return undefined;
+  }
+
+  return features.commentAccess ? '可评论' : '仅查看';
 }
 
 function BoardHeader(props: WorkspaceHeaderProps) {
@@ -155,7 +191,7 @@ function BoardHeader(props: WorkspaceHeaderProps) {
       title={title}
       titleLabel="白板名称"
       titleEditor={canManage && !panels.previewing ? titleEditor : undefined}
-      status={<BoardStatus status={boardStatus(props)} />}
+      status={<BoardStatus status={boardStatus(props)} permission={boardPermission(props)} />}
       leading={
         <>
           {canManage && onBack && (
@@ -235,14 +271,15 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
       )}
       <div className="whiteboard-editor__floating" hidden={props.watching || props.documentReading}>
         <BoardHeader {...props} />
-        <div
-          className="whiteboard-editor__notices"
-          role="region"
-          aria-label="操作通知"
-          data-canvas-toolbar-obstacle=""
-        >
-          {props.children}
-        </div>
+      </div>
+      <div
+        className="whiteboard-editor__notices"
+        role="region"
+        aria-label="操作通知"
+        data-canvas-toolbar-obstacle=""
+        hidden={props.watching && !props.documentReading}
+      >
+        {props.children}
       </div>
     </>
   );

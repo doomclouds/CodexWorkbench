@@ -119,7 +119,7 @@ test('uses the selected body format and submits its current payload version from
     });
 
     await app.click('文字对齐');
-    await app.click('文字center');
+    await app.click('文字居中');
     expect(app.commands[1]?.operation).toMatchObject({
       kind: 'style',
       patch: { textAlign: 'center' },

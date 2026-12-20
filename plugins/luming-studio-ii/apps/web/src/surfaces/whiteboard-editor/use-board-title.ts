@@ -55,7 +55,8 @@ export function useBoardTitle({ boardId, title, renameBoard, onSaved }: BoardTit
   const editor: BoardTitleEditor | undefined = renameBoard && {
     draft: draft?.value ?? title,
     saving,
-    change: (value) => setDraft({ sourceTitle: title, value }),
+    change: (value) =>
+      setDraft((current) => ({ sourceTitle: current?.sourceTitle ?? title, value })),
     submit,
     discard: () => setDraft(undefined),
   };
@@ -64,5 +65,5 @@ export function useBoardTitle({ boardId, title, renameBoard, onSaved }: BoardTit
     retry: renameBoard ? () => submit(true) : undefined,
   };
 
-  return { editor, failure };
+  return { editor, failure, saving, dirty: Boolean(draft && draft.value !== title) };
 }

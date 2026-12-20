@@ -208,6 +208,7 @@ export function createRoomsApplication(
           actorId,
           canEdit: stored.access.canEdit,
           boardRevision: stored.access.boardRevision,
+          boardTitle: stored.access.boardTitle,
           participants: room.currentParticipants(now),
           timer: timerView(stored.timer, now),
           agentWorkspaces: room.agentWorkspaces,
@@ -346,6 +347,23 @@ export function createRoomsApplication(
     },
     notifyAccessChanged(boardId: string) {
       rooms.get(boardId)?.recheck();
+    },
+    publishBoardTitle(boardId: string, actorId: string) {
+      const room = rooms.get(boardId);
+      if (!room) {
+        return;
+      }
+
+      const boardTitle = access(boardId, actorId)?.boardTitle;
+      if (boardTitle !== undefined) {
+        room.publish(
+          {
+            kind: 'contentChanged',
+            change: { boardId, boardRevision: room.baselineRevision, boardTitle },
+          },
+          clock.nowMillis(),
+        );
+      }
     },
     revokeView(boardId: string, key: ParticipantKey) {
       rooms.get(boardId)?.revoke(key, clock.nowMillis());

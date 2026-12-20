@@ -101,7 +101,7 @@ function MemberRow({
   };
 
   return (
-    <div className="board-sharing__row">
+    <div className="board-sharing__row" data-sharing-member={actorId}>
       <span className="board-sharing__avatar" aria-hidden="true">
         {graphemes.segment(name).containing(0)?.segment}
         {online && <span className="board-sharing__online-dot" />}

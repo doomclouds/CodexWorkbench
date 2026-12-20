@@ -24,6 +24,7 @@ const canvasExtensionTypes = new Set([
   'CanvasObjectViewProps',
   'CanvasObjectPayload',
   'CanvasObjectReceipt',
+  'CanvasSaveConfirmation',
   'CanvasObjectOperation',
   'CanvasObjectFile',
   'CanvasNativeSource',

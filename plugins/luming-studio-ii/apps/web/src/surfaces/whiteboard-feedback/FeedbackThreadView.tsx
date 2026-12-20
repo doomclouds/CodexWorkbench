@@ -115,6 +115,9 @@ function ThreadComposer({
   attachment,
 }: ThreadComposerProps) {
   const editing = draft?.kind === 'edit';
+  const replyAttachmentLabel = attachment.canDeliver
+    ? '连同回复附加到 Codex 对话'
+    : '连同回复请求房主附加到 Codex';
 
   function handleSubmitDraft() {
     if (!draft) {
@@ -137,6 +140,7 @@ function ThreadComposer({
 
   return (
     <WorkNoteComposer
+      formless
       maximumLength={16000}
       submitIcon={<ArrowUp size={20} />}
       key={editing ? 'edit-' + draft.messageId : 'reply'}
@@ -153,7 +157,7 @@ function ThreadComposer({
       focusOnMount={editing}
       attachment={{
         checked: draft?.attach === true,
-        label: attachment.actionLabel,
+        label: editing ? attachment.actionLabel : replyAttachmentLabel,
         disabled: Boolean(attachment.pending),
         onChange: toggleAttachment,
       }}
@@ -187,13 +191,13 @@ function threadMenu(
   }
 
   menu.push({ id: 'locate', label: '定位备注', run: onLocate });
-  if (
-    canWrite &&
-    (thread.attachment?.state !== 'attached' || thread.attachment.threadVersion !== thread.version)
-  ) {
+  const needsAttachment =
+    thread.attachment?.state !== 'attached' || thread.attachment.threadVersion !== thread.version;
+
+  if (canWrite && thread.attachment?.state !== 'claimed' && needsAttachment) {
     menu.push({
       id: 'attach',
-      disabled: !versionReady,
+      disabled: !versionReady || Boolean(attachment.pending),
       label: attachment.actionLabel,
       run: () => attachment.request({ threadId: thread.id, threadVersion: thread.version }),
     });
@@ -226,8 +230,13 @@ function threadMenu(
 }
 
 function attachedStatus(thread: FeedbackThread) {
-  if (thread.attachment?.threadVersion !== thread.version) {
+  if (!thread.attachment) {
     return null;
+  }
+  if (thread.attachment.threadVersion !== thread.version) {
+    return thread.attachment.state !== 'attached' ? (
+      <StatusText message="待附加请求的备注内容已更新，请核对最新讨论后重新附加。" tone="warning" />
+    ) : null;
   }
 
   const wording = {
@@ -351,6 +360,17 @@ function ThreadContents(props: ThreadContentsProps) {
         {resolved && <span className="whiteboard-feedback__resolved">已解决</span>}
         {bodyOf(thread.first)}
         {attachedStatus(thread)}
+        {props.attachment.canDeliver &&
+          thread.attachment?.state === 'pending' &&
+          canWriteThread && (
+            <Button
+              label="附加到草稿"
+              disabled={Boolean(props.attachment.pending)}
+              onActivate={() =>
+                props.attachment.request({ threadId: thread.id, threadVersion: thread.version })
+              }
+            />
+          )}
       </div>
       {confirm && (
         <div

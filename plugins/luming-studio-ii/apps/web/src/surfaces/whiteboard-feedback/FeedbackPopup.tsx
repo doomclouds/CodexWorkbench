@@ -63,6 +63,43 @@ function visibleCanvas(bounds: DOMRectReadOnly, viewport: { width: number; heigh
   };
 }
 
+function placeDraftClearOfControls(
+  canvas: HTMLDivElement,
+  point: FeedbackPoint,
+  size: { width: number; height: number },
+  viewport: ReturnType<typeof visibleCanvas>,
+  offset: number,
+) {
+  const position = placeDraft(point, size, viewport, offset);
+  const host = canvas.closest('[data-canvas-toolbar-scope]');
+  const left = viewport.left + position.left;
+  const top = viewport.top + position.top;
+  const right = left + size.width;
+  const bottom = top + Math.min(size.height, position.maxHeight);
+  let availableHeight = viewport.height;
+
+  for (const control of host?.querySelectorAll('[data-canvas-toolbar-obstacle]') ?? []) {
+    const bounds = control.getBoundingClientRect();
+    const lowerControl = bounds.height > 0 && bounds.top > viewport.top + viewport.height / 2;
+    const overlapInline = left < bounds.right && right > bounds.left;
+    const overlapBlock = top < bounds.bottom && bottom + commentPopupGutter > bounds.top;
+    if (lowerControl && overlapInline && overlapBlock) {
+      availableHeight = Math.min(availableHeight, bounds.top - viewport.top);
+    }
+  }
+
+  if (availableHeight < viewport.height) {
+    return placeDraft(
+      { ...point, y: Math.min(point.y, availableHeight) },
+      size,
+      { ...viewport, height: availableHeight },
+      offset,
+    );
+  }
+
+  return position;
+}
+
 function positionPopup(
   layer: HTMLElement,
   canvas: HTMLDivElement,
@@ -121,7 +158,7 @@ function positionPopup(
     };
     const position =
       kind === 'draft'
-        ? placeDraft(local, size, canvasViewport, draftOffset)
+        ? placeDraftClearOfControls(canvas, local, size, canvasViewport, draftOffset)
         : placeComment(local, size, canvasViewport);
     layer.toggleAttribute('data-constrained', size.height > position.maxHeight);
     addPixelPosition(layer, {

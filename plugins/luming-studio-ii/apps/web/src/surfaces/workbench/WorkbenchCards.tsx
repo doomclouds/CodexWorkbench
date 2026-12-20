@@ -176,12 +176,14 @@ export function NewWorkCards({
   disabled,
   inFolder = false,
   featured = false,
+  compact = false,
   creators,
   folderId,
 }: {
   readonly disabled: boolean;
   readonly inFolder?: boolean;
   readonly featured?: boolean;
+  readonly compact?: boolean;
   readonly creators: WorkCreators;
   readonly folderId?: string;
 }) {
@@ -192,6 +194,7 @@ export function NewWorkCards({
       className="studio-workbench-create"
       aria-label="新建作品"
       data-featured={featured || undefined}
+      data-compact={compact || undefined}
     >
       <h2>{featured ? '新建作品' : '新建'}</h2>
       <div className="studio-workbench-create-cards">
@@ -485,29 +488,26 @@ const WorkCardDetails = memo(
     readonly kind: CatalogWork['kind'];
     readonly title: string;
     readonly time: string;
-  }) => {
-    const details = [projectLabel, kind !== 'board' && catalogWorkLabels[kind], time]
-      .filter(Boolean)
-      .join(' · ');
-
-    return (
-      <div className="studio-workbench-card-details">
-        <span className="studio-workbench-card-icon">{cardIcons[kind]}</span>
-        <div className="studio-workbench-card-copy">
-          <h3 title={title}>{title}</h3>
-          {layout === 'list' ? (
-            <>
-              {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
-              <p>{catalogWorkLabels[kind]}</p>
-              <p>{time}</p>
-            </>
-          ) : (
-            details && <p title={details}>{details}</p>
-          )}
-        </div>
+  }) => (
+    <div className="studio-workbench-card-details">
+      <span className="studio-workbench-card-icon">{cardIcons[kind]}</span>
+      <div className="studio-workbench-card-copy">
+        <h3 title={title}>{title}</h3>
+        {layout === 'list' ? (
+          <>
+            {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
+            <p>{catalogWorkLabels[kind]}</p>
+            <p>{time}</p>
+          </>
+        ) : (
+          <>
+            {projectLabel && <p title={projectLabel}>{projectLabel}</p>}
+            <p>{time}</p>
+          </>
+        )}
       </div>
-    );
-  },
+    </div>
+  ),
 );
 
 export function WorkCard(props: WorkCardProps) {

@@ -12,6 +12,7 @@ import {
   type GeometryActionContext,
 } from './GeometryBoardMenu.js';
 import type { SelectionLocks } from './organization-selection.js';
+import type { CanvasViewport, CanvasViewportSize } from '../../ui/domain/canvas/index.js';
 import './geometry-controls.css';
 
 interface SelectionActionsProps extends Pick<
@@ -22,6 +23,9 @@ interface SelectionActionsProps extends Pick<
   readonly onSelectAll: () => void;
   readonly onAnnotate?: () => void;
   readonly moreOpen: boolean;
+  readonly viewport: () => CanvasViewport;
+  readonly viewportSize?: CanvasViewportSize;
+  readonly onHiddenDelete: () => void;
 }
 
 const alignmentKeys = new Map<string, WhiteboardArrangePreset>([
@@ -120,6 +124,41 @@ function acceptsSelectionShortcut(event: KeyboardEvent) {
   );
 }
 
+function selectionIsOffscreen(
+  selection: SelectionActionsProps['selection'],
+  viewport: CanvasViewport,
+  size: CanvasViewportSize,
+) {
+  return selection.every(({ geometry }) => {
+    const angle = (geometry.rotation * Math.PI) / 180;
+    const cosine = Math.abs(Math.cos(angle));
+    const sine = Math.abs(Math.sin(angle));
+    const halfWidth = ((geometry.width * cosine + geometry.height * sine) * viewport.zoom) / 2;
+    const halfHeight = ((geometry.height * cosine + geometry.width * sine) * viewport.zoom) / 2;
+    const centerX = (geometry.x + geometry.width / 2) * viewport.zoom + viewport.x;
+    const centerY = (geometry.y + geometry.height / 2) * viewport.zoom + viewport.y;
+    return (
+      centerX + halfWidth <= 0 ||
+      centerX - halfWidth >= size.width ||
+      centerY + halfHeight <= 0 ||
+      centerY - halfHeight >= size.height
+    );
+  });
+}
+
+function isHiddenDelete(
+  action: GeometrySelectionAction,
+  selection: SelectionActionsProps['selection'],
+  viewport: SelectionActionsProps['viewport'],
+  size: SelectionActionsProps['viewportSize'],
+) {
+  if (action.kind !== 'delete' || !size) {
+    return false;
+  }
+
+  return selectionIsOffscreen(selection, viewport(), size);
+}
+
 export function GeometrySelectionActions({
   selection,
   locks,
@@ -130,6 +169,9 @@ export function GeometrySelectionActions({
   onOpenMore,
   onAnnotate,
   moreOpen,
+  viewport,
+  viewportSize,
+  onHiddenDelete,
 }: SelectionActionsProps) {
   const [layerAnchor, setLayerAnchor] = useState<HTMLButtonElement>();
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
@@ -160,6 +202,10 @@ export function GeometrySelectionActions({
     const needsMultiple = action?.kind === 'group' || action?.kind === 'arrange';
     if (action && (!needsMultiple || ids.length > 1)) {
       event.preventDefault();
+      if (isHiddenDelete(action, selection, viewport, viewportSize)) {
+        onHiddenDelete();
+        return;
+      }
       const targets = action.kind === 'changeLock' ? (locks.change?.ids ?? []) : ids;
       onAction(action, targets);
     } else if (event.key === 'F2' && canEdit && onRenameSection) {

@@ -622,6 +622,15 @@ input.studio-document-title {
   border-block-start: 1px solid var(--document-focus-rule);
 }
 
+.studio-document-focused-peer-notice {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.studio-document-focused-peer-notice:empty {
+  display: none;
+}
+
 .studio-document-focused-heading [role='toolbar'] .studio-ui-button[data-icon-only] {
   inline-size: 32px;
   block-size: 32px;

@@ -12,6 +12,7 @@ export const CanvasDocumentLayout = createContext<DocumentLayout | undefined>(un
 export const DocumentCanvasReadingPaper = createContext<RefCallback<HTMLDivElement> | undefined>(
   undefined,
 );
+export const DocumentCanvasPeerNotice = createContext<ReactNode>(undefined);
 
 export function documentLayout(canvas: CanvasDocumentMetrics): DocumentLayout {
   const width = canvas.width * canvas.zoom;

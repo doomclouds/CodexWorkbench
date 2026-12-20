@@ -1,5 +1,5 @@
 import { ChevronDown, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
-import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AnchoredPopover } from '../../ui/base/index.js';
 import type { WorkspaceViewportFeed } from './viewport-feed.js';
 import './board-viewport-tools.css';
@@ -32,6 +32,87 @@ type ViewSettingsProps = Pick<
 
 const zoomStep = 1.2;
 const zoomPresets = [25, 50, 75, 100, 150, 200];
+
+function useEditorAvoidance(zoomRow: HTMLDivElement | null, feed: WorkspaceViewportFeed) {
+  useLayoutEffect(() => {
+    const dock = zoomRow?.parentElement;
+    const host = dock?.closest('[data-canvas-toolbar-scope]');
+    const canvas = host?.querySelector('[data-canvas-root]');
+    const view = dock?.ownerDocument.defaultView;
+    const scope = host && canvas;
+    if (!scope || !dock || !view) {
+      return;
+    }
+
+    let shift = 0;
+    let pending = 0;
+    let hasEditor = false;
+    const place = () => {
+      pending = 0;
+
+      const activeEditors = [
+        ...canvas.querySelectorAll('[data-canvas-label-state="active"] [contenteditable="true"]'),
+      ];
+      hasEditor = activeEditors.length > 0;
+      let next = 0;
+      if (hasEditor && view.matchMedia?.('(max-width: 480px) and (max-height: 420px)').matches) {
+        const box = dock.getBoundingClientRect();
+        const editors = activeEditors.map((editor) => editor.getBoundingClientRect());
+        const top = box.top - shift;
+        const intersects = (y: number) =>
+          editors.some((editor) => {
+            const inlineOverlap = box.left < editor.right && box.right > editor.left;
+            const blockOverlap = y < editor.bottom && y + box.height > editor.top;
+            return inlineOverlap && blockOverlap;
+          });
+        const header = host.querySelector('.whiteboard-editor__floating');
+        const alternate =
+          Math.max(
+            canvas.getBoundingClientRect().top,
+            header?.getBoundingClientRect().bottom ?? 0,
+          ) + 8;
+
+        if (intersects(top) && !intersects(alternate)) {
+          next = alternate - top;
+        }
+      }
+
+      if (next !== shift) {
+        shift = next;
+        dock.style.translate = shift ? '0 ' + shift + 'px' : '';
+      }
+    };
+
+    const schedule = () => {
+      if (!pending) {
+        pending = view.requestAnimationFrame(place);
+      }
+    };
+
+    const Observer = view.ResizeObserver;
+    const resize = Observer ? new Observer(schedule) : undefined;
+    resize?.observe(canvas);
+    resize?.observe(dock);
+    canvas.addEventListener('focusin', schedule);
+    canvas.addEventListener('focusout', schedule);
+    canvas.addEventListener('input', schedule);
+    const unsubscribe = feed.subscribe(() => {
+      if (hasEditor) {
+        schedule();
+      }
+    });
+    schedule();
+    return () => {
+      view.cancelAnimationFrame(pending);
+      resize?.disconnect();
+      canvas.removeEventListener('focusin', schedule);
+      canvas.removeEventListener('focusout', schedule);
+      canvas.removeEventListener('input', schedule);
+      unsubscribe();
+      dock.style.removeProperty('translate');
+    };
+  }, [zoomRow, feed]);
+}
 
 type HistoryProps = Pick<BoardViewportToolsProps, 'history'>;
 
@@ -127,6 +208,7 @@ export function BoardViewportTools({
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  useEditorAvoidance(anchor, viewportFeed);
 
   function handleToggleViews(event: MouseEvent<HTMLButtonElement>) {
     trigger.current = event.currentTarget;

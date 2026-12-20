@@ -31207,11 +31207,23 @@ async function purgePreview(client, batchId2) {
   if (preview2?.batchId !== batchId2 || !preview2.counts || !preview2.version) {
     throw new BridgeError("UNAVAILABLE", "\u7F3A\u5C11\u8BE5\u6587\u4EF6\u5939\u7684\u6C38\u4E45\u5220\u9664\u8303\u56F4\u3002");
   }
+  const kinds = {
+    [CatalogWorkKind.WHITEBOARD]: "whiteboard",
+    [CatalogWorkKind.HTML_PAGE]: "html-page",
+    [CatalogWorkKind.WORKBOOK]: "workbook",
+    [CatalogWorkKind.DOCUMENT]: "document"
+  };
   return {
     preview: {
       batchId: preview2.batchId,
       counts: describeCounts(preview2.counts),
-      version: preview2.version
+      version: preview2.version,
+      works: preview2.works.map(({ title: title4, kind, folderPath: folderPath2 }) => {
+        if (kind === CatalogWorkKind.UNSPECIFIED || !(kind in kinds)) {
+          throw new BridgeError("UNAVAILABLE", "\u65E0\u6CD5\u786E\u8BA4\u5220\u9664\u8303\u56F4\u4E2D\u7684\u4F5C\u54C1\u7C7B\u578B\u3002");
+        }
+        return { title: title4, kind: kinds[kind], folderPath: folderPath2 };
+      })
     }
   };
 }

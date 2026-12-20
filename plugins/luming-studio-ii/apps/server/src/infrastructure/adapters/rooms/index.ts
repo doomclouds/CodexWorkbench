@@ -56,10 +56,10 @@ function readAccess(
     return undefined;
   }
 
-  const query = connection.prepare('SELECT revision FROM boards WHERE board_id = ?');
+  const query = connection.prepare('SELECT revision, title FROM boards WHERE board_id = ?');
   query.setReadBigInts(true);
   const row = query.get(boardId);
-  if (!row || typeof row.revision !== 'bigint') {
+  if (!row || typeof row.revision !== 'bigint' || typeof row.title !== 'string') {
     return undefined;
   }
 
@@ -68,6 +68,7 @@ function readAccess(
 
   return {
     boardRevision: row.revision,
+    boardTitle: row.title,
     canEdit,
     role: role ?? (isOwner ? 'owner' : fallbackRole),
     displayName: name?.trim() || (isOwner ? '所有者' : '协作者'),

@@ -4,6 +4,7 @@ import { Button, Dialog, StatusText, type ButtonHandle } from '../../ui/base/ind
 
 interface RestoreConfirmationProps {
   readonly command: RestoreBoardVersionCommand;
+  readonly stale: boolean;
   readonly unknownResult: boolean;
   readonly pending: boolean;
   readonly error?: string;
@@ -14,6 +15,7 @@ interface RestoreConfirmationProps {
 
 export function RestoreConfirmation({
   command,
+  stale,
   unknownResult,
   pending,
   error,
@@ -40,6 +42,13 @@ export function RestoreConfirmation({
       onRequestClose={onCancel}
     >
       <p className="whiteboard-history__note">恢复会创建新版本，已有历史记录将保留。</p>
+      {stale && (
+        <StatusText
+          message="当前白板已有新改动。取消后核对最新内容，再发起恢复。"
+          announcement="polite"
+          tone="error"
+        />
+      )}
       {pending && <StatusText message="正在恢复版本…" announcement="polite" busy />}
       {error && <StatusText message={error} tone="error" announcement="polite" />}
       <div className="whiteboard-history-preview__confirmation-actions">

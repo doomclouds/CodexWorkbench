@@ -1,21 +1,31 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { WhiteboardReadyState } from '../../data/whiteboard/index.js';
 import { OperationNotice } from '../../ui/base/index.js';
-import type { TextSaveIssue } from '../../ui/domain/objects/text/index.js';
+import type { CanvasSaveIssue, CanvasSaveConfirmation } from '../../ui/domain/canvas/index.js';
 import type { useGeometryEdits } from './geometry-session.js';
 import type { useMoveSession } from './move-session.js';
 import type { useBoardTitle } from './use-board-title.js';
 import type { useWorkspaceEditing } from './use-workspace-editing.js';
 
-export function useTextSaveIssues() {
-  const [textSaveIssues, setTextSaveIssues] = useState<ReadonlyMap<string, TextSaveIssue>>(
+export function useContentSaveIssues() {
+  const [contentSaveIssues, setContentSaveIssues] = useState<ReadonlyMap<string, CanvasSaveIssue>>(
     () => new Map(),
   );
-  const publishTextSaveIssue = useCallback((issue: TextSaveIssue) => {
-    setTextSaveIssues((current) => new Map(current).set(issue.objectId, issue));
+  const issues = useRef(contentSaveIssues);
+  useLayoutEffect(() => {
+    issues.current = contentSaveIssues;
+  }, [contentSaveIssues]);
+  const acknowledgeTextSave = useCallback(
+    (objectId: string, confirmation: CanvasSaveConfirmation) => {
+      issues.current.get(objectId)?.acknowledge?.(confirmation);
+    },
+    [],
+  );
+  const publishContentSaveIssue = useCallback((issue: CanvasSaveIssue) => {
+    setContentSaveIssues((current) => new Map(current).set(issue.objectId, issue));
 
     return () => {
-      setTextSaveIssues((current) => {
+      setContentSaveIssues((current) => {
         if (current.get(issue.objectId) !== issue) {
           return current;
         }
@@ -27,7 +37,7 @@ export function useTextSaveIssues() {
     };
   }, []);
 
-  return { textSaveIssues, publishTextSaveIssue };
+  return { contentSaveIssues, publishContentSaveIssue, acknowledgeTextSave };
 }
 
 interface WorkspaceNoticesProps {
@@ -36,7 +46,8 @@ interface WorkspaceNoticesProps {
   readonly retryPayloads: () => void;
   readonly unsafePayloadVersion: boolean;
   readonly renameFailure?: ReturnType<typeof useBoardTitle>['failure'];
-  readonly textSaveIssues: ReadonlyMap<string, TextSaveIssue>;
+  readonly contentSaveIssues: ReadonlyMap<string, CanvasSaveIssue>;
+  readonly focusedDocumentId?: string;
   readonly sourceIssue?: string;
   readonly dismissSourceIssue: () => void;
   readonly clipboardIssue?: string;
@@ -45,7 +56,8 @@ interface WorkspaceNoticesProps {
 }
 
 export function WorkspaceNotices({
-  textSaveIssues,
+  contentSaveIssues,
+  focusedDocumentId,
   sourceIssue,
   dismissSourceIssue,
   clipboardIssue,
@@ -57,7 +69,9 @@ export function WorkspaceNotices({
   unsafePayloadVersion,
   renameFailure,
 }: WorkspaceNoticesProps) {
-  const notice = content.getNotice((objectId) => textSaveIssues.has(objectId));
+  const notice = content.getNotice(
+    (objectId) => contentSaveIssues.has(objectId) || objectId === focusedDocumentId,
+  );
   const undoError = 'detail' in undo.state ? undo.state.detail : undefined;
   return (
     <>
@@ -106,16 +120,28 @@ export function WorkspaceNotices({
           message="部分对象的正文版本超出当前画布的安全整数范围。"
         />
       )}
-      {[...textSaveIssues.values()].map(({ objectId, message, retry, discard }) => (
+      {[...contentSaveIssues.values()].map(({ objectId, kind, message, retry, discard }) => (
         <OperationNotice
           key={objectId}
-          id={'whiteboard-text-save-' + objectId}
+          id={'whiteboard-content-save-' + objectId}
           level="error"
           message={message}
           presentation="banner"
           actions={[
-            ...(retry ? [{ id: 'retry', label: '重试保存文字', onActivate: retry }] : []),
-            ...(discard ? [{ id: 'discard', label: '放弃文字修改', onActivate: discard }] : []),
+            ...(retry
+              ? [
+                  {
+                    id: 'retry',
+                    label: kind === 'table' ? '重试保存表格' : '重试保存文字',
+                    onActivate: retry,
+                  },
+                ]
+              : []),
+            {
+              id: 'discard',
+              label: kind === 'table' ? '退出表格修改' : '退出文字修改',
+              onActivate: discard,
+            },
           ]}
         />
       ))}

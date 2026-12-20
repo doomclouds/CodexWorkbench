@@ -758,6 +758,19 @@ test('replaces an overlapping active option and safely withdraws it with monoton
 
   await server.restart();
   const withdrawal = { ...replacement, expectedProposalVersion: 2n, commandId: 'withdraw-larger' };
+  const withdrawalPreview = await callWhiteboard(
+    server.address,
+    owner,
+    previewBoardSuggestion,
+    withdrawal,
+  );
+  assert.equal(withdrawalPreview.result.case, 'preview');
+  assert.equal(withdrawalPreview.result.value.boardRevision, 3n);
+  assert.deepEqual(
+    withdrawalPreview.result.value.changedObjects.map(({ geometry }) => geometry?.width),
+    [geometry.width],
+  );
+  assert.deepEqual(await currentBoard(boardId), switchedBoard);
   const undone = await callWhiteboard(server.address, owner, acceptBoardSuggestion, withdrawal);
   assert.equal(undone.receipt?.outcome.case, 'applied');
   assert.equal(undone.receipt.outcome.value.boardRevision, 4n);
@@ -1156,6 +1169,11 @@ test('keeps a later object change intact when someone clicks the older active op
   });
   assert.equal(laterEdit.receipt?.outcome.case, 'applied');
 
+  const withdrawalPreview = await callWhiteboard(server.address, owner, previewBoardSuggestion, {
+    ...choice,
+    expectedProposalVersion: 1n,
+  });
+  assert.equal(withdrawalPreview.result.case, 'conflict');
   const withdrawn = await callWhiteboard(server.address, owner, acceptBoardSuggestion, {
     ...choice,
     expectedProposalVersion: 1n,
@@ -1310,14 +1328,51 @@ test('restores real layer order when an active layering option is clicked again'
     [second, objectId],
   );
 
-  const restored = await callWhiteboard(server.address, owner, acceptBoardSuggestion, {
+  const third = 'temporary-layer-neighbor';
+  const added = await callWhiteboard(server.address, owner, editBoardGeometry, {
+    boardId,
+    commandId: 'create-temporary-layer-neighbor',
+    operation: {
+      case: 'create',
+      value: { object: { objectId: third, kind: 'text', geometry, label: '临时对象' } },
+    },
+  });
+  assert.equal(added.receipt?.outcome.case, 'applied');
+
+  const withdrawal = {
     ...choice,
     expectedProposalVersion: 1n,
     commandId: 'withdraw-layer-order',
+  };
+  const conflict = await callWhiteboard(server.address, owner, previewBoardSuggestion, withdrawal);
+  assert.equal(conflict.result.case, 'conflict');
+  const rejected = await callWhiteboard(server.address, owner, acceptBoardSuggestion, {
+    ...withdrawal,
+    commandId: 'withdraw-layer-order-conflict',
   });
+  assert.equal(rejected.receipt?.outcome.case, 'conflict');
+
+  const removed = await callWhiteboard(server.address, owner, editBoardGeometry, {
+    boardId,
+    commandId: 'delete-temporary-layer-neighbor',
+    operation: {
+      case: 'delete',
+      value: { targets: [{ objectId: third, expectedGeometryVersion: 0n }] },
+    },
+  });
+  assert.equal(removed.receipt?.outcome.case, 'applied');
+  const preview = await callWhiteboard(server.address, owner, previewBoardSuggestion, withdrawal);
+  assert.equal(preview.result.case, 'preview');
+  assert.deepEqual(preview.result.value.objectOrder, [objectId, second]);
+  assert.deepEqual(
+    (await currentBoard(boardId)).objects.map((object) => object.objectId),
+    [second, objectId],
+  );
+
+  const restored = await callWhiteboard(server.address, owner, acceptBoardSuggestion, withdrawal);
   assert.equal(restored.receipt?.outcome.case, 'applied');
   const board = await currentBoard(boardId);
-  assert.equal(board.boardRevision, 4n);
+  assert.equal(board.boardRevision, 6n);
   assert.deepEqual(
     board.objects.map((object) => object.objectId),
     [objectId, second],

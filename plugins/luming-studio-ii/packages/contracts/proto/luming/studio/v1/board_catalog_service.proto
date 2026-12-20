@@ -605,10 +605,18 @@ message PreviewFolderPurgeRequest {
   string batch_id = 1;
 }
 
+message FolderPurgeWork {
+  string title = 1;
+  CatalogWorkKind kind = 2;
+  repeated string folder_path = 3;
+}
+
 message FolderPurgePreview {
   string batch_id = 1;
   FolderContentCounts counts = 2;
   string version = 3;
+  // Contents eligible for permanent deletion in the version above, relative to the batch root.
+  repeated FolderPurgeWork works = 4;
 }
 
 message PreviewFolderPurgeResponse {

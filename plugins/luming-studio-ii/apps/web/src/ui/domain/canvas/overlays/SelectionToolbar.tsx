@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { CanvasRect } from '../contracts.js';
+import type { CanvasPoint, CanvasRect } from '../contracts.js';
 import { mergeRects, rectsIntersect, type CanvasViewportSize } from '../viewport/index.js';
 
 const margin = 12;
@@ -75,8 +75,7 @@ function placeToolbar(
     }
 
     compact = candidates.reduce(
-      (best, candidate) =>
-        candidate.width >= Math.min(144, width) ? wider(best, candidate) : best,
+      (best, candidate) => (candidate.width >= Math.min(96, width) ? wider(best, candidate) : best),
       compact,
     );
   }
@@ -91,19 +90,27 @@ function chooseToolbar(
   anchor: CanvasRect,
   obstacles: readonly CanvasRect[],
 ) {
+  const framed = [anchor, ...obstacles];
   const requiredWidth = Math.min(size.width, viewport.width - margin * 2);
-  const preferred = placeToolbar(target, size, viewport, [anchor, ...obstacles]);
-  if (preferred?.width === requiredWidth) {
-    return preferred;
+  let best: CanvasRect | undefined;
+  for (const spacing of [gap, tightGap, 0]) {
+    best = wider(best, placeToolbar(target, size, viewport, framed, spacing));
+    if (best?.width === requiredWidth) {
+      return best;
+    }
   }
 
-  const withoutFrame = wider(preferred, placeToolbar(target, size, viewport, obstacles));
-  if (withoutFrame?.width === requiredWidth) {
-    return withoutFrame;
+  if (best && best.width >= Math.min(220, requiredWidth)) {
+    return best;
   }
 
-  const tight = wider(withoutFrame, placeToolbar(target, size, viewport, obstacles, tightGap));
-  return tight ?? placeToolbar(target, size, viewport, obstacles, 0);
+  for (const spacing of [tightGap, 0]) {
+    best = wider(best, placeToolbar(target, size, viewport, obstacles, spacing));
+    if (best?.width === requiredWidth) {
+      return best;
+    }
+  }
+  return best;
 }
 
 function visibleRect(bounds: DOMRect, canvas: DOMRect, clip = canvas): CanvasRect | undefined {
@@ -115,6 +122,33 @@ function visibleRect(bounds: DOMRect, canvas: DOMRect, clip = canvas): CanvasRec
   return width > 0 && height > 0
     ? { x: left - canvas.left, y: top - canvas.top, width, height }
     : undefined;
+}
+
+function currentInputLine(editors: readonly Element[], canvas: DOMRect) {
+  const selection = editors[0]?.ownerDocument.getSelection();
+  const focus = selection?.focusNode;
+  const editor = focus && editors.find((element) => element.contains(focus));
+  if (!selection || !focus || !editor) {
+    return;
+  }
+
+  const range = editor.ownerDocument.createRange();
+  range.setStart(focus, selection.focusOffset);
+  range.collapse(true);
+  const caret = range.getBoundingClientRect?.();
+  const bounds = visibleRect(editor.getBoundingClientRect(), canvas);
+  if (!caret || !bounds) {
+    return;
+  }
+
+  const top = Math.max(caret.top - canvas.top, bounds.y);
+  const bottom = Math.min(caret.bottom - canvas.top, bounds.y + bounds.height);
+  if (bottom > top) {
+    return {
+      line: { ...bounds, y: top, height: bottom - top },
+      point: { x: caret.left - canvas.left, y: (top + bottom) / 2 },
+    };
+  }
 }
 
 function titleRect(title: Element, canvas: DOMRect, row?: CanvasRect) {
@@ -150,6 +184,8 @@ function positionAgainstTitles(
   viewport: CanvasViewportSize,
   canvas: DOMRect,
   controls: readonly CanvasRect[],
+  editors: readonly CanvasRect[],
+  inputLine: CanvasRect | undefined,
   titles: readonly Element[],
 ) {
   const y = target.y - gap - size.height;
@@ -160,13 +196,28 @@ function positionAgainstTitles(
   ];
 
   if (y >= margin && y + size.height <= viewport.height - margin) {
-    const top = placeToolbar(target, size, viewport, [anchor, ...obstacles(row)]);
+    const top = placeToolbar(target, size, viewport, [anchor, ...obstacles(row), ...editors]);
     if (top?.y === y && top.width === Math.min(size.width, viewport.width - 2 * margin)) {
       return top;
     }
   }
 
-  return chooseToolbar(target, size, viewport, anchor, obstacles());
+  const fixed = obstacles();
+  if (editors.length) {
+    const preferred = chooseToolbar(target, size, viewport, anchor, [...fixed, ...editors]);
+    if (preferred) {
+      return preferred;
+    }
+  }
+
+  if (inputLine) {
+    const inputClear = chooseToolbar(target, size, viewport, anchor, [...fixed, inputLine]);
+    if (inputClear) {
+      return inputClear;
+    }
+  }
+
+  return chooseToolbar(target, size, viewport, anchor, fixed);
 }
 
 interface SelectionToolbarProps {
@@ -174,6 +225,7 @@ interface SelectionToolbarProps {
   readonly selectionIds: readonly string[];
   readonly viewportSize: CanvasViewportSize;
   readonly children: ReactNode;
+  readonly protectedPoint?: CanvasPoint;
 }
 
 export function SelectionToolbar({
@@ -181,6 +233,7 @@ export function SelectionToolbar({
   selectionIds,
   viewportSize,
   children,
+  protectedPoint,
 }: SelectionToolbarProps) {
   const toolbar = useRef<HTMLDivElement>(null);
 
@@ -214,11 +267,11 @@ export function SelectionToolbar({
         elements.flatMap(
           (element) => visibleRect(element.getBoundingClientRect(), canvasBounds) ?? [],
         );
-      const titleEditors = titles.flatMap((title) => [
-        ...title.querySelectorAll('[contenteditable="true"]'),
-      ]);
+      const activeEditors = [...canvas.querySelectorAll('[contenteditable="true"]')];
       const panels = layers.flatMap((layer) => [...layer.querySelectorAll('[data-placement]')]);
-      const controlBounds = absolute([...fixed, ...panels, ...titleEditors]);
+      const controlBounds = absolute([...fixed, ...panels]);
+      const editorBounds = absolute(activeEditors);
+      const input = currentInputLine(activeEditors, canvasBounds);
       const handleBounds = absolute(handles);
       const selectedTitles: CanvasRect[] = [];
       const nearbyTitles: Element[] = [];
@@ -235,19 +288,38 @@ export function SelectionToolbar({
       }
 
       const target = mergeRects([anchor, ...handleBounds, ...selectedTitles]) ?? anchor;
-      const controls = [...controlBounds, ...handleBounds, ...selectedTitles];
+      const center = {
+        x: anchor.x + anchor.width / 2,
+        y: anchor.y + anchor.height / 2,
+      };
+      const points = [center];
+      if (protectedPoint) {
+        points.push(protectedPoint);
+      }
+      if (input) {
+        points.push(input.point);
+      }
+      const interactionPoints = points.map(({ x, y }) => ({
+        x: x - 18,
+        y: y - 18,
+        width: 36,
+        height: 36,
+      }));
+      const controls = [...controlBounds, ...handleBounds, ...selectedTitles, ...interactionPoints];
       const visible = rectsIntersect(target, { x: 0, y: 0, ...viewportSize });
-      let position =
-        visible &&
+      const findPosition = (toolbarSize: CanvasViewportSize) =>
         positionAgainstTitles(
           anchor,
           target,
-          size,
+          toolbarSize,
           viewportSize,
           canvasBounds,
           controls,
+          editorBounds,
+          input?.line,
           nearbyTitles,
         );
+      let position = visible && findPosition(size);
       node.style.visibility = position ? 'visible' : 'hidden';
       if (position) {
         if (position.width < size.width) {
@@ -258,29 +330,13 @@ export function SelectionToolbar({
         if (node.scrollWidth > node.clientWidth) {
           node.setAttribute('data-canvas-toolbar-wrapped', '');
           const wrapped = { width: position.width, height: node.getBoundingClientRect().height };
-          const preferred = positionAgainstTitles(
-            anchor,
-            target,
-            wrapped,
-            viewportSize,
-            canvasBounds,
-            controls,
-            nearbyTitles,
-          );
-          const fit =
-            preferred?.width === wrapped.width
-              ? preferred
-              : placeToolbar(target, wrapped, viewportSize, controlBounds);
-          position =
-            fit?.width === wrapped.width
-              ? fit
-              : {
-                  ...position,
-                  y: Math.max(
-                    margin,
-                    Math.min(position.y, viewportSize.height - wrapped.height - margin),
-                  ),
-                };
+          const preferred = findPosition(wrapped);
+
+          if (preferred?.width === wrapped.width && !rectsIntersect(preferred, anchor)) {
+            position = preferred;
+          } else {
+            node.removeAttribute('data-canvas-toolbar-wrapped');
+          }
         }
 
         node.style.left = position.x + 'px';
@@ -317,12 +373,25 @@ export function SelectionToolbar({
         subtree: true,
       });
     }
+    for (const element of fixed) {
+      changes.observe(element, { attributeFilter: ['style'] });
+    }
+
+    const document = canvas.ownerDocument;
+    const trackInputLine = () => {
+      const editor = document.activeElement?.closest('[contenteditable="true"]');
+      if (editor && canvas.contains(editor)) {
+        place();
+      }
+    };
+    document.addEventListener('selectionchange', trackInputLine);
 
     return () => {
       changes.disconnect();
       observer?.disconnect();
+      document.removeEventListener('selectionchange', trackInputLine);
     };
-  }, [anchor, selectionIds, viewportSize]);
+  }, [anchor, selectionIds, viewportSize, protectedPoint]);
 
   return (
     <div

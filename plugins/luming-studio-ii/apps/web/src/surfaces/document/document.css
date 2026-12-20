@@ -34,6 +34,8 @@
 .document-error {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: var(--studio-ui-space-3);
   padding: 0.25rem 0.9rem;
   border-block-end: 1px solid var(--studio-ui-border);
@@ -140,7 +142,8 @@
   flex: 0 0 clamp(174px, 20%, var(--studio-ui-sidebar));
   box-sizing: border-box;
   min-inline-size: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   border-inline-end: 1px solid var(--studio-ui-border);
   background: var(--studio-ui-chrome);
 }
@@ -156,6 +159,10 @@
 }
 
 .document-outline__heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--studio-ui-chrome);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -181,6 +188,11 @@
 
 .document-outline button:is(:hover, :focus-visible) {
   background: var(--studio-ui-hover);
+}
+
+.document-outline button:disabled {
+  opacity: var(--studio-ui-disabled-opacity, 0.55);
+  cursor: default;
 }
 
 .document-outline button:focus-visible,
@@ -217,7 +229,7 @@
 
 .document-outline__row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .document-outline__title {
@@ -229,8 +241,8 @@
   font: inherit;
   font-size: var(--studio-ui-text-md);
   text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .document-outline button[aria-current='location'] {
@@ -248,7 +260,8 @@
 .document-sheet {
   flex: 1;
   min-inline-size: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: clip;
   container-type: inline-size;
   scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
@@ -362,7 +375,13 @@
   overflow-wrap: anywhere;
 }
 
-.document-block .document-block__heading input {
+.document-block .document-block__heading textarea {
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: inherit;
+  min-block-size: 1lh;
   padding: 0;
 }
 
@@ -432,17 +451,39 @@ h3.document-block__heading {
   block-size: var(--studio-ui-space-4);
 }
 
-.document-paper .document-rich-text .bn-ak-toolbar.bn-formatting-toolbar {
-  max-inline-size: calc(100cqi - 32px);
+.document-rich-text .bn-ak-toolbar.bn-formatting-toolbar {
+  max-inline-size: calc(100vw - 24px);
+  flex-wrap: wrap;
 }
 
-@container (max-width: 370px) {
-  .document-paper .document-rich-text .bn-ak-toolbar.bn-formatting-toolbar {
+.document-rich-text .bn-ak-popover.bn-form-popover {
+  inline-size: min(288px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+.document-rich-text .bn-ak-popover.bn-select {
+  inline-size: min(280px, calc(100vw - 16px));
+}
+
+.document-rich-text .bn-select .bn-ak-select-item {
+  block-size: auto;
+  white-space: normal;
+  align-items: center;
+}
+
+.document-rich-text .bn-form-popover .bn-ak-input-wrapper,
+.document-rich-text .bn-form-popover .bn-ak-input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@media (max-width: 480px) {
+  .document-rich-text .bn-ak-toolbar.bn-formatting-toolbar {
     gap: 0;
     padding-inline: 4px;
   }
 
-  .document-paper .document-rich-text .bn-formatting-toolbar > .bn-ak-button {
+  .document-rich-text .bn-formatting-toolbar > .bn-ak-button {
     min-inline-size: 32px;
     padding-inline: 6px;
   }

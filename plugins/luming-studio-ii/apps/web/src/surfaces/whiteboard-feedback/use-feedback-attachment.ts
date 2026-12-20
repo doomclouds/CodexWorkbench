@@ -12,7 +12,11 @@ interface PendingAttachment extends AttachmentTarget {
   readonly saved: boolean;
   readonly resetRequestId?: string;
   resetCommandId?: string;
+  cancelCommandId?: string;
+  cancelling?: boolean;
+  requestId?: string;
   claimId?: string;
+  claimAccepted?: boolean;
   confirmId?: string;
   delivered?: boolean;
 }
@@ -33,7 +37,7 @@ export function useFeedbackAttachment({
   service,
   onChanged,
 }: AttachOptions) {
-  const [pending, setPending] = useState<PendingAttachment>();
+  const [pending, setPending] = useState<Readonly<PendingAttachment>>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -41,12 +45,23 @@ export function useFeedbackAttachment({
 
   useEffect(() => () => active.current?.abort(), [boardId]);
 
-  async function apply(commandId: string, operation: FeedbackOperation, signal: AbortSignal) {
+  async function applyReceipt(
+    commandId: string,
+    operation: FeedbackOperation,
+    signal: AbortSignal,
+  ) {
     const receipt = await service.apply({ boardId, commandId, operation }, signal);
     signal.throwIfAborted();
+    return receipt;
+  }
+
+  async function apply(commandId: string, operation: FeedbackOperation, signal: AbortSignal) {
+    const receipt = await applyReceipt(commandId, operation, signal);
     if (receipt.kind === 'rejected') {
       if (receipt.reason === 'attachmentClaimed') {
-        throw new Error('另一面板正在处理这条备注。请先核对 Codex 草稿。');
+        throw new Error(
+          '这条备注已有待确认的附加操作。请先核对 Codex 草稿，原操作开始两分钟后可重新附加。',
+        );
       }
 
       throw new Error('备注已发生变化或附加权限不可用。请重新打开这条备注。');
@@ -84,8 +99,10 @@ export function useFeedbackAttachment({
     }
 
     const { requestId } = queued;
+    attachment.requestId = requestId;
     const claimId = (attachment.claimId ??= createCommandId());
     await apply(claimId, { kind: 'claimAttachment', threadId, requestId }, signal);
+    attachment.claimAccepted = true;
     if (!attachment.delivered) {
       await onAttachThread({ boardId, threadId, threadVersion, commandId: requestId, signal });
       attachment.delivered = true;
@@ -97,19 +114,89 @@ export function useFeedbackAttachment({
     return '已附加到 Codex 对话。';
   }
 
-  function run(attachment: PendingAttachment) {
+  async function release(attachment: PendingAttachment, signal: AbortSignal) {
+    const { threadId, requestId, claimId, delivered } = attachment;
+    if (!requestId || !claimId) {
+      return '已放弃本次附加。';
+    }
+
+    if (delivered) {
+      const confirmId = (attachment.confirmId ??= createCommandId());
+      const receipt = await applyReceipt(
+        confirmId,
+        { kind: 'confirmAttachment', threadId, requestId, claimId },
+        signal,
+      );
+
+      if (receipt.kind === 'rejected') {
+        if (receipt.reason === 'notFound' || receipt.reason === 'attachmentClaimed') {
+          onChanged();
+          return '已附加到 Codex 草稿，原备注或待附加请求已变化，无需再次附加。';
+        }
+        throw new Error('备注已附加，暂未确认附加状态，请重试。');
+      }
+      onChanged();
+      return '已确认备注附加到 Codex 对话，无需再次附加。';
+    }
+
+    if (!attachment.claimAccepted) {
+      const receipt = await applyReceipt(
+        claimId,
+        { kind: 'claimAttachment', threadId, requestId },
+        signal,
+      );
+
+      if (receipt.kind === 'rejected') {
+        if (receipt.reason === 'attachmentClaimed') {
+          onChanged();
+          return '已放弃本次附加尝试，其他面板的处理状态保留。';
+        }
+        if (receipt.reason === 'notFound' || receipt.reason === 'versionChanged') {
+          onChanged();
+          return '已放弃本次附加，原备注或待附加请求已变化。';
+        }
+        throw new Error('未能确认放弃附加，请重试。');
+      }
+      attachment.claimAccepted = true;
+    }
+
+    const cancelId = (attachment.cancelCommandId ??= createCommandId());
+    const receipt = await applyReceipt(
+      cancelId,
+      { kind: 'resetAttachmentClaim', threadId, requestId, claimId },
+      signal,
+    );
+
+    if (receipt.kind === 'rejected') {
+      if (receipt.reason === 'attachmentClaimed') {
+        onChanged();
+        return '已放弃本次附加尝试，其他面板的处理状态保留。';
+      }
+      if (receipt.reason === 'notFound') {
+        onChanged();
+        return '已放弃本次附加，原备注或待附加请求已变化。';
+      }
+      throw new Error('未能确认放弃附加，请重试。');
+    }
+    onChanged();
+    return '已放弃本次附加，备注仍待处理。请核对 Codex 草稿后再附加。';
+  }
+
+  function run(input: Readonly<PendingAttachment>) {
     if (active.current) {
       return;
     }
 
+    const attachment = { ...input };
     const controller = new AbortController();
     active.current = controller;
-    setPending(attachment);
+    setPending({ ...attachment });
     setBusy(true);
     setFailure(undefined);
     setNotice(undefined);
     const { signal } = controller;
-    deliver(attachment, signal)
+    const operation = attachment.cancelling ? release : deliver;
+    operation(attachment, signal)
       .then((result) => {
         if (!signal.aborted) {
           setNotice(result);
@@ -118,6 +205,7 @@ export function useFeedbackAttachment({
       })
       .catch((error: unknown) => {
         if (!signal.aborted) {
+          setPending({ ...attachment });
           setFailure(failureMessage(error));
         }
       })
@@ -129,6 +217,7 @@ export function useFeedbackAttachment({
       })
       .catch((error: unknown) => {
         if (!signal.aborted) {
+          setPending({ ...attachment });
           setFailure(failureMessage(error));
         }
       });
@@ -154,8 +243,9 @@ export function useFeedbackAttachment({
 
   function cancel() {
     if (!active.current) {
-      setPending(undefined);
-      setFailure(undefined);
+      if (pending) {
+        run({ ...pending, cancelling: true });
+      }
     }
   }
 

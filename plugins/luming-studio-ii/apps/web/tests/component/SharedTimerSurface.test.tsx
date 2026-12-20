@@ -329,6 +329,34 @@ test('displays an authoritative running deadline and the ended grace period to a
   expect(room.changeTimer).not.toHaveBeenCalled();
 });
 
+test('allows resetting and editing the duration immediately after expiry', async () => {
+  const room = mockTimer({
+    timer: {
+      ...idleTimer,
+      phase: 'ended',
+      version: 3n,
+      deadlineUnixMs: serverTime,
+      remainingMs: 0,
+    },
+  });
+  const reset = { ...idleTimer, version: 4n };
+  room.changeTimer.mockImplementationOnce(async ({ commandId }) => {
+    room.update({ timer: reset });
+    return { kind: 'applied', commandId, timer: reset };
+  });
+  await press('共享计时器');
+  expect(output()).toBe('00:00');
+  await press('重置');
+  expect(room.changeTimer.mock.calls[0]?.[0]).toMatchObject({
+    expectedVersion: 3n,
+    action: { kind: 'reset' },
+  });
+  expect(durationField('计时分钟').value).toBe('05');
+  pasteDuration('01:10');
+  expect(durationField('计时分钟').value).toBe('01');
+  expect(durationField('计时秒数').value).toBe('10');
+});
+
 test('keeps the local duration draft while authorization temporarily becomes read-only', async () => {
   const room = mockTimer();
   await press('共享计时器');

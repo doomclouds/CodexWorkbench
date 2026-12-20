@@ -1333,6 +1333,12 @@ test('previews and purges a recycled folder through both the MCP tool and panel 
       parentFolderId: folderId,
       name: '子目录',
     });
+    const { receipt: created } = await call(methods.createBoard, {
+      title: '只允许所有者核对的白板',
+      folderId: childId,
+      commandId: 'mcp-create-purge-work',
+    });
+    expect(created?.outcome.case).toBe('created');
     const { preview: deletePreview } = await call(methods.previewFolderDelete, { folderId });
     if (!deletePreview) {
       throw new Error('Expected a folder deletion preview.');
@@ -1358,9 +1364,18 @@ test('previews and purges a recycled folder through both the MCP tool and panel 
       await studio.call('folder_manage', { action: 'purge_preview', batchId }),
     );
 
-    const counts = { folders: 1, boards: 0, htmlPages: 0, workbooks: 0 };
-    expect(preview).toEqual({ batchId, counts, version: expect.any(String) });
-    expect((await call(methods.previewFolderPurge, { batchId })).preview).toMatchObject(preview);
+    const counts = { folders: 1, boards: 1, htmlPages: 0, workbooks: 0 };
+    expect(preview).toEqual({
+      batchId,
+      counts,
+      version: expect.any(String),
+      works: [{ title: '只允许所有者核对的白板', kind: 'whiteboard', folderPath: ['子目录'] }],
+    });
+    const { preview: panelPreview } = await call(methods.previewFolderPurge, { batchId });
+    expect(panelPreview).toMatchObject({ batchId, counts, version: preview.version });
+    expect(panelPreview?.works).toMatchObject([
+      { title: '只允许所有者核对的白板', folderPath: ['子目录'] },
+    ]);
 
     const input = { batchId, expectedVersion: preview.version, commandId: 'mcp-purge-folder' };
     expect(

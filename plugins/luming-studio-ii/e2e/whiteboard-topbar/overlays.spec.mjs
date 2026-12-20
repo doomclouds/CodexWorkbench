@@ -97,6 +97,48 @@ test("[TOPBAR-OVERLAY-01] 备注列表中的私人建议可预览和清除，未
   });
 });
 
+test("[TOPBAR-OVERLAY-04] 结束跟随后先定位旧选区，再删除它并撤销", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.setViewportSize({ width: 800, height: 650 });
+  const left = { ...object, kind: "shape", id: "approval", label: "审批范围" };
+  const right = { ...left, id: "payment", label: "付款流程", x: 735, y: 400 };
+  const board = await studio.seedBasicBoard({ title: "跨区核对", objects: [left, right] });
+  await page.goto(board.url);
+  await page.getByText(left.label, { exact: true }).click();
+  const before = await studio.readBoard(board);
+  const { label, disconnect } = await seedTopbarAgentWorkspace(studio, board, right.id);
+  try {
+    await button(page, "此刻在这里").click();
+    await button(page, "跟随 Agent：" + label).click();
+    await expectAgentRangeCentered(page, studio, right.id);
+    await button(page, "结束此工作区：" + label).click();
+    await expect(page.getByText(left.label, { exact: true })).not.toBeInViewport();
+    await page.keyboard.press("Delete");
+    await expect(page.getByText(/所选对象均在屏幕外/u)).toBeVisible();
+    expect(await studio.readBoard(board)).toEqual(before);
+    await screenshot(page, testInfo, "hidden-target-kept");
+    await button(page, "关闭通知").click();
+    await button(page, "缩放菜单").click();
+    await page.getByRole("menuitem", { name: "适应选区", exact: true }).click();
+    await expect(page.getByText(left.label, { exact: true })).toBeInViewport();
+    await page.getByText(left.label, { exact: true }).click();
+    await page.keyboard.press("Delete");
+    await expect
+      .poll(async () => (await studio.readBoard(board)).objects.map((item) => item.id))
+      .toEqual([right.id]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await studio.readBoard(board)).objects).toHaveLength(2);
+    await page.reload();
+    await expect(page.getByText(left.label, { exact: true })).toBeVisible();
+    await expect(page.getByText(right.label, { exact: true })).toBeVisible();
+    await screenshot(page, testInfo, "located-object-undo-reopened");
+  } finally {
+    await disconnect();
+  }
+});
+
 test("[TOPBAR-OVERLAY-02] Agent 工作区出现后可跟随、停止并由房主结束", async ({
   page,
   studio,
@@ -117,7 +159,7 @@ test("[TOPBAR-OVERLAY-02] Agent 工作区出现后可跟随、停止并由房主
   await expect(working).toBeVisible();
   await presence.click();
   const panel = page.getByRole("dialog", { name: "此刻在这里", exact: true });
-  await expect(panel.getByText("准备中 · " + label, { exact: true })).toBeVisible();
+  await expect(panel.getByText("工作区 · 准备中 · " + label, { exact: true })).toBeVisible();
   await expect(button(panel, "结束此工作区：" + label)).toBeEnabled();
   await screenshot(page, testInfo, "topbar-agent-present");
 
@@ -142,7 +184,7 @@ test("[TOPBAR-OVERLAY-02] Agent 工作区出现后可跟随、停止并由房主
   await button(panel, "跟随 Agent：" + label).click();
   await expect(following).toBeVisible();
   await progress();
-  await expect(page.getByRole("status").filter({ hasText: "修改中 · " + label })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "修改阶段 · " + label })).toBeVisible();
   await button(page, "停止跟随").click();
   await expect(following).toHaveCount(0);
 

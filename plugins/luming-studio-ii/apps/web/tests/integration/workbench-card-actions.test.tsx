@@ -286,6 +286,47 @@ describe('Workbench management through the public Surface', () => {
     }
   });
 
+  it('closes a work menu and restores focus without scrolling the hidden trigger into view', async () => {
+    const fixture = workbench();
+    try {
+      await fixture.mount('list');
+      const { host } = fixture;
+      const trigger = findButton(host, '管理作品：交付白板');
+      const viewport = trigger.closest('.studio-workbench-scroll-viewport');
+      if (!viewport) {
+        throw new Error('缺少作品滚动区');
+      }
+
+      let triggerTop = 200;
+      let focusOptions: FocusOptions | undefined;
+      const originalFocus = trigger.focus.bind(trigger);
+      Object.defineProperty(trigger, 'getBoundingClientRect', {
+        value: () => new DOMRect(400, triggerTop, 36, 36),
+      });
+      Object.defineProperty(viewport, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 0, 500, 400),
+      });
+      Object.defineProperty(trigger, 'focus', {
+        value: (options?: FocusOptions) => {
+          focusOptions = options;
+          originalFocus(options);
+        },
+      });
+      await click(host, '管理作品：交付白板');
+      expect(host.querySelector('[role="menu"]')?.contains(document.activeElement)).toBe(true);
+
+      await act(async () => {
+        triggerTop = -100;
+        viewport.dispatchEvent(new Event('scroll'));
+      });
+      expect(host.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(focusOptions).toEqual({ preventScroll: true });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('keeps navigation outside the filter menu and opens the recycle bin from the sidebar', async () => {
     const fixture = workbench();
     try {
@@ -350,6 +391,7 @@ describe('Workbench management through the public Surface', () => {
         operation: { kind: 'rename', title: '交付计划' },
       });
       expect(host.querySelector('dialog[open]')).toBeNull();
+      expect(document.activeElement).toBe(findButton(host, '管理作品：交付计划'));
       await chooseAction(host, '交付计划', '固定');
       await chooseAction(host, '交付计划', '取消固定');
       await click(host, '管理作品：交付计划');

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardSharingService, BoardSharingState } from '../../data/sharing/index.js';
 import {
   GuestAccessLostSurface,
+  GuestClosedSurface,
   GuestJoinSurface,
   GuestSessionPendingSurface,
 } from '../../surfaces/guest-join/index.js';
@@ -38,6 +39,7 @@ interface AppShellProps {
   readonly resolvedTheme?: 'light' | 'dark';
   readonly notice?: ShellOperationNotice;
   readonly onDismissNotice: () => void;
+  readonly onPageInteraction?: () => void;
   readonly guest?: GuestShellProps;
   readonly children?: ReactNode;
 }
@@ -96,7 +98,7 @@ function GuestBoard({ boardId, service, isAccessDenied, onExit, renderBoard }: G
         return;
       }
 
-      const message = error instanceof Error ? error.message : '无法验证白板访问权限。';
+      const message = '无法验证白板访问权限，请检查网络连接与白板服务后重试。';
       setAccess((current) => (current.kind === 'ready' ? current : { kind: 'failed', message }));
     }
 
@@ -154,7 +156,7 @@ function GuestShell({ entry, onJoin, onExit, ...board }: GuestShellProps) {
     case 'invalid':
       return <GuestAccessLostSurface message="这个邀请链接已失效。" onExit={onExit} />;
     case 'restricted':
-      return <GuestAccessLostSurface message="当前没有打开的白板。" />;
+      return <GuestClosedSurface />;
   }
 }
 
@@ -162,6 +164,7 @@ export function AppShell({
   resolvedTheme,
   notice,
   onDismissNotice,
+  onPageInteraction,
   guest,
   children,
 }: AppShellProps) {
@@ -170,6 +173,11 @@ export function AppShell({
       {!guest && notice && <OperationNoticeSlot notice={notice} onDismiss={onDismissNotice} />}
       <div
         className="studio-app-page"
+        onPointerDownCapture={onPageInteraction}
+        onClickCapture={onPageInteraction}
+        onKeyDownCapture={onPageInteraction}
+        onInputCapture={onPageInteraction}
+        onWheelCapture={onPageInteraction}
         data-guest-invitation={guest?.entry.kind === 'invitation' || undefined}
       >
         {guest ? <GuestShell {...guest} /> : children}

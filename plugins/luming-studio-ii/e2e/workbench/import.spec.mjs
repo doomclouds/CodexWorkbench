@@ -131,7 +131,7 @@ test("[WB-IMPORT-03] 请求失败后显式重试同一文件并只生成一块�
   await selectFromNewWork(page, "v4");
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
-  await expect(alert).toHaveText("暂未确认导入结果，请先检查工作台。");
+  await expect(alert).toContainText("导入结果未确认。");
   await expect(openBoard(page, backupTitle)).toHaveCount(0);
   expect(openedBoardId(page, studio)).toBeNull();
   await screenshot(page, testInfo, "archive-request-failed");
@@ -140,13 +140,15 @@ test("[WB-IMPORT-03] 请求失败后显式重试同一文件并只生成一块�
     importedBeforeRetry: 0,
   });
 
-  await selectFromNewWork(page, "v4");
+  await page.getByRole("button", { name: "核对结果", exact: true }).click();
+  await expect(alert).toContainText("暂未确认导入结果");
+  await page.getByRole("button", { name: "重试导入", exact: true }).click();
   await expectArchiveContent(page, original);
   await returnToWorkbench(page, studio);
   await expect(openBoard(page, backupTitle)).toHaveCount(1);
   await screenshot(page, testInfo, "archive-retry-saved");
   await observe(testInfo, "archive-retry-saved", {
-    recovery: "用户重新选择同一 V4 文件",
+    recovery: "核对未确认的原命令并重试同一导入",
     imports: 1,
   });
 });
@@ -168,7 +170,9 @@ test("[WB-IMPORT-04] 导入回执迟到时保留用户后来打开的白板", as
   }
 
   await expect(
-    page.getByText(`作品已导入，可从 ${studio.workbenchTitle} 打开。`, { exact: true }),
+    page.getByText(`作品已导入到「未归入项目」，可从 ${studio.workbenchTitle} 打开。`, {
+      exact: true,
+    }),
   ).toBeVisible();
   expect(openedBoardId(page, studio)).toBe(original.id);
   await screenshot(page, testInfo, "archive-completed-in-background");
@@ -202,4 +206,75 @@ test("[WB-IMPORT-05] 上传已完成时丢失回执，检查已保存的唯一�
     uploadsPersisted: 1,
     recovery: "自动核对回执并打开作品",
   });
+});
+
+test("[WB-IMPORT-06] 工作台开始另一项检索后不自动打开迟到的导入作品", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [original] = await studio.seedBoards([{ title: originalTitle }]);
+  await page.goto(studio.url);
+  await expect(openBoard(page, original.title)).toBeVisible();
+
+  const upload = await holdNextArchiveImport(page, studio);
+  try {
+    await selectFromNewWork(page, "v4");
+    await upload.started;
+    await page.getByRole("button", { name: "搜索作品", exact: true }).click();
+    await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill(original.title);
+  } finally {
+    upload.release();
+  }
+
+  const search = page.getByRole("textbox", { name: "搜索作品名称", exact: true });
+  await expect(page.getByText(/作品已导入到「未归入项目」/)).toBeVisible();
+  await expect(search).toHaveValue(original.title);
+  await expect(search).toBeFocused();
+  expect(openedBoardId(page, studio)).toBeNull();
+  await screenshot(page, testInfo, "archive-late-search");
+  await page.getByRole("button", { name: "打开作品", exact: true }).click();
+  await expect.poll(() => openedBoardId(page, studio)).toBeTruthy();
+});
+
+test("[WB-IMPORT-07] 上传已完成但两次回包丢失，核对原命令找回唯一副本", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [original] = await studio.seedBoards([{ title: originalTitle, withContent: true }]);
+  await page.goto(studio.url);
+  await expect(openBoard(page, original.title)).toBeVisible();
+  await failNextArchiveImport(page, studio, "after-and-receipt");
+  await selectFromNewWork(page, "v4");
+  await expect(page.getByRole("alert")).toContainText("导入结果未确认。");
+  await expect(newWork(page)).toBeDisabled();
+  await screenshot(page, testInfo, "archive-unknown");
+  await page.getByRole("button", { name: "核对结果", exact: true }).click();
+  await expectArchiveContent(page, original);
+  await returnToWorkbench(page, studio);
+  await expect(openBoard(page, backupTitle)).toHaveCount(1);
+  await screenshot(page, testInfo, "archive-checked-once");
+});
+
+test("[WB-IMPORT-08] 横排白板工具在成功通知显示期间可直接点击", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.goto(studio.url);
+  for (const viewport of [
+    { width: 1024, height: 580 },
+    { width: 720, height: 600 },
+    { width: 420, height: 345 },
+    { width: 320, height: 345 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await selectFromNewWork(page, "v4");
+    const notice = page.getByText(/作品已导入到「未归入项目」/);
+    const pen = page.getByRole("button", { name: "画笔", exact: true });
+    await expect(notice).toBeVisible();
+    await pen.click({ timeout: 1500 });
+    await expect(pen).toHaveAttribute("aria-pressed", "true");
+    await expect(notice).toBeVisible();
+    await screenshot(page, testInfo, "archive-toolbar-" + viewport.width + "x" + viewport.height);
+    await returnToWorkbench(page, studio);
+  }
 });

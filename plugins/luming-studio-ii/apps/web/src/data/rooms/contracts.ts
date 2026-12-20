@@ -86,6 +86,7 @@ export type BoardRoomTimerReceipt =
 
 export interface BoardRoomContentChange {
   readonly revision: bigint;
+  readonly boardTitle?: string;
   readonly changedObjectIds: readonly string[];
   readonly removedObjectIds: readonly string[];
   readonly changedObjects?: readonly WhiteboardObject[];
@@ -105,6 +106,7 @@ type RoomEventPayload =
       readonly actorId: string;
       readonly canEdit: boolean;
       readonly revision: bigint;
+      readonly boardTitle?: string;
       readonly participants: readonly BoardRoomParticipant[];
       readonly timer: BoardRoomTimer;
       readonly agentWorkspaces?: readonly BoardRoomAgentWorkspace[];
@@ -198,6 +200,7 @@ export interface BoardRoomState {
   readonly viewId: string;
   readonly actorId?: string;
   readonly boardRevision?: bigint;
+  readonly boardTitle?: string;
   readonly canEdit: boolean;
   readonly participants: readonly BoardRoomParticipant[];
   readonly timer?: BoardRoomTimer;
@@ -212,6 +215,7 @@ export interface BoardRoomState {
 
 export interface BoardRoomObserver {
   readonly onContentChanged?: (change: BoardRoomContentChange) => void;
+  readonly onTitleChanged?: (title: string) => void;
   readonly onAccessLost?: () => void;
 }
 

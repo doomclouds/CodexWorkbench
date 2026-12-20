@@ -68,10 +68,10 @@ test('pages historical versions without timestamps and protects pending edits du
     expect(fixture.host.querySelector<HTMLElement>('[role="dialog"]')?.dataset.placement).toBe(
       'right',
     );
-    act(() => {
-      button('预览版本').click();
-      button('查看最新版本').click();
-    });
+    act(() => button('预览版本').click());
+    expect(document.activeElement).toBe(button('展开版本 0'));
+    act(() => button('查看最新版本').click());
+    expect(document.activeElement).toBe(button('关闭版本历史'));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(0n);
     expect(onLatest).toHaveBeenCalledOnce();
   } finally {

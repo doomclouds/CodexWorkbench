@@ -20,6 +20,7 @@ import {
   type ReadDocumentSource,
 } from '../../data/documents/index.js';
 import type { DocumentFormatCommands } from './DocumentMarkdownEditor.js';
+import type { MarkdownHeading } from './document-outline-headings.js';
 import { DocumentReferencePreview } from './DocumentReferencePreview.js';
 
 let editorLoaded = false;
@@ -62,10 +63,15 @@ interface BlockProps {
   readonly selecting: boolean;
   readonly readSource: ReadDocumentSource | undefined;
   readonly onFormatting: (commands: DocumentFormatCommands) => void;
+  readonly onHeadings: (id: string, headings: readonly MarkdownHeading[]) => void;
   readonly onChange: (block: DocumentBlock) => void;
   readonly sectionId: string | undefined;
   readonly chosen: boolean;
-  readonly onFocus: (block: DocumentBlock, sectionId: string | undefined) => void;
+  readonly onFocus: (
+    block: DocumentBlock,
+    sectionId: string | undefined,
+    richText: boolean,
+  ) => void;
   readonly onDelete: (id: string) => void;
   readonly onPick:
     | ((block: DocumentBlock, element: HTMLElement, event: MouseEvent) => void)
@@ -82,12 +88,19 @@ function BlockHeading({ block, editable, onChange }: EditableBlock<Heading>) {
   return (
     <Tag className="document-block__heading" aria-label={block.text || '未命名标题'}>
       {editable ? (
-        <input
-          type="text"
+        <textarea
+          rows={1}
           aria-label="标题内容"
           placeholder="输入标题"
           value={block.text}
-          onChange={(event) => onChange({ ...block, text: event.currentTarget.value })}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+            }
+          }}
+          onChange={(event) =>
+            onChange({ ...block, text: event.currentTarget.value.replace(/\r?\n/g, ' ') })
+          }
         />
       ) : (
         <span data-document-source="">{block.text}</span>
@@ -469,8 +482,14 @@ function BlockContent({
   selecting,
   readSource,
   onFormatting,
+  onHeadings,
   onChange,
 }: BlockProps) {
+  const publishHeadings = useCallback(
+    (headings: readonly MarkdownHeading[]) => onHeadings(block.id, headings),
+    [block.id, onHeadings],
+  );
+
   switch (block.kind) {
     case 'heading':
       return <BlockHeading block={block} editable={editable} onChange={onChange} />;
@@ -483,14 +502,6 @@ function BlockContent({
       return <ReferenceBlock block={block} readSource={selecting ? undefined : readSource} />;
     case 'text':
     case 'task': {
-      if (selecting && block.kind === 'text') {
-        return (
-          <div className="document-block__source" data-document-source="">
-            {block.markdown}
-          </div>
-        );
-      }
-
       const ready = use(EditorReady);
       const loading = <span className="document-block__loading" aria-busy="true" />;
       const preview = block.kind === 'task' ? <p>{block.title}</p> : block.markdown;
@@ -499,19 +510,34 @@ function BlockContent({
         <MarkdownEditor
           markdown={block.markdown}
           editable={editable}
+          selecting={selecting}
           label={block.kind === 'text' ? '正文内容' : '任务说明与验收'}
           onChange={(markdown) => onChange({ ...block, markdown })}
           onFormatting={onFormatting}
+          onHeadings={publishHeadings}
         />
       );
 
+      const source = (
+        <>
+          {editor}
+          {selecting && (
+            <div
+              className="document-block__source"
+              data-document-source={block.kind === 'text' ? '' : undefined}
+            >
+              {block.markdown}
+            </div>
+          )}
+        </>
+      );
       const content =
         block.kind === 'task' ? (
           <TaskBlock block={block} editable={editable} onChange={onChange}>
-            {selecting ? <p>{block.markdown}</p> : editor}
+            {source}
           </TaskBlock>
         ) : (
-          editor
+          source
         );
 
       return <Suspense fallback={fallback}>{ready || selecting ? content : fallback}</Suspense>;
@@ -547,7 +573,9 @@ function BlockView(props: BlockProps) {
       data-document-block-id={block.id}
       data-chosen={chosen}
       data-picking={picking}
-      onFocus={() => onFocus(block, sectionId)}
+      onFocus={(event) =>
+        onFocus(block, sectionId, Boolean(event.target.closest('.document-rich-text')))
+      }
       onClick={handlePick}
     >
       <BlockContent {...props} />

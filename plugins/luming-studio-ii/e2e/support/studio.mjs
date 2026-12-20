@@ -103,6 +103,10 @@ export {
   sampleWorkbookToolbarGlyph,
   wheelWorkbookGrid,
   workbookBorderControls,
+  openWorkbookSizeMenu,
+  workbookColorFilterControls,
+  workbookCustomFormatControls,
+  workbookFindControls,
   workbookValidationDialog,
   widenSelectedCellColumn,
 } from "./workbook-grid.mjs";

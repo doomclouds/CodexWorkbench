@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Dialog } from '../../ui/base/index.js';
 import type { CanvasProps } from '../../ui/domain/canvas/index.js';
+import { describeDocumentContents } from '../../ui/domain/objects/document/index.js';
 import type { BoardDraftAccess, BoardDraftCurrent, LocalBoardDraft } from './local-board-drafts.js';
+import { readContentEdit } from './content-edit-command.js';
+import { record, list } from './content-edit-value.js';
 import './board-draft-recovery.css';
 
 interface BoardDraftRecoveryProps {
@@ -34,8 +37,10 @@ const draftTitles = new Map([
 
 function draftCaption(draft: LocalBoardDraft): string {
   const { name, objectId } = draft.intent;
-
-  return (draftTitles.get(name) ?? '正文') + '草稿 · ' + objectId;
+  const content = draftText(draft).trim();
+  const summaryText = name === 'document.commit' ? (content.split('\n', 1)[0] ?? '') : content;
+  const summary = summaryText.replace(/\s+/gu, ' ').slice(0, 52);
+  return (draftTitles.get(name) ?? '正文') + '草稿 · ' + (summary || objectId.slice(0, 12));
 }
 
 function draftChoices(entries: readonly LocalBoardDraft[]) {
@@ -61,12 +66,57 @@ function presentJson(value: unknown): string {
   );
 }
 
+function readableCell(cell: unknown): string {
+  if (cell == null) {
+    return '';
+  }
+  if (typeof cell === 'string') {
+    return cell;
+  }
+
+  return typeof cell === 'number' || typeof cell === 'boolean' ? String(cell) : presentJson(cell);
+}
+
+function readableContent(kind: string, value: unknown): string {
+  if (kind === 'document') {
+    return describeDocumentContents(value) ?? presentJson(value);
+  }
+
+  if (record(value)) {
+    const tableRows = record(value.data) ? value.data.rows : value.rows;
+    if (kind === 'table' && list(tableRows)) {
+      return tableRows.map((row) => (list(row) ? row.map(readableCell).join('\t') : '')).join('\n');
+    }
+    if (typeof value.text === 'string') {
+      return value.text;
+    }
+    if (typeof value.title === 'string') {
+      return value.title;
+    }
+  }
+  return presentJson(value);
+}
+
+function draftText(draft: LocalBoardDraft): string {
+  const edit = readContentEdit(draft.intent);
+  if (!edit) {
+    return presentJson(draft.intent.value);
+  }
+  if (edit.kind === 'text' || edit.kind === 'table' || edit.kind === 'document') {
+    return readableContent(edit.kind, edit.value);
+  }
+
+  return presentJson(draft.intent.value);
+}
+
 function savedDraftText(current: BoardDraftCurrent): string {
   if (!current.kind) {
     return '原对象已不在当前白板。';
   }
 
-  return current.value === undefined ? '对象当前没有已保存正文。' : presentJson(current.value);
+  return current.value === undefined
+    ? '对象当前没有已保存正文。'
+    : readableContent(current.kind, current.value);
 }
 
 function stillMatches(current: BoardDraftCurrent, draft: LocalBoardDraft): boolean {
@@ -94,6 +144,7 @@ interface RecoveryCommands {
   readonly discard: (draft: LocalBoardDraft) => void;
   readonly apply: (draft: LocalBoardDraft) => void;
   readonly copy?: (draft: LocalBoardDraft) => void;
+  readonly copyCurrent?: (draft: LocalBoardDraft) => void;
   readonly download?: (draft: LocalBoardDraft) => void;
 }
 
@@ -111,7 +162,9 @@ function RecoveryDetails({ comparison, busy, actions }: RecoveryDetailsProps) {
     <>
       {!matchingVersion && (
         <p className="studio-board-draft__status" role="status">
-          当前对象或正文版本已有变化。可比较、复制或下载这份草稿。
+          {current.canEdit
+            ? '当前对象或正文版本已有变化。可比较、复制或下载这份草稿。'
+            : '当前为只读权限。本机草稿可以比较、复制或下载。'}
         </p>
       )}
       <div className="studio-board-draft__comparison">
@@ -121,10 +174,30 @@ function RecoveryDetails({ comparison, busy, actions }: RecoveryDetailsProps) {
         </section>
         <section>
           <h3>本机草稿</h3>
-          <pre>{presentJson(draft.intent.value)}</pre>
+          <pre>{draftText(draft)}</pre>
         </section>
       </div>
+      <details className="studio-board-draft__raw">
+        <summary>查看原始数据</summary>
+        <div className="studio-board-draft__comparison">
+          <section>
+            <h3>共享数据</h3>
+            <pre>{presentJson(current.value)}</pre>
+          </section>
+          <section>
+            <h3>草稿数据</h3>
+            <pre>{presentJson(draft.intent.value)}</pre>
+          </section>
+        </div>
+      </details>
       <div className="studio-board-draft__actions">
+        {actions.copyCurrent && (
+          <Button
+            label="复制共享内容"
+            disabled={busy}
+            onActivate={() => actions.copyCurrent?.(draft)}
+          />
+        )}
         {actions.copy && (
           <Button label="复制草稿" disabled={busy} onActivate={() => actions.copy?.(draft)} />
         )}
@@ -205,13 +278,6 @@ export function BoardDraftRecovery({
           return;
         }
 
-        if (!current.canEdit) {
-          setPicker(undefined);
-          setMessage('当前没有恢复此白板草稿的权限。');
-
-          return;
-        }
-
         const entries = access.list();
         if (!containsDraft(entries, draft)) {
           setPicker({ scope: access.scope, entries });
@@ -239,7 +305,7 @@ export function BoardDraftRecovery({
   const actions: RecoveryCommands = {
     choose: (draft) =>
       inspect(draft, async (access, _current, signal) => {
-        if (await access.confirmReceipt(draft, signal)) {
+        if (_current.canEdit && (await access.confirmReceipt(draft, signal))) {
           refresh(access);
           setMessage('已确认原保存，已清理这份本机草稿。');
         }
@@ -265,8 +331,9 @@ export function BoardDraftRecovery({
           }
         }
       }),
-    copy: copyText
-      ? (draft) => inspect(draft, () => copyText(JSON.stringify(draft.intent)))
+    copy: copyText ? (draft) => inspect(draft, () => copyText(draftText(draft))) : undefined,
+    copyCurrent: copyText
+      ? (draft) => inspect(draft, (_access, current) => copyText(savedDraftText(current)))
       : undefined,
     download: downloadFile
       ? (draft) =>
@@ -294,7 +361,9 @@ export function BoardDraftRecovery({
       {(draftAccess.hasEntries || statusMessage) && (
         <div className="studio-board-draft__entry">
           <Button label="本机草稿" onActivate={handleOpen} />
-          {!visible && statusMessage && <span role="status">{statusMessage}</span>}
+          {!visible && statusMessage && (
+            <span role="status">本机草稿需要核对。请打开查看详情。</span>
+          )}
         </div>
       )}
       <Dialog

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button, Dialog, StatusText, TextArea } from '../../ui/base/index.js';
 import type { TextAreaHandle } from '../../ui/base/index.js';
 
@@ -8,6 +8,8 @@ interface SvgSourceDialogProps {
   readonly disabled?: boolean;
   readonly retryOriginal?: boolean;
   readonly error?: string;
+  readonly fromClipboard?: boolean;
+  readonly onPasteText?: () => void;
   readonly onChange: (source: string) => void;
   readonly onSave: () => void;
   readonly onClose: () => void;
@@ -20,6 +22,8 @@ export function SvgSourceDialog({
   disabled = false,
   retryOriginal,
   error,
+  fromClipboard,
+  onPasteText,
   onChange,
   onSave,
   onClose,
@@ -28,11 +32,17 @@ export function SvgSourceDialog({
   const editor = useRef<TextAreaHandle>(null);
   const inputsLocked = saving || disabled || retryOriginal;
   const ready = !saving && !disabled && Boolean(source.trim());
+  const saveLabel = fromClipboard ? '创建 SVG 图解' : '保存';
+  useEffect(() => {
+    if (error && !inputsLocked) {
+      editor.current?.focus();
+    }
+  }, [error, inputsLocked]);
 
   return (
     <Dialog
       open
-      title="SVG 源码"
+      title={fromClipboard ? '粘贴 SVG 源码' : 'SVG 源码'}
       closeLabel="关闭 SVG 源码编辑器"
       initialFocus={() => editor.current?.focus()}
       restoreFocus={onRestoreFocus}
@@ -66,8 +76,15 @@ export function SvgSourceDialog({
         {error && <StatusText message={error} tone="error" announcement="assertive" />}
         <div className="whiteboard-editor__source-actions">
           <Button label="取消" disabled={saving} onActivate={onClose} />
+          {fromClipboard && (
+            <Button
+              label="粘贴为普通文字"
+              disabled={!ready || Boolean(retryOriginal)}
+              onActivate={onPasteText}
+            />
+          )}
           <Button
-            label={retryOriginal ? '重试原保存' : '保存'}
+            label={retryOriginal ? '重试原保存' : saveLabel}
             variant="primary"
             type="submit"
             disabled={!ready}

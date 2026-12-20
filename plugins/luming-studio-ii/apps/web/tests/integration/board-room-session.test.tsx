@@ -104,11 +104,13 @@ function createRoomRig(
   observation?: 'snapshot',
   visibility?: ReturnType<typeof createVisibility>['observe'],
   onContentChanged?: (change: BoardRoomContentChange) => void,
+  onTitleChanged?: (title: string) => void,
 ) {
   const streams: StreamProbe[] = [];
   const updates: PresenceUpdate[] = [];
   const leaving: bigint[] = [];
   const contents: BoardRoomContentChange[] = [];
+  const titles: string[] = [];
   let lost = 0;
   const { clock, advance, scheduled } = scheduleRoomClock();
   const service: BoardRoomService = {
@@ -148,6 +150,10 @@ function createRoomRig(
       contents.push(change);
       onContentChanged?.(change);
     },
+    onTitleChanged(title) {
+      titles.push(title);
+      onTitleChanged?.(title);
+    },
     onAccessLost() {
       lost += 1;
     },
@@ -169,12 +175,43 @@ function createRoomRig(
     stream,
     streams,
     contents,
+    titles,
     updates,
     leaving,
     lost: () => lost,
     close,
   };
 }
+
+test('receives catalog title changes even when the board content revision stays the same', () => {
+  const room = createRoomRig();
+  room.stream().onEvent({ ...snapshot(5n), boardTitle: '库存调度' });
+  room.stream().onEvent({
+    ...eventHeader(1n),
+    kind: 'contentChanged',
+    change: {
+      revision: 5n,
+      boardTitle: '调度流程 · 已复核',
+      changedObjectIds: [],
+      removedObjectIds: [],
+      refreshScene: false,
+    },
+  });
+  expect(room.titles).toEqual(['库存调度', '调度流程 · 已复核']);
+  expect(room.session.getSnapshot().boardRevision).toBe(5n);
+  expect(room.contents).toHaveLength(1);
+  room.close();
+});
+
+test('recognizes a changed title in snapshot observation without a content revision change', () => {
+  const room = createRoomRig({}, 'snapshot');
+  room.stream().onEvent({ ...snapshot(5n), boardTitle: '库存调度' });
+  room.stream().onEvent({ ...snapshot(5n, 1n), boardTitle: '调度流程 · 已复核' });
+  room.stream().onEvent({ ...snapshot(5n, 0n), boardTitle: '过时标题' });
+  expect(room.titles).toEqual(['库存调度', '调度流程 · 已复核']);
+  expect(room.contents).toHaveLength(1);
+  room.close();
+});
 
 function eventHeader(sequence: bigint, stamp = serverTimeUnixMs) {
   return { boardId, instanceId, sequence, serverTimeUnixMs: stamp };
@@ -217,6 +254,62 @@ const initialScene: WhiteboardScene = {
   objects: [],
 };
 const updatedScene: WhiteboardScene = { ...initialScene, title: '更新后的白板', revision: 1n };
+
+describe.each(['stream', 'snapshot'] as const)('%s room title recovery', (mode) => {
+  test.each([false, true])('restores A after A-B-A (pending scene: %s)', async (pendingScene) => {
+    const renamed = { ...initialScene, title: '本页重命名' };
+    const delayed = deferred<WhiteboardScene>();
+    let reads = 0;
+    const whiteboard = createWhiteboardSession(
+      {
+        getScene: () => (++reads === 1 ? Promise.resolve(initialScene) : delayed.promise),
+        getPayloads: async () => [],
+      },
+      boardId,
+    );
+
+    const closeWhiteboard = whiteboard.open();
+    const room = createRoomRig(
+      {},
+      mode === 'snapshot' ? mode : undefined,
+      undefined,
+      whiteboard.acceptRoomContent,
+      whiteboard.acceptRemoteTitle,
+    );
+
+    try {
+      await room.advance(0);
+      room.stream().onEvent({ ...snapshot(0n), boardTitle: initialScene.title });
+      if (mode === 'stream') {
+        room.stream().onDisconnect();
+      }
+
+      whiteboard.acceptRename(initialScene.title, renamed.title);
+      if (!pendingScene) {
+        delayed.resolve(renamed);
+        await room.advance(0);
+      }
+      expect(whiteboard.getSnapshot()).toMatchObject({ scene: renamed });
+
+      if (mode === 'stream') {
+        await room.advance(500);
+      }
+      const stream = room.stream(mode === 'stream' ? 1 : 0);
+      stream.onEvent({ ...snapshot(0n, 2n), boardTitle: initialScene.title });
+      if (mode === 'snapshot') {
+        stream.onEvent({ ...snapshot(0n, 3n), boardTitle: initialScene.title });
+      }
+      expect(whiteboard.getSnapshot()).toMatchObject({ scene: initialScene });
+      delayed.resolve(renamed);
+      await room.advance(0);
+      expect(whiteboard.getSnapshot()).toMatchObject({ scene: initialScene });
+      expect(reads).toBe(2);
+    } finally {
+      room.close();
+      closeWhiteboard();
+    }
+  });
+});
 
 async function openRoomWhiteboard(
   mode: 'stream' | 'snapshot',

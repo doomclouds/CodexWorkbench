@@ -21,7 +21,13 @@ export interface ArchiveImportService {
     command: ArchiveImportCommand,
     signal?: AbortSignal,
   ) => Promise<ArchiveImportReceipt>;
+  readonly getReceipt: (
+    commandId: string,
+    signal?: AbortSignal,
+  ) => Promise<ArchiveImportReceipt | undefined>;
 }
+
+export class ArchiveImportRejectedError extends Error {}
 
 type ArchivePost = (
   path: string,
@@ -99,7 +105,7 @@ async function recoverReceipt(
     receipt = await lookupReceipt(post, commandId, signal);
   } catch (lookupFailure) {
     signal?.throwIfAborted();
-    throw new AggregateError([failure, lookupFailure], '无法确认导入结果，请先检查工作台。', {
+    throw new AggregateError([failure, lookupFailure], '暂无法查询导入回执。', {
       cause: lookupFailure,
     });
   }
@@ -107,7 +113,7 @@ async function recoverReceipt(
   signal?.throwIfAborted();
 
   if (!receipt) {
-    throw new Error('暂未确认导入结果，请先检查工作台。', { cause: failure });
+    throw new Error('暂未找到本次导入的回执。', { cause: failure });
   }
 
   return receipt;
@@ -144,11 +150,21 @@ export function createArchiveImportService(
       signal?.throwIfAborted();
       const receipt = await submitArchive(upload, post, command, signal);
       signal?.throwIfAborted();
-      if (receipt.kind === 'rejected') {
-        throw new Error(receipt.message);
-      }
-
-      return receipt.board;
+      return acceptedBoard(receipt);
+    },
+    async getReceipt(commandId, signal) {
+      signal?.throwIfAborted();
+      const receipt = await lookupReceipt(post, commandId, signal);
+      signal?.throwIfAborted();
+      return receipt && acceptedBoard(receipt);
     },
   };
+}
+
+function acceptedBoard(receipt: Receipt): ArchiveImportReceipt {
+  if (receipt.kind === 'rejected') {
+    throw new ArchiveImportRejectedError(receipt.message);
+  }
+
+  return receipt.board;
 }

@@ -248,13 +248,14 @@ export function readTrashedFolderWorkbooks(
   workbookIds: readonly string[],
   atMillis: number,
 ) {
-  const query = db.prepare(`SELECT workbook_id, folder_id, entry_version FROM workbooks
+  const query = db.prepare(`SELECT workbook_id, folder_id, entry_version, title FROM workbooks
     WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
       AND workbook_id IN (SELECT value FROM json_each(?)) ORDER BY workbook_id`);
   query.setReadBigInts(true);
   return query.all(actorId, atMillis, JSON.stringify(workbookIds)).map((row) => ({
     id: storedText(row.workbook_id),
     folderId: storedText(row.folder_id),
+    title: storedText(row.title),
     entryVersion: storedVersion(row.entry_version),
   }));
 }

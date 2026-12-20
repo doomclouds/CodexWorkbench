@@ -13,6 +13,7 @@ import {
   type CanvasPoint,
   type CanvasProps,
   type CanvasScene,
+  type CanvasShape,
   type CanvasViewport,
 } from '../../src/ui/domain/canvas/index.js';
 import { stickerExtension } from '../../src/ui/domain/objects/sticker/index.js';
@@ -141,6 +142,7 @@ describe('Canvas object extensions', () => {
   afterEach(() => {
     fixture.dispose();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function renderCanvas(props: Partial<CanvasProps> = {}) {
@@ -167,6 +169,158 @@ describe('Canvas object extensions', () => {
     return { root, onSelectionChange, onEditIntent };
   }
 
+  it('outlines all default paper shapes without styling custom or hollow shapes', () => {
+    const shapes: CanvasShape[] = [
+      'rounded',
+      'rect',
+      'ellipse',
+      'diamond',
+      'pill',
+      'hexagon',
+      'parallelogram',
+      'database',
+      'queue',
+      'document',
+      'cloud',
+      'person',
+    ];
+    const defaultShape = {
+      ...underlay,
+      kind: 'shape',
+      label: '',
+      fill: '#EFEFEF',
+      stroke: '#00000000',
+    } as const;
+    const objects: CanvasObject[] = [
+      ...shapes.map((shape) => ({ ...defaultShape, id: shape, shape })),
+      { ...defaultShape, id: 'draft-style', stroke: 'transparent', fill: '#efefef' },
+      { ...defaultShape, id: 'colored', fill: '#FCE9C2' },
+      { ...defaultShape, id: 'bordered', stroke: '#2F7CC4' },
+      { ...defaultShape, id: 'hollow', hollow: true },
+      { ...defaultShape, id: 'dashed', dashed: true },
+      { ...defaultShape, id: 'zero-width', strokeWidth: 0 },
+      { ...defaultShape, id: 'missing-stroke', stroke: undefined },
+    ];
+    const { root } = renderCanvas({
+      scene: { ...scene, objects },
+      objectExtensions: [shapeExtension],
+      initialViewport: { x: 0, y: 0, zoom: 0.1 },
+    });
+    const outlines = [
+      ...root.querySelectorAll<SVGSVGElement>('[data-canvas-default-shape-outline]'),
+    ];
+    expect(
+      outlines.map((outline) =>
+        outline.closest('[data-canvas-object]')?.getAttribute('data-canvas-object'),
+      ),
+    ).toEqual([...shapes, 'draft-style']);
+    expect(
+      root
+        .querySelector<HTMLElement>('.studio-canvas__world')
+        ?.style.getPropertyValue('--studio-ui-canvas-default-shape-outline-width'),
+    ).toBe('10px');
+    expect(
+      root.querySelector<SVGSVGElement>('[data-canvas-object="bordered"] svg')?.style.stroke,
+    ).toBe('color-mix(in srgb, rgb(47, 124, 196) 100%, transparent)');
+    expect(root.querySelector<SVGSVGElement>('[data-canvas-object="hollow"] svg')?.style.fill).toBe(
+      'none',
+    );
+    expect(
+      root.querySelector<SVGSVGElement>('[data-canvas-object="zero-width"] svg')?.style.strokeWidth,
+    ).toBe('0');
+    expect(
+      root.querySelector<SVGSVGElement>('[data-canvas-object="missing-stroke"] svg')?.style.stroke,
+    ).toBe('');
+  });
+
+  it('keeps a screen-pixel default outline on rasterized shapes below 25% zoom', () => {
+    const strokes: Array<{ color: string; width: number }> = [];
+    const context = {
+      strokeStyle: '',
+      lineWidth: 0,
+      save: vi.fn(),
+      restore: vi.fn(),
+      setLineDash: vi.fn(),
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      resetTransform: vi.fn(),
+      fill: vi.fn(),
+      stroke() {
+        strokes.push({ color: this.strokeStyle, width: this.lineWidth });
+      },
+    };
+    class RasterPath {
+      rect() {}
+      roundRect() {}
+      ellipse() {}
+      moveTo() {}
+      lineTo() {}
+      closePath() {}
+    }
+    vi.stubGlobal('Path2D', RasterPath);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    const getStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      if (element instanceof HTMLCanvasElement) {
+        return {
+          borderTopColor: '#ECECEC',
+          color: '#2D3142',
+          borderLeftColor: '#95958F',
+        } as CSSStyleDeclaration;
+      }
+
+      return getStyle(element, pseudo);
+    });
+
+    const shapes: CanvasShape[] = ['rect', 'rounded', 'ellipse', 'diamond'];
+    const defaultShape = {
+      ...underlay,
+      kind: 'shape',
+      label: '',
+      fill: '#EFEFEF',
+      stroke: 'transparent',
+    } as const;
+    const objects: CanvasObject[] = [
+      ...Array.from({ length: 64 }, (_, index) => ({
+        ...defaultShape,
+        id: `shape-${index}`,
+        shape: shapes[index % shapes.length],
+        geometry: {
+          x: (index % 8) * 100,
+          y: Math.floor(index / 8) * 100,
+          width: 80,
+          height: 60,
+          rotation: 0,
+        },
+      })),
+      { ...defaultShape, id: 'colored', fill: '#FCE9C2' },
+      { ...defaultShape, id: 'bordered', stroke: '#2F7CC4', strokeWidth: 3 },
+      { ...defaultShape, id: 'hollow', hollow: true },
+      { ...defaultShape, id: 'zero-width', strokeWidth: 0 },
+    ];
+    const { root } = renderCanvas({
+      scene: { ...scene, objects },
+      objectExtensions: [shapeExtension],
+      initialViewport: { x: 0, y: 0, zoom: 0.1 },
+    });
+    expect(root.querySelectorAll('.studio-ui-canvas-raster-hit')).toHaveLength(objects.length);
+    expect(root.querySelectorAll('.studio-ui-canvas-raster-geometry')).toHaveLength(1);
+    expect(strokes.filter(({ color }) => color === '#95958F')).toHaveLength(64);
+    expect(
+      strokes.filter(({ color }) => color === '#95958F').every(({ width }) => width === 10),
+    ).toBe(true);
+    expect(strokes.filter(({ color }) => color === '#2F7CC4')).toEqual([
+      { color: '#2F7CC4', width: 3 },
+    ]);
+    expect(strokes).toHaveLength(65);
+  });
+
   it('mounts a concealed passive body for selection and always keeps its geometric frame', () => {
     const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
     const base = createBadgeExtension(observe);
@@ -187,7 +341,7 @@ describe('Canvas object extensions', () => {
     expect(observe).toHaveBeenCalled();
   });
 
-  it('keeps concealed labels out of a multi-selection without losing the objects or their editor', () => {
+  it('keeps readable overview labels in a multi-selection without losing their editor', () => {
     const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
     const props = {
       initialViewport: { x: 0, y: 0, zoom: 0.2 },
@@ -199,7 +353,7 @@ describe('Canvas object extensions', () => {
     const { root } = renderCanvas(props);
     const shape = root.querySelector('[data-canvas-object="underlay"]');
     expect(shape?.querySelector('svg')).not.toBeNull();
-    expect(shape?.querySelector('.studio-ui-canvas-object-label')).toBeNull();
+    expect(shape?.querySelector('.studio-ui-canvas-object-label')?.textContent).toBe('图形文字');
     expect(root.querySelector('.studio-ui-canvas-selection-outline')).not.toBeNull();
     expect(observe.mock.lastCall?.[0].selected).toBe(true);
 

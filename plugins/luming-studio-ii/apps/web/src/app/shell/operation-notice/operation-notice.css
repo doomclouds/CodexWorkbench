@@ -18,3 +18,15 @@
     animation: studio-ui-notice-in var(--studio-ui-motion-notice);
   }
 }
+
+@media (max-height: 600px), (max-width: 690px) {
+  .studio-shell-operation-notice[data-placement='toast'] {
+    position: relative;
+    flex: 0 0 auto;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    transform: none;
+    animation: none;
+  }
+}

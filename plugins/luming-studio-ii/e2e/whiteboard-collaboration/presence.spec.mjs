@@ -299,6 +299,101 @@ test("[COLLAB-PRESENCE-02] 编辑者拖动预览实时到达，松手后才写�
   }
 });
 
+test("[COLLAB-PRESENCE-09] 同伴移动未松手时，第三人只能选中预览位置并随取消复位", async ({
+  page,
+  browser,
+  studio,
+}, testInfo) => {
+  const room = await openPresenceBoard({ page, browser, studio }, "拖动预览的选择与取消");
+  try {
+    const mover = await room.addEditor(editorName, smallerViewport);
+    const observer = await room.addEditor(secondEditorName, { width: 1100, height: 740 });
+    const before = await studio.readBoard(room.board);
+    const observerView = await readCanvas(observer, studio);
+    const moverView = await readCanvas(mover, studio);
+    const old = sampleBox(observerView);
+    const origin = sampleBox(moverView);
+    const scale = observerView.zoom / moverView.zoom;
+    const positionError = async () => {
+      const view = await readCanvas(observer, studio);
+      const current = sampleBox(view);
+      if (!view.selection) {
+        return Infinity;
+      }
+
+      return Math.hypot(view.selection.x - current.x, view.selection.y - current.y);
+    };
+    const x = origin.x + origin.width / 2;
+    const y = origin.y + origin.height / 2;
+    await observer.mouse.click(old.x + old.width / 2, old.y + old.height / 2);
+    await expect.poll(async () => (await readCanvas(observer, studio)).selection).toBeTruthy();
+    await mover.mouse.move(x, y);
+    await mover.mouse.down();
+    try {
+      await mover.mouse.move(x + 240, y + 90, { steps: 12 });
+      await expect
+        .poll(async () => sampleBox(await readCanvas(observer, studio)).x)
+        .toBeCloseTo(old.x + 240 * scale, 0);
+      const current = sampleBox(await readCanvas(observer, studio));
+      await expect.poll(positionError).toBeLessThan(1);
+      await observer.mouse.click(old.x + old.width / 2, old.y + old.height / 2);
+      await expect.poll(async () => (await readCanvas(observer, studio)).selection).toBeNull();
+      await observer.mouse.click(current.x + current.width / 2, current.y + current.height / 2);
+      await expect.poll(positionError).toBeLessThan(1);
+      await screenshot(observer, testInfo, "peer-selection-tracks-preview");
+      expect(await studio.readBoard(room.board)).toEqual(before);
+      await mover.keyboard.press("Escape");
+    } finally {
+      await mover.mouse.up();
+    }
+    await expect
+      .poll(async () => (await readCanvas(observer, studio)).selection?.x)
+      .toBeCloseTo(old.x, 0);
+    await expect.poll(positionError).toBeLessThan(1);
+    expect(await studio.readBoard(room.board)).toEqual(before);
+    await screenshot(observer, testInfo, "peer-selection-restored");
+  } finally {
+    await room.close();
+  }
+});
+
+test("[COLLAB-PRESENCE-10] 跟随平移和滚轮后无需再动鼠标即可看到正确指向", async ({
+  page,
+  browser,
+  studio,
+}, testInfo) => {
+  const room = await openPresenceBoard({ page, browser, studio }, "演示者平移后指针仍指向原步骤");
+  try {
+    const guest = await room.addEditor(editorName, smallerViewport);
+    await startFollowing(page, studio, editorName);
+    await button(guest, "平移").click();
+    const target = { x: sample.x + sample.width / 2, y: sample.y + sample.height / 2 };
+    const point = projectPoint(await readCanvas(guest, studio), target);
+    await guest.mouse.move(point.x, point.y);
+    await expectCursor(page, studio, editorName, target);
+    await guest.mouse.down();
+    await guest.mouse.move(point.x - 150, point.y);
+    await guest.mouse.up();
+    const moved = await readCanvas(guest, studio);
+    await expectFollowView(page, studio, moved);
+    await expectCursor(page, studio, editorName, target);
+    await screenshot(page, testInfo, "pan-finished-cursor");
+    await guest.mouse.wheel(180, 0);
+    await expect
+      .poll(async () => Math.abs((await readCanvas(guest, studio)).pan.x - moved.pan.x))
+      .toBeGreaterThan(100);
+    const scrolled = await readCanvas(guest, studio);
+    await expectFollowView(page, studio, scrolled);
+    await expectCursor(page, studio, editorName, {
+      x: (point.x - 150 - scrolled.bounds.x - scrolled.pan.x) / scrolled.zoom,
+      y: (point.y - scrolled.bounds.y - scrolled.pan.y) / scrolled.zoom,
+    });
+    await screenshot(page, testInfo, "wheel-finished-cursor");
+  } finally {
+    await room.close();
+  }
+});
+
 test("[COLLAB-PRESENCE-03] 不同尺寸视口跟随平移缩放并可停止", async ({
   page,
   browser,

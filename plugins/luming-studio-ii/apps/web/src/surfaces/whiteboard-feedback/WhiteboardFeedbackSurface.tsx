@@ -1,7 +1,7 @@
 import { ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FeedbackPoint } from '../../data/feedback/index.js';
-import { StatusText, WorkNoteComposer, WorkNoteHint } from '../../ui/base/index.js';
+import { Button, StatusText, WorkNoteComposer, WorkNoteHint } from '../../ui/base/index.js';
 import type { FeedbackViewport, WhiteboardFeedbackSurfaceProps } from './contracts.js';
 import { FeedbackAttachmentNotice } from './FeedbackAttachmentNotice.js';
 import { FeedbackList } from './FeedbackList.js';
@@ -44,6 +44,18 @@ function useFeedbackSuggestions(
       onCardsVisibleChange: setHasCards,
     }),
   };
+}
+
+function draftAttachment(surface: ReturnType<typeof useFeedbackSurface>) {
+  const { canWrite, createDraft, attachment } = surface;
+  if (canWrite && createDraft) {
+    return {
+      checked: createDraft.attach === true,
+      label: attachment.actionLabel,
+      disabled: Boolean(attachment.pending),
+      onChange: (attach: boolean) => surface.setCreateDraft({ ...createDraft, attach }),
+    };
+  }
 }
 
 export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
@@ -95,6 +107,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             <FeedbackAttachmentNotice attachment={attachment} />
             <FeedbackList
               queries={queries}
+              canWrite={surface.canWrite}
               expandedId={surface.expandedId}
               expanded={details}
               onThread={surface.handleOpenThread}
@@ -134,6 +147,8 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             restoreFocus={surface.restoreCanvasFocus}
           >
             <WorkNoteComposer
+              key={createDraft.locationId}
+              formless
               maximumLength={16000}
               submitIcon={<ArrowUp size={20} />}
               target={{
@@ -150,11 +165,18 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
                       announcement="polite"
                     />
                   )}
+                  {!canEdit && (
+                    <StatusText message="当前仅可查看备注。权限恢复后可继续填写。" tone="warning" />
+                  )}
                   <FeedbackSaveNotice command={command} />
+                  {surface.canConfirmMovedDraft && (
+                    <Button label="确认新位置" onActivate={surface.confirmMovedDraft} />
+                  )}
                 </>
               }
               label="批注内容"
               submitLabel="保存备注"
+              submitDisabled={surface.draftRequiresReselect}
               value={createDraft.text}
               onChange={(text) => surface.setCreateDraft({ ...createDraft, text })}
               onSubmit={() =>
@@ -163,14 +185,10 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
                   createDraft.attach,
                 )
               }
-              attachment={{
-                checked: createDraft.attach === true,
-                label: attachment.actionLabel,
-                disabled: Boolean(attachment.pending),
-                onChange: (attach) => surface.setCreateDraft({ ...createDraft, attach }),
-              }}
+              attachment={draftAttachment(surface)}
               onCancel={surface.handleCancelDraft}
               disabled={surface.blocked || !surface.canWrite}
+              cancelDisabled={surface.blocked}
               focusOnMount
             />
           </FeedbackPopup>

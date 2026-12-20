@@ -203,7 +203,7 @@ function AgentRow({
         {workspaces.map((workspace) => (
           <div className="room-agent-workspace" key={workspaceKey(workspace)}>
             <span>
-              {workspaceStatus(workspace)} · {workspaceName(workspace)}
+              工作区 · {workspaceStatus(workspace)} · {workspaceName(workspace)}
             </span>
             {onRelease && !preview && workspaceIsActive(workspace) && (
               <WorkspaceRelease workspace={workspace} onRelease={onRelease} />

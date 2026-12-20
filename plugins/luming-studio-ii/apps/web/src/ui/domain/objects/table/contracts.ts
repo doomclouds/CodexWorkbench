@@ -66,7 +66,12 @@ export interface TableObjectProps {
   readonly bodyPaint?: TableObjectPaint;
   readonly headerPaint?: TableObjectPaint;
   readonly onSave: (draft: TableObjectDraft) => Promise<TableObjectValue | false>;
-  readonly onDraftChange?: (draft: TableObjectDraft | null) => void;
+  readonly onSaveIssue?: (issue: {
+    readonly message: string;
+    readonly retry?: () => void;
+    readonly discard: () => void;
+  }) => () => void;
+  readonly onDraftChange?: (draft: TableObjectDraft | null, keep?: boolean) => void;
   readonly onActivityChange?: (activity: TableObjectActivity) => void;
   readonly onRequestLink?: (url: string) => void;
   readonly onFormatStateChange?: (state: InlineTextFormatState) => void;

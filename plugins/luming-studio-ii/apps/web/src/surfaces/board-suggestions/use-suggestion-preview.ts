@@ -4,16 +4,33 @@ import type {
   SuggestionPreviewFrame,
   SuggestionService,
 } from '../../data/suggestions/index.js';
-import { rejectionMessage, requestFailure, reviewConflict } from './review-messages.js';
+import {
+  rejectionMessage,
+  requestFailure,
+  reviewConflict,
+  withdrawalConflict,
+} from './review-messages.js';
 
 interface PreviewOptions {
   readonly boardId: string;
   readonly service: SuggestionService;
   readonly active: boolean;
   readonly refresh: () => void;
+  readonly onConflict: (
+    proposalId: string,
+    version: bigint,
+    optionId: string,
+    revision: bigint | undefined,
+  ) => void;
 }
 
-export function useSuggestionPreview({ boardId, service, active, refresh }: PreviewOptions) {
+export function useSuggestionPreview({
+  boardId,
+  service,
+  active,
+  refresh,
+  onConflict,
+}: PreviewOptions) {
   const request = useRef<AbortController>(undefined);
   const [frame, setFrame] = useState<SuggestionPreviewFrame>();
   const [loading, setLoading] = useState(false);
@@ -67,7 +84,10 @@ export function useSuggestionPreview({ boardId, service, active, refresh }: Prev
       if (result.kind === 'preview') {
         setFrame(result.frame);
       } else if (result.kind === 'conflict') {
-        setFailure(reviewConflict);
+        setFailure(
+          proposal.activeOptionIds.includes(optionId) ? withdrawalConflict : reviewConflict,
+        );
+        onConflict(proposal.proposalId, proposal.proposalVersion, optionId, result.revision);
         refresh();
       } else {
         setFailure(rejectionMessage(result.reason));

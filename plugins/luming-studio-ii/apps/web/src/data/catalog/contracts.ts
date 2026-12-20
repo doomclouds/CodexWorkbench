@@ -314,6 +314,11 @@ export interface FolderPurgeReceipt {
 
 export interface FolderPurgePreview extends FolderPurgeReceipt {
   readonly version: string;
+  readonly works: readonly {
+    readonly title: string;
+    readonly kind: CatalogWork['kind'];
+    readonly folderPath: readonly string[];
+  }[];
 }
 
 export interface CatalogFolderLifecycle {

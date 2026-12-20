@@ -287,7 +287,6 @@ function acceptPending(
           choice: request,
           decodeEdit,
           digest,
-          applying: true,
           authorizeChanges: authorize,
         },
         proposal,
@@ -509,7 +508,7 @@ export function createBoardSuggestionApplication(
         return {
           boardRevision: board.revision,
           decision: prepareSuggestionDecision(
-            { reader, board, choice, decodeEdit, digest, applying: false },
+            { reader, board, choice, decodeEdit, digest },
             proposal,
             now(),
           ).decision,

@@ -1,18 +1,11 @@
 import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
-import {
-  createContext,
-  memo,
-  useContext,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { memo, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Button, StatusText } from '../../../base/index.js';
 import type {
   CanvasObjectExtension,
   CanvasObjectPayload,
+  CanvasSaveConfirmation,
   CanvasObjectViewProps,
 } from '../../canvas/index.js';
 import { TextObject } from './TextObject.js';
@@ -40,18 +33,8 @@ interface SaveFailure {
   readonly attempt: TextCommit;
   readonly finish?: FinishMode;
   readonly conflict?: true;
+  readonly commandId?: string;
 }
-
-export interface TextSaveIssue {
-  readonly objectId: string;
-  readonly message: string;
-  readonly retry?: () => void;
-  readonly discard?: () => void;
-}
-
-export const TextSaveNoticePublisher = createContext<
-  ((notice: TextSaveIssue) => () => void) | undefined
->(undefined);
 
 type FinishMode = 'close' | 'adjacent';
 type SaveMode = 'autosave' | FinishMode;
@@ -156,6 +139,7 @@ function TextNotice({
 
 interface TextPaintStyle extends CSSProperties {
   '--studio-ui-text-link'?: string;
+  '--studio-ui-shape-lines'?: number;
 }
 
 function linearChannel(hex: string) {
@@ -257,40 +241,46 @@ function confirmedText(
   return { kind: 'saved' as const, source };
 }
 
-function canvasLabelState(
-  {
-    object,
-    geometry,
-    zoom,
-    payload,
-    expanded,
-    focusedReading,
-  }: Pick<
-    CanvasObjectViewProps,
-    'object' | 'geometry' | 'zoom' | 'payload' | 'expanded' | 'focusedReading'
-  >,
-  state?: { editing: boolean; saving?: SaveMode; failure?: SaveFailure; fontSize?: number },
+const overviewFont = 10;
+const minimumLabelWidth = 24;
+const minimumLabelHeight = 12;
+
+function fitsCaption({ geometry, zoom }: Pick<CanvasObjectViewProps, 'geometry' | 'zoom'>) {
+  return geometry.width * zoom >= minimumLabelWidth && geometry.height * zoom >= minimumLabelHeight;
+}
+
+function captionLayout(
+  props: CanvasObjectViewProps,
+  text: string,
+  fontSize: number | undefined,
+  active: boolean,
 ) {
-  if (state?.editing || state?.saving !== undefined || state?.failure !== undefined) {
-    return 'active';
+  const { object, zoom, geometry } = props;
+  const style = textPaintStyle(object);
+  const normal = { style, fontSize, title: undefined };
+  if (active) {
+    return { ...normal, state: 'active' };
   }
-  if (object.kind !== 'shape' || expanded || focusedReading) {
+  if (object.kind !== 'shape' || props.expanded || props.focusedReading) {
+    return { ...normal, state: undefined };
+  }
+  if (!fitsCaption(props)) {
     return;
   }
-
-  const boxFits = geometry.width * zoom >= 32 && geometry.height * zoom >= 12;
-  if (!boxFits) {
-    return 'concealed';
+  if (zoom >= 1 || (fontSize ?? 16) * zoom >= overviewFont) {
+    return { ...normal, state: undefined };
   }
 
-  let fontSize = state?.fontSize;
-  if (!state && hasTextVersion(payload)) {
-    const value = payload.value;
-    fontSize = hasTextFields(value) ? textSize(value.fontSize) : undefined;
-  }
-  if ((fontSize ?? 16) * zoom < 8) {
-    return 'concealed';
-  }
+  const width = geometry.width * zoom;
+  const height = geometry.height * zoom;
+  const size = Math.min(overviewFont, Math.max(8, width / 3.4));
+  const lines = Math.max(1, Math.floor((height - 3) / (size * 1.2)));
+  return {
+    state: 'overview',
+    style: { ...style, '--studio-ui-shape-lines': lines },
+    fontSize: size / zoom,
+    title: text,
+  };
 }
 
 function editorControls(
@@ -328,13 +318,17 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
   const [closedRequest, setClosedRequest] = useState<number>();
   const [closedFormatRequest, setClosedFormatRequest] = useState<number>();
   const [failure, setFailure] = useState<SaveFailure>();
+  const latestFailure = useRef(failure);
+  useLayoutEffect(() => {
+    latestFailure.current = failure;
+  }, [failure]);
   const [missingTitle, setMissingTitle] = useState(false);
   const [saving, setSaving] = useState<SaveMode>();
   const latestDraft = useRef<TextDraft | undefined>(undefined);
   const writeInFlight = useRef<SaveMode | undefined>(undefined);
   const pendingFinish = useRef<FinishMode | undefined>(undefined);
   const canWrite = useRef(false);
-  const publishNotice = useContext(TextSaveNoticePublisher);
+  const { onSaveIssue: publishNotice, onDraftChange: stage } = props;
   const source = resolveSource(readTextSource(payload, object.label), receiptSource);
   const body = source?.body ?? { text: object.label };
   const savedText = displayText(object.kind, body.text, object.label);
@@ -356,7 +350,7 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
   }, [canMutate]);
 
   function displayedText() {
-    const showDraft = editing || object.kind !== 'section';
+    const showDraft = canMutate && (editing || object.kind !== 'section');
     return showDraft ? (draft?.text ?? savedText) : savedText;
   }
 
@@ -392,13 +386,27 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
     );
   }
 
-  function applyDraft(value: TextDraft | undefined) {
+  function applyDraft(value: TextDraft | undefined, keep?: boolean) {
     latestDraft.current = value;
     setDraft(value);
+    if (id && (canMutate || !value)) {
+      stage?.(
+        value && {
+          name: commitName,
+          expectedVersion: value.base.version,
+          value: { text: value.text, baseText: value.base.body.text },
+        },
+        keep,
+      );
+    }
   }
 
   function handleCloseEditor() {
-    applyDraft(undefined);
+    const body = bodyRef.current;
+    if (body?.contains(body.ownerDocument.activeElement)) {
+      body.closest<HTMLElement>('[data-canvas-root]')?.focus({ preventScroll: true });
+    }
+    applyDraft(undefined, Boolean(failure));
     setLocalEdit(false);
     setClosedRequest(editRequest);
     setClosedFormatRequest(formatSequence);
@@ -475,8 +483,13 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
     }
   }
 
-  function reportSaveFailure(message: string, attempt: TextCommit, conflict?: true) {
-    setFailure({ message, attempt, finish: pendingFinish.current, conflict });
+  function reportSaveFailure(
+    message: string,
+    attempt: TextCommit,
+    conflict?: true,
+    commandId?: string,
+  ) {
+    setFailure({ message, attempt, finish: pendingFinish.current, conflict, commandId });
   }
 
   async function save(mode: SaveMode, { confirmed = source, retry }: SaveOptions = {}) {
@@ -508,7 +521,13 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
           setReceiptSource(result.current);
         }
 
-        reportSaveFailure(result.message, next, result.conflict);
+        reportSaveFailure(
+          result.message,
+          next,
+          result.conflict,
+          receipt.ok ? undefined : receipt.commandId,
+        );
+
         return;
       }
       if (result.kind === 'removed') {
@@ -560,12 +579,41 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
     }
   }
 
+  function acknowledgeFailure(current: SaveFailure, confirmation: CanvasSaveConfirmation) {
+    if (
+      latestFailure.current !== current ||
+      current.commandId !== confirmation.commandId ||
+      current.attempt.base.version !== confirmation.expectedVersion
+    ) {
+      return;
+    }
+
+    const { attempt } = current;
+    const confirmed = readTextSource(confirmation.payload, attempt.text);
+    const latest = latestDraft.current?.text;
+    const newer = latest !== undefined && latest !== attempt.text;
+    if (confirmed) {
+      setFailure(undefined);
+      synchronizeDraft(confirmed, attempt.text, attempt.mode);
+    } else if (newer) {
+      setFailure({
+        ...current,
+        message: '原保存已确认。新的本机修改需核对最新正文。',
+        conflict: true,
+      });
+    } else {
+      handleCloseEditor();
+    }
+  }
+
   const publishSaveFailure = useEffectEvent((objectId: string, current: SaveFailure) =>
     publishNotice?.({
       objectId,
-      message: current.message,
+      kind: 'text',
+      message: current.message + ' 你的修改仍在本机。',
       retry: canMutate && !current.conflict ? handleRetry : undefined,
-      discard: canMutate ? handleCloseEditor : undefined,
+      discard: handleCloseEditor,
+      acknowledge: (confirmation) => acknowledgeFailure(current, confirmation),
     }),
   );
   useLayoutEffect(() => {
@@ -582,14 +630,15 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
   }
 
   const finishing = saving !== undefined && saving !== 'autosave';
-  const captionState = canvasLabelState(props, {
-    editing,
-    saving,
-    failure,
-    fontSize: body.fontSize,
-  });
+  const text = displayedText();
+  const caption = captionLayout(
+    props,
+    text,
+    body.fontSize,
+    editing || saving !== undefined || failure !== undefined,
+  );
 
-  if (captionState === 'concealed') {
+  if (!caption) {
     return null;
   }
 
@@ -597,13 +646,18 @@ function CanvasTextBody(props: CanvasObjectViewProps) {
     <div
       ref={bodyRef}
       className="studio-ui-canvas-text-body"
-      data-canvas-label-state={captionState}
-      style={textPaintStyle(object)}
+      data-canvas-label-state={caption.state}
+      data-canvas-label-empty={
+        object.kind === 'connector' && !text.trim() && caption.state !== 'active' ? '' : undefined
+      }
+      style={caption.style}
+      title={caption.title}
     >
       <div inert={finishing}>
         <TextObject
           {...body}
-          text={displayedText()}
+          fontSize={caption.fontSize}
+          text={text}
           label={label}
           editing={editing}
           readOnly={!writable}
@@ -665,7 +719,7 @@ export const noteExtension: CanvasObjectExtension = {
 
 export const shapeExtension: CanvasObjectExtension = {
   kind: 'shape',
-  isPassiveContentVisible: (view) => canvasLabelState(view) !== 'concealed',
+  isPassiveContentVisible: fitsCaption,
   capabilities: { ...richLabelCapabilities, rendersMultiSelection: false },
   placement: {
     kind: 'shape',

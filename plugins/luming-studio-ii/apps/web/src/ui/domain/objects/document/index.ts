@@ -1,9 +1,9 @@
 export { DocumentObject } from './DocumentObject.js';
-export { DocumentCanvasReadingPaper } from './document-presentation.js';
+export { DocumentCanvasPeerNotice, DocumentCanvasReadingPaper } from './document-presentation.js';
 export {
   DocumentCanvasAssets,
-  DocumentCanvasDraftPublisher,
   documentExtension,
+  describeDocumentContents,
 } from './canvas-extension.js';
 export type { DocumentCanvasAssetAccess } from './canvas-extension.js';
 export type {

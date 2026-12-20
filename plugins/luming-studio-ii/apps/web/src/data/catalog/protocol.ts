@@ -408,7 +408,29 @@ function createFolderLifecycle(request: CatalogRequest): CatalogFolderLifecycle 
         throw new Error('缺少该文件夹的永久删除范围。');
       }
 
-      return { batchId: preview.batchId, counts: preview.counts, version: preview.version };
+      const { batchId, counts, version } = preview;
+      const kinds = {
+        [CatalogWorkKind.WHITEBOARD]: 'board',
+        [CatalogWorkKind.HTML_PAGE]: 'htmlPage',
+        [CatalogWorkKind.WORKBOOK]: 'workbook',
+        [CatalogWorkKind.DOCUMENT]: 'document',
+      } as const;
+      const works = preview.works.map(({ title, kind, folderPath }) => {
+        if (kind === CatalogWorkKind.UNSPECIFIED || !(kind in kinds)) {
+          throw new Error('无法确认删除范围中的作品类型。');
+        }
+
+        return { title, kind: kinds[kind], folderPath };
+      });
+
+      if (
+        works.length !==
+        counts.boards + counts.htmlPages + counts.workbooks + (counts.documents ?? 0)
+      ) {
+        throw new Error('缺少该文件夹的完整作品清单，请重试。');
+      }
+
+      return { batchId, counts, version, works };
     },
     async purge(input, signal) {
       const { receipt } = await request(purgeFolder, input, signal);

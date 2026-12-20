@@ -86,6 +86,7 @@ function payloadWire(payload: RoomEventPayload): WirePayload {
         actorId,
         canEdit,
         boardRevision,
+        boardTitle,
         participants,
         timer,
         agentWorkspaces,
@@ -102,6 +103,7 @@ function payloadWire(payload: RoomEventPayload): WirePayload {
           actorId,
           canEdit,
           boardRevision,
+          boardTitle,
           participants: participants.map(participantWire),
           timer: timerWire(timer),
           agentWorkspaces: agentWorkspaces.map(agentWorkspaceWire),
@@ -144,6 +146,7 @@ function payloadWire(payload: RoomEventPayload): WirePayload {
         case: 'contentChanged',
         value: {
           boardRevision,
+          boardTitle: payload.change.boardTitle,
           changedObjectIds: [...(changedObjectIds ?? [])],
           removedObjectIds: [...(removedObjectIds ?? [])],
           changedObjects: changedObjects?.map((object) => fromBinary(ObjectMetadataSchema, object)),

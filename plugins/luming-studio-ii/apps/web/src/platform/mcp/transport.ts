@@ -69,7 +69,7 @@ function fileSource(file: File): SourceBytes {
 
 function protobuf({ bytes, mimeType }: BinaryResult) {
   if (mimeType !== protobufContentType) {
-    throw new Error('白板服务返回了无法读取的响应格式。');
+    throw new Error('作品服务返回了无法读取的响应格式。');
   }
 
   return bytes;

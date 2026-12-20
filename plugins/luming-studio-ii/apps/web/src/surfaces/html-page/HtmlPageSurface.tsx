@@ -10,7 +10,15 @@ import {
   Share,
   Smartphone,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
 import {
@@ -46,7 +54,10 @@ export interface HtmlPageSurfaceProps {
 
 type ReadyState = Extract<ReturnType<typeof useHtmlPage>['state'], { kind: 'ready' }>;
 type ReadyProps = HtmlPageSurfaceProps &
-  Pick<ReturnType<typeof useHtmlPage>, 'select' | 'updateEntry' | 'failed' | 'refresh'> & {
+  Pick<
+    ReturnType<typeof useHtmlPage>,
+    'select' | 'updateEntry' | 'failed' | 'refresh' | 'observeLatest'
+  > & {
     state: ReadyState;
     service: HtmlPageService;
   };
@@ -79,6 +90,7 @@ function HtmlPageViewer({
   updateEntry,
   failed,
   refresh,
+  observeLatest,
 }: ReadyProps) {
   const { page, latest, historical, warning } = state;
   const { entry, revision } = page;
@@ -92,9 +104,14 @@ function HtmlPageViewer({
     anchor: HTMLButtonElement;
     showNewer: boolean;
     collapsed: boolean;
+    opening: number;
   }>();
   const selecting = Boolean(context && !context.collapsed);
-  const contextStatus = useRef<'empty' | 'draft' | 'pending'>('empty');
+  const [contextStatus, setContextStatus] = useState<'empty' | 'draft' | 'pending'>('empty');
+  const [switchingVersion, setSwitchingVersion] = useState(false);
+  const operation = useRef<'attach' | 'switch-version' | undefined>(undefined);
+  const switchingNotice =
+    contextStatus === 'draft' ? '切换将重新运行并清除本版备注草稿。' : undefined;
   const stage = useRef<HTMLDivElement>(null);
   const sizes = useRef<HTMLDivElement>(null);
 
@@ -149,9 +166,19 @@ function HtmlPageViewer({
   }, [menuAnchor]);
 
   const listRevisions = useCallback(
-    (query: { beforeRevision?: bigint; pageSize: number }, signal: AbortSignal) =>
-      service.listRevisions({ pageId, ...query }, signal),
-    [pageId, service],
+    async (query: { beforeRevision?: bigint; pageSize: number }, signal: AbortSignal) => {
+      try {
+        const result = await service.listRevisions({ pageId, ...query }, signal);
+        const newest = result.revisions[0]?.revision;
+        if (!signal.aborted && query.beforeRevision === undefined && newest !== undefined) {
+          observeLatest(newest);
+        }
+        return result;
+      } catch (error) {
+        throw new Error(describePageProblem(error, '版本历史未能加载，请重试。'), { cause: error });
+      }
+    },
+    [pageId, service, observeLatest],
   );
 
   async function rename() {
@@ -214,26 +241,46 @@ function HtmlPageViewer({
     return downloadWork(download, file, signal);
   }
 
-  function locateTargets(selection: PreviewArea) {
-    const frame = stage.current?.querySelector('iframe');
-    if (!frame) {
-      return Promise.reject(new Error('无法获取预览画面。'));
+  const locateTargets = useCallback(
+    (selection: PreviewArea | 'selected-element', remember?: boolean) => {
+      const frame = stage.current?.querySelector('iframe');
+      if (!frame) {
+        return Promise.reject(new Error('无法获取预览画面。'));
+      }
+
+      return locateHtmlTargets(frame, selection, remember);
+    },
+    [],
+  );
+  function handleBeginAttach() {
+    if (operation.current) {
+      return false;
     }
 
-    return locateHtmlTargets(frame, selection);
+    operation.current = 'attach';
+    setContextStatus('pending');
+    return true;
   }
+
+  function handleContextStatusChange(status: 'empty' | 'draft') {
+    if (operation.current === 'attach') {
+      operation.current = undefined;
+    }
+    setContextStatus(status);
+  }
+
   function handleCloseContext() {
-    contextStatus.current = 'empty';
+    handleContextStatusChange('empty');
     setContext(undefined);
     context?.anchor.focus({ preventScroll: true });
   }
 
   function handleDismissContext() {
-    if (!context || contextStatus.current === 'pending') {
+    if (!context || operation.current === 'attach') {
       return;
     }
 
-    if (contextStatus.current === 'empty') {
+    if (contextStatus === 'empty') {
       handleCloseContext();
       return;
     }
@@ -242,6 +289,30 @@ function HtmlPageViewer({
     context.anchor.focus({ preventScroll: true });
   }
 
+  const handleContextEscape = useEffectEvent((event: KeyboardEvent) => {
+    const escape = event.key === 'Escape' && !event.isComposing && !event.defaultPrevented;
+    const page = stage.current?.closest('.studio-html-page');
+    const target = event.target as Node;
+    const inPage = page?.contains(target) || page?.ownerDocument.body === target;
+    if (escape && inPage) {
+      event.preventDefault();
+      if (!event.repeat) {
+        handleDismissContext();
+      }
+    }
+  });
+
+  useEffect(() => {
+    if (!selecting) {
+      return;
+    }
+
+    const document = stage.current?.ownerDocument;
+    const keydown = (event: KeyboardEvent) => handleContextEscape(event);
+    document?.addEventListener('keydown', keydown);
+    return () => document?.removeEventListener('keydown', keydown);
+  }, [selecting]);
+
   function handleContextTrigger(anchor: HTMLButtonElement) {
     if (selecting) {
       handleDismissContext();
@@ -249,7 +320,12 @@ function HtmlPageViewer({
     }
 
     setMenu(undefined);
-    setContext({ anchor, showNewer: context?.showNewer ?? newer, collapsed: false });
+    setContext({
+      anchor,
+      showNewer: newer,
+      collapsed: false,
+      opening: (context?.opening ?? 0) + 1,
+    });
   }
 
   function handleContextAttached() {
@@ -258,15 +334,25 @@ function HtmlPageViewer({
   }
 
   function switchVersion(target: bigint, historical: boolean) {
+    if (operation.current) {
+      return;
+    }
+
+    operation.current = 'switch-version';
+    setSwitchingVersion(true);
     setMessage('');
     select(target, historical)
       .then((selected) => {
         if (selected) {
-          contextStatus.current = 'empty';
+          setContextStatus('empty');
           setContext(undefined);
         }
       })
-      .catch(failed);
+      .catch(failed)
+      .finally(() => {
+        operation.current = undefined;
+        setSwitchingVersion(false);
+      });
   }
 
   function trigger(kind: Menu, label: string, content: ReactNode) {
@@ -407,12 +493,14 @@ function HtmlPageViewer({
               <WorkExport
                 key={String(revision)}
                 title={entry.title}
-                historical={historical}
+                historical={historical || newer}
                 formats={[
                   {
                     format: 'HTML 页面',
                     extension: 'HTML',
-                    description: '下载后可在浏览器中离线打开。',
+                    description: newer
+                      ? '正在查看 r' + revision + '，已有更新版本。下载后可在浏览器中离线打开。'
+                      : '下载后可在浏览器中离线打开。',
                     downloadLabel: '下载 HTML',
                     onDownload: handleDownload,
                   },
@@ -428,14 +516,15 @@ function HtmlPageViewer({
   }
 
   function renderFeedback() {
-    const showUpdate = context?.showNewer ?? newer;
+    const showUpdate = context && selecting ? context.showNewer : newer;
     return (
       <>
         {(historical || showUpdate) && (
           <WorkHeaderNotice>
-            {historical ? '历史版 · 只读' : '有新版本'} · 切换将重新运行
+            {historical ? '历史版 · 只读' : '有新版本'} · {switchingNotice ?? '切换将重新运行'}
             <Button
               label={historical ? '返回最新版' : '查看新版'}
+              disabled={contextStatus === 'pending' || switchingVersion}
               onActivate={() => switchVersion(latest, false)}
             />
           </WorkHeaderNotice>
@@ -479,20 +568,23 @@ function HtmlPageViewer({
                 transform: scale === 1 ? undefined : 'scale(' + scale + ')',
               }}
             >
-              <HtmlPagePreview key={String(revision)} source={page.source} />
+              <HtmlPagePreview key={String(revision)} source={page.source} selecting={selecting} />
             </div>
             {context && (
               <HtmlContextRequest
                 key={String(revision)}
                 collapsed={context.collapsed}
+                anchor={context.anchor}
+                layout={viewport.width + '×' + viewport.height}
+                opening={context.opening}
                 locate={locateTargets}
+                switchingVersion={switchingVersion}
+                onBeginAttach={handleBeginAttach}
                 onAttach={onAttachContext && ((draft) => onAttachContext(page, draft))}
                 onCancel={handleCloseContext}
                 onDismiss={handleDismissContext}
                 onAttached={handleContextAttached}
-                onStatusChange={(status) => {
-                  contextStatus.current = status;
-                }}
+                onStatusChange={handleContextStatusChange}
               />
             )}
           </div>
@@ -504,7 +596,10 @@ function HtmlPageViewer({
     if (!menu) {
       return null;
     }
+
     if (menu.kind === 'history') {
+      const attachmentNotice = contextStatus === 'pending' ? '正在附加备注，请稍候。' : undefined;
+      const revisionNotice = switchingVersion ? '正在切换版本，请稍候。' : undefined;
       return (
         <WorkHistory
           anchor={menu.anchor}
@@ -515,6 +610,8 @@ function HtmlPageViewer({
           revision={revision}
           latest={latest}
           historical={historical}
+          notice={switchingNotice}
+          previewUnavailable={attachmentNotice ?? revisionNotice}
           onClose={() => setMenu(undefined)}
           onSelect={(target) => switchVersion(target, target < latest)}
         />

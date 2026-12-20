@@ -1,5 +1,6 @@
 export {
   GuestAccessLostSurface,
+  GuestClosedSurface,
   GuestJoinSurface,
   GuestSessionPendingSurface,
 } from './GuestJoinSurface.js';

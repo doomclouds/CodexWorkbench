@@ -5,7 +5,7 @@ import {
 } from '../../data/whiteboard/index.js';
 import { StatePanel } from '../../ui/base/index.js';
 import type { BoardSuggestionPreviewChanges } from './board-features.js';
-import { renderBoardHistoryCanvas } from './HistoryCanvasView.js';
+import { renderBoardSuggestionCanvas } from './HistoryCanvasView.js';
 
 function unavailable(id: string): WhiteboardPayloadResult {
   return { kind: 'unavailable', id, reason: 'notFound' };
@@ -58,7 +58,7 @@ export function renderSuggestionPreview(
 
   return (
     <div key={key} className="whiteboard-editor__history-canvas">
-      {renderBoardHistoryCanvas({
+      {renderBoardSuggestionCanvas({
         scene,
         loadPayloads,
         selection: changes.objects.map(({ id }) => id),

@@ -670,7 +670,7 @@ test("[WB-ORG-08] 只读访客可选对象，但组合、层序和锁定不能�
     const guest = await probe.openGuest(board);
     await guest.getByRole("textbox", { name: /你的名字/u }).fill("只读检查者");
     await button(guest, "打开白板").click();
-    await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+    await expect(guest.getByText("仅查看", { exact: true })).toBeVisible();
     const before = await studio.readBoard(board);
     await selectObjects(guest, studio, ["shape-a", "shape-b"]);
     const target = center(await visibleBox(guest, studio, "shape-a"));

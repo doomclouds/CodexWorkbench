@@ -46,6 +46,7 @@ interface CanvasOverlaysProps {
   readonly viewport: CanvasViewport;
   readonly selected: readonly ProjectedCanvasObject[];
   readonly viewportSize?: CanvasViewportSize;
+  readonly protectedPoint?: CanvasPoint;
   readonly selectionActions?: ReactNode;
   readonly marquee?: CanvasRect;
   readonly guides?: readonly AlignmentGuide[];
@@ -334,6 +335,7 @@ export function CanvasOverlays(props: CanvasOverlaysProps) {
           anchor={actionsBounds}
           selectionIds={selected.map(({ object }) => object.id)}
           viewportSize={viewportSize}
+          protectedPoint={props.protectedPoint}
         >
           {selectionActions}
         </SelectionToolbar>

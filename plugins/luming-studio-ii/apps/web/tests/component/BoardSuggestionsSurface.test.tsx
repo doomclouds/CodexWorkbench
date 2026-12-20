@@ -44,6 +44,21 @@ const attachedReference = {
 let view: ReturnType<typeof createControlFixture>;
 let anchor: HTMLButtonElement;
 
+function showModal(this: HTMLDialogElement) {
+  this.open = true;
+}
+
+function close(this: HTMLDialogElement) {
+  this.open = false;
+}
+
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { value: showModal, configurable: true },
+    close: { value: close, configurable: true },
+  });
+}
+
 beforeEach(() => {
   view = createControlFixture();
   anchor = document.createElement('button');
@@ -53,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   view.dispose();
   anchor.remove();
+  vi.unstubAllGlobals();
 });
 
 function suggestionService() {
@@ -84,6 +100,7 @@ function render(service: SuggestionService, options: Partial<BoardSuggestionsSur
   const defaultProps = {
     anchor,
     boardId,
+    boardRevision: changes.revision,
     service,
     createCommandId: () => commandId,
     onApplied,
@@ -214,6 +231,48 @@ it('withdraws an active option with the latest version and keeps the option reus
   expect(view.host.textContent).toContain('已撤回方案并保存白板');
 });
 
+it('shows the withdrawal result in a compact preview and requires confirmation', async () => {
+  vi.stubGlobal('innerWidth', 600);
+  const service = suggestionService();
+  service.listSuggestions.mockResolvedValueOnce({
+    proposals: [{ ...proposal, proposalVersion: 2n, activeOptionIds: [optionId] }],
+  });
+  const withdrawalFrame: SuggestionPreviewFrame = {
+    ...previewFrame,
+    changes: {
+      ...changes,
+      payloads: [
+        {
+          kind: 'loaded',
+          payload: {
+            id: 'selected-one',
+            version: 3n,
+            body: { kind: 'text', value: { text: '恢复原文' } },
+          },
+        },
+      ],
+    },
+  };
+  service.previewSuggestion.mockResolvedValueOnce({ kind: 'preview', frame: withdrawalFrame });
+  const renderPreview = vi.fn(() => <div>此区域只读</div>);
+  const { onApplied } = render(service, { renderPreview });
+  await settle();
+  await click('移动右侧卡片');
+
+  expect(service.previewSuggestion.mock.calls[0]?.[0]).toMatchObject({
+    optionId,
+    expectedProposalVersion: 2n,
+  });
+  expect(renderPreview).toHaveBeenCalledWith(withdrawalFrame);
+  expect(view.host.querySelector('dialog[open]')?.textContent).toContain('恢复原文');
+  expect(action('确认撤回').disabled).toBe(false);
+  expect(service.acceptSuggestion).not.toHaveBeenCalled();
+
+  await click('确认撤回');
+  expect(service.acceptSuggestion).toHaveBeenCalledOnce();
+  expect(onApplied).toHaveBeenCalledExactlyOnceWith(applied);
+});
+
 it('retains the original acceptance after closing the notes outlet and recovers it from the receipt', async () => {
   const service = suggestionService();
   service.acceptSuggestion.mockRejectedValueOnce(new Error('连接中断'));
@@ -248,7 +307,7 @@ it('retains the original acceptance after closing the notes outlet and recovers 
 it('reports a conflicting preview and updates the list without making an edit', async () => {
   const service = suggestionService();
   service.previewSuggestion.mockResolvedValueOnce({ kind: 'conflict', revision: 7n });
-  const { onApplied } = render(service);
+  const { onApplied, rerender } = render(service);
   await settle();
   await act(async () => action('移动右侧卡片').focus());
 
@@ -256,6 +315,64 @@ it('reports a conflicting preview and updates the list without making an edit', 
   expect(service.listSuggestions).toHaveBeenCalledTimes(2);
   expect(service.acceptSuggestion).not.toHaveBeenCalled();
   expect(onApplied).not.toHaveBeenCalled();
+  expect(action('移动右侧卡片').disabled).toBe(true);
+
+  rerender({ boardRevision: 7n });
+  expect(action('移动右侧卡片').disabled).toBe(true);
+  rerender({ boardRevision: 8n });
+  expect(action('移动右侧卡片').disabled).toBe(false);
+});
+
+it('retries a conflicted withdrawal after the board changes without changing the proposal version', async () => {
+  const service = suggestionService();
+  service.listSuggestions.mockResolvedValue({
+    proposals: [{ ...proposal, proposalVersion: 2n, activeOptionIds: [optionId] }],
+  });
+  service.acceptSuggestion.mockResolvedValueOnce({
+    boardId,
+    commandId,
+    kind: 'conflict',
+    revision: 7n,
+    objects: [],
+    payloads: [],
+  });
+  const nextCommandId = 'review-again';
+  const createCommandId = vi.fn().mockReturnValueOnce(commandId).mockReturnValueOnce(nextCommandId);
+  const { onApplied, rerender } = render(service, { createCommandId });
+  await settle();
+  await click('移动右侧卡片');
+  expect(action('移动右侧卡片').disabled).toBe(true);
+  expect(view.host.textContent).toContain('后续已有编辑，未撤回');
+
+  rerender({ boardRevision: 7n });
+  expect(action('移动右侧卡片').disabled).toBe(true);
+  rerender({ boardRevision: 8n });
+  expect(action('移动右侧卡片').disabled).toBe(false);
+
+  await click('移动右侧卡片');
+  expect(service.acceptSuggestion.mock.calls[1]?.[0]).toMatchObject({
+    optionId,
+    expectedProposalVersion: 2n,
+    commandId: nextCommandId,
+  });
+  expect(onApplied).toHaveBeenCalledExactlyOnceWith(applied);
+});
+
+it('does not disable an option from a conflict receipt for an older board revision', async () => {
+  const service = suggestionService();
+  service.acceptSuggestion.mockResolvedValueOnce({
+    boardId,
+    commandId,
+    kind: 'conflict',
+    revision: 7n,
+    objects: [],
+    payloads: [],
+  });
+  render(service, { boardRevision: 8n });
+  await settle();
+  await click('移动右侧卡片');
+  expect(action('移动右侧卡片').disabled).toBe(false);
+  expect(service.acceptSuggestion).toHaveBeenCalledOnce();
 });
 
 it('shows private suggestions without a global attachment action', async () => {

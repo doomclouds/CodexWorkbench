@@ -28,7 +28,7 @@ interface FeedbackSubmission {
 type FeedbackProgress =
   | { readonly kind: 'saving' }
   | { readonly kind: 'unknown'; readonly message: string }
-  | { readonly kind: 'error'; readonly message: string };
+  | { readonly kind: 'error'; readonly message: string; readonly reason: FeedbackRejection };
 
 const rejectionText: Record<FeedbackRejection, string> = {
   invalidText: '备注内容为空或超过长度上限。',
@@ -69,7 +69,7 @@ export function useFeedbackCommand({
 
     request.current = undefined;
     if (result.kind === 'rejected') {
-      setProgress({ kind: 'error', message: rejectionText[result.reason] });
+      setProgress({ kind: 'error', message: rejectionText[result.reason], reason: result.reason });
       return;
     }
 
@@ -135,5 +135,11 @@ export function useFeedbackCommand({
     }
   }
 
-  return { progress, submit, retry: () => run('send'), check: () => run('lookup') };
+  function clearError() {
+    if (!request.current) {
+      setProgress(undefined);
+    }
+  }
+
+  return { progress, submit, clearError, retry: () => run('send'), check: () => run('lookup') };
 }

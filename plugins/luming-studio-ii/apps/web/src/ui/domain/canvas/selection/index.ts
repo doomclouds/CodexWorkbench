@@ -63,6 +63,15 @@ export function hitTest(
   return undefined;
 }
 
+export function hitTestScene(
+  index: SceneIndex,
+  point: CanvasPoint,
+  zoom: number,
+  changes: ReadonlyMap<string, CanvasObjectChange>,
+) {
+  return hitTest(queryScene(index, canvasHitBounds(point, zoom), changes), point, zoom);
+}
+
 function marqueeHits(entry: ProjectedCanvasObject, rect: CanvasRect) {
   const { object, geometry } = entry;
   if (object.kind === 'connector' || !rectsIntersect(projectedObjectBounds(entry), rect)) {

@@ -14,6 +14,7 @@ const scopes = [
 
 interface FeedbackListProps {
   readonly queries: ReturnType<typeof useFeedbackQueries>;
+  readonly canWrite: boolean;
   readonly draftThreadIds: ReadonlySet<string>;
   readonly expandedId?: string;
   readonly expanded?: ReactNode;
@@ -24,6 +25,7 @@ interface FeedbackListProps {
 
 export function FeedbackList({
   queries,
+  canWrite,
   draftThreadIds,
   expandedId,
   expanded,
@@ -94,7 +96,12 @@ export function FeedbackList({
             {scope === 'pending' && (
               <small>来宾在备注菜单选择「请求房主附加到 Codex」，待处理的备注会显示在这里。</small>
             )}
-            {!filtered && <small>点击顶部备注图标，再选择要讨论的目标。</small>}
+            {!filtered &&
+              (canWrite ? (
+                <small>点击顶部备注图标，再选择要讨论的目标。</small>
+              ) : (
+                <small>当前仅可查看已发布的备注。</small>
+              ))}
           </>
         )
       }

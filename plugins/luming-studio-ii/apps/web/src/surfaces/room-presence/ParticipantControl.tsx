@@ -74,7 +74,10 @@ function ParticipantRow({
   const action = followed ? '停止跟随' : '跟随';
   const canFollow = canFollowParticipant(participant);
   const disabled = preview || (!followed && (!canStartFollow || !canFollow));
-  const detail = participant.following ? '正在跟随他人' : '在画布上';
+  let detail = participant.following ? '正在跟随他人' : '在画布上';
+  if (participant.editingObjectIds?.length) {
+    detail = '正在编辑';
+  }
   let followTitle: string | undefined;
   if (preview) {
     followTitle = '预览期间不能跟随，请先退出预览';

@@ -8,6 +8,7 @@ import type {
   CanvasDuplicateIntent,
   CanvasEditIntent,
   CanvasGeometry,
+  CanvasObjectChange,
   CanvasObjectDraft,
 } from './contracts.js';
 import { projectObject } from './scene/index.js';
@@ -34,7 +35,11 @@ function viewOfDraft(
   return { key, object: { ...object, geometry: connectorRoute.geometry }, connectorRoute };
 }
 
-function duplicateDrafts(intent: CanvasDuplicateIntent, view: CanvasProjection) {
+function duplicateDrafts(
+  intent: CanvasDuplicateIntent,
+  view: CanvasProjection,
+  display: CanvasProjection,
+) {
   const { index, pending } = view;
   if (!isCurrentEdit(index, pending, intent.sources)) {
     return [];
@@ -56,17 +61,21 @@ function duplicateDrafts(intent: CanvasDuplicateIntent, view: CanvasProjection) 
           }
         : { ...object, geometry: change.geometry };
 
-    return viewOfDraft(intent.interactionId + ':' + change.id, draft, view, copies);
+    return viewOfDraft(intent.interactionId + ':' + change.id, draft, display, copies);
   });
 }
 
-function draftsForIntent(intent: CanvasEditIntent, view: CanvasProjection) {
+function draftsForIntent(
+  intent: CanvasEditIntent,
+  view: CanvasProjection,
+  display: CanvasProjection,
+) {
   if (intent.kind === 'duplicate') {
-    return duplicateDrafts(intent, view);
+    return duplicateDrafts(intent, view, display);
   }
 
   if (intent.kind === 'create') {
-    const draft = viewOfDraft(intent.interactionId, intent.object, view);
+    const draft = viewOfDraft(intent.interactionId, intent.object, display);
     if (!intent.link) {
       return [draft];
     }
@@ -80,11 +89,11 @@ function draftsForIntent(intent: CanvasEditIntent, view: CanvasProjection) {
         },
         end: { point: target.point },
       },
-      view,
+      display,
       style,
     );
 
-    return [draft, viewOfDraft(intent.interactionId + ':connector', link, view)];
+    return [draft, viewOfDraft(intent.interactionId + ':connector', link, display)];
   }
 
   return [];
@@ -94,11 +103,17 @@ export function useCanvasDrafts(
   pendingEdits: readonly CanvasEditIntent[] | undefined,
   draft: CanvasFrame['draft'],
   { index, pending }: CanvasProjection,
+  peerChanges: ReadonlyMap<string, CanvasObjectChange>,
 ) {
   const drafts = useMemo(
-    () => pendingEdits?.flatMap((intent) => draftsForIntent(intent, { index, pending })) ?? [],
-    [index, pending, pendingEdits],
+    () =>
+      pendingEdits?.flatMap((intent) =>
+        draftsForIntent(intent, { index, pending }, { index, pending: peerChanges }),
+      ) ?? [],
+    [index, pending, pendingEdits, peerChanges],
   );
 
-  return draft ? [...drafts, ...draftsForIntent(draft, { index, pending })] : drafts;
+  return draft
+    ? [...drafts, ...draftsForIntent(draft, { index, pending }, { index, pending: peerChanges })]
+    : drafts;
 }

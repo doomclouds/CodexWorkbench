@@ -48,6 +48,8 @@ export function RecycleBinToolbar({
   const searchButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchGroup = useRef<HTMLDivElement>(null);
+  const composing = useRef(false);
+  const [compositionDraft, setCompositionDraft] = useState<string>();
   const searchVisible = searchOpen || query !== '';
   const grid = layout === 'grid';
   const dark = resolvedTheme === 'dark';
@@ -74,18 +76,24 @@ export function RecycleBinToolbar({
   }
 
   function handleCloseSearch() {
+    composing.current = false;
+    setCompositionDraft(undefined);
     onQueryChange?.('');
     setSearchOpen(false);
     searchButton.current?.focus();
   }
 
   function handleSearchBlur(event: FocusEvent<HTMLInputElement>) {
-    if (!query && !searchGroup.current?.contains(event.relatedTarget)) {
+    if (!event.currentTarget.value && !searchGroup.current?.contains(event.relatedTarget)) {
       setSearchOpen(false);
     }
   }
 
   function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (composing.current || event.nativeEvent.isComposing || event.key === 'Process') {
+      return;
+    }
+
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -130,9 +138,29 @@ export function RecycleBinToolbar({
                 ref={searchInput}
                 aria-label="搜索回收站名称"
                 placeholder="搜索回收站"
-                value={query}
+                value={compositionDraft ?? query}
                 disabled={busy}
-                onChange={(event) => onQueryChange?.(event.currentTarget.value)}
+                onCompositionStart={(event) => {
+                  composing.current = true;
+                  setCompositionDraft(event.currentTarget.value);
+                }}
+                onCompositionEnd={(event) => {
+                  if (!composing.current) {
+                    return;
+                  }
+
+                  composing.current = false;
+                  setCompositionDraft(undefined);
+                  onQueryChange?.(event.currentTarget.value);
+                }}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (composing.current) {
+                    setCompositionDraft(value);
+                  } else {
+                    onQueryChange?.(value);
+                  }
+                }}
                 onBlur={handleSearchBlur}
                 onKeyDown={handleSearchKey}
               />

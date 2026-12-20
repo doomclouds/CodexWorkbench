@@ -1,4 +1,11 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type {
   BoardEditReceipt,
   ExportBoardScope,
@@ -20,10 +27,28 @@ interface HistoricalPreview {
   readonly fallback: HTMLElement;
 }
 
+function useCompactHistory(anchor: HTMLElement | null) {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const query = anchor?.ownerDocument.defaultView?.matchMedia?.('(max-width: 900px)');
+      query?.addEventListener('change', listener);
+      return () => query?.removeEventListener('change', listener);
+    },
+    [anchor],
+  );
+  const getSnapshot = useCallback(
+    () => anchor?.ownerDocument.defaultView?.matchMedia?.('(max-width: 900px)').matches ?? false,
+    [anchor],
+  );
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
   const { anchor, boardId, revision, service, canEdit, onRestored, onClose, onPreviewChange } =
     history;
   const [preview, setPreview] = useState<HistoricalPreview>();
+  const [listMode, setListMode] = useState<'automatic' | 'hidden' | 'shown'>('automatic');
   const [previewPanelAnchor, setPreviewPanelAnchor] = useState<HTMLElement | null>(null);
   const [previewActionHost, setPreviewActionHost] = useState<HTMLDivElement | null>(null);
   const returningPreview = useRef<HistoricalPreview>(undefined);
@@ -31,6 +56,9 @@ function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
   const notifyPreview = useEffectEvent((active: boolean) => onPreviewChange?.(active));
   const restore = useVersionRestore({ ...history, onRestored: handleRestored });
   const stopHiddenRestore = useEffectEvent(restore.handleCancelRestore);
+  const compact = useCompactHistory(anchor ?? preview?.fallback ?? null);
+  const listOpen =
+    Boolean(anchor) && (!preview || listMode === 'shown' || (listMode === 'automatic' && !compact));
 
   useLayoutEffect(() => {
     if (!anchor && !preview) {
@@ -55,16 +83,20 @@ function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
       return;
     }
 
-    const { trigger, fallback } = returningPreview.current;
+    const { trigger, fallback, scene } = returningPreview.current;
     returningPreview.current = undefined;
-    const target = trigger.isConnected && !trigger.disabled ? trigger : fallback;
+    const record = fallback.ownerDocument.querySelector<HTMLButtonElement>(
+      `[aria-label="版本历史面板"] [aria-label="展开版本 ${scene.revision}"]`,
+    );
+    const target = trigger.isConnected && !trigger.disabled ? trigger : (record ?? fallback);
     if (target.isConnected) {
-      target.focus({ preventScroll: true });
+      target.focus({ preventScroll: target !== record });
     }
   }, [preview]);
 
   function handlePreview(scene: WhiteboardScene, trigger: HTMLButtonElement) {
     if (anchor && preview?.scene.revision !== scene.revision) {
+      setListMode('automatic');
       setPreview({ scene, trigger, fallback: anchor, controller: new AbortController() });
     }
   }
@@ -73,17 +105,23 @@ function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
     restore.handleCancelRestore();
     returningPreview.current = preview;
     setPreview(undefined);
+    setListMode('automatic');
   }
 
   function handleRestored(receipt: BoardEditReceipt) {
     returningPreview.current = preview;
     setPreview(undefined);
+    setListMode('automatic');
     onRestored(receipt);
   }
 
   function handleClosePanel() {
     restore.handleCancelRestore();
-    onClose();
+    if (preview) {
+      setListMode('hidden');
+    } else {
+      onClose();
+    }
   }
 
   function handleRequestRestore(source: bigint, scope: ExportBoardScope, restoreFocus: () => void) {
@@ -113,12 +151,15 @@ function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
           restore={restore}
           actionHost={previewActionHost}
           onPanelAnchor={setPreviewPanelAnchor}
+          listOpen={listOpen}
+          onOpenList={anchor ? () => setListMode('shown') : undefined}
           onExit={handleExit}
           onRequestRestore={handleRequestRestore}
         />
       )}
       {anchor && (
         <VersionHistoryPanel
+          open={listOpen}
           anchor={anchor}
           previewAnchor={preview ? previewPanelAnchor : null}
           boardId={boardId}
@@ -139,6 +180,7 @@ function BoardHistorySession(history: WhiteboardHistorySurfaceProps) {
       {confirmation && (
         <RestoreConfirmation
           command={confirmation}
+          stale={!restore.recovery && confirmation.expectedCurrentRevision !== revision}
           unknownResult={Boolean(restore.recovery) && !busy}
           pending={busy}
           error={restore.notice?.message}

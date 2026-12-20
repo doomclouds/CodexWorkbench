@@ -98,14 +98,24 @@ async function forwardArchive(route) {
 }
 
 export async function failNextArchiveImport(page, studio, mode) {
-  if (mode !== "before" && mode !== "after") {
-    throw new Error("Select an archive failure before or after upload.");
+  if (!["before", "after", "after-and-receipt"].includes(mode)) {
+    throw new Error(
+      "Select an archive failure before upload, after upload, or after upload and receipt lookup.",
+    );
+  }
+
+  if (mode === "after-and-receipt") {
+    await page.route(
+      new URL("/luming.studio.v1.BoardArchiveService/GetArchiveImportReceipt", studio.url).href,
+      (route) => route.abort(),
+      { times: 1 },
+    );
   }
 
   await page.route(
     importUrl(studio),
     async (route) => {
-      if (mode === "after") {
+      if (mode !== "before") {
         await forwardArchive(route);
       }
       await route.abort();

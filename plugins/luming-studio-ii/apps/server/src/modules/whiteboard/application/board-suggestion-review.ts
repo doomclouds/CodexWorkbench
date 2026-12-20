@@ -231,7 +231,6 @@ interface ReviewOptions {
   readonly choice: BoardSuggestionChoice;
   readonly decodeEdit: DecodeBoardSuggestionEdit;
   readonly digest: Digest;
-  readonly applying: boolean;
   readonly authorizeChanges?: SuggestionChangeGuard;
 }
 
@@ -270,16 +269,13 @@ function prepareFromSource(
   sourceIds: ReadonlySet<string>,
   option: StoredBoardSuggestion['options'][number],
 ): SuggestionDecisionPlan {
-  const { reader, board, choice, digest, applying, authorizeChanges } = request;
+  const { reader, board, choice, digest, authorizeChanges } = request;
   if (proposal.acceptedOptionId && !proposal.reviewState) {
     return unavailableVersion;
   }
 
   const state = proposal.reviewState ?? noReview;
   const selected = state.applications.find(({ optionId }) => optionId === choice.optionId);
-  if (selected && !applying) {
-    return { decision: { kind: 'changes' } };
-  }
 
   const reversed = selected
     ? [selected]

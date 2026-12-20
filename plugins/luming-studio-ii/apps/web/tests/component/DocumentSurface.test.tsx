@@ -148,7 +148,7 @@ test('scrolling tracks the last heading above the reading edge and focus selects
     expect(active()).toBe('超时处理');
     scrollTo(151);
     expect(active()).toBe('异常处理');
-    act(() => headings[0]!.querySelector('input')!.focus());
+    act(() => headings[0]!.querySelector('textarea')!.focus());
     expect(active()).toBe('接收流程');
   } finally {
     dispose();
@@ -415,7 +415,7 @@ test('a suspended instruction never attaches to a changed document block', async
     setInput(composer()!.querySelector('textarea')!, '只改原来的标题');
     click(composer()!, '关闭上下文');
     expect(trigger.title).toBe('继续填写备注');
-    setInput(block.querySelector('input')!, '已替换的标题');
+    setInput(block.querySelector('textarea')!, '已替换的标题');
     expect(trigger.title).toBe('添加备注');
     click(host, '备注');
     expect(composer()).toBeNull();
@@ -609,6 +609,130 @@ test('mounts identical and empty Markdown blocks as independent editors without 
   }
 });
 
+test('redoing a block deletion clears its editor controls and selected outline entry', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      { id: 'overview', kind: 'heading', level: 1, text: 'Overview' },
+      { id: 'details', kind: 'text', markdown: '## Details\n\nFirst block.' },
+      { id: 'remaining', kind: 'text', markdown: 'Second block.' },
+    ],
+  };
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'delete'}
+          onBack={() => undefined}
+          service={{ ...serviceStub(), get: async () => snapshot }}
+        />,
+      ),
+    );
+    await loadDocumentAndTaskEditor(host);
+    const outline = host.querySelector('nav')!;
+    const details = () => host.querySelector('[data-document-block-id="details"]');
+    const bold = () => host.querySelector<HTMLButtonElement>('button[aria-label="粗体"]')!;
+
+    click(outline, 'Details');
+    click(host, '删除 ## Details');
+    expect(details()).toBeNull();
+    expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe('Overview');
+    click(host, '撤销删除');
+    await loadDocumentAndTaskEditor(host);
+    act(() => details()!.querySelector<HTMLElement>('[contenteditable="true"]')!.focus());
+    expect(bold().disabled).toBe(false);
+    click(host, '重做删除');
+    expect(details()).toBeNull();
+    expect(bold().disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('button[aria-label="斜体"]')?.disabled).toBe(true);
+    expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe('Overview');
+    expect(host.ownerDocument.activeElement).toBe(host.querySelector('.document-surface'));
+    expect(host.querySelector('[data-document-block-id="remaining"]')?.textContent).toContain(
+      'Second block.',
+    );
+    click(host, '撤销删除');
+    expect(details()).not.toBeNull();
+  } finally {
+    dispose();
+  }
+});
+
+test('annotation mode keeps individually matched Markdown headings available', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const snapshot: DocumentSnapshot = {
+    ...initial,
+    blocks: [
+      { id: 'overview', kind: 'heading', level: 1, text: 'Overview' },
+      {
+        id: 'details',
+        kind: 'text',
+        markdown:
+          '## Normal\n\n* Item\n  ---\n\n# __Bold__\n\n```md\n# Hidden\n## Normal\n```\n\n<h2>Unmapped</h2>\n\n## Duplicate\n\n<h2>Duplicate</h2>',
+      },
+    ],
+  };
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={snapshot.documentId}
+          createCommandId={() => 'headings'}
+          onBack={() => undefined}
+          onAttachContext={async () => undefined}
+          service={{ ...serviceStub(), get: async () => snapshot }}
+        />,
+      ),
+    );
+    await loadDocumentAndTaskEditor(host);
+    const outline = host.querySelector('nav')!;
+    const heading = (text: string) =>
+      Array.from(outline.querySelectorAll<HTMLButtonElement>('.document-outline__title')).find(
+        (item) => item.textContent === text,
+      );
+    expect(heading('Normal')).toBeDefined();
+    expect(heading('Bold')).toBeDefined();
+    expect(heading('Unmapped')).toBeDefined();
+    expect(heading('Hidden')).toBeUndefined();
+
+    click(host, '备注');
+    expect(heading('Normal')?.disabled).toBe(false);
+    expect(heading('Bold')?.disabled).toBe(false);
+    expect(heading('Unmapped')?.disabled).toBe(true);
+    const duplicates = Array.from(
+      outline.querySelectorAll<HTMLButtonElement>('.document-outline__title'),
+    ).filter((item) => item.textContent === 'Duplicate');
+    expect(duplicates.map((item) => item.disabled)).toEqual([true, true]);
+
+    const source = host.querySelector('.document-block__source')!;
+    const range = document.createRange();
+    const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+    const sheet = host.querySelector<HTMLElement>('.document-sheet')!;
+    const scrollBy = vi.fn();
+    sheet.scrollBy = scrollBy;
+    range.getBoundingClientRect = () => new DOMRect(0, 100, 1, 20);
+    try {
+      click(outline, 'Bold');
+      expect(range.startContainer).toBe(source.firstChild);
+      expect(range.startOffset).toBe(source.textContent!.indexOf('# __Bold__'));
+      expect(scrollBy).toHaveBeenCalled();
+      click(outline, 'Normal');
+      expect(range.startOffset).toBe(0);
+    } finally {
+      createRange.mockRestore();
+    }
+
+    click(outline, 'Overview');
+    click(host, '备注');
+    expect(heading('Unmapped')?.disabled).toBe(false);
+  } finally {
+    dispose();
+  }
+});
+
 test('editing a task and following a heading keep unrelated outline branches untouched', async () => {
   const { host, render, dispose } = createControlFixture();
   const unrelated = vi.fn(() => '补充材料');
@@ -699,7 +823,7 @@ test('editing the document title skips unchanged body blocks and outline', async
     expect(host.textContent).toContain('有未保存修改');
     expect(readKind).not.toHaveBeenCalled();
     expect(readHeading).not.toHaveBeenCalled();
-    setInput(host.querySelector<HTMLInputElement>('input[aria-label="标题内容"]')!, '新流程');
+    setInput(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="标题内容"]')!, '新流程');
     expect(host.querySelector('nav')?.textContent).toContain('新流程');
   } finally {
     dispose();
@@ -793,7 +917,9 @@ test('leaving waits for save and a lost reply retries the same write command', a
       ),
     );
     await act(async () => vi.dynamicImportSettled());
-    const field = host.querySelector<HTMLInputElement>('[data-document-block-id="check"] input')!;
+    const field = host.querySelector<HTMLTextAreaElement>(
+      '[data-document-block-id="check"] textarea',
+    )!;
     setInput(field, '校验失败处理');
     click(host, '返回工作台');
     expect(onBack).not.toHaveBeenCalled();

@@ -73,6 +73,19 @@ function TableObjectSession(props: TableObjectProps) {
   const session = useTableSession(props, resizing);
   const model = columns.preview ?? session.model;
   const active = canEdit ? session.active : null;
+  const hasIssuePublisher = Boolean(props.onSaveIssue);
+  const publishSaveIssue = useEffectEvent(() =>
+    props.onSaveIssue?.({
+      message: session.error,
+      retry: canEdit ? () => session.commit(null, undefined, true) : undefined,
+      discard: session.discard,
+    }),
+  );
+  useLayoutEffect(() => {
+    if (session.error && hasIssuePublisher) {
+      return publishSaveIssue();
+    }
+  }, [session.error, canEdit, hasIssuePublisher]);
   const visibleMenu = canEdit ? menu : null;
   const fullDetail = session.editing || visibleMenu || session.error;
   const view = fullDetail ? 'full' : detail;
@@ -526,9 +539,9 @@ function TableObjectSession(props: TableObjectProps) {
         <TableControls
           {...actions}
           active={active}
-          error={session.error}
+          error={props.onSaveIssue ? '' : session.error}
           onToggleHead={handleToggleHead}
-          onRetry={() => session.commit(null)}
+          onRetry={() => session.commit(null, undefined, true)}
           onDiscard={session.discard}
         />
       )}

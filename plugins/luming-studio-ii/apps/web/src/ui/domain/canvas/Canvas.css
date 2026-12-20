@@ -96,3 +96,33 @@
 .studio-canvas__composite-scope {
   pointer-events: none;
 }
+
+.studio-canvas__gesture-notice {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 50%;
+  inset-block-end: 64px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 32px);
+  padding: 6px var(--studio-ui-space-3, 12px);
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  border-radius: var(--studio-ui-control-radius, 8px);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
+  box-shadow: var(--studio-ui-elevation);
+  font-size: var(--studio-ui-text-sm, 13px);
+  text-align: center;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+@media (width <= 900px) and (height <= 600px), (width <= 480px) {
+  .studio-canvas__gesture-notice {
+    inset-block-end: calc(
+      2 * max(var(--studio-ui-tool-size, 40px), var(--studio-ui-touch-target, 44px)) + 5 *
+        var(--studio-ui-edge, 8px)
+    );
+  }
+}

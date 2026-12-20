@@ -105,6 +105,14 @@ export function GuestAccessLostSurface({
   );
 }
 
+export function GuestClosedSurface() {
+  return (
+    <GuestCard title="当前没有打开的白板。">
+      <p>如需加入，请重新打开收到的邀请链接。</p>
+    </GuestCard>
+  );
+}
+
 export function GuestSessionPendingSurface({
   activeSession,
   message,
@@ -212,8 +220,12 @@ function GuestNameForm({ invitation, busy, error, onJoin, onCancel }: GuestNameF
   );
 }
 
-function failureMessage(error: unknown) {
-  return error instanceof Error ? error.message : '无法连接白板服务，请重试。';
+function failureMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && /\p{Script=Han}/u.test(error.message)) {
+    return error.message;
+  }
+
+  return fallback;
 }
 
 function GuestInvite({
@@ -251,7 +263,10 @@ function GuestInvite({
       })
       .catch((failure: unknown) => {
         if (!signal.aborted) {
-          setView({ kind: 'failed', message: failureMessage(failure) });
+          setView({
+            kind: 'failed',
+            message: failureMessage(failure, '无法读取邀请，请检查网络连接与白板服务后重试。'),
+          });
         }
       });
 
@@ -293,7 +308,7 @@ function GuestInvite({
       })
       .catch((failure: unknown) => {
         if (!signal.aborted) {
-          setError(failureMessage(failure));
+          setError(failureMessage(failure, '无法完成加入，请检查网络连接与白板服务后重试。'));
         }
       })
       .finally(() => {

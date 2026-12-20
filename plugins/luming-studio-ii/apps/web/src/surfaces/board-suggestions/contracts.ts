@@ -15,6 +15,7 @@ interface InlineBoardSuggestions {
 export interface BoardSuggestionsSurfaceProps {
   readonly anchor: HTMLElement | null;
   readonly boardId: string;
+  readonly boardRevision: bigint;
   readonly updateKey?: string;
   readonly service: SuggestionService;
   readonly createCommandId: () => string;

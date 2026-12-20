@@ -1,6 +1,15 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import type { FeedbackPoint, FeedbackTarget, FeedbackThread } from '../../data/feedback/index.js';
-import type { WhiteboardFeedbackSurfaceProps } from './contracts.js';
+import type {
+  FeedbackPoint,
+  FeedbackSelectionTarget,
+  FeedbackTarget,
+  FeedbackThread,
+} from '../../data/feedback/index.js';
+import type {
+  FeedbackCanvasObject,
+  FeedbackViewport,
+  WhiteboardFeedbackSurfaceProps,
+} from './contracts.js';
 import { locateDraft, selectionTarget, targetAt } from './geometry.js';
 import { describeFeedbackTarget, feedbackDraftExcerpt } from './target-description.js';
 import { useFeedbackDrafts, type CreateDraft } from './thread-draft.js';
@@ -36,6 +45,65 @@ function useFeedbackSelection(panelOpen: boolean, annotating: boolean) {
   return { selection, setSelection, activeThreadId, selectedPin, expandedId };
 }
 
+function sameRangeBounds(
+  previous: FeedbackSelectionTarget['bounds'],
+  next: FeedbackSelectionTarget['bounds'],
+  viewport: FeedbackViewport,
+) {
+  const zoomY = viewport.zoomY ?? viewport.zoom;
+  return (
+    previous !== undefined &&
+    next !== undefined &&
+    Math.abs(previous.x - next.x) * viewport.zoom <= 1 &&
+    Math.abs(previous.x + previous.width - next.x - next.width) * viewport.zoom <= 1 &&
+    Math.abs(previous.y - next.y) * zoomY <= 1 &&
+    Math.abs(previous.y + previous.height - next.y - next.height) * zoomY <= 1
+  );
+}
+
+function sameDraftTarget(
+  previous: FeedbackTarget,
+  next: FeedbackTarget,
+  viewport: FeedbackViewport,
+) {
+  if (previous.kind === 'object' && next.kind === 'object') {
+    return previous.objectId === next.objectId;
+  }
+
+  if (previous.kind === 'selection' && next.kind === 'selection') {
+    if (previous.objects.length === 0 && next.objects.length === 0) {
+      return sameRangeBounds(previous.bounds, next.bounds, viewport);
+    }
+
+    return (
+      previous.objects.length === next.objects.length &&
+      previous.objects.every(({ objectId }) =>
+        next.objects.some((object) => object.objectId === objectId),
+      )
+    );
+  }
+
+  if (
+    previous.kind === 'content' &&
+    next.kind === 'content' &&
+    previous.objectId === next.objectId
+  ) {
+    const oldContent = previous.content;
+    const newContent = next.content;
+    if (oldContent.kind === 'todo' && newContent.kind === 'todo') {
+      return oldContent.itemId === newContent.itemId;
+    }
+
+    return (
+      oldContent.kind === 'document' &&
+      newContent.kind === 'document' &&
+      oldContent.blockIds.length === newContent.blockIds.length &&
+      oldContent.blockIds.every((id, index) => id === newContent.blockIds[index])
+    );
+  }
+  return false;
+}
+
 function useHostRequest<T extends { readonly sequence: number }>(
   request: T | undefined,
   active: boolean,
@@ -68,6 +136,30 @@ function useHostRequest<T extends { readonly sequence: number }>(
       current = false;
     };
   }, [request, active, timing]);
+}
+
+function targetChanged(progress: ReturnType<typeof useFeedbackCommand>['progress']) {
+  return progress?.kind === 'error' && progress.reason === 'targetChanged';
+}
+
+function readMovedDraftTarget(
+  draft: CreateDraft | undefined,
+  objects: ReadonlyMap<string, FeedbackCanvasObject>,
+  progress: ReturnType<typeof useFeedbackCommand>['progress'],
+  canWrite: boolean,
+) {
+  const target = draft?.target;
+  if (!canWrite || target?.kind !== 'object') {
+    return undefined;
+  }
+  if (!targetChanged(progress)) {
+    return undefined;
+  }
+
+  const current = objects.get(target.objectId);
+  if (current && current.geometryVersion !== target.geometryVersion) {
+    return { ...target, geometryVersion: current.geometryVersion };
+  }
 }
 
 export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
@@ -264,12 +356,18 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
       return;
     }
 
-    setDraftTargetConflict(composing);
-    if (!composing) {
+    const retryTarget =
+      command.progress?.kind === 'error' && command.progress.reason === 'targetChanged';
+    const reselected =
+      retryTarget && createDraft && sameDraftTarget(createDraft.target, target, viewport);
+    setDraftTargetConflict(composing && !reselected);
+    if (!composing || reselected) {
+      command.clearError();
       setCreateDraft({
         locationId: 'feedback-draft:' + ++draftSequence.current,
         target,
-        text: '',
+        text: reselected ? createDraft.text : '',
+        attach: reselected ? createDraft.attach : undefined,
         label: describeFeedbackTarget(
           target,
           'objectId' in target ? objectsById.get(target.objectId) : undefined,
@@ -357,6 +455,7 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
       setCreateDraft(undefined);
       setDraftOpen(false);
       setDraftTargetConflict(false);
+      command.clearError();
     }
   }
 
@@ -367,6 +466,17 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
   }
 
   const picking = annotating && canWrite && !blocked;
+  const movedDraftTarget = readMovedDraftTarget(
+    createDraft,
+    objectsById,
+    command.progress,
+    canWrite,
+  );
+  function confirmMovedDraft() {
+    if (movedDraftTarget) {
+      startDraft(movedDraftTarget);
+    }
+  }
 
   return {
     stage,
@@ -381,6 +491,9 @@ export function useFeedbackSurface(props: WhiteboardFeedbackSurfaceProps) {
     draftPoint: contentLocation.draftPoint,
     awaitingPostedPoint: contentLocation.awaitingPostedPoint,
     draftTargetConflict,
+    draftRequiresReselect: targetChanged(command.progress),
+    canConfirmMovedDraft: Boolean(movedDraftTarget),
+    confirmMovedDraft,
     createDraft,
     threadDraft,
     draftThreadIds,

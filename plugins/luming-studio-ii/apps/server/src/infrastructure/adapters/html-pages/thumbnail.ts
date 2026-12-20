@@ -9,6 +9,9 @@ import { buildThumbnailDocument } from '@codexworkbench/luming-studio-ii-contrac
 const width = 1280;
 const height = 800;
 const scale = 0.5;
+const cancellationCheckMs = 100;
+
+type CancelIfUnused = (allowReturn?: boolean) => boolean;
 
 function candidates() {
   if (process.platform === 'darwin') {
@@ -50,7 +53,13 @@ async function browserPath() {
   throw new Error('HTML 缩略图需要本机安装 Chrome 或 Edge。');
 }
 
-async function capture(browser: string, directory: string, document: string, output: string) {
+async function capture(
+  browser: string,
+  directory: string,
+  document: string,
+  output: string,
+  cancelIfUnused: CancelIfUnused,
+) {
   const child = spawn(
     browser,
     [
@@ -78,11 +87,28 @@ async function capture(browser: string, directory: string, document: string, out
     ],
     { stdio: 'ignore', windowsHide: true, timeout: 10000, killSignal: 'SIGKILL' },
   );
-  await new Promise<void>((resolve, reject) => {
-    child.once('error', reject);
+
+  return new Promise<boolean>((resolve, reject) => {
+    let canceled = false;
+    const cancellationCheck = setInterval(() => {
+      if (cancelIfUnused(true)) {
+        canceled = true;
+        clearInterval(cancellationCheck);
+        child.kill('SIGKILL');
+      }
+    }, cancellationCheckMs);
+    child.once('error', (error) => {
+      clearInterval(cancellationCheck);
+      if (!canceled) {
+        reject(error);
+      }
+    });
     child.once('close', (code) => {
-      if (code === 0) {
-        resolve();
+      clearInterval(cancellationCheck);
+      if (canceled) {
+        resolve(false);
+      } else if (code === 0) {
+        resolve(true);
       } else {
         reject(new Error('HTML 缩略图渲染失败或超时。'));
       }
@@ -90,14 +116,23 @@ async function capture(browser: string, directory: string, document: string, out
   });
 }
 
-async function render(source: string) {
+export async function renderHtmlThumbnail(source: string, cancelIfUnused: CancelIfUnused) {
   const browser = await browserPath();
+  if (cancelIfUnused()) {
+    return;
+  }
+
   const directory = await mkdtemp(join(tmpdir(), 'studio-html-'));
   const document = join(directory, 'index.html');
   const output = join(directory, 'preview.png');
   try {
     await writeFile(document, buildThumbnailDocument(source, width, height));
-    await capture(browser, directory, document, output);
+    if (
+      cancelIfUnused() ||
+      !(await capture(browser, directory, document, output, cancelIfUnused))
+    ) {
+      return;
+    }
     if ((await stat(output)).size > 1024 * 1024) {
       throw new Error('HTML 缩略图超过大小限制。');
     }
@@ -116,44 +151,4 @@ async function render(source: string) {
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
-}
-
-const cache = new Map<string, Uint8Array>();
-const pending = new Map<string, Promise<Uint8Array>>();
-const slots: Promise<void>[] = [Promise.resolve(), Promise.resolve()];
-let nextSlot = 0;
-
-export function renderHtmlThumbnail(
-  pageId: string,
-  revision: bigint,
-  source: string,
-): Promise<Uint8Array> {
-  const key = pageId + ':' + revision;
-  const cached = cache.get(key);
-  if (cached) {
-    cache.delete(key);
-    cache.set(key, cached);
-    return Promise.resolve(cached);
-  }
-  const running = pending.get(key);
-  if (running) {
-    return running;
-  }
-  if (pending.size >= 24) {
-    return Promise.reject(new Error('HTML 缩略图任务繁忙，请稍后重试。'));
-  }
-
-  const slot = nextSlot;
-  nextSlot = (nextSlot + 1) % slots.length;
-  const task = slots[slot]!.then(async () => {
-    const bytes = await render(source);
-    cache.set(key, bytes);
-    if (cache.size > 32) {
-      cache.delete(cache.keys().next().value!);
-    }
-    return bytes;
-  }).finally(() => pending.delete(key));
-  pending.set(key, task);
-  slots[slot] = Promise.allSettled([task]).then(() => undefined);
-  return task;
 }

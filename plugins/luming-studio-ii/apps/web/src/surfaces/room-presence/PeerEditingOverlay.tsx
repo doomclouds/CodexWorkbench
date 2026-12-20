@@ -7,6 +7,37 @@ import { cursorLabelColor, participantColor, type RoomPresenceViewport } from '.
 import { useRoomEditingSnapshot } from './room-snapshot.js';
 import './peer-editing.css';
 
+export function FocusedDocumentEditors({
+  session,
+  objectId,
+}: {
+  readonly session: BoardRoomSession;
+  readonly objectId: string;
+}) {
+  const { participants, actorId, status } = useRoomEditingSnapshot(session);
+  const editors = new Map<string, string>();
+  if (status !== 'online') {
+    return null;
+  }
+
+  for (const participant of participants) {
+    if (participant.actorId !== actorId && participant.editingObjectIds?.includes(objectId)) {
+      editors.set(participant.actorId, participant.displayName);
+    }
+  }
+
+  return editors.size ? (
+    <div className="room-focused-editors" role="status">
+      {Array.from(editors, ([id, name]) => (
+        <span key={id}>
+          <span aria-hidden="true" style={{ backgroundColor: participantColor(id) }} />
+          {name} 正在编辑此文档
+        </span>
+      ))}
+    </div>
+  ) : null;
+}
+
 interface PeerEditingOverlayProps {
   readonly session: BoardRoomSession;
   readonly viewport: RoomPresenceViewport;

@@ -36,3 +36,7 @@
   pointer-events: none;
   transform: translateX(-50%);
 }
+
+.studio-ui-canvas-connector-label:has([data-canvas-label-empty]) {
+  background: transparent;
+}

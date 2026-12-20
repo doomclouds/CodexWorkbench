@@ -171,11 +171,18 @@ function readOperation(operation: ApplyFeedbackRequest['operation']): FeedbackOp
         expectedThreadVersion: requireVersion(operation.value.expectedThreadVersion),
       };
     case 'claimAttachment':
+      return {
+        kind: operation.case,
+        threadId: requireId(operation.value.threadId),
+        requestId: requireId(operation.value.requestId),
+      };
     case 'resetAttachmentClaim':
       return {
         kind: operation.case,
         threadId: requireId(operation.value.threadId),
         requestId: requireId(operation.value.requestId),
+        claimId:
+          operation.value.claimId === undefined ? undefined : requireId(operation.value.claimId),
       };
     case 'confirmAttachment':
       return {

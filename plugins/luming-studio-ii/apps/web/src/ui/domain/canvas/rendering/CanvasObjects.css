@@ -21,6 +21,7 @@
   border-top-color: var(--studio-ui-canvas-paper-secondary, light-dark(#ececec, #393e53));
   border-right-color: var(--studio-ui-canvas-muted, light-dark(#4f5d75, #bfc0c0));
   border-bottom-color: var(--studio-ui-surface, Canvas);
+  border-left-color: var(--studio-ui-shape-outline, light-dark(#95958f, transparent));
 }
 
 .studio-ui-canvas-raster-hit {

@@ -44,15 +44,9 @@ async function replaceText(value: string) {
 }
 
 describe('registered canvas text objects', () => {
-  it('checks the shape box before accessing its payload and only needs the passive font size', () => {
+  it('uses the projected shape size instead of hiding labels at a font size boundary', () => {
     const { geometry, object } = textViewProps();
-    const readText = vi.fn(() => '形状标签');
-    const readBody = vi.fn(() => ({
-      fontSize: 20,
-      get text() {
-        return readText();
-      },
-    }));
+    const readBody = vi.fn(() => ({ fontSize: 20, text: '形状标签' }));
     const visible = (zoom: number, version = 2) =>
       shapeExtension.isPassiveContentVisible!({
         object: { ...object, kind: 'shape' },
@@ -68,10 +62,39 @@ describe('registered canvas text objects', () => {
 
     expect(visible(0.125)).toBe(false);
     expect(readBody).not.toHaveBeenCalled();
-    expect(visible(0.39)).toBe(false);
+    expect(visible(0.39)).toBe(true);
     expect(visible(0.4)).toBe(true);
-    expect(visible(0.4, -1)).toBe(false);
-    expect(readText).not.toHaveBeenCalled();
+    expect(visible(0.4, -1)).toBe(true);
+    expect(readBody).not.toHaveBeenCalled();
+  });
+
+  it('keeps the short flow label legible across the old cutoff without changing its saved size', async () => {
+    const props = textViewProps();
+    const geometry = { ...props.geometry, width: 288, height: 144 };
+    const object = { ...props.object, geometry, kind: 'shape' as const };
+    const payload = { version: 1, value: { text: '到货后提醒客户', fontSize: 30 } };
+    const renderCaption = (zoom: number) =>
+      act(async () =>
+        root.render(
+          <CanvasText
+            {...props}
+            geometry={geometry}
+            object={object}
+            payload={payload}
+            zoom={zoom}
+            editRequest={undefined}
+          />,
+        ),
+      );
+
+    for (const zoom of [0.2, 0.25, 0.26, 0.29, 1]) {
+      await renderCaption(zoom);
+      const node = host.querySelector<HTMLElement>('.studio-ui-text-object');
+      expect(node?.textContent).toBe(payload.value.text);
+      expect(Number.parseFloat(node!.style.fontSize) * zoom).toBeCloseTo(zoom === 1 ? 30 : 10);
+    }
+    expect(payload.value.fontSize).toBe(30);
+    expect(props.request).not.toHaveBeenCalled();
   });
 
   it('keeps the draft, focus and caret when zooming an active text editor', async () => {
@@ -463,6 +486,64 @@ describe('registered canvas text objects', () => {
       expect(retention.mock.calls).toEqual([[true], [false]]);
       expect(request).toHaveBeenCalledTimes(2);
       expect(host.textContent).toBe('abcdef');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reconciles the acknowledged original command without dropping newer local input', async () => {
+    vi.useFakeTimers();
+    try {
+      const props = textViewProps();
+      const request = vi
+        .fn<TextViewProps['request']>()
+        .mockResolvedValueOnce({
+          ok: false,
+          message: '保存结果未知',
+          commandId: 'original-command',
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          payload: { version: 14, value: { text: '更新的本机稿' } },
+        });
+      type PublishSaveIssue = NonNullable<TextViewProps['onSaveIssue']>;
+      type SaveIssue = Parameters<PublishSaveIssue>[0];
+      let issue: SaveIssue | undefined;
+      function handleSaveIssue(next: SaveIssue) {
+        issue = next;
+        return () => {
+          if (issue === next) {
+            issue = undefined;
+          }
+        };
+      }
+      await act(async () =>
+        root.render(<CanvasText {...props} request={request} onSaveIssue={handleSaveIssue} />),
+      );
+      await replaceText('原始待确认稿');
+      await act(async () => vi.advanceTimersByTimeAsync(250));
+      expect(issue?.message).toContain('保存结果未知');
+      await replaceText('更新的本机稿');
+      const confirmation = {
+        commandId: 'original-command',
+        expectedVersion: 12,
+        payload: { version: 13, value: { text: '原始待确认稿' } },
+      };
+      await act(async () =>
+        issue?.acknowledge?.({ ...confirmation, commandId: 'another-command' }),
+      );
+      expect(issue).toBeDefined();
+      await act(async () => issue?.acknowledge?.({ ...confirmation, expectedVersion: 11 }));
+      expect(issue).toBeDefined();
+      await act(async () => issue?.acknowledge?.(confirmation));
+      expect(issue).toBeUndefined();
+      expect(editor().textContent).toBe('更新的本机稿');
+      await act(async () => vi.advanceTimersByTimeAsync(250));
+      expect(request).toHaveBeenNthCalledWith(2, {
+        expectedVersion: 13,
+        name: 'text.commit',
+        value: { text: '更新的本机稿', baseText: '原始待确认稿', close: false, adjacent: false },
+      });
     } finally {
       vi.useRealTimers();
     }

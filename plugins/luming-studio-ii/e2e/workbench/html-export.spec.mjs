@@ -37,7 +37,11 @@ test("[WB-HTML-EXPORT-01] HTML 分享下载使用正在看的保存版本，离�
     await expect(share).toBeVisible();
     await share.click();
     const popover = page.getByRole("dialog", { name: "分享与导出", exact: true });
-    await expect(popover.getByText("下载后可在浏览器中离线打开。", { exact: true })).toBeVisible();
+    await expect(
+      popover.getByText("正在查看 r0，已有更新版本。下载后可在浏览器中离线打开。", {
+        exact: true,
+      }),
+    ).toBeVisible();
     const downloadHtml = button(page, "下载 HTML");
     await expect(downloadHtml).toBeEnabled();
     await screenshot(page, testInfo, "html-download-popover");

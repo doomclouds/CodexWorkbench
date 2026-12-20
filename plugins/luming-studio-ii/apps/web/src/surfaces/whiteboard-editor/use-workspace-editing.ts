@@ -7,6 +7,7 @@ import type {
 import type {
   CanvasEditIntent,
   CanvasObjectIntent,
+  CanvasSaveConfirmation,
   CanvasTool,
 } from '../../ui/domain/canvas/index.js';
 import { canvasOwnsClipboard } from './board-clipboard.js';
@@ -41,6 +42,7 @@ interface WorkspaceEditingOptions {
   >;
   readonly editService?: WhiteboardEditorFeatures['editService'];
   readonly localDrafts?: WhiteboardEditorFeatures['localDrafts'];
+  readonly onTextDraftConfirmed: (objectId: string, confirmation: CanvasSaveConfirmation) => void;
   readonly tool: CanvasTool;
   readonly online: boolean;
   readonly mayEdit: boolean;
@@ -57,6 +59,7 @@ export function useWorkspaceEditing({
   editingSelection,
   editService,
   localDrafts,
+  onTextDraftConfirmed,
   tool,
   online,
   mayEdit,
@@ -131,8 +134,10 @@ export function useWorkspaceEditing({
   });
   const content = useContentEdits({
     boardId: board.boardId,
+    objectsById,
     service: editService,
     localDrafts,
+    onTextDraftConfirmed,
     canEdit: !undo.hasPendingEdit && mayEditContent,
     createCommandId,
     onApplied: handleEditApplied,

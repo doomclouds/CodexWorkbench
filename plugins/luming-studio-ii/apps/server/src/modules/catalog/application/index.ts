@@ -107,6 +107,7 @@ interface CatalogServices {
   readonly newBoardId: () => string;
   readonly now: () => number;
   readonly fingerprint: (value: string) => string;
+  readonly onBoardRenamed?: (boardId: string, actorId: string) => void;
 }
 
 const maxQueryLength = 512;
@@ -503,8 +504,13 @@ export function createCatalogApplication(repository: CatalogRepository, services
       duplicateBoard(repository, actor.id, command, (commandId, title) =>
         newBoard(services, commandId, title),
       ),
-    manageBoard: (actor: CatalogActor, command: ManageBoardCommand): CatalogReceipt =>
-      manageBoard(repository, actor.id, command, services.now),
+    manageBoard: (actor: CatalogActor, command: ManageBoardCommand): CatalogReceipt => {
+      const receipt = manageBoard(repository, actor.id, command, services.now);
+      if (command.operation.kind === 'rename' && receipt.kind === 'changed') {
+        services.onBoardRenamed?.(receipt.board.boardId, actor.id);
+      }
+      return receipt;
+    },
     purgeBoards: (actor: CatalogActor, command: PurgeBoardsCommand): CatalogReceipt =>
       purgeBoards(repository, actor.id, command),
     getReceipt: forActor(repository.getReceipt.bind(repository)),

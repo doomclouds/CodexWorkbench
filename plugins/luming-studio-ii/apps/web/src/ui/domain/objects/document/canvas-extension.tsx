@@ -30,7 +30,7 @@ import { canvasDocumentPaper } from './document-paper.js';
 import { DocumentCanvasAppearance, documentLayout } from './document-presentation.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
 import { documentIcons } from './DocumentToolbar.js';
-import { documentTreeDepth, isRecord } from './model.js';
+import { documentText, documentTreeDepth, isRecord } from './model.js';
 import './document-object.css';
 
 export interface DocumentCanvasAssetAccess {
@@ -39,9 +39,6 @@ export interface DocumentCanvasAssetAccess {
 }
 
 const documentAssets = createContext<DocumentCanvasAssetAccess>({});
-export const DocumentCanvasDraftPublisher = createContext<
-  ((objectId: string, draft: DocumentCommit | undefined) => void) | undefined
->(undefined);
 
 export function DocumentCanvasAssets({
   readAsset,
@@ -137,6 +134,11 @@ function readDocument(value: unknown): DocumentValue | undefined {
   }
 }
 
+export function describeDocumentContents(value: unknown): string | undefined {
+  const document = isRecord(value) ? readDocument({ ...value, version: 0 }) : undefined;
+  return document && [document.title, documentText(document.document)].filter(Boolean).join('\n');
+}
+
 function DocumentCanvasSession({
   id,
   payload,
@@ -153,11 +155,11 @@ function DocumentCanvasSession({
   annotationActive,
   nativeSourceRequest,
   downloadFile,
+  onDraftChange,
   request,
   object,
 }: Omit<CanvasObjectViewProps, 'geometry' | 'zoom'>) {
   const { readAsset, uploadImage } = useContext(documentAssets);
-  const publishDraft = useContext(DocumentCanvasDraftPublisher);
   const upload = useDocumentImageUpload(id, readOnly ? undefined : uploadImage);
   const resolveImage = useCallback(
     (source: string, signal: AbortSignal) => resolveDocumentAsset(source, signal, readAsset),
@@ -184,12 +186,12 @@ function DocumentCanvasSession({
       ? { id: blockId, sequence: nativeSourceRequest.sequence }
       : undefined;
 
+  function operation(draft: DocumentCommit) {
+    return { name: 'document.commit', expectedVersion: draft.expectedVersion, value: draft };
+  }
+
   async function handleCommit(draft: DocumentCommit): Promise<DocumentCommitResult> {
-    const receipt = await request({
-      name: 'document.commit',
-      expectedVersion: draft.expectedVersion,
-      value: draft,
-    });
+    const receipt = await request(operation(draft));
 
     if (!receipt.ok) {
       return { ok: false, message: receipt.message, current: readDocument(receipt.current?.value) };
@@ -243,7 +245,7 @@ function DocumentCanvasSession({
       onOpenPresentation={onOpenPresentation}
       onClosePresentation={onClosePresentation}
       onCommit={handleCommit}
-      onDraftChange={id && publishDraft ? (draft) => publishDraft(id, draft) : undefined}
+      onDraftChange={onDraftChange && ((draft) => onDraftChange(draft && operation(draft)))}
       onExport={downloadFile ? handleExport : undefined}
       onAnnotate={onAnnotateContent ? handleAnnotate : undefined}
       resolveImage={readAsset ? resolveImage : undefined}

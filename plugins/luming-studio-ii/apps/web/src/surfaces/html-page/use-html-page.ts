@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   HtmlPageEntry,
   HtmlPageService,
@@ -29,6 +29,19 @@ export function useHtmlPage(
   const checkForUpdates = useRef<() => void>(() => {});
   const selection = useRef<AbortController | null>(null);
   const loaded = useRef(false);
+
+  const observeLatest = useCallback((latest: bigint) => {
+    setState((prev) => {
+      if (prev.kind !== 'ready' || latest < prev.latest) {
+        return prev;
+      }
+      if (latest === prev.latest && prev.warning === undefined) {
+        return prev;
+      }
+
+      return { ...prev, latest, warning: undefined };
+    });
+  }, []);
 
   function failed(error: unknown) {
     const message = describePageProblem(error, 'HTML 页面加载失败。');
@@ -77,16 +90,7 @@ export function useHtmlPage(
           setState({ kind: 'error', message: '找不到这个 HTML 页面。' });
           loaded.current = false;
         } else {
-          setState((prev) => {
-            if (prev.kind !== 'ready' || latest < prev.latest) {
-              return prev;
-            }
-            if (latest === prev.latest && prev.warning === undefined) {
-              return prev;
-            }
-
-            return { ...prev, latest, warning: undefined };
-          });
+          observeLatest(latest);
         }
       } catch (error) {
         if (!signal.aborted) {
@@ -108,7 +112,7 @@ export function useHtmlPage(
       controller.abort();
       selection.current?.abort();
     };
-  }, [attempt, pageId, service, watchChanges]);
+  }, [attempt, pageId, service, watchChanges, observeLatest]);
 
   async function select(revision: bigint, historical: boolean): Promise<boolean> {
     selection.current?.abort();
@@ -163,5 +167,6 @@ export function useHtmlPage(
     select,
     updateEntry,
     failed,
+    observeLatest,
   };
 }

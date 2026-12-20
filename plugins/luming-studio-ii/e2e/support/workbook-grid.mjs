@@ -725,3 +725,55 @@ export function readChartPickerOverlap(page) {
     });
   });
 }
+
+export function workbookFindControls(page) {
+  const panel = page.locator("#fortune-search-replace");
+  return { panel, results: panel.locator("#searchAllbox .boxItem") };
+}
+
+export function workbookColorFilterControls(page, column) {
+  const filter = page.locator(".luckysheet-filter-options").nth(column);
+  const menu = page.locator(".fortune-filter-menu");
+  const submenu = page.locator(".luckysheet-filter-bycolor-submenu");
+  return {
+    filter,
+    menu,
+    submenu,
+    async openColorMenu() {
+      await menu.locator(".filter-bycolor-container").hover();
+    },
+    colorGroup(index) {
+      const group = submenu.locator(".color-list").nth(index);
+      return {
+        checkbox: group.getByRole("checkbox").nth(1),
+        swatch: group.locator(".color-label").nth(1),
+      };
+    },
+    valueItem(value) {
+      return menu.locator(".select-item").filter({
+        has: page.getByText(value, { exact: true }),
+      });
+    },
+    clear: menu.locator(".button-danger"),
+  };
+}
+
+export async function openWorkbookSizeMenu(page, name) {
+  const isRow = name === "height";
+  const locator = page.locator(isRow ? ".fortune-row-header" : ".fortune-col-header");
+  const position = isRow ? { x: 20, y: 40 } : { x: 590, y: 12 };
+  await locator.click({ button: "right", position });
+}
+
+export function workbookCustomFormatControls(page) {
+  const entry = page.locator(".fortune-toolbar-select-option").filter({
+    has: page.getByText("自定义格式", { exact: true }),
+  });
+
+  return {
+    entry,
+    arrow: entry.locator("svg"),
+    submenu: entry.locator(".more-format"),
+    dialog: page.locator("#luckysheet-search-format"),
+  };
+}

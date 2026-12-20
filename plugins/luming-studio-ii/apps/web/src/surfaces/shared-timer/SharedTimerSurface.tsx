@@ -171,7 +171,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
   }
 
   function renderPopover() {
-    const paused = phase === 'paused';
+    const canReset = phase === 'paused' || phase === 'ended';
     const editable = writable && !running && phase !== 'ended';
 
     return (
@@ -223,7 +223,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
               </div>
               {writable && (
                 <div className="whiteboard-shared-timer__slot">
-                  {paused ? (
+                  {canReset ? (
                     <button
                       type="button"
                       data-timer-action

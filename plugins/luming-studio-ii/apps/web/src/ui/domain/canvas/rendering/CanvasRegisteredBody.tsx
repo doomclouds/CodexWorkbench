@@ -1,4 +1,12 @@
-import { createContext, use, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
 import type { ComponentType } from 'react';
 import type {
   CanvasContentAnnotationRequest,
@@ -11,6 +19,10 @@ import type {
 type SubmitObjectIntent = NonNullable<CanvasProps['onObjectIntent']>;
 type RetainObject = (id: string, retain: boolean) => void;
 
+export const CanvasDraftPublisher = createContext<CanvasProps['onObjectDraftChange']>(undefined);
+export const CanvasSaveNoticePublisher =
+  createContext<CanvasObjectViewProps['onSaveIssue']>(undefined);
+
 export const BoardEditing = createContext(false);
 
 export function useEditPermission(access?: boolean | 'board') {
@@ -21,6 +33,8 @@ interface CanvasRegisteredBodyProps extends Omit<
   CanvasObjectViewProps,
   | 'readOnly'
   | 'request'
+  | 'onDraftChange'
+  | 'onSaveIssue'
   | 'onRetentionChange'
   | 'onEditingChange'
   | 'onOpenPresentation'
@@ -65,6 +79,17 @@ export function CanvasRegisteredBody({
   const { id, object } = props;
   const readOnly = !useEditPermission(canEditContent) || !onObjectIntent;
   const { kind } = object;
+  const stage = use(CanvasDraftPublisher);
+  const publishIssue = use(CanvasSaveNoticePublisher);
+  const [editorVersion, resetEditor] = useReducer((version: number) => version + 1, 0);
+  const onDraftChange = useCallback(
+    (operation: CanvasObjectOperation | undefined, keep?: boolean) => {
+      if (id !== undefined) {
+        stage?.(id, operation && { ...operation, objectId: id, kind }, keep, resetEditor);
+      }
+    },
+    [id, kind, stage],
+  );
   const target = useMemo(() => ({ id, kind, View }), [id, kind, View]);
   const authority = useRef<CanvasBodyAuthority | null>(null);
   const explicitRetention = useRef(false);
@@ -179,6 +204,9 @@ export function CanvasRegisteredBody({
   return (
     <View
       {...props}
+      key={editorVersion}
+      onDraftChange={stage && id !== undefined ? onDraftChange : undefined}
+      onSaveIssue={publishIssue}
       readOnly={readOnly}
       formatRequest={readOnly ? undefined : props.formatRequest}
       request={request}

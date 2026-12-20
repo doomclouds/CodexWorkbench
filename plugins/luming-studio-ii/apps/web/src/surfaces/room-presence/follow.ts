@@ -111,9 +111,14 @@ export function presenceMembers(
       canFollowParticipant(participant) === canFollowParticipant(previous) &&
       (participant.activityAtMillis ?? 0) > (previous.activityAtMillis ?? 0);
 
-    if (!previous || betterViewport || newerView) {
-      members.set(actorId, participant);
-    }
+    const represented = !previous || betterViewport || newerView ? participant : previous;
+    const editingObjectIds = [
+      ...new Set([...(previous?.editingObjectIds ?? []), ...(participant.editingObjectIds ?? [])]),
+    ];
+    members.set(
+      actorId,
+      editingObjectIds.length ? { ...represented, editingObjectIds } : represented,
+    );
   }
 
   return [...members.values()];
