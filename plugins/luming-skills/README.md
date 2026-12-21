@@ -1,8 +1,8 @@
 # Luming Skills
 
-**v1.0.2 · 新增界面与交互审查**
+**v1.1.0 · 新增「系统思维与设计」**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 25 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 26 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -61,6 +61,8 @@ codex plugin add luming-skills@codex-workbench
 - 「`$luming-ui-review` 我想删掉这个标签，能更干净吗？」会先核对目标，再找最依赖标签的状态，比较删减前后还能否分清对象和下一步操作。
 - 「`$luming-ui-review` 只看交互设计，检查保存失败后怎样继续」只做第二轮。
 
+还在研究软件应该解决什么问题时，可以手动调用「系统思维与设计」。例如「请用 `$luming-systems-thinking` 研究一下，两位成员的交付都通过了，团队的目标就一定达成了吗？用一次实际协作说明软件需要提供什么。」
+
 开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
 
 设计、编写和审查代码时，「见名知意」可以自动介入。也可以单独问「用 `$luming-naming` 看一下，只读这段调用，能分清消息已发送和设备已确认吗？」架构设计与架构审查共用这套判断。
@@ -83,6 +85,7 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
+| [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景建立系统模型，用反例检验不同理解会怎样影响软件设计。 |
 | [把问题说准](skills/luming-reframe/SKILL.md) | 可自动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。点名时完整教学，日常复杂讨论中简短讲解。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
 | [执行任务提示词](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词，或接着做本次聊天里已整理好的任务。 |
