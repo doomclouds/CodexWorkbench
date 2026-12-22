@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-teams",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "在 Codex 对话中管理团队成员和本机 ACP 提供方，按职位与权限委派任务，跟踪进度并由主代理逐项验收。",
   "author": { "name": "doomclouds" },
   "license": "MIT",

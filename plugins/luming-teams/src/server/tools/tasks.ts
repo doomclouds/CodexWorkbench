@@ -165,7 +165,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '委派团队成员',
       description:
-        '单人委派默认只读。仅用户明确要求修改且所选成员允许时可用 workspace-write。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮用 taskId 和 afterSequence=0 调用 team_wait。',
+        '仅按用户明确要求委派一名已引用成员。默认只读，用户要求修改且成员允许才可写。外发可能计费。重试复用 requestId，本轮用 team_wait 等待。',
       inputSchema: startInput,
       annotations: {
         readOnlyHint: false,
@@ -190,7 +190,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '并行委派团队成员',
       description:
-        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项任务，默认只读。只有用户明确要求修改且成员允许时才用 workspace-write。使用不同 requestId。会发送给外部提供方并可能计费。将各 taskId 及初始 afterSequence=0 放入 team_wait 的 targets 一起等待，逐项独立验收。不要再逐人调用 team_start。',
+        '用户明确委派多名已引用成员时整批调用一次。每人独立 requestId，重试复用。默认只读，用户要求修改且成员允许才可写。外发可能计费。本轮用 team_wait 批量等待。',
       inputSchema: groupInput,
       annotations: {
         readOnlyHint: false,
@@ -257,7 +257,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '等待成员任务更新',
       description:
-        '每次等待最多 15 秒。单任务传 taskId 和 afterSequence（初次为 0），多任务传 targets（每项 taskId 和 afterSequence）。遇到新消息、取消请求、交付或结束时提前返回。逐项读取 messages，记录 nextSequence，下次用其作为 afterSequence；hasMore 为 true 时继续读取。nextAction=respond 表示本页有待回复问题。收到 submitted 后独立复核交付并调用 team_review；本轮继续等待仍在排队或执行的任务。已读消息的最新收取状态用 team_get 重新读取。仅传 taskId 时按原方式等待交付或超时。等待不会重新派发。',
+        '单项传 taskId，批量传 targets。各项 afterSequence 从 0 起，按 nextSequence 续读。respond 时答疑，本轮继续等到交付或结束。submitted 后独立验收。',
       inputSchema: waitInput,
       annotations: localWrite,
       _meta: model,
@@ -284,8 +284,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     'team_get',
     {
       title: '查看任务',
-      description:
-        '读取当前项目的任务详情、交付或验收结论及任务消息。消息按创建序列 afterSequence（初次为 0）向后分页，使用返回的 nextSequence 继续读取。若需重新核对已读消息的收取状态，使用该消息之前的序列。待验收时一并取得当前交付凭据。部分输出不能验收。',
+      description: '查项目任务、验收凭据和消息。回查投递状态时用该消息之前的游标。',
       inputSchema: getInput,
       annotations: readOnly,
       _meta: model,
@@ -307,7 +306,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '向成员发送任务消息',
       description:
-        '仅在原委派对话中向仍支持通信的任务发送问题、回答、指令或信息。回答须以 replyTo 指向成员问题的 sequence。只有已向用户询问并等待其决定时才发送 decision，并用 replyTo 指向该问题。不得扩大原任务权限或范围。重试请复用同一 requestId。返回的消息状态用于核对队列或收取状态，queued 不代表成员已收到；继续用 team_wait 查看。',
+        '仅原委派对话可发送，不能扩大授权。answer 和 decision 用 replyTo 引用问题序号。已询问用户并等待决定时才发 decision。重试复用 requestId，queued 表示待投递。',
       inputSchema: sendMessageInput,
       annotations: { ...localWrite, idempotentHint: true, openWorldHint: true },
       _meta: model,
@@ -320,7 +319,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     'team_list',
     {
       title: '查找项目任务',
-      description: '按成员或状态分页读取当前项目的任务摘要，详情用 team_get。',
+      description: '分页查项目任务，详情用 team_get。',
       inputSchema: listInput,
       annotations: readOnly,
       _meta: model,
@@ -340,7 +339,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     'team_cancel',
     {
       title: '申请取消任务',
-      description: '只在用户要求停止指定任务时使用。若仍在取消中，继续等待实际回执。',
+      description: '仅按用户要求取消并等待实际回执。',
       inputSchema: taskInput,
       annotations: { ...localWrite, destructiveHint: true },
       _meta: model,
@@ -361,7 +360,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '提交独立验收',
       description:
-        '用 team_wait 或 team_get 给出的交付版本及 reviewToken 逐项验收。须提供独立核查依据，全部通过才能 accept，reject 需说明未达标项和反馈。',
+        '用当前交付版本及凭据逐项独立验收并提供依据。全通过才 accept，reject 须反馈。部分输出不可验收。',
       inputSchema: reviewInput,
       annotations: localWrite,
       _meta: model,

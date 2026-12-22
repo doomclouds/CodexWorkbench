@@ -273,8 +273,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_catalog',
     {
       title: '查询团队目录',
-      description:
-        '只读查询全局成员和提供方 ID、状态、版本和引用数。修改前先查，返回值不含启动设置和职责。',
+      description: '修改前查全局成员和提供方 ID、版本、状态及引用数。',
       inputSchema: emptyInput,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: model,
@@ -299,7 +298,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     {
       title: '添加团队提供方',
       description:
-        '用户明确要求时添加提供方。仅 DSH 可将 settings.permissionMode 设为 workspace-write。acp 使用可信只读适配器绝对路径及逐项参数，deepseek-harness 允许 entryPath 为 null。不得传密钥。保存前向用户确认程序，不启动。',
+        '按用户要求创建，程序须用户确认。仅 DSH 可写。通用 ACP 需可信只读程序的绝对路径和逐项参数。禁止传密钥。',
       inputSchema: providerDraftSchema,
     },
     (input, extra) => run({ action: 'createProvider', input }, extra),
@@ -308,8 +307,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_provider_update',
     {
       title: '修改团队提供方',
-      description:
-        '按用户要求用 team_catalog 的 ID 和版本修改名称、启用状态或完整设置。启动入口、参数变化或提升权限须经用户确认。',
+      description: '按用户要求用目录 ID 及版本修改。程序或参数变化、提权须用户确认。',
       inputSchema: providerUpdate,
     },
     (input, extra) => run({ action: 'updateProvider', ...input }, extra),
@@ -318,7 +316,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_provider_delete',
     {
       title: '删除团队提供方',
-      description: '按用户要求删除未引用的提供方配置。确认对象及版本，不删除外部文件或历史。',
+      description: '按用户要求确认后删除未引用配置，保留文件及历史。',
       inputSchema: providerTarget,
       destructive: true,
     },
@@ -329,7 +327,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     {
       title: '添加团队成员',
       description:
-        '仅在用户要求时创建全局成员。默认只读，允许工作区写入需明确配置 permissionMode 并经宿主确认。引用已配置的提供方 ID 和原始模型 ID，不创建会话。',
+        '按用户要求创建，用已有提供方及原始模型 ID。默认只读，可写须明确授权及宿主确认。',
       inputSchema: memberSchema,
     },
     (input, extra) => run({ action: 'createMember', input }, extra),
@@ -338,8 +336,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_member_update',
     {
       title: '修改团队成员',
-      description:
-        '按用户要求修改指定成员，仅提交变动字段。用 team_catalog 返回的 ID 和版本。已有任务或绑定不能换提供方。',
+      description: '按用户要求修改，传目录 ID、版本和变动项。有任务或绑定不得换提供方。',
       inputSchema: memberUpdate,
     },
     (input, extra) => run({ action: 'updateMember', ...input }, extra),
@@ -348,7 +345,7 @@ export function registerModelManagement(server: McpServer, admin: Administration
     'team_member_delete',
     {
       title: '删除团队成员',
-      description: '按用户要求删除未引用的成员，须经用户确认。已有历史请停用。',
+      description: '按用户要求确认后删除未引用成员，有历史则停用。',
       inputSchema: memberTarget,
       destructive: true,
     },

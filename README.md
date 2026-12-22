@@ -72,6 +72,14 @@ node tooling/check-repository.mjs
 
 文本检查覆盖编码、换行、JSON、Markdown 本地链接与 Skill 基础结构。推送 Git 标签（tag）时，GitHub Actions 在 Windows 和 macOS 上执行测试、类型检查、构建、Studio II 和 Teams 的运行包一致性检查及浏览器回归。普通分支推送和 Pull Request 不触发。构建后可分别执行 `pnpm test:studio-ii-release` 和 `pnpm test:teams-release`。自动检查不替代真实宿主验收。
 
+### Studio II 与 Teams 的联合工具预算
+
+用 `pnpm check:mcp-budget` 一起检查两个插件的商城运行包。改过工具定义时先构建对应插件，源码改动才会反映在检查结果里。仓库的 `pnpm check`、`pnpm test`、`pnpm build` 和两个插件的 `build:runtime` 均运行联合检查。检查使用临时数据目录，读取 MCP 握手与完整工具列表，不调用模型。
+
+两个插件对模型可见的工具合计最多 **55,000 个 UTF-8 字节**，单项最多 8,000 字节。任一原有工具缺失也会失败。优先缩短公共说明和冗余描述，保持权限、调用条件与验收要求清楚。新增工具自动计入总量，确认对外提供后将名称加入[必备清单](tooling/check-mcp-budget.mjs)。
+
+口径参考 [Codex 0.179.0 的工具可见性判定](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/src/mcp_tool_exposure.rs#L203-L225)和[工具定义序列化](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/src/tools/handlers/mcp.rs)。检查在合并命名空间之前逐工具计入名称、说明、插件归属和规范化后的参数。每个可见工具都会计入一次公共说明，限应用界面的工具不计。超长描述和大型 Schema 按宿主裁剪前的长度保守估算。宿主的 64,000 字节上限由 Agent 插件共享，额外安装的其他插件可能占用剩余空间。宿主升级或新增插件时应复核实际发往模型的工具清单。
+
 ## 当前目录
 
 ```text
