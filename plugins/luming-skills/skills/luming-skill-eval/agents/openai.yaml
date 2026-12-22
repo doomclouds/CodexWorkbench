@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 技能效果评测"
+  short_description: "用相同任务比较两版指令，检查 Agent 的实际行为是否改善或退化"
+  default_prompt: "请用 $luming-skill-eval 比较当前指令和这次改法，看看它们是否让 Agent 做出了不同的决定，检测误触发，并说明证据。"
+policy:
+  allow_implicit_invocation: false

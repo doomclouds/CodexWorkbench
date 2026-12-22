@@ -1,8 +1,8 @@
 # Luming Skills
 
-**v1.1.0 · 新增「系统思维与设计」**
+**v1.2.0 · 新增「技能效果评测」和「追溯设计决定」**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 26 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 28 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -45,7 +45,9 @@ codex plugin add luming-skills@codex-workbench
 
 未点名时，普通操作和状态查询保持简洁。讨论架构、技术选型、复杂需求或故障原因时，助手可以主动讲解 **3～5 个关键概念**，告诉你怎样辨别相似现象、下一步怎么问。要求简答时按你的要求回答。
 
-用 `$luming-sharpen` 整理任务，读过提示词后，在同一聊天发送 `$luming-run-brief` 即可开始执行。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。
+在同一聊天刚确认一个方案后，发送 `$luming-run-brief` 即可按最新决定执行。可以先用 `$luming-sharpen` 整理任务，也可以直接讨论确认方案。目标或方案仍有歧义时，会请你按主题指认或选择。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。已经交接的任务不会因再次输入技能名而自动开工或重新派发。
+
+如果在侧对话确认了方案，还可以说「用 `$luming-run-brief` 把刚确认的任务发给主窗口执行」，将最终任务、授权和验收条件交给其对应的主对话。仅需传达决定时，说「用 `$luming-run-brief` 只把结论同步给主窗口」，这条消息不新增执行授权。侧对话会回报实际交接状态。执行任务的交接完成后，由主对话实施和交付。
 
 有几个可行做法、需要决定选哪个时，用 `$luming-compare-options`。
 
@@ -85,10 +87,12 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
+| [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
+| [追溯设计决定](skills/luming-why/SKILL.md) | 手动 | 从提交和设计记录追溯当时的约束、后续变化和仍然适用的理由。参考 pstack 的 [Why](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/why/SKILL.md)。 |
 | [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景建立系统模型，用反例检验不同理解会怎样影响软件设计。 |
 | [把问题说准](skills/luming-reframe/SKILL.md) | 可自动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。点名时完整教学，日常复杂讨论中简短讲解。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
-| [执行任务提示词](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词，或接着做本次聊天里已整理好的任务。 |
+| [执行或交接任务](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词或当前聊天里已整理好的任务，也可按明确要求从侧对话向主对话同步结论、交接执行。 |
 | [用自己的话复述](skills/luming-in-your-own-words/SKILL.md) | 手动 | 译自 pstack 的 [in-your-own-words](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/in-your-own-words/SKILL.md)。多轮委托的示例和复述后的交付边界来自 Luming 的本地实践。 |
 | [用大白话重说](skills/luming-simplify-reply/SKILL.md) | 手动 | 译自 pstack 的 [bro](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/bro/SKILL.md)。用日常语言重说上一条助手答复，保留结论和关键条件。 |
 | [整理我的协作习惯](skills/luming-capture-preferences/SKILL.md) | 手动 | 改编自 pstack 的 [automate-me](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/automate-me/SKILL.md)。从用户指定的材料提炼长期约定，按适用范围归入已有规则或专项技能。 |

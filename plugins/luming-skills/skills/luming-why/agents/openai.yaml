@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 追溯设计决定"
+  short_description: "查提交、PR 和设计记录，解释当初为什么这样决定，以及理由今天是否仍成立"
+  default_prompt: "请使用 $luming-why 追溯这项设计决定，查清当初选这种做法的理由、后续变化和今天仍适用的条件。"
+policy:
+  allow_implicit_invocation: false
