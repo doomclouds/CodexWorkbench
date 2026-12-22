@@ -258,7 +258,7 @@ test('reads group progress in one snapshot and loads details and bounded activit
     transactions.mock.resetCalls();
     const result = run();
     const dataQueries = readQueries.mock.calls.filter(({ arguments: [sql] }) =>
-      /\bFROM\s+(?:tasks|task_events)\b/iu.test(sql),
+      /\bFROM\s+(?:tasks|task_events|task_messages)\b/iu.test(sql),
     );
     const starts = transactions.mock.calls.filter(({ arguments: [sql] }) => sql === 'BEGIN');
     assert.equal(starts.length, 1);
@@ -268,7 +268,7 @@ test('reads group progress in one snapshot and loads details and bounded activit
 
   const ids = [c.id, b.id, a.id];
   const changed = reads(() => store.progressBatch(ids, [0, 1, 0], 3));
-  assert.equal(changed.count, 3);
+  assert.equal(changed.count, 4);
   assert.deepEqual(
     changed.result.map(({ progress }) => progress.id),
     ids,
@@ -297,7 +297,7 @@ test('reads group progress in one snapshot and loads details and bounded activit
   assert.equal(unchanged.count, 1);
   assert.ok(unchanged.result.every(({ activity }) => activity === undefined));
   const detail = reads(() => store.activity(a.id, 3));
-  assert.equal(detail.count, 2);
+  assert.equal(detail.count, 3);
   assert.equal(detail.result.task.revision, 7);
   assert.deepEqual(
     detail.result.events.map(({ sequence }) => sequence),

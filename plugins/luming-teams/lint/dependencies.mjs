@@ -58,7 +58,19 @@ const scopedAccess = [
   },
   {
     package: 'node:crypto',
-    caller: /^\.\/(?:storage\/.+|server\/tools\/(?:tasks|admin)\.ts)$/u,
+    caller: /^\.\/(?:storage\/.+|server\/tools\/(?:tasks|admin)\.ts|server\/member\/bridge\.ts)$/u,
+  },
+  {
+    package: 'node:http',
+    caller: /^\.\/server\/member\/bridge\.ts$/u,
+  },
+  {
+    package: '@modelcontextprotocol/sdk/server/streamableHttp.js',
+    caller: /^\.\/server\/member\/bridge\.ts$/u,
+  },
+  {
+    package: 'zod',
+    caller: /^\.\/(?:contracts\/.+|server\/member\/bridge\.ts)$/u,
   },
   {
     package: 'node:sqlite',

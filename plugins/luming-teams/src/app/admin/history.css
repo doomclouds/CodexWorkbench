@@ -97,6 +97,10 @@
   --admin-task-status: var(--teams-ui-warning);
 }
 
+.admin-task-pill[data-attention] {
+  --admin-task-status: var(--teams-ui-warning);
+}
+
 .admin-task-pill .teams-ui-status[data-tone] {
   color: inherit;
   font-size: inherit;
@@ -427,10 +431,6 @@
 
 .admin-task-delivery .task-markdown > h4 {
   font-size: var(--teams-ui-text-section);
-}
-
-.admin-timeline-toggle {
-  justify-self: start;
 }
 
 .admin-detail-section ul {

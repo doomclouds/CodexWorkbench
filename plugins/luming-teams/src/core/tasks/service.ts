@@ -13,6 +13,7 @@ import { memberId } from '../projects/project.ts';
 import { executeTask } from './execution.ts';
 import { initialTask, isActive, requestCancellation, stop } from './lifecycle.ts';
 import { reviewTask } from './review.ts';
+import { taskCommunication } from './communication.ts';
 
 function validate(request: TaskRequest) {
   const ids = request.acceptanceCriteria.map((item) => item.id);
@@ -224,6 +225,14 @@ export function createTaskService(
   }
 
   return {
+    ...taskCommunication(store, origin.threadId, get, (ids) =>
+      recover(
+        store,
+        runtime,
+        ids.filter((id) => !jobs.has(id)),
+        faults,
+      ),
+    ),
     start: (input: TaskInput) => start([input], false)[0]!.task,
     startGroup(inputs: TaskInput[], title: string) {
       const validText = typeof title === 'string' && title.isWellFormed() && !title.includes('\0');

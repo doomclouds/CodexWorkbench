@@ -183,7 +183,7 @@ test('initializes only the built-in provider, and retains edits across instances
   assert.deepEqual(store.listMembers(), []);
   {
     using database = new DatabaseSync(databasePath);
-    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 4);
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 5);
   }
   const changed = store.updateProvider(provider.id, provider.revision, () => ({
     ...providerInput(provider),
@@ -501,7 +501,7 @@ for (const [damage, mutate] of [
       {
         using database = new DatabaseSync(databasePath);
         mutate(database);
-        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 4);
+        assert.equal(database.prepare('PRAGMA user_version').get().user_version, 5);
       }
       const original = readFileSync(databasePath);
       const sessions = createSessionStore(directory);
@@ -524,6 +524,18 @@ for (const [damage, mutate] of [
     },
   );
 }
+
+test('refuses a damaged v4 schema without migrating or rewriting it', (context) => {
+  const { store, databasePath } = setup(context);
+  store.getProvider(providerId);
+  {
+    using database = new DatabaseSync(databasePath);
+    database.exec('DROP TABLE task_messages; DROP TABLE task_events; PRAGMA user_version = 4;');
+  }
+  const original = readFileSync(databasePath);
+  assert.throws(() => store.getProvider(providerId), /Unsupported Teams database schema/);
+  assert.deepEqual(readFileSync(databasePath), original);
+});
 
 test('reads current schema without acquiring a write lock', (context) => {
   const { directory, store, databasePath } = setup(context);

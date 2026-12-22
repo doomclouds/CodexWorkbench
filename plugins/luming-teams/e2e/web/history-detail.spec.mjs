@@ -109,7 +109,7 @@ test('两次任务使用同名模型，历史保留各自的执行快照，并�
   await expect(detail.getByRole('tab')).toHaveText([
     '成员交付',
     '任务要求',
-    '执行时间线',
+    '任务进展',
     '验收记录',
   ]);
   await assertReadable(host);
@@ -215,8 +215,11 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
   expect(external).toEqual([]);
   expect(dialogs).toEqual([]);
 
-  await selectDetailTab(frame, '执行时间线');
-  const timeline = detail.getByRole('list', { name: '执行时间线' });
+  await selectDetailTab(frame, '任务进展');
+  const tools = detail.getByRole('checkbox', { name: '显示工具活动' });
+  await expect(tools).not.toBeChecked();
+  await tools.check();
+  const timeline = detail.getByRole('list', { name: '任务进展' });
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
   const expand = detail.getByRole('button', { name: /查看较早的 .* 条记录/u });
   await expect(expand).toBeVisible();
@@ -229,8 +232,8 @@ test('任务详情安全排版 Markdown，支持明暗主题、窄窗和完整�
   const timestamps = await timeline
     .locator('time')
     .evaluateAll((items) => items.map((item) => item.dateTime));
-  expect(timestamps).toEqual([...timestamps].sort((left, right) => left.localeCompare(right)));
-  await capture(host, info, '展开执行时间线');
+  expect(timestamps).toEqual([...timestamps].sort((left, right) => right.localeCompare(left)));
+  await capture(host, info, '展开任务进展');
   await detail.getByRole('button', { name: '收起较早记录' }).click();
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
 

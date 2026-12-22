@@ -5,10 +5,11 @@ import {
   defaultProviderId,
 } from '../contracts/configuration.ts';
 
-export const schemaVersion = 4;
+export const schemaVersion = 5;
+export const previousSchemaVersion = 4;
 export const builtInProviderId = defaultProviderId;
 
-let expectedSchema: string | undefined;
+let expectedSchemas: Record<4 | 5, string> | undefined;
 
 function schemaDefinition(database: DatabaseSync): string {
   const entries = database
@@ -23,20 +24,26 @@ function schemaDefinition(database: DatabaseSync): string {
   return JSON.stringify(entries);
 }
 
-export function requireCurrentSchema(database: DatabaseSync): void {
-  if (expectedSchema === undefined) {
+function requireSchema(database: DatabaseSync, version: 4 | 5): void {
+  if (expectedSchemas === undefined) {
     using reference = new DatabaseSync(':memory:');
-    createSchema(reference);
-    expectedSchema = schemaDefinition(reference);
+    createVersionFourTables(reference);
+    const previous = schemaDefinition(reference);
+    createMessageTable(reference);
+    expectedSchemas = { 4: previous, 5: schemaDefinition(reference) };
   }
-  if (schemaDefinition(database) !== expectedSchema) {
+  if (schemaDefinition(database) !== expectedSchemas[version]) {
     throw new Error(
       'Unsupported Teams database schema: current version has a different structure.',
     );
   }
 }
 
-export function createSchema(database: DatabaseSync): void {
+export function requireCurrentSchema(database: DatabaseSync): void {
+  requireSchema(database, schemaVersion);
+}
+
+function createVersionFourTables(database: DatabaseSync): void {
   database.exec(`
     CREATE TABLE providers (
       id TEXT PRIMARY KEY NOT NULL,
@@ -175,6 +182,42 @@ export function createSchema(database: DatabaseSync): void {
       PRIMARY KEY (task_id, sequence)
     ) STRICT;
   `);
+}
+
+function createMessageTable(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE task_messages (
+      task_id TEXT NOT NULL,
+      sequence INTEGER NOT NULL CHECK (sequence >= 1),
+      request_id TEXT NOT NULL,
+      sender TEXT NOT NULL CHECK (sender IN ('leader', 'member')),
+      recipient TEXT NOT NULL CHECK (recipient IN ('leader', 'member')),
+      kind TEXT NOT NULL CHECK (kind IN (
+        'report', 'question', 'answer', 'instruction', 'information', 'decision'
+      )),
+      text TEXT NOT NULL,
+      reply_to INTEGER,
+      stage TEXT,
+      next TEXT,
+      status TEXT NOT NULL CHECK (status IN (
+        'queued', 'offered', 'acknowledged', 'replied', 'expired', 'cancelled', 'unknown'
+      )),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (task_id, sequence),
+      UNIQUE (task_id, sender, request_id),
+      FOREIGN KEY (task_id, sequence) REFERENCES task_events(task_id, sequence) ON DELETE RESTRICT,
+      FOREIGN KEY (task_id, reply_to) REFERENCES task_messages(task_id, sequence) ON DELETE RESTRICT,
+      CHECK ((reply_to IS NOT NULL) = (kind IN ('answer', 'decision'))),
+      CHECK ((kind = 'decision' AND sender = 'leader' AND recipient = 'leader') OR
+        (kind <> 'decision' AND sender <> recipient))
+    ) STRICT;
+  `);
+}
+
+export function createSchema(database: DatabaseSync): void {
+  createVersionFourTables(database);
+  createMessageTable(database);
   const timestamp = Date.now();
   const settings = {
     entryPath: null,
@@ -194,5 +237,11 @@ export function createSchema(database: DatabaseSync): void {
       timestamp,
       timestamp,
     );
+  database.exec(`PRAGMA user_version = ${schemaVersion}`);
+}
+
+export function migrateSchema(database: DatabaseSync): void {
+  requireSchema(database, previousSchemaVersion);
+  createMessageTable(database);
   database.exec(`PRAGMA user_version = ${schemaVersion}`);
 }

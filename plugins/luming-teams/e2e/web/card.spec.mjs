@@ -509,7 +509,7 @@ test('宿主内联卡片保持任务身份、键盘焦点、版本顺序并同�
   });
   await expect(frame.getByText('验收通过', { exact: true })).toBeVisible();
   await expect(frame.getByText('2 / 2 项通过')).toBeVisible();
-  await expect(frame.getByText('项目与会话范围已复核')).toBeVisible();
+  await expect(frame.locator('.detail-content').getByText('项目与会话范围已复核')).toBeVisible();
   await summary.press('Space');
   await expect(details).not.toHaveAttribute('open', '');
   await summary.press('Space');
@@ -551,7 +551,8 @@ test('270 px 待验收卡片折叠失联时保留进度，恢复后可展开验�
   await respond(page, { ...initialTask, ...accepted, revision: initialTask.revision + 1 });
   await expect(frame.locator('.status')).toHaveText('验收通过');
   await expect(warning).toHaveCount(0);
-  await expect(progress).toHaveText('2 / 2 项通过');
+  await expect(progress).toContainText('2 / 2 项通过');
+  await expect(progress.getByText(accepted.review.summary)).toBeVisible();
   await expect(details).not.toHaveAttribute('open', '');
   await expect(frame.locator('button, input, textarea, select')).toHaveCount(0);
   await frame.locator('summary').press('Enter');
@@ -828,7 +829,7 @@ for (const example of stateExamples) {
         example.status === 'rejected' ? cardColors.light.danger : cardColors.light.success,
       );
       await expect(count).toHaveCSS('white-space', 'nowrap');
-      if (example.status === 'rejected') {
+      if (example.review.summary) {
         const summary = frame.locator('.progress').getByText(example.review.summary);
         await expect(summary).toBeVisible();
         await expect(summary).toHaveCSS('color', cardColors.light.text);

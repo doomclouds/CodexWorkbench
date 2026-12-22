@@ -12,6 +12,7 @@ import { sessionKey } from '../core/projects/project.ts';
 import { withSession } from '../core/sessions/manager.ts';
 import { configure, createLocalAcpProvider } from '../providers/acp/provider.ts';
 import { createDeepSeekProvider } from '../providers/deepseek-harness/provider.ts';
+import { openMemberBridge } from '../server/member/bridge.ts';
 import { createConfigurationStore } from '../storage/configuration/store.ts';
 import { teamsHome } from '../storage/home.ts';
 import { bindProject, type BoundProject } from '../storage/projects.ts';
@@ -87,8 +88,14 @@ export function createMemberRunner(options: TeamOptions) {
         openObserver: observer,
         provider:
           provider.kind === 'deepseek-harness'
-            ? createDeepSeekProvider(provider.settings, provider.id, access, createPermissionPatch)
-            : createLocalAcpProvider(provider),
+            ? createDeepSeekProvider(
+                provider.settings,
+                provider.id,
+                access,
+                createPermissionPatch,
+                openMemberBridge,
+              )
+            : createLocalAcpProvider(provider, openMemberBridge),
         endpoint,
         operation: (session, binding) =>
           run(session, binding, member, () => store.assertCurrent(binding, endpoint)),

@@ -96,6 +96,7 @@ export const delivery = z.strictObject({
   submittedAt: z.int(),
 });
 const snapshot = z.strictObject({
+  communication: z.boolean().optional(),
   memberName: required,
   memberAvatar: required,
   memberRevision: z.int().positive(),

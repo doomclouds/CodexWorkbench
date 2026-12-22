@@ -1,6 +1,7 @@
 import { cardSchema } from '../../src/contracts/card.ts';
 import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -428,6 +429,58 @@ async function verifyGroup(thread, members, singleToken) {
   return { taskIds, groupToken };
 }
 
+async function verifyCommunication(leader, otherThread) {
+  const { provider, members } = createTeamConfiguration(
+    join(root, '.codexworkbench', server, 'data'),
+  );
+  const current = provider.get(defaultProviderId);
+  const entryPath = join(source, 'tests', 'fixtures', 'communication-agent.mjs');
+  provider.update(current.id, current.revision, { settings: { ...current.settings, entryPath } });
+  const member = members.create(memberInput('通信核验员'));
+  const start = await leader.tool('team_start', request(member.id, 'host-communication'));
+  assert.ok(!start.isError);
+  const { taskId } = start.structuredContent;
+  let question;
+  let afterSequence = 0;
+  const deadline = Date.now() + 12000;
+  while (!question && Date.now() < deadline) {
+    const response = await leader.tool('team_wait', {
+      targets: [{ taskId, afterSequence }],
+      timeoutMs: 1500,
+    });
+    assert.ok(!response.isError);
+    const [update] = response.structuredContent.tasks;
+    assert.equal(update.status, 'running');
+    question = update.messages.find((item) => item.kind === 'question');
+    afterSequence = update.nextSequence;
+  }
+  assert.ok(question);
+  const reply = {
+    taskId,
+    kind: 'answer',
+    replyTo: question.sequence,
+    requestId: randomUUID(),
+    text: randomUUID(),
+  };
+  assert.equal((await otherThread.tool('team_send_message', reply)).isError, true);
+  const sent = await leader.tool('team_send_message', reply);
+  assert.equal(sent.structuredContent.message.status, 'queued');
+  const end = await leader.tool('team_wait', { taskId });
+  assert.equal(end.structuredContent.status, 'submitted');
+  assert.ok(end.structuredContent.delivery.content.includes(reply.text));
+  const card = await leader.tool('team_progress', { taskId, cardToken: start._meta.cardToken });
+  const { messages, reportCount } = cardSchema.parse(card.structuredContent);
+  assert.equal(reportCount, 2);
+  assert.equal(
+    messages.find((item) => item.sequence === sent.structuredContent.message.sequence).status,
+    'acknowledged',
+  );
+  assert.equal(card.structuredContent.delivery, undefined);
+  console.log(
+    'Installed runtime verified report, question, cross-thread rejection, reply, acknowledgement and matching delivery.',
+  );
+}
+
 async function verify(call, members) {
   const cwd = join(root, 'project-A');
   const other = join(root, 'project-B');
@@ -492,6 +545,7 @@ async function verify(call, members) {
     'Verified two threads in project A, group card token isolation and isolation from project B.',
   );
   await verifyAdmin(first, second, third, members, taskId, group.taskIds);
+  await verifyCommunication(first, second);
 }
 
 async function run(members) {

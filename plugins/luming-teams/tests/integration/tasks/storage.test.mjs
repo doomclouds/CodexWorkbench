@@ -7,8 +7,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { parseRequest } from '../../../src/contracts/task.ts';
-import { initialTask, phaseChange, transition } from '../../../src/core/tasks/lifecycle.ts';
+import { taskChannel } from '../../../src/core/tasks/communication.ts';
+import {
+  initialTask,
+  phaseChange,
+  requestCancellation,
+  transition,
+} from '../../../src/core/tasks/lifecycle.ts';
 import { createConfigurationStore } from '../../../src/storage/configuration/store.ts';
+import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { createTaskStore } from '../../../src/storage/tasks/store.ts';
 import { memberInput } from '../../support/member.mjs';
 
@@ -42,7 +49,10 @@ function nextState(store, id, status, phase) {
 
 function submit(store, id) {
   nextState(store, id, 'running', 'preparing');
+  return submitRunning(store, id);
+}
 
+function submitRunning(store, id) {
   return store.change(id, (current) => {
     const change = transition(current, 'submitted', 'awaiting_review', 'submitted');
     const submittedAt = change.state.updatedAt;
@@ -190,7 +200,7 @@ test('reports malformed stored delivery data and rolls back malformed changes', 
   assert.throws(() => store.get(initial.id), /artifacts/);
 });
 
-test('a fresh database creates all seven tables in one transaction', (t) => {
+test('a fresh database creates all eight tables in one transaction', (t) => {
   const { configuration, directory } = setup(t);
   assert.deepEqual(configuration.listMembers(), []);
   using database = new DatabaseSync(join(directory, 'bindings.sqlite'));
@@ -205,10 +215,436 @@ test('a fresh database creates all seven tables in one transaction', (t) => {
       'session_bindings',
       'task_deliveries',
       'task_events',
+      'task_messages',
       'task_reviews',
       'tasks',
     ],
   );
+});
+
+test('upgrades a v4 database once across processes without changing existing records', async (t) => {
+  const { configuration, directory, store } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const binding = {
+    key: { projectId, memberId: member.id },
+    providerId: member.providerId,
+    sessionId: 'session',
+    permissionMode: 'read-only',
+  };
+  const sessions = createSessionStore(directory);
+  sessions.insert(binding, {
+    kind: 'deepseek-harness',
+    entryPath: null,
+    permissionMode: 'read-only',
+  });
+  const initial = initialTask('task', projectId, request(member.id), origin);
+  store.create(initial, () => {});
+  submit(store, initial.id);
+  store.change(initial.id, (task) => {
+    const change = transition(task, 'accepted', 'finished', 'accepted');
+    change.review = {
+      expectedRevision: task.revision,
+      decision: 'accept',
+      reviewerKind: 'codex',
+      reviewerModel: null,
+      summary: 'Reviewed',
+      checks: [{ criterionId: 'c1', result: 'passed', reason: 'Confirmed' }],
+      evidence: [{ kind: 'inspection', description: 'Verified' }],
+      reviewedAt: change.state.updatedAt,
+    };
+
+    return change;
+  });
+
+  const databasePath = join(directory, 'bindings.sqlite');
+  const tables = [
+    'members',
+    'providers',
+    'tasks',
+    'session_bindings',
+    'task_events',
+    'task_reviews',
+    'task_deliveries',
+  ];
+  function allRecords(database) {
+    return tables.map((table) =>
+      database.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(),
+    );
+  }
+  let original;
+  {
+    using database = new DatabaseSync(databasePath);
+    database.exec('DROP TABLE task_messages; PRAGMA user_version = 4;');
+    original = allRecords(database);
+  }
+  const taskStoreUrl = new URL('../../../src/storage/tasks/store.ts', import.meta.url).href;
+  const script = `
+    import { createTaskStore } from ${JSON.stringify(taskStoreUrl)};
+    const store = createTaskStore(process.argv[1], 'project');
+    process.stdout.write(String(store.get('task').revision));
+  `;
+  const run = promisify(execFile);
+  const outputs = await Promise.all(
+    Array.from({ length: 2 }, () =>
+      run(process.execPath, ['--input-type=module', '-e', script, directory], { timeout: 10000 }),
+    ),
+  );
+  assert.deepEqual(
+    outputs.map(({ stdout }) => stdout),
+    ['4', '4'],
+  );
+  using database = new DatabaseSync(databasePath);
+  assert.equal(database.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.deepEqual(allRecords(database), original);
+  assert.deepEqual(database.prepare('SELECT * FROM task_messages').all(), []);
+  assert.deepEqual(sessions.find(binding.key), binding);
+  assert.deepEqual(store.messages(initial.id, 0, 100), []);
+});
+
+function startMessaging(store, member, id = 'task', communication = true) {
+  store.create(initialTask(id, projectId, request(member.id, id), origin), () => {});
+  return store.change(id, (task) => {
+    const change = transition(task, 'running', 'working', 'Current tool progress');
+    change.state.snapshot = {
+      communication,
+      memberName: member.name,
+      memberAvatar: member.avatar,
+      memberRevision: member.revision,
+      memberInstructions: member.instructions,
+      providerName: 'Provider',
+      providerRevision: 1,
+      modelId: member.modelId,
+      reasoningEffort: null,
+      actualModelId: null,
+      actualModelName: null,
+      actualReasoningEffort: null,
+    };
+    change.state.dispatchStartedAt = change.state.updatedAt;
+
+    return change;
+  });
+}
+
+function messageInput(requestId, kind, fields = {}) {
+  return { requestId, kind, text: requestId, ...fields };
+}
+
+test('a retried answered question stays resolved without claiming the answer again', async (t) => {
+  const { configuration, store } = setup(t);
+  const task = startMessaging(store, configuration.createMember(memberInput()));
+  const { channel } = taskChannel(store, task.id, new AbortController().signal, () => 'test-plan');
+  channel.setAvailable(true);
+  const message = messageInput('same-question', 'question');
+  const first = await channel.exchange({ message });
+  assert.equal(first.pending, true);
+  const answer = store.sendMessage(
+    task.id,
+    'leader',
+    messageInput('clarification', 'answer', { replyTo: first.recorded }),
+  );
+  const delivered = await channel.exchange({});
+  assert.equal(delivered.messages[0].sequence, answer.sequence);
+  const retry = await channel.exchange({ message, acknowledge: [answer.sequence] });
+  assert.equal(retry.recorded, first.recorded);
+  assert.deepEqual(retry.messages, []);
+  assert.equal(retry.pending, false);
+});
+
+test('an invalid acknowledgement cannot partially commit a member report', async (t) => {
+  const { configuration, store } = setup(t);
+  const task = startMessaging(store, configuration.createMember(memberInput()));
+  const { channel } = taskChannel(store, task.id, new AbortController().signal, () => 'test-plan');
+  channel.setAvailable(true);
+  await assert.rejects(
+    channel.exchange({ message: messageInput('first', 'report'), acknowledge: [999] }),
+    /Unknown message/,
+  );
+  assert.equal(store.progress(task.id).revision, task.revision);
+  assert.deepEqual(store.messages(task.id, 0, 10), []);
+});
+
+test('stores and pages messages by task revision while preserving task progress and pending questions', (t) => {
+  const { directory, configuration, store } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const task = startMessaging(store, member);
+  const report = store.sendMessage(task.id, 'member', messageInput('report', 'report'));
+  const question = store.sendMessage(task.id, 'member', messageInput('question', 'question'));
+  const decision = store.sendMessage(
+    task.id,
+    'leader',
+    messageInput('decision', 'decision', {
+      replyTo: question.sequence,
+    }),
+  );
+  assert.deepEqual(store.exchangeMessages(task.id, []).messages, []);
+  assert.equal(decision.recipient, 'leader');
+  const instruction = store.sendMessage(
+    task.id,
+    'leader',
+    messageInput('instruction', 'instruction'),
+  );
+  const another = store.sendMessage(task.id, 'member', messageInput('info', 'information'));
+  assert.equal(store.activity(task.id, 1).reportCount, 1);
+  assert.deepEqual(store.activity(task.id, 1).messages, [
+    report,
+    question,
+    decision,
+    instruction,
+    another,
+  ]);
+  const reopened = createTaskStore(directory, projectId);
+  assert.deepEqual(reopened.messages(task.id, question.sequence, 2), [decision, instruction]);
+  assert.deepEqual(store.sendMessage(task.id, 'member', messageInput('report', 'report')), report);
+  assert.throws(
+    () => store.sendMessage(task.id, 'member', messageInput('report', 'information')),
+    /request conflict/i,
+  );
+  const current = store.get(task.id);
+  assert.equal(current.revision, another.sequence);
+  assert.equal(current.progressMessage, task.progressMessage);
+  assert.equal(current.phase, task.phase);
+  const activity = store.activity(task.id, 1);
+  assert.deepEqual(activity.messages, reopened.activity(task.id, 1).messages);
+  assert.equal(activity.reportCount, 1);
+  assert.equal(activity.events.length, 1);
+  assert.equal(activity.events[0].message, task.progressMessage);
+  assert.deepEqual(store.recentEvents(task.id, 1), activity.events);
+  const batch = store.progressBatch([task.id], [task.revision], 1);
+  assert.deepEqual(batch[0].activity, activity);
+  assert.equal(batch[0].progress.revision, another.sequence);
+  assert.equal(store.progressBatch([task.id], [current.revision], 1)[0].activity, undefined);
+  const outside = createTaskStore(directory, 'other-project');
+  assert.throws(() => outside.messages(task.id, 0, 100), /Unknown task/);
+  assert.throws(() => outside.exchangeMessages(task.id, []).messages, /Unknown task/);
+  assert.throws(() => outside.activity(task.id, 1), /Unknown task/);
+  assert.throws(
+    () => outside.sendMessage(task.id, 'leader', messageInput('x', 'instruction')),
+    /Unknown task/,
+  );
+});
+
+test('offers at most ten messages once, confirms receipts idempotently and closes questions on reply', (t) => {
+  const { configuration, store } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const task = startMessaging(store, member);
+  const leaderQuestion = store.sendMessage(task.id, 'leader', messageInput('question', 'question'));
+  for (let index = 0; index < 10; index += 1) {
+    store.sendMessage(task.id, 'leader', messageInput('instruction-' + index, 'instruction'));
+  }
+  assert.throws(
+    () => store.exchangeMessages(task.id, [leaderQuestion.sequence]).messages,
+    /not been offered/,
+  );
+  assert.throws(
+    () =>
+      store.sendMessage(
+        task.id,
+        'member',
+        messageInput('premature-answer', 'answer', {
+          replyTo: leaderQuestion.sequence,
+        }),
+      ),
+    /cannot be answered/,
+  );
+  const offered = store.exchangeMessages(task.id, []).messages;
+  assert.equal(offered.length, 10);
+  assert.ok(offered.every((message) => message.status === 'offered'));
+  assert.equal(offered[0].sequence, leaderQuestion.sequence);
+  const revision = store.get(task.id).revision;
+  assert.throws(
+    () => store.exchangeMessages(task.id, [leaderQuestion.sequence, 999]).messages,
+    /Unknown message/,
+  );
+  assert.equal(store.get(task.id).revision, revision);
+  const answer = store.sendMessage(
+    task.id,
+    'member',
+    messageInput('answer', 'answer', {
+      replyTo: leaderQuestion.sequence,
+    }),
+  );
+  assert.equal(answer.status, 'acknowledged');
+  const second = store.exchangeMessages(task.id, [
+    leaderQuestion.sequence,
+    offered[1].sequence,
+  ]).messages;
+  assert.equal(second.length, 1);
+  assert.equal(second[0].status, 'offered');
+  const nextRevision = store.get(task.id).revision;
+  assert.deepEqual(
+    store.exchangeMessages(task.id, [leaderQuestion.sequence, offered[1].sequence]).messages,
+    [],
+  );
+  assert.equal(store.get(task.id).revision, nextRevision);
+  const messages = store.messages(task.id, 0, 100);
+  assert.equal(messages[0].status, 'replied');
+  assert.equal(messages[1].status, 'acknowledged');
+  assert.equal(messages.length, 12);
+  const ownQuestion = store.sendMessage(
+    task.id,
+    'member',
+    messageInput('own-question', 'question'),
+  );
+  const decision = store.sendMessage(
+    task.id,
+    'leader',
+    messageInput('decision', 'decision', {
+      replyTo: ownQuestion.sequence,
+    }),
+  );
+  const reply = store.sendMessage(
+    task.id,
+    'leader',
+    messageInput('reply', 'answer', {
+      replyTo: ownQuestion.sequence,
+    }),
+  );
+  assert.deepEqual(
+    store.messages(task.id, ownQuestion.sequence - 1, 3).map((message) => message.status),
+    ['replied', 'replied', 'queued'],
+  );
+  assert.deepEqual(
+    store.exchangeMessages(task.id, []).messages.map((message) => message.sequence),
+    [reply.sequence],
+  );
+  assert.ok(
+    store
+      .messages(task.id, 0, 100)
+      .every((message) => message.sequence !== decision.sequence || message.status === 'replied'),
+  );
+  assert.throws(
+    () =>
+      store.sendMessage(
+        task.id,
+        'leader',
+        messageInput('other-answer', 'answer', {
+          replyTo: ownQuestion.sequence,
+        }),
+      ),
+    /cannot be answered/,
+  );
+  const events = store.events(task.id, 0);
+  assert.equal(events.length, store.get(task.id).revision);
+  assert.deepEqual(
+    events.map((event) => event.sequence),
+    events.map((_, index) => index + 1),
+  );
+  assert.ok(
+    events
+      .filter((event) => event.kind === 'communication' || event.kind === 'receipt')
+      .every((event) => event.message !== 'own-question'),
+  );
+});
+
+test('a last-minute instruction is visible as a delivery limitation even after the message cursor advanced', (t) => {
+  const { configuration, store } = setup(t);
+  const task = startMessaging(store, configuration.createMember(memberInput()));
+  const instruction = store.sendMessage(task.id, 'leader', messageInput('late', 'instruction'));
+  const submitted = submitRunning(store, task.id);
+  assert.equal(submitted.status, 'submitted');
+  assert.equal(submitted.delivery.content, 'Delivered');
+  assert.match(submitted.delivery.limitations[0], /任务进展/u);
+  assert.deepEqual(store.get(task.id).delivery, submitted.delivery);
+  assert.equal(store.messages(task.id, 0, 1)[0].status, 'expired');
+  assert.deepEqual(store.messages(task.id, instruction.sequence, 10), []);
+});
+
+test('expires or cancels pending messages during the same lifecycle change without resending offered ones', (t) => {
+  const { configuration, store } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const unsupported = startMessaging(store, member, 'unsupported', false);
+  assert.throws(
+    () => store.sendMessage(unsupported.id, 'leader', messageInput('unsupported', 'instruction')),
+    /messaging unavailable/i,
+  );
+
+  for (const ending of ['cancelled', 'failed']) {
+    const task = startMessaging(store, member, ending);
+    const originalInput = messageInput('offered', 'instruction');
+    const offered = store.sendMessage(task.id, 'leader', originalInput);
+    store.exchangeMessages(task.id, []);
+    const queued = store.sendMessage(task.id, 'leader', messageInput('queued', 'instruction'));
+    const question = store.sendMessage(task.id, 'member', messageInput('question', 'question'));
+    const before = store.get(task.id);
+    assert.throws(
+      () =>
+        store.change(task.id, (current) => {
+          const change = transition(current, 'failed', 'finished', 'invalid');
+          change.state.snapshot = {};
+          return change;
+        }),
+      /memberName/,
+    );
+    assert.deepEqual(store.get(task.id), before);
+    assert.deepEqual(
+      store.messages(task.id, 0, 100).map((message) => message.status),
+      ['offered', 'queued', 'acknowledged'],
+    );
+    const changed = store.change(task.id, (current) =>
+      ending === 'cancelled'
+        ? requestCancellation(current)
+        : transition(current, 'failed', 'finished', 'failure'),
+    );
+    assert.equal(changed.revision, before.revision + 4);
+    assert.deepEqual(changed, store.get(task.id));
+    const closed = ending === 'cancelled' ? 'cancelled' : 'expired';
+    assert.deepEqual(
+      store.messages(task.id, 0, 100).map((message) => [message.sequence, message.status]),
+      [
+        [offered.sequence, 'unknown'],
+        [queued.sequence, closed],
+        [question.sequence, closed],
+      ],
+    );
+    assert.equal(store.sendMessage(task.id, 'leader', originalInput).status, 'unknown');
+    assert.throws(
+      () => store.sendMessage(task.id, 'leader', messageInput('later', 'instruction')),
+      /running task/,
+    );
+    assert.throws(() => store.exchangeMessages(task.id, []).messages, /running task/);
+  }
+});
+
+test('serializes message requests and delivery claims across independent processes', async (t) => {
+  const { directory, configuration, store } = setup(t);
+  const member = configuration.createMember(memberInput());
+  const task = startMessaging(store, member);
+  for (let index = 0; index < 12; index += 1) {
+    store.sendMessage(task.id, 'leader', messageInput('instruction-' + index, 'instruction'));
+  }
+  const taskStoreUrl = new URL('../../../src/storage/tasks/store.ts', import.meta.url).href;
+  const script = `
+    import { createTaskStore } from ${JSON.stringify(taskStoreUrl)};
+    const store = createTaskStore(process.argv[1], 'project');
+    const message = store.sendMessage('task', 'member', {
+      requestId: 'shared', kind: 'report', text: 'Report'
+    });
+    const received = store.exchangeMessages('task', []).messages;
+    process.stdout.write(JSON.stringify({ message, received }));
+  `;
+  const run = promisify(execFile);
+  const outputs = await Promise.all(
+    Array.from({ length: 2 }, async () => {
+      const { stdout } = await run(
+        process.execPath,
+        ['--input-type=module', '-e', script, directory],
+        { timeout: 10000 },
+      );
+
+      return JSON.parse(stdout);
+    }),
+  );
+  assert.equal(outputs[0].message.sequence, outputs[1].message.sequence);
+  assert.equal(store.activity(task.id, 1).reportCount, 1);
+  assert.deepEqual(
+    outputs.map(({ received }) => received.length).sort((a, b) => a - b),
+    [2, 10],
+  );
+  const sequences = outputs.flatMap(({ received }) => received.map(({ sequence }) => sequence));
+  assert.equal(new Set(sequences).size, 12);
+  assert.deepEqual(store.exchangeMessages(task.id, []).messages, []);
+  assert.equal(store.messages(task.id, 0, 100).length, 13);
+  assert.equal(store.get(task.id).revision, task.revision + 25);
 });
 
 test('persists idempotent creation and prevents cross-project reads and mutation', (t) => {

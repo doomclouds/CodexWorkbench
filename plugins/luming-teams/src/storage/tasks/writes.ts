@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { TaskDelivery, TaskRecord, TaskReview, TaskState } from '../../contracts/task.ts';
 import type { TaskChange } from '../../core/ports/tasks.ts';
+import { unresolvedCommunication } from '../../contracts/communication.ts';
 
 function stateParameters(state: TaskState) {
   return {
@@ -85,6 +86,17 @@ export function insertTask(database: DatabaseSync, initial: TaskRecord): void {
 }
 
 function insertDelivery(database: DatabaseSync, id: string, delivery: TaskDelivery): void {
+  const unresolved = database
+    .prepare(`
+    SELECT 1 FROM task_messages WHERE task_id = ? AND (
+      status IN ('queued', 'offered', 'unknown', 'cancelled') OR
+      (status = 'acknowledged' AND kind IN ('question','decision'))
+    ) LIMIT 1
+  `)
+    .get(id);
+  const limitations = unresolved
+    ? [...delivery.limitations, unresolvedCommunication]
+    : delivery.limitations;
   database
     .prepare(`
     INSERT INTO task_deliveries (
@@ -97,7 +109,7 @@ function insertDelivery(database: DatabaseSync, id: string, delivery: TaskDelive
       delivery.summary,
       JSON.stringify(delivery.artifacts),
       JSON.stringify(delivery.evidence),
-      JSON.stringify(delivery.limitations),
+      JSON.stringify(limitations),
       delivery.submittedAt,
     );
 }

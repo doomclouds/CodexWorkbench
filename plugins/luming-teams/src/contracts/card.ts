@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { statuses } from './task.ts';
+import { taskMessageSchema } from './communication.ts';
 
 export const timelineEventSchema = z.object({
   sequence: z.int().positive(),
@@ -32,6 +33,12 @@ export const cardSchema = z.object({
   finishedAt: time,
   reasoningEffort: z.string().optional(),
   events: z.array(timelineEventSchema).optional(),
+  messages: z.array(taskMessageSchema).optional(),
+  reportCount: z.int().nonnegative().optional(),
+  communication: z.boolean().optional(),
+  access: z.enum(['read-only', 'workspace-write']).optional(),
+  deliverySummary: z.string().optional(),
+  unresolvedCommunication: z.boolean().optional(),
   dispatched: z.boolean().optional(),
   review: z
     .object({ summary: z.string(), passed: z.int().nonnegative(), total: z.int().nonnegative() })

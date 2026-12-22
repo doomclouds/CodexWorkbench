@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { providerStateSchema } from './provider-state.ts';
 import { timelineEventSchema } from './card.ts';
+import { taskMessageSchema } from './communication.ts';
 import {
   memberRecordSchema,
   memberSchema,
@@ -62,6 +63,7 @@ const summary = z.strictObject({
 export const historyDetailSchema = summary.extend({
   request: taskRequestSchema,
   events: z.array(timelineEventSchema),
+  messages: z.array(taskMessageSchema).optional(),
   memberName: id.optional(),
   modelId: id.optional(),
   modelName: id.optional(),

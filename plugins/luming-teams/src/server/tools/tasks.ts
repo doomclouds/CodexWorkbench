@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { TaskMessage } from '../../contracts/communication.ts';
 import {
+  getInput,
   groupInput,
   groupProgressInput,
   listInput,
   progressInput,
   reviewInput,
+  sendMessageInput,
   startInput,
   taskInput,
   waitInput,
@@ -28,22 +31,46 @@ interface Grants {
   groups: Map<string, string[]>;
 }
 
+const taskFailures = new Map([
+  ['Selected member unavailable.', '所选职位当前不可用，请重新选择已启用的成员。'],
+  [
+    'Workspace write access denied.',
+    '未创建新任务。工作区写入需要 DSH 提供方和成员同时允许，请在鹿鸣团队面板中核对权限。',
+  ],
+  ['Task messaging unavailable.', '当前任务尚未开始通信或提供方不支持任务通信，消息未发送。'],
+  ['Task message thread mismatch.', '仅原委派对话可以向该任务发送消息。'],
+  ['Only a running task can exchange messages.', '该任务当前无法继续通信，消息未发送。'],
+  [
+    'The referenced question cannot be answered.',
+    '被引用的消息不是对方尚待回答的问题。请核对最新任务消息。',
+  ],
+  [
+    'The referenced question is required.',
+    '回答或记录待用户决定事项时须提供成员问题的序列号 replyTo。',
+  ],
+  [
+    'Only an answer or decision can reference a question.',
+    '只有回答或待用户决定事项才能引用问题。',
+  ],
+]);
+const taskFailurePrefixes = [
+  ['Unknown task:', '当前项目中找不到该任务。'],
+  ['Task request conflict.', '请求标识已用于不同的委派，请先核对原任务。'],
+  ['Duplicate group ', '同组请使用不同成员和不同请求标识。'],
+  ['Message request conflict.', '消息请求标识已用于不同内容，请核对原消息。'],
+  ['Unknown message sequence:', '当前任务中找不到被引用的消息。'],
+] as const;
+
 function failure(error: unknown): CallToolResult {
   let message = '操作未完成。请检查项目、任务标识和当前状态；不要自动重新派发。';
   if (error instanceof TeamError) {
     message = error.message;
-  } else if (error instanceof Error && error.message.startsWith('Unknown task:')) {
-    message = '当前项目中找不到该任务。';
-  } else if (error instanceof Error && error.message.startsWith('Task request conflict.')) {
-    message = '请求标识已用于不同的委派，请先核对原任务。';
-  } else if (error instanceof Error && error.message === 'Selected member unavailable.') {
-    message = '所选职位当前不可用，请重新选择已启用的成员。';
-  } else if (error instanceof Error && error.message.startsWith('Duplicate group ')) {
-    message = '同组请使用不同成员和不同请求标识。';
-  } else if (error instanceof Error && error.message === 'Workspace write access denied.') {
-    message = '未创建新任务。工作区写入需要 DSH 提供方和成员同时允许，请在鹿鸣团队面板中核对权限。';
+  } else if (error instanceof Error) {
+    message =
+      taskFailures.get(error.message) ??
+      taskFailurePrefixes.find(([prefix]) => error.message.startsWith(prefix))?.[1] ??
+      message;
   }
-
   return { isError: true, content: [{ type: 'text', text: message }] };
 }
 
@@ -58,7 +85,7 @@ function result(data: Record<string, unknown>, meta?: Record<string, unknown>): 
 function readDelivery(task: TaskRecord, grants: Grants) {
   const data = detail(task);
   if (task.status !== 'submitted' || !task.delivery) {
-    return result(data);
+    return data;
   }
 
   let receipt = grants.receipts.get(task.id);
@@ -67,12 +94,45 @@ function readDelivery(task: TaskRecord, grants: Grants) {
     grants.receipts.set(task.id, receipt);
   }
 
-  return result({ ...data, reviewToken: receipt.token });
+  return { ...data, reviewToken: receipt.token };
 }
 
 function withActivity(tasks: Project['tasks'], task: TaskRecord, name?: string, avatar?: string) {
-  const events = tasks.recentEvents(task.id, 6, task.revision);
-  return card(task, name, avatar, events);
+  const activity = tasks.activity(task.id, 6);
+  const current = activity.task;
+  return {
+    ...card(current, name, avatar, activity.events, activity),
+    nextAction: current.status === 'submitted' ? 'get' : nextAction(current.status),
+  };
+}
+
+interface MessagePage {
+  messages: TaskMessage[];
+  nextSequence: number;
+  hasMore: boolean;
+}
+
+function waitingAction(task: TaskRecord, messages: TaskMessage[]) {
+  if (
+    (task.status === 'running' || task.status === 'queued') &&
+    messages.some(
+      (message) =>
+        message.sender === 'member' &&
+        message.kind === 'question' &&
+        message.status === 'acknowledged',
+    )
+  ) {
+    return 'respond';
+  }
+
+  return nextAction(task.status);
+}
+
+function waitResult(task: TaskRecord, grants: Grants, page: MessagePage) {
+  const data =
+    task.status === 'running' || task.status === 'queued' ? card(task) : readDelivery(task, grants);
+
+  return { ...data, ...page, nextAction: waitingAction(task, page.messages) };
 }
 
 const model = { ui: { visibility: ['model'] } };
@@ -105,7 +165,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '委派团队成员',
       description:
-        '单人委派默认只读。仅用户明确要求修改且所选成员允许时可用 workspace-write。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮调用 team_wait。',
+        '单人委派默认只读。仅用户明确要求修改且所选成员允许时可用 workspace-write。多位成员独立执行时改用 team_start_group。使用成员引用中的 memberId，提供可逐项核对的验收条件。会向外部提供方发送任务，可能计费。重试通信时复用 requestId。返回后在本轮用 taskId 和 afterSequence=0 调用 team_wait。',
       inputSchema: startInput,
       annotations: {
         readOnlyHint: false,
@@ -121,13 +181,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
         const cardToken = grants.cards.get(task.id) ?? randomUUID();
         grants.cards.set(task.id, cardToken);
 
-        return result(
-          {
-            ...withActivity(tasks, task, memberName, memberAvatar),
-            nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
-          },
-          { cardToken },
-        );
+        return result(withActivity(tasks, task, memberName, memberAvatar), { cardToken });
       }),
   );
 
@@ -136,7 +190,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '并行委派团队成员',
       description:
-        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项任务，默认只读。只有用户明确要求修改且成员允许时才用 workspace-write。使用不同 requestId。会发送给外部提供方并可能计费。分别按返回的 taskId 等待并独立验收。不要再逐人调用 team_start。',
+        '用户明确委派多位已引用成员独立工作时，每批只调用一次本工具，展示一张聚合卡。每人一项任务，默认只读。只有用户明确要求修改且成员允许时才用 workspace-write。使用不同 requestId。会发送给外部提供方并可能计费。将各 taskId 及初始 afterSequence=0 放入 team_wait 的 targets 一起等待，逐项独立验收。不要再逐人调用 team_start。',
       inputSchema: groupInput,
       annotations: {
         readOnlyHint: false,
@@ -158,10 +212,9 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
         return result(
           {
             title,
-            tasks: records.map(({ task, memberName, memberAvatar }) => ({
-              ...withActivity(tasks, task, memberName, memberAvatar),
-              nextAction: task.status === 'submitted' ? 'get' : nextAction(task.status),
-            })),
+            tasks: records.map(({ task, memberName, memberAvatar }) =>
+              withActivity(tasks, task, memberName, memberAvatar),
+            ),
           },
           { groupToken },
         );
@@ -192,7 +245,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
           ? tasks.progressBatch(ids, afterRevisions, 6)
           : tasks.restoreCard(ids, afterRevisions, 6);
         const updates = progress.flatMap(({ activity }) =>
-          activity ? [card(activity.task, undefined, undefined, activity.events)] : [],
+          activity ? [card(activity.task, undefined, undefined, activity.events, activity)] : [],
         );
 
         return result({ updates });
@@ -202,22 +255,28 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
   server.registerTool(
     'team_wait',
     {
-      title: '等待成员交付',
+      title: '等待成员任务更新',
       description:
-        '等待最多 15 秒。仍在排队或执行时，在本轮用同一 taskId 继续等待。收到 submitted 后独立复核交付并调用 team_review。等待不会重新派发。',
+        '每次等待最多 15 秒。单任务传 taskId 和 afterSequence（初次为 0），多任务传 targets（每项 taskId 和 afterSequence）。遇到新消息、取消请求、交付或结束时提前返回。逐项读取 messages，记录 nextSequence，下次用其作为 afterSequence；hasMore 为 true 时继续读取。nextAction=respond 表示本页有待回复问题。收到 submitted 后独立复核交付并调用 team_review；本轮继续等待仍在排队或执行的任务。已读消息的最新收取状态用 team_get 重新读取。仅传 taskId 时按原方式等待交付或超时。等待不会重新派发。',
       inputSchema: waitInput,
       annotations: localWrite,
       _meta: model,
     },
-    ({ taskId, timeoutMs }, extra) =>
+    ({ taskId, afterSequence, targets, timeoutMs }, extra) =>
       call(extra._meta, async (project, grants) => {
-        const task = await project.tasks.wait(taskId, timeoutMs);
-        project.assertCurrent();
-        if (task.status === 'running' || task.status === 'queued') {
-          return result({ ...card(task), nextAction: 'wait' });
+        if (targets || afterSequence !== undefined) {
+          const updates = await project.tasks.waitForUpdates(
+            targets ?? [{ taskId: taskId!, afterSequence: afterSequence! }],
+            timeoutMs,
+          );
+          project.assertCurrent();
+          const tasks = updates.map(({ task, ...page }) => waitResult(task, grants, page));
+          return result(targets ? { tasks } : tasks[0]!);
         }
 
-        return readDelivery(task, grants);
+        const task = await project.tasks.wait(taskId!, timeoutMs);
+        project.assertCurrent();
+        return result(waitResult(task, grants, project.tasks.messagePage(task.id, 0)));
       }),
   );
 
@@ -226,13 +285,35 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
     {
       title: '查看任务',
       description:
-        '读取当前项目的任务详情、交付或验收结论。待验收时一并取得当前交付凭据。部分输出不能验收。',
-      inputSchema: taskInput,
+        '读取当前项目的任务详情、交付或验收结论及任务消息。消息按创建序列 afterSequence（初次为 0）向后分页，使用返回的 nextSequence 继续读取。若需重新核对已读消息的收取状态，使用该消息之前的序列。待验收时一并取得当前交付凭据。部分输出不能验收。',
+      inputSchema: getInput,
       annotations: readOnly,
       _meta: model,
     },
-    ({ taskId }, extra) =>
-      call(extra._meta, ({ tasks }, grants) => readDelivery(tasks.get(taskId), grants)),
+    ({ taskId, afterSequence, limit }, extra) =>
+      call(extra._meta, ({ tasks }, grants) => {
+        const task = tasks.get(taskId);
+        const page = tasks.messagePage(taskId, afterSequence, limit);
+        return result({
+          ...readDelivery(task, grants),
+          ...page,
+          nextAction: waitingAction(task, page.messages),
+        });
+      }),
+  );
+
+  server.registerTool(
+    'team_send_message',
+    {
+      title: '向成员发送任务消息',
+      description:
+        '仅在原委派对话中向仍支持通信的任务发送问题、回答、指令或信息。回答须以 replyTo 指向成员问题的 sequence。只有已向用户询问并等待其决定时才发送 decision，并用 replyTo 指向该问题。不得扩大原任务权限或范围。重试请复用同一 requestId。返回的消息状态用于核对队列或收取状态，queued 不代表成员已收到；继续用 team_wait 查看。',
+      inputSchema: sendMessageInput,
+      annotations: { ...localWrite, idempotentHint: true, openWorldHint: true },
+      _meta: model,
+    },
+    ({ taskId, ...input }, extra) =>
+      call(extra._meta, ({ tasks }) => result({ message: tasks.sendMessage(taskId, input) })),
   );
 
   server.registerTool(
@@ -332,7 +413,7 @@ export function registerTaskTools(server: McpServer, current: (meta: Metadata) =
           return result({ taskId: id, ...fields });
         }
 
-        return result(card(activity.task, undefined, undefined, activity.events));
+        return result(card(activity.task, undefined, undefined, activity.events, activity));
       }),
   );
 }

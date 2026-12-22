@@ -162,7 +162,7 @@ export function TaskWorkspace({ state, history, controller }: Props) {
     previous.current = state.showPane;
   }, [state.showPane]);
   const group = history.selected;
-  const choose = (id: string) => void controller.openDetail(id);
+  const choose = (id: string, keep = false) => void controller.openDetail(id, keep);
   const project = state.catalog?.projectName;
   const errors = [state.error, history.error, history.groupError].filter((error): error is string =>
     Boolean(error),
@@ -223,12 +223,13 @@ export function TaskWorkspace({ state, history, controller }: Props) {
             detail={history.detail}
             detailId={history.detailId}
             error={history.detailError}
+            stale={errors.length > 0}
             onSelect={choose}
             onBack={() => controller.closeDetail()}
             onDirectory={() => controller.showTaskDirectory()}
             onRetry={() => {
               if (history.detailId) {
-                choose(history.detailId);
+                choose(history.detailId, history.detail?.id === history.detailId);
               }
             }}
           />

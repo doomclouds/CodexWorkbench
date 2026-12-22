@@ -4,6 +4,7 @@ import type {
   ProviderConfiguration,
 } from '../../contracts/configuration.ts';
 import type { SessionBinding } from '../../contracts/identity.ts';
+import type { MemberChannel, MessageInput, TaskMessage } from '../../contracts/communication.ts';
 import type { ProviderOption, ProviderReply } from '../../contracts/provider.ts';
 import type { TaskGroup } from '../../contracts/task-groups.ts';
 import type { PromptControls, SessionOpenObserver } from './provider.ts';
@@ -19,6 +20,7 @@ import type {
 } from '../../contracts/task.ts';
 
 export interface ExecutionObserver extends PromptControls, SessionOpenObserver {
+  readonly channel: MemberChannel;
   start(member: Member, provider: ProviderConfiguration): void;
   configuring(binding: SessionBinding): void;
   dispatch(options: readonly ProviderOption[]): void;
@@ -69,6 +71,8 @@ export interface CreatedTask {
 export interface TaskActivity {
   task: TaskRecord;
   events: TaskEvent[];
+  messages?: TaskMessage[];
+  reportCount?: number;
 }
 
 export interface TaskProgress {
@@ -77,6 +81,17 @@ export interface TaskProgress {
 }
 
 export interface TaskStore {
+  sendMessage(id: string, sender: TaskMessage['sender'], input: MessageInput): TaskMessage;
+  messages(id: string, afterSequence: number, limit: number): TaskMessage[];
+  exchangeMessages(
+    id: string,
+    acknowledge: readonly number[],
+    message?: MessageInput,
+  ): {
+    recorded?: TaskMessage;
+    messages: TaskMessage[];
+    revision: number;
+  };
   createGroup(
     initial: TaskRecord[],
     beforeInsert: (task: TaskRecord, parent: TaskRecord | undefined) => void,

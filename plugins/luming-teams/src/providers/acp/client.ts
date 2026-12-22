@@ -2,6 +2,7 @@ import {
   PROTOCOL_VERSION,
   RequestError,
   type ClientConnection,
+  type McpServer,
   type NewSessionResponse,
   type StopReason,
 } from '@agentclientprotocol/sdk';
@@ -9,6 +10,7 @@ import { defaultControlTimeoutMs, defaultPromptTimeoutMs } from '../../contracts
 import type { ProviderId, ProviderSessionId } from '../../contracts/identity.ts';
 import { ProviderExecutionError } from '../../contracts/provider.ts';
 import type {
+  OpenMemberBridge,
   PromptControls,
   ProviderSession,
   SessionOpenObserver,
@@ -16,6 +18,7 @@ import type {
 } from '../../core/ports/provider.ts';
 import { createActivityTracker } from './activity.ts';
 import { AcpOptionRejection, readOptions } from './options.ts';
+import { createPlanTracker } from './plan.ts';
 import { connect, type AgentCommand } from './transport.ts';
 
 function deadline(timeoutMs: number) {
@@ -77,11 +80,11 @@ function requireSessionId(id: unknown): ProviderSessionId {
   return id as ProviderSessionId;
 }
 
-async function initialize(connection: ClientConnection, timeout: number) {
+async function initialize(connection: ClientConnection, timeout: number, receivePlans = false) {
   const hello = await withDeadline(connection, timeout, (options) =>
     connection.agent.request(
       'initialize',
-      { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} },
+      { protocolVersion: PROTOCOL_VERSION, clientCapabilities: receivePlans ? { plan: {} } : {} },
       options,
     ),
   );
@@ -95,13 +98,14 @@ async function initialize(connection: ClientConnection, timeout: number) {
     throw new Error('Long-lived sessions require ACP resume and close capabilities.');
   }
 
-  return { protocolVersion: hello.protocolVersion, canResume: true, canClose: true };
+  return hello;
 }
 
 export async function testAcpConnection(command: AgentCommand, cwd: string) {
   const { connection, dispose } = connect(command, cwd);
   try {
-    return await initialize(connection, command.controlTimeoutMs ?? defaultControlTimeoutMs);
+    const hello = await initialize(connection, command.controlTimeoutMs ?? defaultControlTimeoutMs);
+    return { protocolVersion: hello.protocolVersion, canResume: true, canClose: true };
   } finally {
     await dispose();
   }
@@ -112,13 +116,10 @@ async function openSession(
   cwd: string,
   previous: ProviderSessionId | undefined,
   timeout: number,
-  observer?: SessionOpenObserver,
+  mcpServers: McpServer[],
 ) {
-  await initialize(connection, timeout);
-  observer?.opening(previous !== undefined);
-
   const agent = connection.agent;
-  const request = { cwd, mcpServers: [] };
+  const request = { cwd, mcpServers };
   if (previous !== undefined) {
     const result = await withDeadline(connection, timeout, (options) =>
       agent.request('session/resume', { ...request, sessionId: previous }, options),
@@ -142,13 +143,18 @@ async function open(
   cwd: string,
   previous?: ProviderSessionId,
   observer?: SessionOpenObserver,
+  openMemberBridge?: OpenMemberBridge,
 ): Promise<ProviderSession> {
+  const channel = observer?.channel;
+  let bridge: Awaited<ReturnType<OpenMemberBridge>> | undefined;
+  let closingBridge: Promise<void> | undefined;
   let active: Awaited<ReturnType<typeof openSession>> | undefined;
   let pending:
     | {
         chunks: string[];
         controls?: PromptControls;
         activity: ReturnType<typeof createActivityTracker>;
+        plans?: ReturnType<typeof createPlanTracker>;
       }
     | undefined;
 
@@ -177,16 +183,75 @@ async function open(
       for (const activity of pending.activity.observe(update)) {
         pending.controls?.onActivity?.(activity);
       }
+      const report = pending.plans?.observe(update);
+      if (report) {
+        channel?.reportPlan(report);
+      }
     } catch (error) {
       connection.close(new ProviderExecutionError('provider_update_failed', undefined, error));
     }
   });
   const agent = connection.agent;
   const timeout = command.controlTimeoutMs ?? defaultControlTimeoutMs;
+
+  function releaseBridge() {
+    const current = bridge;
+    if (!current) {
+      return Promise.resolve();
+    }
+
+    closingBridge ??= (async () => {
+      try {
+        channel?.setAvailable(false);
+      } finally {
+        await current.close();
+      }
+    })();
+
+    return closingBridge;
+  }
+
+  function cancelBridge() {
+    if (pending) {
+      return;
+    }
+
+    void releaseBridge().catch((error: unknown) => connection.close(error));
+  }
+
+  async function disposeSession() {
+    channel?.signal.removeEventListener('abort', cancelBridge);
+    try {
+      await dispose();
+    } finally {
+      await releaseBridge();
+    }
+  }
+
   try {
-    active = await openSession(connection, cwd, previous, timeout, observer);
+    const hello = await initialize(connection, timeout, channel !== undefined);
+    observer?.opening(previous !== undefined);
+    channel?.setAvailable(false);
+    channel?.signal.throwIfAborted();
+    const mcpServers: McpServer[] = [];
+    if (channel && openMemberBridge && hello.agentCapabilities?.mcpCapabilities?.http === true) {
+      bridge = await openMemberBridge(channel);
+      channel.signal.addEventListener('abort', cancelBridge, { once: true });
+      channel.signal.throwIfAborted();
+      mcpServers.push({
+        type: 'http',
+        name: 'luming-teams',
+        url: bridge.url,
+        headers: [{ name: 'Authorization', value: `Bearer ${bridge.token}` }],
+      });
+    }
+    active = await openSession(connection, cwd, previous, timeout, mcpServers);
+    channel?.signal.throwIfAborted();
+    if (bridge) {
+      channel?.setAvailable(true);
+    }
   } catch (error) {
-    await dispose();
+    await disposeSession();
     throw error;
   }
 
@@ -233,7 +298,12 @@ async function open(
     }
 
     const chunks: string[] = [];
-    pending = { chunks, controls, activity: createActivityTracker() };
+    pending = {
+      chunks,
+      controls,
+      activity: createActivityTracker(),
+      plans: channel ? createPlanTracker() : undefined,
+    };
 
     function cancel() {
       agent.notify('session/cancel', { sessionId }).catch((error: unknown) => {
@@ -263,6 +333,9 @@ async function open(
     } finally {
       controls?.signal.removeEventListener('abort', cancel);
       pending = undefined;
+      if (channel?.signal.aborted) {
+        await releaseBridge();
+      }
     }
   }
 
@@ -274,7 +347,7 @@ async function open(
         );
       }
     } finally {
-      await dispose();
+      await disposeSession();
     }
   }
 
@@ -289,9 +362,12 @@ async function open(
   };
 }
 
-export function createAcpProvider(command: AgentCommand & { id: string }): SessionProvider {
+export function createAcpProvider(
+  command: AgentCommand & { id: string },
+  openMemberBridge?: OpenMemberBridge,
+): SessionProvider {
   return {
     id: command.id as ProviderId,
-    open: (cwd, previous, observer) => open(command, cwd, previous, observer),
+    open: (cwd, previous, observer) => open(command, cwd, previous, observer, openMemberBridge),
   };
 }

@@ -64,6 +64,7 @@ test('advertises the exact tools, app visibility and searchable stable member re
     'team_provider_delete',
     'team_provider_update',
     'team_review',
+    'team_send_message',
     'team_start',
     'team_start_group',
     'team_wait',
@@ -81,6 +82,10 @@ test('advertises the exact tools, app visibility and searchable stable member re
       : ['model'];
     assert.deepEqual(tool._meta.ui.visibility, expected);
   }
+  const wait = tools.find((tool) => tool.name === 'team_wait');
+  assert.ok(wait.inputSchema.properties.taskId);
+  assert.ok(wait.inputSchema.properties.afterSequence);
+  assert.ok(wait.inputSchema.properties.targets);
 
   const cardUri = tools.find((tool) => tool.name === 'team_start')._meta.ui.resourceUri;
   const { contents } = await connection.client.readResource({ uri: cardUri });

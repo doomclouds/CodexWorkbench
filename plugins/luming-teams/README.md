@@ -2,6 +2,16 @@
 
 鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
 
+## 0.1.7 成员汇报与双向通信
+
+成员在工作中可以汇报关键发现、向主代理提问，并接收主代理的追加要求、补充信息和答复。主代理继续在同一轮对话中等待和协调。需要超出原授权的决定时，主代理在原对话询问用户，收到明确答复后才向成员发送相应消息。所有后续工作仍受原任务权限和验收条件约束。
+
+内联卡片显示成员最近一次汇报和需要回应的问题，展开「任务详情」可看近期汇报、问答及投递状态。「待投递」表示消息已保存，「待确认」表示服务已向成员端工具提供消息、尚未收到明确回执，「成员已确认」表示成员已显式回执。成员确认消息不代表已完成工作。多人卡片保持原委派顺序，成员各自展示状态。在管理页从「任务」进入单项详情，可在「任务进展」查看汇报、问答及执行活动，按类型筛选记录，按需显示工具活动。
+
+通信使用本机临时 MCP 服务，仅在任务执行所用的 ACP 提供方声明支持 HTTP MCP 时挂载。支持的成员可调用三个专属工具 `report_progress`、`ask_leader` 和 `check_messages`。其他提供方继续使用原来的任务执行、状态更新和验收流程，成员主动问答不可用。收到 ACP 计划更新时也会记录有变化的计划摘要。已在 Windows 上使用 DSH 0.3.0-rc.4 的 DeepSeek Account Flash 验证合成任务中的汇报、提问、收取和确认。追加消息需等成员调用通信工具时才可送达。交付时若有消息未确认或问题未回复，先在「任务进展」核对，再决定是否验收。
+
+升级到本版时，第 4 版 Teams 数据库在打开时原地迁移到第 5 版，新增任务消息表，保留原有成员、提供方、会话绑定、任务、交付、验收和事件记录。无需重新创建成员。升级后 0.1.6 无法打开新版数据库。更早的数据库结构仍不支持迁移。
+
 ## 0.1.6 修复 Windows 自动定位和首次刷新模型
 
 Windows 上留空启动入口时，Teams 会查找通过 npm 全局安装的 DeepSeek Harness，包括自定义安装目录。找不到入口时，可在「提供方」的高级配置中填写可信的 `@deepseek-ai/dsh/lib/bin.js` 绝对路径。
@@ -75,7 +85,7 @@ codex plugin add luming-teams@codex-workbench
 
 1. 在对话的内容标签栏打开「＋ → 鹿鸣团队」。在「提供方」选择 DSH 或添加本机只读 ACP 适配器。启用并保存后，面板自动读取该提供方的模型和服务状态。在「成员」点「＋」，填写职位、提供方、模型和职责并保存。主题跟随 Codex。
 2. 在输入框里输入 `@team`，选中鹿鸣团队后按 Tab。按职位或简介搜索并选择成员。示例请求为「检查窄窗下的工具栏，指出源码位置与验证依据」。此操作路径在原型上验证过，当前包的原生菜单仍需实机复核。
-3. 由主代理委派、等待和核对结果。卡片只读进度，展开可查看时间与验收摘要。卡片显示「待验收」时，成员已经交付，主代理尚未确认结果。
+3. 由主代理委派、等待、回应成员问题和核对结果。卡片只读进度，展开可查看近期汇报、问答、执行活动和验收摘要。出现「等主代理回复」时，由主代理处理；出现「等你确认」时，应在原对话答复。卡片显示「待验收」时，成员已经交付，主代理尚未确认结果。
 4. 在原项目的原对话中重新打开卡片，会自动核对任务进度。看到「状态暂不可用」时，从「任务」查看原批次，无需再次委派。
 5. 若连接中断，回到原项目请主代理按 taskId 查询任务。如果首次响应丢失，仍需执行时用原 requestId 和完全相同的内容再次调用原来的单人或多人委派工具。已创建的任务会返回原 taskId，成员或提供方随后停用也不影响找回。跨连接恢复验收时需要重新读取交付。
 
@@ -94,8 +104,10 @@ codex plugin add luming-teams@codex-workbench
 | `team_member_create`、`team_member_update`、`team_member_delete` | 按用户要求增删改成员。更新和删除核对 ID 及版本。 |
 | `team_provider_create`、`team_provider_update`、`team_provider_delete` | 增删改提供方。主代理新增提供方、更换启动入口或参数，以及删除任何成员或提供方都需宿主表单确认。 |
 | `team_mentions`、`resources/read` | 通过 [Composer Mentions](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#composer-at-mentions) 查找已启用的成员，按 `luming-teams://members/{id}` 读取当前职位。只读，不调用模型。 |
-| `team_start`、`team_start_group`、`team_wait` | 启动幂等任务并展示内联卡片，单次等待最长 15 秒，等待结束不代表执行结束。 |
-| `team_get`、`team_list` | 在当前项目内读取详情或分页摘要。列表默认 20 项，最多 99 项，hasMore 表示还有下一页。 |
+| `team_start`、`team_start_group` | 启动幂等任务并展示内联卡片。 |
+| `team_wait` | 在原任务上按单项或批次等待状态与新增消息，等待时间最长 15 秒。增量读取从 `afterSequence: 0` 开始，按各项返回的 `nextSequence` 继续，`hasMore` 表示还有待取消息。 |
+| `team_send_message` | 原委派对话的主代理在任务运行且通信可用时发送指令、信息、问题或答复。`decision` 记录主代理已向用户提出的待决定事项，不向成员投递。 |
+| `team_get`、`team_list` | 在当前项目内读取详情或分页摘要。`team_get` 按 `afterSequence`、`limit` 分页读取消息及其当前状态。列表及消息页默认 20 项，最多 99 项，`hasMore` 表示还有下一页。 |
 | `team_review` | 用读取 submitted 结果时获得的凭据与交付版本，提交逐项复核和证据。凭据绑定连接、对话和项目，30 分钟后失效。 |
 | `team_cancel` | 请求取消，等待实际结果。 |
 | `team_progress`、`team_group_progress` | 只供原始卡片使用。与验收凭据分开，不能取交付正文或提交决定。 |
@@ -127,17 +139,17 @@ const current = await tasks.wait(id, 15000);
 
 如果项目目录在服务运行期间被替换或重定向，任务会在派发前停止。请核对项目授权后重新创建服务。新目录即使路径相同，也不会继承原项目的任务或 DSH 会话。指向同一真实目录的别名共享任务和会话。在同一连接和对话中，原卡片及验收凭据也可以跨别名使用。
 
-**数据目录。** 本版只使用第 4 版数据库，首次运行建立空库和预置 DSH。成员、任务、绑定和模型目录均从新数据目录读取，不迁移、不导入、不回退读取旧目录。
+**数据目录。** 本版使用第 5 版数据库，首次运行建立空库和预置 DSH。已有第 4 版 `bindings.sqlite` 经结构校验后在一个事务内迁移，原有记录和数据库外的模型目录、卡片记录继续使用。其他旧版结构或来自已废弃数据目录的记录仍不支持导入。
 
 任务取消或 ACP 连接中断时，可通过 `get(id).partialOutput` 查看已收到的部分回复。只有 `submitted` 状态下的正式交付可以验收。
 
-任务服务使用四张表，包括 tasks、task_deliveries、task_reviews 和 task_events。正文、职责快照、截断输出和验收意见留在本机，不自动清理。不要把密钥或无关内容放入任务。当前 ACP 交付以文本为准，不从文本猜测结构化附件或证据。执行锁使用 `locks/tasks/<任务 ID>.sqlite`，连接关闭时释放，文件保留。跨进程取消通过数据库请求协调。
+任务服务使用五张表，包括 tasks、task_deliveries、task_reviews、task_events 和 task_messages。正文、职责快照、汇报、问答、截断输出和验收意见留在本机，不自动清理。不要把密钥或无关内容放入任务与消息。当前 ACP 交付以文本为准，不从文本猜测结构化附件或证据。执行锁使用 `locks/tasks/<任务 ID>.sqlite`，连接关闭时释放，文件保留。跨进程取消通过数据库请求协调。
 
 包含复用任务的卡片另在 `task-cards.sqlite` 保存项目、对话和有序任务标识，单人卡片还记录成员标识。不复制交付内容或保存验收凭据。升级前的普通卡片可按原批次恢复。旧版未记录的混合组合无法凭空重建，可在「任务」查看各项原记录。
 
 ## 配置与成员
 
-在同一数据目录下使用 [createTeamConfiguration](src/bootstrap/configuration.ts) 和 [createTeamSessions](src/bootstrap/sessions.ts)。默认目录为 `~/.codexworkbench/luming-teams/data/`。首次打开空库时通过 [schema.ts](src/storage/schema.ts) 在 `bindings.sqlite` 一次建好七张表，并初始化一个 DSH 提供方。只支持当前结构。
+在同一数据目录下使用 [createTeamConfiguration](src/bootstrap/configuration.ts) 和 [createTeamSessions](src/bootstrap/sessions.ts)。默认目录为 `~/.codexworkbench/luming-teams/data/`。首次打开空库时通过 [schema.ts](src/storage/schema.ts) 在 `bindings.sqlite` 一次建好八张表，并初始化一个 DSH 提供方。第 4 版数据库只需增加消息表，未匹配的结构会被拒绝打开。
 
 | 操作 | 配置入口 |
 | --- | --- |
@@ -234,6 +246,8 @@ pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).
 ```
 
 `pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复。随后用不可用模型检查[派发前失败与去重](tests/live/task-lifecycle.mjs)，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
+
+[成员通信真实模型测试](tests/live/dsh-communication.mjs) 也需要单独授权，可在仓库根目录运行 `node plugins/luming-teams/tests/live/dsh-communication.mjs --shared-one-task`。它使用 DSH 账户中可用的指定 Flash 模型，在只读临时项目通过一项合成问答任务核对成员汇报、提问、主代理答复、成员确认和正式交付。会发出实际模型请求，可能产生费用。此测试不会代替当前 Codex 对话中的主代理自主协作验收。
 
 | 检查 | 规则来源 |
 | --- | --- |

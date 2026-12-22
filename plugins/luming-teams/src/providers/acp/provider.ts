@@ -3,7 +3,11 @@ import { RequestError } from '@agentclientprotocol/sdk';
 import type { ProviderConfiguration } from '../../contracts/configuration.ts';
 import type { Probe } from '../../contracts/provider-state.ts';
 import { ProviderExecutionError } from '../../contracts/provider.ts';
-import type { ProviderSession, SessionProvider } from '../../core/ports/provider.ts';
+import type {
+  OpenMemberBridge,
+  ProviderSession,
+  SessionProvider,
+} from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from './client.ts';
 import { AcpOptionRejection } from './options.ts';
@@ -51,8 +55,11 @@ function command(configuration: ProviderConfiguration) {
   };
 }
 
-export function createLocalAcpProvider(configuration: ProviderConfiguration): SessionProvider {
-  return createAcpProvider(command(configuration));
+export function createLocalAcpProvider(
+  configuration: ProviderConfiguration,
+  openMemberBridge?: OpenMemberBridge,
+): SessionProvider {
+  return createAcpProvider(command(configuration), openMemberBridge);
 }
 
 export async function testLocalConnection(configuration: ProviderConfiguration, cwd: string) {

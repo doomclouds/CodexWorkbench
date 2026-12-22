@@ -55,12 +55,13 @@ function scopedTasks(project?: Project) {
 }
 
 function historyDetail(tasks: Project['tasks'], taskId: string): HistoryDetail {
-  const { task, events } = tasks.activity(taskId, 100);
+  const { task, events, messages } = tasks.activity(taskId, 100);
   const { projectId, origin, sessionId, providerId, snapshot, ...record } = task;
 
   return {
     ...record,
     events: timeline(events),
+    messages,
     memberName: snapshot?.memberName,
     modelId: snapshot?.actualModelId ?? snapshot?.modelId,
     modelName: snapshot?.actualModelName ?? undefined,

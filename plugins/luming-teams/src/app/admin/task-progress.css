@@ -1,0 +1,147 @@
+.admin-task-progress {
+  display: grid;
+  gap: var(--teams-ui-space-6);
+  min-width: 0;
+}
+
+.admin-progress-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--teams-ui-space-2) var(--teams-ui-space-4);
+}
+
+.admin-progress-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-2);
+}
+
+.admin-progress-filters .teams-ui-button {
+  min-width: 5em;
+  min-height: var(--teams-ui-control-height);
+  background: transparent;
+  border-color: var(--teams-ui-control-border);
+}
+
+.admin-progress-filters .teams-ui-button[aria-pressed='true'] {
+  background: var(--teams-ui-selected);
+  border-color: transparent;
+}
+
+.admin-progress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  min-width: 0;
+}
+
+.admin-progress-list > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'header time' 'content content';
+  align-items: baseline;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-3);
+  min-width: 0;
+  padding: 0 0 var(--teams-ui-space-6) calc(var(--teams-ui-space-8) + var(--teams-ui-space-3));
+}
+
+.admin-progress-list > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: var(--teams-ui-space-3) auto calc(-1 * var(--teams-ui-space-3))
+    calc(var(--teams-ui-space-3) - var(--teams-ui-hairline));
+  border-inline-start: var(--teams-ui-hairline) solid var(--teams-ui-control-border);
+}
+
+.admin-progress-list > li:last-child {
+  padding-block-end: 0;
+}
+
+.admin-progress-dot {
+  position: absolute;
+  inset-block-start: var(--teams-ui-space-2);
+  inset-inline-start: calc(var(--teams-ui-space-3) - 5px);
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teams-ui-muted);
+}
+
+.admin-progress-list > li:first-child .admin-progress-dot {
+  inset-block-start: var(--teams-ui-space-1);
+  inset-inline-start: calc(var(--teams-ui-space-3) - 9px);
+  width: 16px;
+  height: 16px;
+  border: var(--teams-ui-focus-ring) solid var(--teams-ui-activity);
+  background: var(--teams-ui-canvas);
+}
+
+.admin-progress-entry-header {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-1) var(--teams-ui-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.admin-progress-entry-header strong {
+  font-size: var(--teams-ui-text-lg);
+  font-weight: 600;
+}
+
+.admin-progress-label {
+  border: var(--teams-ui-hairline) solid var(--teams-ui-border);
+  border-radius: var(--teams-ui-radius-control);
+  background: var(--teams-ui-soft);
+  padding-inline: var(--teams-ui-space-2);
+  font-size: var(--teams-ui-text-sm);
+  color: var(--teams-ui-text);
+}
+
+.admin-progress-list time {
+  grid-area: time;
+  color: var(--teams-ui-muted);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--teams-ui-text-md);
+}
+
+.admin-progress-content {
+  grid-area: content;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-progress-context {
+  color: var(--teams-ui-muted);
+  font-size: var(--teams-ui-text-sm);
+}
+
+.admin-progress-list > li[data-category='tool'] .admin-progress-content,
+.admin-progress-list > li[data-category='event'] .admin-progress-content {
+  color: var(--teams-ui-muted);
+}
+
+.admin-progress-more {
+  justify-self: start;
+}
+
+@container (max-width: 440px) {
+  .admin-progress-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'time' 'content';
+    padding-inline-start: var(--teams-ui-space-6);
+  }
+
+  .admin-progress-list time {
+    text-align: start;
+    font-size: var(--teams-ui-text-xs);
+  }
+}

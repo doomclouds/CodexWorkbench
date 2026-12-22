@@ -1,1 +1,1 @@
-export const teamsVersion = '0.1.6';
+export const teamsVersion = '0.1.7';

@@ -10,6 +10,13 @@ import type {
   TaskStore,
 } from '../../core/ports/tasks.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
+import {
+  invalidateMessages,
+  readMessages,
+  receiveMessages,
+  recentMessageActivities,
+  sendMessage,
+} from './messages.ts';
 import { taskEvent, taskRecord, taskRecordQuery, taskSummary } from './records.ts';
 import { applyChange, insertTask } from './writes.ts';
 
@@ -26,6 +33,12 @@ function getTaskRow(database: DatabaseSync, projectId: string, id: string) {
   }
 
   return row;
+}
+
+function requireTaskExists(database: DatabaseSync, projectId: string, id: string): void {
+  if (!database.prepare('SELECT 1 FROM tasks WHERE project_id = ? AND id = ?').get(projectId, id)) {
+    throw new Error('Unknown task: ' + id);
+  }
 }
 
 function checkWritePermission(database: DatabaseSync, memberId: string) {
@@ -255,7 +268,8 @@ function readTaskActivities(
       SELECT e.* FROM tasks t JOIN task_events e ON e.task_id = t.id
         AND e.sequence IN (
           SELECT sequence FROM task_events
-          WHERE task_id = t.id AND sequence <= t.revision AND kind <> 'heartbeat'
+          WHERE task_id = t.id AND sequence <= t.revision
+            AND kind NOT IN ('heartbeat', 'communication', 'receipt')
           ORDER BY sequence DESC LIMIT :limit
         )
       WHERE t.project_id = :projectId AND t.id IN (SELECT value FROM json_each(:ids))
@@ -266,6 +280,11 @@ function readTaskActivities(
 
   for (const event of events) {
     activities.get(event.taskId)!.events.push(event);
+  }
+
+  const messageActivities = recentMessageActivities(database, [...activities.keys()], eventLimit);
+  for (const [id, communication] of messageActivities) {
+    Object.assign(activities.get(id)!, communication);
   }
 
   return activities;
@@ -345,7 +364,8 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
           checkWritePermission(database, task.request.memberId);
         }
         const updated = applyChange(database, target, change);
-        if (change.delivery || change.review) {
+        const invalidated = invalidateMessages(database, target.id, change.state);
+        if (invalidated || change.delivery || change.review) {
           return taskRecord(getTaskRow(database, projectId, id));
         }
 
@@ -471,13 +491,7 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
     },
     events(id, afterSequence) {
       return read((database) => {
-        if (
-          !database
-            .prepare('SELECT 1 FROM tasks WHERE project_id = ? AND id = ?')
-            .get(projectId, id)
-        ) {
-          throw new Error('Unknown task: ' + id);
-        }
+        requireTaskExists(database, projectId, id);
 
         return database
           .prepare(`
@@ -499,7 +513,8 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
 
         return database
           .prepare(`
-            SELECT * FROM task_events WHERE task_id = ? AND sequence <= ? AND kind <> 'heartbeat'
+            SELECT * FROM task_events WHERE task_id = ? AND sequence <= ?
+              AND kind NOT IN ('heartbeat', 'communication', 'receipt')
             ORDER BY sequence DESC LIMIT ?
           `)
           .all(id, revision ?? task.revision!, limit)
@@ -523,6 +538,26 @@ export function createTaskStore(directory: string, projectId: string): TaskStore
             return row.id;
           }),
       );
+    },
+    sendMessage(id, sender, input) {
+      return write((database) =>
+        sendMessage(database, taskRecord(getTaskRow(database, projectId, id)), sender, input),
+      );
+    },
+    exchangeMessages(id, acknowledge, message) {
+      return write((database) => {
+        const task = taskRecord(getTaskRow(database, projectId, id));
+        const recorded = message && sendMessage(database, task, 'member', message);
+        const messages = receiveMessages(database, task, acknowledge);
+
+        return { recorded, messages, revision: task.revision };
+      });
+    },
+    messages(id, afterSequence, limit) {
+      return read((database) => {
+        requireTaskExists(database, projectId, id);
+        return readMessages(database, id, afterSequence, limit);
+      });
     },
   };
 }

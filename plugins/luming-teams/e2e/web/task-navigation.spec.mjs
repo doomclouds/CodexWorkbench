@@ -111,7 +111,7 @@ test('任务入口按批次管理两成员实际委派，切换详情、搜索�
     await expect(detail.getByRole('tab')).toHaveText([
       '成员交付',
       '任务要求',
-      '执行时间线',
+      '任务进展',
       '验收记录',
     ]);
     await expect(detail.getByRole('tab', { name: '成员交付' })).toHaveAttribute(

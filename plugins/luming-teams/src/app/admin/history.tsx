@@ -5,10 +5,11 @@ import type { GroupItem, TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskStatus } from '../../contracts/task.ts';
 import { Avatar, Button, StatusText, Tabs, type FocusHandle } from '../ui/index.ts';
 import { dateLabel, taskStatusDisplay, TaskStatusText } from '../ui/task-display.tsx';
-import { TaskTimeline } from '../ui/task-timeline.tsx';
+import { pendingCommunication } from '../ui/task-communication.ts';
 import { Markdown } from '../ui/markdown.tsx';
 import { permissionLabel } from './permission-labels.ts';
 import { effortLabel } from './forms/model-labels.ts';
+import { TaskProgress } from './task-progress.tsx';
 import './history.css';
 
 const checkDisplay = {
@@ -22,6 +23,7 @@ interface TaskPanelProps {
   detail?: HistoryDetail;
   detailId?: string;
   error?: string;
+  stale: boolean;
   onSelect: (id: string) => void;
   onBack: () => void;
   onDirectory: () => void;
@@ -65,10 +67,21 @@ function durationLabel(
   return (hours ? String(hours).padStart(2, '0') + ':' : '') + minutes + ':' + seconds;
 }
 
-function TaskPill({ status }: { status: TaskStatus }) {
+function TaskPill({ status, activityLabel }: { status: TaskStatus; activityLabel?: string }) {
   return (
-    <span className="admin-task-pill" data-status={status}>
-      <TaskStatusText status={status} />
+    <span
+      className="admin-task-pill"
+      data-status={status}
+      data-attention={Boolean(activityLabel) || undefined}
+    >
+      {activityLabel ? (
+        <StatusText tone="warning">
+          <Clock aria-hidden="true" />
+          {activityLabel}
+        </StatusText>
+      ) : (
+        <TaskStatusText status={status} />
+      )}
     </span>
   );
 }
@@ -234,6 +247,7 @@ export function TaskPanel({
   detail,
   detailId,
   error,
+  stale,
   onSelect,
   onBack,
   onDirectory,
@@ -291,7 +305,7 @@ export function TaskPanel({
           />
           {error && (
             <div className="admin-error" role="alert">
-              <p>{error}</p>
+              <p>{loaded ? '任务详情同步失败，当前显示上次确认的记录。' + error : error}</p>
               <Button label="重新读取" onActivate={onRetry} />
             </div>
           )}
@@ -300,7 +314,15 @@ export function TaskPanel({
               正在读取任务详情…
             </p>
           )}
-          {loaded && <TaskDetail detail={detail} task={task} now={now} key={detailId} />}
+          {loaded && (
+            <TaskDetail
+              detail={detail}
+              task={task}
+              now={now}
+              stale={Boolean(stale || error)}
+              key={detailId}
+            />
+          )}
         </div>
       )}
     </>
@@ -496,27 +518,6 @@ function Execution({ detail }: { detail: HistoryDetail }) {
   );
 }
 
-function Timeline({ detail }: { detail: HistoryDetail }) {
-  const [expanded, setExpanded] = useState(false);
-  const olderCount = Math.max(0, detail.events.length - 6);
-  const events = expanded ? detail.events : detail.events.slice(-6);
-
-  return (
-    <section className="admin-detail-section">
-      {olderCount > 0 && (
-        <Button
-          label={expanded ? '收起较早记录' : `查看较早的 ${olderCount} 条记录`}
-          className="admin-timeline-toggle"
-          variant="ghost"
-          expanded={expanded}
-          onActivate={() => setExpanded(!expanded)}
-        />
-      )}
-      {events.length > 0 ? <TaskTimeline events={events} /> : <StatusText>暂无执行记录</StatusText>}
-    </section>
-  );
-}
-
 function TaskRequirements({ detail }: { detail: HistoryDetail }) {
   const { request } = detail;
   return (
@@ -552,20 +553,28 @@ function TaskRequirements({ detail }: { detail: HistoryDetail }) {
 const taskTabs = [
   { id: 'delivery', label: '成员交付' },
   { id: 'requirements', label: '任务要求' },
-  { id: 'timeline', label: '执行时间线' },
+  { id: 'progress', label: '任务进展' },
   { id: 'review', label: '验收记录' },
 ] as const;
 
 type TaskTab = (typeof taskTabs)[number]['id'];
 
-function TaskBody({ tab, detail }: { tab: TaskTab; detail: HistoryDetail }) {
+function TaskBody({
+  tab,
+  detail,
+  memberName,
+}: {
+  tab: TaskTab;
+  detail: HistoryDetail;
+  memberName: string;
+}) {
   switch (tab) {
     case 'delivery':
       return <Delivery detail={detail} />;
     case 'requirements':
       return <TaskRequirements detail={detail} />;
-    case 'timeline':
-      return <Timeline detail={detail} />;
+    case 'progress':
+      return <TaskProgress detail={detail} memberName={memberName} />;
     case 'review':
       return <Review detail={detail} />;
   }
@@ -617,23 +626,26 @@ function TaskDetail({
   detail,
   task,
   now,
+  stale,
 }: {
   detail: HistoryDetail;
   task: GroupItem;
   now: number;
+  stale: boolean;
 }) {
-  const [selection, setSelection] = useState<TaskTab>();
-  const tab = selection ?? (detail.delivery ? 'delivery' : 'timeline');
+  const [tab, setSelection] = useState<TaskTab>(() => (detail.delivery ? 'delivery' : 'progress'));
   const panelId = useId();
   const error = failureReason(detail);
+  const statusUnavailable = stale && (detail.status === 'running' || detail.status === 'queued');
+  const activityLabel = statusUnavailable ? '状态暂不可用' : pendingCommunication(detail)?.label;
   return (
     <article className="admin-task-detail">
       <header>
         <div className="admin-task-title">
           <h2>{detail.request.title}</h2>
-          <TaskPill status={detail.status} />
+          <TaskPill status={detail.status} activityLabel={activityLabel} />
         </div>
-        <TaskSummary detail={detail} task={task} now={now} />
+        <TaskSummary detail={detail} task={task} now={stale ? detail.updatedAt : now} />
         {error && (
           <p className="admin-error" role="status">
             {error}
@@ -654,7 +666,7 @@ function TaskDetail({
         tabIndex={0}
         className="admin-task-tab-body"
       >
-        <TaskBody tab={tab} detail={detail} />
+        <TaskBody tab={tab} detail={detail} memberName={detail.memberName ?? task.memberName} />
       </div>
     </article>
   );

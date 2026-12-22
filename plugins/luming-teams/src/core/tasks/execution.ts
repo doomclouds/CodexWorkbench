@@ -8,6 +8,7 @@ import { ProviderExecutionError, type ProviderReply } from '../../contracts/prov
 import { SessionBusyError } from '../ports/sessions.ts';
 import type { ExecutionObserver, TaskChange, TaskRuntime, TaskStore } from '../ports/tasks.ts';
 import { isActive, phaseChange, stop, transition } from './lifecycle.ts';
+import { taskChannel } from './communication.ts';
 
 function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
   const { stopReason, text } = reply;
@@ -105,8 +106,9 @@ function failure(task: TaskRecord, error: unknown, partialOutput: string | null)
   return stop(task, 'failed', 'preparation_failed', '准备任务失败，请检查成员、提供方和会话配置');
 }
 
-function createObserver(store: TaskStore, id: string) {
+function createObserver(store: TaskStore, id: string, runtime: TaskRuntime) {
   const controller = new AbortController();
+  const communication = taskChannel(store, id, controller.signal, () => runtime.newId());
   let timer: ReturnType<typeof setInterval> | undefined;
   let partialOutput: string | null = null;
 
@@ -147,6 +149,7 @@ function createObserver(store: TaskStore, id: string) {
   }
 
   const observer: ExecutionObserver = {
+    channel: communication.channel,
     signal: controller.signal,
     start(member, provider) {
       beforeSend((task) => {
@@ -200,6 +203,7 @@ function createObserver(store: TaskStore, id: string) {
         result.state.dispatchStartedAt = result.state.updatedAt;
         result.state.snapshot = {
           ...task.snapshot,
+          communication: communication.available(),
           actualModelId: model?.currentValue ?? null,
           actualModelName: selected?.name.trim() ? selected.name : null,
           actualReasoningEffort:
@@ -261,7 +265,10 @@ function createObserver(store: TaskStore, id: string) {
   return {
     observer,
     partialOutput: () => partialOutput,
-    dispose: () => clearInterval(timer),
+    dispose: () => {
+      clearInterval(timer);
+      controller.abort();
+    },
   };
 }
 
@@ -271,7 +278,7 @@ export async function executeTask(
   id: string,
   request: TaskRequest,
 ) {
-  const { observer, partialOutput, dispose } = createObserver(store, id);
+  const { observer, partialOutput, dispose } = createObserver(store, id, runtime);
   const { objective, instructions, scope, references, acceptanceCriteria, title } = request;
   const text = JSON.stringify({
     title,

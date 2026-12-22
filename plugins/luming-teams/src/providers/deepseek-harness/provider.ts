@@ -2,7 +2,7 @@ import { join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { PermissionMode, ProviderInput } from '../../contracts/configuration.ts';
 import type { ProviderId } from '../../contracts/identity.ts';
-import type { SessionProvider } from '../../core/ports/provider.ts';
+import type { OpenMemberBridge, SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from '../acp/client.ts';
 import { readSessionOptions, validateEntry } from '../acp/provider.ts';
@@ -60,13 +60,17 @@ export function createDeepSeekProvider(
   id: ProviderId,
   mode: PermissionMode,
   writePatch: WritePatch,
+  openMemberBridge?: OpenMemberBridge,
 ): SessionProvider {
   return {
     id,
     async open(cwd, previous, observer) {
       const patch = writePatch(JSON.stringify(startupPatch(mode)));
       try {
-        const provider = createAcpProvider(await command(settings, id, mode, patch.path));
+        const provider = createAcpProvider(
+          await command(settings, id, mode, patch.path),
+          openMemberBridge,
+        );
         const session = await provider.open(cwd, previous, observer);
         return {
           id: session.id,

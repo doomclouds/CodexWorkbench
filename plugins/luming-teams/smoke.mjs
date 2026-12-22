@@ -57,7 +57,8 @@ try {
   }
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 19);
+  assert.equal(tools.length, 20);
+  assert.ok(tools.some((tool) => tool.name === 'team_send_message'));
   const manage = tools.find((tool) => tool.name === 'team_manage');
   assert.deepEqual(manage._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
   const { resources } = await client.listResources();

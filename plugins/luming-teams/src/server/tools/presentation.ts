@@ -1,4 +1,5 @@
-import type { TimelineEvent } from '../../contracts/card.ts';
+import type { CardView, TimelineEvent } from '../../contracts/card.ts';
+import { unresolvedCommunication } from '../../contracts/communication.ts';
 import type { TaskEvent, TaskRecord, TaskStatus, TaskSummary } from '../../contracts/task.ts';
 
 export function nextAction(status: TaskStatus) {
@@ -30,7 +31,25 @@ export function timeline(events: TaskEvent[]): TimelineEvent[] {
   return events.map(({ sequence, kind, at, message }) => ({ sequence, kind, at, message }));
 }
 
-export function card(task: TaskRecord, memberName?: string, avatar?: string, events?: TaskEvent[]) {
+function cardProgress(task: TaskRecord, activity?: Pick<CardView, 'messages' | 'reportCount'>) {
+  return {
+    messages: activity?.messages,
+    reportCount: activity?.reportCount,
+    access: task.request.scope.access,
+    deliverySummary: task.delivery?.summary ?? undefined,
+    unresolvedCommunication:
+      task.status === 'submitted' && task.delivery?.limitations.includes(unresolvedCommunication),
+    communication: task.snapshot?.communication,
+  };
+}
+
+export function card(
+  task: TaskRecord,
+  memberName?: string,
+  avatar?: string,
+  events?: TaskEvent[],
+  activity?: Pick<CardView, 'messages' | 'reportCount'>,
+) {
   const { review, snapshot } = task;
   return {
     taskId: task.id,
@@ -51,6 +70,7 @@ export function card(task: TaskRecord, memberName?: string, avatar?: string, eve
     finishedAt: task.finishedAt ?? undefined,
     reasoningEffort: snapshot?.actualReasoningEffort ?? snapshot?.reasoningEffort ?? undefined,
     events: events && timeline(events),
+    ...cardProgress(task, activity),
     modelId: snapshot?.actualModelId ?? undefined,
     modelName: snapshot?.actualModelName ?? undefined,
     errorMessage: task.errorMessage ?? undefined,
@@ -93,6 +113,7 @@ export function detail(task: TaskRecord) {
     revision: task.revision,
     progressMessage: task.progressMessage,
     memberName: task.snapshot?.memberName,
+    communication: task.snapshot?.communication,
     modelId: task.snapshot?.actualModelId,
     modelName: task.snapshot?.actualModelName,
     createdAt: task.createdAt,

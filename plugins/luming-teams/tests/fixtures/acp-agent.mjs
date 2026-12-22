@@ -60,7 +60,10 @@ if (trace) {
   appendFileSync(trace, JSON.stringify({ fixturePid: process.pid }) + '\n');
 }
 
-setTimeout(() => process.exit(124), 15_000).unref();
+const timeout = Number(process.env.LUMING_ACP_FIXTURE_TIMEOUT_MS ?? 15_000);
+assert.ok(Number.isSafeInteger(timeout) && timeout > 0);
+setTimeout(() => process.exit(124), timeout).unref();
+const httpMcp = process.env.LUMING_ACP_FIXTURE_HTTP_MCP === '1';
 let model = 'model-small';
 let effort = 'medium';
 let active = false;
@@ -236,7 +239,10 @@ function initialize(id, params) {
   releasePhase('initialize', () =>
     result(id, {
       protocolVersion: 1,
-      agentCapabilities: { sessionCapabilities },
+      agentCapabilities: {
+        sessionCapabilities,
+        ...(httpMcp ? { mcpCapabilities: { http: true } } : {}),
+      },
       authMethods: [],
       agentInfo: { name: 'Teams ACP fixture', version: '1.0.0' },
     }),
@@ -251,7 +257,12 @@ function open(id, params, resume) {
       sessionId = params.sessionId;
     }
   }
-  assert.deepEqual(params.mcpServers, []);
+  if (httpMcp && params.mcpServers.length !== 0) {
+    assert.equal(params.mcpServers.length, 1);
+    assert.equal(params.mcpServers[0].type, 'http');
+  } else {
+    assert.deepEqual(params.mcpServers, []);
+  }
   if (resume) {
     assert.equal(params.sessionId, sessionId);
     if (mode === 'resume-error') {
