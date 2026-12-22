@@ -197,7 +197,7 @@ ACP 握手期间保持 `connecting`。握手成功后，按实际请求进入 `c
 ### 目录约束
 
 - `core/ports` 定义端口，`core/sessions` 管理会话，`core/projects` 管理项目身份。业务层不依赖 SDK。成员、提供方定义和任务规则分别归 `core/members`、`core/providers`、`core/tasks`。
-- `providers/acp` 独占 ACP SDK 和子进程传输，不能反向引用 `providers/deepseek-harness`。DSH 专属命令和受限权限预设归后者。通用适配器、选项 ID 映射和模型设置归前者。
+- `providers/acp` 独占 ACP SDK 和子进程传输，不能反向引用 `providers/deepseek-harness`。DSH 专属命令、凭据服务启动依赖和受限权限预设归后者。仅 `providers/deepseek-harness/entry.ts` 可通过 `execFile` 查询当前 Node 所带 npm 的全局目录，并通过 `stat` 检查候选文件。通用适配器、选项 ID 映射和模型设置归前者。
 - `storage/sessions` 持有绑定和排他锁。配置与任务分别归 `storage/configuration`、`storage/tasks`。禁止把任务正文、回复或凭据写进绑定。
 - 只有数据库、建表、配置存储、会话存储和任务存储模块可以导入 SQLite、数据库模块和建表模块，不能通过其他目录重导出这些入口。任务存储端口只供任务核心、组装和任务存储实现使用。server 只通过 `core/tasks/service.ts` 或对应的 `.js` 入口执行任务操作，禁止接入层或提供方直接调用状态机和验收规则。配置的运行时数据契约与提供方驱动保持独立。
 - `server` 按 tools、mentions、resources 分工。`app/admin` 包含目录、编辑、forms、历史与冲突处理。`app/card` 只读，不能导入管理页、管理桥或管理契约。两者共用 `app/ui` 和 `app/theme`，经 `bridge/mcp` 通信。业务表单复用共享控件，禁止内联样式。`pnpm design:sync` 从 DESIGN.md 生成主题，`pnpm check:design` 检查生成结果。组装入口归 `bootstrap`。

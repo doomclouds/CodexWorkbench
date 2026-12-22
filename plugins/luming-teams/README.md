@@ -2,6 +2,12 @@
 
 鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
 
+## 0.1.6 修复 Windows 自动定位和首次刷新模型
+
+Windows 上留空启动入口时，Teams 会查找通过 npm 全局安装的 DeepSeek Harness，包括自定义安装目录。找不到入口时，可在「提供方」的高级配置中填写可信的 `@deepseek-ai/dsh/lib/bin.js` 绝对路径。
+
+Teams 启动 DSH 时会等待凭据服务就绪，首次刷新和成员会话都能用上 DSH 保存的凭据。无需在环境变量中重复填写密钥。模型列表仍以提供方实际返回的结果为准。
+
 ## 0.1.5 卡片重连和展开
 
 在原项目和原对话重开卡片时，插件会核对任务状态。复用旧任务时，新卡片仍按本次委派的顺序展示，历史任务归属不变。若交付未能保存，执行结束后再次读取进度会提示核对现场。
@@ -178,7 +184,7 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 ### DSH 入口
 
-连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 从当前 Node 旁的全局 npm 包启动，其他平台调用 PATH 上的 `dsh`。操作已有提供方时，首个参数必须是从目录核实的 ID。省略 ID 不会自动选择预置项。
+连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 依次检查当前 Node 所带 npm 的全局安装目录、`%APPDATA%\npm` 和当前 Node 所在目录。其他平台调用 PATH 上的 `dsh`。操作已有提供方时，首个参数必须是从目录核实的 ID。省略 ID 不会自动选择预置项。
 
 ```ts
 const { provider } = createTeamConfiguration(directory);

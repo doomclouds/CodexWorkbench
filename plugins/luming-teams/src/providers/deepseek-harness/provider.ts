@@ -1,4 +1,4 @@
-import { dirname, join, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { PermissionMode, ProviderInput } from '../../contracts/configuration.ts';
 import type { ProviderId } from '../../contracts/identity.ts';
@@ -6,11 +6,13 @@ import type { SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from '../acp/client.ts';
 import { readSessionOptions, validateEntry } from '../acp/provider.ts';
+import { findWindowsDshEntry } from './entry.ts';
 
 type WritePatch = (contents: string) => { path: string; dispose(): void };
 
-function permissionPatch(mode: PermissionMode) {
+function startupPatch(mode: PermissionMode) {
   return [
+    { id: 'acp', inject: ['acpAppStartup', 'credentials'] },
     { id: 'sandbox-policy', config: { mode } },
     { id: 'approval', config: { policy: 'ask' } },
     {
@@ -26,7 +28,7 @@ function permissionPatch(mode: PermissionMode) {
   ];
 }
 
-function command(
+async function command(
   settings: ProviderInput['settings'],
   id: ProviderId,
   mode: PermissionMode,
@@ -38,14 +40,15 @@ function command(
     throw new Error('Expected an absolute permission patch path.');
   }
 
-  const script =
-    entry ?? join(dirname(execPath), 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
-  const useNode = entry !== undefined || platform === 'win32';
+  const script = entry ?? (platform === 'win32' ? await findWindowsDshEntry() : undefined);
+  if (platform === 'win32' && !script) {
+    throw new Error('DeepSeek Harness entry not found.');
+  }
 
   return {
     id,
-    command: useNode ? execPath : 'dsh',
-    args: [...(useNode ? [script] : []), '--profile', 'acp', '--patch', patch],
+    command: script ? execPath : 'dsh',
+    args: [...(script ? [script] : []), '--profile', 'acp', '--patch', patch],
     env: { ...env, DSH_PERMISSION_MODE: mode },
     controlTimeoutMs: settings.controlTimeoutMs,
     promptTimeoutMs: settings.promptTimeoutMs,
@@ -61,9 +64,9 @@ export function createDeepSeekProvider(
   return {
     id,
     async open(cwd, previous, observer) {
-      const patch = writePatch(JSON.stringify(permissionPatch(mode)));
+      const patch = writePatch(JSON.stringify(startupPatch(mode)));
       try {
-        const provider = createAcpProvider(command(settings, id, mode, patch.path));
+        const provider = createAcpProvider(await command(settings, id, mode, patch.path));
         const session = await provider.open(cwd, previous, observer);
         return {
           id: session.id,
@@ -94,9 +97,9 @@ export async function testConnection(
   id: ProviderId,
   writePatch: WritePatch,
 ) {
-  const patch = writePatch(JSON.stringify(permissionPatch('read-only')));
+  const patch = writePatch(JSON.stringify(startupPatch('read-only')));
   try {
-    return await testAcpConnection(command(settings, id, 'read-only', patch.path), cwd);
+    return await testAcpConnection(await command(settings, id, 'read-only', patch.path), cwd);
   } finally {
     patch.dispose();
   }
@@ -110,10 +113,10 @@ export async function discoverOptions(
   modelId?: string,
 ) {
   const patch = [
-    ...permissionPatch('read-only'),
+    ...startupPatch('read-only'),
     { id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } },
   ];
   const patchPath = writeInput(JSON.stringify(patch));
-  const provider = createAcpProvider(command(settings, id, 'read-only', patchPath));
+  const provider = createAcpProvider(await command(settings, id, 'read-only', patchPath));
   return readSessionOptions(provider, cwd, modelId);
 }

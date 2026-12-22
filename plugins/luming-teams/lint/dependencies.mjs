@@ -117,24 +117,42 @@ function permitsUi(caller, target) {
   return !(sharedApp && /^\.\/bridge\//iu.test(target));
 }
 
+function permitsEntryLookup(caller, node) {
+  if (caller !== './providers/deepseek-harness/entry.ts' || node.type !== 'ImportDeclaration') {
+    return false;
+  }
+
+  const name = node.specifiers[0]?.imported?.name;
+
+  return (
+    node.specifiers.length === 1 &&
+    ((node.source.value === 'node:child_process' && name === 'execFile') ||
+      (node.source.value === 'node:fs/promises' && name === 'stat'))
+  );
+}
+
+function permitsProcess(layer, caller, node) {
+  if (caller === './storage/configuration/model-names.ts') {
+    return (
+      node.type === 'ImportDeclaration' &&
+      node.specifiers.every((item) => item.imported?.name === 'stderr')
+    );
+  }
+
+  const allowed = ['env', 'execPath', 'platform'];
+
+  return (
+    layer === './providers/deepseek-harness' &&
+    node.type === 'ImportDeclaration' &&
+    node.specifiers.every((item) => allowed.includes(item.imported?.name))
+  );
+}
+
 function permits(layer, filename, node) {
   const specifier = node.source.value;
   const caller = sourcePath(filename);
   if (specifier === 'node:process') {
-    if (caller === './storage/configuration/model-names.ts') {
-      return (
-        node.type === 'ImportDeclaration' &&
-        node.specifiers.every((item) => item.imported?.name === 'stderr')
-      );
-    }
-
-    const allowed = ['env', 'execPath', 'platform'];
-
-    return (
-      layer === './providers/deepseek-harness' &&
-      node.type === 'ImportDeclaration' &&
-      node.specifiers.every((item) => allowed.includes(item.imported?.name))
-    );
+    return permitsProcess(layer, caller, node);
   }
 
   const localImport = /^\.{1,2}\//u.test(specifier);
@@ -170,7 +188,11 @@ function permits(layer, filename, node) {
 
   const dependency = localImport ? layerOf(target) : target;
 
-  return dependency === layer || layers.get(layer).includes(dependency);
+  return (
+    dependency === layer ||
+    layers.get(layer).includes(dependency) ||
+    permitsEntryLookup(caller, node)
+  );
 }
 
 export default {

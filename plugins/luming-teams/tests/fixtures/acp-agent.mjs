@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 const [mode = 'normal', argument, patchFlag, patchPath] = process.argv.slice(2);
 const launcher = mode === '--profile';
 let probe = false;
+let credentialsReady = true;
 let sessionId = launcher ? randomUUID() : 'fixture-session';
 const sessionIds = new Map([
   ['session-id-malformed', 'x\uD800'],
@@ -27,6 +28,10 @@ if (launcher) {
   assert.equal(patchFlag, '--patch');
   assert.ok(isAbsolute(patchPath));
   const patch = JSON.parse(readFileSync(patchPath, 'utf8'));
+  if (process.env.LUMING_ACP_FIXTURE_CREDENTIALS === 'delayed') {
+    credentialsReady =
+      patch.find((row) => row.id === 'acp')?.inject.includes('credentials') ?? false;
+  }
   const permissionMode = process.env.DSH_PERMISSION_MODE;
   assert.ok(['read-only', 'workspace-write'].includes(permissionMode));
   assert.equal(patch.find((row) => row.id === 'sandbox-policy').config.mode, permissionMode);
@@ -86,7 +91,7 @@ function options() {
       currentValue: model,
       options: [
         { value: 'model-small', name: 'Small' },
-        { value: 'model-large', name: 'Large' },
+        ...(credentialsReady ? [{ value: 'model-large', name: 'Large' }] : []),
       ],
     },
     {

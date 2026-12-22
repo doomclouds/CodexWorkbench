@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDeepSeekProvider } from '../../src/providers/deepseek-harness/provider.ts';
+import {
+  createDeepSeekProvider,
+  discoverOptions,
+} from '../../src/providers/deepseek-harness/provider.ts';
+import { withDiagnosticDirectory, writeDiagnosticInput } from '../../src/storage/diagnostics.ts';
 import { createPermissionPatch } from '../../src/storage/sessions/permission-patch.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'teams-isolated-dsh-'));
@@ -92,6 +96,38 @@ try {
     controlTimeoutMs: 30_000,
     promptTimeoutMs: 30_000,
   };
+  async function models() {
+    return withDiagnosticDirectory(async (cwd) => {
+      const options = await discoverOptions(
+        settings,
+        cwd,
+        (data) => writeDiagnosticInput(cwd, data),
+        'deepseek-harness',
+      );
+
+      return options.find((option) => option.id === 'model');
+    });
+  }
+  const synthetic = 'offline-discovery-only';
+  process.env.DEEPSEEK_API_KEY = synthetic;
+  const ready = await models();
+  delete process.env.DEEPSEEK_API_KEY;
+  writeFileSync(
+    join(dshHome, '.credentials.yaml'),
+    JSON.stringify({
+      version: 1,
+      refs: { DEEPSEEK_API_KEY: synthetic },
+    }),
+  );
+  const cold = await models();
+  console.log(
+    'DSH model counts (environment / stored):',
+    ready.choices.length,
+    cold.choices.length,
+  );
+  const other = ready.choices.find((choice) => choice.value !== ready.currentValue);
+  assert.ok(other, 'Expected a non-default DeepSeek model');
+  assert.deepEqual(cold.choices, ready.choices);
   const makePatch = (contents) =>
     createPermissionPatch(
       JSON.stringify([
@@ -104,11 +140,21 @@ try {
   for (const mode of expectedModes) {
     const provider = createDeepSeekProvider(settings, 'deepseek-harness', mode, makePatch);
     const first = await provider.open(workspace);
-    sessionIds.push(first.id);
-    await first.close();
+    try {
+      await first.setOption('model', other.value);
+      assert.equal(first.options.find((option) => option.id === 'model').currentValue, other.value);
+      sessionIds.push(first.id);
+    } finally {
+      await first.close();
+    }
     const resumed = await provider.open(workspace, first.id);
     try {
       assert.equal(resumed.id, first.id);
+      await resumed.setOption('model', other.value);
+      assert.equal(
+        resumed.options.find((option) => option.id === 'model').currentValue,
+        other.value,
+      );
     } finally {
       await resumed.close();
     }

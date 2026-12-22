@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import {
+  createDeepSeekProvider,
   discoverOptions,
   testConnection,
 } from '../../../src/providers/deepseek-harness/provider.ts';
@@ -40,6 +41,10 @@ function fixture(t) {
 test('DSH connection check uses the configured launcher and leaves no diagnostic session files', async (t) => {
   const { cwd, settings } = fixture(t);
   const checkedPatch = (contents) => {
+    assert.deepEqual(JSON.parse(contents).find((row) => row.id === 'acp')?.inject, [
+      'acpAppStartup',
+      'credentials',
+    ]);
     const mode = JSON.parse(contents).find((row) => row.id === 'sandbox-policy').config.mode;
     assert.equal(mode, 'read-only');
     return createPermissionPatch(contents);
@@ -71,6 +76,28 @@ test('DSH discovery opens a patched diagnostic session, retrieves options and cl
   );
   assert.equal(options.find((item) => item.id === 'model').currentValue, 'model-small');
   assert.deepEqual(requests(), ['initialize', 'session/new', 'session/close']);
+});
+
+test('DSH waits for stored credentials before the first discovery and member model selection', async (t) => {
+  const { cwd, writeInput, settings, requests } = fixture(t);
+  process.env.LUMING_ACP_FIXTURE_CREDENTIALS = 'delayed';
+  t.after(() => {
+    delete process.env.LUMING_ACP_FIXTURE_CREDENTIALS;
+  });
+  const options = await discoverOptions(settings, cwd, writeInput, providerId);
+  assert.deepEqual(
+    options.find((item) => item.id === 'model').choices.map((item) => item.value),
+    ['model-small', 'model-large'],
+  );
+  assert.deepEqual(requests(), ['initialize', 'session/new', 'session/close']);
+  const provider = createDeepSeekProvider(settings, providerId, 'read-only', createPermissionPatch);
+  const session = await provider.open(cwd);
+  try {
+    await session.setOption('model', 'model-large');
+    assert.equal(session.options.find((item) => item.id === 'model').currentValue, 'model-large');
+  } finally {
+    await session.close();
+  }
 });
 
 test('DSH model-specific discovery returns the newly selected model and its own reasoning options', async (t) => {
