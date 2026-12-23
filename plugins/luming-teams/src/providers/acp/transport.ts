@@ -8,6 +8,7 @@ export interface AgentCommand {
   readonly args: string[];
   readonly env?: NodeJS.ProcessEnv;
   readonly sendCredential?: () => string;
+  readonly initializeTimeoutMs?: number;
   readonly controlTimeoutMs?: number;
   readonly promptTimeoutMs?: number;
 }

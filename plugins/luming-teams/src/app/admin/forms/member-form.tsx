@@ -35,6 +35,7 @@ export interface MemberFormProps {
   disabled?: boolean;
   providerLocked?: boolean;
   selectionIssue?: 'pending' | 'model' | 'effort' | 'retired';
+  unavailable: boolean;
   editingIdentity?: boolean;
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
@@ -43,7 +44,15 @@ export interface MemberFormProps {
   onOpenProvider: (id: string) => void;
 }
 
-function modelDescription(models: readonly SelectOption[], id: string, refreshed: boolean) {
+function modelDescription(
+  models: readonly SelectOption[],
+  id: string,
+  refreshed: boolean,
+  unavailable: boolean,
+) {
+  if (unavailable) {
+    return '模型已不可用，请重新选择模型。';
+  }
   if (!id) {
     return undefined;
   }
@@ -64,12 +73,26 @@ function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
   return refreshed ? '提供方未列出可选模型' : '请刷新并选择模型';
 }
 
-function modelSelectionError(issue: MemberFormProps['selectionIssue']) {
+function modelSelectionError(issue: MemberFormProps['selectionIssue'], unavailable: boolean) {
   if (issue === 'retired') {
     return '原渠道已停用，请重新选择模型。';
   }
+  if (issue === 'model' && unavailable) {
+    return '模型已不可用，请重新选择模型。';
+  }
 
   return issue === 'model' ? '提供方未列出该模型，请重新选择或刷新模型。' : undefined;
+}
+
+function modelFeedback(
+  models: readonly SelectOption[],
+  id: string,
+  refreshed: boolean,
+  issue: MemberFormProps['selectionIssue'],
+  unavailable: boolean,
+) {
+  const error = modelSelectionError(issue, unavailable);
+  return error ? { error } : { description: modelDescription(models, id, refreshed, unavailable) };
 }
 
 function ModelFields({
@@ -81,10 +104,11 @@ function ModelFields({
   onDiscover,
   disabled,
   selectionIssue,
+  unavailable,
 }: Pick<
   MemberFormProps,
   'value' | 'onChange' | 'options' | 'onDiscover' | 'disabled' | 'selectionIssue'
-> & { models: readonly SelectOption[]; modelName?: string }) {
+> & { models: readonly SelectOption[]; modelName?: string; unavailable: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [refreshed, setRefreshed] = useState(false);
@@ -121,7 +145,13 @@ function ModelFields({
   const explicitId = (choice: string) => 'choice:' + choice;
   const effort = value.reasoningEffort;
   const selectableModelId = selectionIssue === 'retired' ? '' : value.modelId;
-  const modelError = modelSelectionError(selectionIssue);
+  const modelFeedbackProps = modelFeedback(
+    models,
+    value.modelId,
+    refreshed,
+    selectionIssue,
+    unavailable,
+  );
   const efforts = selectableModelId
     ? effortChoices(options).map(({ id, label }) => ({ id: explicitId(id), label }))
     : [];
@@ -180,8 +210,7 @@ function ModelFields({
           value={value.modelId}
           unlistedLabel={modelName}
           placeholder={modelPlaceholder(models.length > 0, refreshed)}
-          description={modelError ? undefined : modelDescription(models, value.modelId, refreshed)}
-          error={modelError}
+          {...modelFeedbackProps}
           disabled={disabled || !value.providerId || !models.length}
           busy={pending && models.length > 0}
           onValueChange={handleModelChange}
@@ -218,7 +247,7 @@ function ModelFields({
         value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
         unlistedLabel={effortLabel(effort ?? '')}
         options={[{ id: inheritId, label: inheritEffortLabel }, ...efforts]}
-        disabled={disabled || pending || !selectableModelId}
+        disabled={disabled || pending || !selectableModelId || unavailable}
         onValueChange={(id) =>
           onChange({
             ...value,
@@ -286,6 +315,7 @@ export function MemberForm({
   disabled,
   providerLocked,
   selectionIssue,
+  unavailable,
   editingIdentity,
   nameRef,
   nameError,
@@ -302,7 +332,7 @@ export function MemberForm({
     savedName,
   );
   const unconfirmed = service?.models.some(
-    (model) => model.id === value.modelId && !model.confirmed,
+    (model) => model.id === value.modelId && !model.confirmed && !models.byId.has(value.modelId),
   );
   const description =
     selectedProvider?.kind === 'acp' ? '读取模型和推理选项可能留下诊断会话。' : undefined;
@@ -390,6 +420,7 @@ export function MemberForm({
         onDiscover={onDiscover}
         selectionIssue={selectionIssue}
         disabled={disabled}
+        unavailable={unavailable}
       />
       <MemberPermission
         provider={selectedProvider}
@@ -397,7 +428,7 @@ export function MemberForm({
         onChange={onChange}
         disabled={disabled}
       />
-      {unconfirmed && (
+      {unconfirmed && !unavailable && (
         <StatusText tone="warning">当前模型待确认，已保留原配置。执行前会重新核对。</StatusText>
       )}
       {value.modelId && (

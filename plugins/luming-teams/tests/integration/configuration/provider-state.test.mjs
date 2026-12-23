@@ -114,6 +114,80 @@ test('persists fresh and historical directory entries across partial refreshes a
   );
 });
 
+test('a refreshed DSH channel retires unused models and preserves the last success on failure', (t) => {
+  const { directory, store, provider } = setup(t);
+  const official = (name) => JSON.stringify(['deepseek-official', name]);
+  const old = official('deepseek-v4-flash');
+  const active = [official('deepseek-flash'), official('deepseek-v4-pro')];
+  const refresh = (at, models) =>
+    store.recordProbe(provider, { at, status: 'ready', discovery: true, options: options(models) });
+  const member = store.createMember(memberInput('Member', { modelId: active[0] }));
+  refresh(100, [old]);
+  refresh(200, active);
+  const reopen = createConfigurationStore(directory);
+  const state = () => reopen.catalog({}).providers[0].service;
+  assert.deepEqual(
+    state().models.map((m) => m.id),
+    active,
+  );
+  assert.equal(state().completeAt, 200);
+  store.recordProbe(provider, { at: 300, status: 'failed', discovery: true });
+  refresh(150, [old]);
+  assert.equal(state().status, 'failed');
+  assert.equal(state().completeAt, 200);
+  assert.deepEqual(
+    state().models.map((m) => m.id),
+    active,
+  );
+  assert.deepEqual(reopen.getMember(member.id), member);
+  refresh(400, [old, ...active]);
+  assert.equal(state().models.find((model) => model.id === old).confirmed, true);
+});
+
+test('an upgraded cache keeps a missing DSH model only while a member references it', (t) => {
+  const { directory, store, provider } = setup(t);
+  const old = JSON.stringify(['deepseek-official', 'old']);
+  const active = JSON.stringify(['deepseek-official', 'new']);
+  const other = JSON.stringify(['gateway', 'old']);
+  const saved = store.createMember(memberInput('Disabled', { modelId: old, enabled: false }));
+  store.recordProbe(provider, {
+    at: 100,
+    status: 'ready',
+    discovery: true,
+    options: options([old, active, other]),
+  });
+  const db = new DatabaseSync(join(directory, 'model-names.sqlite'));
+  const state = JSON.parse(db.prepare('SELECT state_json FROM provider_state').get().state_json);
+  state.models[0].confirmed = false;
+  state.refreshedAt = 200;
+  db.prepare('UPDATE provider_state SET state_json=?').run(JSON.stringify(state));
+  db.close();
+  const reader = createConfigurationStore(directory);
+  const catalog = () => reader.catalog({}).providers[0].service;
+  assert.equal(catalog().completeAt, 200);
+  assert.equal(catalog().models.find((m) => m.id === old).confirmed, false);
+  assert.deepEqual(reader.getMember(saved.id), saved);
+  store.deleteMember(saved.id, saved.revision);
+  assert.deepEqual(
+    catalog().models.map((m) => m.id),
+    [active, other],
+  );
+  store.recordProbe(provider, {
+    at: 300,
+    status: 'ready',
+    discovery: true,
+    options: options([active]),
+  });
+  assert.deepEqual(
+    catalog().models.map((m) => [m.id, m.confirmed]),
+    [
+      [active, true],
+      [other, false],
+    ],
+  );
+  assert.equal(catalog().completeAt, 200);
+});
+
 test('excludes retired DSH account models from live directories and complete observations', (t) => {
   const retired = JSON.stringify(['deepseek-account', 'deepseek-chat']);
   const unseen = JSON.stringify(['deepseek-account', 'deepseek-reasoner']);

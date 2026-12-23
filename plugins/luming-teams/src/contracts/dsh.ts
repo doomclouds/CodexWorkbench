@@ -1,3 +1,5 @@
+export const dshStartupTimeoutMs = 60000;
+
 export function parseDshModel(id: string) {
   if (!id.trimStart().startsWith('[')) {
     return undefined;
@@ -26,6 +28,11 @@ export function parseDshModel(id: string) {
   }
 
   return { source, model };
+}
+
+export function missingDshModel(modelId: string, confirmedSources: ReadonlySet<string>) {
+  const source = parseDshModel(modelId)?.source;
+  return source !== undefined && confirmedSources.has(source);
 }
 
 export function isAccountModel(id: string) {

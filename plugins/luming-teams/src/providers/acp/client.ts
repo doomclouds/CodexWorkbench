@@ -80,7 +80,13 @@ function requireSessionId(id: unknown): ProviderSessionId {
   return id as ProviderSessionId;
 }
 
-async function initialize(connection: ClientConnection, timeout: number, receivePlans = false) {
+async function initialize(
+  connection: ClientConnection,
+  command: AgentCommand,
+  receivePlans = false,
+) {
+  const timeout =
+    command.initializeTimeoutMs ?? command.controlTimeoutMs ?? defaultControlTimeoutMs;
   const hello = await withDeadline(connection, timeout, (options) =>
     connection.agent.request(
       'initialize',
@@ -104,7 +110,7 @@ async function initialize(connection: ClientConnection, timeout: number, receive
 export async function testAcpConnection(command: AgentCommand, cwd: string) {
   const { connection, dispose } = connect(command, cwd);
   try {
-    const hello = await initialize(connection, command.controlTimeoutMs ?? defaultControlTimeoutMs);
+    const hello = await initialize(connection, command);
     return { protocolVersion: hello.protocolVersion, canResume: true, canClose: true };
   } finally {
     await dispose();
@@ -229,7 +235,7 @@ async function open(
   }
 
   try {
-    const hello = await initialize(connection, timeout, channel !== undefined);
+    const hello = await initialize(connection, command, channel !== undefined);
     observer?.opening(previous !== undefined);
     channel?.setAvailable(false);
     channel?.signal.throwIfAborted();

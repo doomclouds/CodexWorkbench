@@ -38,6 +38,137 @@ function fixture(t) {
   return { cwd, writeInput: (contents) => writeDiagnosticInput(cwd, contents), settings, requests };
 }
 
+function managedFixture(t) {
+  const base = fixture(t);
+  const sessions = join(base.cwd, 'sessions');
+  mkdirSync(sessions);
+  const phase = (name) => join(sessions, 'trace.ndjson.' + name);
+  const release = (name) => writeFileSync(phase(name), '');
+
+  async function slowInitialize(run) {
+    rmSync(phase('initialize'), { force: true });
+    const timer = setTimeout(() => release('initialize'), 750);
+    try {
+      return await run();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    ...base,
+    settings: { ...base.settings, controlTimeoutMs: 500 },
+    managed: {
+      launcher: fileURLToPath(new URL('../../fixtures/managed-dsh-agent.mjs', import.meta.url)),
+      sessions,
+      async authorize() {
+        return { script: base.settings.entryPath, sendCredential: () => 'synthetic' };
+      },
+    },
+    release,
+    slowInitialize,
+  };
+}
+
+test('managed DSH allows slow initialization on connection checks, discovery and member sessions', async (t) => {
+  const { cwd, settings, writeInput, managed, release, slowInitialize, requests } =
+    managedFixture(t);
+  const timeouts = t.mock.method(AbortSignal, 'timeout');
+  release('open');
+
+  assert.equal(
+    (
+      await slowInitialize(() =>
+        testConnection(settings, cwd, providerId, createPermissionPatch, managed),
+      )
+    ).protocolVersion,
+    1,
+  );
+  const options = await slowInitialize(() =>
+    discoverOptions(settings, cwd, writeInput, providerId, 'model-large', managed),
+  );
+  assert.equal(options.find((option) => option.id === 'model').currentValue, 'model-large');
+
+  const provider = createDeepSeekProvider(
+    settings,
+    providerId,
+    'read-only',
+    createPermissionPatch,
+    undefined,
+    managed,
+  );
+  const session = await slowInitialize(() => provider.open(cwd));
+  try {
+    await session.setOption('model', 'model-large');
+  } finally {
+    await session.close();
+  }
+
+  assert.deepEqual(requests(), [
+    'initialize',
+    'initialize',
+    'session/new',
+    'session/set_config_option',
+    'session/close',
+    'initialize',
+    'session/new',
+    'session/set_config_option',
+    'session/close',
+  ]);
+  assert.deepEqual(
+    timeouts.mock.calls.map((call) => call.arguments[0]),
+    [60000, 60000, 500, 500, 500, 60000, 500, 500, 500],
+  );
+});
+
+test('managed DSH preserves an explicit longer initialize timeout', async (t) => {
+  const { cwd, settings, managed, release, requests } = managedFixture(t);
+  const timeouts = t.mock.method(AbortSignal, 'timeout');
+  release('initialize');
+  await testConnection(
+    { ...settings, controlTimeoutMs: 90000 },
+    cwd,
+    providerId,
+    createPermissionPatch,
+    managed,
+  );
+  assert.deepEqual(requests(), ['initialize']);
+  assert.deepEqual(
+    timeouts.mock.calls.map((call) => call.arguments[0]),
+    [90000],
+  );
+});
+
+test('managed DSH stops at its initialize deadline without retry or session creation', async (t) => {
+  const { cwd, settings, managed, requests } = managedFixture(t);
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms) => timeout(Math.min(ms, 1000)));
+
+  await assert.rejects(testConnection(settings, cwd, providerId, createPermissionPatch, managed), {
+    code: 'provider_control_timeout',
+    timeoutMs: 60000,
+  });
+  assert.deepEqual(requests(), ['initialize', '$/cancel_request']);
+});
+
+test('managed DSH still stops a slow session open at the configured control deadline', async (t) => {
+  const { cwd, settings, managed, release, requests } = managedFixture(t);
+  release('initialize');
+  const provider = createDeepSeekProvider(
+    settings,
+    providerId,
+    'read-only',
+    createPermissionPatch,
+    undefined,
+    managed,
+  );
+  await assert.rejects(provider.open(cwd), {
+    code: 'provider_control_timeout',
+    timeoutMs: 500,
+  });
+  assert.deepEqual(requests(), ['initialize', 'session/new', '$/cancel_request']);
+});
+
 test('DSH disables sign-in at startup and excludes stale account choices even from custom launchers', async (t) => {
   const { cwd, settings, writeInput } = fixture(t);
   const old = JSON.stringify(['deepseek-account', 'deepseek-flash']);

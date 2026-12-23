@@ -25,6 +25,7 @@ import {
   type MemberEditor,
   type Section,
 } from './editor.ts';
+import { modelAvailability } from './forms/model-labels.ts';
 
 export type PanelDialog =
   | { kind: 'discard'; proceed: () => void }
@@ -195,7 +196,9 @@ export function providerDiagnostic(state: PanelState, provider: ManagedProvider)
   if (status === 'failed' || status === 'auth') {
     return { connection: status, service, message: detail };
   }
-  if (service?.models.some((item) => !item.confirmed)) {
+
+  const { unavailable } = modelAvailability(providerOptions(state, provider.id), provider.kind);
+  if (service?.models.some((item) => !item.confirmed && !unavailable(item.id))) {
     return { connection: 'partial', service };
   }
 
@@ -388,7 +391,7 @@ export class AdminController {
     };
     const request = forceDiscovery
       ? this.discover(provider.id)
-      : this.client.maintainProvider(provider.id, provider.revision);
+      : this.client.maintainProvider(provider);
     void request.then(
       () => finish(),
       (error: unknown) => finish({ connection: 'failed', at: now, message: message(error) }),
@@ -916,7 +919,7 @@ export class AdminController {
       this.state.catalog?.providers.some((item) => providerKey(item) === key);
 
     try {
-      const snapshot = await this.client.discoverOptions(providerId, modelId, provider.revision);
+      const snapshot = await this.client.discoverOptions(provider, modelId);
       if (!current()) {
         return undefined;
       }
@@ -943,7 +946,7 @@ export class AdminController {
     const at = Date.now();
     this.update({ diagnostics: updateMap(this.state.diagnostics, key, pending) });
     try {
-      const result = await this.client.testConnection(provider.id, provider.revision);
+      const result = await this.client.testConnection(provider);
       if (this.state.diagnostics.get(key) !== pending) {
         return;
       }

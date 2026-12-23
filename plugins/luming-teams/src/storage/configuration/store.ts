@@ -249,6 +249,18 @@ function providerReferences(database: DatabaseSync, id: ProviderId) {
   return providerReferenceCounts(row);
 }
 
+function referencedModels(rows: readonly Row[]) {
+  return new Set(rows.map((row) => modelNameKey(text(row.provider_id), text(row.model_id))));
+}
+
+function providerModels(database: DatabaseSync, provider: ProviderConfiguration) {
+  return referencedModels(
+    database
+      .prepare('SELECT provider_id, model_id FROM members WHERE provider_id = ?')
+      .all(provider.id),
+  );
+}
+
 function catalog(database: DatabaseSync, projectId?: string, cacheDirectory?: string) {
   const members = database
     .prepare(`
@@ -274,7 +286,7 @@ function catalog(database: DatabaseSync, projectId?: string, cacheDirectory?: st
   const cache =
     cacheDirectory === undefined
       ? undefined
-      : readProviderCache(cacheDirectory, providers.map(providerRecord));
+      : readProviderCache(cacheDirectory, providers.map(providerRecord), referencedModels(members));
 
   return {
     members: members.map((row) => {
@@ -563,12 +575,18 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
       );
     },
     recordProbe(provider, probe) {
-      const current = read((database) =>
-        database.prepare('SELECT revision FROM providers WHERE id = ?').get(provider.id),
-      );
+      const referenced = readSnapshot((database) => {
+        const current = database
+          .prepare('SELECT revision FROM providers WHERE id = ?')
+          .get(provider.id);
 
-      if (current?.revision === provider.revision) {
-        writeProviderProbe(root, provider, probe);
+        return current?.revision === provider.revision
+          ? providerModels(database, provider)
+          : undefined;
+      });
+
+      if (referenced) {
+        writeProviderProbe(root, provider, probe, referenced);
       }
     },
     providerState(provider) {
@@ -581,7 +599,8 @@ export function createConfigurationStore(directory: string): ConfigurationStore 
           return undefined;
         }
 
-        return withTaskEvidence(readProviderCache(root, [provider]).states.get(provider.id), row);
+        const cache = readProviderCache(root, [provider], providerModels(database, provider));
+        return withTaskEvidence(cache.states.get(provider.id), row);
       });
     },
     readCatalog(select) {

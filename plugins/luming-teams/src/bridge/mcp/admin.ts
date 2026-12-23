@@ -17,6 +17,7 @@ import {
   type ProviderDraft,
 } from '../../contracts/configuration.ts';
 import type { TaskCursor, TaskStatus } from '../../contracts/task.ts';
+import { dshStartupTimeoutMs } from '../../contracts/dsh.ts';
 import { teamsVersion } from '../../contracts/version.ts';
 import { createThemeSync } from './theme.ts';
 
@@ -51,6 +52,20 @@ function credential(app: App) {
       resolve(token);
     });
   });
+}
+
+function diagnosticTimeout(provider: ProviderConfiguration) {
+  if (provider.kind !== 'deepseek-harness') {
+    return undefined;
+  }
+
+  const control = provider.settings.controlTimeoutMs;
+  const preparationAndCleanup = 40000;
+  const sessionRequests = 3;
+  return Math.min(
+    2147483647,
+    preparationAndCleanup + Math.max(control, dshStartupTimeoutMs) + sessionRequests * control,
+  );
 }
 
 function clientFor(app: App, adminToken: string, dispose: () => void) {
@@ -142,8 +157,15 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
         expectedRevision: current.revision,
       });
     },
-    async maintainProvider(providerId: string, expectedRevision: number) {
-      await call({ action: 'maintainProvider', providerId, expectedRevision });
+    async maintainProvider(provider: ProviderConfiguration) {
+      await call(
+        {
+          action: 'maintainProvider',
+          providerId: provider.id,
+          expectedRevision: provider.revision,
+        },
+        diagnosticTimeout(provider),
+      );
     },
     async providerCredentialStatus(providerId: string, expectedRevision: number) {
       return callCredential({ action: 'providerCredentialStatus', providerId, expectedRevision });
@@ -154,18 +176,29 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
     async deleteProviderCredential(providerId: string, expectedRevision: number) {
       return callCredential({ action: 'deleteProviderCredential', providerId, expectedRevision });
     },
-    async testConnection(providerId: string, expectedRevision: number) {
+    async testConnection(provider: ProviderConfiguration) {
       return diagnosticsSchema.parse(
-        await call({ action: 'testConnection', providerId, expectedRevision }),
+        await call(
+          {
+            action: 'testConnection',
+            providerId: provider.id,
+            expectedRevision: provider.revision,
+          },
+          diagnosticTimeout(provider),
+        ),
       );
     },
-    async discoverOptions(
-      providerId: string,
-      modelId: string | undefined,
-      expectedRevision: number,
-    ) {
+    async discoverOptions(provider: ProviderConfiguration, modelId: string | undefined) {
       return discoverySchema.parse(
-        await call({ action: 'discoverOptions', providerId, modelId, expectedRevision }),
+        await call(
+          {
+            action: 'discoverOptions',
+            providerId: provider.id,
+            modelId,
+            expectedRevision: provider.revision,
+          },
+          diagnosticTimeout(provider),
+        ),
       );
     },
     async groups(filter: {

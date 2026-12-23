@@ -26,6 +26,7 @@ import {
   type Section,
 } from './editor.ts';
 import { MemberForm, ProviderForm } from './forms/index.ts';
+import { modelAvailability } from './forms/model-labels.ts';
 import { ProviderCredentials } from './forms/provider-credentials.tsx';
 import { TaskWorkspace } from './task-workspace.tsx';
 import './styles.css';
@@ -71,6 +72,10 @@ function MemberFields({
         providers={state.catalog?.providers ?? []}
         options={providerOptions(state, editor.draft.providerId, editor.draft.modelId)}
         selectionIssue={selectionIssue(state)}
+        unavailable={modelAvailability(
+          providerOptions(state, editor.draft.providerId),
+          provider?.kind,
+        ).unavailable(editor.draft.modelId)}
         onDiscover={(providerId, modelId) => controller.discover(providerId, modelId)}
         nameRef={nameRef}
         nameError={nameError}

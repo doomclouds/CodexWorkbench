@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-teams",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "private": true,
   "type": "module",
   "description": "鹿鸣团队的 ACP 提供方、成员会话、任务与验收",

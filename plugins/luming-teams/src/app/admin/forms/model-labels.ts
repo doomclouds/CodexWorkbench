@@ -1,5 +1,5 @@
 import type { ProviderConfiguration } from '../../../contracts/configuration.ts';
-import { parseDshModel } from '../../../contracts/dsh.ts';
+import { missingDshModel, parseDshModel } from '../../../contracts/dsh.ts';
 import type { ProviderChoice, ProviderOption } from '../../../contracts/provider.ts';
 import type { SelectOption } from '../../ui/index.ts';
 
@@ -31,6 +31,23 @@ export function effortLabel(effort: string) {
 
 function models(options: readonly ProviderOption[]) {
   return options.find((option) => option.id === 'model')?.choices ?? [];
+}
+
+export function modelAvailability(options: readonly ProviderOption[], kind?: ProviderKind) {
+  const choices = models(options);
+  const confirmed = new Set(choices.map((choice) => choice.value));
+  const sources = new Set(
+    choices.flatMap(({ value }) => {
+      const route = kind === 'deepseek-harness' && parseDshModel(value);
+      return route ? [route.source] : [];
+    }),
+  );
+
+  return {
+    confirmed,
+    unavailable: (id: string) =>
+      sources.size > 0 && !confirmed.has(id) && missingDshModel(id, sources),
+  };
 }
 
 function choiceName(choice: ProviderChoice) {

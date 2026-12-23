@@ -1,7 +1,7 @@
 import { dirname, join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { PermissionMode, ProviderInput } from '../../contracts/configuration.ts';
-import { isAccountModel, requireDshModel } from '../../contracts/dsh.ts';
+import { dshStartupTimeoutMs, isAccountModel, requireDshModel } from '../../contracts/dsh.ts';
 import type { ProviderId } from '../../contracts/identity.ts';
 import type { ProviderOption } from '../../contracts/provider.ts';
 import type { OpenMemberBridge, SessionProvider } from '../../core/ports/provider.ts';
@@ -134,6 +134,7 @@ async function command(
       args: [grant.launcher, grant.script, patch],
       env: isolatedEnvironment(mode, patch),
       sendCredential: grant.sendCredential,
+      initializeTimeoutMs: Math.max(dshStartupTimeoutMs, settings.controlTimeoutMs),
       ...timeouts,
     };
   }

@@ -222,6 +222,179 @@ test('提供方首次进入自动读取，部分刷新保留历史模型并跨�
   expect(fixture.trace().filter(({ method }) => method === 'session/prompt')).toHaveLength(0);
 });
 
+test('同一渠道更新后移除无引用旧模型，保留有关联成员的下架模型并支持切换', async ({
+  page,
+  admin,
+}, info) => {
+  const fixture = maintenanceFixture(admin);
+  const { members } = admin.configuration;
+  const latest = channel('deepseek-official', 'DeepSeek API', [
+    ['deepseek-flash', 'DeepSeek Flash'],
+    ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
+  ]);
+  const old = channel('deepseek-official', 'DeepSeek API', [
+    ['deepseek-v4-flash', 'deepseek-v4-flash'],
+    ['deepseek-v3', 'DeepSeek V3'],
+  ]);
+  const initial = { ...latest, options: [...old.options, ...latest.options] };
+  const [unused, referenced] = old.options;
+  const member = members.create(
+    memberInput('旧模型复核员', {
+      modelId: referenced.value,
+      reasoningEffort: 'high',
+    }),
+  );
+  fixture.scenario([gateway, initial]);
+
+  await page.setViewportSize({ width: 1000, height: 850 });
+  const host = await admin.open(page);
+  await openMember(host, member);
+  await openProvider(host);
+
+  const groupFor = (frame) => frame.getByRole('region', { name: latest.name, exact: true });
+  const rowsFor = (frame) => groupFor(frame).locator('.teams-admin-fields__model-row');
+  const rowFor = (frame, name) =>
+    rowsFor(frame).filter({ has: frame.getByText(name, { exact: true }) });
+  const assertUpdatedList = async (frame) => {
+    await expect(rowsFor(frame)).toHaveCount(3);
+    await expect(groupFor(frame).getByText('2 个模型', { exact: true })).toBeVisible();
+    await expect(rowFor(frame, unused.name)).toHaveCount(0);
+    const retained = rowFor(frame, referenced.name);
+    await expect(retained.getByText('模型已不可用', { exact: true })).toBeVisible();
+    await expect(button(retained, member.name)).toBeVisible();
+    for (const { name } of latest.options) {
+      await expect(rowFor(frame, name)).toBeVisible();
+    }
+    await expect(frame.getByText('1 个模型已不可用', { exact: true })).toBeVisible();
+    await expect(frame.getByText(/个待确认/u)).toHaveCount(0);
+  };
+
+  await expect(rowsFor(host.frame)).toHaveCount(4);
+  await expect(groupFor(host.frame).getByText('4 个模型', { exact: true })).toBeVisible();
+  await expect(providerStatus(host.frame)).toHaveText('最近可用');
+  const completeTime = host.frame.getByText(/上次完整更新/u).locator('time');
+  const before = await completeTime.getAttribute('datetime');
+
+  fixture.scenario([gateway, latest]);
+  await button(host.frame, '刷新模型').click();
+  await assertUpdatedList(host.frame);
+  await expect(host.frame.getByText('本次获取 5 个模型', { exact: true })).toBeVisible();
+  await expect(providerStatus(host.frame)).toHaveText('最近可用');
+  await expect(completeTime).not.toHaveAttribute('datetime', before);
+  const updatedAt = await completeTime.getAttribute('datetime');
+  await groupFor(host.frame).scrollIntoViewIfNeeded();
+  await capture(host, info, '明亮主题-渠道只计两款可用模型并保留下架成员引用');
+
+  await host.page.close();
+  const reopenedPage = await admin.newPage();
+  await reopenedPage.setViewportSize({ width: 390, height: 760 });
+  const reopened = await admin.open(reopenedPage, { theme: 'dark' });
+  const { frame } = reopened;
+  await openMember(reopened, member);
+  const editor = frame.getByRole('main');
+  const models = editor.getByRole('combobox', { name: '模型', exact: true });
+  const effort = editor.getByRole('combobox', { name: '推理强度', exact: true });
+  await expect(models).toHaveValue(referenced.value);
+  await expect(models).toBeEnabled();
+  await expect(models).toHaveAccessibleDescription('模型已不可用，请重新选择模型。');
+  await expect(models.locator('option:checked')).toBeDisabled();
+  await expect(effort).toHaveValue('choice:high');
+  await expect(effort).toBeDisabled();
+  expect(members.get(member.id)).toEqual(member);
+  await capture(reopened, info, '暗色窄窗-下架成员原模型保留且可切换');
+  await button(frame, '返回目录').click();
+  await expect(
+    frame
+      .locator('.admin-directory-target')
+      .filter({ hasText: member.name })
+      .getByText('模型已不可用', { exact: true }),
+  ).toBeVisible();
+  await openMember(reopened, member);
+
+  await openProvider(reopened);
+  await assertUpdatedList(frame);
+  fixture.scenario([gateway, latest], true);
+  await button(frame, '刷新模型').click();
+  await expect(frame.getByText('本次刷新未取得结果，保留上次读取结果。')).toBeVisible();
+  await expect(frame.getByText('上次获取 5 个模型', { exact: true })).toBeVisible();
+  await assertUpdatedList(frame);
+  await expect(frame.getByText(/上次完整更新/u).locator('time')).toHaveAttribute(
+    'datetime',
+    updatedAt,
+  );
+  await groupFor(frame).scrollIntoViewIfNeeded();
+  await assertFits(reopened);
+  await capture(reopened, info, '暗色窄窗-刷新失败保持最后完整目录');
+
+  fixture.scenario([gateway, latest]);
+  await button(rowFor(frame, referenced.name), member.name).click();
+  await expect(models).toHaveAccessibleDescription('模型已不可用，请重新选择模型。');
+  await button(frame, '成员更多操作').click();
+  await frame.getByRole('menuitem', { name: '复制成员' }).click();
+  await editor.getByRole('textbox', { name: '职位名称' }).fill('旧模型成员副本');
+  const save = button(frame, '保存更改');
+  await expect(save).toBeDisabled();
+  await expect(models.locator('option:not(:disabled)')).toHaveCount(5);
+  await expect(models.locator(`option[value='${unused.value}']`)).toHaveCount(0);
+  await expect(models.locator(`option[value='${referenced.value}']:not(:disabled)`)).toHaveCount(0);
+  await capture(reopened, info, '复制成员不能把下架模型保存为新配置');
+  await button(frame, '取消').click();
+  await openMember(reopened, member);
+  await models.selectOption(latest.options[0].value);
+  await expect(effort).toBeEnabled();
+  await save.click();
+  await expect.poll(() => members.get(member.id).modelId).toBe(latest.options[0].value);
+  await expect(models).not.toHaveAccessibleDescription(/模型已不可用/u);
+  await openProvider(reopened);
+  await expect(rowsFor(frame)).toHaveCount(2);
+  await expect(groupFor(frame).getByText('2 个模型', { exact: true })).toBeVisible();
+  await expect(rowFor(frame, referenced.name)).toHaveCount(0);
+  await expect(frame.getByText(/模型已不可用/u)).toHaveCount(0);
+  await capture(reopened, info, '成员切换后已无引用的下架模型不再显示');
+  await frame.getByRole('tab', { name: '成员' }).click();
+  await button(frame, '添加成员').click();
+  await expect(models.locator('option:not(:disabled)')).toHaveCount(5);
+  await expect(models.locator(`option[value='${unused.value}']`)).toHaveCount(0);
+  await expect(models.locator(`option[value='${referenced.value}']`)).toHaveCount(0);
+  expect(fixture.trace().filter(({ method }) => method === 'session/prompt')).toHaveLength(0);
+});
+
+test('首次目录读取仍可识别同渠道的未记录旧成员模型', async ({ page, admin }, info) => {
+  const fixture = maintenanceFixture(admin);
+  const missingId = JSON.stringify(['deepseek-official', 'removed-before-first-read']);
+  const unseenId = JSON.stringify(['unknown-channel', 'unknown-model']);
+  const missing = admin.configuration.members.create(
+    memberInput('未记录旧模型', { modelId: missingId }),
+  );
+  const unseen = admin.configuration.members.create(
+    memberInput('尚未确认渠道', { modelId: unseenId }),
+  );
+
+  const host = await admin.open(page);
+  const { frame } = host;
+  const editor = frame.getByRole('main');
+  await openMember(host, missing);
+  await expect(editor.getByText(/模型已不可用/u)).toHaveCount(0);
+  await openProvider(host);
+  const group = frame.getByRole('region', { name: 'DeepSeek API', exact: true });
+  const rows = group.locator('.teams-admin-fields__model-row');
+  await expect(rows).toHaveCount(3);
+  await expect(group.getByText('2 个模型', { exact: true })).toBeVisible();
+  const retained = rows.filter({ hasText: 'removed-before-first-read' });
+  await expect(retained.getByText('模型已不可用', { exact: true })).toBeVisible();
+  await expect(button(retained, missing.name)).toBeVisible();
+  await expect(frame.getByRole('region', { name: 'unknown-channel', exact: true })).toHaveCount(0);
+  await capture(host, info, '首次发现包含未记录但被成员引用的下架模型');
+  await button(retained, missing.name).click();
+  await expect(
+    editor.getByRole('combobox', { name: '模型', exact: true }),
+  ).toHaveAccessibleDescription('模型已不可用，请重新选择模型。');
+  await openMember(host, unseen);
+  await expect(editor.getByText(/模型已不可用/u)).toHaveCount(0);
+  await expect(editor.getByRole('combobox', { name: '模型', exact: true })).toHaveValue(unseenId);
+  expect(fixture.trace().filter(({ method }) => method === 'session/prompt')).toHaveLength(0);
+});
+
 test('真实任务成功或失联更新提供方状态，失败后仍保留可用模型目录', async ({
   page,
   admin,

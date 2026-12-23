@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { stderr } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import type { ProviderConfiguration } from '../../contracts/configuration.ts';
-import { isAccountModel } from '../../contracts/dsh.ts';
+import { isAccountModel, missingDshModel, parseDshModel } from '../../contracts/dsh.ts';
 import {
   providerStateSchema,
   type CachedModel,
@@ -83,7 +83,52 @@ function readProviderStates(
   }
 }
 
-export function readProviderCache(directory: string, providers: readonly ProviderConfiguration[]) {
+function reconcileDirectory(
+  provider: ProviderConfiguration,
+  state: ProviderState,
+  referenced: ReadonlySet<string>,
+  firstSeen?: Map<string, number>,
+) {
+  if (provider.kind !== 'deepseek-harness') {
+    return;
+  }
+
+  const sources = new Set<string>();
+  for (const model of state.models) {
+    const source = model.confirmed && parseDshModel(model.id)?.source;
+    if (source) {
+      sources.add(source);
+    }
+  }
+
+  let partial = false;
+  state.models = state.models.filter(({ id, confirmed }) => {
+    if (isAccountModel(id)) {
+      firstSeen?.delete(id);
+      return false;
+    }
+    if (confirmed) {
+      return true;
+    }
+
+    if (!missingDshModel(id, sources)) {
+      partial = true;
+      return true;
+    }
+    firstSeen?.delete(id);
+    return referenced.has(modelNameKey(provider.id, id));
+  });
+
+  if (!partial && sources.size && state.refreshedAt !== undefined) {
+    state.completeAt = state.refreshedAt;
+  }
+}
+
+export function readProviderCache(
+  directory: string,
+  providers: readonly ProviderConfiguration[],
+  referenced: ReadonlySet<string>,
+) {
   const names = new Map<string, string>();
   const states = new Map<string, ProviderState>();
   const path = join(directory, filename);
@@ -101,7 +146,7 @@ export function readProviderCache(directory: string, providers: readonly Provide
         continue;
       }
 
-      state.models = state.models.filter(({ id }) => !retiredAccountModel(provider, id));
+      reconcileDirectory(provider, state, referenced);
       for (const model of state.models) {
         names.set(modelNameKey(provider.id, model.id), model.name);
       }
@@ -214,20 +259,27 @@ function recordComplete(
     .run(id, revision, at);
 }
 
-function restoreFirstSeen(
-  database: DatabaseSync,
-  provider: ProviderConfiguration,
-  state: ProviderState,
-  value: unknown,
-) {
+function restoreFirstSeen(state: ProviderState, value: unknown) {
   if (typeof value === 'string') {
     return cachedTimes(JSON.parse(value));
   }
 
-  if (state.completeAt !== undefined) {
+  return new Map(state.models.map(({ id }) => [id, 0]));
+}
+
+function reconcileObservation(
+  database: DatabaseSync,
+  provider: ProviderConfiguration,
+  state: ProviderState,
+  referenced: ReadonlySet<string>,
+  firstSeen: Map<string, number>,
+  legacy = false,
+) {
+  const previous = state.completeAt;
+  reconcileDirectory(provider, state, referenced, firstSeen);
+  if (state.completeAt !== undefined && (legacy || state.completeAt !== previous)) {
     recordComplete(database, provider, state.completeAt);
   }
-  return new Map(state.models.map(({ id }) => [id, 0]));
 }
 
 function observeModels(
@@ -313,6 +365,7 @@ export function writeProviderProbe(
   directory: string,
   provider: ProviderConfiguration,
   probe: Probe,
+  referenced: ReadonlySet<string>,
 ) {
   const { id, revision } = provider;
   try {
@@ -327,18 +380,23 @@ export function writeProviderProbe(
           ? providerStateSchema.parse(JSON.parse(row.state_json))
           : { models: [] };
       restoreEffortTimes(state, row?.effort_times_json);
-      const firstSeen = restoreFirstSeen(database, provider, state, row?.first_seen_json);
+      const firstSeen = restoreFirstSeen(state, row?.first_seen_json);
+      reconcileObservation(
+        database,
+        provider,
+        state,
+        referenced,
+        firstSeen,
+        typeof row?.first_seen_json !== 'string',
+      );
+
       for (const modelId of firstSeen.keys()) {
         if (retiredAccountModel(provider, modelId)) {
           firstSeen.delete(modelId);
         }
       }
 
-      const models = new Map(
-        state.models
-          .filter(({ id }) => !retiredAccountModel(provider, id))
-          .map((model) => [model.id, model]),
-      );
+      const models = new Map(state.models.map((model) => [model.id, model]));
 
       if (newer(probe.at, state.checkedAt)) {
         state.status = probe.status;
@@ -371,7 +429,9 @@ export function writeProviderProbe(
         );
       }
       const effortTimes = new Map<string, number>();
-      state.models = Array.from(models.values(), ({ effortsAt, ...model }) => {
+      state.models = Array.from(models.values());
+      reconcileObservation(database, provider, state, referenced, firstSeen);
+      state.models = state.models.map(({ effortsAt, ...model }) => {
         if (effortsAt !== undefined) {
           effortTimes.set(model.id, effortsAt);
         }

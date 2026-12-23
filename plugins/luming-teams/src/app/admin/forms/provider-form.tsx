@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { ChevronRight, RefreshCw } from 'lucide-react';
+import type { ManagedMember } from '../../../contracts/admin.ts';
 import {
   hasInlineCredentials,
   type Member,
@@ -7,7 +8,7 @@ import {
 } from '../../../contracts/configuration.ts';
 import type { ProviderOption } from '../../../contracts/provider.ts';
 import type { ProviderState } from '../../../contracts/provider-state.ts';
-import { modelChoices } from './model-labels.ts';
+import { modelChoices, modelAvailability } from './model-labels.ts';
 import { raisesWorkspaceWrite } from '../../../contracts/permissions.ts';
 import { permissionOptions } from '../permission-labels.ts';
 import {
@@ -32,7 +33,7 @@ export interface ProviderFormProps {
   value: ProviderDraft;
   initial: ProviderDraft;
   onChange: (value: ProviderDraft) => void;
-  members: readonly Member[];
+  members: readonly ManagedMember[];
   connection?: ConnectionState;
   service?: ProviderState;
   diagnosticMessage?: string;
@@ -60,11 +61,13 @@ function TimeoutField({
   value,
   onChange,
   disabled,
+  dshStartup,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   disabled?: boolean;
+  dshStartup?: boolean;
 }) {
   const [entry, setEntry] = useState<{ raw: string; value: number }>();
   const formatted = Number.isFinite(value) ? String(value / 1000) : '';
@@ -89,6 +92,7 @@ function TimeoutField({
       value={raw}
       onValueChange={handleChange}
       disabled={disabled}
+      description={dshStartup ? '受管 DSH 启动握手至少等待 60 秒。' : undefined}
       required
       error={Number.isFinite(value) ? undefined : '请输入 0.001～2147483.647 秒，最多三位小数。'}
     />
@@ -185,26 +189,59 @@ function LauncherField({
 function displayedModels(
   options: readonly ProviderOption[],
   kind: ProviderDraft['kind'],
+  members: readonly ManagedMember[],
   service?: ProviderState,
 ) {
   const current = options.find((option) => option.id === 'model')?.choices ?? [];
-  const confirmed = new Set(current.map((choice) => choice.value));
-  const historical = service?.models.filter((model) => !confirmed.has(model.id)) ?? [];
-  const choices = [
-    ...current,
-    ...historical.map(({ id, name, channel }) => ({ value: id, name, group: channel })),
-  ];
+  const { confirmed, unavailable } = modelAvailability(options, kind);
+  const referenced = new Set(members.map((member) => member.modelId));
+  const historical = new Map<string, { value: string; name: string; group?: string }>();
+  for (const { id, name, channel } of service?.models ?? []) {
+    if (!confirmed.has(id) && (!unavailable(id) || referenced.has(id))) {
+      historical.set(id, { value: id, name, group: channel });
+    }
+  }
+  for (const { modelId, modelName } of members) {
+    if (unavailable(modelId) && !historical.has(modelId)) {
+      historical.set(modelId, { value: modelId, name: modelName ?? modelId });
+    }
+  }
+  const choices = [...current, ...historical.values()];
 
   return modelChoices([{ id: 'model', currentValue: '', choices }], kind).map((model) => ({
     ...model,
     confirmed: confirmed.has(model.id),
+    unavailable: unavailable(model.id),
   }));
+}
+
+function ModelCounts({
+  count,
+  uncertain,
+  unavailable,
+  stale,
+}: {
+  count: number;
+  uncertain: number;
+  unavailable: number;
+  stale: boolean;
+}) {
+  return (
+    <div className="teams-admin-fields__model-counts">
+      <span>
+        {stale ? '上次获取' : '本次获取'} {count - uncertain - unavailable} 个模型
+      </span>
+      {uncertain > 0 && <StatusText tone="warning">{uncertain} 个待确认</StatusText>}
+      {unavailable > 0 && <StatusText tone="warning">{unavailable} 个模型已不可用</StatusText>}
+    </div>
+  );
 }
 
 function ModelRefreshSummary({
   service,
   count,
   uncertain,
+  unavailable,
   busy,
   error,
   savedConfiguration,
@@ -213,6 +250,7 @@ function ModelRefreshSummary({
   service?: ProviderState;
   count: number;
   uncertain: number;
+  unavailable: number;
   busy: boolean;
   error?: string;
   savedConfiguration?: boolean;
@@ -245,12 +283,7 @@ function ModelRefreshSummary({
       )}
       {savedConfiguration && <StatusText>以下为已保存配置的模型清单。</StatusText>}
       {hasRead && (
-        <div className="teams-admin-fields__model-counts">
-          <span>
-            {stale ? '上次获取' : '本次获取'} {count - uncertain} 个模型
-          </span>
-          {uncertain > 0 && <StatusText tone="warning">{uncertain} 个待确认</StatusText>}
-        </div>
+        <ModelCounts count={count} uncertain={uncertain} unavailable={unavailable} stale={stale} />
       )}
       {refreshedAt !== undefined && (
         <div className="teams-admin-fields__service-times">
@@ -289,10 +322,11 @@ function AvailableModels({
   error?: string;
   savedConfiguration?: boolean;
 }) {
-  const models = displayedModels(options, kind, service);
+  const models = displayedModels(options, kind, members, service);
   const groups = Map.groupBy(models, (model) => model.channel ?? '');
   const grouped = models.some((model) => model.channel);
-  const uncertain = models.filter((model) => !model.confirmed).length;
+  const uncertain = models.filter((model) => !model.confirmed && !model.unavailable).length;
+  const unavailable = models.filter((model) => model.unavailable).length;
   const previousResult = ['checking', 'auth', 'failed', 'disabled'].includes(connection ?? '');
 
   return (
@@ -317,6 +351,7 @@ function AvailableModels({
         service={service}
         count={models.length}
         uncertain={uncertain}
+        unavailable={unavailable}
         busy={busy}
         error={error}
         savedConfiguration={savedConfiguration}
@@ -336,7 +371,7 @@ function AvailableModels({
                 {grouped && (
                   <div className="teams-admin-fields__model-group-heading">
                     <h4>{groupName}</h4>
-                    <span>{group.length} 个模型</span>
+                    <span>{group.filter((model) => !model.unavailable).length} 个模型</span>
                   </div>
                 )}
                 {group.map((model) => (
@@ -357,7 +392,7 @@ function AvailableModels({
                           tone="warning"
                           className="teams-admin-fields__model-unconfirmed"
                         >
-                          待确认
+                          {model.unavailable ? '模型已不可用' : '待确认'}
                         </StatusText>
                       )}
                     </div>
@@ -654,6 +689,7 @@ export function ProviderForm({
             value={value.settings.controlTimeoutMs}
             onChange={(controlTimeoutMs) => changeSettings({ controlTimeoutMs })}
             disabled={disabled}
+            dshStartup={isDsh}
           />
           <TimeoutField
             label="任务超时（秒）"

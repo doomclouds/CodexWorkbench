@@ -6,6 +6,7 @@ import {
   ActionMenu,
   Avatar,
   Button,
+  StatusText,
   TextField,
   type TextControlHandle,
   type ActionMenuItem,
@@ -18,6 +19,7 @@ import {
   modelChoiceIndex,
   modelIdentityFromChoice,
 } from './forms/index.ts';
+import { modelAvailability } from './forms/model-labels.ts';
 import { ConnectionStatus, ServiceTime, type ConnectionState } from './forms/service-status.tsx';
 
 type State = ReturnType<AdminController['getState']>;
@@ -73,13 +75,16 @@ export function ProviderIcon({
 function DirectoryService({
   connection,
   service,
+  unavailable,
 }: {
   connection?: ConnectionState;
   service?: ProviderState;
+  unavailable?: boolean;
 }) {
   return (
     <small className="teams-admin-fields__directory-service">
       <ConnectionStatus connection={connection} />
+      {unavailable && <StatusText tone="warning">模型已不可用</StatusText>}
       {service?.checkedAt !== undefined && (
         <span>
           最近检测 <ServiceTime timestamp={service.checkedAt} />
@@ -97,11 +102,13 @@ function DirectoryService({
 function MemberRow({
   member,
   model,
+  unavailable,
   state,
   controller,
 }: {
   member: ManagedMember;
   model: ReturnType<typeof modelIdentityFromChoice>;
+  unavailable: boolean;
   state: State;
   controller: AdminController;
 }) {
@@ -135,6 +142,7 @@ function MemberRow({
           <DirectoryService
             connection={member.enabled ? condition?.connection : 'disabled'}
             service={condition?.service}
+            unavailable={unavailable}
           />
         </span>
       </button>
@@ -189,8 +197,10 @@ function ProviderRow({
 function directoryMembers(state: State) {
   const providers = new Map(
     state.catalog?.providers.map((provider) => {
-      const { byId } = modelChoiceIndex(providerOptions(state, provider.id), provider.kind);
-      return [provider.id, { kind: provider.kind, models: byId }];
+      const options = providerOptions(state, provider.id);
+      const { byId } = modelChoiceIndex(options, provider.kind);
+      const { unavailable } = modelAvailability(options, provider.kind);
+      return [provider.id, { kind: provider.kind, models: byId, unavailable }];
     }),
   );
   const memberModels =
@@ -199,6 +209,7 @@ function directoryMembers(state: State) {
       return {
         member,
         kind: provider?.kind,
+        unavailable: provider?.unavailable(member.modelId) ?? false,
         model: modelIdentityFromChoice(
           provider?.models.get(member.modelId),
           member.modelId,
@@ -296,11 +307,12 @@ export function Directory({ state, controller }: { state: State; controller: Adm
       </div>
       <div className="admin-directory-list" hidden={!memberTab}>
         <ul aria-label="成员">
-          {members.map(({ member, model }) => (
+          {members.map(({ member, model, unavailable }) => (
             <MemberRow
               key={member.id}
               member={member}
               model={model}
+              unavailable={unavailable}
               state={state}
               controller={controller}
             />
