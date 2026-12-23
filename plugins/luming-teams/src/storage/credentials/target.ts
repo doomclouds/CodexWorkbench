@@ -3,6 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { env, execPath, platform } from 'node:process';
+import { desktopBinding, desktopWrapper } from './desktop.ts';
 
 export async function installedEntry(findWindows: () => Promise<string | undefined>) {
   if (platform === 'win32') {
@@ -12,9 +13,14 @@ export async function installedEntry(findWindows: () => Promise<string | undefin
     return undefined;
   }
 
-  for (const directory of (env.PATH ?? '').split(delimiter).filter(isAbsolute)) {
+  const candidates = (env.PATH ?? '')
+    .split(delimiter)
+    .filter(isAbsolute)
+    .map((directory) => join(directory, 'dsh'));
+  candidates.push('/Applications/DeepSeek Harness.app' + desktopWrapper);
+  for (const candidate of candidates) {
     try {
-      return await realpath(join(directory, 'dsh'));
+      return await realpath(candidate);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         throw error;
@@ -24,7 +30,16 @@ export async function installedEntry(findWindows: () => Promise<string | undefin
   return undefined;
 }
 
-export async function credentialTarget(installed: string, requested: string | null) {
+interface CredentialTarget {
+  script: string;
+  desktopExecutable?: string;
+  target: string;
+}
+
+export async function credentialTarget(
+  installed: string,
+  requested: string | null,
+): Promise<CredentialTarget | undefined> {
   if (!isAbsolute(installed) || (requested !== null && !isAbsolute(requested))) {
     return undefined;
   }
@@ -32,6 +47,9 @@ export async function credentialTarget(installed: string, requested: string | nu
   const script = await realpath(installed);
   if (requested !== null && (await realpath(requested)) !== script) {
     return undefined;
+  }
+  if (platform === 'darwin' && script.endsWith(desktopWrapper)) {
+    return desktopBinding(script);
   }
 
   const root = dirname(dirname(script));

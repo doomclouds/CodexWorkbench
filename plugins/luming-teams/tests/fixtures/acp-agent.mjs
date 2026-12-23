@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -252,7 +252,7 @@ function initialize(id, params) {
 function open(id, params, resume) {
   assert.ok(isAbsolute(params.cwd));
   if (launcher) {
-    assert.equal(params.cwd, process.cwd());
+    assert.equal(realpathSync(params.cwd), realpathSync(process.cwd()));
     if (resume) {
       sessionId = params.sessionId;
     }

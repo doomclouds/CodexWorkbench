@@ -37,7 +37,7 @@ const providerReasons: Partial<Record<ProviderFailureCode, string>> = {
   provider_reasoning_effort_unavailable:
     '提供方未提供或未应用所选推理强度，请刷新模型目录并重新选择。',
   credential_unavailable: '无法取得系统凭据，请检查当前系统账户中的 DeepSeek API Key 设置后重试。',
-  credential_untrusted: '启动入口未获系统凭据授权，请在提供方中核对 DSH 安装并重新设置 API Key。',
+  credential_untrusted: '启动入口未获系统凭据授权，请核对 DSH 安装和启动路径后刷新认证状态。',
 };
 
 export function revisionConflictMessage(action?: ParsedCommand['action']) {

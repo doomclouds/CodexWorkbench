@@ -162,7 +162,7 @@ function LauncherField({
 }: Pick<ProviderFormProps, 'value' | 'onChange' | 'disabled' | 'launchLocked'>) {
   const isDsh = value.kind === 'deepseek-harness';
   const pathDescription = isDsh
-    ? '留空自动定位 DeepSeek Harness，或填写可信的绝对路径。'
+    ? '留空自动定位 DeepSeek Harness。自定义脚本请填写绝对路径，并单独配置认证。'
     : '填写受信任的本机只读 ACP 适配器绝对路径。';
   const entryPath = value.settings.entryPath ?? '';
   const field = {

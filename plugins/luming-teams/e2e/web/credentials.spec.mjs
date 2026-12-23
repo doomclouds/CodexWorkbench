@@ -7,7 +7,8 @@ import { assertFits, capture } from './support/admin.mjs';
 const adminToken = '941ee52c-17e9-40a6-afa1-2af560f20641';
 const untrustedId = 'd0cd04f5-0a62-4c1f-96b1-88ede6d57387';
 const acpId = 'cae25238-3080-49a6-8fc3-c77486f7dc09';
-const untrustedReason = '当前启动入口不受信任，请使用受信任的 DeepSeek Harness 安装。';
+const untrustedReason =
+  '无法验证 DSH 入口。请使用官方 npm 安装或 macOS 官方桌面版，并检查启动路径。';
 
 function provider(id, name, kind, entryPath = null) {
   const now = Date.now();
@@ -271,7 +272,7 @@ test('DSH 仅管理已保存启动入口，非受信入口及通用 ACP 无凭�
   await expect(button(credentials, '设置 API Key')).toBeEnabled();
   await frame.getByText('高级配置', { exact: true }).click();
   await frame.getByRole('textbox', { name: '启动文件' }).fill('/fixture/unsaved-dsh');
-  await expect(credentials.getByText('保存启动配置后可以管理凭据。')).toBeVisible();
+  await expect(credentials.getByText('保存启动配置后重新验证入口。')).toBeVisible();
   await expect(button(credentials, '设置 API Key')).toBeDisabled();
   await expect(button(credentials, '刷新认证状态')).toBeDisabled();
   await button(frame, '取消').click();
@@ -284,6 +285,9 @@ test('DSH 仅管理已保存启动入口，非受信入口及通用 ACP 无凭�
 
   await openProvider(frame, '自定义 DSH');
   await expect(credentials.getByText(untrustedReason)).toBeVisible();
+  await expect(credentials.getByText('启动入口未获授权', { exact: true })).toBeVisible();
+  await expect(credentials.getByText('未配置', { exact: true })).toHaveCount(0);
+  await expect(button(credentials, '刷新认证状态')).toBeEnabled();
   await expect(button(credentials, '设置 API Key')).toBeDisabled();
   await expect(button(credentials, '删除 API Key')).toBeDisabled();
   await capture(host, info, '04-非受信入口提示');
@@ -294,7 +298,7 @@ test('DSH 仅管理已保存启动入口，非受信入口及通用 ACP 无凭�
 
   await button(frame, '添加提供方').first().click();
   await frame.getByRole('combobox', { name: '类型' }).selectOption({ label: 'DeepSeek Harness' });
-  await expect(credentials.getByText('保存提供方后可以设置系统凭据。')).toBeVisible();
+  await expect(credentials.getByText('保存提供方并验证启动入口后可设置系统凭据。')).toBeVisible();
   await expect(button(credentials, '设置 API Key')).toHaveCount(0);
   await expect(button(credentials, '删除 API Key')).toHaveCount(0);
   expect(commands(host, 'setProviderCredential')).toHaveLength(0);

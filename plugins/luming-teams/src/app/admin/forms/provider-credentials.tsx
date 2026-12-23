@@ -17,6 +17,9 @@ interface CredentialRead {
 
 function CredentialState({ read }: { read?: CredentialRead }) {
   const result = read?.result;
+  if (result && !result.canManage) {
+    return <StatusText tone="warning">启动入口未获授权</StatusText>;
+  }
   if (result) {
     return (
       <StatusText tone={result.configured ? 'success' : 'warning'}>
@@ -40,7 +43,7 @@ function CredentialGuidance({
   result?: CredentialResult;
 }) {
   if (launchChanged) {
-    return <p className="teams-admin-fields__notice">保存启动配置后可以管理凭据。</p>;
+    return <p className="teams-admin-fields__notice">保存启动配置后重新验证入口。</p>;
   }
   if (result?.canManage) {
     return (
@@ -208,7 +211,7 @@ export function ProviderCredentials(props: CredentialProps) {
           provider={provider}
         />
       ) : (
-        <StatusText>保存提供方后可以设置系统凭据。</StatusText>
+        <StatusText>保存提供方并验证启动入口后可设置系统凭据。</StatusText>
       )}
     </section>
   );

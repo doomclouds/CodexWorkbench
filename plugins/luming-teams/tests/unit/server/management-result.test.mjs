@@ -10,7 +10,7 @@ test('provider management diagnostics give actionable guidance without exposing 
     ['provider_model_unavailable', /所选模型.*刷新模型目录/u],
     ['provider_reasoning_effort_unavailable', /推理强度.*刷新模型目录/u],
     ['credential_unavailable', /无法取得系统凭据.*DeepSeek API Key/u],
-    ['credential_untrusted', /启动入口未获系统凭据授权.*重新设置 API Key/u],
+    ['credential_untrusted', /启动入口未获系统凭据授权.*核对 DSH 安装和启动路径/u],
   ];
 
   for (const [code, hint] of cases) {

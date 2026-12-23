@@ -14,6 +14,7 @@ import { findWindowsDshEntry } from './entry.ts';
 type WritePatch = (contents: string) => { path: string; dispose(): void };
 
 interface Grant {
+  desktopExecutable?: string;
   script: string;
   sendCredential: () => string;
 }
@@ -128,11 +129,17 @@ async function command(
   };
 
   if (grant) {
+    const environment = isolatedEnvironment(mode, patch);
+    const args = [grant.launcher, grant.script, patch];
+    if (grant.desktopExecutable) {
+      environment.ELECTRON_RUN_AS_NODE = '1';
+      args.unshift('--expose-internals');
+    }
     return {
       id,
-      command: execPath,
-      args: [grant.launcher, grant.script, patch],
-      env: isolatedEnvironment(mode, patch),
+      command: grant.desktopExecutable ?? execPath,
+      args,
+      env: environment,
       sendCredential: grant.sendCredential,
       initializeTimeoutMs: Math.max(dshStartupTimeoutMs, settings.controlTimeoutMs),
       ...timeouts,

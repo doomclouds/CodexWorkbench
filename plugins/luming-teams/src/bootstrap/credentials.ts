@@ -20,7 +20,13 @@ export async function resolveCredential(entry: string | null) {
   }
 
   const binding = await credentialTarget(installed, entry);
-  return binding && { script: binding.script, store: createSystemCredentialStore(binding.target) };
+  return (
+    binding && {
+      script: binding.script,
+      desktopExecutable: binding.desktopExecutable,
+      store: createSystemCredentialStore(binding.target),
+    }
+  );
 }
 
 export function createCredentials(runtime: string, resolve = resolveCredential) {
@@ -50,7 +56,11 @@ export function createCredentials(runtime: string, resolve = resolveCredential) 
         throw new ProviderExecutionError('credential_unavailable');
       }
 
-      return { script: binding.script, sendCredential: () => key };
+      return {
+        script: binding.script,
+        desktopExecutable: binding.desktopExecutable,
+        sendCredential: () => key,
+      };
     },
     async manage(action: CredentialAction, provider: ProviderConfiguration) {
       const binding =
@@ -61,7 +71,7 @@ export function createCredentials(runtime: string, resolve = resolveCredential) 
           status: 'current' as const,
           configured: false,
           canManage: false,
-          reason: '仅自动定位的 DeepSeek Harness 官方安装可使用系统凭据。请检查安装和启动入口。',
+          reason: '无法验证 DSH 入口。请使用官方 npm 安装或 macOS 官方桌面版，并检查启动路径。',
         };
       }
 

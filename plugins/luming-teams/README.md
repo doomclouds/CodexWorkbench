@@ -2,6 +2,14 @@
 
 鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
 
+## 0.1.12 在 macOS 上使用 DeepSeek Harness 桌面版
+
+安装官方桌面版后，在「提供方 → DeepSeek Harness → 高级配置」将「启动文件」留空，保存后点「刷新认证状态」。无需另装 npm 版。已有的官方 npm 安装仍可使用。
+
+- 「启动入口未获授权」表示 Teams 未能验证安装，尚未读取钥匙串。检查下方的 [DSH 入口](#dsh-入口)，修正后刷新认证状态。
+- 「未配置」表示入口已通过验证，当前安装还没有可用的系统凭据。点「设置 API Key」，在本机密码框中输入密钥。
+- 「已配置」表示系统中已有对应凭据。点「重新检测」检查连接，再刷新模型列表。
+
 ## 0.1.11 模型列表与冷启动
 
 刷新模型后，已返回的 DSH 渠道只统计本次提供的模型。旧模型没有成员使用时自动移出列表，仍被引用时标为「模型已不可用」。在「成员」为它选择可用模型后保存即可。现有成员、推理强度和历史任务不会因刷新而改写。
@@ -14,7 +22,7 @@
 
 已有 `DEEPSEEK_API_KEY` 时，可在受信任的插件安装目录执行 `node runtime/import-credential.mjs --from-env`。它读取当前进程的变量，写入并核对系统凭据，保留原变量。已存的值不同时会拒绝覆盖。不要把密钥放在命令行、对话、职责、启动参数或项目文件里。保留环境变量意味着其他继承它的本机程序仍可能读到原值。
 
-系统凭据供同一系统用户下、同一安装的 DSH 提供方共用。Teams 核对自动定位的 npm 安装、实际启动路径、包信息和启动文件，入口或版本改变后可能需要重新配置。升级前可以在旧入口删除凭据，旧条目也可在系统中按 `CodexWorkbench/luming-teams/deepseek-api-key/` 查找。删除不撤销已发出的请求，也不会在服务端吊销 Key。
+系统凭据供同一系统用户下、同一安装的 DSH 提供方共用。Teams 核对自动定位的安装、实际启动路径、包信息和启动文件，入口或版本改变后可能需要重新配置。升级前可以在旧入口删除凭据，旧条目也可在系统中按 `CodexWorkbench/luming-teams/deepseek-api-key/` 查找。删除不撤销已发出的请求，也不会在服务端吊销 Key。
 
 受管启动只使用 DeepSeek 官方 API，保留原会话目录，每次使用临时配置目录。不会套用原 DSH 的自定义补丁、代理地址或项目中的密钥设置。独立 ACP 和其他自定义脚本拿不到这份系统凭据，需自行完成认证。请信任本机 Node、DSH 及依赖的来源，系统凭据无法防御已控制同一用户会话的程序。
 
@@ -222,7 +230,12 @@ const projects = positions.map(({ id }) => members.bindings(id));
 
 ### DSH 入口
 
-连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。设为 `null` 时，Windows 依次检查当前 Node 所带 npm 的全局安装目录、`%APPDATA%\npm` 和当前 Node 所在目录。其他平台调用 PATH 上的 `dsh`。操作已有提供方时，首个参数必须是从目录核实的 ID。省略 ID 不会自动选择预置项。
+连接检查、模型发现和成员会话统一读取提供方的 `settings.entryPath`。留空（`null`）时，Teams 自动查找安装并核对入口。
+
+- Windows 依次检查当前 Node 所带 npm 的全局安装目录、`%APPDATA%\npm` 和当前 Node 所在目录。
+- macOS 先检查 `PATH` 中的首个 `dsh`，支持官方 npm 入口和指向官方桌面版 `Contents/Resources/runtime/cli/bin/dsh` 的符号链接。只有找不到 `dsh` 时才检查 `/Applications/DeepSeek Harness.app`。Teams 会核验桌面版签名。遇到未知脚本时会停止，不会跳过它改用另一份安装。
+
+手动填写自定义 JavaScript 脚本的绝对路径时，脚本须自行完成认证。操作已有提供方时，首个参数必须是从目录核实的 ID。省略 ID 不会自动选择预置项。
 
 ```ts
 const { provider } = createTeamConfiguration(directory);

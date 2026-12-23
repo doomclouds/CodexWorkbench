@@ -144,6 +144,7 @@ function permitsEntryLookup(caller, node) {
 }
 
 const nativeImports = {
+  './storage/credentials/desktop.ts': { 'node:child_process': ['execFile'] },
   './storage/credentials/system.ts': {
     'node:child_process': ['spawn'],
     'node:buffer': ['Buffer', 'isUtf8'],
