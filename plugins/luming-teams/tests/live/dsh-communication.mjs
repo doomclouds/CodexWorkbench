@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
+import { createCredentials } from '../../src/bootstrap/credentials.ts';
 import { createTeamTasks } from '../../src/bootstrap/tasks.ts';
 import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import { memberInput } from '../support/member.mjs';
@@ -146,7 +147,8 @@ async function run() {
     mkdirSync(process.env.DSH_AGENTS_HOME);
     process.chdir(project);
 
-    const { provider, members } = createTeamConfiguration(teamsDirectory);
+    const credentials = createCredentials(join(import.meta.dirname, '../../runtime'));
+    const { provider, members } = createTeamConfiguration(teamsDirectory, credentials);
     const settings = provider.get(defaultProviderId);
     provider.update(settings.id, settings.revision, {
       settings: {
@@ -169,6 +171,7 @@ async function run() {
       }),
     );
     tasks = createTeamTasks({
+      credentials,
       project,
       directory: teamsDirectory,
       origin: { threadId: randomUUID() },

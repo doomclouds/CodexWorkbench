@@ -21,6 +21,10 @@ export type ProviderFailureCode =
   | 'provider_disconnected'
   | 'provider_update_failed'
   | 'provider_auth_required'
+  | 'provider_model_unavailable'
+  | 'provider_reasoning_effort_unavailable'
+  | 'credential_unavailable'
+  | 'credential_untrusted'
   | 'provider_request_failed';
 
 const failureMessages: Record<ProviderFailureCode, string> = {
@@ -29,6 +33,10 @@ const failureMessages: Record<ProviderFailureCode, string> = {
   provider_disconnected: 'ACP provider disconnected',
   provider_update_failed: 'ACP update processing failed',
   provider_auth_required: 'ACP authentication required',
+  provider_model_unavailable: 'ACP model unavailable',
+  provider_reasoning_effort_unavailable: 'ACP reasoning effort unavailable',
+  credential_unavailable: 'Provider credential unavailable',
+  credential_untrusted: 'Provider credential untrusted',
   provider_request_failed: 'ACP request failed',
 };
 

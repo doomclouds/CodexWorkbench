@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { env, execPath } from 'node:process';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
+import { agentEnvironment } from '../acp/environment.ts';
 
 async function isFile(path: string): Promise<boolean> {
   try {
@@ -27,7 +28,14 @@ async function npmPrefix(nodeDirectory: string): Promise<string | undefined> {
     execFile(
       execPath,
       [script, 'prefix', '--global'],
-      { cwd: nodeDirectory, shell: false, windowsHide: true, timeout: 2000, maxBuffer: 32768 },
+      {
+        cwd: nodeDirectory,
+        env: agentEnvironment(),
+        shell: false,
+        windowsHide: true,
+        timeout: 2000,
+        maxBuffer: 32768,
+      },
       (error, stdout) => {
         const prefix = stdout.trim();
         if (error || /[\r\n\0]/u.test(prefix)) {

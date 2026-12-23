@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ChevronRight, RefreshCw } from 'lucide-react';
 import {
   hasInlineCredentials,
@@ -47,6 +47,7 @@ export interface ProviderFormProps {
   onOpenMember?: (id: string) => void;
   maintaining?: boolean;
   diagnosticsDisabled?: boolean;
+  credentials?: ReactNode;
 }
 
 const providerTypes = [
@@ -494,6 +495,7 @@ export function ProviderForm({
   onOpenMember,
   diagnosticsDisabled,
   maintaining,
+  credentials,
 }: ProviderFormProps) {
   const [pending, setPending] = useState<'test' | 'refresh'>();
   const [error, setError] = useState<{
@@ -595,6 +597,7 @@ export function ProviderForm({
           />
         </>
       )}
+      {credentials}
       <ConnectionCheck
         connection={connection}
         service={diagnosticsDisabled ? undefined : service}

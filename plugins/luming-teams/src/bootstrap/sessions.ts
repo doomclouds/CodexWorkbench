@@ -19,8 +19,10 @@ import { teamsHome } from '../storage/home.ts';
 import { bindProject, type BoundProject } from '../storage/projects.ts';
 import { createPermissionPatch } from '../storage/sessions/permission-patch.ts';
 import { createSessionStore } from '../storage/sessions/store.ts';
+import type { Credentials } from './credentials.ts';
 
 interface TeamOptions {
+  readonly credentials?: Credentials;
   readonly directory?: string;
 }
 
@@ -99,6 +101,7 @@ export function createMemberRunner(options: TeamOptions) {
                 access,
                 createPermissionPatch,
                 openMemberBridge,
+                options.credentials,
               )
             : createLocalAcpProvider(provider, openMemberBridge),
         endpoint,

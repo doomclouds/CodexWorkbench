@@ -39,6 +39,15 @@ export const diagnosticsSchema = z.strictObject({
   canResume: z.boolean(),
   canClose: z.boolean(),
 });
+export const credentialResultSchema = z.strictObject({
+  status: z.enum(['current', 'changed', 'cancelled']),
+  configured: z.boolean(),
+  canManage: z.boolean(),
+  reason: z.string().optional(),
+});
+
+export type CredentialResult = z.infer<typeof credentialResultSchema>;
+
 const optionsSchema = z.array(
   z.strictObject({
     id,
@@ -108,6 +117,9 @@ const command = z.discriminatedUnion('action', [
   providerUpdate.extend({ action: z.literal('updateProvider') }),
   providerTarget.extend({ action: z.literal('deleteProvider') }),
   providerTarget.extend({ action: z.literal('maintainProvider') }),
+  providerTarget.extend({ action: z.literal('providerCredentialStatus') }),
+  providerTarget.extend({ action: z.literal('setProviderCredential') }),
+  providerTarget.extend({ action: z.literal('deleteProviderCredential') }),
   z.strictObject({
     action: z.literal('testConnection'),
     providerId: id,

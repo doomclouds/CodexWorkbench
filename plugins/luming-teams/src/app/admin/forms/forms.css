@@ -299,6 +299,13 @@
   gap: var(--teams-ui-space-3);
 }
 
+.teams-admin-fields__credential-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--teams-ui-space-2);
+  min-width: 0;
+}
+
 .teams-admin-fields__service-title {
   display: flex;
   flex-wrap: wrap;

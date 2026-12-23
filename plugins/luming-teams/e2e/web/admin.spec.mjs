@@ -419,7 +419,9 @@ test('从面板添加职位，通过原生引用协议派发，卡片与项目�
   );
   await expect(card.frame.locator('[data-status="accepted"]')).toBeVisible();
   await card.frame.locator('summary').click();
-  await expect(card.frame.getByText('已复核', { exact: true })).toBeVisible();
+  await expect(
+    card.frame.locator('.detail-content').getByText('已复核', { exact: true }),
+  ).toBeVisible();
   await capture(card, info, '21-同一任务验收通过');
   expect(card.operations.length).toBeGreaterThan(0);
   expect(card.operations.every(({ args }) => args.taskId === taskId)).toBe(true);

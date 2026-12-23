@@ -102,7 +102,7 @@ await build({
   minify: true,
   legalComments: 'eof',
   banner: {
-    js: "import {createRequire} from 'node:module';const require=createRequire(import.meta.url);",
+    js: "import {createRequire} from 'node:module';const require=createRequire(import.meta.url),RUNTIME_DIRECTORY=import.meta.dirname;",
   },
   footer: { js: thirdPartyNotices() },
   define: {
@@ -111,4 +111,18 @@ await build({
     TEAM_ICON_SRC: JSON.stringify('data:image/png;base64,' + icon),
   },
   outfile: 'runtime/server.mjs',
+});
+
+await build({
+  entryPoints: {
+    'dsh-launch': 'src/providers/deepseek-harness/secure-launch.ts',
+    'import-credential': 'src/bootstrap/import-credential.ts',
+  },
+  bundle: true,
+  platform: 'node',
+  target: 'node24',
+  format: 'esm',
+  minify: true,
+  outExtension: { '.js': '.mjs' },
+  outdir: 'runtime',
 });

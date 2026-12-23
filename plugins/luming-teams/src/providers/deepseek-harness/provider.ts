@@ -1,4 +1,4 @@
-import { join, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { PermissionMode, ProviderInput } from '../../contracts/configuration.ts';
 import { isAccountModel, requireDshModel } from '../../contracts/dsh.ts';
@@ -7,10 +7,59 @@ import type { ProviderOption } from '../../contracts/provider.ts';
 import type { OpenMemberBridge, SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from '../acp/client.ts';
+import { agentEnvironment } from '../acp/environment.ts';
 import { readSessionOptions, validateEntry } from '../acp/provider.ts';
 import { findWindowsDshEntry } from './entry.ts';
 
 type WritePatch = (contents: string) => { path: string; dispose(): void };
+
+interface Grant {
+  script: string;
+  sendCredential: () => string;
+}
+
+export interface ManagedDsh {
+  launcher: string;
+  sessions: string;
+  authorize(entry: string | null): Promise<Grant | undefined>;
+}
+
+function isolatedEnvironment(mode: PermissionMode, patch: string) {
+  const home = join(dirname(patch), 'dsh-home');
+  const environment: NodeJS.ProcessEnv = {
+    DSH_HOME: home,
+    DSH_AGENTS_HOME: join(home, 'agents'),
+    DSH_PERMISSION_MODE: mode,
+    DSH_TELEMETRY_DISABLED: '1',
+  };
+
+  for (const name of [
+    'SystemRoot',
+    'WINDIR',
+    'OS',
+    'PATH',
+    'ComSpec',
+    'PATHEXT',
+    'TEMP',
+    'TMP',
+    'TMPDIR',
+    'USERPROFILE',
+    'HOME',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'ProgramData',
+    'ProgramFiles',
+    'LANG',
+    'LC_ALL',
+    'USER',
+    'USERNAME',
+  ]) {
+    if (env[name] !== undefined) {
+      environment[name] = env[name];
+    }
+  }
+  return environment;
+}
 
 function startupPatch(mode: PermissionMode, resuming = false) {
   return [
@@ -53,16 +102,40 @@ function availableOptions(options: readonly ProviderOption[]) {
     );
 }
 
+async function authorize(settings: ProviderInput['settings'], managed?: ManagedDsh) {
+  validateEntry(settings.entryPath ?? undefined);
+  const grant = await managed?.authorize(settings.entryPath);
+  return grant && managed
+    ? { ...grant, launcher: managed.launcher, sessions: managed.sessions }
+    : undefined;
+}
+
 async function command(
   settings: ProviderInput['settings'],
   id: ProviderId,
   mode: PermissionMode,
   patch: string,
+  grant: Awaited<ReturnType<typeof authorize>>,
 ) {
   const entry = settings.entryPath ?? undefined;
-  validateEntry(entry);
   if (!isFullyQualifiedPath(patch, sep)) {
     throw new Error('Expected an absolute permission patch path.');
+  }
+
+  const timeouts = {
+    controlTimeoutMs: settings.controlTimeoutMs,
+    promptTimeoutMs: settings.promptTimeoutMs,
+  };
+
+  if (grant) {
+    return {
+      id,
+      command: execPath,
+      args: [grant.launcher, grant.script, patch],
+      env: isolatedEnvironment(mode, patch),
+      sendCredential: grant.sendCredential,
+      ...timeouts,
+    };
   }
 
   const script = entry ?? (platform === 'win32' ? await findWindowsDshEntry() : undefined);
@@ -74,9 +147,8 @@ async function command(
     id,
     command: script ? execPath : 'dsh',
     args: [...(script ? [script] : []), '--profile', 'acp', '--patch', patch],
-    env: { ...env, DSH_PERMISSION_MODE: mode },
-    controlTimeoutMs: settings.controlTimeoutMs,
-    promptTimeoutMs: settings.promptTimeoutMs,
+    env: { ...agentEnvironment(), DSH_PERMISSION_MODE: mode },
+    ...timeouts,
   };
 }
 
@@ -86,14 +158,24 @@ export function createDeepSeekProvider(
   mode: PermissionMode,
   writePatch: WritePatch,
   openMemberBridge?: OpenMemberBridge,
+  managed?: ManagedDsh,
 ): SessionProvider {
   return {
     id,
     async open(cwd, previous, observer) {
-      const patch = writePatch(JSON.stringify(startupPatch(mode, previous !== undefined)));
+      const grant = await authorize(settings, managed);
+      const policies = startupPatch(mode, previous !== undefined);
+      const patch = writePatch(
+        JSON.stringify(
+          grant
+            ? [...policies, { id: 'session-persistence-jsonl', config: { root: grant.sessions } }]
+            : policies,
+        ),
+      );
+
       try {
         const provider = createAcpProvider(
-          await command(settings, id, mode, patch.path),
+          await command(settings, id, mode, patch.path, grant),
           openMemberBridge,
         );
         const session = await provider.open(cwd, previous, observer);
@@ -136,10 +218,14 @@ export async function testConnection(
   cwd: string,
   id: ProviderId,
   writePatch: WritePatch,
+  managed?: ManagedDsh,
 ) {
   const patch = writePatch(JSON.stringify(startupPatch('read-only')));
   try {
-    return await testAcpConnection(await command(settings, id, 'read-only', patch.path), cwd);
+    return await testAcpConnection(
+      await command(settings, id, 'read-only', patch.path, await authorize(settings, managed)),
+      cwd,
+    );
   } finally {
     patch.dispose();
   }
@@ -151,6 +237,7 @@ export async function discoverOptions(
   writeInput: (contents: string) => string,
   id: ProviderId,
   modelId?: string,
+  managed?: ManagedDsh,
 ) {
   if (modelId !== undefined) {
     requireDshModel(modelId);
@@ -160,6 +247,9 @@ export async function discoverOptions(
     { id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } },
   ];
   const patchPath = writeInput(JSON.stringify(patch));
-  const provider = createAcpProvider(await command(settings, id, 'read-only', patchPath));
+  const provider = createAcpProvider(
+    await command(settings, id, 'read-only', patchPath, await authorize(settings, managed)),
+  );
+
   return availableOptions(await readSessionOptions(provider, cwd, modelId));
 }

@@ -18,6 +18,7 @@ import {
 } from '../storage/diagnostics.ts';
 import { teamsHome } from '../storage/home.ts';
 import { createPermissionPatch } from '../storage/sessions/permission-patch.ts';
+import type { Credentials } from './credentials.ts';
 
 type Connection = Awaited<ReturnType<typeof testConnection>>;
 
@@ -60,7 +61,7 @@ function discoveryKey(path: string, modelId?: string) {
   return JSON.stringify([path, modelId]);
 }
 
-export function createTeamConfiguration(directory = teamsHome()) {
+export function createTeamConfiguration(directory = teamsHome(), credentials?: Credentials) {
   const store = createConfigurationStore(directory);
   const provider = createProviderService(store, validateEntry);
 
@@ -116,7 +117,13 @@ export function createTeamConfiguration(directory = teamsHome()) {
   async function runTest(configuration: ProviderConfiguration) {
     const { result } = await probe(configuration, false, (cwd) =>
       configuration.kind === 'deepseek-harness'
-        ? testConnection(configuration.settings, cwd, configuration.id, createPermissionPatch)
+        ? testConnection(
+            configuration.settings,
+            cwd,
+            configuration.id,
+            createPermissionPatch,
+            credentials,
+          )
         : testLocalConnection(configuration, cwd),
     );
 
@@ -135,6 +142,7 @@ export function createTeamConfiguration(directory = teamsHome()) {
               (contents) => writeDiagnosticInput(cwd, contents),
               configuration.id,
               modelId,
+              credentials,
             )
           : discoverLocalOptions(configuration, cwd, modelId),
       (options) => ({ options, modelId }),
@@ -156,6 +164,20 @@ export function createTeamConfiguration(directory = teamsHome()) {
     members: createMemberService(store),
     provider: {
       ...provider,
+      async credential(
+        action: Parameters<Credentials['manage']>[0],
+        id: string,
+        expectedRevision: number,
+      ) {
+        const current = diagnosticProvider(id, expectedRevision);
+        if (!credentials || current.kind !== 'deepseek-harness') {
+          throw new Error('System credential management is unavailable.');
+        }
+
+        const result = await credentials.manage(action, current);
+        diagnosticProvider(id, expectedRevision);
+        return result;
+      },
       async testConnection(id: string, expectedRevision?: number) {
         const configuration = diagnosticProvider(id, expectedRevision);
         const path = probeLockPath(directory, configuration);

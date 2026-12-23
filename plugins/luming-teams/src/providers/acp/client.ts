@@ -17,7 +17,7 @@ import type {
   SessionProvider,
 } from '../../core/ports/provider.ts';
 import { createActivityTracker } from './activity.ts';
-import { AcpOptionRejection, readOptions } from './options.ts';
+import { AcpOptionError, AcpOptionRejection, readOptions } from './options.ts';
 import { createPlanTracker } from './plan.ts';
 import { connect, type AgentCommand } from './transport.ts';
 
@@ -261,19 +261,31 @@ async function open(
   async function setOption(id: string, value: string) {
     const option = session.options.find((entry) => entry.view.id === id);
     if (!option?.view.choices.some((choice) => choice.value === value)) {
-      throw new AcpOptionRejection('Unavailable ACP configuration value for ' + id);
+      throw new AcpOptionRejection(id, 'Unavailable ACP configuration value');
     }
     if (option.view.currentValue === value) {
       return;
     }
 
-    const response = await withDeadline(connection, timeout, (options) =>
-      agent.request(
-        'session/set_config_option',
-        { sessionId, configId: option.protocolId, value },
-        options,
-      ),
-    );
+    let response;
+    try {
+      response = await withDeadline(connection, timeout, (options) =>
+        agent.request(
+          'session/set_config_option',
+          { sessionId, configId: option.protocolId, value },
+          options,
+        ),
+      );
+    } catch (error) {
+      const requestFailed =
+        error instanceof ProviderExecutionError && error.code === 'provider_request_failed';
+
+      if (requestFailed && error.cause instanceof RequestError && error.cause.code === -32602) {
+        throw new AcpOptionRejection(id, 'ACP request failed', error);
+      }
+
+      throw error;
+    }
 
     if (!Array.isArray(response?.configOptions)) {
       throw new Error('Invalid ACP configuration options in selection response.');
@@ -282,10 +294,10 @@ async function open(
     session.options = readOptions(response.configOptions);
     const selected = session.options.find((entry) => entry.view.id === id);
     if (!selected) {
-      throw new Error('Missing ACP configuration option in selection response: ' + id);
+      throw new AcpOptionError(id, 'Missing ACP configuration option in selection response');
     }
     if (selected.view.currentValue !== value) {
-      throw new AcpOptionRejection('ACP did not apply the requested value for ' + id);
+      throw new AcpOptionRejection(id, 'ACP did not apply the requested value');
     }
   }
 

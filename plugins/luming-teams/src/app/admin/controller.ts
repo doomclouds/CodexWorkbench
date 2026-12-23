@@ -359,13 +359,13 @@ export class AdminController {
     this.maintain(provider);
   }
 
-  private maintain(provider: ManagedProvider) {
+  private maintain(provider: ManagedProvider, forceDiscovery = false) {
     const key = providerKey(provider);
     const now = Date.now();
     if (this.state.diagnostics.get(key)?.connection === 'checking') {
       return;
     }
-    if (now - (this.maintenance.get(key) ?? 0) < 30000) {
+    if (!forceDiscovery && now - (this.maintenance.get(key) ?? 0) < 30000) {
       return;
     }
 
@@ -386,7 +386,10 @@ export class AdminController {
       this.update({ diagnostics });
       await this.refresh();
     };
-    void this.client.maintainProvider(provider.id, provider.revision).then(
+    const request = forceDiscovery
+      ? this.discover(provider.id)
+      : this.client.maintainProvider(provider.id, provider.revision);
+    void request.then(
       () => finish(),
       (error: unknown) => finish({ connection: 'failed', at: now, message: message(error) }),
     );
@@ -829,6 +832,58 @@ export class AdminController {
     if (editor?.kind === 'member' && editor.base) {
       const base = editor.base;
       await this.mutate(() => this.client.moveMember(base, direction), '已调整成员顺序');
+    }
+  }
+
+  providerCredentialStatus(providerId: string, expectedRevision: number) {
+    return this.client.providerCredentialStatus(providerId, expectedRevision);
+  }
+
+  async changeProviderCredential(provider: ManagedProvider, action: 'set' | 'delete') {
+    const { editor, pending, conflict } = this.state;
+    const sameProvider =
+      editor?.kind === 'provider' &&
+      editor.base?.id === provider.id &&
+      editor.base.revision === provider.revision;
+
+    if (pending || conflict || !sameProvider) {
+      throw new Error('请先核对并保存提供方的启动配置。');
+    }
+    if (editor.draft.settings.entryPath !== editor.initial.settings.entryPath) {
+      throw new Error('请先核对并保存提供方的启动配置。');
+    }
+
+    ++this.catalogSequence;
+    this.update({ pending: true, notice: undefined, error: undefined });
+    let changed = false;
+    try {
+      const result = await (action === 'set'
+        ? this.client.setProviderCredential(provider.id, provider.revision)
+        : this.client.deleteProviderCredential(provider.id, provider.revision));
+
+      changed = result.status === 'changed';
+      if (changed) {
+        const diagnostics = new Map(this.state.diagnostics);
+        const options = new Map(this.state.options);
+        const providers = this.state.catalog?.providers ?? [];
+        for (const item of providers.filter((item) => item.kind === 'deepseek-harness')) {
+          const key = providerKey(item);
+          diagnostics.delete(key);
+          options.delete(key);
+          this.maintenance.delete(key);
+        }
+        this.update({ diagnostics, options });
+      }
+      return result;
+    } finally {
+      await this.refresh(true);
+      this.update({ pending: false });
+      const current = this.state.catalog?.providers.find((item) => item.id === provider.id);
+      if (changed && current?.enabled && current.revision === provider.revision) {
+        this.maintain(current, true);
+      } else {
+        this.maintainSelection();
+      }
     }
   }
 

@@ -143,6 +143,25 @@ function permitsEntryLookup(caller, node) {
   );
 }
 
+const nativeImports = {
+  './storage/credentials/system.ts': {
+    'node:child_process': ['spawn'],
+    'node:buffer': ['Buffer', 'isUtf8'],
+    'node:process': ['env', 'platform'],
+  },
+  './storage/credentials/target.ts': { 'node:process': ['platform', 'env', 'execPath'] },
+  './providers/acp/environment.ts': { 'node:process': ['env'] },
+  './providers/deepseek-harness/secure-launch.ts': {
+    'node:process': ['argv', 'env', 'exit', 'stderr'],
+    'node:module': ['createRequire'],
+    'node:net': ['Socket'],
+    'node:fs/promises': ['mkdir', 'readdir', 'realpath', 'readFile', 'writeFile'],
+  },
+  './bootstrap/import-credential.ts': {
+    'node:process': ['argv', 'env', 'exit', 'stderr', 'stdout'],
+  },
+};
+
 function permitsProcess(layer, caller, node) {
   if (caller === './storage/configuration/model-names.ts') {
     return (
@@ -160,9 +179,21 @@ function permitsProcess(layer, caller, node) {
   );
 }
 
+function permitsNamedImport(node, names) {
+  return (
+    node.type === 'ImportDeclaration' &&
+    node.specifiers.length > 0 &&
+    node.specifiers.every((item) => names.includes(item.imported?.name))
+  );
+}
+
 function permits(layer, filename, node) {
   const specifier = node.source.value;
   const caller = sourcePath(filename);
+  const names = nativeImports[caller]?.[specifier];
+  if (names) {
+    return permitsNamedImport(node, names);
+  }
   if (specifier === 'node:process') {
     return permitsProcess(layer, caller, node);
   }

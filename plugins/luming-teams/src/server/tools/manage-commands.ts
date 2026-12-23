@@ -1,4 +1,9 @@
-import type { Catalog, HistoryDetail, ParsedCommand } from '../../contracts/admin.ts';
+import type {
+  Catalog,
+  CredentialResult,
+  HistoryDetail,
+  ParsedCommand,
+} from '../../contracts/admin.ts';
 import type {
   Member,
   ProviderConfiguration,
@@ -23,6 +28,11 @@ export interface Administration {
     remove(id: string, revision: number): void;
     references(id: string): ProviderReferences;
     maintain(id: string, expectedRevision: number): Promise<void>;
+    credential(
+      action: 'providerCredentialStatus' | 'setProviderCredential' | 'deleteProviderCredential',
+      id: string,
+      expectedRevision: number,
+    ): Promise<CredentialResult>;
     testConnection(
       id: string,
       expectedRevision: number,
@@ -110,6 +120,10 @@ export function executeAdmin(admin: Administration, command: ParsedCommand, proj
       return null;
     case 'maintainProvider':
       return provider.maintain(command.providerId, command.expectedRevision).then(() => null);
+    case 'providerCredentialStatus':
+    case 'setProviderCredential':
+    case 'deleteProviderCredential':
+      return provider.credential(command.action, command.providerId, command.expectedRevision);
     case 'testConnection':
       return provider.testConnection(command.providerId, command.expectedRevision);
     case 'discoverOptions':

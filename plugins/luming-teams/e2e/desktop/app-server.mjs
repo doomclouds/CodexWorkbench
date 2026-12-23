@@ -13,16 +13,25 @@ import { createTeamConfiguration } from '../../src/bootstrap/configuration.ts';
 import { copyPackage, readRelease, verifyPackage } from '../support/package.mjs';
 import { memberInput } from '../../tests/support/member.mjs';
 import { request, verdict } from '../../tests/support/task.mjs';
+import {
+  liveHostEnvironment,
+  prepareLiveHostConfig,
+  prepareLiveVault,
+  reportLiveVault,
+  reportLiveVaultFailure,
+  verifyLiveVault,
+} from './live-vault.mjs';
 
 const exe = process.argv[2];
 assert.ok(exe, 'Pass the absolute path to the desktop Codex executable');
+const liveVault = process.argv[3] === '--live-vault';
 const source = resolve(import.meta.dirname, '../..');
 const { manifest, entry, marketplace: catalog } = readRelease(source);
 const server = manifest.name;
 const marketplace = catalog.name;
 const root = mkdtempSync(join(tmpdir(), 'teams-codex-'));
 const env = {
-  ...process.env,
+  ...(liveVault ? liveHostEnvironment(root) : process.env),
   CODEX_HOME: join(root, 'codex'),
   HOME: root,
   USERPROFILE: root,
@@ -43,6 +52,10 @@ function prepare() {
   const plugin = resolve(market, entry.source.path);
   mkdirSync(join(market, '.agents', 'plugins'), { recursive: true });
   mkdirSync(env.CODEX_HOME);
+  if (liveVault) {
+    prepareLiveHostConfig(env);
+    reportLiveVault('isolated_environment', { inheritedCredentials: false });
+  }
   copyPackage(source, plugin);
   verifyPackage(plugin, manifest);
 
@@ -50,7 +63,7 @@ function prepare() {
   const run = (args) =>
     execFileSync(exe, args, {
       env,
-      cwd: tmpdir(),
+      cwd: liveVault ? root : tmpdir(),
       windowsHide: true,
       encoding: 'utf8',
       stdio: 'pipe',
@@ -59,6 +72,10 @@ function prepare() {
   run(['plugin', 'marketplace', 'add', market]);
   run(['plugin', 'add', server + '@' + marketplace]);
   const config = createTeamConfiguration(join(root, '.codexworkbench', server, 'data'));
+  if (liveVault) {
+    return prepareLiveVault(config);
+  }
+
   const provider = config.provider.get(defaultProviderId);
   const fixture = join(root, 'agent.mjs');
   cpSync(join(source, 'tests', 'fixtures', 'acp-agent.mjs'), fixture);
@@ -81,7 +98,17 @@ function rpcClient(child) {
   const send = (value) => child.stdin.write(JSON.stringify(value) + '\n');
   const rl = createInterface({ input: child.stdout });
   rl.on('line', (line) => {
-    const response = JSON.parse(line);
+    let response;
+    try {
+      response = JSON.parse(line);
+    } catch (error) {
+      for (const item of pending.values()) {
+        item.reject(new Error('Invalid App Server response', { cause: error }));
+      }
+      pending.clear();
+      child.kill();
+      return;
+    }
     if (response.method) {
       return;
     }
@@ -154,10 +181,13 @@ async function verifyInstalledPackage(call, skill) {
     realpathSync(skill.interface.iconLarge),
     realpathSync(join(installed, 'skills/luming-team/assets/icon.png')),
   );
-  assert.deepEqual(
-    readFileSync(join(installed, 'runtime/server.mjs')),
-    readFileSync(join(source, 'runtime/server.mjs')),
-  );
+
+  for (const file of ['server.mjs', 'dsh-launch.mjs', 'import-credential.mjs']) {
+    assert.deepEqual(
+      readFileSync(join(installed, 'runtime', file)),
+      readFileSync(join(source, 'runtime', file)),
+    );
+  }
   console.log(
     `Installed package ${manifest.version}: repository marketplace, icon assets, skill metadata and prebuilt MCP runtime verified.`,
   );
@@ -493,13 +523,25 @@ async function verify(call, members) {
   assert.equal(skill.enabled, true);
   await verifyInstalledPackage(call, skill);
   const first = await inspectThread(call, cwd, members);
+  if (liveVault) {
+    await verifyLiveVault(first, await openAdmin(first), members, cwd);
+    return;
+  }
   assert.equal(first.items.length, 0);
   console.log('Member reference read. No search side effects.');
   const started = await first.tool('team_start', request(members[0].id, 'host-proof'));
   assert.ok(!started.isError, JSON.stringify(started.content));
   const { taskId } = started.structuredContent;
   const delivery = (await first.tool('team_wait', { taskId })).structuredContent;
-  assert.equal(delivery.status, 'submitted');
+  assert.equal(
+    delivery.status,
+    'submitted',
+    'Fixture delivery status: ' +
+      delivery.status +
+      ' (' +
+      (delivery.errorCode ?? 'no failure code') +
+      ')',
+  );
   assert.ok(delivery.delivery.content.includes('检查窄窗布局'));
   const review = await first.tool('team_review', {
     taskId,
@@ -550,15 +592,18 @@ async function verify(call, members) {
 
 async function run(members) {
   const child = spawn(exe, ['app-server', '--stdio'], {
-    cwd: tmpdir(),
+    cwd: liveVault ? root : tmpdir(),
     env,
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],
   });
   const exit = once(child, 'exit');
-  const timer = setTimeout(() => {
-    child.kill();
-  }, 55000);
+  const timer = setTimeout(
+    () => {
+      child.kill();
+    },
+    liveVault ? 240000 : 55000,
+  );
 
   try {
     const { call, send } = rpcClient(child);
@@ -581,6 +626,25 @@ async function run(members) {
 
 try {
   await run(prepare());
+} catch (error) {
+  if (!liveVault) {
+    throw error;
+  }
+
+  reportLiveVaultFailure(error);
+  process.exitCode = 1;
 } finally {
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(
+    (error) => {
+      if (!liveVault) {
+        throw error;
+      }
+
+      reportLiveVault('temporary_cleanup_failed');
+      process.exitCode = 1;
+    },
+  );
+}
+if (liveVault) {
+  reportLiveVault('result', { status: process.exitCode ? 'failed' : 'passed' });
 }

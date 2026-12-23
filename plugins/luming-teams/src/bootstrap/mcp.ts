@@ -2,16 +2,18 @@ import { createServer } from '../server/server.ts';
 import { bindProject, projectName } from '../storage/projects.ts';
 import { createTeamConfiguration } from './configuration.ts';
 import { createBoundTasks } from './tasks.ts';
+import type { Credentials } from './credentials.ts';
 
 interface Options {
+  credentials?: Credentials;
   directory?: string;
   cardHtml: string;
   adminHtml: string;
   iconSrc: string;
 }
 
-export function createTeamMcp({ directory, cardHtml, adminHtml, iconSrc }: Options) {
-  const { members, provider } = createTeamConfiguration(directory);
+export function createTeamMcp({ directory, cardHtml, adminHtml, iconSrc, credentials }: Options) {
+  const { members, provider } = createTeamConfiguration(directory, credentials);
 
   return createServer({
     cardHtml,
@@ -24,7 +26,7 @@ export function createTeamMcp({ directory, cardHtml, adminHtml, iconSrc }: Optio
 
       return {
         id: project.id,
-        createTasks: () => createBoundTasks(project, directory, { threadId }),
+        createTasks: () => createBoundTasks(project, directory, { threadId }, credentials),
         assertCurrent: () => project.assertCurrent(path),
       };
     },

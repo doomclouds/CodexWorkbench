@@ -1,5 +1,4 @@
 import { sep } from 'node:path';
-import { RequestError } from '@agentclientprotocol/sdk';
 import type { ProviderConfiguration } from '../../contracts/configuration.ts';
 import type { Probe } from '../../contracts/provider-state.ts';
 import { ProviderExecutionError } from '../../contracts/provider.ts';
@@ -27,7 +26,10 @@ export async function configure(session: ProviderSession, selection: ModelSelect
       selection.model !== undefined &&
       session.options.find((item) => item.id === 'model')?.currentValue !== selection.model
     ) {
-      throw new Error('The configured model changed while applying reasoning effort.');
+      throw new AcpOptionRejection(
+        'model',
+        'The configured model changed while applying reasoning effort',
+      );
     }
   }
 }
@@ -78,27 +80,12 @@ export async function readSessionOptions(provider: SessionProvider, cwd: string,
   const session = await provider.open(cwd);
   try {
     if (modelId !== undefined) {
-      await setDiagnosticModel(session, modelId);
+      await session.setOption('model', modelId);
     }
 
     return session.options;
   } finally {
     await session.close();
-  }
-}
-
-async function setDiagnosticModel(session: ProviderSession, modelId: string) {
-  try {
-    await session.setOption('model', modelId);
-  } catch (error) {
-    const requestFailed =
-      error instanceof ProviderExecutionError && error.code === 'provider_request_failed';
-
-    if (requestFailed && error.cause instanceof RequestError && error.cause.code === -32602) {
-      throw new AcpOptionRejection(error.message, { cause: error });
-    }
-
-    throw error;
   }
 }
 

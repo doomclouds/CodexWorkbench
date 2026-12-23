@@ -2,9 +2,19 @@
 
 鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
 
+## 0.1.10 用系统凭据启动 DeepSeek Harness
+
+在「鹿鸣团队 → 提供方 → DeepSeek Harness → 认证」选择「设置 API Key」。只在本机弹出的密码框中输入。Windows 使用凭据管理器，macOS 使用钥匙串。面板显示配置状态，更新和删除都需要本机操作。保存后检查「可用模型」，选择 DeepSeek API 下的模型。已配置只表示凭据存在，实际可用性要通过模型读取和任务验证。
+
+已有 `DEEPSEEK_API_KEY` 时，可在受信任的插件安装目录执行 `node runtime/import-credential.mjs --from-env`。它读取当前进程的变量，写入并核对系统凭据，保留原变量。已存的值不同时会拒绝覆盖。不要把密钥放在命令行、对话、职责、启动参数或项目文件里。保留环境变量意味着其他继承它的本机程序仍可能读到原值。
+
+系统凭据供同一系统用户下、同一安装的 DSH 提供方共用。Teams 核对自动定位的 npm 安装、实际启动路径、包信息和启动文件，入口或版本改变后可能需要重新配置。升级前可以在旧入口删除凭据，旧条目也可在系统中按 `CodexWorkbench/luming-teams/deepseek-api-key/` 查找。删除不撤销已发出的请求，也不会在服务端吊销 Key。
+
+受管启动只使用 DeepSeek 官方 API，保留原会话目录，每次使用临时配置目录。不会套用原 DSH 的自定义补丁、代理地址或项目中的密钥设置。独立 ACP 和其他自定义脚本拿不到这份系统凭据，需自行完成认证。请信任本机 Node、DSH 及依赖的来源，系统凭据无法防御已控制同一用户会话的程序。
+
 ## 0.1.9 DeepSeek 使用 API Key
 
-在 DeepSeek Harness 中配置 API Key，再到「提供方」刷新模型，在「成员」选择 DeepSeek API 下的模型。Teams 不需要登录 DeepSeek 账号，也不保存密钥。请勿将密钥粘贴到对话、职责或启动参数中。
+0.1.9 由 DSH 自行获取 API Key。升级到 0.1.10 后，请按上面的步骤设置系统凭据。
 
 Teams 已停用 DeepSeek 账号登录和模型调用。已用该渠道的旧成员需重新选择模型后保存，不能直接委派。刷新不会自动切换计费渠道。历史任务及原会话绑定保留，DSH 独立使用时的登录状态和其他 ACP 提供方不受影响。
 
@@ -26,7 +36,7 @@ Teams 已停用 DeepSeek 账号登录和模型调用。已用该渠道的旧成�
 
 Windows 上留空启动入口时，Teams 会查找通过 npm 全局安装的 DeepSeek Harness，包括自定义安装目录。找不到入口时，可在「提供方」的高级配置中填写可信的 `@deepseek-ai/dsh/lib/bin.js` 绝对路径。
 
-Teams 启动 DSH 时会等待凭据服务就绪，首次刷新和成员会话都能用上 DSH 保存的凭据。无需在环境变量中重复填写密钥。模型列表仍以提供方实际返回的结果为准。
+Teams 启动 DSH 时会等待凭据服务就绪。模型列表以提供方实际返回的结果为准。
 
 ## 0.1.5 卡片重连和展开
 
@@ -257,7 +267,9 @@ pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).
 
 `pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复。随后用不可用模型检查[派发前失败与去重](tests/live/task-lifecycle.mjs)，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
 
-[成员通信真实模型测试](tests/live/dsh-communication.mjs) 也需要单独授权，可在仓库根目录运行 `node plugins/luming-teams/tests/live/dsh-communication.mjs --shared-one-task`。它使用 DSH 已配置 API Key 的 DeepSeek API Flash 模型，在只读临时项目通过一项合成问答任务核对成员汇报、提问、主代理答复、成员确认和正式交付。会发出实际模型请求，可能产生费用。此测试不会代替当前 Codex 对话中的主代理自主协作验收。
+系统凭据测试需显式设置 `LUMING_TEAMS_TEST_SYSTEM_CREDENTIALS=1` 再运行 `tests/integration/storage/system-credentials.test.mjs`。测试使用随机独立条目，结束后删除。插件目录内的 `node tests/live/secure-launch.mjs runtime/dsh-launch.mjs <DSH的lib/bin.js绝对路径>` 使用合成 Key 和拦截的模型目录请求，核对官方地址、项目配置隔离、子进程及恢复会话。
+
+真实模型测试可能产生费用，需要单独授权。构建后在仓库根目录运行 `node plugins/luming-teams/e2e/desktop/app-server.mjs <codex.exe绝对路径> --live-vault`，隔离宿主不继承 Key，使用同一系统凭据启动两个只读合成任务，核对提问、随机回复、计算及验收。单项通信测试 `node plugins/luming-teams/tests/live/dsh-communication.mjs --shared-one-task` 也使用系统凭据，在共享 DSH 会话目录留下合成记录。
 
 | 检查 | 规则来源 |
 | --- | --- |

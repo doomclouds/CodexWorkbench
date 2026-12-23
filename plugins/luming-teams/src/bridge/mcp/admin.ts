@@ -2,6 +2,7 @@ import { groupsSchema } from '../../contracts/task-groups.ts';
 import { App } from '@modelcontextprotocol/ext-apps';
 import {
   catalogSchema,
+  credentialResultSchema,
   diagnosticsSchema,
   historyDetailSchema,
   discoverySchema,
@@ -53,11 +54,14 @@ function credential(app: App) {
 }
 
 function clientFor(app: App, adminToken: string, dispose: () => void) {
-  async function call(command: AdminCommand) {
-    const result = await app.callServerTool({
-      name: 'team_admin',
-      arguments: { adminToken, command },
-    });
+  async function call(command: AdminCommand, timeout?: number) {
+    const result = await app.callServerTool(
+      {
+        name: 'team_admin',
+        arguments: { adminToken, command },
+      },
+      timeout === undefined ? undefined : { timeout },
+    );
 
     if (result.isError) {
       const error = result.content.find((item) => item.type === 'text');
@@ -65,6 +69,25 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
     }
 
     return result.structuredContent?.value;
+  }
+
+  async function callCredential(
+    command: Extract<
+      AdminCommand,
+      { action: 'providerCredentialStatus' | 'setProviderCredential' | 'deleteProviderCredential' }
+    >,
+  ) {
+    try {
+      const timeout = command.action === 'providerCredentialStatus' ? undefined : 360000;
+      return credentialResultSchema.parse(await call(command, timeout));
+    } catch (cause) {
+      const message =
+        command.action === 'providerCredentialStatus'
+          ? '读取认证状态失败，请重试。'
+          : '凭据操作未完成，请刷新认证状态后重试。';
+
+      throw new Error(message, { cause });
+    }
   }
 
   return {
@@ -121,6 +144,15 @@ function clientFor(app: App, adminToken: string, dispose: () => void) {
     },
     async maintainProvider(providerId: string, expectedRevision: number) {
       await call({ action: 'maintainProvider', providerId, expectedRevision });
+    },
+    async providerCredentialStatus(providerId: string, expectedRevision: number) {
+      return callCredential({ action: 'providerCredentialStatus', providerId, expectedRevision });
+    },
+    async setProviderCredential(providerId: string, expectedRevision: number) {
+      return callCredential({ action: 'setProviderCredential', providerId, expectedRevision });
+    },
+    async deleteProviderCredential(providerId: string, expectedRevision: number) {
+      return callCredential({ action: 'deleteProviderCredential', providerId, expectedRevision });
     },
     async testConnection(providerId: string, expectedRevision: number) {
       return diagnosticsSchema.parse(

@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { ProviderExecutionError } from '../../../src/contracts/provider.ts';
 import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createMemberRunner } from '../../../src/bootstrap/sessions.ts';
@@ -409,6 +410,129 @@ test('configured total and control timeouts and lost connections persist specifi
   assert.match(failed.errorMessage, /控制请求超时/u);
   assert.equal(failed.dispatchStartedAt, null);
   assert.deepEqual(open().get(failed.id), failed);
+});
+
+test('a missing DeepSeek API model gives actionable system credential and directory guidance', async (t) => {
+  const { tasks, members, open } = setup(t);
+  const unavailableModelId = JSON.stringify(['deepseek-official', 'unavailable-private-model']);
+  const member = members.create(memberInput('API 职员', { modelId: unavailableModelId }));
+  const input = request(member.id, 'missing-api-model');
+  const task = await tasks.wait(tasks.start(input).id);
+  assert.equal(task.status, 'failed');
+  assert.equal(task.errorCode, 'provider_model_unavailable');
+  assert.match(
+    task.errorMessage,
+    /未提供或未应用所选 DeepSeek API 模型.*系统账户.*API Key.*刷新模型目录/u,
+  );
+  assert.doesNotMatch(task.errorMessage, /unavailable-private-model|登录|Key 错误/u);
+  assert.equal(task.dispatchStartedAt, null);
+  assert.equal(task.delivery, null);
+  assert.deepEqual(open().get(task.id), task);
+});
+
+test('ACP configuration failures identify the requested option without exposing parameters or dispatching tasks', async (t) => {
+  const { directory, tasks, members, provider, open } = setup(t);
+  const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
+  const settings = provider.get(defaultProviderId).settings;
+  const cases = [
+    ['normal', 'unavailable-private-model', null, 'provider_model_unavailable', /所选模型/u],
+    [
+      'normal',
+      JSON.stringify(['deepseek-official', 'unavailable-private-model']),
+      null,
+      'provider_model_unavailable',
+      /所选模型/u,
+    ],
+    [
+      'normal',
+      'model-small',
+      'unavailable-private-effort',
+      'provider_reasoning_effort_unavailable',
+      /推理强度/u,
+    ],
+    ['option-rejected', 'model-large', null, 'provider_model_unavailable', /所选模型/u],
+    [
+      'option-rejected',
+      'model-small',
+      'high',
+      'provider_reasoning_effort_unavailable',
+      /推理强度/u,
+    ],
+    ['option-mismatch', 'model-large', null, 'provider_model_unavailable', /所选模型/u],
+    ['option-missing-selector', 'model-large', null, 'provider_model_unavailable', /所选模型/u],
+    ['option-auth', 'model-large', null, 'provider_auth_required', /认证/u],
+    ['option-error', 'model-large', null, 'provider_request_failed', /提供方请求失败/u],
+  ];
+
+  for (const [index, [mode, modelId, reasoningEffort, code, message]] of cases.entries()) {
+    const trace = join(directory, `selection-${index}.ndjson`);
+    const local = provider.create({
+      kind: 'acp',
+      name: `ACP ${index}`,
+      enabled: true,
+      settings: { ...settings, entryPath: process.execPath, args: [entryPath, mode, trace] },
+    });
+    const member = members.create(
+      memberInput(`配置职员 ${index}`, {
+        providerId: local.id,
+        modelId,
+        reasoningEffort,
+      }),
+    );
+    const input = request(member.id, `config-${index}`);
+    const task = await tasks.wait(tasks.start(input).id);
+    assert.equal(task.status, 'failed');
+    assert.equal(task.errorCode, code);
+    assert.match(task.errorMessage, message);
+    assert.doesNotMatch(
+      task.errorMessage,
+      /DeepSeek|DSH|登录|unavailable-private|fixture invalid option/u,
+    );
+    assert.equal(task.dispatchStartedAt, null);
+    assert.equal(task.delivery, null);
+    const methods = readFileSync(trace, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).method);
+    assert.ok(!methods.includes('session/prompt'));
+    assert.deepEqual(open().get(task.id), task);
+  }
+});
+
+test('credential launch failures persist only actionable diagnostics before dispatch', async (t) => {
+  const { directory, project, member, provider } = setup(t);
+  const bound = bindProject(project);
+  const store = createTaskStore(directory, bound.id);
+  const configuration = provider.get(defaultProviderId);
+  let code = 'credential_unavailable';
+  const tasks = createTaskService(
+    bound.id,
+    store,
+    {
+      ...taskOwnership(directory),
+      async run(_memberId, _text, observer) {
+        observer.start(member, configuration);
+        throw new ProviderExecutionError(code, undefined, new Error('private credential fault'));
+      },
+    },
+    { threadId: 'thread-A' },
+  );
+
+  for (const [failureCode, hint] of [
+    ['credential_unavailable', /无法取得系统凭据.*DeepSeek API Key/u],
+    ['credential_untrusted', /启动入口未获系统凭据授权.*重新设置 API Key/u],
+  ]) {
+    code = failureCode;
+    const task = await tasks.wait(tasks.start(request(member.id, code)).id);
+    assert.equal(task.status, 'failed');
+    assert.equal(task.errorCode, code);
+    assert.match(task.errorMessage, hint);
+    assert.equal(task.dispatchStartedAt, null);
+    assert.equal(task.delivery, null);
+    assert.doesNotMatch(JSON.stringify(task), /private credential fault/u);
+  }
+
+  await tasks.drain();
 });
 
 test('same-service wait and progress recover a task after its result could not be persisted', async (t) => {

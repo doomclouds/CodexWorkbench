@@ -26,6 +26,7 @@ import {
   type Section,
 } from './editor.ts';
 import { MemberForm, ProviderForm } from './forms/index.ts';
+import { ProviderCredentials } from './forms/provider-credentials.tsx';
 import { TaskWorkspace } from './task-workspace.tsx';
 import './styles.css';
 
@@ -115,6 +116,16 @@ function ProviderFields({
       diagnosticMessage={changed ? undefined : condition?.message}
       diagnosticsDisabled={changed}
       maintaining={condition?.automatic}
+      credentials={
+        editor.draft.kind === 'deepseek-harness' && (
+          <ProviderCredentials
+            provider={provider}
+            controller={controller}
+            launchChanged={editor.draft.settings.entryPath !== editor.initial.settings.entryPath}
+            disabled={state.pending || Boolean(state.conflict)}
+          />
+        )
+      }
       onTest={async () => {
         if (provider) {
           await controller.testConnection(provider);

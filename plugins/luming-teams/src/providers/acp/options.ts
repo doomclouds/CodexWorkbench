@@ -1,12 +1,30 @@
 import type { SessionConfigOption, SessionConfigSelectOptions } from '@agentclientprotocol/sdk';
-import type { ProviderChoice, ProviderOption } from '../../contracts/provider.ts';
+import {
+  ProviderExecutionError,
+  type ProviderChoice,
+  type ProviderFailureCode,
+  type ProviderOption,
+} from '../../contracts/provider.ts';
 
 interface AcpOption {
   readonly protocolId: string;
   readonly view: ProviderOption;
 }
 
-export class AcpOptionRejection extends Error {}
+const optionFailureCodes = new Map<string, ProviderFailureCode>([
+  ['model', 'provider_model_unavailable'],
+  ['reasoning_effort', 'provider_reasoning_effort_unavailable'],
+]);
+
+export class AcpOptionError extends ProviderExecutionError {
+  constructor(id: string, message: string, cause?: unknown) {
+    const code = optionFailureCodes.get(id);
+    super(code ?? 'provider_request_failed', undefined, cause);
+    this.message = code === undefined ? message : `${message} for ${id}`;
+  }
+}
+
+export class AcpOptionRejection extends AcpOptionError {}
 
 function selectionId(option: SessionConfigOption) {
   if (option.category === 'model') {

@@ -4,6 +4,8 @@ import {
   type TaskRecord,
   type TaskRequest,
 } from '../../contracts/task.ts';
+import type { ProviderKind } from '../../contracts/configuration.ts';
+import { parseDshModel } from '../../contracts/dsh.ts';
 import { ProviderExecutionError, type ProviderReply } from '../../contracts/provider.ts';
 import { SessionBusyError } from '../ports/sessions.ts';
 import type { ExecutionObserver, TaskChange, TaskRuntime, TaskStore } from '../ports/tasks.ts';
@@ -43,7 +45,7 @@ function completed(task: TaskRecord, reply: ProviderReply): TaskChange {
   return result;
 }
 
-function providerFailure(error: unknown) {
+function providerFailure(error: unknown, task: TaskRecord, providerKind?: ProviderKind) {
   while (error instanceof SuppressedError) {
     error = error.suppressed;
   }
@@ -52,24 +54,41 @@ function providerFailure(error: unknown) {
   }
 
   const duration = error.timeoutMs === undefined ? '' : `（${error.timeoutMs / 1000} 秒）`;
+  const officialDsh =
+    providerKind === 'deepseek-harness' &&
+    parseDshModel(task.snapshot?.modelId ?? '')?.source === 'deepseek-official';
   const reasons = {
-    provider_timeout: `已达到任务总时限${duration}`,
-    provider_control_timeout: `提供方控制请求超时${duration}`,
-    provider_disconnected: '与提供方失去连接',
-    provider_update_failed: '处理提供方进度失败',
-    provider_auth_required: '提供方需要认证，请在提供方中完成登录',
-    provider_request_failed: '提供方请求失败',
+    provider_timeout: `已达到任务总时限${duration}，请检查提供方和会话配置`,
+    provider_control_timeout: `提供方控制请求超时${duration}，请检查提供方和会话配置`,
+    provider_disconnected: '与提供方失去连接，请检查提供方和会话配置',
+    provider_update_failed: '处理提供方进度失败，请检查提供方和会话配置',
+    provider_auth_required: officialDsh
+      ? '提供方需要认证，请检查当前系统账户中的 DeepSeek API Key 和提供方配置'
+      : '提供方需要认证，请核对所选模型的凭据和提供方认证方式',
+    provider_model_unavailable: officialDsh
+      ? 'DeepSeek Harness 未提供或未应用所选 DeepSeek API 模型，请检查当前系统账户中的 DeepSeek API Key，刷新模型目录并核对成员配置'
+      : '提供方未提供或未应用所选模型，请刷新模型目录并核对成员配置',
+    provider_reasoning_effort_unavailable:
+      '提供方未提供或未应用所选推理强度，请刷新模型目录并重新选择成员的推理强度',
+    credential_unavailable: '无法取得系统凭据，请检查当前系统账户中的 DeepSeek API Key 设置后重试',
+    credential_untrusted: '启动入口未获系统凭据授权，请在提供方中核对 DSH 安装并重新设置 API Key',
+    provider_request_failed: '提供方请求失败，请检查提供方和会话配置',
   };
 
   return { code: error.code, message: reasons[error.code] };
 }
 
-function failure(task: TaskRecord, error: unknown, partialOutput: string | null) {
+function failure(
+  task: TaskRecord,
+  error: unknown,
+  partialOutput: string | null,
+  providerKind?: ProviderKind,
+) {
   if (!isActive(task)) {
     return null;
   }
 
-  const reason = providerFailure(error);
+  const reason = providerFailure(error, task, providerKind);
   if (task.dispatchStartedAt !== null) {
     const outcome =
       task.cancelRequestedAt === null
@@ -100,7 +119,7 @@ function failure(task: TaskRecord, error: unknown, partialOutput: string | null)
     return stop(task, 'failed', 'member_busy', '另一进程正在使用该成员会话');
   }
   if (reason) {
-    return stop(task, 'failed', reason.code, `${reason.message}，请检查提供方和会话配置`);
+    return stop(task, 'failed', reason.code, reason.message);
   }
 
   return stop(task, 'failed', 'preparation_failed', '准备任务失败，请检查成员、提供方和会话配置');
@@ -111,6 +130,7 @@ function createObserver(store: TaskStore, id: string, runtime: TaskRuntime) {
   const communication = taskChannel(store, id, controller.signal, () => runtime.newId());
   let timer: ReturnType<typeof setInterval> | undefined;
   let partialOutput: string | null = null;
+  let providerKind: ProviderKind | undefined;
 
   function beforeSend(decide: (task: TaskRecord) => TaskChange) {
     const current = store.change(id, (task) => {
@@ -152,6 +172,7 @@ function createObserver(store: TaskStore, id: string, runtime: TaskRuntime) {
     channel: communication.channel,
     signal: controller.signal,
     start(member, provider) {
+      providerKind = provider.kind;
       beforeSend((task) => {
         const update = transition(task, 'running', 'preparing', '准备执行');
         update.state.startedAt = update.state.updatedAt;
@@ -265,6 +286,7 @@ function createObserver(store: TaskStore, id: string, runtime: TaskRuntime) {
   return {
     observer,
     partialOutput: () => partialOutput,
+    providerKind: () => providerKind,
     dispose: () => {
       clearInterval(timer);
       controller.abort();
@@ -278,7 +300,7 @@ export async function executeTask(
   id: string,
   request: TaskRequest,
 ) {
-  const { observer, partialOutput, dispose } = createObserver(store, id, runtime);
+  const { observer, partialOutput, providerKind, dispose } = createObserver(store, id, runtime);
   const { objective, instructions, scope, references, acceptanceCriteria, title } = request;
   const text = JSON.stringify({
     title,
@@ -292,7 +314,7 @@ export async function executeTask(
   try {
     await runtime.run(request.memberId, text, observer, scope.access);
   } catch (error) {
-    store.change(id, (current) => failure(current, error, partialOutput()));
+    store.change(id, (current) => failure(current, error, partialOutput(), providerKind()));
   } finally {
     dispose();
   }
