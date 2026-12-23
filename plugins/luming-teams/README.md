@@ -2,6 +2,12 @@
 
 鹿鸣团队在 Codex 对话里管理全局成员和本机 ACP 提供方。通过职位引用委派任务后，内联卡片显示进度，主代理按[协作 Skill](skills/luming-team/SKILL.md) 独立验收。
 
+## 0.1.9 DeepSeek 使用 API Key
+
+在 DeepSeek Harness 中配置 API Key，再到「提供方」刷新模型，在「成员」选择 DeepSeek API 下的模型。Teams 不需要登录 DeepSeek 账号，也不保存密钥。请勿将密钥粘贴到对话、职责或启动参数中。
+
+Teams 已停用 DeepSeek 账号登录和模型调用。已用该渠道的旧成员需重新选择模型后保存，不能直接委派。刷新不会自动切换计费渠道。历史任务及原会话绑定保留，DSH 独立使用时的登录状态和其他 ACP 提供方不受影响。
+
 ## 0.1.8 恢复与 Studio II 同时启用时的任务等待
 
 精简主 MCP 服务重复发送的说明，保留全部 15 个模型工具和 5 个界面工具。单人或多人任务都可以通过 `team_wait` 等待新消息和交付。成员通信服务的协作指导、工具参数和权限规则保持不变。构建时会检查与 Studio II 合用的[工具预算](../../README.md#studio-ii-与-teams-的联合工具预算)。
@@ -12,7 +18,7 @@
 
 内联卡片显示成员最近一次汇报和需要回应的问题，展开「任务详情」可看近期汇报、问答及投递状态。「待投递」表示消息已保存，「待确认」表示服务已向成员端工具提供消息、尚未收到明确回执，「成员已确认」表示成员已显式回执。成员确认消息不代表已完成工作。多人卡片保持原委派顺序，成员各自展示状态。在管理页从「任务」进入单项详情，可在「任务进展」查看汇报、问答及执行活动，按类型筛选记录，按需显示工具活动。
 
-通信使用本机临时 MCP 服务，仅在任务执行所用的 ACP 提供方声明支持 HTTP MCP 时挂载。支持的成员可调用三个专属工具 `report_progress`、`ask_leader` 和 `check_messages`。其他提供方继续使用原来的任务执行、状态更新和验收流程，成员主动问答不可用。收到 ACP 计划更新时也会记录有变化的计划摘要。已在 Windows 上使用 DSH 0.3.0-rc.4 的 DeepSeek Account Flash 验证合成任务中的汇报、提问、收取和确认。追加消息需等成员调用通信工具时才可送达。交付时若有消息未确认或问题未回复，先在「任务进展」核对，再决定是否验收。
+通信使用本机临时 MCP 服务，仅在任务执行所用的 ACP 提供方声明支持 HTTP MCP 时挂载。支持的成员可调用三个专属工具 `report_progress`、`ask_leader` 和 `check_messages`。其他提供方继续使用原来的任务执行、状态更新和验收流程，成员主动问答不可用。收到 ACP 计划更新时也会记录有变化的计划摘要。追加消息需等成员调用通信工具时才可送达。交付时若有消息未确认或问题未回复，先在「任务进展」核对，再决定是否验收。
 
 升级到本版时，第 4 版 Teams 数据库在打开时原地迁移到第 5 版，新增任务消息表，保留原有成员、提供方、会话绑定、任务、交付、验收和事件记录。无需重新创建成员。升级后 0.1.6 无法打开新版数据库。更早的数据库结构仍不支持迁移。
 
@@ -251,7 +257,7 @@ pnpm --filter @codexworkbench/luming-teams test:desktop (Get-Command codex.exe).
 
 `pnpm --filter @codexworkbench/luming-teams test:dsh` 另行调用本机 DSH，在隔离目录验证握手、模型发现、成员注册、创建、关闭和恢复。随后用不可用模型检查[派发前失败与去重](tests/live/task-lifecycle.mjs)，不发送推理请求。[真实测试脚本](tests/live/dsh.mjs) 的 `--shared-two-prompts` 模式需要单独授权，使用共享目录，发送两次合成请求并留下 DSH 会话。测试清理临时项目和临时 Teams 绑定。
 
-[成员通信真实模型测试](tests/live/dsh-communication.mjs) 也需要单独授权，可在仓库根目录运行 `node plugins/luming-teams/tests/live/dsh-communication.mjs --shared-one-task`。它使用 DSH 账户中可用的指定 Flash 模型，在只读临时项目通过一项合成问答任务核对成员汇报、提问、主代理答复、成员确认和正式交付。会发出实际模型请求，可能产生费用。此测试不会代替当前 Codex 对话中的主代理自主协作验收。
+[成员通信真实模型测试](tests/live/dsh-communication.mjs) 也需要单独授权，可在仓库根目录运行 `node plugins/luming-teams/tests/live/dsh-communication.mjs --shared-one-task`。它使用 DSH 已配置 API Key 的 DeepSeek API Flash 模型，在只读临时项目通过一项合成问答任务核对成员汇报、提问、主代理答复、成员确认和正式交付。会发出实际模型请求，可能产生费用。此测试不会代替当前 Codex 对话中的主代理自主协作验收。
 
 | 检查 | 规则来源 |
 | --- | --- |

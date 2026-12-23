@@ -1,42 +1,26 @@
 import type { ProviderConfiguration } from '../../../contracts/configuration.ts';
+import { parseDshModel } from '../../../contracts/dsh.ts';
 import type { ProviderChoice, ProviderOption } from '../../../contracts/provider.ts';
 import type { SelectOption } from '../../ui/index.ts';
 
 type ProviderKind = ProviderConfiguration['kind'];
 
 const channelNames = new Map([
-  ['deepseek-account', 'DeepSeek Account'],
-  ['deepseek-official', 'DeepSeek Official'],
+  ['deepseek-account', '原渠道已停用'],
+  ['deepseek-official', 'DeepSeek API'],
 ]);
 
 function channelModel(id: string, kind?: ProviderKind) {
-  if (kind !== 'deepseek-harness' || !id.startsWith('[')) {
+  if (kind !== 'deepseek-harness') {
     return;
   }
 
-  let pair: unknown;
-  try {
-    pair = JSON.parse(id);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return;
-    }
-
-    throw error;
-  }
-  if (!Array.isArray(pair) || pair.length !== 2) {
+  const route = parseDshModel(id);
+  if (!route) {
     return;
   }
 
-  const [source, model] = pair as unknown[];
-  if (typeof source !== 'string' || typeof model !== 'string') {
-    return;
-  }
-  if (!source.trim() || !model.trim()) {
-    return;
-  }
-
-  return { channel: channelNames.get(source) ?? source, model };
+  return { ...route, channel: channelNames.get(route.source) ?? route.source };
 }
 
 export function effortLabel(effort: string) {
@@ -196,7 +180,7 @@ export function modelIdentityFromChoice(
     name,
     channel,
     label,
-    compactLabel,
+    compactLabel: route?.source === 'deepseek-account' ? label : compactLabel,
   };
 }
 

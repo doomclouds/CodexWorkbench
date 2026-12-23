@@ -8,7 +8,7 @@ import { defaultProviderId } from '../../src/contracts/configuration.ts';
 import { memberInput } from '../support/member.mjs';
 import { request } from '../support/task.mjs';
 
-const allowedModels = ['deepseek-v4-flash', 'deepseek-flash'];
+const allowedModels = ['deepseek-flash', 'deepseek-v4-flash'];
 const promptTimeoutMs = 120_000;
 const controlTimeoutMs = 30_000;
 const operationTool =
@@ -22,11 +22,11 @@ function requireCondition(condition, code) {
 
 class VerificationFailure extends Error {}
 
-function accountFlash(options) {
+function apiFlash(options) {
   const model = options.find((option) => option.id === 'model');
   for (const modelId of allowedModels) {
     const choice = model?.choices.find(
-      (entry) => entry.value === JSON.stringify(['deepseek-account', modelId]),
+      (entry) => entry.value === JSON.stringify(['deepseek-official', modelId]),
     );
 
     if (choice) {
@@ -34,7 +34,7 @@ function accountFlash(options) {
     }
   }
 
-  throw new VerificationFailure('account_flash_unavailable');
+  throw new VerificationFailure('api_flash_unavailable');
 }
 
 function isActive(task) {
@@ -156,8 +156,8 @@ async function run() {
         permissionMode: 'read-only',
       },
     });
-    const model = accountFlash(await provider.discoverOptions(defaultProviderId));
-    console.log('account_flash_discovered');
+    const model = apiFlash(await provider.discoverOptions(defaultProviderId));
+    console.log('api_flash_discovered');
 
     const member = members.create(
       memberInput('Synthetic communication', {

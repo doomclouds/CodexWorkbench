@@ -24,6 +24,7 @@ import type {
   SessionBinding,
 } from '../../contracts/identity.ts';
 import type { ProviderState } from '../../contracts/provider-state.ts';
+import { isAccountModel, requireDshModel } from '../../contracts/dsh.ts';
 import type { ConfigurationStore } from '../../core/ports/configuration.ts';
 import { transaction, withTeamsDatabase } from '../database.ts';
 import { modelNameKey, readProviderCache, writeProviderProbe } from './model-names.ts';
@@ -323,22 +324,38 @@ function memberParameters(input: MemberInput) {
   };
 }
 
-function requireMemberPermission(database: DatabaseSync, input: MemberInput): void {
-  if (input.permissionMode !== 'workspace-write') {
+function requireMemberSettings(
+  database: DatabaseSync,
+  input: MemberInput,
+  previous?: Member,
+): void {
+  const channelChanged =
+    !previous || previous.providerId !== input.providerId || previous.modelId !== input.modelId;
+  const checkModel =
+    (channelChanged || (!previous.enabled && input.enabled)) && isAccountModel(input.modelId);
+  const checkWrite =
+    input.permissionMode === 'workspace-write' &&
+    (previous?.providerId !== input.providerId || previous.permissionMode !== input.permissionMode);
+
+  if (!checkWrite && !checkModel) {
     return;
   }
 
   const provider = getProvider(database, input.providerId);
-  if (
-    provider.kind !== 'deepseek-harness' ||
-    provider.settings.permissionMode !== 'workspace-write'
-  ) {
+  if (checkModel && provider.kind === 'deepseek-harness') {
+    requireDshModel(input.modelId);
+  }
+
+  const writable =
+    provider.kind === 'deepseek-harness' && provider.settings.permissionMode === 'workspace-write';
+
+  if (checkWrite && !writable) {
     throw new Error('The provider does not allow workspace write access.');
   }
 }
 
 function insertMember(database: DatabaseSync, id: MemberId, input: MemberInput): Member {
-  requireMemberPermission(database, input);
+  requireMemberSettings(database, input);
   const timestamp = Date.now();
   database
     .prepare(`
@@ -364,14 +381,11 @@ function updateMember(
   const current = getMember(database, id);
   requireRevision(current.revision, revision);
   const providerId = current.providerId;
-  const permissionMode = current.permissionMode;
   const input = edit(current);
   if (providerId !== input.providerId) {
     requireUnusedMember(database, id);
   }
-  if (providerId !== input.providerId || permissionMode !== input.permissionMode) {
-    requireMemberPermission(database, input);
-  }
+  requireMemberSettings(database, input, current);
 
   const updated = database
     .prepare(`

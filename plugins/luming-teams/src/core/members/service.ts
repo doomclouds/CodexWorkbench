@@ -1,6 +1,7 @@
 import { parseMember, type Member, type MemberDraft } from '../../contracts/configuration.ts';
 import type { ConfigurationStore } from '../ports/configuration.ts';
 import { canWrite } from '../../contracts/permissions.ts';
+import { isAccountModel } from '../../contracts/dsh.ts';
 import { memberId } from '../projects/project.ts';
 import { checkRevision } from '../revision.ts';
 
@@ -24,7 +25,14 @@ export function createMemberService(store: ConfigurationStore) {
 
         return catalog
           .listMembers()
-          .filter((member) => member.enabled && available.has(member.providerId))
+          .filter((member) => {
+            const provider = available.get(member.providerId);
+            if (!member.enabled || !provider) {
+              return false;
+            }
+
+            return provider.kind !== 'deepseek-harness' || !isAccountModel(member.modelId);
+          })
           .map((member) => {
             const { id, name, avatar, description } = member;
             const provider = available.get(member.providerId)!;

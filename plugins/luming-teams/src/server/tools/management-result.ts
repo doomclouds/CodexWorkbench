@@ -3,6 +3,7 @@ import type { ParsedCommand } from '../../contracts/admin.ts';
 import { TeamError } from '../context.ts';
 
 const reasons: [RegExp, string][] = [
+  [/^DSH model channel disabled\.$/u, '原渠道已停用，请重新选择 DeepSeek API 模型。'],
   [/workspace write|workspace-write/iu, '请先核对 DSH 提供方的权限上限和成员默认权限。'],
   [/^ACP authentication required$/u, '请在提供方中完成认证后重新检测。'],
   [

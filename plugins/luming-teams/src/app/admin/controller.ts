@@ -6,6 +6,7 @@ import type {
   ManagedProvider,
 } from '../../contracts/admin.ts';
 import type { MemberDraft, ProviderDraft } from '../../contracts/configuration.ts';
+import { isAccountModel } from '../../contracts/dsh.ts';
 import { maintenanceDue, type ProviderState } from '../../contracts/provider-state.ts';
 import type { ProviderOption } from '../../contracts/provider.ts';
 import type { TaskGroup } from '../../contracts/task-groups.ts';
@@ -21,6 +22,7 @@ import {
   rebaseEditor,
   validEditor,
   type Editor,
+  type MemberEditor,
   type Section,
 } from './editor.ts';
 
@@ -200,12 +202,7 @@ export function providerDiagnostic(state: PanelState, provider: ManagedProvider)
   return { connection: status ?? 'unknown', message: detail, service };
 }
 
-export function selectionIssue(state: PanelState): 'pending' | 'model' | 'effort' | undefined {
-  const editor = state.editor;
-  if (editor?.kind !== 'member') {
-    return undefined;
-  }
-
+function changedSelectionIssue(state: PanelState, editor: MemberEditor) {
   const { modelId, providerId, reasoningEffort } = editor.draft;
   const { initial } = editor;
   const sameConfiguration =
@@ -231,6 +228,23 @@ export function selectionIssue(state: PanelState): 'pending' | 'model' | 'effort
   }
 
   return undefined;
+}
+
+export function selectionIssue(
+  state: PanelState,
+): 'pending' | 'model' | 'effort' | 'retired' | undefined {
+  const editor = state.editor;
+  if (editor?.kind !== 'member') {
+    return undefined;
+  }
+
+  const { modelId, providerId } = editor.draft;
+  const provider = state.catalog?.providers.find((item) => item.id === providerId);
+  if (provider?.kind === 'deepseek-harness' && isAccountModel(modelId)) {
+    return 'retired';
+  }
+
+  return changedSelectionIssue(state, editor);
 }
 
 export class AdminController {

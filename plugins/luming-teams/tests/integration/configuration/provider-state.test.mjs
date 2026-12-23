@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -111,6 +111,142 @@ test('persists fresh and historical directory entries across partial refreshes a
   assert.deepEqual(
     empty.models.map(({ id, confirmed }) => [id, confirmed]),
     ids.map((id) => [id, false]),
+  );
+});
+
+test('excludes retired DSH account models from live directories and complete observations', (t) => {
+  const retired = JSON.stringify(['deepseek-account', 'deepseek-chat']);
+  const unseen = JSON.stringify(['deepseek-account', 'deepseek-reasoner']);
+  const api = JSON.stringify(['deepseek-official', 'deepseek-chat']);
+  const other = JSON.stringify(['other-channel', 'other-model']);
+  const name = 'Historical Account Model';
+  const efforts = [{ value: 'high', name: 'High' }];
+
+  for (const legacy of [false, true]) {
+    const { directory, store, provider } = setup(t);
+    const { id: memberId } = store.createMember(memberInput('Historical', { modelId: api }));
+    const configuration = new DatabaseSync(join(directory, 'bindings.sqlite'));
+    configuration.prepare('UPDATE members SET model_id = ? WHERE id = ?').run(retired, memberId);
+    configuration.close();
+    const member = store.getMember(memberId);
+    assert.equal(member.modelId, retired);
+    store.recordProbe(provider, {
+      at: 100,
+      status: 'ready',
+      discovery: true,
+      options: options([api, other]),
+    });
+    const path = join(directory, 'model-names.sqlite');
+    const database = new DatabaseSync(path);
+    const cached = database.prepare('SELECT * FROM provider_state').get();
+    const initial = JSON.parse(cached.state_json);
+    initial.models.push({ id: retired, name, confirmed: !legacy, efforts });
+    database
+      .prepare('UPDATE provider_state SET state_json = ?, first_seen_json = ?')
+      .run(
+        JSON.stringify(initial),
+        legacy ? null : JSON.stringify([...JSON.parse(cached.first_seen_json), [retired, 100]]),
+      );
+    database.close();
+    const before = readFileSync(path);
+
+    const catalog = store.catalog({});
+    assert.deepEqual(
+      catalog.providers[0].service.models.map(({ id }) => id),
+      [api, other],
+    );
+    assert.equal(catalog.members[0].modelName, undefined);
+    assert.deepEqual(readFileSync(path), before);
+
+    store.recordProbe(provider, {
+      at: 200,
+      status: 'ready',
+      discovery: true,
+      options: options([api, retired, unseen], unseen, efforts),
+    });
+    const partial = store.providerState(provider);
+    assert.equal(partial.refreshedAt, 200);
+    assert.equal(partial.completeAt, 100);
+    assert.deepEqual(
+      partial.models.map(({ id, confirmed }) => [id, confirmed]),
+      [
+        [api, true],
+        [other, false],
+      ],
+    );
+
+    store.recordProbe(provider, {
+      at: 300,
+      status: 'ready',
+      discovery: true,
+      options: options([api, other]),
+    });
+    store.recordProbe(provider, {
+      at: 250,
+      status: 'ready',
+      discovery: false,
+      modelId: unseen,
+      options: options([unseen], unseen, efforts),
+    });
+    const recovered = createConfigurationStore(directory).providerState(provider);
+    assert.equal(recovered.completeAt, 300);
+    assert.deepEqual(
+      recovered.models.map(({ id, confirmed }) => [id, confirmed]),
+      [
+        [api, true],
+        [other, true],
+      ],
+    );
+    assert.equal(store.catalog({}).members[0].modelName, undefined);
+    assert.deepEqual(store.getMember(member.id), member);
+
+    const reopened = new DatabaseSync(path, { readOnly: true });
+    const {
+      first_seen_json: firstSeen,
+      state_json: saved,
+      effort_times_json: times,
+    } = reopened
+      .prepare('SELECT first_seen_json, state_json, effort_times_json FROM provider_state')
+      .get();
+    reopened.close();
+    assert.doesNotMatch(saved + times, /deepseek-account/u);
+    assert.deepEqual(
+      JSON.parse(firstSeen).map(([id]) => id),
+      [api, other],
+    );
+  }
+});
+
+test('treats account-shaped model IDs from generic ACP as ordinary models', (t) => {
+  const { directory, store, provider } = setup(t);
+  const acp = store.createProvider({
+    kind: 'acp',
+    name: 'Generic ACP',
+    enabled: true,
+    settings: { ...provider.settings, entryPath: join(directory, 'adapter') },
+  });
+  const account = JSON.stringify(['deepseek-account', 'generic-model']);
+  const choices = ['a', account];
+  const efforts = [{ value: 'high', name: 'High' }];
+  store.recordProbe(acp, { at: 100, status: 'ready', discovery: true, options: options(choices) });
+  store.recordProbe(acp, {
+    at: 200,
+    status: 'ready',
+    discovery: true,
+    options: options(['a']),
+  });
+  assert.equal(store.providerState(acp).completeAt, 100);
+  assert.equal(store.providerState(acp).models.find(({ id }) => id === account).confirmed, false);
+  store.recordProbe(acp, {
+    at: 300,
+    status: 'ready',
+    discovery: true,
+    options: options(choices, account, efforts),
+  });
+  assert.equal(store.providerState(acp).completeAt, 300);
+  assert.deepEqual(
+    store.providerState(acp).models.find(({ id }) => id === account).efforts,
+    efforts,
   );
 });
 

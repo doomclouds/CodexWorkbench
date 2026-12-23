@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { stderr } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import type { ProviderConfiguration } from '../../contracts/configuration.ts';
+import { isAccountModel } from '../../contracts/dsh.ts';
 import {
   providerStateSchema,
   type CachedModel,
@@ -16,6 +17,10 @@ const filename = 'model-names.sqlite';
 
 export function modelNameKey(providerId: string, modelId: string) {
   return JSON.stringify([providerId, modelId]);
+}
+
+function retiredAccountModel(provider: ProviderConfiguration, modelId: string) {
+  return provider.kind === 'deepseek-harness' && isAccountModel(modelId);
 }
 
 function initializeProviderState(database: DatabaseSync) {
@@ -90,9 +95,15 @@ export function readProviderCache(directory: string, providers: readonly Provide
     const revisions = new Map<string, number>(providers.map(({ id, revision }) => [id, revision]));
     using database = new DatabaseSync(path, { readOnly: true, timeout: 5000 });
     readProviderStates(database, revisions, states);
-    for (const [providerId, state] of states) {
+    for (const provider of providers) {
+      const state = states.get(provider.id);
+      if (state === undefined) {
+        continue;
+      }
+
+      state.models = state.models.filter(({ id }) => !retiredAccountModel(provider, id));
       for (const model of state.models) {
-        names.set(modelNameKey(providerId, model.id), model.name);
+        names.set(modelNameKey(provider.id, model.id), model.name);
       }
     }
   } catch (error) {
@@ -108,10 +119,18 @@ function validText(value: string) {
   return value.trim().length > 0 && value.isWellFormed() && !value.includes('\0');
 }
 
-function modelChoices(options: readonly ProviderOption[] | undefined) {
+function modelChoices(
+  provider: ProviderConfiguration,
+  options: readonly ProviderOption[] | undefined,
+) {
   const models = new Map<string, CachedModel>();
   for (const choice of options?.find((option) => option.id === 'model')?.choices ?? []) {
-    if (validText(choice.value) && validText(choice.name) && !models.has(choice.value)) {
+    const available =
+      validText(choice.value) &&
+      validText(choice.name) &&
+      !retiredAccountModel(provider, choice.value);
+
+    if (available && !models.has(choice.value)) {
       models.set(choice.value, {
         id: choice.value,
         name: choice.name,
@@ -263,6 +282,7 @@ function updateCompleteTime(
 }
 
 function mergeEfforts(
+  provider: ProviderConfiguration,
   probe: Probe,
   models: Map<string, CachedModel>,
   choices: ReadonlyMap<string, CachedModel>,
@@ -270,7 +290,7 @@ function mergeEfforts(
   const modelId =
     probe.modelId ?? probe.options?.find((option) => option.id === 'model')?.currentValue;
   const efforts = probe.options?.find((option) => option.id === 'reasoning_effort')?.choices;
-  if (!modelId || !efforts?.length) {
+  if (!modelId || !efforts?.length || retiredAccountModel(provider, modelId)) {
     return;
   }
   if (!newer(probe.at, models.get(modelId)?.effortsAt)) {
@@ -308,7 +328,18 @@ export function writeProviderProbe(
           : { models: [] };
       restoreEffortTimes(state, row?.effort_times_json);
       const firstSeen = restoreFirstSeen(database, provider, state, row?.first_seen_json);
-      const models = new Map(state.models.map((model) => [model.id, model]));
+      for (const modelId of firstSeen.keys()) {
+        if (retiredAccountModel(provider, modelId)) {
+          firstSeen.delete(modelId);
+        }
+      }
+
+      const models = new Map(
+        state.models
+          .filter(({ id }) => !retiredAccountModel(provider, id))
+          .map((model) => [model.id, model]),
+      );
+
       if (newer(probe.at, state.checkedAt)) {
         state.status = probe.status;
         state.checkedAt = probe.at;
@@ -320,12 +351,12 @@ export function writeProviderProbe(
         if (newer(probe.at, state.lastSuccessAt)) {
           state.lastSuccessAt = probe.at;
         }
-        const choices = modelChoices(probe.options);
+        const choices = modelChoices(provider, probe.options);
         const discovery = probe.discovery && probe.modelId === undefined;
         if (discovery) {
           mergeDirectory(state, models, choices, probe.at);
         }
-        const effortModel = mergeEfforts(probe, models, choices);
+        const effortModel = mergeEfforts(provider, probe, models, choices);
         const observed = new Set(discovery ? choices.keys() : []);
         if (effortModel !== undefined) {
           observed.add(effortModel);

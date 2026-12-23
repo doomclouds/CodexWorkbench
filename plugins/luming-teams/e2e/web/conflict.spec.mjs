@@ -18,11 +18,11 @@ for (const listed of [true, false]) {
   }, info) => {
     const admin = await setupAdmin(context);
     try {
-      const account = JSON.stringify(['deepseek-account', 'deepseek-flash']);
-      const preview = JSON.stringify(['deepseek-account', 'deepseek-flash-preview']);
+      const gateway = JSON.stringify(['research-gateway', 'deepseek-flash']);
+      const preview = JSON.stringify(['research-gateway', 'deepseek-flash-preview']);
       const modelName = 'DeepSeek-V4.1-Flash';
       const { members } = admin.configuration;
-      const member = members.create(memberInput('核对模型成员', { modelId: account }));
+      const member = members.create(memberInput('核对模型成员', { modelId: gateway }));
       const store = createConfigurationStore(admin.directory);
       const provider = store.getProvider(member.providerId);
       const at = Date.now();
@@ -33,8 +33,8 @@ for (const listed of [true, false]) {
         options: [
           {
             id: 'model',
-            currentValue: account,
-            choices: [account, preview].map((value) => ({ value, name: modelName })),
+            currentValue: gateway,
+            choices: [gateway, preview].map((value) => ({ value, name: modelName })),
           },
         ],
       });
@@ -60,10 +60,10 @@ for (const listed of [true, false]) {
         .locator('dd');
       await expect(descriptions).toHaveCount(2);
       await expect(descriptions.first()).toContainText(
-        '模型：' + modelName + ' · DeepSeek Account · deepseek-flash',
+        '模型：' + modelName + ' · research-gateway · deepseek-flash',
       );
       await expect(descriptions.last()).toContainText(
-        '模型：' + modelName + ' · DeepSeek Account · deepseek-flash-preview',
+        '模型：' + modelName + ' · research-gateway · deepseek-flash-preview',
       );
       expect(await descriptions.first().innerText()).not.toBe(
         await descriptions.last().innerText(),

@@ -34,7 +34,7 @@ export interface MemberFormProps {
   onDiscover: (providerId: string, modelId?: string) => Promise<DiscoveredOptions | undefined>;
   disabled?: boolean;
   providerLocked?: boolean;
-  selectionIssue?: 'pending' | 'model' | 'effort';
+  selectionIssue?: 'pending' | 'model' | 'effort' | 'retired';
   editingIdentity?: boolean;
   nameRef: Ref<TextControlHandle>;
   nameError?: string;
@@ -62,6 +62,14 @@ function modelPlaceholder(hasModels: boolean, refreshed: boolean) {
   }
 
   return refreshed ? '提供方未列出可选模型' : '请刷新并选择模型';
+}
+
+function modelSelectionError(issue: MemberFormProps['selectionIssue']) {
+  if (issue === 'retired') {
+    return '原渠道已停用，请重新选择模型。';
+  }
+
+  return issue === 'model' ? '提供方未列出该模型，请重新选择或刷新模型。' : undefined;
 }
 
 function ModelFields({
@@ -112,7 +120,9 @@ function ModelFields({
   const inheritId = 'inherit';
   const explicitId = (choice: string) => 'choice:' + choice;
   const effort = value.reasoningEffort;
-  const efforts = value.modelId
+  const selectableModelId = selectionIssue === 'retired' ? '' : value.modelId;
+  const modelError = modelSelectionError(selectionIssue);
+  const efforts = selectableModelId
     ? effortChoices(options).map(({ id, label }) => ({ id: explicitId(id), label }))
     : [];
 
@@ -170,14 +180,8 @@ function ModelFields({
           value={value.modelId}
           unlistedLabel={modelName}
           placeholder={modelPlaceholder(models.length > 0, refreshed)}
-          description={
-            selectionIssue === 'model'
-              ? undefined
-              : modelDescription(models, value.modelId, refreshed)
-          }
-          error={
-            selectionIssue === 'model' ? '提供方未列出该模型，请重新选择或刷新模型。' : undefined
-          }
+          description={modelError ? undefined : modelDescription(models, value.modelId, refreshed)}
+          error={modelError}
           disabled={disabled || !value.providerId || !models.length}
           busy={pending && models.length > 0}
           onValueChange={handleModelChange}
@@ -191,7 +195,7 @@ function ModelFields({
           busy={pending}
           retainFocusWhileBusy
           disabled={disabled || !value.providerId}
-          onActivate={() => void refresh(value.modelId || undefined, true)}
+          onActivate={() => void refresh(selectableModelId || undefined, true)}
         />
         {error && (
           <div ref={feedback} className="teams-admin-fields__message" role="alert">
@@ -214,7 +218,7 @@ function ModelFields({
         value={value.reasoningEffort == null ? inheritId : explicitId(value.reasoningEffort)}
         unlistedLabel={effortLabel(effort ?? '')}
         options={[{ id: inheritId, label: inheritEffortLabel }, ...efforts]}
-        disabled={disabled || pending || !value.modelId}
+        disabled={disabled || pending || !selectableModelId}
         onValueChange={(id) =>
           onChange({
             ...value,

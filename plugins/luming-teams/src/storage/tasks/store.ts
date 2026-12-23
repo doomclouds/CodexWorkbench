@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { taskGroupSchema, type GroupItem, type TaskGroup } from '../../contracts/task-groups.ts';
 import type { TaskRecord } from '../../contracts/task.ts';
+import { requireDshModel } from '../../contracts/dsh.ts';
 import type {
   CreatedTask,
   TaskActivity,
@@ -59,7 +60,7 @@ function checkWritePermission(database: DatabaseSync, memberId: string) {
 function memberIdentity(database: DatabaseSync, id: string, requireEnabled: boolean) {
   const member = database
     .prepare(`
-      SELECT m.name, m.avatar FROM members m JOIN providers p ON m.provider_id = p.id
+      SELECT m.name, m.avatar, m.model_id, p.kind FROM members m JOIN providers p ON m.provider_id = p.id
       WHERE m.id = ? AND (? = 0 OR (m.enabled = 1 AND p.enabled = 1))
     `)
     .get(id, requireEnabled ? 1 : 0);
@@ -71,8 +72,16 @@ function memberIdentity(database: DatabaseSync, id: string, requireEnabled: bool
 
     throw new Error('Unknown member: ' + id);
   }
-  if (typeof member.name !== 'string' || typeof member.avatar !== 'string') {
+  if (
+    typeof member.name !== 'string' ||
+    typeof member.avatar !== 'string' ||
+    typeof member.model_id !== 'string'
+  ) {
     throw new Error('Invalid member identity.');
+  }
+
+  if (requireEnabled && member.kind === 'deepseek-harness') {
+    requireDshModel(member.model_id);
   }
 
   return { memberName: member.name, memberAvatar: member.avatar };

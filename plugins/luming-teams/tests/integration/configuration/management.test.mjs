@@ -8,9 +8,11 @@ import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createTeamConfiguration } from '../../../src/bootstrap/configuration.ts';
 import { createTeamSessions } from '../../../src/bootstrap/sessions.ts';
+import { createTeamTasks } from '../../../src/bootstrap/tasks.ts';
 import { bindProject } from '../../../src/storage/projects.ts';
 import { createSessionStore } from '../../../src/storage/sessions/store.ts';
 import { memberInput } from '../../support/member.mjs';
+import { request } from '../../support/task.mjs';
 
 const providerId = 'deepseek-harness';
 const entryPath = fileURLToPath(new URL('../../fixtures/acp-agent.mjs', import.meta.url));
@@ -26,6 +28,50 @@ function setup(t) {
 
   return { directory, project, members, provider, sessions: createTeamSessions({ directory }) };
 }
+
+test('DSH rejects the removed route without changing members or restricting unrelated ACP providers', async (t) => {
+  const { members, provider, directory, sessions, project } = setup(t);
+  const old = '[ "deepseek-account", "deepseek-flash" ]';
+  const api = JSON.stringify(['deepseek-official', 'deepseek-flash']);
+  assert.throws(() => members.create(memberInput('旧渠道', { modelId: old })), /channel disabled/);
+  const member = members.create(memberInput('审查员', { modelId: api }));
+  assert.throws(
+    () => members.update(member.id, member.revision, { modelId: old }),
+    /channel disabled/,
+  );
+  assert.deepEqual(members.get(member.id), member);
+  {
+    using db = new DatabaseSync(join(directory, 'bindings.sqlite'));
+    db.prepare('UPDATE members SET model_id=? WHERE id=?').run(old, member.id);
+  }
+  assert.deepEqual(members.candidates(), []);
+  assert.throws(() => members.copy(member.id, '旧成员副本'), /channel disabled/);
+  const target = { project, memberId: member.id };
+  await assert.rejects(sessions.inspect(target), /channel disabled/);
+  const tasks = createTeamTasks({ project, directory });
+  assert.throws(() => tasks.startSelected(request(member.id, 'retired')), /channel disabled/);
+  assert.deepEqual(tasks.list(), []);
+  assert.deepEqual(members.bindings(member.id), []);
+  const disabled = members.update(member.id, member.revision, { enabled: false });
+  assert.throws(
+    () => members.update(member.id, disabled.revision, { enabled: true }),
+    /channel disabled/,
+  );
+  const fixed = members.update(member.id, disabled.revision, { enabled: true, modelId: api });
+  assert.equal(fixed.modelId, api);
+  assert.equal(members.candidates()[0].id, member.id);
+  const local = provider.create({
+    kind: 'acp',
+    name: 'Local ACP',
+    enabled: true,
+    settings: { ...provider.get(providerId).settings, entryPath: process.execPath, args: [] },
+  });
+  const external = members.create(
+    memberInput('其他适配器', { providerId: local.id, modelId: old }),
+  );
+  assert.equal(external.modelId, old);
+  assert.equal(members.candidates().length, 2);
+});
 
 test('management works offline and rejects stale edits and unsafe launcher values', (t) => {
   const { directory, members, provider } = setup(t);

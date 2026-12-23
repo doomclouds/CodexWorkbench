@@ -1,7 +1,9 @@
 import { join, sep } from 'node:path';
 import { env, execPath, platform } from 'node:process';
 import type { PermissionMode, ProviderInput } from '../../contracts/configuration.ts';
+import { isAccountModel, requireDshModel } from '../../contracts/dsh.ts';
 import type { ProviderId } from '../../contracts/identity.ts';
+import type { ProviderOption } from '../../contracts/provider.ts';
 import type { OpenMemberBridge, SessionProvider } from '../../core/ports/provider.ts';
 import { isFullyQualifiedPath } from '../../core/projects/paths.ts';
 import { createAcpProvider, testAcpConnection } from '../acp/client.ts';
@@ -10,9 +12,11 @@ import { findWindowsDshEntry } from './entry.ts';
 
 type WritePatch = (contents: string) => { path: string; dispose(): void };
 
-function startupPatch(mode: PermissionMode) {
+function startupPatch(mode: PermissionMode, resuming = false) {
   return [
     { id: 'acp', inject: ['acpAppStartup', 'credentials'] },
+    { id: 'deepseek-account', disabled: true },
+    ...(resuming ? [] : [{ id: 'llm-deepseek-account', disabled: true }]),
     { id: 'sandbox-policy', config: { mode } },
     { id: 'approval', config: { policy: 'ask' } },
     {
@@ -26,6 +30,27 @@ function startupPatch(mode: PermissionMode) {
       },
     },
   ];
+}
+
+function availableOptions(options: readonly ProviderOption[]) {
+  const model = options.find((item) => item.id === 'model');
+  if (!model) {
+    return options;
+  }
+
+  const invalid = isAccountModel(model.currentValue);
+  const choices = model.choices.filter((choice) => !isAccountModel(choice.value));
+  if (!invalid && choices.length === model.choices.length) {
+    return options;
+  }
+
+  return options
+    .filter((item) => !invalid || item.id !== 'reasoning_effort')
+    .map((item) =>
+      item === model
+        ? { ...model, choices, currentValue: invalid ? '' : model.currentValue }
+        : item,
+    );
 }
 
 async function command(
@@ -65,7 +90,7 @@ export function createDeepSeekProvider(
   return {
     id,
     async open(cwd, previous, observer) {
-      const patch = writePatch(JSON.stringify(startupPatch(mode)));
+      const patch = writePatch(JSON.stringify(startupPatch(mode, previous !== undefined)));
       try {
         const provider = createAcpProvider(
           await command(settings, id, mode, patch.path),
@@ -75,10 +100,21 @@ export function createDeepSeekProvider(
         return {
           id: session.id,
           get options() {
-            return session.options;
+            return availableOptions(session.options);
           },
-          setOption: (id, value) => session.setOption(id, value),
-          prompt: (text, controls) => session.prompt(text, controls),
+          async setOption(id, value) {
+            if (id === 'model') {
+              requireDshModel(value);
+            }
+            await session.setOption(id, value);
+          },
+          async prompt(text, controls) {
+            const model = session.options.find((item) => item.id === 'model');
+            if (model) {
+              requireDshModel(model.currentValue);
+            }
+            return session.prompt(text, controls);
+          },
           async close() {
             try {
               await session.close();
@@ -116,11 +152,14 @@ export async function discoverOptions(
   id: ProviderId,
   modelId?: string,
 ) {
+  if (modelId !== undefined) {
+    requireDshModel(modelId);
+  }
   const patch = [
     ...startupPatch('read-only'),
     { id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions') } },
   ];
   const patchPath = writeInput(JSON.stringify(patch));
   const provider = createAcpProvider(await command(settings, id, 'read-only', patchPath));
-  return readSessionOptions(provider, cwd, modelId);
+  return availableOptions(await readSessionOptions(provider, cwd, modelId));
 }

@@ -32,6 +32,7 @@ interface Grants {
 }
 
 const taskFailures = new Map([
+  ['DSH model channel disabled.', '原渠道已停用，请在成员配置中重新选择 DeepSeek API 模型。'],
   ['Selected member unavailable.', '所选职位当前不可用，请重新选择已启用的成员。'],
   [
     'Workspace write access denied.',

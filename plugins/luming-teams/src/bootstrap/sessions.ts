@@ -4,6 +4,7 @@ import {
   type PermissionMode,
 } from '../contracts/configuration.ts';
 import type { SessionBinding } from '../contracts/identity.ts';
+import { requireDshModel } from '../contracts/dsh.ts';
 import { canWrite } from '../contracts/permissions.ts';
 import { memberPrompt } from '../core/members/instructions.ts';
 import type { ProviderSession } from '../core/ports/provider.ts';
@@ -70,6 +71,10 @@ export function createMemberRunner(options: TeamOptions) {
       const { member, provider } = configuration.snapshot(key.memberId);
       if (!member.enabled || !provider.enabled) {
         throw new Error('Member or provider is disabled.');
+      }
+
+      if (provider.kind === 'deepseek-harness') {
+        requireDshModel(member.modelId);
       }
       if (access === 'workspace-write' && !canWrite(provider, member)) {
         throw new Error('Workspace write access denied.');

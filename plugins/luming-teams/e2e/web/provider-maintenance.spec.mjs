@@ -24,16 +24,16 @@ function channel(group, name, models) {
   };
 }
 
-const account = channel('deepseek-account', 'DeepSeek Account', [
+const gateway = channel('research-gateway', 'research-gateway', [
   ['deepseek-v4-flash', 'DeepSeek V4 Flash'],
   ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
   ['deepseek-v4-plus', 'DeepSeek V4 Plus'],
 ]);
-const official = channel('deepseek-official', 'DeepSeek Official', [
+const official = channel('deepseek-official', 'DeepSeek API', [
   ['deepseek-v4-flash', 'DeepSeek V4 Flash'],
   ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
 ]);
-const allChannels = [account, official];
+const allChannels = [gateway, official];
 
 function maintenanceFixture(admin) {
   const entryPath = join(admin.directory, 'provider-maintenance-agent.mjs');
@@ -132,14 +132,14 @@ test('提供方首次进入自动读取，部分刷新保留历史模型并跨�
   const fixture = maintenanceFixture(admin);
   const { members } = admin.configuration;
   const existing = members.create(
-    memberInput('官网渠道复核员', {
+    memberInput('API 渠道复核员', {
       modelId: official.options[1].value,
       reasoningEffort: 'max',
     }),
   );
   const other = members.create(
-    memberInput('账号渠道复核员', {
-      modelId: account.options[0].value,
+    memberInput('自定义渠道复核员', {
+      modelId: gateway.options[0].value,
       reasoningEffort: 'high',
     }),
   );
@@ -166,14 +166,14 @@ test('提供方首次进入自动读取，部分刷新保留历史模型并跨�
   await host.frame.getByRole('heading', { name: '可用模型' }).scrollIntoViewIfNeeded();
   await capture(host, info, '明亮主题-首次自动读取两个渠道五个模型');
 
-  fixture.scenario([account]);
+  fixture.scenario([gateway]);
   await button(host.frame, '刷新模型').click();
   await expect(providerStatus(host.frame)).toHaveText('部分可用');
   await expectCatalog(host, true);
   await expect(host.frame.getByText(/本次获取\s*3\s*个模型/u)).toBeVisible();
   await expect(host.frame.getByText(/2\s*个待确认/u)).toBeVisible();
   await expect(completeTime).toHaveAttribute('datetime', completedAt);
-  await capture(host, info, '部分刷新-官网渠道两款模型待确认');
+  await capture(host, info, '部分刷新-API 渠道两款模型待确认');
   expect(members.get(existing.id)).toEqual(existing);
   expect(members.get(other.id)).toEqual(other);
 
@@ -195,7 +195,7 @@ test('提供方首次进入自动读取，部分刷新保留历史模型并跨�
   await capture(reopened, info, '暗色窄窗-重开恢复服务状态与缓存');
   const missing = reopened.frame.getByRole('region', { name: official.name });
   await missing.scrollIntoViewIfNeeded();
-  await capture(reopened, info, '暗色窄窗-缓存中官网渠道仍待确认');
+  await capture(reopened, info, '暗色窄窗-缓存中API 渠道仍待确认');
 
   fixture.scenario(allChannels, true);
   await button(reopened.frame, '重新检测').click();

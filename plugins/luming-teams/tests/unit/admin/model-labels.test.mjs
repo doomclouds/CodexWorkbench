@@ -9,17 +9,18 @@ import {
 } from '../../../src/app/admin/forms/model-labels.ts';
 
 const dsh = 'deepseek-harness';
-const account = JSON.stringify(['deepseek-account', 'deepseek-flash']);
+const gateway = JSON.stringify(['research-gateway', 'deepseek-flash']);
 const official = JSON.stringify(['deepseek-official', 'deepseek-flash']);
+const retired = JSON.stringify(['deepseek-account', 'deepseek-flash']);
 const name = 'DeepSeek-V4.1-Flash';
 
 test('only DSH pairs are presented as model and channel without changing the provider identifier', () => {
-  const saved = modelIdentityFromChoice(undefined, account, dsh, name);
+  const saved = modelIdentityFromChoice(undefined, gateway, dsh, name);
   assert.equal(saved.name, name);
-  assert.equal(saved.channel, 'DeepSeek Account');
+  assert.equal(saved.channel, 'research-gateway');
   assert.equal(modelIdentityFromChoice(undefined, official, dsh).name, 'deepseek-flash');
-  assert.equal(modelIdentityFromChoice(undefined, official, dsh).channel, 'DeepSeek Official');
-  assert.equal(modelIdentityFromChoice(undefined, account, 'acp').name, account);
+  assert.equal(modelIdentityFromChoice(undefined, official, dsh).channel, 'DeepSeek API');
+  assert.equal(modelIdentityFromChoice(undefined, gateway, 'acp').name, gateway);
   for (const id of ['[unfinished', '["source"]', '[1,"x"]', '["","y"]', 'model-v1']) {
     assert.equal(modelIdentityFromChoice(undefined, id, dsh).name, id);
   }
@@ -28,8 +29,17 @@ test('only DSH pairs are presented as model and channel without changing the pro
   assert.equal(effortLabel('MAX-1'), 'MAX-1');
 });
 
+test('a saved retired DSH route shows its model and disabled status without relabeling it as API', () => {
+  const saved = modelIdentityFromChoice(undefined, retired, dsh, name);
+  assert.equal(saved.id, retired);
+  assert.equal(saved.name, name);
+  assert.equal(saved.channel, '原渠道已停用');
+  assert.equal(saved.compactLabel, name + ' · 原渠道已停用');
+  assert.equal(modelIdentityFromChoice(undefined, retired, 'acp').label, retired);
+});
+
 test('live choices supersede display hints and disambiguate channels, leaving selection values intact', () => {
-  const values = [account, official];
+  const values = [gateway, official];
   const options = [
     { id: 'model', currentValue: official, choices: values.map((value) => ({ name, value })) },
   ];
@@ -38,55 +48,55 @@ test('live choices supersede display hints and disambiguate channels, leaving se
     choices.map((c) => c.id),
     values,
   );
-  assert.equal(byId.get(account), choices[0]);
+  assert.equal(byId.get(gateway), choices[0]);
   assert.equal(byId.get(official), choices[1]);
   assert.deepEqual(
     choices.map((c) => c.label),
-    [name + ' · DeepSeek Account', name + ' · DeepSeek Official'],
+    [name + ' · research-gateway', name + ' · DeepSeek API'],
   );
-  assert.equal(modelIdentityFromChoice(byId.get(account), account, dsh, 'older').name, name);
-  assert.equal(modelIdentityFromChoice(undefined, account, dsh, account).name, 'deepseek-flash');
+  assert.equal(modelIdentityFromChoice(byId.get(gateway), gateway, dsh, 'older').name, name);
+  assert.equal(modelIdentityFromChoice(undefined, gateway, dsh, gateway).name, 'deepseek-flash');
   assert.deepEqual(modelChoices([], dsh), []);
 });
 
 test('same-channel models retain the distinct route model in the full identity label', () => {
-  const second = JSON.stringify(['deepseek-account', 'deepseek-flash-preview']);
+  const second = JSON.stringify(['research-gateway', 'deepseek-flash-preview']);
   const options = [
     {
       id: 'model',
-      currentValue: account,
-      choices: [account, second].map((value) => ({ name, value })),
+      currentValue: gateway,
+      choices: [gateway, second].map((value) => ({ name, value })),
     },
   ];
   const { choices, byId } = modelChoiceIndex(options, dsh);
   assert.deepEqual(
     choices.map(({ label }) => label),
     [
-      name + ' · DeepSeek Account · deepseek-flash',
-      name + ' · DeepSeek Account · deepseek-flash-preview',
+      name + ' · research-gateway · deepseek-flash',
+      name + ' · research-gateway · deepseek-flash-preview',
     ],
   );
   assert.deepEqual(
-    [account, second].map((id) => modelIdentityFromChoice(byId.get(id), id, dsh).label),
+    [gateway, second].map((id) => modelIdentityFromChoice(byId.get(id), id, dsh).label),
     choices.map(({ label }) => label),
   );
 });
 
 test('saved names for unlisted models can be disambiguated without a live catalog', () => {
-  const preview = JSON.stringify(['deepseek-account', 'deepseek-flash-preview']);
-  const identities = [account, preview, account].map((id) =>
+  const preview = JSON.stringify(['research-gateway', 'deepseek-flash-preview']);
+  const identities = [gateway, preview, gateway].map((id) =>
     modelIdentityFromChoice(undefined, id, dsh, name),
   );
   distinguishModelIdentities(identities);
   assert.deepEqual(
     identities.map(({ label }) => label),
     [
-      name + ' · DeepSeek Account · deepseek-flash',
-      name + ' · DeepSeek Account · deepseek-flash-preview',
-      name + ' · DeepSeek Account · deepseek-flash',
+      name + ' · research-gateway · deepseek-flash',
+      name + ' · research-gateway · deepseek-flash-preview',
+      name + ' · research-gateway · deepseek-flash',
     ],
   );
-  const sharedModel = [account, account].map((id) =>
+  const sharedModel = [gateway, gateway].map((id) =>
     modelIdentityFromChoice(undefined, id, dsh, name),
   );
   distinguishModelIdentities(sharedModel);

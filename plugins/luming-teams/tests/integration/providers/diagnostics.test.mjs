@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -37,6 +37,85 @@ function fixture(t) {
 
   return { cwd, writeInput: (contents) => writeDiagnosticInput(cwd, contents), settings, requests };
 }
+
+test('DSH disables sign-in at startup and excludes stale account choices even from custom launchers', async (t) => {
+  const { cwd, settings, writeInput } = fixture(t);
+  const old = JSON.stringify(['deepseek-account', 'deepseek-flash']);
+  const api = JSON.stringify(['deepseek-official', 'deepseek-flash']);
+  const entry = join(cwd, 'obsolete.mjs');
+  writeFileSync(
+    entry,
+    readFileSync(settings.entryPath, 'utf8')
+      .replaceAll("'model-small'", JSON.stringify(old))
+      .replaceAll("'model-large'", JSON.stringify(api)),
+  );
+  const custom = { ...settings, entryPath: entry };
+  function verifyPatch(contents) {
+    const patch = JSON.parse(contents);
+    for (const id of ['deepseek-account', 'llm-deepseek-account']) {
+      assert.equal(patch.find((row) => row.id === id)?.disabled, true);
+    }
+    assert.deepEqual(patch.find((row) => row.id === 'acp').inject, [
+      'acpAppStartup',
+      'credentials',
+    ]);
+  }
+  await testConnection(custom, cwd, providerId, (contents) => {
+    verifyPatch(contents);
+    return createPermissionPatch(contents);
+  });
+  const options = await discoverOptions(
+    custom,
+    cwd,
+    (contents) => {
+      verifyPatch(contents);
+      return writeInput(contents);
+    },
+    providerId,
+  );
+  assert.equal(options.find((item) => item.id === 'model').currentValue, '');
+  assert.deepEqual(
+    options.find((item) => item.id === 'model').choices.map((choice) => choice.value),
+    [api],
+  );
+  assert.ok(!options.some((item) => item.id === 'reasoning_effort'));
+  await assert.rejects(
+    discoverOptions(custom, cwd, writeInput, providerId, old),
+    /channel disabled/,
+  );
+  const provider = createDeepSeekProvider(custom, providerId, 'read-only', (contents) => {
+    verifyPatch(contents);
+    return createPermissionPatch(contents);
+  });
+  const session = await provider.open(cwd);
+  try {
+    await assert.rejects(session.setOption('model', old), /channel disabled/);
+    await assert.rejects(session.prompt('blocked'), /channel disabled/);
+    await session.setOption('model', api);
+    assert.equal(session.options.find((item) => item.id === 'model').currentValue, api);
+    assert.deepEqual(
+      session.options.find((item) => item.id === 'model').choices.map((choice) => choice.value),
+      [api],
+    );
+  } finally {
+    await session.close();
+  }
+  const resumeProvider = createDeepSeekProvider(custom, providerId, 'read-only', (contents) => {
+    const patch = JSON.parse(contents);
+    assert.equal(patch.find((row) => row.id === 'deepseek-account')?.disabled, true);
+    assert.ok(!patch.some((row) => row.id === 'llm-deepseek-account'));
+    return createPermissionPatch(contents);
+  });
+  const resumed = await resumeProvider.open(cwd, session.id);
+  try {
+    assert.equal(resumed.id, session.id);
+    await assert.rejects(resumed.prompt('blocked'), /channel disabled/);
+    await resumed.setOption('model', api);
+    assert.equal(resumed.options.find((item) => item.id === 'model').currentValue, api);
+  } finally {
+    await resumed.close();
+  }
+});
 
 test('DSH connection check uses the configured launcher and leaves no diagnostic session files', async (t) => {
   const { cwd, settings } = fixture(t);
