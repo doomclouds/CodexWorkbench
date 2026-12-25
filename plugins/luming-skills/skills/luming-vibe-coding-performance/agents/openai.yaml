@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 许愿编程"
-  short_description: "用第一性原理挑战最贵的工作，对照不同方案，实测用户少等了多久"
+  short_description: "从可见结果倒推最少工作，比较按需读取和增量更新，复测收益与回退"
   default_prompt: "请用 $luming-vibe-coding-performance 优化这次操作。从第一性原理倒推最少工作，比较加速和省掉最贵步骤的方案。沿用我的目标，未指定时挑战端到端提速 1,000 倍。请复测实际收益、代价和剩余瓶颈。"
 policy:
   allow_implicit_invocation: false

@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 代码审查与精简"
-  short_description: "用第一性原理找出可以省掉的工作，挑战删减一半实现，核对行为与代价"
+  short_description: "尝试减半实现，把调用方、扩展和失败恢复承担的工作一起计入"
   default_prompt: "请用 $luming-code-review 从第一性原理审查这份改动。从调用方需要的结果倒推最少工作，试写只用一半代码的实现，再用同一批输入比较行为和代价。"
 policy:
   allow_implicit_invocation: false

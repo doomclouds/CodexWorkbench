@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 架构审查"
-  short_description: "用第一性原理检验职责和依赖，核对命名与分工，按需审查相关 Lint 规则"
-  default_prompt: "请用 $luming-architecture-review 从第一性原理审查架构。找出当前分工的关键假设，对照两套设计，用反例核实决定。涉及工程约束时按需审查相关规则。"
+  short_description: "从实际调用和失败路径核对职责，查出扩展的连带改动与转移给调用者的工作"
+  default_prompt: "请用 $luming-architecture-review 审查这份架构。沿调用和失败路径检验职责，对比删掉一层后的代价，给出证据和保留理由。"
 policy:
   allow_implicit_invocation: false

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Luming · 复杂控件架构设计"
+  short_description: "用三种调用检验复杂控件的公开接口、扩展方式、状态归属和失败恢复"
+  default_prompt: "请用 $luming-control-architecture 设计这个复杂控件。对照普通使用、单点定制和业务接管，说明谁写入、谁恢复，并用反例检验。"

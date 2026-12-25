@@ -2,7 +2,7 @@
 
 **v1.3.0 · 新增测试质量审查、事件顺序验证、测试故障对照和规则生效检查**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 32 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 33 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -67,6 +67,8 @@ codex plugin add luming-skills@codex-workbench
 
 开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
 
+设计复用控件时，可以问「请用 `$luming-control-architecture` 设计排班时间轴。普通页面可以直接编辑，另一个页面需要审批。怎样只替换节假日的显示，并保证一次操作只提交一次？」参见[三个可运行的调用](skills/luming-control-architecture/examples/usage.mjs)和[试用题](evals/control-architecture.md)。
+
 设计、编写和审查代码时，「见名知意」可以自动介入。也可以单独问「用 `$luming-naming` 看一下，只读这段调用，能分清消息已发送和设备已确认吗？」架构设计与架构审查共用这套判断。
 
 - 只看设计时可以说「用 `$luming-think-like-an-architect` 设计可折叠表格，先给我看方案」。
@@ -83,7 +85,7 @@ codex plugin add luming-skills@codex-workbench
 
 「设计工程护栏」先区分本次回归和长期检查。比如「补一条回归用例，这次跑一次全量测试」会保留用例，后续构建频率不变。需要长期拦截时，先看能否消除违规路径或合并已有检查，再用真实正反例验证。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
-手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再用第一性原理倒推最少工作，比较加速旧路径和省掉整个步骤的做法。按你的目标复测用户实际少等了多久。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
+手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再从可见结果倒推最少工作。大数据场景可用[按需读取和局部更新](skills/luming-vibe-coding-performance/references/incremental-work.md)比较总量、当前需求和变化量，复测完整操作及回退。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
 
 ### 三种工程验证工具
 
@@ -116,6 +118,7 @@ codex plugin add luming-skills@codex-workbench
 | [用证据交付任务](skills/luming-delivery-report/SKILL.md) | 可自动 | 本地编写。沿用仓库交付报告的前后取证经验，参考 pstack 的[缺陷复现](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/automations/benny/skills/reproduce-and-fix-issues/SKILL.md)。附单项与多项共用的离线 HTML 模板。 |
 | [画出方案原型](skills/luming-prototype-preview/SKILL.md) | 可自动 | 本地编写。结合现有界面与风格，用 ImageGen 展示推荐方案的关键操作。 |
 | [界面与交互审查](skills/luming-ui-review/SKILL.md) | 可自动 | 本地编写。按真实任务分四轮审查，也可单选一轮。各轮列出参考的 UI UX Pro Max、Google、Impeccable、gstack、Vercel 等资料，使用时无需安装这些工具。 |
+| [复杂控件架构设计](skills/luming-control-architecture/SKILL.md) | 可自动 | 本地编写。用普通调用、局部定制和业务接管验证接口、写入权与生命周期。 |
 | [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md)与[第一性原理](https://github.com/backnotprop/pstack/blob/main/skills/principle-redesign-from-first-principles/SKILL.md)、ECC 的 [Code Architect](https://github.com/affaan-m/ECC/blob/main/agents/code-architect.md)、Matt Pocock 的 [Codebase Design](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md) 与 [Grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)，以及 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
 | [见名知意](skills/luming-naming/SKILL.md) | 可自动 | 从调用处核对名称传达的对象、动作、数据粒度和完成条件，识别会导致误用的命名。 |
 | [架构审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。用第一性原理检验模块分工和调用关系，按需核对命名和工程约束。 |

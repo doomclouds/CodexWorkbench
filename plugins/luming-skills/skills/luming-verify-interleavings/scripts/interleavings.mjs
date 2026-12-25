@@ -113,10 +113,14 @@ function inspect(c, path, side, observe, gaps) {
     values.set(key, o);
     last = o.at;
   }
+  let reached = false;
   for (const { event, field } of observe) {
-    const at = path.events.indexOf(event) + 1;
-    if (at && !values.has(JSON.stringify([at, field]))) gap(`缺少观察：${event} / ${field}`);
+    const at = processed.indexOf(event) + 1;
+    if (!at) continue;
+    reached = true;
+    if (!values.has(JSON.stringify([at, field]))) gap(`缺少观察：${event} / ${field}`);
   }
+  if (stop === 'terminal' && !reached) gap('提前终止前未触达任何必查事件');
   return { values, processed, stop, reason };
 }
 

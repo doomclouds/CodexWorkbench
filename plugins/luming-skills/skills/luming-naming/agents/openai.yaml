@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 见名知意"
-  short_description: "从调用处核对名称传达的对象、动作和完成条件，识别可能导致误用的命名"
+  short_description: "从签名预测执行、接管和完成条件，找出会让调用方做错下一步的歧义"
   default_prompt: "请用 $luming-naming 检查这段代码。只看调用处会怎样理解？用真实行为核对，指出可能的误用和更清楚的写法。"
 policy:
   allow_implicit_invocation: true
