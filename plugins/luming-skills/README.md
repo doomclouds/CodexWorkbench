@@ -2,11 +2,20 @@
 
 **v1.3.0 · 按需协作、工程设计与验证、经验提炼**
 
-[工程愿景与真实案例](VISION.md) · [技能分层与两个闭环](VISION.md#技能怎样分层协作) · [从业务承诺到验收](VISION.md#从业务承诺到验收) · [怎样开始](#怎样开始) · [安装插件](#安装) · [全部 35 项技能](#技能清单)
+[工程愿景与真实案例](VISION.md) · [技能分层与两个闭环](VISION.md#技能怎样分层协作) · [从业务承诺到验收](VISION.md#从业务承诺到验收) · [怎样开始](#怎样开始) · [安装插件](#安装) · [全部 37 项技能](#技能清单)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
 ## 怎样开始
+
+| 现在的情况 | 直接这样问 | 到哪里结束 |
+| --- | --- | --- |
+| 新项目没约定，或老项目要接入 | `$luming-setup 为当前项目设置工程方法，保留现有约定。` | 沿一项真实任务补项目规则、必要的专项技能和本地验收入口，复验后说明改了哪些文件 |
+| 先看老项目缺什么 | `$luming-setup 只盘点导出模块，给我看会改哪几行、跑什么命令，先别改。` | 只读差异和可直接评审的改动样稿 |
+| 有进展，拿不准下一步 | `$luming-next` | 优先建议和一条可直接发送的请求，或说明为什么可以结束 |
+| 已知要交付什么，方法由 Agent 选 | `$luming-route 修复导出并验证，预览先别改。` | 按授权完成任务 |
+
+例如一个项目的导出测试只看进程退出码。设置时可以在项目 `AGENTS.md` 指向已有测试，把「用读取端打开导出物」补到项目验证步骤里，再用缺少分片的临时副本确认错误会被拦住。如果原来的测试已经验证了这些结果，就复用它。详见[设置前后示例](skills/luming-setup/references/adoption.md)。项目设置不负责安装插件或修改全局配置。
 
 在输入框选择 [`$luming-route` 按需协作](skills/luming-route/SKILL.md)，接着用自己的话描述需要什么。这个入口只在手动调用时使用。知道具体技能时，可以直接点名。
 
@@ -83,7 +92,13 @@ codex plugin add luming-skills@codex-workbench
 - 「`$luming-ui-review` 我想删掉这个标签，能更干净吗？」会先核对目标，再找最依赖标签的状态，比较删减前后还能否分清对象和下一步操作。
 - 「`$luming-ui-review` 只看交互设计，检查保存失败后怎样继续」只做第二轮。
 
-还在研究软件应该解决什么问题时，可以手动调用「系统思维与设计」。例如「请用 `$luming-systems-thinking` 研究一下，两位成员的交付都通过了，团队的目标就一定达成了吗？用一次实际协作说明软件需要提供什么。」
+### 从现实问题推导第一版
+
+> $luming-systems-thinking 剧场的入场说明和现场布置都验收了，为什么还有人走错门？要改协作软件吗？
+
+从[剧场换门](skills/luming-systems-thinking/examples/team-collaboration.md)看「按约交付」怎样与「实际入场」分开检验。也可以从[预约白跑](skills/luming-systems-thinking/examples/from-purpose-to-design.md)、[食谱改稿](skills/luming-systems-thinking/examples/document-references.md)、[课堂与台架的暂停](skills/luming-systems-thinking/examples/bms-hil.md)或[五个反例](skills/luming-systems-thinking/examples/counterexamples.md)开始。
+
+[系统思维的六层导航](skills/luming-systems-thinking/SKILL.md#六层导航)支持按问题选读。要从零构思，先看[从现实要求推导软件规格](skills/luming-systems-thinking/references/requirements-derivation.md)。要决定人、设备和软件怎样分工，看[功能分配](skills/luming-systems-thinking/references/function-allocation.md)。已经做出第一版，想知道真实使用者有没有受益，看[效果验证](skills/luming-systems-thinking/references/outcome-validation.md)。软件职责明确后再进入架构设计。
 
 已有一次实践，想把它带到下个项目时，可以问「`$luming-distill` 这次优化哪些值得复用？给我可直接采用的文字、正反评测题和建议落点，先别写入。」只想研究因果关系和[跨领域迁移条件](skills/luming-systems-thinking/references/transfer.md)时，用 `$luming-systems-thinking`。需要判断设计取舍时，按[真实变化选择设计模式](skills/luming-think-like-an-architect/references/pattern-selection.md)。核对重要主张时，可以从[跨场景反例](skills/luming-test-challenge/references/falsification.md)选择最小对照。
 
@@ -130,11 +145,13 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
+| [设置项目工程方法](skills/luming-setup/SKILL.md) | 手动 | 保留项目约定，沿真实任务补规则、专项技能与验收入口。参考 pstack 的[项目验证](https://github.com/backnotprop/pstack/blob/8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7/skills/create-verification-skill/SKILL.md)与 ECC 的[配置盘点](https://github.com/affaan-m/ECC/blob/2cf567c031dc11b42375b90924b6bbeed6bed43e/skills/configure-ecc/SKILL.md)。 |
+| [下一步做什么](skills/luming-next/SKILL.md) | 手动 | 只分析现状，推荐一个优先动作、澄清关键问题或建议结束。 |
 | [提炼工程经验](skills/luming-distill/SKILL.md) | 手动 | 把一次实践变成可复用的判断、适用边界和正反例。默认在当前答复中交付。 |
 | [按需协作](skills/luming-route/SKILL.md) | 手动 | 在当前对话分清授权、选择方法并验证结果。借鉴 pstack 的 [poteto-mode](https://github.com/backnotprop/pstack/blob/8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7/skills/poteto-mode/SKILL.md) 按任务选择工作流程的思路。 |
 | [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
 | [追溯设计决定](skills/luming-why/SKILL.md) | 手动 | 从提交和设计记录追溯当时的约束、后续变化和仍然适用的理由。参考 pstack 的 [Why](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/why/SKILL.md)。 |
-| [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景检验系统模型，验证跨领域迁移条件。 |
+| [系统思维 · 从现实推导软件职责](skills/luming-systems-thinking/SKILL.md) | 手动 | 从目的、机制与现实限制推导软件能改变什么，检验哪些能力可以省去。 |
 | [把问题说准](skills/luming-reframe/SKILL.md) | 可自动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。点名时完整教学，日常复杂讨论中简短讲解。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
 | [执行或交接任务](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词或当前聊天里已整理好的任务，也可按明确要求从侧对话向主对话同步结论、交接执行。 |

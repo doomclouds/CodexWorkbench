@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 下一步做什么"
+  short_description: "根据当前目标、证据和风险推荐最值得做的一步，给出可直接使用的请求或说明为何可以结束"
+  default_prompt: "请用 $luming-next 看看当前情况，下一步最值得做什么？给我一个建议、理由和能直接发送的请求。如果已经足够，就告诉我为什么可以结束。"
+policy:
+  allow_implicit_invocation: false

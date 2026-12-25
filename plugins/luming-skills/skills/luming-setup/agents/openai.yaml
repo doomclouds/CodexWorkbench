@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 设置项目工程方法"
+  short_description: "列出要改的文件和检查命令，按需补 AGENTS.md、项目专项技能和本地验收测试"
+  default_prompt: "请用 $luming-setup 为当前项目设置鹿鸣工程方法。保留已有效的约定，按实际缺口补齐项目规则、专项技能和验证入口，并说明验证结果。"
+policy:
+  allow_implicit_invocation: false

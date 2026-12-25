@@ -100,4 +100,6 @@
 
 ## 怎样开始
 
-直接描述想得到的结果和不能破坏的条件。希望 Agent 代选方法时，手动使用[按需协作](skills/luming-route/SKILL.md)。已经知道要做哪项判断时，也可以[直接选择技能](README.md#技能清单)。
+给仓库接入工程方法，用[设置项目工程方法](skills/luming-setup/SKILL.md)看一项具体改动会受哪些规则保护、怎么验收。还在想「这件事为什么需要软件」，从[现实系统的目的与运转方式](skills/luming-systems-thinking/SKILL.md)推导软件职责。
+
+手上已有一些结果，拿不准先做什么，用[下一步做什么](skills/luming-next/SKILL.md)取得建议。已经知道想交付什么，可以手动使用[按需协作](skills/luming-route/SKILL.md)让 Agent 代选方法并执行，也可以[直接选择技能](README.md#技能清单)。
