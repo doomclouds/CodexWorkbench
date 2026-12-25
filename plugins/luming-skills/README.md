@@ -87,17 +87,22 @@ codex plugin add luming-skills@codex-workbench
 
 手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再从可见结果倒推最少工作。大数据场景可用[按需读取和局部更新](skills/luming-vibe-coding-performance/references/incremental-work.md)比较总量、当前需求和变化量，复测完整操作及回退。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
 
-### 三种工程验证工具
+<a id="三种工程验证工具"></a>
 
-以下入口按需手动使用。随包脚本需要 Node.js 24，不依赖第三方包。它们在本地读取 JSON，不执行材料里的命令。项目负责按授权运行测试或构建，提供真实的输入、日志和身份。没有现成材料时，先找项目已有入口；只要求分析的任务不改代码、不造实跑结果。
+### 工程验证工具
+
+随包脚本使用 Node.js 24，不依赖第三方包。命令行读取本地 JSON，不执行材料里的命令。项目负责按授权运行测试或构建，提供真实的输入、日志和身份。选择自动寻找反例时，由项目测试代码传入隔离的探针。只要求分析时沿用已有证据。
 
 | 想确认的事 | 示例请求 | 如何使用结果 |
 | --- | --- | --- |
 | 迟到的回执会不会改变结果 | 「用 `$luming-verify-interleavings` 列出断点、数据与应答的可能顺序，对照两次重放，找出第一处差异。」 | [事件顺序验证](skills/luming-verify-interleavings/SKILL.md)生成计划并比较项目记录。实际重放由项目夹具完成。 |
 | 删一组测试会失去哪项保护 | 「用 `$luming-test-challenge` 对照两套测试，确认候选能抓到哪个旧错，合法重构会不会被拦住。」 | [测试故障对照](skills/luming-test-challenge/SKILL.md)比较已运行的正常、故障和合法样例。只讨论测试设计时用[测试质量审查](skills/luming-test-review/SKILL.md)。 |
 | 目标规则是否真的阻断构建 | 「用 `$luming-rule-check` 核对业务文件和获准目录的构建结果，区分警告、错误和未命中。」 | [规则生效检查](skills/luming-rule-check/SKILL.md)分析 MSBuild 记录。配置生效和审批权限分别判断。 |
+| 有没有绕过公开入口的路径 | 「用 `$luming-guardrails` 检查依赖图，找出间接越界及扫描缺口。」 | [依赖边界检查](skills/luming-guardrails/references/boundary.md)返回路径证据，日常构建能否拦住仍需实测。 |
+| 怎样找到测试没覆盖的条件组合 | 「用 `$luming-test-challenge` 找出能复现问题的较小输入。」 | [组合与缩减](skills/luming-test-challenge/references/counterexamples.md)生成计划，项目探针确认故障并重放。 |
+| 需求连续变化后哪种设计更易维护 | 「用 `$luming-think-like-an-architect` 逐轮核对两种设计。」 | [架构演化对照](skills/luming-think-like-an-architect/references/evolution.md)先查旧行为回归与漏测，再分开统计调用方和实现改动。 |
 
-从仓库根目录运行 `node --test "plugins/luming-skills/evals/*.test.mjs"`，可检查三个工具的输入、结果及失败分支。技能能否在当前宿主被选中还需另外核对。
+从仓库根目录运行 `node --test "plugins/luming-skills/evals/*.test.mjs"`，可检查六个工具的输入、结果及失败分支。技能能否在当前宿主被选中还需另外核对。
 
 ### 技能清单
 

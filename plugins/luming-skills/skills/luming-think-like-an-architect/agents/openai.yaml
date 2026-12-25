@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 像架构大师一样思考"
-  short_description: "从真实调用设计深模块，比较普通用法、扩展代价、写入权和恢复责任"
+  short_description: "从真实调用设计深模块，用连续需求比较扩展成本、旧行为和恢复责任"
   default_prompt: "请用 $luming-think-like-an-architect 设计这项需求。从真实调用出发，比较两套分工，检验扩展和失败恢复。若我已授权开发，请分步实施并验证。"
 policy:
   allow_implicit_invocation: false

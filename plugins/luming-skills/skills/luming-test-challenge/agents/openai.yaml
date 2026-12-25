@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 测试故障对照"
-  short_description: "对比两套测试在故障和合法改写下的表现，找出新增保护、漏检与误拦"
-  default_prompt: "请用 $luming-test-challenge 比较两套测试的运行记录，核对哪些错误新增检出、哪些保护丢失，以及哪些结论还缺证据。"
+  short_description: "组合输入寻找可复现的反例，对比两套测试，找出新增保护、漏检与误拦"
+  default_prompt: "请用 $luming-test-challenge 检验这些测试。先找能暴露漏检的输入，有两套运行记录时再比较保护得失。"
 policy:
   allow_implicit_invocation: false

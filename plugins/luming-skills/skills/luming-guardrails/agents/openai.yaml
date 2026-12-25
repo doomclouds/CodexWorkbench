@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 设计工程护栏"
-  short_description: "把架构和行为约束转成可执行的正反例，验证会拦住目标错误且不误拦合法变化"
+  short_description: "把架构约束转成正反例，查找依赖旁路，核对日常入口是否真正阻断违规"
   default_prompt: "请用 $luming-guardrails 为这条约定设计护栏。先试着消除出错路径，区分本次验收和长期规则，告诉我用哪些正反例验证、何时可以停止。"
 policy:
   allow_implicit_invocation: true
