@@ -2,7 +2,7 @@
 
 **v1.3.0 · 按需协作、工程设计与验证、经验提炼**
 
-[工程愿景与真实案例](VISION.md) · [怎样开始](#怎样开始) · [安装插件](#安装) · [全部 35 项技能](#技能清单)
+[工程愿景与真实案例](VISION.md) · [技能分层与两个闭环](VISION.md#技能怎样分层协作) · [从业务承诺到验收](VISION.md#从业务承诺到验收) · [怎样开始](#怎样开始) · [安装插件](#安装) · [全部 35 项技能](#技能清单)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -157,7 +157,7 @@ codex plugin add luming-skills@codex-workbench
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [许愿编程](skills/luming-vibe-coding-performance/SKILL.md) | 手动 | Vibe Coding 性能优化。用 `$luming-vibe-coding-performance` 从真实操作排查慢在哪里，按授权逐项提速，分别复测本机操作、服务响应和协作者看到结果的时间。 |
 | [事件顺序验证](skills/luming-verify-interleavings/SKILL.md) | 手动 | 本地编写。复用工程夹具，对照实际事件与回执。参考 pstack [Statechart](https://github.com/cursor/plugins/tree/main/pstack/skills/statechart) 对反例与检查范围的处理。 |
-| [查找反例与测试故障对照](skills/luming-test-challenge/SKILL.md) | 可自动 | 多个条件共同影响结果时，寻找并重放反例。也可核对测试留删引起的检出差异及合法对照。 |
+| [查找反例与测试故障对照](skills/luming-test-challenge/SKILL.md) | 可自动 | 核对[合法变体与相邻错误](skills/luming-test-challenge/references/variants.md)，或在总预算内[分别复验多种失败](skills/luming-test-challenge/references/counterexamples.md#同时寻找不同的失败)。也可核对测试留删引起的检出差异。 |
 | [规则生效检查](skills/luming-rule-check/SKILL.md) | 手动 | 本地编写。对照实际编译项、MSBuild 诊断和阻断结果。 |
 | [测试质量审查](skills/luming-test-review/SKILL.md) | 手动 | 工程质量。设计测试、核对漏检与误报，判断用例是否值得长期维护。参考 [Matt Pocock 的 TDD](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd)、[pstack 的行为测试原则](https://github.com/backnotprop/pstack/tree/main/skills/principle-test-behavior-not-implementation)、[ECC 的测试协作](https://github.com/affaan-m/ECC/tree/main/skills/test-collaboration)、[OpenClaw 清理实例](https://github.com/openclaw/openclaw/pull/191917)、[Testing Library](https://testing-library.com/docs/guiding-principles/) 与 [Playwright](https://playwright.dev/docs/test-retries)。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |

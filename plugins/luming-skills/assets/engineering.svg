@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="engineering-title engineering-desc">
+  <title id="engineering-title">Luming Skills 的职责分层与两个反馈闭环</title>
+  <desc id="engineering-desc">用户目标与项目契约约束按需协作，专业技能借助共享知识与工具验证结果，反例使当前方案得到修正，可迁移经验经过独立对照后再改进下一次工作。</desc>
+  <defs>
+    <marker id="eng-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4f5d75"/></marker>
+    <marker id="eng-back" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b24c1d"/></marker>
+    <style>
+      text{font-family:Geist,"PingFang SC","Microsoft YaHei",sans-serif;font-size:17px;fill:#2d3142}
+      .name{font-size:21px;font-weight:600}.small{font-size:15px;fill:#4f5d75}
+      .light{fill:#fcf4e5}.warm{fill:#ffa069}.accent{fill:#953b13;font-weight:600}
+      .line{fill:none;stroke:#4f5d75;stroke-width:2;marker-end:url(#eng-arr)}
+      .feedback{fill:none;stroke:#b24c1d;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#eng-back)}
+    </style>
+  </defs>
+  <rect width="960" height="600" fill="#f5f5f5"/>
+  <rect x="24" y="20" width="912" height="76" rx="8" fill="#2d3142"/>
+  <text x="48" y="52" class="name light">工程原则与边界</text>
+  <text x="48" y="77" class="small warm">约束每一次判断</text>
+  <text x="264" y="52" class="light">用户决定目标、代价与授权　·　全局约定指导协作</text>
+  <text x="264" y="77" class="light">项目契约定义哪些结果必须保持，哪些变化可以接受</text>
+  <rect x="24" y="116" width="656" height="84" rx="8" stroke="#bfc0c0" fill="#fff"/>
+  <text x="48" y="151" class="name">需求与路由</text>
+  <text x="48" y="178" class="small">选当前问题的入口</text>
+  <text x="240" y="151">直接描述需求　·　点名技能　·　手动路由</text>
+  <text x="240" y="178" class="small">只加载当前判断需要的方法，保留原授权</text>
+  <rect x="24" y="224" width="656" height="196" rx="8" stroke="#bfc0c0" fill="#fff"/>
+  <text x="48" y="258" class="name">专业能力</text>
+  <text x="656" y="258" text-anchor="end" class="small">任务闭环　/　共用目标、约束和证据</text>
+  <path d="M212 316H256" class="line"/>
+  <path d="M444 316H488" class="line"/>
+  <path d="M572 352V380Q572 388 564 388H136Q128 388 128 380V352" class="feedback"/>
+  <rect x="48" y="280" width="164" height="72" rx="6" fill="#ececec"/>
+  <rect x="256" y="280" width="188" height="72" rx="6" fill="#ececec"/>
+  <rect x="488" y="280" width="168" height="72" rx="6" fill="#fcf4e5" stroke="#eb6c36"/>
+  <g text-anchor="middle">
+    <text x="130" y="309" class="name">理解问题</text><text x="130" y="335" class="small">辨别事实与假设</text>
+    <text x="350" y="309" class="name">设计与实现</text><text x="350" y="335" class="small">比较方案，按授权实施</text>
+    <text x="572" y="309" class="name">验证与审查</text><text x="572" y="335" class="small">回到真实入口</text>
+    <text x="350" y="379" class="small accent">反例推翻判断，修正后复验</text>
+  </g>
+  <rect x="24" y="444" width="656" height="84" rx="8" fill="#e8ebef"/>
+  <text x="48" y="479" class="name">知识与工具</text>
+  <text x="48" y="506" class="small">按需提供支撑</text>
+  <text x="240" y="479">共享参考、反例生成器、项目测试与测量</text>
+  <text x="240" y="506" class="small">保留可复查的输入、观察与失败记录</text>
+  <path d="M352 200V224" class="line"/>
+  <path d="M352 444V420" class="line"/>
+  <path d="M680 324H728" class="line"/>
+  <path d="M728 160H680" class="feedback"/>
+  <rect x="728" y="116" width="208" height="412" rx="8" fill="#fcf4e5" stroke="#e3c6a9"/>
+  <text x="752" y="154" class="name">经验与治理</text>
+  <text x="752" y="182" class="small accent">学习闭环</text>
+  <path d="M752 208H912" stroke="#d6b498"/>
+  <text x="752" y="248">提炼成立条件</text>
+  <text x="752" y="276" class="small">留下失效的反例</text>
+  <text x="752" y="336">换项目做对照</text>
+  <text x="752" y="364" class="small">看结果、误报与代价</text>
+  <text x="752" y="424">按证据取舍</text>
+  <text x="752" y="452" class="small">采纳、收窄或撤回</text>
+  <text x="752" y="500" class="small accent">供下一次任务使用</text>
+  <path d="M28 564H76" class="line"/><text x="92" y="570" class="small">按需协作与证据传递</text>
+  <path d="M284 564H332" class="feedback"/><text x="348" y="570" class="small">反馈与修正</text>
+  <text x="936" y="570" class="small" text-anchor="end">简单任务可直接完成，经验写入需另有授权</text>
+</svg>

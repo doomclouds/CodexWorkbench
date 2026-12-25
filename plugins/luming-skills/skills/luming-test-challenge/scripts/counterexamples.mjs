@@ -102,6 +102,39 @@ export function planCases(spec) {
   return schedule(domain(spec));
 }
 
+// Keep looking after the first witness. Reserve one replay per distinct witness input.
+export async function findFailures(spec, probe, maxCalls) {
+  requireInput(Number.isSafeInteger(maxCalls) && maxCalls >= 2, '总预算至少为两次调用，需留一次复验');
+  const inputs = domain(spec);
+  inputs.limit = Math.min(inputs.limit, maxCalls - 1);
+  const trials = [], witnesses = [], seen = new Set();
+  async function observe(input, phase) {
+    const result = await probe({ ...input });
+    requireInput(Array.isArray(result) && Array.from(result).every(id =>
+      typeof id === 'string' && id.trim()), '探针应返回失败标识数组，无失败用空数组');
+    const failures = [...new Set(result)];
+    trials.push({ phase, input, failures });
+    return failures;
+  }
+  for (const input of schedule(inputs, inputs.keys.length >= 3).cases) {
+    if (trials.length + witnesses.length + 2 > maxCalls) break;
+    const failures = await observe(input, 'search');
+    const fresh = failures.filter(id => !seen.has(id));
+    if (!fresh.length) continue;
+    for (const id of fresh) seen.add(id);
+    witnesses.push({ input, targets: fresh });
+  }
+  const searched = trials.length;
+  const findings = [];
+  for (const { input, targets } of witnesses) {
+    const actual = await observe(input, 'replay');
+    for (const target of targets) {
+      findings.push({ input, target, status: actual.includes(target) ? 'found' : 'unstable' });
+    }
+  }
+  return { legal: inputs.cases.length, searched, complete: searched === inputs.cases.length, findings, trials };
+}
+
 // The caller supplies a local, isolated oracle. A thrown error is never a counterexample.
 export async function findCounterexample(spec, probe, shrinkLimit = 64) {
   requireInput(Number.isSafeInteger(shrinkLimit) && shrinkLimit >= 0, '缩减预算应为非负整数');

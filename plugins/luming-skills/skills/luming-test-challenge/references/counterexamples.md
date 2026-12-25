@@ -36,6 +36,25 @@
 
 若最后一个试探才命中，可能只够确认、没机会缩减。保留 `trials` 里的实际调用数和复现结果。要求全域结论时，预算不足就说明缺口。若有同样可靠且成本更低的项目检查，直接复用。
 
+## 同时寻找不同的失败
+
+已知一处失败，还要查其他承诺时，用同一模块里的 `findFailures(spec, probe, maxCalls)`。例如，先核实一次改名被拒绝时，名称和历史记录都不应变化。
+
+~~~js
+const report = await findFailures({ factors: { attempts: [1, 2], occupied: [false, true] } },
+  async input => {
+    const { before, after } = await rejectRenameInFreshStore(input);
+    const errors = [];
+    if (after.name !== before.name) errors.push('name-changed');
+    if (after.history.length !== before.history.length) errors.push('history-count');
+    return errors;
+  }, 8);
+~~~
+
+把示例中的函数换成独立夹具，在读数前确认确实发生了约定的拒绝，保留操作前快照。相同后果用同一个标识。异常向外抛，正常返回空数组。每个新标识保留首个见证，同一输入发现多项时共享一次复验。每次搜索前为可能的新见证预留一次复验，所以末尾可能剩一次额度。预算按探针调用计，内部实际操作另计。
+
+`findings` 逐项区分 `found` 与 `unstable`，`trials` 保留原始搜索和复验，复验中新出现的标识需另查。`complete` 只表示声明域已遍历，不能保证重放稳定或找到所有故障。不同标识可能来自同一原因。要缩减某个输入，另给预算，用单目标搜索只返回该标识。
+
 ## 让真实入口判断
 
 精确编号和高精度小数应从源头用字符串保留。超出 JavaScript 安全整数范围的数值不能作为输入因素。
