@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 提炼工程经验"
+  short_description: "把一次工程实践提炼成可复用的方法、适用边界和一对能判对错的评测题"
+  default_prompt: "请用 $luming-distill 提炼这次工程经验，给出可直接采用的文字、正反评测题和建议落点。先不要写入或转发。"
+policy:
+  allow_implicit_invocation: false

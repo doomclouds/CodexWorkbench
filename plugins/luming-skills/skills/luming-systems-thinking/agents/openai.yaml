@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 系统思维与设计"
-  short_description: "从具体问题建立系统模型，用反例检验不同解释，推导软件职责与设计方案"
+  short_description: "从具体问题建立系统模型，用反例检验不同解释，推导软件职责并检查跨领域迁移条件"
   default_prompt: "请用 $luming-systems-thinking 和我一起研究这个问题。从一个具体场景讲清为什么需要这个系统、它怎样运转。换个观察尺度检验当前理解，再结合我的目标给出设计建议和验证办法。"
 policy:
   allow_implicit_invocation: false

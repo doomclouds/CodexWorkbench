@@ -1,10 +1,30 @@
 # Luming Skills
 
-**v1.3.0 · 新增测试质量审查、事件顺序验证、测试故障对照和规则生效检查**
+**v1.3.0 · 按需协作、工程设计与验证、经验提炼**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 33 项技能](#技能与来源)
+[工程愿景与真实案例](VISION.md) · [怎样开始](#怎样开始) · [安装插件](#安装) · [全部 35 项技能](#技能清单)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
+
+## 怎样开始
+
+在输入框选择 [`$luming-route` 按需协作](skills/luming-route/SKILL.md)，接着用自己的话描述需要什么。这个入口只在手动调用时使用。知道具体技能时，可以直接点名。
+
+> $luming-route 导出会改变列表原来的顺序。请修复导出并验证。预览也有类似问题，先给建议，别改。
+
+Agent 会从导出入口复现，核对修复后的文件内容与列表顺序。对预览只说明原因和建议。任务若改成「只告诉我该用哪个技能」，会在推荐和一条可直接发送的提示词处停止。选择这个入口不会自动把消息发送给别的对话。
+
+### 一项需求怎样走到验证
+
+| 你现在要做的判断 | 从哪里开始 | 何时继续 |
+| --- | --- | --- |
+| 认知与思考 | 描述现象，辨别概念，分清事实与假设 | 找到能区分解释的观察，再决定要不要改 |
+| 工程设计与实现 | 比较直接实现和另一种实质不同的做法 | 明确调用、状态归属与授权后实施 |
+| 验证与审查 | 从用户入口核对结果，用反例挑战关键判断 | 证据相反就回到假设、判据或实现，重新核对 |
+| 经验沉淀 | 记录已验证的条件、风险与不适用的近邻 | 能预测其他场景时，提出复用建议 |
+| 技能治理 | 比较现行做法和候选做法 | 用任务结果、误触发和额外成本决定是否保留 |
+
+这些是查找方法的入口。简单工作可以直接完成，复杂工作也只加载下一个判断需要的内容。全局协作约定管决定和授权，项目规范管本项目的契约，共享参考保留可迁移的方法。详见[工程愿景](VISION.md)与[需求和技能对照](skills/luming-route/references/choose.md)。
 
 ## 1.0.0 标志着什么
 
@@ -65,6 +85,8 @@ codex plugin add luming-skills@codex-workbench
 
 还在研究软件应该解决什么问题时，可以手动调用「系统思维与设计」。例如「请用 `$luming-systems-thinking` 研究一下，两位成员的交付都通过了，团队的目标就一定达成了吗？用一次实际协作说明软件需要提供什么。」
 
+已有一次实践，想把它带到下个项目时，可以问「`$luming-distill` 这次优化哪些值得复用？给我可直接采用的文字、正反评测题和建议落点，先别写入。」只想研究因果关系和[跨领域迁移条件](skills/luming-systems-thinking/references/transfer.md)时，用 `$luming-systems-thinking`。需要判断设计取舍时，按[真实变化选择设计模式](skills/luming-think-like-an-architect/references/pattern-selection.md)。核对重要主张时，可以从[跨场景反例](skills/luming-test-challenge/references/falsification.md)选择最小对照。
+
 开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
 
 设计复用控件时，可以问「请用 `$luming-control-architecture` 设计排班时间轴。普通页面可以直接编辑，另一个页面需要审批。怎样只替换节假日的显示，并保证一次操作只提交一次？」参见[三个可运行的调用](skills/luming-control-architecture/examples/usage.mjs)和[试用题](evals/control-architecture.md)。
@@ -108,9 +130,11 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
+| [提炼工程经验](skills/luming-distill/SKILL.md) | 手动 | 把一次实践变成可复用的判断、适用边界和正反例。默认在当前答复中交付。 |
+| [按需协作](skills/luming-route/SKILL.md) | 手动 | 在当前对话分清授权、选择方法并验证结果。借鉴 pstack 的 [poteto-mode](https://github.com/backnotprop/pstack/blob/8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7/skills/poteto-mode/SKILL.md) 按任务选择工作流程的思路。 |
 | [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
 | [追溯设计决定](skills/luming-why/SKILL.md) | 手动 | 从提交和设计记录追溯当时的约束、后续变化和仍然适用的理由。参考 pstack 的 [Why](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/why/SKILL.md)。 |
-| [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景建立系统模型，用反例检验不同理解会怎样影响软件设计。 |
+| [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景检验系统模型，验证跨领域迁移条件。 |
 | [把问题说准](skills/luming-reframe/SKILL.md) | 可自动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。点名时完整教学，日常复杂讨论中简短讲解。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
 | [执行或交接任务](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词或当前聊天里已整理好的任务，也可按明确要求从侧对话向主对话同步结论、交接执行。 |

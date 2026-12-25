@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 按需协作"
+  short_description: "直接描述需求，由当前 Agent 选择合适的技能，在授权范围内完成任务并核对结果"
+  default_prompt: "请用 $luming-route 处理我接下来描述的需求。沿用已确认的范围，选择必要的技能，交付结果和验证依据。"
+policy:
+  allow_implicit_invocation: false
