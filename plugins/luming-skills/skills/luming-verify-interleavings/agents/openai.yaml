@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 事件顺序验证"
+  short_description: "列举事件顺序，对比两次真实运行的观察记录，找出最早分歧和漏测的路径"
+  default_prompt: "请用 $luming-verify-interleavings 检查这段异步流程，找出会改变结果的事件顺序，说明怎样重放、在哪一步观察，以及现有证据还缺什么。"
+policy:
+  allow_implicit_invocation: false

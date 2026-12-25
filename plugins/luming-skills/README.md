@@ -1,8 +1,8 @@
 # Luming Skills
 
-**v1.2.1 · 完善架构设计、多方案比较、命名和系统思维示例**
+**v1.3.0 · 新增测试质量审查、事件顺序验证、测试故障对照和规则生效检查**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 28 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 32 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -85,6 +85,20 @@ codex plugin add luming-skills@codex-workbench
 
 手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再用第一性原理倒推最少工作，比较加速旧路径和省掉整个步骤的做法。按你的目标复测用户实际少等了多久。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
 
+### 三种工程验证工具
+
+以下入口按需手动使用。随包脚本需要 Node.js 24，不依赖第三方包。它们在本地读取 JSON，不执行材料里的命令。项目负责按授权运行测试或构建，提供真实的输入、日志和身份。没有现成材料时，先找项目已有入口；只要求分析的任务不改代码、不造实跑结果。
+
+| 想确认的事 | 示例请求 | 如何使用结果 |
+| --- | --- | --- |
+| 迟到的回执会不会改变结果 | 「用 `$luming-verify-interleavings` 列出断点、数据与应答的可能顺序，对照两次重放，找出第一处差异。」 | [事件顺序验证](skills/luming-verify-interleavings/SKILL.md)生成计划并比较项目记录。实际重放由项目夹具完成。 |
+| 删一组测试会失去哪项保护 | 「用 `$luming-test-challenge` 对照两套测试，确认候选能抓到哪个旧错，合法重构会不会被拦住。」 | [测试故障对照](skills/luming-test-challenge/SKILL.md)比较已运行的正常、故障和合法样例。只讨论测试设计时用[测试质量审查](skills/luming-test-review/SKILL.md)。 |
+| 目标规则是否真的阻断构建 | 「用 `$luming-rule-check` 核对业务文件和获准目录的构建结果，区分警告、错误和未命中。」 | [规则生效检查](skills/luming-rule-check/SKILL.md)分析 MSBuild 记录。配置生效和审批权限分别判断。 |
+
+从仓库根目录运行 `node --test "plugins/luming-skills/evals/*.test.mjs"`，可检查三个工具的输入、结果及失败分支。技能能否在当前宿主被选中还需另外核对。
+
+### 技能清单
+
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
 | [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
@@ -110,6 +124,10 @@ codex plugin add luming-skills@codex-workbench
 | [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 可自动 | 本地编写。按版本补齐漏审，分别给出架构审查和代码删减两轮结论。 |
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [许愿编程](skills/luming-vibe-coding-performance/SKILL.md) | 手动 | Vibe Coding 性能优化。用 `$luming-vibe-coding-performance` 从真实操作排查慢在哪里，按授权逐项提速，分别复测本机操作、服务响应和协作者看到结果的时间。 |
+| [事件顺序验证](skills/luming-verify-interleavings/SKILL.md) | 手动 | 本地编写。复用工程夹具，对照实际事件与回执。参考 pstack [Statechart](https://github.com/cursor/plugins/tree/main/pstack/skills/statechart) 对反例与检查范围的处理。 |
+| [测试故障对照](skills/luming-test-challenge/SKILL.md) | 手动 | 本地编写。核对测试留删引起的检出差异及合法对照。 |
+| [规则生效检查](skills/luming-rule-check/SKILL.md) | 手动 | 本地编写。对照实际编译项、MSBuild 诊断和阻断结果。 |
+| [测试质量审查](skills/luming-test-review/SKILL.md) | 手动 | 工程质量。设计测试、核对漏检与误报，判断用例是否值得长期维护。参考 [Matt Pocock 的 TDD](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd)、[pstack 的行为测试原则](https://github.com/backnotprop/pstack/tree/main/skills/principle-test-behavior-not-implementation)、[ECC 的测试协作](https://github.com/affaan-m/ECC/tree/main/skills/test-collaboration)、[OpenClaw 清理实例](https://github.com/openclaw/openclaw/pull/191917)、[Testing Library](https://testing-library.com/docs/guiding-principles/) 与 [Playwright](https://playwright.dev/docs/test-retries)。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
 | [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。用第一性原理检查能否消除出错路径，区分本次验收和长期规则，定向验证拦截效果。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
 | [防止同类错误再犯](skills/luming-prevent-repeat-errors/SKILL.md) | 手动 | 改编自 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)。找到同类错误反复发生的原因，核对改法能拦住旧错，也允许正常用法。 |

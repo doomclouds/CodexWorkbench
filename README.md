@@ -6,7 +6,7 @@
 
 [鹿鸣团队 · Luming Teams](plugins/luming-teams/README.md) 可以把只读任务委派给指定职位。先从对话标签栏的「＋」配置本机 ACP 提供方与成员，再在输入框里用 `@team` 选择职位。成员按项目延续会话，内联卡片显示进度和主代理的验收结果。
 
-[Luming Skills](plugins/luming-skills/README.md) 把一套 AI 工程方法论落实为 28 项技能。先读[工程愿景](plugins/luming-skills/VISION.md)，了解我们希望 AI 如何独立判断、挑战现有设计并验证成果。遇到有取舍的需求，可以比较几种做法，再用 ImageGen 对照现有界面画出原型。用[界面与交互审查](plugins/luming-skills/skills/luming-ui-review/SKILL.md)分别检查产品设计、交互设计、视觉设计和真实使用体验。准备跨模块开发时，可以先设计接口、状态归属和验收方法，核对代码名称能否准确表达行为。提交前可手动审查同一份改动的架构和代码。交付时可用实测截图、录屏或输出生成离线验收报告。其他工程技能可用来审查变更影响、优化运行性能、核验性能数据、核实现有 Lint 规则、为新约定设计护栏，以及排查反复出现的错误。
+[Luming Skills](plugins/luming-skills/README.md) 把一套 AI 工程方法论落实为 32 项技能。先读[工程愿景](plugins/luming-skills/VISION.md)，了解我们希望 AI 如何独立判断、挑战现有设计并验证成果。遇到有取舍的需求，可以比较几种做法，再用 ImageGen 对照现有界面画出原型。用[界面与交互审查](plugins/luming-skills/skills/luming-ui-review/SKILL.md)分别检查产品设计、交互设计、视觉设计和真实使用体验。准备跨模块开发时，可以先设计接口、状态归属和验收方法，核对代码名称能否准确表达行为。提交前可手动审查同一份改动的架构和代码。交付时可用实测截图、录屏或输出生成离线验收报告。还可以按需[验证事件顺序、对照测试故障和核验构建规则](plugins/luming-skills/README.md#三种工程验证工具)。其他工程技能可用来审查变更影响、优化运行性能、核验性能数据、核实现有 Lint 规则、为新约定设计护栏，以及排查反复出现的错误。
 
 ## 安装插件
 

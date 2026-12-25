@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 测试质量审查"
+  short_description: "判断哪些错误会漏检、在哪一层测，以及已有测试应该保留、改写还是删除"
+  default_prompt: "请用 $luming-test-review 审查这次改动的测试，指出哪些可以复用、哪里还会漏检，并说明依据。"
+policy:
+  allow_implicit_invocation: false
