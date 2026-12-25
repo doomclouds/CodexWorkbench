@@ -45,35 +45,54 @@ function domain(spec) {
   return { factors, keys, allowed, cases, limit };
 }
 
-// Cover the most still-unseen feasible pairs first. Ties use declaration order.
-// Once pairs are exhausted, continue with remaining full combinations up to limit.
-function schedule({ keys, cases, limit }) {
+// Each group represents one feasible interaction. Remove it after its first hit.
+function schedule({ keys, cases, limit }, preferTriples = false) {
   const groups = new Map();
+  const triples = new Map();
+  function add(map, parts, index) {
+    const id = JSON.stringify(parts);
+    if (!map.has(id)) map.set(id, []);
+    map.get(id).push(index);
+  }
   for (const [i,input] of cases.entries()) {
     for (let a = 0; a < keys.length; a++) {
       for (let b = a + (keys.length > 1 ? 1 : 0); b < keys.length; b++) {
-        const id = JSON.stringify([a,input[keys[a]],b,input[keys[b]]]);
-        if (!groups.has(id)) groups.set(id, []);
-        groups.get(id).push(i);
+        const pair = [a,input[keys[a]],b,input[keys[b]]];
+        add(groups, pair, i);
+        if (preferTriples) {
+          for (let c = b+1; c < keys.length; c++) add(triples, [...pair,c,input[keys[c]]], i);
+        }
       }
     }
   }
-  const memberships = cases.map(() => []);
-  for (const group of groups.values()) for (const i of group) memberships[i].push(group);
-  const scores = memberships.map(ms => ms.length);
+  function index(map) {
+    const memberships = cases.map(() => []);
+    for (const group of map.values()) for (const i of group) memberships[i].push(group);
+    const scores = memberships.map(ms => ms.length);
+    function cover(next) {
+      for (const group of memberships[next]) {
+        if (!group.length) continue;
+        for (const i of group) scores[i]--;
+        group.length = 0;
+      }
+      scores[next] = -1;
+    }
+    return { scores, cover };
+  }
+  const pairs = index(groups);
+  const tie = preferTriples ? index(triples) : null;
   const selected = [];
   let covered = 0;
   while (selected.length < Math.min(limit,cases.length)) {
     let next = 0;
-    for (let i = 1; i < scores.length; i++) if (scores[i] > scores[next]) next = i;
-    selected.push(cases[next]);
-    for (const group of memberships[next]) {
-      if (!group.length) continue;
-      covered++;
-      for (const i of group) scores[i]--;
-      group.length = 0;
+    for (let i = 1; i < cases.length; i++) {
+      if (pairs.scores[i] > pairs.scores[next] ||
+          (tie && pairs.scores[i] === pairs.scores[next] && tie.scores[i] > tie.scores[next])) next = i;
     }
-    scores[next] = -1;
+    selected.push(cases[next]);
+    covered += pairs.scores[next];
+    pairs.cover(next);
+    tie?.cover(next);
   }
   return { legal: cases.length, complete: selected.length === cases.length,
     coverage: { strength: Math.min(2, keys.length), covered, total: groups.size }, cases: selected };
@@ -86,8 +105,20 @@ export function planCases(spec) {
 // The caller supplies a local, isolated oracle. A thrown error is never a counterexample.
 export async function findCounterexample(spec, probe, shrinkLimit = 64) {
   requireInput(Number.isSafeInteger(shrinkLimit) && shrinkLimit >= 0, '缩减预算应为非负整数');
+  return search(spec, probe, shrinkLimit, Infinity);
+}
+
+export async function findWithinBudget(spec, probe, maxCalls) {
+  requireInput(Number.isSafeInteger(maxCalls) && maxCalls >= 2, '总预算至少为两次调用，需留一次复验');
+  return search(spec, probe, Infinity, maxCalls);
+}
+
+async function search(spec, probe, shrinkLimit, maxCalls) {
   const inputs = domain(spec);
-  const { cases } = schedule(inputs);
+  inputs.limit = Math.min(inputs.limit, maxCalls - 1);
+  // The first legal input wins every initial tie. No interaction index is needed for one trial.
+  const cases = inputs.limit === 1 ? inputs.cases.slice(0, 1) :
+    schedule(inputs, Number.isFinite(maxCalls) && inputs.keys.length >= 3).cases;
   const trials = [];
   async function test(input, phase) {
     const failure = await probe({ ...input });
@@ -107,7 +138,7 @@ export async function findCounterexample(spec, probe, shrinkLimit = 64) {
           if (value === current[key]) break;
           const candidate = { ...current, [key]: value };
           if (!inputs.allowed(candidate)) continue;
-          if (reductions >= shrinkLimit) { minimal = false; break shrink; }
+          if (reductions >= shrinkLimit || trials.length >= maxCalls-1) { minimal = false; break shrink; }
           reductions++;
           if (await test(candidate,'shrink') === target) {
             current = candidate;

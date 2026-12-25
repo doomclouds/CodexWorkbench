@@ -46,8 +46,25 @@ test('文档给出的计划和运行记录能从其他目录使用', t => {
   assert.equal(cli(2, 'plan', spec).complete, false);
 });
 
+test('按正文示例接入本地夹具，分页错误可缩减并重放', () => {
+  const here = folder('test-challenge');
+  const sample = readFileSync(join(here, 'SKILL.md'), 'utf8').match(/~~~js\s+([\s\S]*?)~~~/)[1];
+  const source = sample + `
+    function expectedIds({ page }) { return [page]; }
+    function readPage({ page, reversed }) { return [reversed ? 1 : page]; }
+  `;
+  const output = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
+    cwd: join(here, '..', '..'), encoding: 'utf8', timeout: 10000,
+  });
+  assert.equal(output.status, 0, output.stderr);
+  const result = JSON.parse(output.stdout);
+  assert.equal(result.status,'found');
+  assert.deepEqual(result.input,{size:1,page:2,reversed:true});
+  assert.equal(result.trials.at(-1).phase,'replay');
+});
+
 test('按文档对照测试，区分新增保护、合法误拦与未命中', t => {
-  const [input] = examples('test-challenge');
+  const [input] = examples('test-challenge', 'references/comparison.md');
   const check = code => invoke(t, 'test-challenge', 'compare.mjs', code, input);
   assert.deepEqual(check(0).rows.map(row => row.verdict), ['accepted','accepted','added']);
   const legal = input.cases[1].candidate;

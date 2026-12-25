@@ -5,9 +5,77 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planCases, findCounterexample } from '../skills/luming-test-challenge/scripts/counterexamples.mjs';
+import { isDeepStrictEqual } from 'node:util';
+import { planCases, findCounterexample, findWithinBudget } from '../skills/luming-test-challenge/scripts/counterexamples.mjs';
 
 const spec = { factors: { a: [0,1], b: [0,1], c: [0,1] } };
+
+test('总预算包括缩减和同输入复验，最后一个试探命中也不超支', async () => {
+  for (const budget of [2, 3, 4, 5, 9, 12]) {
+    const clean = await findWithinBudget(spec, () => null, budget);
+    const target = clean.trials.at(-1).input;
+    const seen = [];
+    const result = await findWithinBudget(spec, x => {
+      seen.push(x);
+      return isDeepStrictEqual(x, target) ? 'target' : null;
+    }, budget);
+    assert.equal(result.status,'found');
+    assert.ok(seen.length <= budget);
+    assert.deepEqual(seen, result.trials.map(t => t.input));
+    assert.deepEqual(seen.at(-1),result.input);
+    assert.equal(result.trials.at(-1).phase,'replay');
+    assert.deepEqual(result.input,target);
+    assert.ok(seen.slice(0,-1).some(x => isDeepStrictEqual(x,result.input)));
+  }
+});
+
+test('只够试探一次时仍跳过非法首项，对同一合法输入复验', async () => {
+  const factors=Object.fromEntries(Array.from({length:12},(_,i)=>[i,[false,true]]));
+  const s={factors,exclude:[{0:false}]};
+  const result=await findWithinBudget(s, () => 'wrong', 2);
+  assert.equal(result.status,'found');
+  assert.deepEqual(Object.values(result.input),[true,...Array(11).fill(false)]);
+  assert.deepEqual(result.trials.map(t=>t.phase),['search','replay']);
+  assert.equal((await findCounterexample({...s,limit:1}, () => null)).status,'incomplete');
+});
+
+test('预算内按同一目标缩减，其他偏差不接替原失败', async () => {
+  const result=await findWithinBudget(spec, x => x.b ? 'b' : (x.c ? 'c' : null), 12);
+  assert.equal(result.status,'found');
+  assert.equal(result.target,'b');
+  assert.deepEqual(result.input,{a:0,b:1,c:0});
+  assert.equal(result.locallyMinimal,true);
+  assert.ok(result.trials.some(t=>t.phase==='shrink' && t.failure==='c'));
+});
+
+test('输入计划与执行总数分别生效，局部通过或复跑变化不可报成功', async () => {
+  for (const bad of [0, 1, 2.5, Infinity, undefined]) {
+    await assert.rejects(findWithinBudget(spec, () => null, bad), /总预算/);
+  }
+  const partial = await findWithinBudget(spec, () => null, 8);
+  assert.equal(partial.status,'incomplete');
+  assert.equal(partial.trials.length,7);
+  assert.equal((await findWithinBudget(spec, () => null, 9)).status,'no-failure');
+  assert.equal((await findWithinBudget({...spec,limit:2}, () => null, 9)).trials.length,2);
+  let first=true;
+  const unstable=await findWithinBudget(spec, () => first ? (first=false,'a') : 'b', 2);
+  assert.equal(unstable.status,'unstable');
+  await assert.rejects(findWithinBudget(spec, () => {throw Error('fixture')}, 9),/fixture/);
+});
+
+test('受限搜索避开排除项，优先保留可行配对，再补三项交互', async () => {
+  const factors={a:[0,1,2], b:[0,1], c:[0,1], d:[0,1,2], e:[0,1]};
+  const s={factors,exclude:[{a:2,b:0}]};
+  const coverage=(xs,n)=>new Set(xs.flatMap(x=>Object.keys(x).reduce((ps,k)=>
+    [...ps,...ps.map(p=>[...p,[k,x[k]]])],[[]]).filter(p=>p.length===n).map(p=>JSON.stringify(p))));
+  const all=planCases(s).cases;
+  const result=await findWithinBudget(s, () => null, 18);
+  const xs=result.trials.map(t=>t.input);
+  assert.equal(xs.length,17);
+  assert.ok(xs.every(x=>x.a!==2 || x.b!==0));
+  assert.deepEqual(coverage(xs,2),coverage(all,2));
+  assert.ok(coverage(xs,3).size > coverage(all.slice(0,17),3).size);
+});
 
 test('用独立枚举核对两两覆盖，覆盖全部配对仍可能漏掉三因素故障', async () => {
   const short = { ...spec, limit: 4 };

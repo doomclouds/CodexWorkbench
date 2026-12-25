@@ -99,7 +99,7 @@ codex plugin add luming-skills@codex-workbench
 | 删一组测试会失去哪项保护 | 「用 `$luming-test-challenge` 对照两套测试，确认候选能抓到哪个旧错，合法重构会不会被拦住。」 | [测试故障对照](skills/luming-test-challenge/SKILL.md)比较已运行的正常、故障和合法样例。只讨论测试设计时用[测试质量审查](skills/luming-test-review/SKILL.md)。 |
 | 目标规则是否真的阻断构建 | 「用 `$luming-rule-check` 核对业务文件和获准目录的构建结果，区分警告、错误和未命中。」 | [规则生效检查](skills/luming-rule-check/SKILL.md)分析 MSBuild 记录。配置生效和审批权限分别判断。 |
 | 有没有绕过公开入口的路径 | 「用 `$luming-guardrails` 检查依赖图，找出间接越界及扫描缺口。」 | [依赖边界检查](skills/luming-guardrails/references/boundary.md)返回路径证据，日常构建能否拦住仍需实测。 |
-| 怎样找到测试没覆盖的条件组合 | 「用 `$luming-test-challenge` 找出能复现问题的较小输入。」 | [组合与缩减](skills/luming-test-challenge/references/counterexamples.md)生成计划，项目探针确认故障并重放。 |
+| 怎样找到测试没覆盖的条件组合 | 「通常测试没问题，偶尔结果顺序会错。请用本地夹具找一组能稳定重现的输入。」 | [组合与缩减](skills/luming-test-challenge/references/counterexamples.md)生成计划，项目探针确认故障并重放。 |
 | 需求连续变化后哪种设计更易维护 | 「用 `$luming-think-like-an-architect` 逐轮核对两种设计。」 | [架构演化对照](skills/luming-think-like-an-architect/references/evolution.md)先查旧行为回归与漏测，再分开统计调用方和实现改动。 |
 
 从仓库根目录运行 `node --test "plugins/luming-skills/evals/*.test.mjs"`，可检查六个工具的输入、结果及失败分支。技能能否在当前宿主被选中还需另外核对。
@@ -133,7 +133,7 @@ codex plugin add luming-skills@codex-workbench
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [许愿编程](skills/luming-vibe-coding-performance/SKILL.md) | 手动 | Vibe Coding 性能优化。用 `$luming-vibe-coding-performance` 从真实操作排查慢在哪里，按授权逐项提速，分别复测本机操作、服务响应和协作者看到结果的时间。 |
 | [事件顺序验证](skills/luming-verify-interleavings/SKILL.md) | 手动 | 本地编写。复用工程夹具，对照实际事件与回执。参考 pstack [Statechart](https://github.com/cursor/plugins/tree/main/pstack/skills/statechart) 对反例与检查范围的处理。 |
-| [测试故障对照](skills/luming-test-challenge/SKILL.md) | 手动 | 本地编写。核对测试留删引起的检出差异及合法对照。 |
+| [查找反例与测试故障对照](skills/luming-test-challenge/SKILL.md) | 可自动 | 多个条件共同影响结果时，寻找并重放反例。也可核对测试留删引起的检出差异及合法对照。 |
 | [规则生效检查](skills/luming-rule-check/SKILL.md) | 手动 | 本地编写。对照实际编译项、MSBuild 诊断和阻断结果。 |
 | [测试质量审查](skills/luming-test-review/SKILL.md) | 手动 | 工程质量。设计测试、核对漏检与误报，判断用例是否值得长期维护。参考 [Matt Pocock 的 TDD](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd)、[pstack 的行为测试原则](https://github.com/backnotprop/pstack/tree/main/skills/principle-test-behavior-not-implementation)、[ECC 的测试协作](https://github.com/affaan-m/ECC/tree/main/skills/test-collaboration)、[OpenClaw 清理实例](https://github.com/openclaw/openclaw/pull/191917)、[Testing Library](https://testing-library.com/docs/guiding-principles/) 与 [Playwright](https://playwright.dev/docs/test-retries)。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
