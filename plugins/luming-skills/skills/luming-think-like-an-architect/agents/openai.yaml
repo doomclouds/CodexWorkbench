@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 像架构大师一样思考"
-  short_description: "开发前用第一性原理设计深模块，按授权分步实现，遇到反例重新检验设计"
+  short_description: "从调用体验推导模块与控件的接口、扩展和内部分工，按授权实施并验证"
   default_prompt: "请用 $luming-think-like-an-architect 从第一性原理推演这项需求。先给出职责分工和调用示例，用反例检验设计。若我已授权开发，请按方案分步实现并验证。"
 policy:
   allow_implicit_invocation: false

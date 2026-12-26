@@ -1,8 +1,8 @@
 # Luming Skills
 
-**v1.2.1 · 完善架构设计、多方案比较、命名和系统思维示例**
+**v1.3.0 · 将鹿鸣工程方法引入项目，新增手动技能路由，完善系统思维、控件设计和性能分析**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 28 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 30 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -37,13 +37,17 @@ codex plugin add luming-skills@codex-workbench
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
 
+第一次接手项目时，可以发「请用 `$luming-setup` 把鹿鸣的工程方法用在这个项目里」。它会用一次真实改动讲清楚，什么结果必须保住、哪一步有机会省掉、怎样用反例发现问题。长期有效的判断留在项目 `AGENTS.md`，需要反复实践的项目特有方法才写进开发指南技能。只想先看建议，就在请求里写「只给方案」。
+
+拿不准该用哪项技能时，手动选中「技能路由」，在同一条消息里附上任务。例如「`$luming-skill-router` 新版报表号称快了一倍，但有人觉得更卡。先帮我判断该查什么，暂时不要改代码。」只想得到推荐时，可以加一句「只告诉我该用哪个技能」。路由只对这次任务生效。原有技能的手动和自动设置保持不变。
+
 手动调用 `$luming-sync-global-agents`，把[随包提供的约定](skills/luming-sync-global-agents/assets/AGENTS.md)更新到本机 Codex 全局 `AGENTS.md`。更新前备份原件，保留本机独有条款。只想看差异时，发送「`$luming-sync-global-agents` 只核对」。更新插件不会自动改写本机约定。
 
 选中「把问题说准」（`$luming-skills:luming-reframe` 或 `$luming-reframe`），发一张截图说「这里稀稀拉拉太难看了」就能开始完整教学。它会教你辨别可能的原因，结合你的材料讲解 **8～12 个专业术语**，逐项给出核实过的实例、出处和追问，再比较 **2～3 个相邻领域**的做法，指出遗漏的条件并重写需求。材料或可靠出处不足时会说明缺口。
 
 即使上一轮正在改界面，只点名并评价截图也不会授权修改。中途说「改吧」，助手会继续修改和验证，最终答复仍会先给出完整教学，再说明改动和验证结果。说「只讲两个概念」就只讲这两个。想跳过教学，可以说「不用讲了，直接改」。
 
-未点名时，普通操作和状态查询保持简洁。讨论架构、技术选型、复杂需求或故障原因时，助手可以主动讲解 **3～5 个关键概念**，告诉你怎样辨别相似现象、下一步怎么问。要求简答时按你的要求回答。
+未点名时，普通操作和状态查询保持简洁。复杂讨论通常简讲 **3～5 个关键概念**。如果你只想找一个词，例如「大部分时候很快，偶尔等很久，这叫什么」，答清「长尾延迟」和它能描述的现象就够了。
 
 在同一聊天刚确认一个方案后，发送 `$luming-run-brief` 即可按最新决定执行。可以先用 `$luming-sharpen` 整理任务，也可以直接讨论确认方案。目标或方案仍有歧义时，会请你按主题指认或选择。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。已经交接的任务不会因再次输入技能名而自动开工或重新派发。
 
@@ -63,9 +67,9 @@ codex plugin add luming-skills@codex-workbench
 - 「`$luming-ui-review` 我想删掉这个标签，能更干净吗？」会先核对目标，再找最依赖标签的状态，比较删减前后还能否分清对象和下一步操作。
 - 「`$luming-ui-review` 只看交互设计，检查保存失败后怎样继续」只做第二轮。
 
-还在研究软件应该解决什么问题时，可以手动调用「系统思维与设计」。例如「请用 `$luming-systems-thinking` 研究一下，两位成员的交付都通过了，团队的目标就一定达成了吗？用一次实际协作说明软件需要提供什么。」
+想研究一件事怎样运转时，可以手动调用「系统思维与设计」，只讨论原理也可以。例如「请用 `$luming-systems-thinking` 帮我想透，团队任务需要显示进度百分比吗？我想知道自己什么时候该介入。」它会从一次实际协作出发，核对谁能观察和决定、软件值得承担哪些职责，以及[怎样判断实际效果](skills/luming-systems-thinking/references/outcome-validation.md)。
 
-开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。先对比沿用现有边界与从零设计的方案，再用调用示例和反例检验职责与接口。
+开发前手动调用一次 `$luming-think-like-an-architect`，用第一性原理区分必须保住的行为和可以拿掉的实现。设计[复杂控件](skills/luming-think-like-an-architect/references/complex-controls.md)时，先看调用体验，再推导内部分工。例如只换一列的画法，页面还需要自己处理布局、点击和刷新吗？沿[使用者的写法](skills/luming-think-like-an-architect/references/control-boundaries.md)核对声明式入口、组合扩展、共享运行时和失败恢复。
 
 设计、编写和审查代码时，「见名知意」可以自动介入。也可以单独问「用 `$luming-naming` 看一下，只读这段调用，能分清消息已发送和设备已确认吗？」架构设计与架构审查共用这套判断。
 
@@ -83,10 +87,14 @@ codex plugin add luming-skills@codex-workbench
 
 「设计工程护栏」先区分本次回归和长期检查。比如「补一条回归用例，这次跑一次全量测试」会保留用例，后续构建频率不变。需要长期拦截时，先看能否消除违规路径或合并已有检查，再用真实正反例验证。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
-手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先验证计时终点，再用第一性原理倒推最少工作，比较加速旧路径和省掉整个步骤的做法。按你的目标复测用户实际少等了多久。未指定目标时，用端到端提速 1,000 倍挑战现有方案。
+手动调用 `$luming-vibe-coding-performance` 使用「许愿编程」。先核对用户何时看到正确结果，再查哪些读取、计算和重绘可以省掉。未指定目标时，可用端到端提速 1,000 倍挑战现有方案。已有测速记录时，用 `$luming-benchmark-review` 找出最慢的几次操作，核对长尾延迟、测量波动和性能预算。
+
+只显示几十行却读取全表，查[按需读取和局部更新](skills/luming-vibe-coding-performance/references/incremental-work.md)，区分容器数量、数据访问与索引维护。可见对象很少却偶尔卡顿，查[运行时复用与慢帧定位](skills/luming-vibe-coding-performance/references/runtime-work.md)，对照创建、挂载、事件和绘制成本。
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
+| [用鹿鸣的工程方法初始化项目](skills/luming-setup/SKILL.md) | 手动 | 参考 [Matt Pocock 的项目设置](https://github.com/mattpocock/skills/blob/main/skills/engineering/setup-matt-pocock-skills/SKILL.md)，把工程判断落到本项目的长期约定和必要的开发指南中。 |
+| [技能路由](skills/luming-skill-router/SKILL.md) | 手动 | 借鉴 [pstack 的任务选择](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)、[ECC 的职责分工](https://github.com/affaan-m/ECC/blob/main/AGENTS.md)和 [grill-me 的决策追问](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)，按用户附上的任务选择方法。 |
 | [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
 | [追溯设计决定](skills/luming-why/SKILL.md) | 手动 | 从提交和设计记录追溯当时的约束、后续变化和仍然适用的理由。参考 pstack 的 [Why](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/why/SKILL.md)。 |
 | [系统思维与设计](skills/luming-systems-thinking/SKILL.md) | 手动 | 本地编写。从具体场景建立系统模型，用反例检验不同理解会怎样影响软件设计。 |

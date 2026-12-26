@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 技能路由"
+  short_description: "手动点名并附上任务，按需推荐技能或用合适的方法完成这次请求"
+  default_prompt: "请用 $luming-skill-router 处理我接下来描述的任务，遵守我指定的范围。"
+policy:
+  allow_implicit_invocation: false

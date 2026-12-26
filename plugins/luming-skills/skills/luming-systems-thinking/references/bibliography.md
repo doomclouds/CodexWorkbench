@@ -2,6 +2,22 @@
 
 这项技能吸收了一般系统论、控制论、系统动力学、软系统方法论、系统工程和软件设计等领域的成果。它将这些研究传统中的概念与方法用于软件设计。下面给出可回查的阅读线索，以及每个理论能帮助设计者回答的问题。对具体软件的推导需要另行检验。
 
+## 从现实要求到软件规格
+
+Pamela Zave 与 Michael Jackson 在 [Four Dark Corners of Requirements Engineering](https://www.fceia.unr.edu.ar/asist/zave00.pdf#page=24) 中区分环境中希望成立的要求、实际成立的领域知识和软件能实现的规格。可从第 5 节读起，沿银行取款例子追问，机器能依据哪些双方可观察的现象履行要求。取款请求、账户状态与实际支付各由谁控制，决定了哪些内容可以写进软件规格。
+
+从系统层面分配职责时，可对照 NASA 的[运行构想与相关方期望](https://www.nasa.gov/reference/4-1-stakeholder-expectations-definition/)、[人与系统的功能分配](https://www.nasa.gov/reference/4-2-technical-requirements-definition/)及[逻辑分解](https://www.nasa.gov/reference/4-3-logical-decomposition/)。在当前项目上，试着把最有争议的一项职责改由人、设备或软件承担，逐项核对所需信息、行动权限、时间和代价。这是应用练习。
+
+## 为什么用成对案例
+
+Schwartz 与 Martin 的[对照案例研究](https://aaalab.stanford.edu/assets/papers/2004/Inventing_to_prepare_for_future_learning.pdf#page=8)通过比较不同数据分布帮助学生发现影响判断的特征。Loewenstein、Thompson 与 Gentner 的[类比编码研究](https://pubmed.ncbi.nlm.nih.gov/10682201/)讨论比较具有相同关系的谈判案例与知识迁移。美国国家研究委员会的[学习与迁移](https://www.nationalacademies.org/read/9853/chapter/6)说明了学习情境与迁移的关系。
+
+把它用在本技能里，可以先保留目标、只改一个前提，再换到陌生行业，看同一条关系还能否指导决策。上述教育研究没有直接验证 Agent 的技能表现。是否有效要用未见案例另测。
+
+## 不变量与活性
+
+Lamport 的 PlusCal 教程分别用[可达状态上的不变量](https://lamport.azurewebsites.net/tla/tutorial/session6.html)和[终止、活性与无饥饿](https://lamport.azurewebsites.net/tla/tutorial/session9.html)讲解两类判断。研究一次取消操作时，可以同时问「结束记录还在时，旧消息能否把运行改回执行中」和「满足调度与环境前提时，请求能否最终得到确定结果」。具体建模见[动态行为与反馈](dynamics-and-feedback.md)。
+
 ## 从哪里开始读
 
 | 你正在研究的问题 | 推荐起点 |
@@ -67,7 +83,7 @@ Simon 的研究帮助设计者理解人工制品如何连接内部机制与外�
 
 这些术语在控制理论中有严格的数学含义。对团队、编辑器等软件的定性分析只能作为类比，数学性质需要明确的动态模型及相应证明。
 
-阅读出处见[Princeton University Press 第二版说明](https://press.princeton.edu/books/ebook/9780691213477/feedback-systems-pdf-0)、[2008 年版全文及章目，Iowa State University 托管](https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/FeedbackSystems.AstromMurray.pdf)。
+阅读出处见[Princeton University Press 第二版说明](https://press.princeton.edu/books/hardcover/9780691193984/feedback-systems)、[2008 年版全文及章目，Iowa State University 托管](https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/FeedbackSystems.AstromMurray.pdf)。
 
 ### NIST · 测量过程与不确定度
 
@@ -105,13 +121,13 @@ NIST 的《Measurement Uncertainty》及《NIST/SEMATECH Engineering Statistics 
 
 ### Peter Checkland · 软系统方法论
 
-《Systems Thinking, Systems Practice》（1981）及《Soft Systems Methodology: A Thirty Year Retrospective》（2000）。
+《Systems Thinking, Systems Practice》（1981）及《Soft Systems Methodology: A Thirty Year Retrospective》（2000）。下方的同题会议材料发表于 1999 年，仅作阅读线索。
 
 软系统方法论（Soft Systems Methodology, SSM）关注复杂的人类活动情境。通过丰富图（rich picture）表达参与者、利益、事实和冲突，再用根定义（root definition）及活动模型描述某一视角下的有目的活动，并将模型带回现实讨论。
 
 如果不同团队成员对所谓的「任务完成」有不同理解，先识别各方想达成的结果和判断标准再选择软件设计。SSM 中的活动模型可以用来学习和讨论，活动本身是否必要、设计是否可实施还需现实检验。
 
-阅读出处见[Checkland 30 年回顾，原始论文书目](https://onlinelibrary.wiley.com/doi/10.1002/1099-1743%28200011%2917%3A1%2B%3C%3A%3AAID-SRES374%3E3.0.CO%3B2-O)、[Open University — Rich pictures](https://www.open.edu/openlearn/science-maths-technology/engineering-technology/rich-pictures)、[Open University — Models as part of systems work，第 2.4 节](https://www.open.edu/openlearn/mod/oucontent/view.php?id=3474&section=2.4)。
+阅读出处见[Checkland 1999 年同题会议摘要](https://proceedings.systemdynamics.org/1999/PAPERS/KEYNOTE3.PDF#page=1)、[Open University — Rich pictures](https://www.open.edu/openlearn/science-maths-technology/engineering-technology/rich-pictures)、[Open University — Models as part of systems work，第 2.4 节](https://www.open.edu/openlearn/mod/oucontent/view.php?id=3474&section=2.4)。
 
 ### Peter Senge · 学习型组织
 
@@ -153,6 +169,8 @@ NASA 的工程过程服务于航天项目，实施强度应根据风险和规模
 
 阅读出处见[NASA — System Design Processes](https://www.nasa.gov/reference/4-0-system-design-processes/)、[NASA — Fundamentals of Systems Engineering](https://www.nasa.gov/reference/2-0-fundamentals-of-systems-engineering/)。
 
+比较方案时可以核对 NASA 的[权衡研究](https://www.nasa.gov/reference/4-4-design-solution-definition/)，验收时区分[符合性验证](https://www.nasa.gov/reference/5-3-product-verification/)与[有效性确认](https://www.nasa.gov/reference/5-4-product-validation/)。
+
 ### David L. Parnas · 模块分解与信息隐藏
 
 《On the Criteria To Be Used in Decomposing Systems into Modules》（1972），载于 Communications of the ACM 15(12)，第 1053–1058 页。
@@ -169,7 +187,7 @@ NASA 的工程过程服务于航天项目，实施强度应根据风险和规模
 
 从系统能力到软件结构的推导会形成模块候选。接口所要求的认知和使用成本、模块能为调用方隐藏多少内部复杂性，决定了分解是否值得。通过真实调用场景检验是否能够合并重复操作或减少特殊分支。只有具备共同约束和使用方式的行为才适合抽到同一接口。
 
-阅读出处见[Ousterhout 的 Stanford 页面及第二版更新说明](https://web.stanford.edu/~ouster/cgi-bin/book.php)、[第二版作者公开选章](https://web.stanford.edu/~ouster/cgi-bin/aposd2ndEdExtract.pdf)。
+阅读出处见[Ousterhout 的 Stanford 页面及第二版更新说明](https://web.stanford.edu/~ouster/cgi-bin/book.php)。
 
 ### Donald A. Norman · 以人为中心的设计
 
