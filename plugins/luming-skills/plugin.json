@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-skills",
-  "version": "1.3.0",
-  "description": "Luming Skills 提供三十项工程技能。用 $luming-setup 把鹿鸣的工程方法落实到项目。需要帮助选择方法时，手动点名 $luming-skill-router 并附上任务。支持系统思维、需求澄清、架构与控件设计、界面原型、代码审查、性能优化、技能评测和交付验收。",
+  "version": "1.3.1",
+  "description": "Luming Skills 提供三十项工程技能。用 $luming-setup 按项目实际技术栈建立开发规范，验证 Lint 和测试能否拦住真实错误。需要帮助选择方法时，手动点名 $luming-skill-router 并附上任务。支持系统思维、需求澄清、架构与控件设计、界面原型、代码审查、性能优化、技能评测和交付验收。",
   "author": {
     "name": "doomclouds"
   },
@@ -13,7 +13,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Luming Skills",
-        "shortDescription": "30 项工程技能，支持项目初始化、手动技能路由、架构设计、审查和验收",
+        "shortDescription": "30 项工程技能，支持开发规范初始化、手动技能路由、架构设计、审查和验收",
         "developerName": "doomclouds",
         "category": "Developer Tools",
         "composerIcon": "./assets/icon.png",

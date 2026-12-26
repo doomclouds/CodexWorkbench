@@ -1,6 +1,6 @@
 # Luming Skills
 
-**v1.3.0 · 将鹿鸣工程方法引入项目，新增手动技能路由，完善系统思维、控件设计和性能分析**
+**v1.3.1 · 用规范驱动开发，按项目实际技术栈建立约定并验证检查效果**
 
 [阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 30 项技能](#技能与来源)
 
@@ -37,7 +37,9 @@ codex plugin add luming-skills@codex-workbench
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
 
-第一次接手项目时，可以发「请用 `$luming-setup` 把鹿鸣的工程方法用在这个项目里」。它会用一次真实改动讲清楚，什么结果必须保住、哪一步有机会省掉、怎样用反例发现问题。长期有效的判断留在项目 `AGENTS.md`，需要反复实践的项目特有方法才写进开发指南技能。只想先看建议，就在请求里写「只给方案」。
+第一次接手项目，或发现既有规范没能拦住错误时，可以发「请用 `$luming-setup` 初始化当前项目的开发规范。先核对技术栈和已有检查，用一次真实改动说明哪些行为必须保住，怎样判断改对了。」只想先看建议，可以加一句「只给方案」。
+
+它会把接手时必须知道的约定留在项目 `AGENTS.md`，把反复需要的项目特有步骤放进开发指南技能。能自动判断的规则优先交给已有工具和测试。允许修改检查时，可以明确范围，例如「可以调整现有构建检查和测试，验证一个模块失败时总构建也会失败。不要迁移目录或安装工具。」
 
 拿不准该用哪项技能时，手动选中「技能路由」，在同一条消息里附上任务。例如「`$luming-skill-router` 新版报表号称快了一倍，但有人觉得更卡。先帮我判断该查什么，暂时不要改代码。」只想得到推荐时，可以加一句「只告诉我该用哪个技能」。路由只对这次任务生效。原有技能的手动和自动设置保持不变。
 
@@ -93,7 +95,7 @@ codex plugin add luming-skills@codex-workbench
 
 | 技能 | 调用方式 | 来源与调整 |
 | --- | --- | --- |
-| [用鹿鸣的工程方法初始化项目](skills/luming-setup/SKILL.md) | 手动 | 参考 [Matt Pocock 的项目设置](https://github.com/mattpocock/skills/blob/main/skills/engineering/setup-matt-pocock-skills/SKILL.md)，把工程判断落到本项目的长期约定和必要的开发指南中。 |
+| [初始化项目开发规范](skills/luming-setup/SKILL.md) | 手动 | 参考 [Matt Pocock 的项目设置](https://github.com/mattpocock/skills/blob/main/skills/engineering/setup-matt-pocock-skills/SKILL.md)，从实际开发任务提炼约定，按授权接入检查并验证违规能否阻断交付。 |
 | [技能路由](skills/luming-skill-router/SKILL.md) | 手动 | 借鉴 [pstack 的任务选择](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)、[ECC 的职责分工](https://github.com/affaan-m/ECC/blob/main/AGENTS.md)和 [grill-me 的决策追问](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)，按用户附上的任务选择方法。 |
 | [技能效果评测](skills/luming-skill-eval/SKILL.md) | 手动 | 用同一任务对照两版指令，检查行为变化及误触发。参考 pstack 的[评测方法](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/eval.md)。 |
 | [追溯设计决定](skills/luming-why/SKILL.md) | 手动 | 从提交和设计记录追溯当时的约束、后续变化和仍然适用的理由。参考 pstack 的 [Why](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/why/SKILL.md)。 |

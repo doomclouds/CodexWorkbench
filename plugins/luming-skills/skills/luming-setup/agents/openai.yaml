@@ -1,6 +1,6 @@
 interface:
-  display_name: "Luming · 用鹿鸣的工程方法初始化项目"
-  short_description: "从真实任务提炼项目约定，让接手者知道怎样做取舍、选技能和验收"
-  default_prompt: "请用 $luming-setup 把鹿鸣的工程方法落实到当前项目。拿一件常见的开发任务说明怎样选用技能、简化方案和验证结果。按项目需要更新 AGENTS.md，判断是否值得单独维护开发指南技能，确有必要再补。"
+  display_name: "Luming · 初始化项目开发规范"
+  short_description: "按项目技术栈建立开发规范，验证 Lint 和测试能否拦住真实错误"
+  default_prompt: "请用 $luming-setup 初始化当前项目的开发规范。先核对技术栈和已有约定，用一次真实改动说明代码放哪里、哪些错误必须拦住、怎样验收。按授权更新项目指令、开发指南和检查，并验证实际效果。"
 policy:
   allow_implicit_invocation: false

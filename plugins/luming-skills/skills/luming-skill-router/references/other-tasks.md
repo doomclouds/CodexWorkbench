@@ -4,4 +4,4 @@
 - 编写或重构代码时需要控制复杂度，参考[卡帕西编程准则](../../luming-karpathy-guidelines/SKILL.md)。用户需要带证据的验收报告时用[交付报告](../../luming-delivery-report/SKILL.md)。
 - 用户已经给出要执行的任务，沿用原授权。只有满足[执行或交接任务](../../luming-run-brief/SKILL.md)的明确调用条件才进入对应流程，不能把讨论或写提示词当作发送授权。
 - 评估技能或项目指令的实际效果，用[技能效果评测](../../luming-skill-eval/SKILL.md)。想保留长期协作习惯时，先按[整理偏好](../../luming-capture-preferences/SKILL.md)核实依据和适用范围。
-- 配置当前项目，推荐手动使用[初始化项目](../../luming-setup/SKILL.md)。核对本机全局配置，推荐手动使用[同步全局约定](../../luming-sync-global-agents/SKILL.md)。两者的写入位置和授权各自独立。
+- 为当前项目建立开发规范，推荐手动使用[初始化项目开发规范](../../luming-setup/SKILL.md)。核对本机全局配置，推荐手动使用[同步全局约定](../../luming-sync-global-agents/SKILL.md)。两者的写入位置和授权各自独立。
