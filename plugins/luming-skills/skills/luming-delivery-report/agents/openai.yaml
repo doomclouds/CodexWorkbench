@@ -1,6 +1,6 @@
 interface:
-  display_name: "Luming · 用证据交付任务"
-  short_description: "用实测截图、录屏或输出说明任务结果，生成单项或多项离线验收报告"
-  default_prompt: "请用 $luming-delivery-report 把这次完成的任务整理成 HTML 验收报告，附上实际证据和仍待核对的事项。"
+  display_name: "Luming · 交付审阅报告"
+  short_description: "改动前保留现场，用真实截图、录屏或输出生成离线 HTML 审阅报告，支持逐项复审"
+  default_prompt: "请用 $luming-delivery-report 从改动前开始保留证据，按我的要求逐项验证，交付一份可离线审阅的 HTML 报告。"
 policy:
   allow_implicit_invocation: true
