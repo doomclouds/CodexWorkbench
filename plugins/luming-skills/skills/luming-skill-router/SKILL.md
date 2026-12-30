@@ -18,6 +18,7 @@ description: 仅手动调用。用户点名技能路由并给出任务时，按�
 | 为什么各环节都正常，目标却没达成？ | 用[系统思维](../luming-systems-thinking/SKILL.md)看实际结果。职责已定，要划分模块、接口或控件扩展点时用[架构设计](../luming-think-like-an-architect/SKILL.md)。 |
 | 选哪种方案，还是先看看操作效果？ | 比较取舍用[多方案比较](../luming-compare-options/SKILL.md)，看设计草案用[原型预览](../luming-prototype-preview/SKILL.md)，评判已有界面用[界面审查](../luming-ui-review/SKILL.md)。 |
 | 运行变慢或偶尔卡顿？ | 先判断数据能否支持结论用[性能基准核验](../luming-benchmark-review/SKILL.md)，要定位和减少工作量用[性能优化](../luming-vibe-coding-performance/SKILL.md)。 |
+| 如何在目标模式下持续审查架构、逐轮降低复杂度？ | 用[持续架构治理](../luming-architecture-governance/SKILL.md)按全局收益选择问题。只要求审查时保持只读。 |
 | 改动会影响谁，设计或实现还能简化吗？ | 查传播范围用[变更影响](../luming-change-impact/SKILL.md)，查分工用[架构审查](../luming-architecture-review/SKILL.md)，查冗余用[代码审查](../luming-code-review/SKILL.md)。明确要求提交前审查或补审时走[提交前审查](../luming-pre-commit-review/SKILL.md)。 |
 | 同类错误反复出现？ | 先查[复发原因](../luming-prevent-repeat-errors/SKILL.md)。已有规则没挡住时查[Lint 审查](../luming-lint-review/SKILL.md)，需要长期预防时用[工程护栏](../luming-guardrails/SKILL.md)。 |
 | 想弄清代码、名称或当初的决定？ | 分别用[运行过程](../luming-how/SKILL.md)、[命名](../luming-naming/SKILL.md)或[设计历史](../luming-why/SKILL.md)。 |
