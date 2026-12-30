@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 持续架构治理"
+  short_description: "在目标模式下逐轮审查架构，找出最值得简化的地方，验证改动能否降低维护成本"
+  default_prompt: "请用 $luming-architecture-governance 在目标模式下持续审查当前代码库。每轮选择一个影响最大的架构问题，核实真实调用链和简化方案，记录证据并重新评估优先级。先只读审查。"
+policy:
+  allow_implicit_invocation: false
