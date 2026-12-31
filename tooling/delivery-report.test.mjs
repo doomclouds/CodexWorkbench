@@ -215,3 +215,68 @@ test('同一输入用两个独立的技能副本生成相同页面，改动版�
   }
   assert.equal(outputs[0], outputs[1]);
 });
+
+test('按行为查证，同一项有多组证据仍只计一次，兼容旧式共用附件', async (t) => {
+  const { root, input, output } = await fixture(t);
+  const doc = sample();
+  const item = doc.items[0];
+  const table = {
+    type: 'table',
+    title: '松开后只写一次',
+    columns: ['操作', '写入次数'],
+    rows: [
+      ['按住', '0'],
+      ['松开</script>', '1'],
+    ],
+  };
+  item.checks = [
+    { name: '拖动', status: '已验证', result: '按住时未写入', evidence: [table] },
+    { name: '重开', result: '保留选区', evidence: item.evidence },
+  ];
+  item.evidence = [];
+  await writeFile(input, JSON.stringify(doc));
+  assert.equal(invoke(root, 'build-report', input).total, 2);
+  assert.deepEqual(readReport(output).data, doc);
+  assert.doesNotMatch(await readFile(output, 'utf8'), /松开<\/script>/);
+  item.evidence = [{ type: 'text', title: '汇总', text: '两项通过' }];
+  delete item.checks[0].evidence;
+  await writeFile(input, JSON.stringify(doc));
+  assert.equal(readReport(input).summary.total, 2);
+});
+
+test('拒绝残缺表格、空证据和子项引用的缺失附件', async (t) => {
+  const { input } = await fixture(t);
+  const doc = sample();
+  const table = { type: 'table', title: '回读', columns: ['输入', '结果'], rows: [['1', '1']] };
+  for (const evidence of [
+    [],
+    [{ ...table, rows: [] }],
+    [{ ...table, columns: [] }],
+    [{ ...table, columns: [' ', '结果'] }],
+    [{ ...table, rows: [['1']] }],
+    [{ ...table, rows: [['1', null]] }],
+    [{ type: 'image', title: '放大', src: 'missing.png' }],
+    [{ type: 'video', title: '拖动', src: '../outside.mp4' }],
+  ]) {
+    doc.items[0].checks = [{ name: '输入', result: '回读一致', status: '已验证', evidence }];
+    await writeFile(input, JSON.stringify(doc));
+    assert.throws(() => readReport(input), /checks/);
+  }
+});
+
+test('已验证子项不能借用兄弟项的证据，保留共用附件的旧写法', async (t) => {
+  const { input } = await fixture(t);
+  const doc = sample();
+  const item = doc.items[0];
+  const evidence = item.evidence;
+  item.checks = [
+    { name: '拖动', result: '已移动', status: '已验证', evidence },
+    { name: '保存', result: '已保存', status: '已验证' },
+  ];
+  item.evidence = [];
+  await writeFile(input, JSON.stringify(doc));
+  assert.throws(() => readReport(input), /本组或共用证据/);
+  item.evidence = evidence;
+  await writeFile(input, JSON.stringify(doc));
+  assert.equal(readReport(input).summary.total, 2);
+});
