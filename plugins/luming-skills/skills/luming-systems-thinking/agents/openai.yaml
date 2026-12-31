@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 系统思维与设计"
-  short_description: "从真实场景想透系统怎样运转，用反例检验解释，按需推导软件职责"
-  default_prompt: "请用 $luming-systems-thinking 和我一起把这件事想透。从现实中的目的和运转原理出发，找出决定结果的关键关系，检验我们习以为常的假设，探索不同的解决方式。涉及软件时，进一步推导软件应该承担什么职责，哪些工作可以省掉，以及怎样知道我们的设计真正有效。"
+  short_description: "用反例找出系统的最简模型，推导软件职责、自动调整条件和复用边界"
+  default_prompt: "请用 $luming-systems-thinking 和我一起把这件事想透。从实际目的出发，找出能解释结果的最简模型，用反例检验它。涉及软件时，说明哪些职责值得承担，哪些能省掉，条件变化后哪些设计仍然成立。"
 policy:
   allow_implicit_invocation: false
