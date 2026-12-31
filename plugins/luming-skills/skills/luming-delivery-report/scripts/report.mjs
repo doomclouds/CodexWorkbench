@@ -102,6 +102,8 @@ function checkEvidence(entry, root, label) {
   const allowed = ['type', 'title'];
   if (entry?.type === 'text') {
     allowed.push('text');
+  } else if (entry?.type === 'table') {
+    allowed.push('columns', 'rows');
   } else {
     allowed.push('src');
   }
@@ -112,10 +114,22 @@ function checkEvidence(entry, root, label) {
     allowed.push('duration', 'chapters');
   }
   fields(entry, allowed, label);
-  requireValue(['image', 'video', 'text', 'file'].includes(entry.type), label + ' 证据类型无效');
+  requireValue(['image', 'video', 'text', 'file', 'table'].includes(entry.type), label + ' 证据类型无效');
   requiredText(entry.title, label + '.title');
   if (entry.type === 'text') {
     requiredText(entry.text, label + '.text');
+    return;
+  }
+  if (entry.type === 'table') {
+    const { columns, rows } = entry;
+    requireValue(Array.isArray(columns) && columns.length, label + ' 需要表头 columns');
+    columns.forEach((column) => requiredText(column, label + ' 表头'));
+    requireValue(Array.isArray(rows) && rows.length, label + ' 需要数据行 rows');
+    for (const [index, row] of rows.entries()) {
+      const name = label + ' 第 ' + (index + 1) + ' 行';
+      requireValue(Array.isArray(row) && row.length === columns.length, name + ' 与表头列数不一致');
+      row.forEach((cell) => requiredText(cell, name + ' 单元格'));
+    }
     return;
   }
   if ('stage' in entry) {
@@ -125,6 +139,11 @@ function checkEvidence(entry, root, label) {
     checkVideo(entry, label);
   }
   checkAttachment(root, entry.src, label + '.src');
+}
+
+function checkEntries(entries, root, label) {
+  requireValue(Array.isArray(entries), label + '.evidence 需要数组');
+  entries.forEach((entry, index) => checkEvidence(entry, root, label + '.evidence[' + index + ']'));
 }
 
 function checkItem(item, root) {
@@ -140,21 +159,24 @@ function checkItem(item, root) {
   if (item.status !== '已验证') {
     requiredText(item.gap, label + ' 需要说明验证缺口 gap');
   }
-  requireValue(Array.isArray(item.evidence), label + '.evidence 需要数组');
+  const checks = 'checks' in item ? item.checks : [];
+  requireValue(Array.isArray(checks), label + '.checks 需要数组');
+  checkEntries(item.evidence, root, label);
   if (item.status === '已验证') {
-    requireValue(item.evidence.length, label + ' 已验证须有证据');
+    requireValue(item.evidence.length || checks.some((c) => c?.evidence?.length), label + ' 已验证须有证据');
   }
-  for (const [index, entry] of item.evidence.entries()) {
-    checkEvidence(entry, root, label + '.evidence[' + index + ']');
-  }
-  if (!('checks' in item)) {
-    return;
-  }
-  requireValue(Array.isArray(item.checks), label + '.checks 需要数组');
-  for (const check of item.checks) {
-    fields(check, ['name', 'result', 'status'], label + '.checks');
-    requireTexts(check, ['name', 'result'], label + '.checks');
+  for (const [index, check] of checks.entries()) {
+    const location = label + '.checks[' + index + ']';
+    fields(check, ['name', 'result', 'status', 'evidence'], location);
+    requireTexts(check, ['name', 'result'], location);
+    if ('evidence' in check) {
+      checkEntries(check.evidence, root, location);
+      requireValue(check.evidence.length, location + ' 子项证据不能为空，共用证据时请省略该字段');
+    }
     if ('status' in check) {
+      if (check.status === '已验证') {
+        requireValue(check.evidence?.length || item.evidence.length, location + ' 已验证须有本组或共用证据');
+      }
       requireValue(states.includes(check.status), label + ' 检查状态无效 ' + check.name);
       requireValue(
         item.status !== '已验证' || check.status === '已验证',

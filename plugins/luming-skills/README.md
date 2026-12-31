@@ -2,7 +2,7 @@
 
 **v1.4.0 · 改动前保留现场，交付后逐项审阅截图、录屏和实测结果**
 
-[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 30 项技能](#技能与来源)
+[阅读工程愿景](VISION.md) · [安装插件](#安装) · [查看全部 31 项技能](#技能与来源)
 
 我们希望 AI 成为有独立判断力的工程伙伴。从第一性原理出发，先弄清用户真正需要的结果，敢于推翻自己的第一版方案，用更简单的设计解决问题，再用证据说明实际做到了什么。
 
@@ -12,6 +12,10 @@
 
 - 「请用 `$luming-delivery-report` 修复目录排序，保留修复前后的输出，交付验收报告。」
 - 「这是上一版的审阅意见。只对要求返工的项目复验，告诉我还缺什么。」
+
+报告中的每个行为都能单独查看截图、录像和读数表。用[审查交付报告](skills/luming-delivery-review/SKILL.md)从原始需求反查证据，区分产品缺陷和报告缺口。
+
+- 「请用 `$luming-delivery-review` 检查这份报告。逐项核对截图、视频和实际读数，说明哪里需要补证或返工。」
 
 跨项目默认取证的约定见[全局规则](skills/luming-sync-global-agents/assets/AGENTS.md)。已有项目沿用自己的验收目录和工具。验证题目见[交付与复审试用题](evals/delivery-report.md)。
 
@@ -118,6 +122,7 @@ codex plugin add luming-skills@codex-workbench
 | [同步全局协作约定](skills/luming-sync-global-agents/SKILL.md) | 手动 | 本地编写。核对随附版本与本机全局 `AGENTS.md`，可只看差异或备份后更新。 |
 | [讲清代码怎么运行](skills/luming-how/SKILL.md) | 可自动 | 改编自 pstack 的 [how](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/how/SKILL.md)。沿实际入口讲清一次操作调用哪些代码、谁更新数据，并附上源码位置。 |
 | [多方案比较](skills/luming-compare-options/SKILL.md) | 手动 | 本地编写。对照同类竞品或跨领域软件的相似功能，用同一任务比较各方案的结果与代价，给出推荐及改选条件。参考 pstack 的[设计空间原则](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/principle-exhaust-the-design-space/SKILL.md)与 [Arena](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/arena/SKILL.md)，以及 Piebald 收录的 [Claude Code 选项预览提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-option-previewer.md)。 |
+| [审查交付报告](skills/luming-delivery-review/SKILL.md) | 可自动 | 本地编写。参考 pstack 的[核实实际结果](https://github.com/backnotprop/pstack/blob/8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7/skills/principle-prove-it-works/SKILL.md)和[验证行为](https://github.com/backnotprop/pstack/blob/8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7/skills/principle-test-behavior-not-implementation/SKILL.md)，从原始证据独立判断能否接受。 |
 | [交付审阅报告](skills/luming-delivery-report/SKILL.md) | 可自动 | 本地编写。沿用仓库交付报告的前后取证经验，参考 pstack 的[缺陷复现](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/automations/benny/skills/reproduce-and-fix-issues/SKILL.md)。附离线 HTML 模板与 Node.js 生成、检查脚本。 |
 | [画出方案原型](skills/luming-prototype-preview/SKILL.md) | 可自动 | 本地编写。结合现有界面与风格，用 ImageGen 展示推荐方案的关键操作。 |
 | [界面与交互审查](skills/luming-ui-review/SKILL.md) | 可自动 | 本地编写。按真实任务分四轮审查，也可单选一轮。各轮列出参考的 UI UX Pro Max、Google、Impeccable、gstack、Vercel 等资料，使用时无需安装这些工具。 |

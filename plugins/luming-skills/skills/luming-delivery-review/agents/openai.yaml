@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 审查交付报告"
+  short_description: "核对原始要求、截图、录像和实测读数，逐项说明能否接受及需要补充的证据"
+  default_prompt: "请用 $luming-delivery-review 独立审查这份交付报告，逐项说明哪些可以接受，哪些需要补证或返工。"
+policy:
+  allow_implicit_invocation: true

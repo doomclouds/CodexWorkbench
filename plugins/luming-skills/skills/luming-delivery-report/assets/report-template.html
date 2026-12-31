@@ -7,6 +7,7 @@
     <meta name="color-scheme" content="light" />
     <style>
       :root {
+        background-color: #fff;
         --blue: #095aca;
         --ink: #202124;
         --dim: #596371;
@@ -478,6 +479,13 @@
         gap: 9px;
         margin-bottom: 22px;
         flex-wrap: wrap;
+      }
+      .itemSteps {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+        gap: 5px;
+        margin-left: auto;
       }
       .crumbs a {
         color: var(--blue);
@@ -1422,6 +1430,8 @@
           flex-wrap: wrap;
         }
         .crumbs {
+          gap: 5px;
+          font-size: 13px;
           margin-bottom: 15px;
         }
         .actions {
@@ -1521,6 +1531,53 @@
       .alert h3 {
         overflow-wrap: anywhere;
       }
+      .behaviors {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 18px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .behaviors button {
+        border-radius: 8px;
+        background: #f2f5f9;
+        padding: 8px 13px;
+        font-weight: 600;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .behaviors button:hover { background: var(--light); }
+      .behaviors button[aria-pressed="true"] { color: white; background: var(--blue); }
+      .observationResult { margin: 4px 0 15px; color: var(--dim); }
+      .readings {
+        margin: 16px 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow-x: auto;
+      }
+      .readings table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        text-align: left;
+      }
+      .readings caption {
+        text-align: left;
+        font-weight: 600;
+        padding: 12px 14px;
+        color: var(--ink);
+      }
+      .readings th, .readings td {
+        padding: 9px 14px;
+        border-top: 1px solid var(--line);
+        white-space: nowrap;
+        text-align: left;
+      }
+      .readings th { background: #f2f6fc; color: var(--dim); font-weight: 600; }
+      .readings td:first-child { font-weight: 600; }
+      .readings td:first-child, .readings th:first-child { position: sticky; left: 0; background: #f7faff; }
+      .readings tr:hover td { background: #f6faff; }
       .proof {
         min-width: 0;
       }
@@ -1831,7 +1888,7 @@
             (t) => `<div class="alert" data-open="${href(t)}">
    <div class="row"><span class="circle">${I(t.bug ? 'bug' : 'alert')}</span><div><h3>${esc(t.title)}</h3><small>${esc(t.id)} · ${esc(t.status)}</small></div></div>
    <p class="note">${esc(t.gap)}</p>
-   ${link(t, (t.evidence.length ? '核对证据' : '查看原因') + I('arrow'), 'jump')}</div>`,
+   ${link(t, (allEvidence(t).length ? '核对证据' : '查看原因') + I('arrow'), 'jump')}</div>`,
           )
           .join('');
       }
@@ -1870,6 +1927,7 @@
           t.environment,
           group(t),
           latest(t)?.note,
+          ...allEvidence(t).flatMap((e) => e.type === 'table' ? [e.title, ...e.columns, ...e.rows.flat()] : [e.title]),
           ...(t.checks || []).flatMap((c) => [c.name, c.result]),
         ]
           .join(' ')
@@ -2037,7 +2095,7 @@
         if (pairs.length) tabs.push(['compare', 'compare', '前后对照'], ['slide', 'layers', '滑动对比']);
         if (videos.length) tabs.push(['video', 'film', '操作录像']);
         if (photos.length) tabs.push(['photo', 'photo', '截图 ' + photos.length]);
-        const bar = `<div class="mediaTabs">${tabs.map(([tab, icon, text]) => `<button data-mode="${tab}" class="${tab === mode ? 'on' : ''}" aria-pressed="${tab === mode}">${I(icon)}${text}</button>`).join('')}</div>`;
+        const bar = tabs.length === 1 ? '' : `<div class="mediaTabs">${tabs.map(([tab, icon, text]) => `<button data-mode="${tab}" class="${tab === mode ? 'on' : ''}" aria-pressed="${tab === mode}">${I(icon)}${text}</button>`).join('')}</div>`;
         const still =
           () => `<div class="mediabox">${shot(photo, false)}</div><div class="fig"><span>${esc(photos[photo].title)}</span><span>${photo + 1} / ${photos.length}</span></div>
    ${photos.length > 1 ? `<div class="snapnav">${photos.map((p, i) => `<button class="${i === photo ? 'on' : ''}" data-shot="${i}"><img alt="${esc(p.title)}" src="${esc(url(p.src))}"></button>`).join('')}</div>` : ''}`;
@@ -2078,36 +2136,70 @@
   <a class="a" href="${src}" download>保存图片</a></div>`,
           'zoom',
         );
-        $('#zoomImage').onload = () => $('.zoomArea').scrollTo(x, y);
+        const area = $('.zoomArea');
+        $('#zoomImage').onload = () => area.scrollTo(x, y);
+      }
+      const allEvidence = (t) => [...t.evidence, ...(t.checks || []).flatMap((c) => c.evidence || [])];
+      function observations(entries) {
+        return entries.map((e) => {
+          if (e.type === 'text')
+            return `<div class="textEvidence"><h3>${esc(e.title)}</h3><pre>${esc(e.text)}</pre></div>`;
+          if (e.type !== 'table') return '';
+          return `<div class="readings" tabindex="0" role="region" aria-label="${esc(e.title)}">
+            <table><caption>${esc(e.title)}</caption>
+            <thead><tr>${e.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+            <tbody>${e.rows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table></div>`;
+        }).join('');
+      }
+      let evidenceGroups = [], selectedGroup = 0;
+      function proof(t) {
+        const checks = t.checks || [];
+        evidenceGroups = checks.filter((c) => c.evidence);
+        const grouped = evidenceGroups.length > 0;
+        const shared = grouped && !t.evidence.some((e) => e.type === 'image' || e.type === 'video');
+        if (!grouped) evidenceGroups.push(t);
+        else if (!shared)
+          evidenceGroups.push({ name: '整项证据', evidence: t.evidence });
+        const simple = checks.filter((c) => !c.evidence);
+        return `${t.goal ? `<h3>验收要求</h3><p class="lead">${esc(t.goal)}</p>` : ''}
+        ${grouped && evidenceGroups.length > 1 ? `<div class="behaviors" role="group" aria-label="选择要核对的行为">
+          ${evidenceGroups.map((g, i) => `<button data-proof="${i}" aria-pressed="false">${esc(g.name)}${g.status && g.status !== '已验证' ? ' · ' + esc(g.status) : ''}</button>`).join('')}
+        </div>` : ''}
+        <div id="observation"></div>
+        ${simple.length ? `<section class="section"><h3>实测结果</h3>
+          ${simple.map((c) => `<div class="check"><b>${esc(c.name)}</b><span>${esc(c.result)}</span>${c.status ? status(c.status) : ''}</div>`).join('')}</section>` : ''}
+        ${shared ? observations(t.evidence) + files(t) : ''}`;
+      }
+      function selectGroup(index) {
+        selectedGroup = index;
+        const g = evidenceGroups[index];
+        prepare(g);
+        const firstMedia = g.evidence.findIndex((e) => e.type === 'image' || e.type === 'video');
+        const split = firstMedia < 0 ? g.evidence.length : firstMedia;
+        for (const button of document.querySelectorAll('[data-proof]'))
+          button.setAttribute('aria-pressed', String(+button.dataset.proof === index));
+        $('#observation').innerHTML = `${g.name ? `<div class="row"><h3>${esc(g.name)}</h3>${g.status ? status(g.status) : ''}</div>
+          ${g.result ? `<p class="observationResult">${esc(g.result)}</p>` : ''}` : ''}
+          ${observations(g.evidence.slice(0, split))}<section id="media"></section>
+          ${observations(g.evidence.slice(split))}${files(g)}`;
+        renderMedia();
       }
       function detail(t) {
         const ix = items.indexOf(t);
-        prepare(t);
         return `<div class="crumbs">${multi ? `<button data-act="back" class="a">${I('left')}返回清单</button> ${esc(group(t))} ${I('right')}` : `<a href="#home">${esc(title)}</a>`}
-   ${esc(t.id)}<span class="push"></span>
-   ${multi ? `<button class="icon" data-act="prev" aria-label="上一项" ${ix === 0 ? 'disabled' : ''}>${I('left')}</button>${ix + 1} / ${items.length}<button class="icon" data-act="next" aria-label="下一项" ${ix === items.length - 1 ? 'disabled' : ''}>${I('right')}</button>` : ''}</div>
+   <span>${esc(t.id)}</span>
+   ${multi ? `<span class="itemSteps"><button class="icon" data-act="prev" aria-label="上一项" ${ix === 0 ? 'disabled' : ''}>${I('left')}</button>${ix + 1} / ${items.length}<button class="icon" data-act="next" aria-label="下一项" ${ix === items.length - 1 ? 'disabled' : ''}>${I('right')}</button></span>` : ''}</div>
    <div class="detailHeader"><div class="row"><h1>${esc(t.title)}</h1>${status(t.status)}</div>${t.version ? `<span class="tag">${esc(t.version)}</span>` : ''}</div>
    <p class="lead">${esc(t.result)}</p>
    ${t.gap ? `<div class="callout"><b>需要关注　</b>${esc(t.gap)}</div>` : ''}
    <div class="detailLayout"><div class="proof">
-   <section id="media"></section>
-   ${t.evidence
-     .filter((e) => e.type === 'text')
-     .map((e) => `<div class="textEvidence"><h3>${esc(e.title)}</h3><pre>${esc(e.text)}</pre></div>`)
-     .join('')}
-   ${files(t)}
-   ${t.goal ? `<section class="section"><h3>验收要求</h3><p class="lead">${esc(t.goal)}</p></section>` : ''}
-   ${
-     t.checks?.length
-       ? `<section class="section"><h3>实测结果</h3>
-   ${t.checks.map((c) => `<div class="check"><b>${esc(c.name)}</b><span>${esc(c.result)}</span>${c.status ? status(c.status) : ''}</div>`).join('')}</section>`
-       : ''
-   }
+   ${proof(t)}
    ${t.bug ? `<section class="section"><h3>缺陷记录</h3><p class="lead">${esc(t.bug)}</p></section>` : ''}
    ${t.note ? `<p class="lead">${esc(t.note)}</p>` : ''}
    <details class="record"><summary>${I('right')}验证记录与来源</summary><div>
     <p class="help">${esc([context, t.version, t.environment].filter(Boolean).join(' · '))}</p>
-    <pre>${esc(t.evidence.map((e) => e.title + (e.src ? '　' + e.src : '')).join('\n') || '暂无可用附件')}</pre>
+    <pre>${esc(allEvidence(t).map((e) => e.title + (e.src ? '　' + e.src : '')).join('\n') || '暂无可用附件')}</pre>
     </div></details></div><section class="verdict" id="verdict">${reviewPanel(t)}</section></div>`;
       }
       function reviewPanel(t) {
@@ -2150,7 +2242,11 @@
             file: videos[video].src,
           };
         }
-        if (!photos.length) return;
+        if (!photos.length) {
+          const table = evidenceGroups[selectedGroup].evidence.find((e) => e.type === 'table');
+          if (table) return { mode: 'table', label: table.title, file: '报告内表格' };
+          return;
+        }
         if (mode === 'photo') return { mode, photo, label: photos[photo].title, file: photos[photo].src };
         const i = pairs[pair];
         return {
@@ -2162,6 +2258,11 @@
       }
       function jumpMark() {
         const m = latest(active).mark;
+        selectGroup(m.group ?? 0);
+        if (m.mode === 'table') {
+          $('#observation .readings')?.scrollIntoView({ block: 'center' });
+          return;
+        }
         mode = m.mode;
         photo = m.photo || 0;
         video = m.video || 0;
@@ -2196,7 +2297,12 @@
               : action === fix
                 ? '哪一步与预期不同？请说明你想看到的结果。'
                 : '请写下还缺少哪些验证或证据。';
+        const group = evidenceGroups[selectedGroup];
         const mark = required ? markHere() : null;
+        if (mark && group.name) {
+          mark.group = selectedGroup;
+          mark.label = group.name + ' · ' + mark.label;
+        }
         showDialog(
           action + ' · ' + t.title,
           `<p>${help}</p><form id="feedback">
@@ -2319,7 +2425,7 @@
   ${sample ? '<p class="callout">模板示例，不能用作验收证据。请用本次报告数据替换。</p>' : ''}
   ${content(r)}
   <div class="endnote"><span>${esc(id)} · 版次 ${esc(revision)} · 审阅意见仅留在本机</span><button class="a" data-act="env">验证环境 ${I('info')}</button></div></div>`;
-        if (active) renderMedia();
+        if (active) selectGroup(0);
         if ($('#list')) {
           renderList();
           $('#q').oninput = (e) => {
@@ -2459,7 +2565,8 @@
         else if (d.mine != null) {
           mineFilter = d.mine;
           render();
-        } else if (d.mode) {
+        } else if (d.proof != null) selectGroup(+d.proof);
+        else if (d.mode) {
           mode = d.mode;
           renderMedia();
         } else if (d.photo != null) zoomAt(+d.photo);
